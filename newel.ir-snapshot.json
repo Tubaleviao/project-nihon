@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:ff9d207e772affaf8e5d09d1e0fb600c7a3fb180c118aaef194bd8982c24ee20",
+  "schemaHash": "sha256:e29c7334eb5318f906a72656c41ee2ea416f96180da33e1c7c440cb87d04b506",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -44742,10 +44742,49 @@
             "pii": false,
             "defaultValue": 1
           },
+          "fillMaterials": {
+            "name": "fillMaterials",
+            "type": "json",
+            "description": "Loose natural materials a fill can spend from the pack, by volume at the unit volume (Phase 301)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": [
+              "Soil",
+              "Sand"
+            ]
+          },
+          "shapeSeconds": {
+            "name": "shapeSeconds",
+            "type": "decimal",
+            "description": "Work time of one fill, flatten or smooth hold in seconds at novice Mining; Mining tiers divide it (Phase 301)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1
+          },
+          "smoothMaxSteps": {
+            "name": "smoothMaxSteps",
+            "type": "integer",
+            "description": "Most STEP_HEIGHT steps one smooth hold moves a column top toward its neighbours mean (Phase 301)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1
+          },
+          "flattenToleranceSteps": {
+            "name": "flattenToleranceSteps",
+            "type": "integer",
+            "description": "Flatten leaves every column within this many STEP_HEIGHT steps of the target plane (Phase 301)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1
+          },
           "brushes": {
             "name": "brushes",
             "type": "json",
-            "description": "{ hands | <tool item>: { shape: sphere|cylinder|box, radius, cuts: [material] } }",
+            "description": "{ hands | <tool item>: { shape: sphere|cylinder|box, radius, cuts: [material], ops: [dig|fill|flatten|smooth] } }",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -44758,6 +44797,9 @@
                   "Soil",
                   "Sand",
                   "Snow"
+                ],
+                "ops": [
+                  "dig"
                 ]
               },
               "FerritePick": {
@@ -44774,6 +44816,9 @@
                   "Soil",
                   "Sand",
                   "Snow"
+                ],
+                "ops": [
+                  "dig"
                 ]
               },
               "VeilsteelPick": {
@@ -44790,6 +44835,9 @@
                   "Soil",
                   "Sand",
                   "Snow"
+                ],
+                "ops": [
+                  "dig"
                 ]
               },
               "StonePick": {
@@ -44806,6 +44854,9 @@
                   "Soil",
                   "Sand",
                   "Snow"
+                ],
+                "ops": [
+                  "dig"
                 ]
               },
               "StoneShovel": {
@@ -44816,6 +44867,12 @@
                   "Soil",
                   "Sand",
                   "Snow"
+                ],
+                "ops": [
+                  "dig",
+                  "fill",
+                  "flatten",
+                  "smooth"
                 ]
               }
             }

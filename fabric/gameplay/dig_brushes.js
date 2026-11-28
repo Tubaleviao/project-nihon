@@ -16,6 +16,20 @@ const UNIT_VOLUME = 0.5 * 0.5 * 0.125 // 0.03125 m3
 const DIG_SECONDS = 1.0         // one brush dig takes this long at novice Mining, whatever the tool (2026-11-28: owner);
                                 // Mining tiers speed it up, the tool only sets the size
 const SHAPES = ['sphere', 'cylinder', 'box']
+// Phase 301 — ground ops. Every tool digs; the shovel also fills, flattens and smooths, a pick and bare hands do not
+// (the host refuses an op the held tool's `ops` lacks). Fill spends carried loose ground by volume at the dig's unit
+// volume, so `fillMaterials` are natural loose terrain materials a dig yields as items (there is no Gravel material
+// yet; one in the soil family joins `fillable` by itself, then lists here). Grass and Snow are covers a dig yields as
+// Soil, never carried, so they are not fillable.
+const OPS = ['dig', 'fill', 'flatten', 'smooth']
+const SHAPING_OPS = ['fill', 'flatten', 'smooth']
+// Spend order: when the pack holds several loose materials, a fill spends them in `fillMaterials` order (first listed
+// first). A fill spends at the same unit volume as the dig's yield (`unitVolume`, overrides included), so a filled
+// volume costs what digging it out yields.
+const FILL_MATERIALS = ['Soil', 'Sand']
+const SHAPE_SECONDS = 1.0       // one fill, flatten or smooth hold at novice Mining; Mining tiers divide it like a dig
+const FLATTEN_TOLERANCE_STEPS = 1 // flatten leaves every column within this many STEP_HEIGHT of the target plane
+const SMOOTH_MAX_STEPS = 1      // most STEP_HEIGHT steps one smooth hold moves a column top (relaxation limit)
 
 /** Built (placed) materials: never part of a natural dig, so no brush cuts them. */
 function builtMaterials() { return Object.keys(require('../world/materials/built')) }
@@ -38,21 +52,25 @@ function diggingItems() {
   return out
 }
 
+/** Loose natural ground a player can carry and put back: soil family minus the covers (Grass, Snow). */
+function fillableMaterials() { return materialsOf(['soil']).filter((m) => !['Grass', 'Snow'].includes(m)) }
+
 function brushesTable() {
   const soft = materialsOf(['soil'])
   const hard = materialsOf(['soil', 'stone', 'metal'])
   const byCategory = {
-    shovel: { shape: 'sphere', radius: 0.75, cuts: soft },
-    pick:   { shape: 'sphere', radius: 0.5,  cuts: hard },
+    shovel: { shape: 'sphere', radius: 0.75, cuts: soft, ops: [...OPS] },
+    pick:   { shape: 'sphere', radius: 0.5,  cuts: hard, ops: ['dig'] },
   }
-  const out = { hands: { shape: 'sphere', radius: 0.35, cuts: soft } }
-  for (const [item, cat] of Object.entries(diggingItems())) out[item] = { ...byCategory[cat], cuts: [...byCategory[cat].cuts] }
+  const out = { hands: { shape: 'sphere', radius: 0.35, cuts: soft, ops: ['dig'] } }
+  for (const [item, cat] of Object.entries(diggingItems())) out[item] = { ...byCategory[cat], cuts: [...byCategory[cat].cuts], ops: [...byCategory[cat].ops] }
   return out
 }
 
 function digBrushesData() {
   return JSON.parse(JSON.stringify({
     radiusCap: RADIUS_CAP, skillRadiusPerTier: SKILL_RADIUS_PER_TIER, blend: BLEND, minRadius: MIN_RADIUS, digSeconds: DIG_SECONDS,
+    fillMaterials: [...FILL_MATERIALS], shapeSeconds: SHAPE_SECONDS, smoothMaxSteps: SMOOTH_MAX_STEPS, flattenToleranceSteps: FLATTEN_TOLERANCE_STEPS,
     brushes: brushesTable(), unitVolume: { default: UNIT_VOLUME, overrides: {} },
   }))
 }
@@ -68,6 +86,7 @@ function digBrushesRefs() {
     // stone and metal: any host rock or vein material is one of them.
     natural: materialsOf(['soil', 'stone', 'metal']),
     soft: materialsOf(['soil']),
+    fillable: fillableMaterials(),
     rock: materialsOf(['stone', 'metal']),
     biomeSoil,
     roles: { hands: 'hands', ...diggingItems() },
@@ -75,7 +94,7 @@ function digBrushesRefs() {
   }
 }
 
-const BRUSH_KEYS = ['shape', 'radius', 'cuts']
+const BRUSH_KEYS = ['shape', 'radius', 'cuts', 'ops']
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** Problems with the dig-brush table, as strings. */
@@ -89,6 +108,18 @@ function digBrushesProblems(d, refs) {
   if (!pos(d.minRadius)) p.push('minRadius must be a number > 0')
   else if (pos(d.radiusCap) && d.minRadius >= d.radiusCap) p.push('minRadius must be under radiusCap')
   if (!pos(d.digSeconds)) p.push('digSeconds must be a number > 0')
+  if (!pos(d.shapeSeconds)) p.push('shapeSeconds must be a number > 0')
+  if (!(Number.isInteger(d.smoothMaxSteps) && d.smoothMaxSteps >= 1 && d.smoothMaxSteps <= 4)) p.push('smoothMaxSteps must be an integer from 1 to 4')
+  if (!(Number.isInteger(d.flattenToleranceSteps) && d.flattenToleranceSteps >= 1 && d.flattenToleranceSteps <= 4)) p.push('flattenToleranceSteps must be an integer from 1 to 4')
+  const fillMats = Array.isArray(d.fillMaterials) ? d.fillMaterials : []
+  if (!Array.isArray(d.fillMaterials) || !fillMats.length) p.push('fillMaterials must list at least one material')
+  const fillSeen = new Set()
+  for (const m of fillMats) {
+    if (fillSeen.has(m)) p.push(`fillMaterials lists "${m}" twice`)
+    fillSeen.add(m)
+    if (!refs.natural.includes(m)) p.push(`fillMaterials "${m}" is not a natural terrain material`)
+    else if (!refs.fillable.includes(m)) p.push(`fillMaterials "${m}" is not loose ground a player can carry`)
+  }
   const brushes = isObj(d.brushes) ? d.brushes : {}
   if (!isObj(d.brushes)) p.push('brushes must be an object')
   if (!brushes.hands) p.push('brushes.hands is missing: bare hands dig too')
@@ -101,6 +132,20 @@ function digBrushesProblems(d, refs) {
     if (!pos(b.radius)) p.push(`brushes.${name}.radius must be > 0`)
     else if (b.radius > d.radiusCap) p.push(`brushes.${name}.radius ${b.radius} is over radiusCap ${d.radiusCap}`)
     else if (pos(d.minRadius) && b.radius < d.minRadius) p.push(`brushes.${name}.radius ${b.radius} is under minRadius ${d.minRadius}`)
+    if (!Array.isArray(b.ops)) p.push(`brushes.${name}.ops must be a list`)
+    else {
+      const ops = new Set()
+      for (const op of b.ops) {
+        if (!OPS.includes(op)) p.push(`brushes.${name}.ops "${op}" is not one of ${OPS.join(', ')}`)
+        else if (ops.has(op)) p.push(`brushes.${name}.ops lists "${op}" twice`)
+        ops.add(op)
+      }
+      if (!ops.has('dig')) p.push(`brushes.${name}.ops must include dig: every tool digs`)
+      for (const op of SHAPING_OPS) {
+        if (ops.has(op) && role !== 'shovel') p.push(`brushes.${name}.ops "${op}" is beyond ${role ? (role === 'hands' ? 'bare hands' : 'a ' + role) : 'an unknown tool'} (shaping is a shovel's)`)
+        if (role === 'shovel' && !ops.has(op)) p.push(`brushes.${name}.ops must include ${op}: the shovel shapes the ground`)
+      }
+    }
     if (!Array.isArray(b.cuts) || !b.cuts.length) { p.push(`brushes.${name}.cuts must list at least one material`); continue }
     const allowed = role === 'pick' ? refs.natural : refs.soft
     const seen = new Set()
@@ -142,9 +187,13 @@ const DigBrushes = defineEntity({
     blend:              { type: 'decimal', description: 'Default smooth-blend k in metres for the rim of a dig', defaultValue: BLEND },
     minRadius:          { type: 'decimal', description: 'Under this radius a dig is the single slab (one tile)', defaultValue: MIN_RADIUS },
     digSeconds:         { type: 'decimal', description: 'Work time of one brush dig in seconds at novice Mining, any tool (the tool sets the size); Mining tiers divide it (Phase 274)', defaultValue: DIG_SECONDS },
-    brushes:            { type: 'json', description: '{ hands | <tool item>: { shape: sphere|cylinder|box, radius, cuts: [material] } }', defaultValue: brushesTable() },
+    fillMaterials:      { type: 'json', description: 'Loose natural materials a fill can spend from the pack, by volume at the unit volume (Phase 301)', defaultValue: FILL_MATERIALS },
+    shapeSeconds:       { type: 'decimal', description: 'Work time of one fill, flatten or smooth hold in seconds at novice Mining; Mining tiers divide it (Phase 301)', defaultValue: SHAPE_SECONDS },
+    smoothMaxSteps:     { type: 'integer', description: 'Most STEP_HEIGHT steps one smooth hold moves a column top toward its neighbours mean (Phase 301)', defaultValue: SMOOTH_MAX_STEPS },
+    flattenToleranceSteps: { type: 'integer', description: 'Flatten leaves every column within this many STEP_HEIGHT steps of the target plane (Phase 301)', defaultValue: FLATTEN_TOLERANCE_STEPS },
+    brushes:            { type: 'json', description: '{ hands | <tool item>: { shape: sphere|cylinder|box, radius, cuts: [material], ops: [dig|fill|flatten|smooth] } }', defaultValue: brushesTable() },
     unitVolume:         { type: 'json', description: '{ default: m3 per yielded unit, overrides: { <material>: m3 } }', defaultValue: { default: UNIT_VOLUME, overrides: {} } },
   },
 })
 
-module.exports = { RADIUS_CAP, SHAPES, digBrushesData, digBrushesRefs, digBrushesProblems, validateDigBrushes, DigBrushes }
+module.exports = { RADIUS_CAP, SHAPES, OPS, digBrushesData, digBrushesRefs, digBrushesProblems, validateDigBrushes, DigBrushes }
