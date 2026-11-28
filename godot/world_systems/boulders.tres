@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/boulders.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+densityMax = 200.0
+maxPacking = 0.25
+oreMaterial = "Ferrite"
+needsPickKey = "hold.needs_pick"
+newcomer = {"minCount":6,"radiusMetres":30}
+biomes = {"TemperateForest":{"density":6,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.15,"host":"Ashite","rockyAboveMetres":600},"TemperateGrassland":{"density":8,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.15,"host":"Ashite","rockyAboveMetres":600},"VolcanicBadlands":{"density":20,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.3,"host":"Ashite","rockyAboveMetres":300},"TwilightGrove":{"density":8,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.2,"host":"Lumenfite","rockyAboveMetres":400},"VoidRift":{"density":12,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.25,"host":"Ashite","rockyAboveMetres":300},"Ocean":{"density":0,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0,"host":"Ashite","rockyAboveMetres":null},"Beach":{"density":1,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.05,"host":"Ashite","rockyAboveMetres":null},"Desert":{"density":10,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.2,"host":"Ashite","rockyAboveMetres":500},"Tundra":{"density":10,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.15,"host":"Ashite","rockyAboveMetres":150},"Alpine":{"density":25,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.2,"host":"Ashite","rockyAboveMetres":250},"Taiga":{"density":8,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.15,"host":"Ashite","rockyAboveMetres":500},"Savanna":{"density":6,"sizeMinMetres":0.5,"sizeMaxMetres":1.5,"oreShare":0.15,"host":"Ashite","rockyAboveMetres":600}}
+description = "Natural rock at hand: small boulders on the ground per biome (density per hectare, size range, host rock, ore share), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil. Only a pick takes rock or ore."
+tags = ["world-system"]

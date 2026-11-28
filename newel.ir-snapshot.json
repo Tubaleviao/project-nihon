@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:a1a319d28e1ec68313215b35d21bbf13835c7998085260e912d59001ee874105",
+  "schemaHash": "sha256:6e826391c8ae64e9117aac1655c0601d6e2de18f1613f06c4660362025a191d5",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -44895,6 +44895,181 @@
         "pii": [],
         "gdpr": {}
       },
+      "Boulders": {
+        "name": "Boulders",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Natural rock at hand: small boulders on the ground per biome (density per hectare, size range, host rock, ore share), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil. Only a pick takes rock or ore.",
+        "goal": "A new player finds rock to mine without digging a pit to a vein (Phase 303)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "densityMax": {
+            "name": "densityMax",
+            "type": "decimal",
+            "description": "Largest boulders per hectare any biome may have",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 200
+          },
+          "maxPacking": {
+            "name": "maxPacking",
+            "type": "decimal",
+            "description": "Share of the newcomer ring the minimum count of largest boulders may cover",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.25
+          },
+          "oreMaterial": {
+            "name": "oreMaterial",
+            "type": "string",
+            "description": "The ore a boulder's ore share is made of",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Ferrite"
+          },
+          "needsPickKey": {
+            "name": "needsPickKey",
+            "type": "string",
+            "description": "Catalog key shown when hands or a shovel hold on rock or ore",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "hold.needs_pick"
+          },
+          "newcomer": {
+            "name": "newcomer",
+            "type": "json",
+            "description": "{ minCount, radiusMetres }: at least minCount boulders within radiusMetres of a newcomer spawn point",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "minCount": 6,
+              "radiusMetres": 30
+            }
+          },
+          "biomes": {
+            "name": "biomes",
+            "type": "json",
+            "description": "{ <biome>: { density per hectare, sizeMinMetres, sizeMaxMetres, oreShare 0..1, host stone, rockyAboveMetres|null } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "TemperateForest": {
+                "density": 6,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.15,
+                "host": "Ashite",
+                "rockyAboveMetres": 600
+              },
+              "TemperateGrassland": {
+                "density": 8,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.15,
+                "host": "Ashite",
+                "rockyAboveMetres": 600
+              },
+              "VolcanicBadlands": {
+                "density": 20,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.3,
+                "host": "Ashite",
+                "rockyAboveMetres": 300
+              },
+              "TwilightGrove": {
+                "density": 8,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.2,
+                "host": "Lumenfite",
+                "rockyAboveMetres": 400
+              },
+              "VoidRift": {
+                "density": 12,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.25,
+                "host": "Ashite",
+                "rockyAboveMetres": 300
+              },
+              "Ocean": {
+                "density": 0,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0,
+                "host": "Ashite",
+                "rockyAboveMetres": null
+              },
+              "Beach": {
+                "density": 1,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.05,
+                "host": "Ashite",
+                "rockyAboveMetres": null
+              },
+              "Desert": {
+                "density": 10,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.2,
+                "host": "Ashite",
+                "rockyAboveMetres": 500
+              },
+              "Tundra": {
+                "density": 10,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.15,
+                "host": "Ashite",
+                "rockyAboveMetres": 150
+              },
+              "Alpine": {
+                "density": 25,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.2,
+                "host": "Ashite",
+                "rockyAboveMetres": 250
+              },
+              "Taiga": {
+                "density": 8,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.15,
+                "host": "Ashite",
+                "rockyAboveMetres": 500
+              },
+              "Savanna": {
+                "density": 6,
+                "sizeMinMetres": 0.5,
+                "sizeMaxMetres": 1.5,
+                "oreShare": 0.15,
+                "host": "Ashite",
+                "rockyAboveMetres": 600
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "CombatCombos": {
         "name": "CombatCombos",
         "tags": [
@@ -58600,13 +58775,11 @@
                 ],
                 "trigger": {
                   "kind": "item_gathered",
-                  "item": "Ferrite",
+                  "tag": "rock",
                   "count": 1
                 },
                 "marker": {
-                  "kind": "ore_near_surface",
-                  "item": "Ferrite",
-                  "maxDepthBlocks": 6,
+                  "kind": "rock_near",
                   "radiusMetres": 30
                 }
               },

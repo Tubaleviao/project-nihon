@@ -359,6 +359,7 @@ combat.refuse.weapon_tier,Needs a weapon of {0} tier.,Exige uma arma de nível {
 combat.refuse.skill_tier,Needs {0} at {1} tier.,Exige {0} no nível {1}.
 hud.carcass.harvest,X: harvest {0} · Z: carry,X: coletar {0} · Z: carregar
 hud.carcass.needs,Needs a {0} to work this body · Z: carry,Precisa de {0} para trabalhar este corpo · Z: carregar
+hold.needs_pick,Needs a pick to mine rock,Precisa de uma picareta para minerar rocha
 hud.carcass.carrying,Z: put the body down,Z: largar o corpo
 hud.carcass.empty,Nothing left to take · Z: carry,Nada mais a aproveitar · Z: carregar
 hud.carcass.refused.out_of_range,Too far from the body.,Longe demais do corpo.
@@ -516,9 +517,10 @@ tutorial.craft_shovel.body,Craft a stone shovel from a branch and a loose stone.
 tutorial.dig.title,Dig,Cave
 tutorial.dig.body,"Dig into the ground with the shovel. {0} What you dig goes into your pack.","Cave o chão com a pá. {0} O que você cavar vai para a sua mochila."
 tutorial.mine_stone.title,Mine rock,Minere rocha
-tutorial.mine_stone.body,"Dig through the soil and mine the rock under it with the pick. {0} Here the rock is ferrite ore, which the forge smelts.","Cave através da terra e minere a rocha embaixo dela com a picareta. {0} Aqui a rocha é minério de ferrita, que a forja funde."
+tutorial.mine_stone.body,"Mine a boulder or bare rock with the pick: only a pick takes rock. {0} Here the rock holds ferrite ore, which the forge smelts.","Minere um matacão ou rocha exposta com a picareta: só a picareta leva rocha. {0} Aqui a rocha tem minério de ferrita, que a forja funde."
 tutorial.hold_hint,Hold {0} until the bar fills.,Segure {0} até a barra encher.
 tutorial.marker.ore_near_surface,"{0} close under the soil, {1} m away","{0} logo abaixo do solo, a {1} m"
+tutorial.marker.rock_near,"{0} nearby, {1} m away","{0} por perto, a {1} m"
 tutorial.technology.title,Technology,Tecnologia
 tutorial.technology.body,Open the technology window. Research unlocks new recipes.,Abra a janela de tecnologia. A pesquisa libera novas receitas.
 tutorial.research_carpentry.title,Learn carpentry,Aprenda carpintaria

@@ -35,6 +35,7 @@ const tutorial     = require('./gameplay/tutorial')
 const work         = require('./gameplay/work')
 const workTimes    = require('./gameplay/work_times')
 const digBrushes   = require('./gameplay/dig_brushes')
+const boulders     = require('./gameplay/boulders')
 const combos       = require('./gameplay/combos')
 const workClips    = require('./gameplay/work_clips')
 const stoneTools   = require('./gameplay/stone_tools')
@@ -75,6 +76,7 @@ work.validateWork(work.workData(), work.workRefs())
 equipment.validateEquipment(equipment.equipmentData(), equipment.equipmentRefs()) // Phase 295
 workTimes.validateWorkTimes(workTimes.workTimesData(), workTimes.workTimesRefs()) // Phase 259
 digBrushes.validateDigBrushes(digBrushes.digBrushesData(), digBrushes.digBrushesRefs()) // Phase 300
+boulders.validateBoulders(boulders.bouldersData(), boulders.bouldersRefs()) // Phase 303
 combos.validateCombos(combos.combosData()) // Phase 287
 workClips.validateWorkClips(workClips.workClipsData()) // Phase 281
 skillWheel.validateSkillWheel(skillWheel.skillWheelData(), skillWheel.skillWheelRefs()) // Phase 271
@@ -402,6 +404,7 @@ module.exports = defineFabric({
       GearTiers:           gearTiers.GearTiers,
       WorkTimes:           workTimes.WorkTimes,
       DigBrushes:          digBrushes.DigBrushes,
+      Boulders:            boulders.Boulders,
       CombatCombos:        combos.CombatCombos,
       WorkClips:           workClips.WorkClips,
       SkillWheel:          skillWheel.SkillWheel,

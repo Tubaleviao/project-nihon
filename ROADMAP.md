@@ -800,6 +800,12 @@ Acceptance criteria:
   boulder and mines it with the stone pick within the rock budget (`WorkTime` Ferrite or host rock with a
   StonePick, plus the slack).
 
+**Progress:** the fabric half landed: `fabric/gameplay/boulders.js` (`Boulders` world system: per-biome density,
+size range, host rock, ore share and rocky altitude threshold; newcomer ring minimum; the "needs a pick" key
+`hold.needs_pick`), its validator and `tools/check_boulders.js` (CI), the `rock_near` marker kind and `rock` tag on
+the `mine_stone` step, and the new catalog keys. Runtime (world-gen, `WORLDGEN_VERSION`, newcomer edits, pick-only
+hold, marker, tests) pending.
+
 ## Phase 251 — A human playtest: what would make the game fun
 
 The owner plays the game, as a new player would, to find what keeps it from being fun. Per the rule
