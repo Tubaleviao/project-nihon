@@ -484,13 +484,13 @@ Array NativeBake::cut_cells(const Dictionary &p_op, const Dictionary &p_columns)
 	const Array c = p_op["centre"];
 	const int64_t r = p_op["radius"];
 	const int64_t k = p_op["k"];
-	const int32_t cx = int32_t(int64_t(c[0])), cy32 = int32_t(int64_t(c[1])), cz = int32_t(int64_t(c[2]));
-	const int64_t cy = int64_t(c[1]);
+	// 64-bit centre: world mm far from the origin overflow 32 bits; the shape is sampled relative to it.
+	const int64_t cx = int64_t(c[0]), cy = int64_t(c[1]), cz = int64_t(c[2]);
 	const String shape = String(p_op["shape"]);
 	const int kind = shape == "cylinder" ? 1 : (shape == "box" ? 2 : 0);
-	const Vector3i cv(cx, cy32, cz);
-	const int64_t tx0 = fdiv(int64_t(cx) - r, TILE_MM), tx1 = fdiv(int64_t(cx) + r, TILE_MM);
-	const int64_t tz0 = fdiv(int64_t(cz) - r, TILE_MM), tz1 = fdiv(int64_t(cz) + r, TILE_MM);
+	const Vector3i cv(0, 0, 0);
+	const int64_t tx0 = fdiv(cx - r, TILE_MM), tx1 = fdiv(cx + r, TILE_MM);
+	const int64_t tz0 = fdiv(cz - r, TILE_MM), tz1 = fdiv(cz + r, TILE_MM);
 	const int64_t y_lo = cy - r - STEP_MM;
 	const int64_t y_hi = cy + r;
 	// The keys come back out of the Dictionary (a Vector2i built here does not hash like GDScript's): the ones
@@ -511,8 +511,8 @@ Array NativeBake::cut_cells(const Dictionary &p_op, const Dictionary &p_columns)
 	for (const Tile &t : tiles) {
 		const int64_t tx = t.tx, tz = t.tz;
 		{
-			const int32_t px = int32_t(tx * TILE_MM + TILE_MM / 2);
-			const int32_t pz = int32_t(tz * TILE_MM + TILE_MM / 2);
+			const int64_t px = tx * TILE_MM + TILE_MM / 2;
+			const int64_t pz = tz * TILE_MM + TILE_MM / 2;
 			const PackedInt32Array runs = p_columns[t.key];
 			PackedInt32Array cells;
 			for (int64_t i = 0; i + 1 < runs.size(); i += 2) {
@@ -526,7 +526,7 @@ Array NativeBake::cut_cells(const Dictionary &p_op, const Dictionary &p_columns)
 				while (cb + STEP_MM <= rt && cb < to) {
 					const int64_t py = cb + SAMPLE_Y;
 					const int64_t solid = -std::min(py - rb, rt - py);
-					const Vector3i pv(px, int32_t(py), pz);
+					const Vector3i pv(int32_t(px - cx), int32_t(py - cy), int32_t(pz - cz));
 					int64_t sd;
 					if (kind == 1) {
 						sd = cylinder(pv, cv, r, r);

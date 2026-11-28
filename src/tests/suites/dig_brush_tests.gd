@@ -7,6 +7,7 @@ const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const WorkSkillsRef := preload("res://src/character/work_skills.gd")
 const WorkTimeRef := preload("res://src/core/work_time.gd")
 const RecordSanitize := preload("res://src/persistence/record_sanitize.gd")
+const StoneTools := preload("res://src/world/stone_tools.gd")
 
 const Bot := preload("res://src/tests/playtest_bot.gd")
 
@@ -30,6 +31,8 @@ func register() -> void:
 	_run_test("dig brush: one flat dig time for hands and shovel, faster with Mining", _test_work_time)
 	_run_test("dig brush: a claim is bound to the brush that was timed (another normal or tool is refused)", _test_work_claim_bound)
 	_run_test("dig brush: the native rasteriser logs the same cells as the GDScript on 200 random brushes", _test_native_parity)
+	_run_test("dig brush: a dig thousands of km from the origin cuts what the same dig at the origin cuts", _test_far_from_origin)
+	_run_test("dig brush: a pick's brush dig into host rock knocks loose stones loose", _test_brush_loose_stone)
 
 # --- fixtures -------------------------------------------------------------------
 
@@ -512,3 +515,59 @@ func _test_native_parity() -> void:
 	var n := assert_native_parity("NativeBake", "cut_cells", cases, DigBrush.cut_cells_ref, DigBrush.cut_cells, "DigBrush.cut_cells")
 	if n >= 0:
 		assert_eq(n, 200, "all 200 brushes compared")
+
+## Review of Phase 300 — world mm past 2^31 (2 147 km; the planet is 40 000 km round) overflow 32-bit ints: the
+## centre stays 64-bit and the shape is sampled relative to it, in both the GDScript and the native rasteriser.
+func _test_far_from_origin() -> void:
+	var near_cols := _columns(-8, 8, -8, 8, -50000, 2000)
+	var near := DigBrush.cut_cells_ref(_op("sphere", 0, 2000, 0, 1000), near_cols)
+	assert_true(near.size() > 0, "the near dig cuts")
+	for off in [5000000000, 4294967000, 19000000000]:   # 5 000 km, across the 2^32 mm boundary, half way round (on the tile grid)
+		var ot: int = off / DigBrush.TILE_MM
+		var far_cols := _columns(ot - 8, ot + 8, ot - 8, ot + 8, -50000, 2000)
+		var op := _op("sphere", off, 2000, off, 1000)
+		var far := DigBrush.cut_cells_ref(op, far_cols)
+		var nc := 0
+		var fc := 0
+		for t in near:
+			nc += (t[2] as PackedInt32Array).size()
+		for t in far:
+			fc += (t[2] as PackedInt32Array).size()
+		assert_eq(far.size(), near.size(), "at %d mm the dig cuts as many tiles as at the origin" % off)
+		assert_eq(fc, nc, "and as many spans")
+		var cases := [[op, far_cols]]
+		var n := assert_native_parity("NativeBake", "cut_cells", cases, DigBrush.cut_cells_ref, DigBrush.cut_cells, "DigBrush.cut_cells far")
+		if n >= 0:
+			assert_eq(n, 1, "the native rasteriser agrees at %d mm" % off)
+
+## Review of Phase 300 — Phase 260's loose stone survives the brush: a pick dig whose centre cell is natural host
+## rock rolls `StoneTools.loose_stone_at` once, as a single-slab mine does.
+func _test_brush_loose_stone() -> void:
+	var v := _brush_voxel()
+	var inv := _inventory(v)
+	inv._max_weight = 1.0e9
+	inv._max_slots = 1000
+	var stones := 0
+	var rock_digs := 0
+	var x := 16.25
+	var z := 16.25
+	for _i in 60:
+		if inv.get_item_count("StonePick") <= 0:
+			inv.add_item("StonePick", 1)
+		if inv.get_item_count("StoneShovel") <= 0:
+			inv.add_item("StoneShovel", 1)
+		var before := inv.get_item_count(StoneTools.LOOSE_STONE)
+		var top := v.get_voxel_height_at(Vector2(x, z))
+		var r := v.mine_block(Vector3(x, top, z), Vector3.UP, "")
+		if not bool(r.get("success", false)):
+			break
+		if WorkTimeRef.action_for_material(str(r["material"])) != "dig":
+			rock_digs += 1
+		var got := inv.get_item_count(StoneTools.LOOSE_STONE) - before
+		assert_true(got >= 0 and got <= 1, "at most one loose stone per dig")
+		stones += got
+	assert_true(rock_digs > 0, "the column reaches rock (%d rock digs)" % rock_digs)
+	assert_true(stones > 0, "some brush dig into host rock drops a loose stone (%d of %d)" % [stones, rock_digs])
+	assert_true(stones <= rock_digs, "only rock digs drop one")
+	v.free()
+	inv.free()

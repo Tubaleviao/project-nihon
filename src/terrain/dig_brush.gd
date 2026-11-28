@@ -76,8 +76,10 @@ static func bounds(op: Dictionary) -> Array:
 static func shape_sd(op: Dictionary, px: int, py: int, pz: int) -> int:
 	var c: Array = op["centre"]
 	var r: int = op["radius"]
-	var p := Vector3i(px, py, pz)
-	var cv := Vector3i(c[0], c[1], c[2])
+	# Relative to the centre in 64-bit ints first: world mm far from the origin (a 40 000 km planet) overflow a
+	# Vector3i's 32-bit components, the offset inside a brush never does.
+	var p := Vector3i(px - int(c[0]), py - int(c[1]), pz - int(c[2]))
+	var cv := Vector3i.ZERO
 	match str(op["shape"]):
 		"cylinder":
 			return TerrainCsg.cylinder(p, cv, r, r)

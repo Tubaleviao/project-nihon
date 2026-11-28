@@ -21,6 +21,7 @@ const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
 const RecordSanitize := preload("res://src/persistence/record_sanitize.gd")
+const StoneTools := preload("res://src/world/stone_tools.gd")
 
 ## One slab (a tile by a step) in m3: the unit the fabric's `unitVolume` is measured against.
 const SLAB_M3 := 0.5 * 0.5 * 0.125
@@ -349,12 +350,16 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		if not inventory.use_item(tool_name, "dig" if WorkTime.action_for_material(_first_material(result)) == "dig" else "mine"):
 			return fail
 	var level: int = e._edit_level(player_id)
+	# Phase 260 — host rock at the brush's centre cell may knock a loose stone loose, once per dig as a single-slab
+	# mine does; classified before the cut changes the vein reserve.
+	var span := span_of(op, result)
+	var cell := { "bottom": float(span["bottom"]), "top": float(span["bottom"]) + float(DigBrush.STEP_MM) / 1000.0 }
+	var host_rock := bool(e._natural_yield(span["tile"], cell).get("host", false))
 	_apply(op, result, y["deplete"], level, true)
 	_store_remainders(player_id, y["remainders"])
 	var banked_total := 0
 	var best := ""
 	var best_qty := 0
-	var host_rock := false
 	for m in y["units"]:
 		var qty: int = int(y["units"][m])
 		if qty <= 0:
@@ -373,8 +378,9 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		if qty > best_qty:
 			best_qty = qty
 			best = str(m)
+	if banked_total > 0 and host_rock and StoneTools.loose_stone_at(span["tile"], float(span["bottom"])):
+		inventory.add_item(StoneTools.LOOSE_STONE, 1)   # a pack too full for it simply leaves it
 	s._push_inventory(player_id)
-	var span := span_of(op, result)
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
 	GameBus.block_edit_span.emit(span["tile"], float(span["bottom"]), float(span["top"]))
 	var c: Array = op["centre"]
@@ -394,7 +400,23 @@ func _first_material(result: Dictionary) -> String:
 
 ## Put as much of `qty` in the pack as fits (the ground is dug either way); the number banked.
 func _bank(inventory: Node, material: String, qty: int) -> int:
-	var q := qty
+	if inventory.add_item(material, qty):
+		return qty
+	var q := qty - 1
+	if inventory.has_method("can_add_items"):
+		# A brush pays hundreds of units: find the most that fits in log(qty) checks, then add it once.
+		var lo := 0
+		var hi := qty - 1
+		while lo < hi:
+			var mid := (lo + hi + 1) / 2
+			if inventory.can_add_items({ material: mid }):
+				lo = mid
+			else:
+				hi = mid - 1
+		q = lo
+		if q > 0 and inventory.add_item(material, q):
+			return q
+		q -= 1   # can_add_items agreed but add_item did not: fall back to stepping down
 	while q > 0:
 		if inventory.add_item(material, q):
 			return q
@@ -440,7 +462,13 @@ func apply_wire(position: Vector3, normal: Vector3, text: String, level: int) ->
 		return { "applied": false }
 	var op: Dictionary = d["op"]
 	var c: Array = op["centre"]
-	if Vector3(c[0], c[1], c[2]).distance_to(position * 1000.0) > 2000.0 + float(op["radius"]):
+	# In doubles: a float32 Vector3 of world mm far from the origin is metres off. `position` itself is float32, so
+	# the slack grows by its own rounding (2^-23 of its size, doubled for the host's own rounding: m x 2.4e-4 = mm).
+	var dx := float(c[0]) - float(position.x) * 1000.0
+	var dy := float(c[1]) - float(position.y) * 1000.0
+	var dz := float(c[2]) - float(position.z) * 1000.0
+	var slack := 2000.0 + float(op["radius"]) + (absf(position.x) + absf(position.y) + absf(position.z)) * 2.4e-4
+	if sqrt(dx * dx + dy * dy + dz * dz) > slack:
 		return { "applied": false }   # a centre nowhere near where the change says it is
 	var result := preview(op, str(d["tool"]))
 	if (result["tiles"] as Array).is_empty():
