@@ -17,6 +17,9 @@ Which brush a dig makes: bare hands and each shovel or pick have a shape, a radi
 | `blend` | decimal | yes | Default smooth-blend k in metres for the rim of a dig |
 | `minRadius` | decimal | yes | Under this radius a dig is the single slab (one tile) |
 | `digSeconds` | decimal | yes | Work time of one brush dig in seconds at novice Mining, any tool (the tool sets the size); Mining tiers divide it (Phase 274) |
-| `brushes` | json | yes | { hands \| <tool item>: { shape: sphere\|cylinder\|box, radius, cuts: [material] } } |
+| `fillMaterials` | json | yes | Loose natural materials a fill can spend from the pack, by volume at the unit volume (Phase 301) |
+| `shapeSeconds` | decimal | yes | Work time of one fill, flatten or smooth hold in seconds at novice Mining; Mining tiers divide it (Phase 301) |
+| `smoothMaxSteps` | integer | yes | Most STEP_HEIGHT steps one smooth hold moves a column top toward its neighbours mean (Phase 301) |
+| `brushes` | json | yes | { hands \| <tool item>: { shape: sphere\|cylinder\|box, radius, cuts: [material], ops: [dig\|fill\|flatten\|smooth] } } |
 | `unitVolume` | json | yes | { default: m3 per yielded unit, overrides: { <material>: m3 } } |
 

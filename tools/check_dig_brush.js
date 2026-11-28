@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Phase 300 — proves the dig-brush validator rejects bad tables: a radius over the cap or not positive, an unknown
 // shape, a cut material that does not exist, a digging tool with no brush, a brush for an unknown item, a bad unit
-// volume; the shipped table passes.
+// volume; Phase 301: an unknown op, a shaping op on a pick or hands, a fill material that is not loose natural ground;
+// the shipped table passes.
 //   node tools/check_dig_brush.js
 'use strict';
 const b = require('../fabric/gameplay/dig_brushes');
@@ -43,5 +44,19 @@ expect('a negative override fails', (d) => { d.unitVolume.overrides.Soil = -1; }
 expect('minRadius at the cap fails', (d) => { d.minRadius = d.radiusCap; }, /minRadius must be under radiusCap/);
 expect('a radius under minRadius fails', (d) => { d.brushes.hands.radius = d.minRadius / 2; }, /hands\.radius .* under minRadius/);
 expect('a zero skill step fails', (d) => { d.skillRadiusPerTier = 0; }, /skillRadiusPerTier must be/);
+// Phase 301 — ground ops.
+expect('the shovel can do every op', (d) => { d.brushes.StoneShovel.ops = ['dig', 'fill', 'flatten', 'smooth']; }, null);
+expect('an unknown op fails', (d) => { d.brushes.StoneShovel.ops.push('tamp'); }, /ops "tamp" is not one of/);
+expect('a missing ops list fails', (d) => { delete d.brushes.hands.ops; }, /hands\.ops must be a list/);
+expect('a duplicate op fails', (d) => { d.brushes.StoneShovel.ops.push('fill'); }, /ops lists "fill" twice/);
+expect('a tool with no dig op fails', (d) => { d.brushes.StoneShovel.ops = ['fill']; }, /StoneShovel\.ops must include dig/);
+expect('a pick that fills fails', (d) => { d.brushes.StonePick.ops.push('fill'); }, /StonePick\.ops "fill" is beyond a pick/);
+expect('hands that flatten fail', (d) => { d.brushes.hands.ops.push('flatten'); }, /hands\.ops "flatten" is beyond a hands/);
+expect('a fill material that is not natural fails', (d) => { d.fillMaterials.push('Concrete'); }, /fillMaterials "Concrete" is not a natural terrain material/);
+expect('a fill material that is stone fails', (d) => { d.fillMaterials.push('Ashite'); }, /fillMaterials "Ashite" is not loose ground/);
+expect('Grass is not a fill material', (d) => { d.fillMaterials.push('Grass'); }, /fillMaterials "Grass" is not loose ground/);
+expect('no fill materials fails', (d) => { d.fillMaterials = []; }, /fillMaterials must list/);
+expect('a zero shapeSeconds fails', (d) => { d.shapeSeconds = 0; }, /shapeSeconds must be/);
+expect('a fractional smoothMaxSteps fails', (d) => { d.smoothMaxSteps = 0.5; }, /smoothMaxSteps must be/);
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log('all dig-brush checks passed');

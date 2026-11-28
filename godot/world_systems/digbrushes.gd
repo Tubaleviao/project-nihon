@@ -9,5 +9,8 @@ extends Resource
 @export var blend: float
 @export var minRadius: float
 @export var digSeconds: float
+@export var fillMaterials: Array
+@export var shapeSeconds: float
+@export var smoothMaxSteps: int
 @export var brushes: Dictionary
 @export var unitVolume: Dictionary
