@@ -27,6 +27,7 @@ func register() -> void:
 	_run_test("terrain materials: every layer has height and luminance floors in 0..1 and the material binds them (Phase 285)", _test_height_floors_table)
 	_run_test("terrain materials: a map whose darkest 1% is black is rejected for the placeholder, the public maps pass (Phase 285)", _test_dark_map_rejected)
 	_run_test("terrain materials: the low quality setting drops to biplanar with no detail, and auto is low on the Compatibility renderer", _test_low_quality)
+	_run_test("terrain materials: a dug surface shows soil, rock and fill by depth (Phase 301)", _test_dug_surface_by_depth)
 	_run_test("terrain materials: ground dug below the natural surface draws the dug-ground soil, not turf (Phase 300)", _test_dug_ground_soil)
 
 func _near(a: float, b: float, tol: float, msg: String) -> void:
@@ -463,3 +464,50 @@ func _test_dug_ground_soil() -> void:
 	var tops := TerrainWeights.dug_tops(Vector2i.ZERO, heightmap,
 		{ "%d,0" % (n + 3): [{ "op": "remove" }], "%d,9" % (n + 3): [{ "op": "remove" }] }, { "1,0": strip })
 	assert_eq(tops.keys(), ["%d,0" % (n + 3)], "a strip's filled row counts, its null rows are left out")
+
+## Phase 301: a dug surface shows what it is. Natural top 2 m, biome topsoilDepth 3: a vertex dug 1 m is soil, one
+## dug 4 m is host rock, an untouched column keeps the surface material, a filled span shows its fill, over a pit too.
+func _test_dug_surface_by_depth() -> void:
+	var t := TerrainWeights.table()
+	var soil := int(t["dug"])
+	var rock := int(t["rock"])
+	var sand := -1
+	for l in t["layers"]:
+		if str(l["name"]) == "TerrainSand":
+			sand = int(l["layer"])
+	assert_true(sand >= 0 and rock >= 0 and soil != rock, "soil, rock and sand layers exist")
+	assert_eq(float(GameData.BIOMES["TemperateForest"].get("topsoilDepth")), 3.0, "the biome's topsoil is 3 m")
+	var grass := TerrainWeights.biome_layer(t, "TemperateForest")
+	var n := VoxelConsts.CHUNK_SIZE
+	var heightmap: Array = []
+	heightmap.resize(n * n)
+	heightmap.fill(10.0)
+	# tile 5,5: dug; 7,5: dug 4 m with sand fill over its floor; 9,5: only filled; 11,5: untouched
+	var verts := PackedVector3Array([Vector3(2.6, 9.0, 2.6), Vector3(2.6, 6.0, 2.6), Vector3(3.6, 6.2, 2.6), Vector3(5.6, 10.0, 2.6), Vector3(5.6, 9.0, 2.6), Vector3(6.6, 10.0, 2.6)])
+	var w0 := PackedByteArray()
+	var w1 := PackedByteArray()
+	w0.resize(verts.size() * 4)
+	w1.resize(verts.size() * 4)
+	for i in verts.size():
+		TerrainWeights.pack({ grass: 1.0 }, w0, w1, i)
+	var built := { "vertices": verts, "custom0": w0, "custom1": w1, "smooth_vertex_count": verts.size() }
+	var edits := {
+		"5,5": [{ "op": "remove", "bottom": 8.5, "top": 10.0 }],       # verts 0 (1 m down), 1 (4 m down)
+		"7,5": [{ "op": "remove", "bottom": 6.0, "top": 10.0 }, { "op": "add", "bottom": 6.0, "top": 6.5, "material": "", "fill": "Sand" }],
+		"11,5": [{ "op": "add", "bottom": 10.0, "top": 10.5, "material": "", "fill": "Soil" }],
+	}
+	# x 2.6 -> tile 5; 3.6 -> tile 7; 5.6 -> tile 11; 6.6 -> tile 13 (untouched)
+	TerrainWeights.apply_dug(built, Vector2i.ZERO, heightmap, { "edits": edits })
+	var at := func(i: int) -> Dictionary: return TerrainWeights.unpack(built["custom0"], built["custom1"], i)
+	var dom := func(w: Dictionary) -> int:
+		var best := -1
+		for l in w:
+			if best < 0 or float(w[l]) > float(w[best]):
+				best = int(l)
+		return best
+	assert_eq(int(dom.call(at.call(0))), soil, "dug 1 m: the soil layer")
+	assert_eq(int(dom.call(at.call(1))), rock, "dug 4 m: the host rock layer")
+	assert_eq(int(dom.call(at.call(2))), sand, "a vertex in a sand fill over a dug pit shows the fill")
+	assert_eq(int(dom.call(at.call(3))), soil, "a soil-filled span shows soil layer")
+	assert_eq(int(dom.call(at.call(5))), grass, "an untouched column keeps the surface material")
+	assert_true(float(at.call(5).get(grass, 0.0)) > 0.99, "untouched column is all surface material")

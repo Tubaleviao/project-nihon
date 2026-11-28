@@ -23,6 +23,7 @@ const WorldShape := preload("res://src/terrain/world_shape.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
+const VoxelSliceScript := preload("res://src/terrain/voxel_slice.gd")
 
 ## At most this many materials weigh on one vertex.
 const SLOTS := 4
@@ -302,14 +303,22 @@ static func apply_gd(built: Dictionary, chunk_pos: Vector2i, biomes: Dictionary,
 	built["custom0"] = w0
 	built["custom1"] = w1
 
-## Phase 300 — dug ground shows soil. Ground a player dug below the natural surface is no longer turf, snow or
-## cliff rock: a natural vertex in a tile with a `remove` edit, below that tile's natural top, takes the fabric's
-## `dugGround` layer, all of it from `DUG_FULL` metres down and fading in from `DUG_START` (the rim of a pit
-## blends into the grass round it). Runs after `apply` (native or GDScript) on the few edited tiles, so the
-## native weights stay as they are. `gathered` is the build input (`edits`, `neighbour_heightmaps`); a chunk
-## with no `remove` edit is left untouched.
+## Phase 300/301 — a dug surface shows what it is. Ground a player dug below the natural surface is no longer
+## turf, snow or cliff rock. A natural vertex in a tile with a `remove` edit, below that tile's natural top,
+## reads its depth `d` under that top: from `DUG_START` it fades in the dug share (full from `DUG_FULL`), and
+## that share is the biome's soil (the `dugGround` layer) within the biome's `topsoilDepth` and the host rock
+## (the `rock` layer) below it, eased over `SOIL_BAND` round the boundary, the same depth rule
+## `VoxelEdit._natural_yield` yields by, so what a pit looks like is what it gives. The biome is the one the
+## surface shows (`VoxelSlice.blended_biome` over `gathered["biomes"]`). Vein ore keeps the mesh's deposit
+## tints (`voxel_mesh.gd`); the weights do not look a vein up. A filled span (an `add` op carrying `fill`)
+## shows its own material's layer (`fill_layer`) on every natural vertex within `FILL_EPS` of it, over any
+## dug depth; a tile with only fill is touched too (no turf on it). Runs after `apply` (native or GDScript) on
+## the few edited tiles, so the native weights stay as they are. `gathered` is the build input (`edits`,
+## `neighbour_heightmaps`, `biomes`); a chunk with no such edit is left untouched.
 const DUG_START := 0.06   # under half a step: the smooth mesh's own wobble round an untouched top
 const DUG_FULL := 0.125   # one step: the least a dig takes
+const SOIL_BAND := 0.25   # metres over which soil eases into rock, centred on the topsoil depth
+const FILL_EPS := 0.06    # metres a vertex may lie outside a filled span and still show it
 
 static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, gathered: Dictionary) -> void:
 	var t := table()
@@ -328,23 +337,71 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 		return
 	var extent := float(VoxelConsts.CHUNK_SIZE) * VoxelConsts.TILE_SIZE
 	var corner := Vector2(chunk_pos) * extent if bool(built.get("local", false)) else Vector2.ZERO
+	var rock := int(t.get("rock", -1))
+	if rock < 0:
+		rock = layer
+	var fills := fill_spans(edits, t)
+	var biomes: Dictionary = gathered.get("biomes", {})
+	var own := str(biomes.get(_key(chunk_pos), DEFAULT_BIOME))
+	var topsoil := {}   # tile key -> topsoilDepth of the biome shown there
 	for i in natural:
 		var v := verts[i]
-		var k := VoxelConsts.tile_key(Vector2i(floori((v.x + corner.x) / VoxelConsts.TILE_SIZE), floori((v.z + corner.y) / VoxelConsts.TILE_SIZE)))
+		var tile := Vector2i(floori((v.x + corner.x) / VoxelConsts.TILE_SIZE), floori((v.z + corner.y) / VoxelConsts.TILE_SIZE))
+		var k := VoxelConsts.tile_key(tile)
 		if not tops.has(k):
 			continue
-		var f := smoothstep(DUG_START, DUG_FULL, float(tops[k]) - v.y)
-		if f <= 0.0:
-			continue
-		var w := unpack(w0, w1, i)
-		_take(w, layer, f)
+		var filled := -1
+		for span in fills.get(k, []):
+			if v.y >= float(span[0]) - FILL_EPS and v.y <= float(span[1]) + FILL_EPS:
+				filled = int(span[2])
+		var w: Dictionary
+		if filled >= 0:
+			w = { filled: 1.0 }
+		else:
+			var depth := float(tops[k]) - v.y
+			var f := smoothstep(DUG_START, DUG_FULL, depth)
+			if f <= 0.0:
+				continue
+			if not topsoil.has(k):
+				var xz := (Vector2(tile) + Vector2(0.5, 0.5)) * VoxelConsts.TILE_SIZE
+				var b: String = VoxelSliceScript.blended_biome(xz, biomes, own)
+				var res: Variant = GameData.BIOMES.get(b, null)
+				var td: Variant = res.get("topsoilDepth") if res != null else null
+				topsoil[k] = float(td) if td != null else 0.0
+			var edge := float(topsoil[k])
+			var to_rock := smoothstep(edge - SOIL_BAND * 0.5, edge + SOIL_BAND * 0.5, depth)
+			w = unpack(w0, w1, i)
+			for l in w:
+				w[l] = float(w[l]) * (1.0 - f)
+			w[layer] = float(w.get(layer, 0.0)) + f * (1.0 - to_rock)
+			w[rock] = float(w.get(rock, 0.0)) + f * to_rock
+			w = _top(w)
 		for l in LAYERS:
 			_write(w0, w1, i * 4, l, 0)
-		pack(_top(w), w0, w1, i)
+		pack(w, w0, w1, i)
 	built["custom0"] = w0
 	built["custom1"] = w1
 
-## `{ tile key: natural top }` of the tiles in and round `chunk_pos` that carry a `remove` edit (a dig); a ring
+## `{ tile key: [[bottom, top, layer]] }` of the filled spans in `edits`: an `add` op with a `fill` item
+## material and no block material. The layer is the terrain material named `Terrain<fill>` (Sand -> TerrainSand),
+## `Soil` and any fill with no terrain material of its own the dug-ground soil.
+static func fill_spans(edits: Dictionary, t: Dictionary) -> Dictionary:
+	var out := {}
+	for key in edits:
+		for op in edits[key]:
+			if not (op is Dictionary) or str(op.get("op", "")) != "add" or str(op.get("fill", "")) == "" or str(op.get("material", "")) != "":
+				continue
+			var layer := int(t.get("dug", -1))
+			for l in t.get("layers", []):
+				if str(l["name"]) == "Terrain" + str(op["fill"]):
+					layer = int(l["layer"])
+			if layer >= 0:
+				if not out.has(str(key)):
+					out[str(key)] = []
+				out[str(key)].append([float(op.get("bottom", 0.0)), float(op.get("top", 0.0)), layer])
+	return out
+
+## `{ tile key: natural top }` of the tiles in and round `chunk_pos` that carry a `remove` edit (a dig) or a fill; a ring
 ## tile whose neighbour heightmap was not gathered is left out.
 static func dug_tops(chunk_pos: Vector2i, heightmap: Array, edits: Dictionary, neighbours: Dictionary) -> Dictionary:
 	var out := {}
@@ -352,7 +409,8 @@ static func dug_tops(chunk_pos: Vector2i, heightmap: Array, edits: Dictionary, n
 	for key in edits:
 		var dug := false
 		for op in edits[key]:
-			if op is Dictionary and str((op as Dictionary).get("op", "")) == "remove":
+			if op is Dictionary and (str((op as Dictionary).get("op", "")) == "remove" \
+					or (str((op as Dictionary).get("op", "")) == "add" and str((op as Dictionary).get("fill", "")) != "")):
 				dug = true
 				break
 		if not dug:
