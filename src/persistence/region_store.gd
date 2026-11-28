@@ -391,7 +391,8 @@ static func op_valid(op: Variant) -> bool:
 		"add", "remove":
 			if not (_is_finite_number(d.get("bottom", null)) and _is_finite_number(d.get("top", null))):
 				return false
-			return d["op"] == "remove" or d.get("material", "") is String
+			# Phase 301 — a fill's `fill` (the item material of the natural ground it added) is a String too.
+			return d["op"] == "remove" or (d.get("material", "") is String and d.get("fill", "") is String)
 		"deplete":
 			return d.get("vein", null) is String and _is_whole_number(d.get("taken", null)) and int(d["taken"]) >= 0
 		LEGACY_OP:

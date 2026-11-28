@@ -32,6 +32,7 @@ extends RefCounted
 ## are never touched here: the item appears when the host says so.
 
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
+const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 
 const TIMEOUT_MSEC := 5000
 const MAX_PENDING := 64
@@ -83,7 +84,7 @@ func predict(action: String, position: Vector3, normal: Vector3, material: Strin
 		return 0
 	if action == "place" and (material == "" or not GameData.MATERIALS.has(material)):
 		return 0
-	if action != "mine" and action != "place":
+	if action != "mine" and action != "place" and not GroundShaping.OPS.has(action):
 		return 0
 	var e := {
 		"action": action, "position": position, "normal": normal, "material": material,
@@ -95,6 +96,12 @@ func predict(action: String, position: Vector3, normal: Vector3, material: Strin
 		var brush: Dictionary = s._edit._dig.plan(position, normal, "", exact)
 		if not brush.is_empty():
 			e["dig"] = brush
+	if GroundShaping.OPS.has(action):
+		# Phase 301 — this client's own plan of the op and, for a fill, what its own pack would pay it with.
+		var shape: Dictionary = s._edit._shape.plan(action, position, normal, "", exact) if s._edit.brush_enabled else {}
+		if shape.is_empty():
+			return 0
+		e["shape"] = shape
 	if not _apply(e, EditRemesh.PRIMARY):
 		_untrack_unused()
 		return 0
@@ -128,8 +135,8 @@ func on_host_edit(action: String, position: Vector3, normal: Vector3, material: 
 	for k in [s._tile_key(tile)] + ([s._tile_key(host_span["tile"])] if not host_span.is_empty() else []):
 		if not watch.has(k):
 			watch.append(k)
-	if action == "dig":   # Phase 300: every tile the host's brush can write (and the anchors of the veins it reaches)
-		for k in s._edit._dig.wire_watch(material):
+	if action == "dig" or action == "shape":   # Phase 300/301: every tile the host's op can write (and vein anchors)
+		for k in _wire(action).wire_watch(material):
 			if not watch.has(k):
 				watch.append(k)
 	var before := _logs(watch)
@@ -139,10 +146,15 @@ func on_host_edit(action: String, position: Vector3, normal: Vector3, material: 
 	if not own.is_empty():
 		_pending.erase(int(conf["seq"]))
 	# The host's edit, on the host's state.
-	var derived: Dictionary = s._edit._dig.wire_span(material) if action == "dig" else _span_at(action, tile, position, normal)
-	if action == "dig" and not derived.is_empty():
+	var brushed := action == "dig" or action == "shape"
+	var derived: Dictionary = _wire(action).wire_span(material) if brushed else _span_at(action, tile, position, normal)
+	if brushed and not derived.is_empty():
 		tile = derived["tile"]
-	if action != "dig" and not host_span.is_empty() and not _same_span(derived, host_span, tile):
+	if action == "shape" and not own.is_empty() and own.has("shape") and str(own["action"]) == "flatten":
+		var w: Dictionary = s._edit._shape.decode(material)
+		if not w.is_empty():
+			s._edit._shape.note_plane("", w["op"])   # the host's plane is the one this player's next holds keep
+	if not brushed and not host_span.is_empty() and not _same_span(derived, host_span, tile):
 		resyncs += 1
 		_apply_host_span(action, host_span, derived, material)
 	else:
@@ -218,6 +230,8 @@ func clear() -> void:
 func _apply(e: Dictionary, level: int) -> bool:
 	if e.has("dig"):
 		return _apply_dig(e, level)
+	if e.has("shape"):
+		return _apply_shape(e, level)
 	var action := str(e["action"])
 	var tile: Vector2i = s._resolve_edit_tile(action, e["position"], e["normal"])["tile"]
 	var keys: Array = s._edit._edit_keys(action, tile, e["position"], e["normal"])
@@ -268,6 +282,49 @@ func _apply_dig(e: Dictionary, level: int) -> bool:
 	e["span"] = span
 	e["partial"] = s._partial_chunks.keys().filter(func(c) -> bool: return not marks.has(c))
 	return true
+
+## Phase 301 — a fill, flatten or smooth prediction, the whole op at once like a brush dig. A fill or flatten adds
+## the first fill material this client's pack shows enough of (none: a fill is not predicted, a flatten only cuts);
+## the host's own choice replaces it on confirmation.
+func _apply_shape(e: Dictionary, level: int) -> bool:
+	var sh: RefCounted = s._edit._shape
+	var kind: String = e["shape"]["kind"]
+	var op: Dictionary = e["shape"]["op"]
+	var result: Dictionary = sh.preview(kind, op, str(e["shape"]["tool"]), "?")
+	e["keys"] = []
+	e["span"] = {}
+	e["vein"] = ""
+	e["veins"] = []
+	e["partial"] = []
+	if kind != "smooth":
+		var fill := ""
+		if int(result["added"]) > 0:
+			var sp: Dictionary = sh.spend_plan(s.inventory_slice, {}, int(result["added"]))
+			fill = str(sp.get("material", ""))
+			if fill == "" and kind == "fill":
+				return false
+		result = sh._named(result, fill)
+	if sh.is_empty_result(result):
+		return false
+	var keys: Array = sh.keys_of(result)
+	e["keys"] = keys
+	e["veins"] = (result["veins"] as Dictionary).keys()
+	for k in keys:
+		if not _auth.has(k):
+			_auth[k] = _log(k)
+	var span: Dictionary = sh.span_of(op, result)
+	e["tile"] = span["tile"]
+	var marks: Dictionary = s._partial_chunks.duplicate()
+	sh._apply(op, result, s._edit._dig.estimate_deplete(result), level)
+	if kind == "flatten":
+		sh.note_plane("", op)
+	e["span"] = span
+	e["partial"] = s._partial_chunks.keys().filter(func(c) -> bool: return not marks.has(c))
+	return true
+
+## The peer half of a host brush op: the dig's, or the ground shaping's.
+func _wire(action: String) -> RefCounted:
+	return s._edit._shape if action == "shape" else s._edit._dig
 
 ## Every tracked tile back to the host's log; the depletion of each vein a pending prediction mined read back off
 ## its anchor's log; the partial marks the predictions added dropped.

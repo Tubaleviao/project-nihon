@@ -942,6 +942,12 @@ work.tool.hands,Bare hands,Mãos nuas
 work.tool.pick,Pick,Picareta
 work.tool.axe,Axe,Machado
 work.tool.shovel,Shovel,Pá
+controls.shovel_mode,"Shovel: {0} ({1} to change)","Pá: {0} ({1} para mudar)"
+shovel.op.dig,dig,cavar
+shovel.op.fill,fill,preencher
+shovel.op.flatten,flatten,aplanar
+shovel.op.smooth,smooth,alisar
+notice.ground_fill_short,Not enough loose ground in your pack to fill this ({0}).,Não há terra solta suficiente na sua mochila para preencher isto ({0}).
 controls.work_keep_holding,Keep holding {0},Continue segurando {0}
 controls.work_released_early,Released too early: hold until the bar fills,Soltou cedo demais: segure até a barra encher
 win.station,{0},{0}

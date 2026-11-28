@@ -584,6 +584,10 @@ signal station_window_requested(station_id: String)
 ## Phase 119 — the declared arity is the emitters' arity.
 signal block_mine_requested(position: Vector3, normal: Vector3, player_id: String, exact: Dictionary)
 
+## Phase 301 — a fill, flatten or smooth hold completed (`kind`), aimed like `block_mine_requested`: the host shapes
+## the ground from its own tool, skill and runs (`VoxelEdit.shape_ground`), a client predicts it and sends the intent.
+signal ground_shape_requested(kind: String, position: Vector3, normal: Vector3, player_id: String, exact: Dictionary)
+
 ## Request to place a voxel block against the hit face (PlayerSlice on
 ## middle-click). normal is the face normal used to pick the target column.
 ##

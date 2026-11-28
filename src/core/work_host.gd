@@ -5,6 +5,7 @@ extends RefCounted
 
 const WorkTime := preload("res://src/core/work_time.gd")
 const WorkSession := preload("res://src/core/work_session.gd")
+const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 
 var sessions := WorkSession.new()
 var tree_slice: Node = null
@@ -71,6 +72,16 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		# is timed with the pick when one is held.
 		if action == "chop" and WorkTime.held_tool(inventory, "mine") != "":
 			action = "mine"
+	elif GroundShaping.OPS.has(kind):
+		# Phase 301 — a fill, flatten or smooth hold: the host's own op (refused when the held tool cannot do it),
+		# timed `shapeSeconds` over Mining; the plan binds the claim to that op and tool.
+		if voxel_slice == null or not voxel_slice._edit.brush_enabled:
+			return {}
+		var st: Dictionary = voxel_slice._edit._shape.work_target(kind, pos, normal, player_id, exact)
+		if st.is_empty():
+			return {}
+		return { "key": str(st["key"]), "action": "dig", "material": str(st["material"]), "duration": float(st["seconds"]),
+			"plan": str(st["plan"]) }
 	else:
 		return {}
 	var tool := WorkTime.held_tool(inventory, action)

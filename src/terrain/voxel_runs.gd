@@ -35,6 +35,59 @@ static func apply_run_ops(runs: Array, ops: Array) -> Array:
 		# is how a corrupt edit list silently eats terrain (see `_normalise_ops`).
 	return out
 
+## Phase 301 — the filled spans a tile's op log leaves: `[[bottom, top, material], ...]` ascending, where a fill
+## (`{"op": "add", "material": "", "fill": "<item>"}`) put natural ground of that item's material. Replayed in
+## order: a fill adds its span to its material's set, any other add or a remove takes its span out of every set
+## (the last writer of a cell names it). The runs themselves stay natural; this is only what digging them yields
+## and what the surface shows. Pure.
+static func fill_spans(ops: Array) -> Array:
+	var sets: Dictionary = {}   # material -> [[bottom, top], ...]
+	for op in ops:
+		if not (op is Dictionary):
+			continue
+		var o: Dictionary = op
+		var kind := str(o.get("op", ""))
+		if kind != "add" and kind != "remove":
+			continue
+		var bottom := float(o.get("bottom", 0.0))
+		var top := float(o.get("top", 0.0))
+		if top <= bottom:
+			continue
+		for m in sets.keys():
+			var kept: Array = []
+			for seg in sets[m]:
+				for part in subtract_runs({ "bottom": seg[0], "top": seg[1] }, [{ "bottom": bottom, "top": top }]):
+					kept.append([float(part["bottom"]), float(part["top"])])
+			sets[m] = kept
+		var fill: Variant = o.get("fill", "")
+		if kind == "add" and str(o.get("material", "")) == "" and fill is String and fill != "":
+			var list: Array = sets.get(fill, [])
+			list.append([bottom, top])
+			sets[fill] = _merge_segments(list)
+	var out: Array = []
+	for m in sets:
+		for seg in sets[m]:
+			out.append([float(seg[0]), float(seg[1]), str(m)])
+	out.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else str(a[2]) < str(b[2]))
+	return out
+
+## The fill material of the cell holding `y` in a tile with op log `ops`, "" when it is not filled ground.
+static func fill_at(ops: Array, y: float) -> String:
+	for seg in fill_spans(ops):
+		if float(seg[0]) - 0.000001 <= y and y < float(seg[1]) - 0.000001:
+			return str(seg[2])
+	return ""
+
+static func _merge_segments(list: Array) -> Array:
+	list.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var out: Array = []
+	for seg in list:
+		if not out.is_empty() and float(seg[0]) <= float(out[-1][1]) + 0.000001:
+			out[-1][1] = maxf(float(out[-1][1]), float(seg[1]))
+		else:
+			out.append([float(seg[0]), float(seg[1])])
+	return out
+
 ## Add a solid span, merging it with runs of the SAME material it touches or
 ## overlaps. Material is part of a run's identity: a placed block stays its own run
 ## above the natural ground, so the natural base keeps the biome's colour instead

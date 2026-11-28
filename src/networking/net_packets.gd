@@ -2,6 +2,7 @@ extends RefCounted
 ## Packets: the network profile (and its `--net-profile` boot apply), the client-to-host router `_route_c2h`, the `send_*` helpers for combat, work, gestures, held items, carcasses and admin, the intent forwarders, the receive-side seq dedup in front of the router, the trade-invite party lookup, the block damage broadcast and block-edit validation (reach check included). Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: state relay and looks (`net_relay.gd`) or the host session (`net_session.gd`).
 
 const HeldItem := preload("res://src/character/held_item.gd")
+const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 var sl: Node
 
 func _init(slice: Node) -> void:
@@ -728,6 +729,11 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			elif action == "place":
 				GameBus.block_place_requested.emit(
 					ipos, inorm, sl._actor_id(sender), str(payload.get("material", "")), iexact)
+			elif GroundShaping.OPS.has(action):
+				# Phase 301 — fill / flatten / smooth: the completion of a hold the host timed for that op; the host
+				# plans the op from its own tool, skill and runs (a tool without the op plans nothing).
+				if _work_claimed(sender, action, "", ipos, inorm, iexact):
+					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
 			else:
 				sl.Diag.error("NetworkingSlice: unknown block_edit_intent action '%s'" % action)
 			# Nothing applied it (the edit's `block_changed` clears the mark): the prediction is refused.
@@ -991,7 +997,7 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 	if kind == "tree":
 		if not sl._chop_is_in_reach(sender, tree_id):
 			return
-	elif kind == "block":
+	elif kind == "block" or GroundShaping.OPS.has(kind):
 		if payload.has("pk") and not sl.WorldPos.packet_has_pos(payload):
 			sl._warn_malformed_position(sender)
 			return
@@ -1059,7 +1065,8 @@ func on_block_changed(action: String, position: Vector3, normal: Vector3, materi
 		"material": material,
 	}
 	# Phase 300 — a mine intent the host answered with a brush op ("dig") is still that intent's confirmation.
-	if not _edit_ack.is_empty() and (str(_edit_ack["action"]) == action or (action == "dig" and str(_edit_ack["action"]) == "mine")):
+	if not _edit_ack.is_empty() and (str(_edit_ack["action"]) == action or (action == "dig" and str(_edit_ack["action"]) == "mine") \
+			or (action == "shape" and GroundShaping.OPS.has(str(_edit_ack["action"])))):
 		if int(_edit_ack["seq"]) > 0:
 			packet["edit_seq"] = int(_edit_ack["seq"])
 			packet["by"] = int(_edit_ack["peer"])

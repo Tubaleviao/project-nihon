@@ -8,6 +8,8 @@ const PlayerSlice := preload("res://src/player/player_slice.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
+const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
+const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 
 ## Phase 208 — the host stands a chest of its own clan (the client is not in it) at the client's feet, holding five
 ## Thornwood. The client uses it and asks to take one: both are refused, the chest still holds five, the
@@ -1344,6 +1346,78 @@ func _dig_runs(voxel: Node, ops: Array) -> String:
 				runs.append("%.3f-%.3f:%s" % [float(run["bottom"]), float(run["top"]), str(run["material"])])
 			parts.append("%d,%d=%s" % [tx, tz, ",".join(runs)])
 	return "%s;%s" % [str(ops[-1]).split("|")[0], ";".join(parts)]
+
+## Phase 301 — a client flattens with the stone shovel (kept from `dig_brush_synced`) beside that step's pit, soil in
+## its pack for the fill: the host plans the op and the plane from its own copy, broadcasts the one `shape` op, and
+## the host and the client hold the same runs and the same filled spans on every tile the op's bounds touch.
+func ground_flatten_synced(h: Node) -> void:
+	var voxel: Node = h._root._voxel
+	var ops: Array = []
+	var on_changed := func(action: String, _p: Vector3, _n: Vector3, material: String) -> void:
+		if action == "shape":
+			ops.append(material)
+	GameBus.block_changed.connect(on_changed)
+	var detail := ""
+	var ok := false
+	if h._role == "host":
+		var bound: String = h._live_bound_id()
+		var pack: Node = h._root._registry.get_inventory(bound)
+		var before: Dictionary = pack.get_contents().duplicate()
+		var added := false
+		for n in [FLATTEN_SOIL, 20, 10, 5, 2, 1]:   # as much as the pack still carries after the earlier steps
+			if pack.add_item("Soil", n):
+				added = true
+				break
+		h._root._chest_wiring._push_inventory(bound)
+		var came: bool = await h._await_until(func() -> bool: return not ops.is_empty(), h._step_timeout() * 4.0)
+		await h._await_settle(1.5 * h._time_scale)
+		detail = _shape_runs(voxel, ops) if came else "no_flatten_came-added%d-bound%s" % [int(added), bound]
+		ok = came
+		var extra: Dictionary = {}   # the soil and the cut's yield go back, so later steps find the pack as it was
+		var now: Dictionary = pack.get_contents()
+		for item in now:
+			var n: int = int(now[item]) - int(before.get(item, 0))
+			if n > 0 and item != "StoneShovel":
+				extra[item] = n
+		if not extra.is_empty():
+			pack.consume_items(extra)
+			h._root._chest_wiring._push_inventory(bound)
+	else:
+		var soil: bool = await h._await_until(func() -> bool: return h._root._inventory.get_item_count("Soil") >= 1 \
+			and h._root._inventory.get_item_count("StoneShovel") >= 1, h._step_timeout() * 2.0)
+		if not soil:
+			h._report("ground_flatten_synced", "fail", "soil_never_synced-%s" % str(h._root._inventory.get_contents().keys()))
+			GameBus.block_changed.disconnect(on_changed)
+			return
+		var body: Vector3 = h._root._player.get_position()
+		var xz := Vector2(body.x + PREDICT_OFFSET_M + 0.5, body.z)
+		var top: float = voxel.get_voxel_height_at(xz)
+		GameBus.ground_shape_requested.emit("flatten", Vector3(xz.x, top, xz.y), Vector3.UP, "", {})
+		var got: bool = await h._await_until(func() -> bool: return not ops.is_empty() and voxel._predict.pending_count() == 0, h._step_timeout() * 3.0)
+		await h._await_settle(1.5 * h._time_scale)
+		detail = _shape_runs(voxel, ops) if got else "never_flattened-pending%d" % voxel._predict.pending_count()
+		ok = got
+	GameBus.block_changed.disconnect(on_changed)
+	h._report("ground_flatten_synced", h.verdict(ok, true), detail)
+
+const FLATTEN_SOIL := 40
+
+## The canonical runs and filled spans of every tile the last `shape` op's bounds touch: one string both peers hold.
+func _shape_runs(voxel: Node, ops: Array) -> String:
+	var d: Dictionary = VoxelShape.decode(str(ops[-1]))
+	if d.is_empty():
+		return "bad_op"
+	var b: Array = DigBrush.bounds(d["op"])
+	var parts: Array = []
+	for tx in range(b[0], b[1] + 1):
+		for tz in range(b[2], b[3] + 1):
+			var runs: Array = []
+			for run in voxel.get_runs_at_tile(Vector2i(tx, tz)):
+				runs.append("%.3f-%.3f:%s" % [float(run["bottom"]), float(run["top"]), str(run["material"])])
+			for seg in VoxelRunsRef.fill_spans(voxel._edits.get(voxel._tile_key(Vector2i(tx, tz)), [])):
+				runs.append("fill%.3f-%.3f:%s" % [float(seg[0]), float(seg[1]), str(seg[2])])
+			parts.append("%d,%d=%s" % [tx, tz, ",".join(runs)])
+	return "%s;%s" % [str(d["kind"]), ";".join(parts)]
 
 ## Phase 300 — one slab mined with the brush off: `sand_settles` checks the sand lands exactly one step down, and a
 ## brush dig would cut several steps under it.
