@@ -9,8 +9,9 @@ Phase numbers point at [ROADMAP.md](ROADMAP.md) and [docs/roadmap-history/](docs
 
 The round after the owner's playtest with a second player on 2026-11-20 (Phases 291–296 filed), plus
 equipment by trait, several characters per player, finding servers, the planet bake and shaping the ground.
-**A v0.3.0 client cannot join a v0.2.0 host or the reverse:** joins now carry the game version and a host
-refuses another build, naming both versions.
+**Play both sides on v0.3.0:** joins now carry the game version and a v0.3.0 host refuses a client of
+another build, naming both versions. A v0.2.0 host has no such check, and a v0.3.0 client joining one is
+untested.
 
 **Playing with someone else (Phases 291–294).** Other players are drawn as people, wearing their body,
 hair and the item in their hand, and they and the creatures walk and run between states instead of
@@ -40,12 +41,13 @@ flood, flow and rivers, hydraulic erosion and a biome per cell, with a native tw
 banks, lakes have shores and levees and keep off the spawn plain, and water at a chunk's frontier eases
 into the older ground. A world keeps the bake of the worldgen version it was made with.
 
-**Shaping the ground (Phases 285, 300–301, 303).** A dig is a brush by volume, with yield and work time
+**Shaping the ground (Phases 300–301, 303).** A dig is a brush by volume, with yield and work time
 by the volume removed. A shovel also fills, flattens and smooths, paid from the soil carried. Boulders and
-rocky mountains bring rock that only a pick takes. The ground has no more black spots.
+rocky mountains bring rock that only a pick takes.
 
-**Fixes.** A stalled link's backlog no longer plays back as a burst of fast steps. Walls on bedrock and
-coarse distant ground have no holes. A host boot no longer fires a stray combat round. Tree models that
+**Fixes.** A stalled link's backlog no longer plays back as a burst of fast steps. Ground on bedrock beside a
+dug-out column walls down to bedrock, and coarse distant cells under bedrock keep a floor (#612, #614). The
+ground shader guards its divisions and blend floors against the black spots seen in playtest (Phase 285). A host boot no longer fires a stray combat round. Tree models that
 fail to load are retried. The split source files are named for what they hold (Phase 257). The
 production art pin is the assets repo's newest `main`.
 
