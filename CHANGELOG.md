@@ -5,6 +5,50 @@ Every release of Project Nihon, newest first. The version is `application/config
 (`tools/check_changelog.sh`). The release checklist is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releasing).
 Phase numbers point at [ROADMAP.md](ROADMAP.md) and [docs/roadmap-history/](docs/roadmap-history/README.md).
 
+## v0.3.0
+
+The round after the owner's playtest with a second player on 2026-11-20 (Phases 291–296 filed), plus
+equipment by trait, several characters per player, finding servers, the planet bake and shaping the ground.
+**A v0.3.0 client cannot join a v0.2.0 host or the reverse:** joins now carry the game version and a host
+refuses another build, naming both versions.
+
+**Playing with someone else (Phases 291–294).** Other players are drawn as people, wearing their body,
+hair and the item in their hand, and they and the creatures walk and run between states instead of
+jumping. A right-click look puts the pointer back where it was. The market names the seller and the
+author of a proposal.
+
+**Equipment, not tools (Phases 229, 295–296).** Every held item is equipment of a category, and what it
+can do (fell, mine, dig, build, pick a lock, fight) follows from its traits. Skills are capped by the
+tier of the gear: bare hands and a missing tool are novice, and each working material raises the ceiling.
+
+**A body that does the work (Phases 280–281, 284, 286–287).** The selected hotbar item is in the hand.
+Chopping, mining, digging, building and dissecting play their own clips, with a strike beat that cracks
+the mark, shakes a tree and throws chips. Fighting chains into combos whose hit lands at the clip's
+impact time, re-checked then, with hit reactions and knock-back. Hair sits on the scalp by its anchor,
+and men and women have their own bodies and heads.
+
+**Several characters per player (Phase 226).** A player keeps up to four characters on a server, each made
+from scratch from the main menu; the account is who connects, the character is who plays. An older save's
+player becomes that player's first character.
+
+**Finding servers (Phases 297–298).** Hosts listen on IPv4 and IPv6, answer a status port and are found
+on the LAN. A `--registry` role keeps a public server list, which the Join screen shows; a host opts in
+with `--public` or "Show in server list".
+
+**The planet and its water (Phases 232, 245, 302).** New worlds are shaped by a planet bake: priority
+flood, flow and rivers, hydraulic erosion and a biome per cell, with a native twin. Rivers have soft
+banks, lakes have shores and levees and keep off the spawn plain, and water at a chunk's frontier eases
+into the older ground. A world keeps the bake of the worldgen version it was made with.
+
+**Shaping the ground (Phases 285, 300–301, 303).** A dig is a brush by volume, with yield and work time
+by the volume removed. A shovel also fills, flattens and smooths, paid from the soil carried. Boulders and
+rocky mountains bring rock that only a pick takes. The ground has no more black spots.
+
+**Fixes.** A stalled link's backlog no longer plays back as a burst of fast steps. Walls on bedrock and
+coarse distant ground have no holes. A host boot no longer fires a stray combat round. Tree models that
+fail to load are retried. The split source files are named for what they hold (Phase 257). The
+production art pin is the assets repo's newest `main`.
+
 ## v0.2.0
 
 The first round after the owner's playtest of 2026-11-19 (Phases 278–290 filed), plus the network,
