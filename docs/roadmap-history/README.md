@@ -107,6 +107,7 @@ covers `src/`, `tools/`, the live docs and `CLAUDE.md`; this archive is excluded
 | 255 | [phases-255.md](phases-255.md) |
 | 256 | [phases-256.md](phases-256.md) |
 | 257 | [phases-257.md](phases-257.md) |
+| 300 | [phases-300.md](phases-300.md) |
 | 302 | [phases-245-302.md](phases-245-302.md) |
 
 Phases with no section of their own were merged into another phase:
@@ -352,6 +353,14 @@ Filed by the owner on 2026-11-10. The other phases of the arc are open in [ROADM
 | 244 | A chunk cache on disk: the host keeps generated chunks, the client keeps built meshes | Done | [phases-244.md](phases-244.md) |
 | 245 | The planet bake: continents, rivers with flow, erosion and biomes at 2 km | Done | [phases-245-302.md](phases-245-302.md) |
 | 302 | The planet bake, part 2: hydraulic erosion, biomes, macro height from the bake and the host's copy | Done | [phases-245-302.md](phases-245-302.md) |
+
+### Arc: digging worth doing (Phases 300–301, 303)
+
+The arc introduction and the open phases are in [ROADMAP.md](../../ROADMAP.md).
+
+| Phase | Title | Status | Spec |
+|---|---|---|---|
+| 300 | Digging with a brush: one dig moves a shovelful, not a slab | Done | [phases-300.md](phases-300.md) |
 
 ### The first hour, from nothing (Phases 259–266)
 
