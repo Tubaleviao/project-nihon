@@ -820,6 +820,7 @@ mount.ok.mount,You mount up.,Você montou.
 mount.ok.dismount,You get off.,Você desmontou.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
 controls.row20,Pick up the loose stone or branch at your feet,Pegar a pedra solta ou o galho aos seus pés
+controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}
 menu.play,Play,Jogar
@@ -942,6 +943,12 @@ work.tool.hands,Bare hands,Mãos nuas
 work.tool.pick,Pick,Picareta
 work.tool.axe,Axe,Machado
 work.tool.shovel,Shovel,Pá
+controls.shovel_mode,"Shovel: {0} ({1} to change)","Pá: {0} ({1} para mudar)"
+shovel.op.dig,dig,cavar
+shovel.op.fill,fill,preencher
+shovel.op.flatten,flatten,aplanar
+shovel.op.smooth,smooth,alisar
+notice.ground_fill_short,Not enough loose ground in your pack to fill this ({0}).,Não há terra solta suficiente na sua mochila para preencher isto ({0}).
 controls.work_keep_holding,Keep holding {0},Continue segurando {0}
 controls.work_released_early,Released too early: hold until the bar fills,Soltou cedo demais: segure até a barra encher
 win.station,{0},{0}

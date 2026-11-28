@@ -5,9 +5,9 @@ extends "res://src/core/wiring.gd"
 ## - footsteps (`footstep.<surface>`): the local player, one per `STRIDE_METRES` walked on the ground (not while
 ##   riding: the body then moves at the mount's speed), at the feet; the surface comes from what is underfoot
 ##   (`surface_for`: a placed block, else the biome's terrain material, through the fabric's `footsteps` table).
-## - the dig (`world.dig`): every `block_changed` "mine" the host applies, at the dug block, so whoever stands
-##   near (the digger, a listen host, another client) hears it. The local player's own tool strike
-##   (`item.<tool>.hit`) plays on its mine completion, at the aimed point.
+## - the dig (`world.dig`): every `block_changed` "mine", "dig" or "shape" (Phase 301) the host applies, at the
+##   dug block, so whoever stands near (the digger, a listen host, another client) hears it. The local player's
+##   own tool strike (`item.<tool>.hit`) plays on its mine completion, at the aimed point.
 ## - pickups (`world.pickup`): the local inventory's `item_picked_up`, and a loose stone or branch picked by the
 ##   local player once the host confirms it (`loose_picked`), so a refused pick is silent.
 ## - creature attacks (`creature.<Type>.attack`): each swing the host resolves (or a client receives as
@@ -249,7 +249,7 @@ func _start_music() -> void:
 
 ## The host applied a dig (any player's, or a worn structure block): heard at the block by whoever is near.
 func _on_block_changed(action: String, position: Vector3, _normal: Vector3, _material: String) -> void:
-	if action == "mine" or action == "dig":
+	if action == "mine" or action == "dig" or action == "shape":   # Phase 301: a fill, flatten or smooth digs too
 		play_at(DIG_EVENT, position + _offset())
 
 

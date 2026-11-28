@@ -191,7 +191,10 @@ func _classify(tx: int, tz: int, bottom_mm: int) -> Dictionary:
 
 ## The op rasterised over this slice's runs, with the tool's cuts: `DigBrush.rasterise`'s result.
 func preview(op: Dictionary, tool_name: String) -> Dictionary:
-	return DigBrush.rasterise(op, columns_for(op), _classify, cuts_of(tool_name))
+	var memo: bool = e.begin_fill_memo()
+	var out := DigBrush.rasterise(op, columns_for(op), _classify, cuts_of(tool_name))
+	e.end_fill_memo(memo)
+	return out
 
 ## `[tile, bottom, top]` the ack carries: the centre tile's removed extent (else the first tile's); `{}` for none.
 func span_of(op: Dictionary, result: Dictionary) -> Dictionary:

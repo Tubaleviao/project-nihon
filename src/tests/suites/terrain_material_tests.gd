@@ -10,6 +10,7 @@ const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const Bot := preload("res://src/tests/playtest_bot.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
+const OreFieldRef := preload("res://src/terrain/ore_field.gd")
 
 func register() -> void:
 	_run_test("terrain materials: the table has a layer per fabric material and resolves every biome", _test_table)
@@ -27,6 +28,8 @@ func register() -> void:
 	_run_test("terrain materials: every layer has height and luminance floors in 0..1 and the material binds them (Phase 285)", _test_height_floors_table)
 	_run_test("terrain materials: a map whose darkest 1% is black is rejected for the placeholder, the public maps pass (Phase 285)", _test_dark_map_rejected)
 	_run_test("terrain materials: the low quality setting drops to biplanar with no detail, and auto is low on the Compatibility renderer", _test_low_quality)
+	_run_test("terrain materials: a dug surface shows soil, rock and fill by depth (Phase 301)", _test_dug_surface_by_depth)
+	_run_test("terrain materials: a synchronous chunk build passes its biomes to the dug-ground pass (Phase 301 review)", _test_sync_build_passes_biomes)
 	_run_test("terrain materials: ground dug below the natural surface draws the dug-ground soil, not turf (Phase 300)", _test_dug_ground_soil)
 
 func _near(a: float, b: float, tol: float, msg: String) -> void:
@@ -463,3 +466,134 @@ func _test_dug_ground_soil() -> void:
 	var tops := TerrainWeights.dug_tops(Vector2i.ZERO, heightmap,
 		{ "%d,0" % (n + 3): [{ "op": "remove" }], "%d,9" % (n + 3): [{ "op": "remove" }] }, { "1,0": strip })
 	assert_eq(tops.keys(), ["%d,0" % (n + 3)], "a strip's filled row counts, its null rows are left out")
+
+## Phase 301: a dug surface shows what it is. Natural top 10 m, biome topsoilDepth 3 (TemperateForest, passed as the
+## chunk's biome): a vertex dug 1 m is soil, one dug 4 m is host rock, an untouched column keeps the surface
+## material, a filled span shows its fill, over a pit too. Phase 301 review: the topsoil depth is the biome's own
+## (VoidRift, 1 m: 2 m down is rock there, soil in the forest), the host rock its terrain material when it has one,
+## and a fill dug out again shows no more.
+func _test_dug_surface_by_depth() -> void:
+	var t := TerrainWeights.table()
+	var soil := int(t["dug"])
+	var rock := int(t["rock"])
+	var sand := -1
+	for l in t["layers"]:
+		if str(l["name"]) == "TerrainSand":
+			sand = int(l["layer"])
+	assert_true(sand >= 0 and rock >= 0 and soil != rock, "soil, rock and sand layers exist")
+	assert_eq(float(GameData.BIOMES["TemperateForest"].get("topsoilDepth")), 3.0, "the forest's topsoil is 3 m")
+	assert_eq(float(GameData.BIOMES["VoidRift"].get("topsoilDepth")), 1.0, "the rift's topsoil is 1 m")
+	var grass := TerrainWeights.biome_layer(t, "TemperateForest")
+	# tile 5,5: dug 5 m; 7,5: dug 4 m with sand fill over its floor; 9,5: a fill dug out again; 11,5: only filled;
+	# 13,5: untouched. x 2.6 -> tile 5; 3.6 -> 7; 4.6 -> 9; 5.6 -> 11; 6.6 -> 13.
+	var verts := PackedVector3Array([Vector3(2.6, 9.0, 2.6), Vector3(2.6, 6.0, 2.6), Vector3(3.6, 6.2, 2.6), Vector3(5.6, 10.0, 2.6),
+		Vector3(5.6, 9.0, 2.6), Vector3(6.6, 10.0, 2.6), Vector3(2.6, 8.0, 2.6), Vector3(2.6, 9.6, 2.6), Vector3(4.6, 9.4, 2.6)])
+	var edits := {
+		"5,5": [{ "op": "remove", "bottom": 5.0, "top": 10.0 }],
+		"7,5": [{ "op": "remove", "bottom": 6.0, "top": 10.0 }, { "op": "add", "bottom": 6.0, "top": 6.5, "material": "", "fill": "Sand" }],
+		"9,5": [{ "op": "remove", "bottom": 9.0, "top": 10.0 }, { "op": "add", "bottom": 9.0, "top": 10.0, "material": "", "fill": "Sand" },
+			{ "op": "remove", "bottom": 9.25, "top": 10.0 }],
+		"11,5": [{ "op": "add", "bottom": 10.0, "top": 10.5, "material": "", "fill": "Soil" }],
+	}
+	var forest := _dug_dominant(verts, edits, "TemperateForest", grass)
+	assert_eq(forest[0], soil, "dug 1 m: the soil layer")
+	assert_eq(forest[1], rock, "dug 4 m: the host rock layer")
+	assert_eq(forest[6], soil, "dug 2 m into a 3 m topsoil: still soil")
+	assert_eq(forest[2], sand, "a vertex in a sand fill over a dug pit shows the fill")
+	assert_eq(forest[3], soil, "a soil-filled span shows soil layer")
+	assert_eq(forest[5], grass, "an untouched column keeps the surface material")
+	assert_eq(forest[8], soil, "a fill dug out again shows the ground under it, not the sand")
+	var rift := _dug_dominant(verts, edits, "VoidRift", grass)
+	assert_eq(rift[7], soil, "in the rift, 0.4 m down is soil")
+	assert_eq(rift[6], rock, "but 2 m down is past its 1 m topsoil: rock")
+	# The fill spans are the log's replay: what a later remove took is gone.
+	var spans := TerrainWeights.fill_spans({ "9,5": edits["9,5"], "7,5": edits["7,5"] }, t)
+	assert_eq(spans.get("9,5", []), [[9.0, 9.25, sand]], "a fill partly dug out shows only what is left")
+	assert_eq(spans.get("7,5", []), [[6.0, 6.5, sand]], "a whole fill shows whole")
+	assert_true(TerrainWeights.fill_spans({ "1,1": [{ "op": "add", "bottom": 1.0, "top": 2.0, "material": "", "fill": "Sand" },
+		{ "op": "remove", "bottom": 0.0, "top": 3.0 }] }, t).is_empty(), "a fill dug out whole shows nothing")
+	# The host rock layer: the host material's own terrain material when the fabric has one, else rock.
+	var host_rock := str(OreFieldRef.host_material("VoidRift"))
+	var fake := { "layers": [{ "name": "Terrain" + host_rock, "layer": 6 }] }
+	assert_eq(TerrainWeights.host_layer(fake, "VoidRift", rock), 6, "a host with a terrain material of its own shows it")
+	assert_eq(TerrainWeights.host_layer(fake, "TemperateForest", rock), rock if OreFieldRef.host_material("TemperateForest") != host_rock else 6,
+		"another biome's host falls back to rock")
+	assert_eq(TerrainWeights.host_layer(t, "VoidRift", rock), rock, "the shipped fabric has no terrain material per host: rock")
+
+## The dominant layer of each vertex after `apply_dug` with every chunk of the gather in `biome`.
+func _dug_dominant(verts: PackedVector3Array, edits: Dictionary, biome: String, grass: int) -> Array:
+	var n := VoxelConsts.CHUNK_SIZE
+	var heightmap: Array = []
+	heightmap.resize(n * n)
+	heightmap.fill(10.0)
+	var w0 := PackedByteArray()
+	var w1 := PackedByteArray()
+	w0.resize(verts.size() * 4)
+	w1.resize(verts.size() * 4)
+	for i in verts.size():
+		TerrainWeights.pack({ grass: 1.0 }, w0, w1, i)
+	var built := { "vertices": verts, "custom0": w0, "custom1": w1, "smooth_vertex_count": verts.size() }
+	var biomes := {}
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			biomes[TerrainWeights._key(Vector2i(dx, dz))] = biome
+	TerrainWeights.apply_dug(built, Vector2i.ZERO, heightmap, { "edits": edits, "biomes": biomes })
+	var out: Array = []
+	for i in verts.size():
+		var w := TerrainWeights.unpack(built["custom0"], built["custom1"], i)
+		var best := -1
+		for l in w:
+			if best < 0 or float(w[l]) > float(w[best]):
+				best = int(l)
+		out.append(best)
+	return out
+
+## Phase 301 review — the synchronous chunk build gives the dug-ground pass the chunk's biomes as the worker does:
+## in a VoidRift (1 m topsoil) a pit 2 m deep shows rock, where the default forest's 3 m would show soil.
+func _test_sync_build_passes_biomes() -> void:
+	var stub: Node = _biome_stub("VoidRift")
+	var v := VoxelSlice.new()
+	add_child(v)
+	v.terrain_slice = stub
+	for tx in range(3, 10):
+		for tz in range(3, 10):
+			v._edit._append_edit(Vector2i(tx, tz), { "op": "remove", "bottom": 0.0, "top": 2.0 }, false)
+	var hm: Array = []
+	hm.resize(64 * 64)
+	hm.fill(2.0)
+	v.build_chunk(Vector2i.ZERO, hm)
+	var t := TerrainWeights.table()
+	var rock := int(t["rock"])
+	var soil := int(t["dug"])
+	var found := 0
+	var rocky := 0
+	var root: Node = v._chunks[VoxelSlice._chunk_key(Vector2i.ZERO)]
+	for c in root.get_children():
+		if not (c is MeshInstance3D) or (c as MeshInstance3D).mesh == null:
+			continue
+		var arrays := (c as MeshInstance3D).mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var c0: Variant = arrays[Mesh.ARRAY_CUSTOM0]
+		var c1: Variant = arrays[Mesh.ARRAY_CUSTOM1]
+		if not (c0 is PackedByteArray) or not (c1 is PackedByteArray):
+			continue
+		for i in mini(vs.size(), (c0 as PackedByteArray).size() / 4):
+			var p := vs[i]
+			if p.y > 0.3 or p.x < 2.4 or p.x > 4.6 or p.z < 2.4 or p.z > 4.6:
+				continue
+			found += 1
+			var w := TerrainWeights.unpack(c0, c1, i)
+			if float(w.get(rock, 0.0)) > float(w.get(soil, 0.0)):
+				rocky += 1
+	assert_true(found > 0, "the pit floor has vertices")
+	assert_eq(rocky, found, "every pit-floor vertex in the rift shows rock (%d of %d)" % [rocky, found])
+	v.terrain_slice = null
+	v.free()
+	stub.free()
+
+func _biome_stub(biome: String) -> Node:
+	var g := GDScript.new()
+	g.source_code = "extends Node\nvar biome := \"%s\"\nfunc get_biome_at(_xz: Vector2) -> String:\n\treturn biome\n" % biome
+	g.reload()
+	var n: Node = g.new()
+	return n

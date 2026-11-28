@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:e29c7334eb5318f906a72656c41ee2ea416f96180da33e1c7c440cb87d04b506",
+  "schemaHash": "sha256:a1a319d28e1ec68313215b35d21bbf13835c7998085260e912d59001ee874105",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -59074,6 +59074,7 @@
               "drag",
               "attack",
               "mine",
+              "shovel_mode",
               "place",
               "next_block",
               "station",

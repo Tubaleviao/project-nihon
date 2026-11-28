@@ -12,6 +12,7 @@ const InputLabels := preload("res://src/ui/input_labels.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const WorkTime := preload("res://src/core/work_time.gd")
+const ShovelMode := preload("res://src/player/shovel_mode.gd")
 
 const GIVE_UP_SECONDS := 1.5   # no answer from the host: stop asking until the input is pressed again
 
@@ -47,6 +48,8 @@ const HINT_SIZE := Vector2(420.0, 26.0)
 const HINT_SECONDS := 2.0   # how long "Released too early" stays
 
 var _hint: Label = null
+## Phase 301 — the ground op a block hold does (dig, or the shovel's fill / flatten / smooth); null in a bare rig.
+var shovel_mode: Label = null
 var _hint_left := 0.0
 var _chained := false   # a hold completed since the press: the targets held on to after it show no hint
 
@@ -67,6 +70,9 @@ func _ready() -> void:
 	_hint.size = HINT_SIZE
 	_hint.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 	add_child(_hint)
+	shovel_mode = ShovelMode.new()
+	shovel_mode.size = HINT_SIZE
+	add_child(shovel_mode)
 	GameBus.work_started.connect(_on_started)
 	GameBus.player_damaged.connect(_on_damaged)
 	get_viewport().size_changed.connect(place)
@@ -95,6 +101,8 @@ func place() -> void:
 	_bar.size = r.size
 	_label.position = Vector2(view.x * 0.5 - LABEL_SIZE.x * 0.5, r.position.y - LABEL_SIZE.y - 2.0)
 	_hint.position = Vector2(view.x * 0.5 - HINT_SIZE.x * 0.5, r.end.y + 4.0)
+	if shovel_mode != null:
+		shovel_mode.position = _hint.position + Vector2(0.0, HINT_SIZE.y)
 
 ## The bar's rect on a viewport of `view` size: centred, BAR_DROP of the height under the centre.
 static func bar_rect(view: Vector2) -> Rect2:
@@ -244,13 +252,21 @@ func progress() -> float:
 func _begin(target: Dictionary) -> void:
 	if target.is_empty():
 		return
+	# Phase 301 — a block hold in a shaping mode is that op's work (the host times and checks it as such).
+	var op := shape_op()
+	if str(target["kind"]) == "block" and op != "dig":
+		target = target.duplicate()
+		target["op"] = op
+	elif target.has("op"):
+		target = target.duplicate()
+		target.erase("op")
 	_target = target
 	_kind = str(target["kind"])
 	_started = false
 	_elapsed = 0.0
 	_waiting = 0.0
 	_chain_from = {}
-	GameBus.work_start_requested.emit(str(target["kind"]), str(target.get("tree_id", "")), target.get("position", Vector3.ZERO),
+	GameBus.work_start_requested.emit(str(target.get("op", target["kind"])), str(target.get("tree_id", "")), target.get("position", Vector3.ZERO),
 		target.get("normal", Vector3.UP), target.get("exact", {}), "")
 
 func _on_started(key: String, duration: float, action: String, material: String) -> void:
@@ -282,9 +298,13 @@ func _cancel() -> void:
 	_elapsed = 0.0
 	_show_bar(false)
 
+## Phase 301 — the op a block hold starts now ("dig" without a shaping mode).
+func shape_op() -> String:
+	return shovel_mode.effective() if shovel_mode != null else "dig"
+
 func _complete() -> void:
 	var t := _target
-	var dug := _action == "dig"
+	var dug := _action == "dig" and not t.has("op")
 	var dug_key := _key_of(t) if dug else ""
 	_target = {}
 	_chain_from = {}
@@ -293,6 +313,8 @@ func _complete() -> void:
 	_show_bar(false)
 	if t["kind"] == "tree":
 		GameBus.tree_chop_requested.emit(str(t["tree_id"]), "")
+	elif t.has("op"):
+		GameBus.ground_shape_requested.emit(str(t["op"]), t["position"], t["normal"], "", t["exact"])   # held on: the next hold starts
 	else:
 		GameBus.block_mine_requested.emit(t["position"], t["normal"], "", t["exact"])
 		if dug and _held:

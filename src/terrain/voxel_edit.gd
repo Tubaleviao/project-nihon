@@ -9,16 +9,23 @@ const WorkTime := preload("res://src/core/work_time.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
+const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
+const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 
 var s: Node
 ## Phase 300 — the brush dig (`VoxelDig`). Off (the default of a bare slice, which the tests build), every dig is the
 ## single slab; `GameRoot` turns it on for the real game, host and client alike.
 var _dig: RefCounted
+## Phase 301 — fill, flatten and smooth (`VoxelShape`), under the same `brush_enabled` switch as the dig.
+var _shape: RefCounted
 var brush_enabled := false
+## Phase 301 — tile key -> filled spans while a brush op classifies its cells (`fill_spans_of`), else null.
+var _fill_memo: Variant = null
 
 func _init(slice: Node) -> void:
 	s = slice
 	_dig = VoxelDig.new(slice, self)
+	_shape = VoxelShape.new(slice, self, _dig)
 
 func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: String = "", exact: Dictionary = {}) -> Dictionary:
 	# Phase 300 — a dig with a brush of at least the fabric's minimum radius is one brush op; the single slab below
@@ -162,6 +169,12 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 ## biome's host rock. The surface-material → soil-material mapping is a BIOME field, so no
 ## GDScript branch decides which cover becomes which soil (issue #111).
 func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
+	# Phase 301 — filled ground is the material that was filled in, whatever depth it lies at.
+	var spans := fill_spans_of(tile)
+	if not spans.is_empty():
+		var fill := VoxelRunsRef.fill_in(spans, minf(float(span["bottom"]) + s.STEP_HEIGHT * 0.5, (float(span["bottom"]) + float(span["top"])) * 0.5))
+		if fill != "":
+			return { "material": fill, "quantity": 1, "vein": {}, "fill": fill }
 	var xz = Vector2(tile.x * s.TILE_SIZE + s.TILE_SIZE * 0.5, tile.y * s.TILE_SIZE + s.TILE_SIZE * 0.5)
 	var depth = s._run_depth(span, s._base_top_for_tile(tile))
 	var vein = s._live_vein_at(xz, depth, s._world_seed(), s._vein_taken, {})
@@ -176,6 +189,29 @@ func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
 		return { "material": s.OreField.host_material(biome), "quantity": 1, "vein": {}, "host": true }
 	var take = mini(int(vein["quantity"]), s.OreField.remaining(vein, s._vein_taken))
 	return { "material": str(vein["material"]), "quantity": take, "vein": vein }
+
+## Phase 301 — the filled spans of `tile`'s log (`VoxelRuns.fill_spans`), replayed once per tile while a brush op
+## classifies its cells (`begin_fill_memo` / `end_fill_memo` round the op: no log is written in between).
+func fill_spans_of(tile: Vector2i) -> Array:
+	var key: String = s._tile_key(tile)
+	if _fill_memo != null and (_fill_memo as Dictionary).has(key):
+		return _fill_memo[key]
+	var ops: Array = s._edits.get(key, [])
+	var spans: Array = [] if ops.is_empty() else VoxelRunsRef.fill_spans(ops)
+	if _fill_memo != null:
+		_fill_memo[key] = spans
+	return spans
+
+## Start memoising `fill_spans_of`; true when this call started it (it then ends it).
+func begin_fill_memo() -> bool:
+	if _fill_memo != null:
+		return false
+	_fill_memo = {}
+	return true
+
+func end_fill_memo(started: bool) -> void:
+	if started:
+		_fill_memo = null
 
 ## Record `take` more units mined out of `vein`, as ONE fact per vein on the edit path.
 ##
@@ -448,7 +484,7 @@ func _resolve_edit_tile(action: String, position: Vector3, normal: Vector3, exac
 		var l: Vector3 = exact["local"]
 		x = float(c.x) * s.CHUNK_SIZE * s.TILE_SIZE + l.x
 		z = float(c.y) * s.CHUNK_SIZE * s.TILE_SIZE + l.z
-	if normal.y <= 0.5 and action != "dig":   # a dig's position is the brush centre: no stepping into the face
+	if normal.y <= 0.5 and action != "dig" and action != "shape":   # a dig's position is the brush centre: no stepping into the face
 		var along := -1.0 if action == "mine" else 1.0
 		x += along * normal.x * s.TILE_SIZE * 0.5
 		z += along * normal.z * s.TILE_SIZE * 0.5
@@ -622,6 +658,10 @@ func _compact_ops(tile: Vector2i) -> Array:
 			ops.append({ "op": "remove", "bottom": float(run["bottom"]), "top": float(run["top"]) })
 		for run in runs:
 			ops.append({ "op": "add", "bottom": float(run["bottom"]), "top": float(run["top"]), "material": str(run["material"]) })
+	# Phase 301 — what was filled stays filled: each filled span is re-added (over ground already there, so the
+	# runs are unchanged) with its `fill` material, after the runs.
+	for seg in VoxelRunsRef.fill_spans(current):
+		ops.append({ "op": "add", "bottom": float(seg[0]), "top": float(seg[1]), "material": "", "fill": str(seg[2]) })
 	for op in current:
 		if op is Dictionary and str(op.get("op", "")) == "deplete":
 			ops.append(op)
@@ -659,6 +699,12 @@ func _normalise_ops(ops: Array) -> Array:
 		}
 		if kind == "add":
 			entry["material"] = str(o.get("material", ""))
+			# Phase 301 — a fill names the loose natural material it added (`VoxelShape.taggable`: what a fill spends or a
+			# smooth moves, never an ore); anything else is dropped, so a tampered file cannot turn ground into ore.
+			var fill: Variant = o.get("fill", "")
+			if entry["material"] == "" and fill is String and fill != "" and (fill as String).length() <= 40 \
+					and VoxelShape.taggable().has(fill):
+				entry["fill"] = fill
 		out.append(entry)
 	return out
 
@@ -673,6 +719,8 @@ func _apply_edit(action: String, position: Vector3, normal: Vector3, material: S
 		return s._apply_settle(position, normal, material)
 	if action == "dig":
 		return _dig.apply_wire(position, normal, material, level)   # Phase 300: the host's brush op
+	if action == "shape":
+		return _shape.apply_wire(position, normal, material, level)   # Phase 301: fill, flatten or smooth
 	var r = s._resolve_edit_tile(action, position, normal)
 	var tile: Vector2i = r["tile"]
 	var xz: Vector2 = r["xz"]
@@ -829,7 +877,8 @@ func prebuild_edit(action: String, position: Vector3, normal: Vector3, material:
 	if cm == null or not ("_m1" in cm) or cm._m1 == null:
 		return false
 	var tile: Vector2i = s._resolve_edit_tile(action, position, normal)["tile"]
-	var keys: Array = _dig.wire_keys(material) if action == "dig" else _edit_keys(action, tile, position, normal)
+	var keys: Array = _dig.wire_keys(material) if action == "dig" \
+		else (_shape.wire_keys(material) if action == "shape" else _edit_keys(action, tile, position, normal))
 	if keys.is_empty():
 		return false
 	var snap: Dictionary = {}
@@ -871,6 +920,25 @@ func _on_mine_requested(position: Vector3, normal: Vector3, player_id: String, e
 		s.mine_block(position, normal, player_id, exact)
 	else:
 		GameBus.block_edit_intent.emit("mine", position, normal, "", exact, s._predict.predict("mine", position, normal, "", exact))
+
+## Phase 301 — a fill, flatten or smooth hold completed (`GameBus.ground_shape_requested`): the host shapes the
+## ground; a client predicts the whole op and sends the intent (action = the op kind) with its number.
+func _on_shape_requested(kind: String, position: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> void:
+	if s.is_authoritative:
+		shape_ground(kind, position, normal, player_id, exact)
+	else:
+		GameBus.block_edit_intent.emit(kind, position, normal, "", exact, s._predict.predict(kind, position, normal, "", exact))
+
+## Host: shape the ground at the aim with op `kind` (fill | flatten | smooth) for `player_id`, from its own tool,
+## skill and runs. `{ success, ... }` as `VoxelShape.execute`; refused with the brush off or a tool without the op.
+func shape_ground(kind: String, position: Vector3, normal: Vector3, player_id: String = "", exact: Dictionary = {}) -> Dictionary:
+	var fail := { "success": false, "kind": kind, "player_id": player_id }
+	if not brush_enabled:
+		return fail
+	var p: Dictionary = _shape.plan(kind, position, normal, player_id, exact)
+	if p.is_empty():
+		return fail
+	return _shape.execute(p, normal, player_id)
 
 ## The inventory an edit by `player_id` resolves against: that player's own pack from
 ## the registry when one is wired, else this slice's (`""` = this machine's own

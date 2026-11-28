@@ -76,6 +76,7 @@ const PersistenceWiring := preload("res://src/persistence/persistence_wiring.gd"
 const AdminWiring := preload("res://src/admin/admin_wiring.gd")
 const MenuWiring := preload("res://src/menu/menu_wiring.gd")
 const WorkWiring := preload("res://src/core/work_wiring.gd")
+const GroundShapingWiring := preload("res://src/terrain/ground_shaping_wiring.gd")   # Phase 301
 const AudioWiring := preload("res://src/audio/audio_wiring.gd")   # Phase 276
 ## Phase 132 — per-system wiring modules (see `src/core/wiring.gd`), wired in this fixed order.
 var _wirings: Array = []
@@ -85,6 +86,7 @@ var _weather_wiring := WeatherWiring.new()
 var _waystone_wiring := WaystoneWiring.new()
 var _bed_wiring := BedWiring.new()
 var _work_wiring := WorkWiring.new()   # Phase 259
+var _ground_shaping_wiring := GroundShapingWiring.new()   # Phase 301
 var _work_anim_wiring := WorkAnimWiring.new()   # Phase 281
 var _work_mark_wiring := WorkMarkWiring.new()   # #629
 var _tutorial_wiring := TutorialWiring.new()
@@ -160,11 +162,9 @@ var _status:      StatusEffects
 ## Test hook: fixed seconds in place of the engine clock.
 var status_clock: Callable = Callable()
 
-## Network role (Phase 18/27). HOST = authoritative simulation (default, matches
-## single-player); CLIENT = receives world state from a host; SERVER = headless
-## dedicated authoritative host (no rendering, no local player). Derived from
-## command-line user args: `godot -- --client <addr>` joins, `--server` boots a
-## headless server, otherwise host.
+## Network role (Phase 18/27). HOST = authoritative simulation (default, matches single-player); CLIENT = receives
+## world state from a host; SERVER = headless dedicated authoritative host (no rendering, no local player). Derived
+## from command-line user args: `godot -- --client <addr>` joins, `--server` boots a headless server, otherwise host.
 var _is_client: bool = false
 var _is_server: bool = false
 var _host_address: String = "127.0.0.1"
@@ -271,7 +271,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
