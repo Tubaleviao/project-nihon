@@ -108,6 +108,7 @@ covers `src/`, `tools/`, the live docs and `CLAUDE.md`; this archive is excluded
 | 256 | [phases-256.md](phases-256.md) |
 | 257 | [phases-257.md](phases-257.md) |
 | 300 | [phases-300.md](phases-300.md) |
+| 301 | [phases-301.md](phases-301.md) |
 | 302 | [phases-245-302.md](phases-245-302.md) |
 
 Phases with no section of their own were merged into another phase:
@@ -361,6 +362,7 @@ The arc introduction and the open phases are in [ROADMAP.md](../../ROADMAP.md).
 | Phase | Title | Status | Spec |
 |---|---|---|---|
 | 300 | Digging with a brush: one dig moves a shovelful, not a slab | Done | [phases-300.md](phases-300.md) |
+| 301 | Shaping the ground: fill, flatten and smooth, and a dug surface that shows what it is | Done | [phases-301.md](phases-301.md) |
 
 ### The first hour, from nothing (Phases 259–266)
 
