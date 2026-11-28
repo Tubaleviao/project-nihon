@@ -805,7 +805,7 @@ material onto what it touched, which is what makes a dig read as a dig.
 can do (`brushes.<tool>.ops`: the stone shovel `dig, fill, flatten, smooth`; the picks and bare hands `dig` only), the
 loose materials a fill may spend (`fillMaterials`: Soil, Sand; there is no Gravel material yet, so none is listed),
 `shapeSeconds` (1 s per fill, flatten or smooth hold, divided by Mining like a dig) and `smoothMaxSteps` (1: the most
-`STEP_HEIGHT` steps a smooth hold moves a column top). Phase 300's validator rejects an unknown op, a missing `dig`, a
+`STEP_HEIGHT` steps a smooth hold moves a column top, bounded 1 to 4), `flattenToleranceSteps` (1: flatten leaves every column within that many steps of the plane) and the fill spend order (`fillMaterials` order). Phase 300's validator rejects an unknown op, a missing `dig`, a
 shaping op on a pick or hands, and a fill material that is not loose natural ground; `tools/check_dig_brush.js` proves each.
 The depth rule needs no new biome field: biomes already carry `soilMaterial` and `topsoilDepth`; the host rock is picked at
 runtime by `OreField.host_material` (not in the fabric), and `dugGround` stays because `TerrainWeights.apply_dug` reads it

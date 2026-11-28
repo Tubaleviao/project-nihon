@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:50fe0b83479f75bd48c68c92669c2b9e6e23bd5fd235a97392d14dc3beb07b4d",
+  "schemaHash": "sha256:e29c7334eb5318f906a72656c41ee2ea416f96180da33e1c7c440cb87d04b506",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -44767,6 +44767,15 @@
             "name": "smoothMaxSteps",
             "type": "integer",
             "description": "Most STEP_HEIGHT steps one smooth hold moves a column top toward its neighbours mean (Phase 301)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1
+          },
+          "flattenToleranceSteps": {
+            "name": "flattenToleranceSteps",
+            "type": "integer",
+            "description": "Flatten leaves every column within this many STEP_HEIGHT steps of the target plane (Phase 301)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,

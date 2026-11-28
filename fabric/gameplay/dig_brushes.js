@@ -23,8 +23,12 @@ const SHAPES = ['sphere', 'cylinder', 'box']
 // Soil, never carried, so they are not fillable.
 const OPS = ['dig', 'fill', 'flatten', 'smooth']
 const SHAPING_OPS = ['fill', 'flatten', 'smooth']
+// Spend order: when the pack holds several loose materials, a fill spends them in `fillMaterials` order (first listed
+// first). A fill spends at the same unit volume as the dig's yield (`unitVolume`, overrides included), so a filled
+// volume costs what digging it out yields.
 const FILL_MATERIALS = ['Soil', 'Sand']
 const SHAPE_SECONDS = 1.0       // one fill, flatten or smooth hold at novice Mining; Mining tiers divide it like a dig
+const FLATTEN_TOLERANCE_STEPS = 1 // flatten leaves every column within this many STEP_HEIGHT of the target plane
 const SMOOTH_MAX_STEPS = 1      // most STEP_HEIGHT steps one smooth hold moves a column top (relaxation limit)
 
 /** Built (placed) materials: never part of a natural dig, so no brush cuts them. */
@@ -66,7 +70,7 @@ function brushesTable() {
 function digBrushesData() {
   return JSON.parse(JSON.stringify({
     radiusCap: RADIUS_CAP, skillRadiusPerTier: SKILL_RADIUS_PER_TIER, blend: BLEND, minRadius: MIN_RADIUS, digSeconds: DIG_SECONDS,
-    fillMaterials: [...FILL_MATERIALS], shapeSeconds: SHAPE_SECONDS, smoothMaxSteps: SMOOTH_MAX_STEPS,
+    fillMaterials: [...FILL_MATERIALS], shapeSeconds: SHAPE_SECONDS, smoothMaxSteps: SMOOTH_MAX_STEPS, flattenToleranceSteps: FLATTEN_TOLERANCE_STEPS,
     brushes: brushesTable(), unitVolume: { default: UNIT_VOLUME, overrides: {} },
   }))
 }
@@ -105,7 +109,8 @@ function digBrushesProblems(d, refs) {
   else if (pos(d.radiusCap) && d.minRadius >= d.radiusCap) p.push('minRadius must be under radiusCap')
   if (!pos(d.digSeconds)) p.push('digSeconds must be a number > 0')
   if (!pos(d.shapeSeconds)) p.push('shapeSeconds must be a number > 0')
-  if (!(Number.isInteger(d.smoothMaxSteps) && d.smoothMaxSteps >= 1)) p.push('smoothMaxSteps must be an integer >= 1')
+  if (!(Number.isInteger(d.smoothMaxSteps) && d.smoothMaxSteps >= 1 && d.smoothMaxSteps <= 4)) p.push('smoothMaxSteps must be an integer from 1 to 4')
+  if (!(Number.isInteger(d.flattenToleranceSteps) && d.flattenToleranceSteps >= 1 && d.flattenToleranceSteps <= 4)) p.push('flattenToleranceSteps must be an integer from 1 to 4')
   const fillMats = Array.isArray(d.fillMaterials) ? d.fillMaterials : []
   if (!Array.isArray(d.fillMaterials) || !fillMats.length) p.push('fillMaterials must list at least one material')
   const fillSeen = new Set()
@@ -136,8 +141,10 @@ function digBrushesProblems(d, refs) {
         ops.add(op)
       }
       if (!ops.has('dig')) p.push(`brushes.${name}.ops must include dig: every tool digs`)
-      for (const op of SHAPING_OPS) if (ops.has(op) && !ops.has('dig')) p.push(`brushes.${name}.ops "${op}" needs a tool that can dig`)
-      for (const op of SHAPING_OPS) if (ops.has(op) && role !== 'shovel') p.push(`brushes.${name}.ops "${op}" is beyond a ${role} (shaping is a shovel's)`)
+      for (const op of SHAPING_OPS) {
+        if (ops.has(op) && role !== 'shovel') p.push(`brushes.${name}.ops "${op}" is beyond ${role ? (role === 'hands' ? 'bare hands' : 'a ' + role) : 'an unknown tool'} (shaping is a shovel's)`)
+        if (role === 'shovel' && !ops.has(op)) p.push(`brushes.${name}.ops must include ${op}: the shovel shapes the ground`)
+      }
     }
     if (!Array.isArray(b.cuts) || !b.cuts.length) { p.push(`brushes.${name}.cuts must list at least one material`); continue }
     const allowed = role === 'pick' ? refs.natural : refs.soft
@@ -183,6 +190,7 @@ const DigBrushes = defineEntity({
     fillMaterials:      { type: 'json', description: 'Loose natural materials a fill can spend from the pack, by volume at the unit volume (Phase 301)', defaultValue: FILL_MATERIALS },
     shapeSeconds:       { type: 'decimal', description: 'Work time of one fill, flatten or smooth hold in seconds at novice Mining; Mining tiers divide it (Phase 301)', defaultValue: SHAPE_SECONDS },
     smoothMaxSteps:     { type: 'integer', description: 'Most STEP_HEIGHT steps one smooth hold moves a column top toward its neighbours mean (Phase 301)', defaultValue: SMOOTH_MAX_STEPS },
+    flattenToleranceSteps: { type: 'integer', description: 'Flatten leaves every column within this many STEP_HEIGHT steps of the target plane (Phase 301)', defaultValue: FLATTEN_TOLERANCE_STEPS },
     brushes:            { type: 'json', description: '{ hands | <tool item>: { shape: sphere|cylinder|box, radius, cuts: [material], ops: [dig|fill|flatten|smooth] } }', defaultValue: brushesTable() },
     unitVolume:         { type: 'json', description: '{ default: m3 per yielded unit, overrides: { <material>: m3 } }', defaultValue: { default: UNIT_VOLUME, overrides: {} } },
   },

@@ -46,17 +46,39 @@ expect('a radius under minRadius fails', (d) => { d.brushes.hands.radius = d.min
 expect('a zero skill step fails', (d) => { d.skillRadiusPerTier = 0; }, /skillRadiusPerTier must be/);
 // Phase 301 — ground ops.
 expect('the shovel can do every op', (d) => { d.brushes.StoneShovel.ops = ['dig', 'fill', 'flatten', 'smooth']; }, null);
+{
+  const t = b.digBrushesData().brushes;
+  const roles = b.digBrushesRefs().roles;
+  let ok = true;
+  for (const [name, br] of Object.entries(t)) {
+    const want = roles[name] === 'shovel' ? ['dig', 'fill', 'flatten', 'smooth'] : ['dig'];
+    if (JSON.stringify([...br.ops].sort()) !== JSON.stringify([...want].sort())) { ok = false; console.log(`FAIL ${name} ops ${br.ops}`); }
+  }
+  console.log(`${ok ? 'ok  ' : 'FAIL'} the real table: shovels have all four ops, picks and hands only dig`);
+  if (!ok) failed++;
+}
 expect('an unknown op fails', (d) => { d.brushes.StoneShovel.ops.push('tamp'); }, /ops "tamp" is not one of/);
 expect('a missing ops list fails', (d) => { delete d.brushes.hands.ops; }, /hands\.ops must be a list/);
 expect('a duplicate op fails', (d) => { d.brushes.StoneShovel.ops.push('fill'); }, /ops lists "fill" twice/);
 expect('a tool with no dig op fails', (d) => { d.brushes.StoneShovel.ops = ['fill']; }, /StoneShovel\.ops must include dig/);
 expect('a pick that fills fails', (d) => { d.brushes.StonePick.ops.push('fill'); }, /StonePick\.ops "fill" is beyond a pick/);
-expect('hands that flatten fail', (d) => { d.brushes.hands.ops.push('flatten'); }, /hands\.ops "flatten" is beyond a hands/);
+expect('hands that flatten fail', (d) => { d.brushes.hands.ops.push('flatten'); }, /hands\.ops "flatten" is beyond bare hands/);
 expect('a fill material that is not natural fails', (d) => { d.fillMaterials.push('Concrete'); }, /fillMaterials "Concrete" is not a natural terrain material/);
 expect('a fill material that is stone fails', (d) => { d.fillMaterials.push('Ashite'); }, /fillMaterials "Ashite" is not loose ground/);
 expect('Grass is not a fill material', (d) => { d.fillMaterials.push('Grass'); }, /fillMaterials "Grass" is not loose ground/);
 expect('no fill materials fails', (d) => { d.fillMaterials = []; }, /fillMaterials must list/);
 expect('a zero shapeSeconds fails', (d) => { d.shapeSeconds = 0; }, /shapeSeconds must be/);
+expect('a shovel with only dig fails', (d) => { d.brushes.StoneShovel.ops = ['dig']; }, /StoneShovel\.ops must include fill/);
+expect('a shovel missing smooth fails', (d) => { d.brushes.StoneShovel.ops = ['dig', 'fill', 'flatten']; }, /StoneShovel\.ops must include smooth/);
+expect('a pick that smooths fails', (d) => { d.brushes.StonePick.ops.push('smooth'); }, /StonePick\.ops "smooth" is beyond a pick/);
+expect('an unknown tool item gives a clear message', (d, r) => { d.brushes.Spoon = { shape: 'sphere', radius: 0.4, cuts: ['Soil'], ops: ['dig', 'fill'] }; }, /Spoon\.ops "fill" is beyond an unknown tool/);
+expect('a duplicate fill material fails', (d) => { d.fillMaterials = ['Soil', 'Soil']; }, /fillMaterials lists "Soil" twice/);
+expect('fillMaterials not an array fails', (d) => { d.fillMaterials = 'Soil'; }, /fillMaterials must list/);
+expect('smoothMaxSteps 0 fails', (d) => { d.smoothMaxSteps = 0; }, /smoothMaxSteps must be/);
+expect('a string smoothMaxSteps fails', (d) => { d.smoothMaxSteps = '2'; }, /smoothMaxSteps must be/);
+expect('smoothMaxSteps 5 fails', (d) => { d.smoothMaxSteps = 5; }, /smoothMaxSteps must be/);
+expect('flattenToleranceSteps 0 fails', (d) => { d.flattenToleranceSteps = 0; }, /flattenToleranceSteps must be/);
+expect('flattenToleranceSteps 5 fails', (d) => { d.flattenToleranceSteps = 5; }, /flattenToleranceSteps must be/);
 expect('a fractional smoothMaxSteps fails', (d) => { d.smoothMaxSteps = 0.5; }, /smoothMaxSteps must be/);
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log('all dig-brush checks passed');
