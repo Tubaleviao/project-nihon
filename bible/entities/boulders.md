@@ -16,6 +16,6 @@ Natural rock at hand: small boulders on the ground per biome (density per hectar
 | `maxPacking` | decimal | yes | Share of the newcomer ring the minimum count of largest boulders may cover |
 | `oreMaterial` | string | yes | The ore a boulder's ore share is made of |
 | `needsPickKey` | string | yes | Catalog key shown when hands or a shovel hold on rock or ore |
-| `newcomer` | json | yes | { minCount, radiusMetres }: at least minCount boulders within radiusMetres of a newcomer spawn point |
+| `newcomer` | json | yes | { minCount, minOreCount, radiusMetres }: at least minCount boulders (minOreCount of them Ferrite) within radiusMetres of a newcomer spawn point |
 | `biomes` | json | yes | { <biome>: { density per hectare, sizeMinMetres, sizeMaxMetres, oreShare 0..1, host stone, rockyAboveMetres\|null } } |
 

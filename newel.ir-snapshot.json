@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:6e826391c8ae64e9117aac1655c0601d6e2de18f1613f06c4660362025a191d5",
+  "schemaHash": "sha256:c6ff5afbf436743d87e652a39136b1b537da2f26a763b1f3006e5e8af9a86b26",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -44949,12 +44949,13 @@
           "newcomer": {
             "name": "newcomer",
             "type": "json",
-            "description": "{ minCount, radiusMetres }: at least minCount boulders within radiusMetres of a newcomer spawn point",
+            "description": "{ minCount, minOreCount, radiusMetres }: at least minCount boulders (minOreCount of them Ferrite) within radiusMetres of a newcomer spawn point",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
               "minCount": 6,
+              "minOreCount": 2,
               "radiusMetres": 30
             }
           },

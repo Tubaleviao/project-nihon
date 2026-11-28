@@ -95,6 +95,10 @@ func _test_requires_and_inputs() -> void:
 func _tag_members(tag: String) -> Array:
 	var tables := { "item": GameData.ITEMS, "material": GameData.MATERIALS, "creature": GameData.CREATURES }
 	var out: Array = (tables[tag] as Dictionary).keys() if tables.has(tag) else []
+	if tag == "rock":   # Phase 303: natural stone and metal materials, as TutorialWiring._tags_of gives them
+		for key in GameData.MATERIALS:
+			if TutorialMarker.is_rock(str(key)):
+				out.append(key)
 	for key in GameData.ITEMS:
 		var cat := GameDataReader.str_field(GameData.ITEMS[key], "equipmentCategory", "")
 		if cat != "" and cat == tag:
@@ -381,59 +385,14 @@ func _step(id: String) -> Dictionary:
 ## 2 blocks there (the nearest such column is 30-40 m out), so the marker allows the soil the stone shovel digs in
 ## under 5 s (fabric `maxDepthBlocks`).
 func _test_mine_stone_marker_pinned() -> void:
-	var Bot := load("res://src/tests/playtest_bot.gd")
 	var step := _step("mine_stone")
-	assert_eq((step.get("trigger", {}) as Dictionary).get("item", ""), "Ferrite", "mine_stone completes on Ferrite")
-	assert_eq(int((step.get("trigger", {}) as Dictionary).get("count", 0)), 1, "one Ferrite is enough")
+	assert_eq((step.get("trigger", {}) as Dictionary).get("tag", ""), "rock", "mine_stone completes on any rock or ore")
+	assert_eq(int((step.get("trigger", {}) as Dictionary).get("count", 0)), 1, "one rock is enough")
 	var marker: Dictionary = step.get("marker", {})
-	assert_eq(str(marker.get("kind", "")), "ore_near_surface", "mine_stone carries a near-surface ore marker")
-	assert_eq(str(marker.get("item", "")), "Ferrite", "for Ferrite")
-	assert_true(float(marker.get("radiusMetres", 99.0)) <= 30.0, "within 30 m")
-	var soil_s := WorkTime.seconds("Soil", "dig", "StoneShovel")
-	assert_true(float(int(marker.get("maxDepthBlocks", 99)) - 1) * soil_s < 5.0, "the soil over the marked rock digs in under 5 s with the stone shovel")
-	var seed_v: int = Bot.WORLD_SEED
-	const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
-	NewcomerGrounds.clear_cache()   # the grounds of the modern (2,000 km) planet the bot plays, not a cached legacy one
-	var terrain := TerrainSlice.new()
-	_own(terrain)
-	terrain.set_world_seed(seed_v)
-	var height_fn := func(p: Vector2) -> float: return terrain.get_height_at(p)
-	SpawnFinderScript.prime_grounds(seed_v, height_fn)
-	var sp: Variant = SpawnFinderScript.find_start(seed_v, Bot.PLAYER_ID, null, height_fn)
-	assert_true(sp != null, "the pinned player has a newcomer spawn")
-	if sp == null:
-		NewcomerGrounds.clear_cache()
-		return
-	var v := VoxelSlice.new()
-	add_child(v)
-	v.terrain_slice = terrain
-	var origin := Vector2i(floori((sp as Vector3).x / VoxelSlice.TILE_SIZE), floori((sp as Vector3).z / VoxelSlice.TILE_SIZE))
-	var yield_fn := func(t: Vector2i, span: Dictionary) -> Dictionary: return v.natural_yield(t, span)
-	var all_close := true
-	var r := int(16.0 / VoxelSlice.TILE_SIZE)
-	for dx in range(-r, r + 1):
-		for dz in range(-r, r + 1):
-			if not all_close or dx * dx + dz * dz > r * r:
-				continue
-			var t := origin + Vector2i(dx, dz)
-			if TutorialMarker.depth_of(t, v.get_runs_at_tile(t), "Ferrite", 2, yield_fn) == 0:
-				all_close = false
-	var hit := TutorialMarker.find(marker, origin, v)
-	if not all_close:
-		assert_false(hit.is_empty(), "world-gen leaves soil deeper than 2 blocks round the spawn, so the marker finds Ferrite within 30 m")
-	if not hit.is_empty():
-		assert_true(float(hit["distance"]) <= 30.0, "the marked column is within 30 m (%.1f m)" % float(hit["distance"]))
-		assert_true(int(hit["depth_blocks"]) >= 1 and int(hit["depth_blocks"]) <= int(marker["maxDepthBlocks"]), "its Ferrite is at most %d blocks down (%d)" % [int(marker["maxDepthBlocks"]), int(hit["depth_blocks"])])
-		assert_true(float(int(hit["depth_blocks"]) - 1) * soil_s < 5.0, "dig-to-rock there is under 5 s of holding (%.2f s)" % (float(int(hit["depth_blocks"]) - 1) * soil_s))
-		# The column really yields Ferrite at that depth, block by block as the player mines it.
-		var t: Vector2i = hit["tile"]
-		var top := float(hit["top"])
-		var got := ""
-		for i in range(1, int(hit["depth_blocks"]) + 1):
-			got = str(v.natural_yield(t, { "bottom": top - i * VoxelSlice.STEP_HEIGHT, "top": top - (i - 1) * VoxelSlice.STEP_HEIGHT, "material": "" })["material"])
-		assert_eq(got, "Ferrite", "the marked block is Ferrite")
-	v.free()
-	NewcomerGrounds.clear_cache()
+	assert_eq(str(marker.get("kind", "")), "rock_near", "mine_stone carries a nearby-rock marker")
+	assert_eq(float(marker.get("radiusMetres", 0.0)), 30.0, "within 30 m")
+	# The newcomer ring that guarantees rock inside the 30 m search is a fabric rule (Boulders validator,
+	# tools/check_tutorial.js); the boulders themselves arrive with the Phase 303 runtime.
 
 func _test_marker_rules() -> void:
 	# The first eligible step with a marker; none when no eligible step has one.
@@ -460,6 +419,17 @@ func _test_marker_rules() -> void:
 	assert_eq(int(hit.get("depth_blocks", 0)), 1, "one block down")
 	assert_true(absf(float(hit.get("distance", 0.0)) - sqrt(8.0) * VoxelSlice.TILE_SIZE) < 0.001, "distance in metres")
 	assert_eq(TutorialMarker.find_ore_near_surface(Vector2i(1000, 1000), m, runs_fn, yield_fn), {}, "nothing within the radius: no marker")
+	# Phase 303: rock_near takes any natural rock or ore at the surface block, never a built material or soil.
+	for rock in ["Ashite", "Lumenfite", "Ferrite"]:
+		assert_true(TutorialMarker.is_rock(rock), "%s is rock" % rock)
+	for other in ["Soil", "Concrete", "Steel", "Oak"]:
+		assert_false(TutorialMarker.is_rock(other), "%s is not rock" % other)
+	assert_true(TutorialWiring._tags_of("Ashite").has("rock"), "natural stone carries the rock tag")
+	var rock_at := { Vector2i(6, 0): "Soil", Vector2i(0, 4): "Ashite", Vector2i(2, 0): "Concrete" }
+	var rock_yield := func(t: Vector2i, _span: Dictionary) -> Dictionary: return { "material": rock_at.get(t, "Soil") }
+	var rock_hit := TutorialMarker.rock_search(Vector2i.ZERO, { "kind": "rock_near", "radiusMetres": 30 }, runs_fn, rock_yield)
+	rock_hit.step()
+	assert_eq(rock_hit.hit.get("tile", Vector2i(-1, -1)), Vector2i(0, 4), "rock_near finds the nearest natural rock, skipping soil and placed concrete")
 	# The client's search runs a slice a frame and ends on the same spot.
 	var srch := TutorialMarker.ore_search(Vector2i.ZERO, m, runs_fn, yield_fn)
 	var frames := 0

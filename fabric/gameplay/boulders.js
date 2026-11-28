@@ -10,12 +10,17 @@ const digBrushes = require('./dig_brushes')
 // the spawn point: at least `minCount` boulders within `radiusMetres`.
 //   Packing rule (decidable): the footprints of minCount boulders of the largest size (circle of diameter
 //   `sizeMaxMetres`) fill at most `MAX_PACKING` of the ring's disc, so the minimum can always be laid out without overlap.
-//   Tutorial rule (tools/check_tutorial.js): the ring's radius is at most the mine_stone marker radius, so a newcomer
+//   Tutorial rule (validated here, proved by tools/check_tutorial.js): the ring's radius is at most the mine_stone marker radius, so a newcomer
 //   standing at the spawn point always has at least `minCount` boulders inside the marker's search radius.
+//   sizeMaxMetres is a boulder's DIAMETER. The cap rule (sizeMaxMetres <= the dig brush radiusCap) is deliberately
+//   conservative: a pick brush at the cap radius would cover the whole boulder in one cut, so no boulder is bigger
+//   than one brush can take.
+//   Water rule: a biome whose altitude ceiling is at or under sea level has density 0 and rockyAboveMetres null.
+//   The rocky rule is altitude-only (the spec allows relief or altitude; relief is not modelled here).
 // Host rock per biome mirrors OreField.host_material (GDScript BIOME_BIAS); the runtime PR's tests keep them equal.
 const DENSITY_MAX = 200         // boulders per hectare: far past anything natural, a typo guard
 const MAX_PACKING = 0.25        // share of a disc the largest boulders' footprints may fill
-const NEWCOMER = { minCount: 6, radiusMetres: 30 }
+const NEWCOMER = { minCount: 6, minOreCount: 2, radiusMetres: 30 } // minOreCount: of those, at least this many are Ferrite (the pick, forge and later steps need it)
 const ORE = 'Ferrite'
 const NEEDS_PICK_KEY = 'hold.needs_pick' // locale/ui.csv: shown instead of a work bar on rock with hands or a shovel
 const ROCK_FAMILIES = ['stone', 'metal']
@@ -54,7 +59,7 @@ function bouldersRefs() {
   const work = require('./work')
   const built = new Set(Object.keys(require('../world/materials/built')))
   const rows = {}
-  for (const [k, e] of Object.entries(biomes)) rows[k] = { altitude: ref(e, 'altitude') || null, topsoilDepth: ref(e, 'topsoilDepth') }
+  for (const [k, e] of Object.entries(biomes)) rows[k] = { altitude: ref(e, 'altitude') || null }
   const db = digBrushes.digBrushesData()
   const dbRefs = digBrushes.digBrushesRefs()
   const rock = Object.keys(work.FAMILIES).filter((m) => ROCK_FAMILIES.includes(work.FAMILIES[m]) && !built.has(m))
@@ -68,6 +73,10 @@ function bouldersRefs() {
     seaLevel: ref(world, 'seaLevel'), maxHeight: ref(world, 'maxHeight'),
     // Phase 262 newcomer ground: the resource radius around a spawn point bounds the ring.
     groundResourceRadius: require('./newcomer_grounds').newcomerGroundsData().resourceRadiusMetres,
+    // Phase 261 grounds sit in these biomes only: the newcomer ring's boulders come from them.
+    groundBiomes: require('./newcomer_grounds').newcomerGroundsData().biomes,
+    // Radius of the tutorial's mine_stone marker (lazy: tutorial.js reads boulders.js at call time too).
+    tutorialMarkerRadius: ((require('./tutorial').STEPS.find((s) => s.id === 'mine_stone') || {}).marker || {}).radiusMetres,
   }
 }
 
@@ -103,6 +112,11 @@ function bouldersProblems(d, refs) {
     }
     if (!(num(b.oreShare) && b.oreShare >= 0 && b.oreShare <= 1)) p.push(`${at}.oreShare must be in [0, 1], got ${b.oreShare}`)
     if (!refs.stone.includes(b.host)) p.push(`${at}.host "${b.host}" is not a natural stone material`)
+    const alt0 = refs.biomes[name].altitude
+    if (alt0 && alt0.max <= refs.seaLevel) {
+      if (b.density !== 0) p.push(`${at}: underwater biome must have density 0, got ${b.density}`)
+      if (b.rockyAboveMetres !== null) p.push(`${at}: underwater biome must have rockyAboveMetres null`)
+    }
     if (b.rockyAboveMetres !== null) {
       const r = b.rockyAboveMetres, alt = refs.biomes[name].altitude
       if (!(num(r) && r > refs.seaLevel && r < refs.maxHeight)) p.push(`${at}.rockyAboveMetres must be null or in (${refs.seaLevel}, ${refs.maxHeight}), got ${r}`)
@@ -115,9 +129,19 @@ function bouldersProblems(d, refs) {
   if (!(Number.isInteger(n.minCount) && n.minCount >= 1)) p.push('newcomer.minCount must be an integer >= 1')
   if (!(num(n.radiusMetres) && n.radiusMetres > 0)) p.push('newcomer.radiusMetres must be a number > 0')
   else if (n.radiusMetres > refs.groundResourceRadius) p.push(`newcomer.radiusMetres ${n.radiusMetres} is over the newcomer ground's resource radius ${refs.groundResourceRadius}`)
+  if (!(Number.isInteger(n.minOreCount) && n.minOreCount >= 1)) p.push('newcomer.minOreCount must be an integer >= 1')
+  else if (Number.isInteger(n.minCount) && n.minOreCount > n.minCount) p.push(`newcomer.minOreCount ${n.minOreCount} is over minCount ${n.minCount}`)
+  // Tutorial rule: a newcomer at the spawn point has the ring inside the mine_stone marker's search radius.
+  if (num(n.radiusMetres) && num(refs.tutorialMarkerRadius) && n.radiusMetres > refs.tutorialMarkerRadius) p.push(`newcomer.radiusMetres ${n.radiusMetres} is over the tutorial mine_stone marker radius ${refs.tutorialMarkerRadius}`)
+  // The ring's boulders come from the newcomer grounds' biomes: they must hold boulders, some of them ore.
+  for (const g of refs.groundBiomes || []) {
+    const b = bs[g]
+    if (b && num(b.density) && !(b.density > 0)) p.push(`biomes.${g}: a newcomer ground biome needs density > 0`)
+    if (b && num(b.oreShare) && !(b.oreShare > 0)) p.push(`biomes.${g}: a newcomer ground biome needs oreShare > 0 for the ring's ore`)
+  }
   if (Number.isInteger(n.minCount) && num(n.radiusMetres) && n.radiusMetres > 0) {
     // Largest boulder any newcomer-ground biome can place; the footprint is a disc of that diameter.
-    const sizes = Object.values(bs).filter((b) => b && num(b.sizeMaxMetres)).map((b) => b.sizeMaxMetres)
+    const sizes = Object.entries(bs).filter(([k, b]) => b && num(b.sizeMaxMetres) && (!refs.groundBiomes || refs.groundBiomes.includes(k))).map(([, b]) => b.sizeMaxMetres)
     const big = sizes.length ? Math.max(...sizes) : 0
     const foot = n.minCount * Math.PI * (big / 2) ** 2
     const disc = Math.PI * n.radiusMetres ** 2
@@ -143,7 +167,7 @@ const Boulders = defineEntity({
     maxPacking:   { type: 'decimal', description: 'Share of the newcomer ring the minimum count of largest boulders may cover', defaultValue: MAX_PACKING },
     oreMaterial:  { type: 'string', description: 'The ore a boulder\'s ore share is made of', defaultValue: ORE },
     needsPickKey: { type: 'string', description: 'Catalog key shown when hands or a shovel hold on rock or ore', defaultValue: NEEDS_PICK_KEY },
-    newcomer:     { type: 'json', description: '{ minCount, radiusMetres }: at least minCount boulders within radiusMetres of a newcomer spawn point', defaultValue: NEWCOMER },
+    newcomer:     { type: 'json', description: '{ minCount, minOreCount, radiusMetres }: at least minCount boulders (minOreCount of them Ferrite) within radiusMetres of a newcomer spawn point', defaultValue: NEWCOMER },
     biomes:       { type: 'json', description: '{ <biome>: { density per hectare, sizeMinMetres, sizeMaxMetres, oreShare 0..1, host stone, rockyAboveMetres|null } }', defaultValue: BIOMES },
   },
 })

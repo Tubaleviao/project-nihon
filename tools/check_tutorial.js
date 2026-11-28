@@ -84,14 +84,12 @@ expect('the mine_stone step marks rock within 30 m and completes on a rock tag',
   const st = mineStone(fresh().steps), m = st.marker || {};
   return m.kind === 'rock_near' && m.radiusMetres <= 30 && st.trigger.kind === 'item_gathered' && st.trigger.tag === 'rock' ? [] : [JSON.stringify(st)];
 })(), null);
-expect('the Boulders newcomer ring fits inside the mine_stone marker radius', (() => {
-  const n = boulders.bouldersData().newcomer, m = mineStone(fresh().steps).marker;
-  return n.minCount >= 1 && n.radiusMetres <= m.radiusMetres ? [] : [JSON.stringify({ newcomer: n, marker: m })];
-})(), null);
-expect('a ring wider than the marker radius is caught', (() => {
-  const n = { ...boulders.bouldersData().newcomer, radiusMetres: 31 }, m = mineStone(fresh().steps).marker;
-  return n.radiusMetres <= m.radiusMetres ? [] : ['ring 31 m over marker 30 m'];
-})(), /ring 31 m over marker/);
+expect('the shipped Boulders ring fits inside the mine_stone marker radius', boulders.bouldersProblems(boulders.bouldersData(), boulders.bouldersRefs()), null);
+expect('a 31 m ring against the 30 m marker is refused by the Boulders validator', (() => {
+  const d = boulders.bouldersData(); d.newcomer.radiusMetres = 31;
+  const r = { ...boulders.bouldersRefs(), tutorialMarkerRadius: mineStone(fresh().steps).marker.radiusMetres, groundResourceRadius: 120 };
+  return boulders.bouldersProblems(d, r);
+})(), /over the tutorial mine_stone marker radius 30/);
 expect('the rock tag names the natural rock and ore', ['Ferrite', 'Ashite'].every((m) => (refs.tags.rock || []).includes(m)) && !(refs.tags.rock || []).includes('Concrete') ? [] : [JSON.stringify(refs.tags.rock)], null);
 expect('an unknown marker kind fails', check(withStep((s) => { mineStone(s).marker = { kind: 'treasure' } })), /unknown marker kind "treasure"/);
 expect('a marker missing a param fails', check(withStep((s) => { delete mineStone(s).marker.radiusMetres })), /marker rock_near needs "radiusMetres"/);

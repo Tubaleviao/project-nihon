@@ -60,6 +60,14 @@ expect('a ring wider than the newcomer ground resource radius fails', (d, r) => 
 expect('a shovel that cuts rock fails', (d, r) => { r.brushRoles.StoneShovel.cuts.push('Ashite'); }, /only a pick takes natural rock or ore/);
 expect('hands that cut ore fail', (d, r) => { r.brushRoles.hands.cuts.push('Ferrite'); }, /only a pick takes natural rock or ore/);
 expect('a missing needs-a-pick catalog key fails', (d, r) => { r.catalog.pt_BR = new Set([...r.catalog.pt_BR].filter((k) => k !== d.needsPickKey)); }, /catalog pt_BR has no key hold\.needs_pick/);
+expect('a missing needs-a-pick catalog key in en fails', (d, r) => { r.catalog.en = new Set([...r.catalog.en].filter((k) => k !== d.needsPickKey)); }, /catalog en has no key hold\.needs_pick/);
+expect('a zero ore minimum fails', (d) => { d.newcomer.minOreCount = 0; }, /minOreCount must be an integer >= 1/);
+expect('an ore minimum over the count fails', (d) => { d.newcomer.minOreCount = d.newcomer.minCount + 1; }, /minOreCount .* over minCount/);
+expect('a ring wider than the tutorial marker radius fails', (d, r) => { d.newcomer.radiusMetres = 31; r.tutorialMarkerRadius = 30; }, /over the tutorial mine_stone marker radius 30/);
+expect('an ocean with boulders fails', (d) => { d.biomes.Ocean.density = 1; }, /Ocean: underwater biome must have density 0/);
+expect('an ocean with a rocky threshold fails', (d) => { d.biomes.Ocean.rockyAboveMetres = 100; }, /Ocean: underwater biome must have rockyAboveMetres null/);
+expect('a newcomer ground biome without boulders fails', (d, r) => { d.biomes[r.groundBiomes[0]].density = 0; }, /newcomer ground biome needs density > 0/);
+expect('a newcomer ground biome without ore fails', (d, r) => { d.biomes[r.groundBiomes[0]].oreShare = 0; }, /needs oreShare > 0/);
 expect('an ore that is not rock fails', (d) => { d.oreMaterial = 'Soil'; }, /oreMaterial "Soil"/);
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log('all boulders checks passed');

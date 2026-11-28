@@ -68,7 +68,7 @@ func _test_events() -> void:
 		["pick_stone", "item_gathered", { "item": "LooseStone", "count": 1 }, { "item": "Branch", "count": 1 }],
 		["craft_axe", "item_crafted", { "item": "StoneAxe", "tags": ["axe"] }, { "item": "StonePick", "tags": ["pick"] }],
 		["dig", "item_gathered", { "item": "Soil", "tags": ["material"], "count": 1 }, { "item": "Ferrite", "tags": ["material"], "count": 1 }],
-		["mine_stone", "item_gathered", { "item": "Ferrite", "tags": ["material"], "count": 1 }, { "item": "Soil", "tags": ["material"], "count": 1 }],
+		["mine_stone", "item_gathered", { "item": "Ferrite", "tags": ["material", "rock"], "count": 1 }, { "item": "Soil", "tags": ["material"], "count": 1 }],
 		["craft_knife", "item_crafted", { "item": "StoneKnife", "tags": [] }, { "item": "StoneAxe", "tags": ["axe"] }],
 		["chop", "item_gathered", { "item": "Thornwood", "count": 4 }, { "item": "Thornwood", "count": 3 }],
 		["place_bench", "station_placed", { "type": "carpentry bench" }, { "type": "forge" }],

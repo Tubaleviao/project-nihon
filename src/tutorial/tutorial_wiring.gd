@@ -124,6 +124,8 @@ static func _tags_of(key: String) -> Array:
 	var tags: Array = []
 	if GameData.MATERIALS.has(key):
 		tags.append("material")
+		if TutorialMarker.is_rock(key):
+			tags.append("rock")
 	var cat := EquipmentRules.category_of(key)
 	if cat != "":
 		tags.append(cat)

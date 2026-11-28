@@ -517,10 +517,10 @@ tutorial.craft_shovel.body,Craft a stone shovel from a branch and a loose stone.
 tutorial.dig.title,Dig,Cave
 tutorial.dig.body,"Dig into the ground with the shovel. {0} What you dig goes into your pack.","Cave o chão com a pá. {0} O que você cavar vai para a sua mochila."
 tutorial.mine_stone.title,Mine rock,Minere rocha
-tutorial.mine_stone.body,"Mine a boulder or bare rock with the pick: only a pick takes rock. {0} Here the rock holds ferrite ore, which the forge smelts.","Minere um matacão ou rocha exposta com a picareta: só a picareta leva rocha. {0} Aqui a rocha tem minério de ferrita, que a forja funde."
+tutorial.mine_stone.body,"Mine a boulder or bare rock with the pick: only a pick takes rock. {0} Some boulders carry ferrite ore, which the forge smelts.","Minere um matacão ou rocha exposta com a picareta: só a picareta leva rocha. {0} Alguns matacões trazem minério de ferrita, que a forja funde."
 tutorial.hold_hint,Hold {0} until the bar fills.,Segure {0} até a barra encher.
 tutorial.marker.ore_near_surface,"{0} close under the soil, {1} m away","{0} logo abaixo do solo, a {1} m"
-tutorial.marker.rock_near,"{0} nearby, {1} m away","{0} por perto, a {1} m"
+tutorial.marker.rock_near,"Rock nearby, {1} m away","Rocha por perto, a {1} m"
 tutorial.technology.title,Technology,Tecnologia
 tutorial.technology.body,Open the technology window. Research unlocks new recipes.,Abra a janela de tecnologia. A pesquisa libera novas receitas.
 tutorial.research_carpentry.title,Learn carpentry,Aprenda carpintaria
