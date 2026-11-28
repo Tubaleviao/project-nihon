@@ -5,6 +5,7 @@ extends RefCounted
 ## bottom until it is deep enough, and reports what the runs hold.
 
 const StoneTools := preload("res://src/world/stone_tools.gd")
+const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const MAX_HOLDS := 6
 const MIN_DEPTH := 1.0
 const MIN_WIDTH := 1.5
@@ -79,3 +80,27 @@ static func slab(voxel: Node, mine: Callable) -> void:
 	voxel._edit.brush_enabled = false
 	mine.call()
 	voxel._edit.brush_enabled = was
+
+## Phase 303 — the `mine_stone` marker points at surface rock, so no soil lies over it, yet the tutorial's `dig` step
+## wants one Soil: unless the pack already holds more than `had` Soil, one shovel hold by `bot` on the nearest tile
+## round `centre` (within 2 m) whose surface block is Soil. The seconds held, 0.0 when no hold was made or answered.
+static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
+	if bot._root._inventory.get_item_count("Soil") > had:
+		return 0.0
+	var yield_fn := func(t: Vector2i, sp: Dictionary) -> Dictionary: return bot._root._voxel.natural_yield(t, sp)
+	for r in range(0, 5):
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var t := centre + Vector2i(dx, dz)
+				var runs: Array = bot._root._voxel.get_runs_at_tile(t)
+				if TutorialMarker.depth_of(t, runs, "Soil", 1, yield_fn) != 1:
+					continue
+				var here := TutorialMarker.tile_world_pos(t, float((runs[-1] as Dictionary)["top"]))
+				var n: int = bot._mined.size()
+				var secs: float = await bot._hold_work("block", "", TutorialMarker.to_vector(here), false, here)
+				GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
+				await bot._until(func(): return bot._mined.size() > n, 4.0)
+				return maxf(secs, 0.0)
+	return 0.0
