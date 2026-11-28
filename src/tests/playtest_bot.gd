@@ -1914,8 +1914,14 @@ func _bare_hands_tools() -> String:
 		await _until(func(): return _mined.size() > n, 4.0)
 	var out := TutorialMarker.tile_world_pos(tile + Vector2i(8, 0), 0.0); _teleport_to(out["chunk"], out["local"])   # a brush pit is body-wide: climb out 4 m
 	var dig_secs: float = held.slice(0, -1).reduce(func(a, b): return a + b, 0.0) if depth > 0 else 0.0
+	# Phase 303 — the marker points at surface rock (a boulder or bare rock), so no soil lay over it: the `dig` step
+	# still wants one shovelful, taken from the nearest surface-soil tile round where the body stands.
+	if _root._inventory.get_item_count("Soil") <= int(had[0]):
+		var soil_secs := await _dig_surface_soil(tile + Vector2i(8, 0))
+		if soil_secs >= 0.0:
+			dig_secs += soil_secs
 	var rock_budget := WorkTime.seconds("Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
-	if depth == 0 or held.has(-1.0) or (depth > 1 and _root._inventory.get_item_count("Soil") <= int(had[0])) \
+	if depth == 0 or held.has(-1.0) or _root._inventory.get_item_count("Soil") <= int(had[0]) \
 			or _root._inventory.get_item_count("Ferrite") <= int(had[1]) or dig_secs >= DIG_TO_ROCK_BUDGET_S or float(held[-1]) > rock_budget:
 		_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))   # a failed dig must not hold the pack at its cap
 		_dig_deferred = "dig to rock at %s: Ferrite %d blocks down, held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s" % [str(tile), depth, str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(-maxi(depth, 1)))]
@@ -1928,6 +1934,27 @@ func _bare_hands_tools() -> String:
 	await _until(func(): return false, 0.3)
 	_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))
 	return ""
+
+## Phase 303 — one shovel hold on the nearest tile round `centre` (within 2 m) whose surface block is Soil; the
+## seconds held, or -1.0 when no such tile is there or the host never answered.
+func _dig_surface_soil(centre: Vector2i) -> float:
+	var yield_fn := func(t: Vector2i, sp: Dictionary) -> Dictionary: return _root._voxel.natural_yield(t, sp)
+	for r in range(0, 5):
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var t := centre + Vector2i(dx, dz)
+				var runs: Array = _root._voxel.get_runs_at_tile(t)
+				if TutorialMarker.depth_of(t, runs, "Soil", 1, yield_fn) != 1:
+					continue
+				var here := TutorialMarker.tile_world_pos(t, float((runs[-1] as Dictionary)["top"]))
+				var n := _mined.size()
+				var secs := await _hold_work("block", "", TutorialMarker.to_vector(here), false, here)
+				GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
+				await _until(func(): return _mined.size() > n, 4.0)
+				return secs
+	return -1.0
 
 ## Craft `rid` where the body stands; "" once the host resolved it successfully, else why not.
 func _craft_now(rid: String) -> String:
