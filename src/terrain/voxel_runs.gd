@@ -73,7 +73,11 @@ static func fill_spans(ops: Array) -> Array:
 
 ## The fill material of the cell holding `y` in a tile with op log `ops`, "" when it is not filled ground.
 static func fill_at(ops: Array, y: float) -> String:
-	for seg in fill_spans(ops):
+	return fill_in(fill_spans(ops), y)
+
+## `fill_at` over spans `fill_spans` already replayed (a caller classifying many cells of one tile replays once).
+static func fill_in(spans: Array, y: float) -> String:
+	for seg in spans:
 		if float(seg[0]) - 0.000001 <= y and y < float(seg[1]) - 0.000001:
 			return str(seg[2])
 	return ""

@@ -284,8 +284,9 @@ func _apply_dig(e: Dictionary, level: int) -> bool:
 	return true
 
 ## Phase 301 — a fill, flatten or smooth prediction, the whole op at once like a brush dig. A fill or flatten adds
-## the first fill material this client's pack shows enough of (none: a fill is not predicted, a flatten only cuts);
-## the host's own choice replaces it on confirmation.
+## the first fill material this client's pack shows enough of (none: a fill is not predicted; a flatten fills as
+## far as the pack shows, as the host does); the host's own choice replaces it on confirmation. The flatten plane
+## is noted only when the host confirms (`on_host_edit`), so a refused flatten leaves no plane behind.
 func _apply_shape(e: Dictionary, level: int) -> bool:
 	var sh: RefCounted = s._edit._shape
 	var kind: String = e["shape"]["kind"]
@@ -298,12 +299,15 @@ func _apply_shape(e: Dictionary, level: int) -> bool:
 	e["partial"] = []
 	if kind != "smooth":
 		var fill := ""
+		var cells := -1
 		if int(result["added"]) > 0:
-			var sp: Dictionary = sh.spend_plan(s.inventory_slice, {}, int(result["added"]))
+			var sp: Dictionary = sh.spend_plan(s.inventory_slice, {}, int(result["added"]), kind == "flatten")
 			fill = str(sp.get("material", ""))
 			if fill == "" and kind == "fill":
 				return false
-		result = sh._named(result, fill)
+			if not sp.is_empty() and int(sp["cells"]) < int(result["added"]):
+				cells = int(sp["cells"])
+		result = sh._named(result, fill, cells)
 	if sh.is_empty_result(result):
 		return false
 	var keys: Array = sh.keys_of(result)
@@ -316,8 +320,6 @@ func _apply_shape(e: Dictionary, level: int) -> bool:
 	e["tile"] = span["tile"]
 	var marks: Dictionary = s._partial_chunks.duplicate()
 	sh._apply(op, result, s._edit._dig.estimate_deplete(result), level)
-	if kind == "flatten":
-		sh.note_plane("", op)
 	e["span"] = span
 	e["partial"] = s._partial_chunks.keys().filter(func(c) -> bool: return not marks.has(c))
 	return true

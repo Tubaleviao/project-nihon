@@ -9,6 +9,7 @@ const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 const ShovelMode := preload("res://src/player/shovel_mode.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const StructureSlice := preload("res://src/structure/structure_slice.gd")
 
 const HOME := Vector2i(0, 0)
 const AIM := Vector3(16.25, 2.0, 16.25)   # the middle of tile (32, 32) on the flat 2 m chunk
@@ -30,6 +31,15 @@ func register() -> void:
 	_run_test("ground shaping: a flatten wire op gives the client the host's logs", _test_flatten_wire_logs)
 	_run_test("ground shaping: a shaping hold takes shapeSeconds and its claim is bound to the op", _test_work_time_and_claim)
 	_run_test("ground shaping: the shovel mode cycles only the ops the held tool can do", _test_shovel_mode)
+	# Phase 301 review
+	_run_test("ground shaping: a smooth tags each moved cell with the giver's material, never the receiver's depth", _test_smooth_keeps_material)
+	_run_test("ground shaping: the host refuses an op in a newcomer claim zone or on another's structure", _test_where_refused)
+	_run_test("ground shaping: a fill the pack cannot pay starts no work hold", _test_work_refused_short)
+	_run_test("ground shaping: a refused tool gives the fill back, nothing spent", _test_fill_refunded_on_tool_failure)
+	_run_test("ground shaping: a flatten fills as far as the pack pays, lowest first, the same on the client", _test_flatten_partial_fill)
+	_run_test("ground shaping: a client keeps the flatten plane only once the host confirms it", _test_plane_on_confirmation)
+	_run_test("ground shaping: stale flatten planes are pruned, and a leaving player's is forgotten", _test_planes_pruned)
+	_run_test("ground shaping: a brush op replays each tile's filled spans once", _test_fill_memo)
 
 # --- fixtures -------------------------------------------------------------------
 
@@ -375,10 +385,16 @@ func _test_fill_survives_compaction_and_save() -> void:
 		{ "op": "add", "bottom": 2.0, "top": 2.5, "material": "", "fill": "Sand" },
 		{ "op": "add", "bottom": 2.5, "top": 3.0, "material": "", "fill": "NoSuchMaterial" },
 		{ "op": "add", "bottom": 3.0, "top": 3.5, "material": "", "fill": 7 },
+		{ "op": "add", "bottom": 3.5, "top": 4.0, "material": "", "fill": "Ferrite" },     # an ore: a tampered file
+		{ "op": "add", "bottom": 4.0, "top": 4.5, "material": "", "fill": "Veilsteel" },
+		{ "op": "add", "bottom": 4.5, "top": 5.0, "material": "", "fill": "Soil" },
 	])
-	assert_eq(str(clean[0].get("fill", "")), "Sand", "a fill of a fabric material is kept")
+	assert_eq(str(clean[0].get("fill", "")), "Sand", "a fill of a fabric fill material is kept")
+	assert_eq(str(clean[5].get("fill", "")), "Soil", "soil, which a smooth moves, is kept")
 	assert_false(clean[1].has("fill") or clean[2].has("fill"), "a fill of anything else is dropped")
-	assert_eq(clean.size(), 3, "the spans stay")
+	assert_false(clean[3].has("fill") or clean[4].has("fill"), "a fill naming an ore or metal is dropped (no ground turns to ore)")
+	assert_false(VoxelShape.taggable().has("Ferrite"), "ore is never taggable")
+	assert_eq(clean.size(), 6, "the spans stay")
 	_free([inv, v, w])
 
 func _test_dig_filled_yields_fill() -> void:
@@ -480,8 +496,11 @@ func _test_shovel_mode() -> void:
 	assert_true(m.visible and m.text != "", "and the line names the op")
 	inv.consume_items({ "StoneShovel": 1 })
 	assert_eq(m.effective(), "dig", "put the shovel away and a hold digs")
-	for k in ["controls.shovel_mode", "shovel.op.dig", "shovel.op.fill", "shovel.op.flatten", "shovel.op.smooth"]:
+	for k in ["controls.shovel_mode", "shovel.op.dig", "shovel.op.fill", "shovel.op.flatten", "shovel.op.smooth", "controls.row21"]:
 		assert_true(I18n.has_key(k), "%s is in the catalog" % k)
+	var legend: Array = preload("res://src/ui/input_labels.gd").controls_rows().filter(func(r) -> bool: return str(r["action"]) == "shovel_mode")
+	assert_eq(legend.size(), 1, "the ? legend has a row for the shovel mode key")
+	assert_eq(str(legend[0]["keys"]) if legend.size() > 0 else "", preload("res://src/ui/input_labels.gd").key_name(ShovelMode.KEY), "naming its key")
 	# A hold started in a shaping mode is that op's work, and its completion asks for the op.
 	var Hold := preload("res://src/player/work_hold.gd")
 	var hold: Control = Hold.new()
@@ -504,3 +523,231 @@ func _test_shovel_mode() -> void:
 	assert_eq(starts.slice(0, 1), ["smooth"], "the hold asks the host for smooth work")
 	assert_eq(shapes, ["smooth"], "and its completion is one smooth request")
 	_free([hold, m, inv])
+
+# --- Phase 301 review -------------------------------------------------------------------------
+
+## A region dug to 2.875 m under the natural top (inside the 3 m topsoil), one tile two steps deeper (its top cell
+## would be host rock by depth): the smooth moves a step of the giver's soil into it, and that cell stays soil.
+func _test_smooth_keeps_material() -> void:
+	var v := _brush_voxel()
+	var inv := _inventory(v, { "StoneShovel": 1 })
+	for tx in range(28, 37):
+		for tz in range(28, 37):
+			_remove(v, Vector2i(tx, tz), -0.875, 2.0)
+	var pit := Vector2i(33, 32)
+	_remove(v, pit, -1.125, -0.875)
+	var below := { "bottom": -1.25, "top": -1.125 }
+	var by_depth := str(v.natural_yield(pit, below)["material"])
+	assert_true(by_depth != "Soil", "plain ground that deep is not soil (%s)" % by_depth)
+	var aim := Vector3(AIM.x, -0.875, AIM.z)
+	assert_true(bool(v._edit.shape_ground("smooth", aim, Vector3.UP, "")["success"]), "the smooth succeeded")
+	assert_true(is_equal_approx(_top(v, pit), -1.0), "the pit rose one step (%.3f)" % _top(v, pit))
+	var moved := { "bottom": -1.125, "top": -1.0 }
+	assert_eq(str(v.natural_yield(pit, moved)["material"]), "Soil", "the moved cell yields the giver's soil, not the depth's rock")
+	assert_eq(VoxelRunsRef.fill_spans(v._edits[v._tile_key(pit)]), [[-1.125, -1.0, "Soil"]], "tagged with it in the log (it shows soil)")
+	# The pure geometry: the tag is the giver's classified material even when it carries no fill.
+	var op := { "shape": "sphere", "centre": [250, 2000, 250], "radius": 750, "k": 250 }
+	var cols := { Vector2i(0, 0): [[-96000, 2500, true]], Vector2i(1, 0): [[-96000, 2000, true]] }
+	var res := GroundShaping.smooth(op, cols, func(_x: int, _z: int, _b: int) -> Dictionary: return { "material": "Sand", "vein": {}, "fill": "" },
+		{ "Sand": true }, 1, 9400000)
+	assert_eq(str(res["adds"][0][4]) if not (res["adds"] as Array).is_empty() else "", "Sand", "the add carries the giver's material")
+	_free([inv, v])
+
+## A ground's claim zone over the aim refuses every op; so does a column holding another player's floor, while the
+## actor's own floor does not.
+func _test_where_refused() -> void:
+	var reasons: Array = []
+	var on_res := func(_p: String, action: String, ok: bool, reason: String) -> void:
+		if action == "shape" and not ok:
+			reasons.append(reason)
+	GameBus.structure_resolved.connect(on_res)
+	# Newcomer ground: its centre on the aimed tile (the cache is restored after).
+	var v := _brush_voxel()
+	var inv := _inventory(v, { "StoneShovel": 1, "Soil": 400 })
+	var NG := preload("res://src/world/newcomer_grounds.gd")
+	var seed_v: int = v._world_seed()
+	var had: bool = NG._cache.has(seed_v)
+	var was: Variant = NG._cache.get(seed_v, [])
+	NG._cache[seed_v] = [Vector2(AIM.x, AIM.z)]
+	var logs := _logs(v)
+	for kind in ["fill", "flatten"]:
+		var ch := _changes(func() -> void: assert_false(bool(v._edit.shape_ground(kind, AIM + Vector3(0, 0.25, 0), Vector3.UP, "")["success"]), "a %s on a newcomer ground's heart is refused" % kind))
+		assert_eq(ch.size(), 0, "nothing broadcast")
+	assert_true(v._edit._shape.work_target("fill", AIM, Vector3.UP, "").is_empty(), "no work hold starts there either")
+	assert_eq(_logs(v), logs, "nothing changed")
+	assert_eq(inv.get_item_count("Soil"), 400, "nothing spent")
+	assert_true(reasons.has("newcomer_ground"), "the player is told why (%s)" % str(reasons))
+	if had:
+		NG._cache[seed_v] = was
+	else:
+		NG._cache.erase(seed_v)
+	assert_true(bool(v._edit.shape_ground("fill", AIM, Vector3.UP, "")["success"]), "away from the ground the fill works")
+	_free([inv, v])
+	# Another player's floor half a metre over the ground beside the aim: a flatten to a plane under it would fill
+	# under it (a fill aimed there stops on the floor's own top, so the flatten is the case that reaches it).
+	for owner in ["p3", "host"]:
+		var w := _brush_voxel()
+		var winv := _inventory(w, { "StoneShovel": 1, "Soil": 400 })
+		var reg := PlayerRegistry.new()
+		add_child(reg)
+		reg.set_local_player("host")
+		var st := StructureSlice.new()
+		st.registry = reg
+		add_child(st)
+		w.structures = st
+		var t := Vector2i(33, 32)
+		w._edit._append_edit(t, { "op": "add", "bottom": 2.5, "top": 2.625, "material": "Stone" })
+		assert_true(st.index_project(owner, "Stone", [{ "tile": t, "mm": 2500, "base": 2000 }]) != 0, "the floor is indexed")
+		reasons.clear()
+		var before := _logs(w)
+		var r: Dictionary = w._edit.shape_ground("flatten", AIM + Vector3(0, 0.25, 0), Vector3.UP, "")
+		if owner == "p3":
+			assert_false(bool(r["success"]), "a flatten filling under another player's floor is refused")
+			assert_eq(reasons, ["not_owner"], "with the structure's reason")
+			assert_eq(_logs(w), before, "nothing changed")
+			assert_eq(winv.get_item_count("Soil"), 400, "nothing spent")
+		else:
+			assert_true(bool(r["success"]), "under the actor's own floor the flatten works")
+			var under := false
+			for seg in VoxelRunsRef.fill_spans(w._edits[w._tile_key(t)]):
+				under = under or (float(seg[0]) >= 2.0 - 1e-6 and float(seg[1]) <= 2.5 + 1e-6)
+			assert_true(under, "and fills under it")
+		_free([winv, w, st, reg])
+	GameBus.structure_resolved.disconnect(on_res)
+	assert_true(I18n.has_key("structure.refused.newcomer_ground") and I18n.has_key("structure.refused.not_owner"), "the reasons have catalog lines")
+
+func _test_work_refused_short() -> void:
+	var Host := preload("res://src/core/work_host.gd")
+	var v := _brush_voxel()
+	var inv := _inventory(v, { "StoneShovel": 1, "Soil": 1 })
+	var notices: Array = []
+	var on_msg := func(k: String, _a: Array, _t: String) -> void: notices.append(k)
+	GameBus.system_message.connect(on_msg)
+	var h = Host.new()
+	h.voxel_slice = v
+	assert_true(v._edit._shape.work_target("fill", AIM, Vector3.UP, "").is_empty(), "no target for a fill the pack cannot pay")
+	assert_false(bool(h.start("", "fill", "", AIM, Vector3.UP, {}, 0.0)["ok"]), "so no fill hold starts")
+	GameBus.system_message.disconnect(on_msg)
+	assert_true(notices.has("notice.ground_fill_short"), "and the player is told up front")
+	inv.add_item("Soil", 400)
+	assert_true(bool(h.start("", "fill", "", AIM, Vector3.UP, {}, 0.0)["ok"]), "with soil it starts")
+	_free([inv, v])
+
+func _test_fill_refunded_on_tool_failure() -> void:
+	var v := _brush_voxel()
+	var inv := _inventory(v, { "StoneShovel": 1, "Soil": 400 })
+	var arr: Array = inv._durability.get("StoneShovel", [])
+	assert_false(arr.is_empty(), "the shovel wears")
+	for i in arr.size():
+		arr[i] = 0.0   # worn out: `use_item` refuses it
+	inv._durability["StoneShovel"] = arr
+	var rem := (v._edit._dig._remainders_of("") as Dictionary).duplicate()
+	var logs := _logs(v)
+	assert_false(bool(v._edit.shape_ground("fill", AIM, Vector3.UP, "")["success"]), "a worn-out shovel fills nothing")
+	assert_eq(inv.get_item_count("Soil"), 400, "the soil taken first is given back")
+	assert_eq(v._edit._dig._remainders_of(""), rem, "the remainder is untouched")
+	assert_eq(_logs(v), logs, "nothing changed")
+	_free([inv, v])
+
+## A pit of 4 cells each in 3 tiles (12 cells), 5 soil in the pack: the flatten cuts nothing (all at the plane or
+## under it), fills 5 cells, the lowest first, and the client applying the wire op holds the host's logs.
+func _test_flatten_partial_fill() -> void:
+	var p := _host_client()
+	var host: VoxelSlice = p["host"]
+	var c: VoxelSlice = p["client"]
+	var hinv: InventorySlice = p["hinv"]
+	hinv.consume_items({ "Soil": hinv.get_item_count("Soil") - 5 })
+	var pits := { Vector2i(32, 32): 1.5, Vector2i(33, 32): 1.75, Vector2i(31, 32): 1.5 }
+	for v in [host, c]:
+		for t in pits:
+			_remove(v, t, float(pits[t]), 2.0)
+	var notices: Array = []
+	var on_msg := func(k: String, _a: Array, _t: String) -> void: notices.append(k)
+	GameBus.system_message.connect(on_msg)
+	var res := [{}]
+	var ch := _changes(func() -> void: res[0] = host._edit.shape_ground("flatten", AIM, Vector3.UP, ""))
+	GameBus.system_message.disconnect(on_msg)
+	assert_true(bool(res[0].get("success", false)), "a flatten the pack pays in part still runs")
+	assert_eq(int(_filled_cells(host).get("Soil", 0)), 5, "it filled exactly the 5 cells the pack paid")
+	assert_eq(hinv.get_item_count("Soil"), 0, "spending all 5 items")
+	assert_true(notices.has("notice.ground_fill_short"), "the player is told the rest was short")
+	# Lowest first: the two 1.5 m pits take their bottom cells before the 1.75 m pit is touched.
+	assert_true(is_equal_approx(_top(host, Vector2i(33, 32)), 1.75), "the shallower pit waits (%.3f)" % _top(host, Vector2i(33, 32)))
+	assert_true(is_equal_approx(_top(host, Vector2i(31, 32)) + _top(host, Vector2i(32, 32)), 1.875 + 1.75),
+		"the deeper pits share the 5 cells, walk order first (%.3f, %.3f)" % [_top(host, Vector2i(31, 32)), _top(host, Vector2i(32, 32))])
+	assert_eq(ch.size(), 1, "one op")
+	var w: Dictionary = VoxelShape.decode(str(ch[0][3]) if ch.size() > 0 else "")
+	assert_eq(int(w.get("cells", -1)), 5, "the wire names the count")
+	c._on_block_changed(ch[0][0], ch[0][1], ch[0][2], ch[0][3])
+	assert_eq(_logs(c), _logs(host), "the client that did not act holds the host's logs exactly")
+	# The count's grammar is strict.
+	var op := { "shape": "sphere", "centre": [16250, 2000, 16250], "radius": 750, "k": 250 }
+	var good := VoxelShape.encode("flatten", op, "StoneShovel", {}, "Soil", 5)
+	assert_eq(int(VoxelShape.decode(good).get("cells", -1)), 5, "a flatten paid in part decodes")
+	for bad in [good.replace("Soil:5", "Soil:0"), good.replace("Soil:5", "Soil:05"), good.replace("Soil:5", "Soil:-5"),
+			good.replace("Soil:5", "Soil:x"), good.replace("Soil:5", "Soil:5:5"), good.replace("Soil:5", ":5"),
+			good.replace("Soil:5", "Soil:99999999"), VoxelShape.encode("fill", op, "StoneShovel", {}, "Soil", 5)]:
+		assert_true(VoxelShape.decode(bad).is_empty(), "rejected: '%s'" % bad.right(30))
+	# Pure: the lowest cells, each column kept from its own bottom.
+	assert_eq(GroundShaping.lowest_cells([[0, 0, 1000, 1500, "Soil"], [1, 0, 1250, 1500, "Soil"]], 3),
+		[[0, 0, 1000, 1375, "Soil"]], "lowest first, the first column's tie cell before the second's")
+	assert_eq(GroundShaping.lowest_cells([[0, 0, 1000, 1500, "Soil"], [1, 0, 1250, 1500, "Soil"]], 4),
+		[[0, 0, 1000, 1375, "Soil"], [1, 0, 1250, 1375, "Soil"]], "ties in walk order")
+	_free([p["host"], p["hinv"], p["client"], p["cinv"]])
+
+func _test_plane_on_confirmation() -> void:
+	var p := _host_client()
+	var host: VoxelSlice = p["host"]
+	var c: VoxelSlice = p["client"]
+	for v in [host, c]:
+		_natural_add(v, Vector2i(33, 32), 2.0, 2.5)
+	var seq: int = c._predict.predict("flatten", AIM, Vector3.UP, "")
+	assert_true(seq > 0, "the flatten is predicted")
+	assert_false(c._edit._shape._planes.has(""), "the prediction sets no plane")
+	c._predict.on_acked(seq, false)
+	assert_false(c._edit._shape._planes.has(""), "a refused flatten leaves none behind")
+	var seq2: int = c._predict.predict("flatten", AIM, Vector3.UP, "")
+	var spans: Array = []
+	var on_span := func(t: Vector2i, b: float, top: float) -> void: spans.append({ "tile": t, "bottom": b, "top": top })
+	GameBus.block_edit_span.connect(on_span)
+	var ch := _changes(func() -> void: host._edit.shape_ground("flatten", AIM, Vector3.UP, ""))
+	GameBus.block_edit_span.disconnect(on_span)
+	c._predict.on_acked(seq2, true, spans[0] if not spans.is_empty() else {})
+	c._on_block_changed(ch[0][0], ch[0][1], ch[0][2], ch[0][3])
+	assert_true(c._edit._shape._planes.has(""), "the host's confirmed flatten sets the plane")
+	_free([p["host"], p["hinv"], p["client"], p["cinv"]])
+
+func _test_planes_pruned() -> void:
+	var v := _brush_voxel()
+	var sh: RefCounted = v._edit._shape
+	var now := [1000]
+	sh.clock_msec = func() -> int: return now[0]
+	var op := { "shape": "sphere", "centre": [16250, 2000, 16250], "radius": 750, "k": 250 }
+	sh.note_plane("a", op)
+	sh.note_plane("b", op)
+	now[0] += VoxelShape.FLATTEN_KEEP_MSEC + 1
+	sh.note_plane("c", op)
+	assert_eq(sh._planes.keys(), ["c"], "planes no hold can keep are pruned when one is noted")
+	var gr: Node = (load("res://src/core/game_root.gd") as GDScript).new()
+	gr._voxel = v
+	gr._ground_shaping_wiring._on_player_left("c")
+	assert_true(sh._planes.is_empty(), "a player who leaves takes their plane")
+	gr._voxel = null
+	gr.free()
+	v.free()
+
+func _test_fill_memo() -> void:
+	var v := _brush_voxel()
+	var t := Vector2i(40, 40)
+	v._edit._append_edit(t, { "op": "add", "bottom": 2.0, "top": 2.5, "material": "", "fill": "Sand" })
+	var started: bool = v._edit.begin_fill_memo()
+	assert_true(started, "the memo starts")
+	assert_false(v._edit.begin_fill_memo(), "a nested op does not restart it")
+	var first: Array = v._edit.fill_spans_of(t)
+	(v._edits[v._tile_key(t)] as Array).append({ "op": "remove", "bottom": 2.0, "top": 2.5 })
+	assert_eq(v._edit.fill_spans_of(t), first, "within one op the tile's spans are replayed once")
+	v._edit.end_fill_memo(started)
+	assert_true(v._edit.fill_spans_of(t).is_empty(), "after it, the log is read afresh")
+	var cell := { "bottom": 2.0, "top": 2.125 }
+	assert_true(str(v.natural_yield(t, cell)["material"]) != "Sand", "and the yield follows the log")
+	v.free()

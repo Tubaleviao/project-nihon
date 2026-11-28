@@ -19,6 +19,8 @@ var _dig: RefCounted
 ## Phase 301 — fill, flatten and smooth (`VoxelShape`), under the same `brush_enabled` switch as the dig.
 var _shape: RefCounted
 var brush_enabled := false
+## Phase 301 — tile key -> filled spans while a brush op classifies its cells (`fill_spans_of`), else null.
+var _fill_memo: Variant = null
 
 func _init(slice: Node) -> void:
 	s = slice
@@ -168,9 +170,9 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 ## GDScript branch decides which cover becomes which soil (issue #111).
 func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
 	# Phase 301 — filled ground is the material that was filled in, whatever depth it lies at.
-	var ops: Array = s._edits.get(s._tile_key(tile), [])
-	if not ops.is_empty():
-		var fill := VoxelRunsRef.fill_at(ops, minf(float(span["bottom"]) + s.STEP_HEIGHT * 0.5, (float(span["bottom"]) + float(span["top"])) * 0.5))
+	var spans := fill_spans_of(tile)
+	if not spans.is_empty():
+		var fill := VoxelRunsRef.fill_in(spans, minf(float(span["bottom"]) + s.STEP_HEIGHT * 0.5, (float(span["bottom"]) + float(span["top"])) * 0.5))
 		if fill != "":
 			return { "material": fill, "quantity": 1, "vein": {}, "fill": fill }
 	var xz = Vector2(tile.x * s.TILE_SIZE + s.TILE_SIZE * 0.5, tile.y * s.TILE_SIZE + s.TILE_SIZE * 0.5)
@@ -187,6 +189,29 @@ func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
 		return { "material": s.OreField.host_material(biome), "quantity": 1, "vein": {}, "host": true }
 	var take = mini(int(vein["quantity"]), s.OreField.remaining(vein, s._vein_taken))
 	return { "material": str(vein["material"]), "quantity": take, "vein": vein }
+
+## Phase 301 — the filled spans of `tile`'s log (`VoxelRuns.fill_spans`), replayed once per tile while a brush op
+## classifies its cells (`begin_fill_memo` / `end_fill_memo` round the op: no log is written in between).
+func fill_spans_of(tile: Vector2i) -> Array:
+	var key: String = s._tile_key(tile)
+	if _fill_memo != null and (_fill_memo as Dictionary).has(key):
+		return _fill_memo[key]
+	var ops: Array = s._edits.get(key, [])
+	var spans: Array = [] if ops.is_empty() else VoxelRunsRef.fill_spans(ops)
+	if _fill_memo != null:
+		_fill_memo[key] = spans
+	return spans
+
+## Start memoising `fill_spans_of`; true when this call started it (it then ends it).
+func begin_fill_memo() -> bool:
+	if _fill_memo != null:
+		return false
+	_fill_memo = {}
+	return true
+
+func end_fill_memo(started: bool) -> void:
+	if started:
+		_fill_memo = null
 
 ## Record `take` more units mined out of `vein`, as ONE fact per vein on the edit path.
 ##
@@ -674,10 +699,11 @@ func _normalise_ops(ops: Array) -> Array:
 		}
 		if kind == "add":
 			entry["material"] = str(o.get("material", ""))
-			# Phase 301 — a fill names the fabric material of the natural ground it added; anything else is dropped.
+			# Phase 301 — a fill names the loose natural material it added (`VoxelShape.taggable`: what a fill spends or a
+			# smooth moves, never an ore); anything else is dropped, so a tampered file cannot turn ground into ore.
 			var fill: Variant = o.get("fill", "")
 			if entry["material"] == "" and fill is String and fill != "" and (fill as String).length() <= 40 \
-					and GameData.MATERIALS.has(fill):
+					and VoxelShape.taggable().has(fill):
 				entry["fill"] = fill
 		out.append(entry)
 	return out

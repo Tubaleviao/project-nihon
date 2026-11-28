@@ -76,6 +76,7 @@ static func controls_rows() -> Array:
 		{"action": "drag", "keys": I18n.t("controls.key.drag"), "desc": I18n.t("controls.row6"), "mouse": 0},
 		{"action": "attack", "keys": "", "desc": I18n.t("controls.row7"), "mouse": MOUSE_BUTTON_LEFT},
 		{"action": "mine", "keys": "Shift +", "desc": I18n.t("controls.row8"), "mouse": MOUSE_BUTTON_LEFT},
+		{"action": "shovel_mode", "keys": key_name(KEY_N), "desc": I18n.t("controls.row21"), "mouse": 0},   # Phase 301 (`ShovelMode.KEY`)
 		{"action": "place", "keys": "", "desc": I18n.t("controls.row9"), "mouse": MOUSE_BUTTON_MIDDLE},
 		{"action": "next_block", "keys": "R", "desc": I18n.t("controls.row10"), "mouse": 0},
 		{"action": "station", "keys": "R · B", "desc": I18n.t("controls.row11"), "mouse": MOUSE_BUTTON_LEFT},

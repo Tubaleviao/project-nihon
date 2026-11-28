@@ -152,8 +152,9 @@ static func flatten(op: Dictionary, columns: Dictionary, classify: Callable, cut
 ## the lower one, while: the giver's top cell is cut by the tool and is no vein's; a column only gives or only
 ## receives in a hold, at most `max_steps` steps; and no difference touching either column grows to the pair's own
 ## (so the largest step never grows, and the pair's falls by two steps). Ties go to the first pair in walk order.
-## Heights only move between columns, so their sum is unchanged; the moved cell keeps the giver's `fill`
-## (`classify(...).fill`, "" for plain ground).
+## Heights only move between columns, so their sum is unchanged; every moved cell is tagged with the giver's
+## classified material (`classify(...).material`: its fill, else the soil or rock its depth gives), so on the
+## receiver it yields and shows what was moved, never what the receiver's depth would make of it.
 static func smooth(op: Dictionary, columns: Dictionary, classify: Callable, cuts: Dictionary, max_steps: int, ceiling_mm: int) -> Dictionary:
 	var cy: int = op["centre"][1]
 	var r: int = op["radius"]
@@ -177,7 +178,7 @@ static func smooth(op: Dictionary, columns: Dictionary, classify: Callable, cuts
 		lo[tile] = maxi(int(runs[i][0]), DigBrush.BEDROCK_MM)
 		cap[tile] = c
 	var role: Dictionary = {}   # tile -> -1 gives, +1 receives
-	var tags: Dictionary = {}   # receiver tile -> [fill of each added cell, bottom up]
+	var tags: Dictionary = {}   # receiver tile -> [material of each added cell, bottom up]
 	var budget := max_steps * STEP_MM
 	while true:
 		var best_a := Vector2i.ZERO
@@ -201,7 +202,7 @@ static func smooth(op: Dictionary, columns: Dictionary, classify: Callable, cuts
 				if giver_ok < 0:
 					var cl: Dictionary = classify.call(a.x, a.y, int(h[a]) - STEP_MM)
 					giver_ok = 1 if cuts.has(str(cl.get("material", ""))) and (cl.get("vein", {}) as Dictionary).is_empty() else 0
-					fill = str(cl.get("fill", ""))
+					fill = str(cl.get("material", ""))
 				if giver_ok == 0:
 					break
 				best_a = a
@@ -246,3 +247,26 @@ static func _keeps_max(h: Dictionary, a: Vector2i, b: Vector2i, d: int) -> bool:
 		if m != a and h.has(m) and absi(hb - int(h[m])) >= d:
 			return false
 	return true
+
+## Phase 301 review — the first `cells` cells of `adds` (`[[tx, tz, bottom, top, ...rest]]`), lowest first (ties in
+## walk order), as adds of the same shape: a fill the pack pays only in part fills the deepest ground first, and
+## every column's kept part still starts at its own bottom. Pure, so every peer keeps the same cells.
+static func lowest_cells(adds: Array, cells: int) -> Array:
+	var cand: Array = []   # [cell bottom, add index]
+	for i in adds.size():
+		var cb: int = adds[i][2]
+		while cb < int(adds[i][3]):
+			cand.append([cb, i])
+			cb += STEP_MM
+	cand.sort_custom(func(x, y): return int(x[0]) < int(y[0]) if int(x[0]) != int(y[0]) else int(x[1]) < int(y[1]))
+	var take: Dictionary = {}
+	for j in mini(maxi(cells, 0), cand.size()):
+		take[cand[j][1]] = int(take.get(cand[j][1], 0)) + 1
+	var out: Array = []
+	for i in adds.size():
+		var n: int = take.get(i, 0)
+		if n > 0:
+			var a: Array = (adds[i] as Array).duplicate()
+			a[3] = int(a[2]) + n * STEP_MM
+			out.append(a)
+	return out

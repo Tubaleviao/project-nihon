@@ -1398,9 +1398,58 @@ func ground_flatten_synced(h: Node) -> void:
 		detail = _shape_runs(voxel, ops) if got else "never_flattened-pending%d" % voxel._predict.pending_count()
 		ok = got
 	GameBus.block_changed.disconnect(on_changed)
+	if not ops.is_empty() and not VoxelShape.decode(str(ops[-1])).is_empty():
+		var c: Array = VoxelShape.decode(str(ops[-1]))["op"]["centre"]
+		h.set_meta("flatten_centre", Vector3(c[0], c[1], c[2]) * 0.001)   # where `ground_flatten_host` acts next
 	h._report("ground_flatten_synced", h.verdict(ok, true), detail)
 
 const FLATTEN_SOIL := 40
+
+## Phase 301 review — the host's own player flattens two metres beside the client's flatten (a shovel and soil put
+## in its own pack, the aim two steps over the ground so the plane fills): now the client is the peer that did not
+## act, and it must mirror the host's one `shape` op into the same runs and filled spans as the host.
+func ground_flatten_host(h: Node) -> void:
+	var voxel: Node = h._root._voxel
+	var ops: Array = []
+	var on_changed := func(action: String, _p: Vector3, _n: Vector3, material: String) -> void:
+		if action == "shape":
+			ops.append(material)
+	GameBus.block_changed.connect(on_changed)
+	var at: Variant = h.get_meta("flatten_centre", null)
+	var detail := "no_client_flatten_before"
+	var ok := false
+	if at is Vector3 and h._role == "host":
+		# The client finishes `ground_flatten_synced` later than the host (it waits for its prediction to settle): the
+		# host waits for it to be listening here, or its op lands in the client's previous step.
+		await h._await_settle(4.0 * h._time_scale)
+		var pack: Node = h._root._inventory
+		var before: Dictionary = pack.get_contents().duplicate()
+		pack.add_item("StoneShovel", 1)
+		for n in [FLATTEN_SOIL, 20, 10, 5, 2, 1]:
+			if pack.add_item("Soil", n):
+				break
+		var xz := Vector2((at as Vector3).x + 2.0, (at as Vector3).z)
+		var top: float = voxel.get_voxel_height_at(xz)
+		GameBus.ground_shape_requested.emit("flatten", Vector3(xz.x, top + 0.25, xz.y), Vector3.UP, "", {})
+		var came: bool = await h._await_until(func() -> bool: return not ops.is_empty(), h._step_timeout() * 2.0)
+		await h._await_settle(1.5 * h._time_scale)
+		detail = _shape_runs(voxel, ops) if came else "host_flatten_refused-soil%d" % pack.get_item_count("Soil")
+		ok = came
+		var extra: Dictionary = {}   # the host's pack back as it was
+		var now: Dictionary = pack.get_contents()
+		for item in now:
+			var n: int = int(now[item]) - int(before.get(item, 0))
+			if n > 0:
+				extra[item] = n
+		if not extra.is_empty():
+			pack.consume_items(extra)
+	elif at is Vector3:
+		var came: bool = await h._await_until(func() -> bool: return not ops.is_empty(), h._step_timeout() * 4.0)
+		await h._await_settle(1.5 * h._time_scale)
+		detail = _shape_runs(voxel, ops) if came else "host_flatten_never_came"
+		ok = came
+	GameBus.block_changed.disconnect(on_changed)
+	h._report("ground_flatten_host", h.verdict(ok, true), detail)
 
 ## The canonical runs and filled spans of every tile the last `shape` op's bounds touch: one string both peers hold.
 func _shape_runs(voxel: Node, ops: Array) -> String:
