@@ -554,6 +554,9 @@ jobs:
       - name: Check the dig-brush validation rejects bad tables (Phase 300)
         run: node tools/check_dig_brush.js
 
+      - name: Check the boulders validation rejects bad tables (Phase 303)
+        run: node tools/check_boulders.js
+
       - name: Check the equipment validation rejects bad tables (Phase 295)
         run: node tools/check_equipment.js
 

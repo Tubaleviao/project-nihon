@@ -344,6 +344,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 ## World-system
 
 - [BedSpawn](entities/bedspawn.md) — A bed a player places becomes where they come back after death
+- [Boulders](entities/boulders.md) — Natural rock at hand: small boulders on the ground per biome (density per hectare, size range, host rock, ore share), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil
 - [CharacterRoster](entities/characterroster.md) — Several characters per player (Phase 226)
 - [ChestsAndDoors](entities/chestsanddoors.md) — Chests and doors open for their owner only, their clan or everyone, as the owner sets
 - [Clan](entities/clan.md) — A group of players under a name one of them chose

@@ -66,8 +66,12 @@ const step = (id, chapter, inputs, requires, trigger, marker) => (marker ? { id,
 // the player when the step comes up. The closed set of marker kinds and the params each needs:
 //   ore_near_surface — the nearest column within `radiusMetres` whose `item` lies at most `maxDepthBlocks` blocks
 //   under the surface (the first block is the surface block), read from the voxel columns the player sees.
+//   rock_near        — (Phase 303) the nearest boulder or surface rock (a natural column whose top is rock or ore, or a
+//   boulder) within `radiusMetres`. tools/check_tutorial.js ties the radius to the Boulders newcomer ring: the ring
+//   is never wider than the radius, so a newcomer at the spawn point always has rock inside it.
 const MARKER_KINDS = {
   ore_near_surface: ['item', 'maxDepthBlocks', 'radiusMetres'],
+  rock_near: ['radiusMetres'],
 }
 const markerKey = (kind) => `tutorial.marker.${kind}`
 
@@ -89,12 +93,11 @@ const STEPS = [
   step('craft_pick', 'first_tools', [], ['craft_axe'], { kind: 'item_crafted', item: 'StonePick' }),
   step('craft_shovel', 'first_tools', [], ['craft_axe'], { kind: 'item_crafted', item: 'StoneShovel' }),
   step('dig', 'first_tools', ['mine'], ['craft_shovel'], { kind: 'item_gathered', item: 'Soil', count: 1 }),
-  // Phase 290: the topsoil is metres deep on the newcomer grounds (no column within 16 m of the pinned spawn has
-  // Ferrite 2 blocks down, nor within 30 m), so the step marks the nearest Ferrite within 30 m with at most 5 soil
-  // blocks over it: under 5 s of holding with the stone shovel (tools/check_tutorial.js ties the depth to that budget).
-  // One Ferrite completes it.
-  step('mine_stone', 'first_tools', ['mine'], ['craft_pick'], { kind: 'item_gathered', item: 'Ferrite', count: 1 },
-    { kind: 'ore_near_surface', item: 'Ferrite', maxDepthBlocks: 6, radiusMetres: 30 }),
+  // Phase 303: bare hands and a shovel take no rock, and the soil is metres deep on the newcomer grounds, so the step
+  // marks the nearest boulder or surface rock within 30 m (the Boulders newcomer minimum guarantees one: see
+  // tools/check_tutorial.js) and completes on the first rock or ore gathered. Only a pick gathers it (Phase 300 brushes).
+  step('mine_stone', 'first_tools', ['mine'], ['craft_pick'], { kind: 'item_gathered', tag: 'rock', count: 1 },
+    { kind: 'rock_near', radiusMetres: 30 }),
   // First stations: research, the carpentry bench and its first recipe, then the forge and the first metal pick
   step('technology', 'first_stations', [], ['chop'], { kind: 'window_opened', window: 'technology' }),
   step('research_carpentry', 'first_stations', [], ['technology'], { kind: 'technology_researched', technology: 'TechBasicCarpentry' }),
@@ -268,6 +271,8 @@ function tutorialRefs() {
     item: itemKeys,
     material: keysTagged(materials, 'material'),
     creature: keysTagged(creatures, 'creature'),
+    // Phase 303: natural rock and ore (stone and metal families, built materials excluded), as TutorialWiring._tags_of gives them.
+    rock: require('./boulders').bouldersRefs().rock,
   }
   for (const k of itemKeys) {
     // Phase 296: an item's equipment category is its tag (axe, pick, knife…), as TutorialWiring._tags_of gives it.

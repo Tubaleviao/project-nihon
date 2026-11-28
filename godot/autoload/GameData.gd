@@ -338,6 +338,7 @@ const TUTORIALS: Dictionary = {
 
 const WORLD_SYSTEMS: Dictionary = {
 		"BedSpawn": preload("res://godot/world_systems/bedspawn.tres"),
+		"Boulders": preload("res://godot/world_systems/boulders.tres"),
 		"CharacterRoster": preload("res://godot/world_systems/characterroster.tres"),
 		"ChestsAndDoors": preload("res://godot/world_systems/chestsanddoors.tres"),
 		"Clan": preload("res://godot/world_systems/clan.tres"),

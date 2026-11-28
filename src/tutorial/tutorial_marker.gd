@@ -15,6 +15,16 @@ const TILE := VoxelConsts.TILE_SIZE
 const STEP := VoxelConsts.STEP_HEIGHT
 const CHUNK_TILES := int(WorldPos.CHUNK_METERS / VoxelConsts.TILE_SIZE)
 const BEACON_HEIGHT := 6.0
+const WorkSkills := preload("res://src/character/work_skills.gd")
+
+## `rock_near` (Phase 303) searches for any natural rock or ore: a `Search.item` of this value matches `is_rock`.
+const ROCK := "*rock"
+## Placed-block materials that are stone or metal by family but are made, not found (fabric `materials/built.js`).
+const BUILT_MATERIALS := ["Concrete", "Steel", "Leyframe"]
+
+## The `rock` tag (fabric `tutorial.js` tags): a natural stone or metal material, built materials excluded.
+static func is_rock(material: String) -> bool:
+	return WorkSkills.family_of(material) in ["stone", "metal"] and not BUILT_MATERIALS.has(material)
 
 ## The first eligible step, in `eligible` order, that carries a marker (`{}` for none).
 static func marker_step(eligible: Array) -> Dictionary:
@@ -50,7 +60,7 @@ static func depth_of(tile: Vector2i, runs: Array, item: String, max_blocks: int,
 		var material := str(span["material"])
 		if material == "":
 			material = str((yield_fn.call(tile, span) as Dictionary).get("material", ""))
-		if material == item:
+		if material == item or (item == ROCK and is_rock(material)):
 			return i
 	return 0
 
@@ -132,6 +142,10 @@ static func ore_search(origin: Vector2i, marker: Dictionary, runs_fn: Callable, 
 		srch.fine_offsets = disc(radius_tiles, false)
 	return srch
 
+## A search for `rock_near { radiusMetres }`: the nearest column whose surface block is natural rock or ore.
+static func rock_search(origin: Vector2i, marker: Dictionary, runs_fn: Callable, yield_fn: Callable) -> Search:
+	return ore_search(origin, { "item": ROCK, "maxDepthBlocks": 1, "radiusMetres": marker.get("radiusMetres", 0.0) }, runs_fn, yield_fn)
+
 ## `ore_near_surface` in one go: the hit of a finished `ore_search`.
 static func find_ore_near_surface(origin: Vector2i, marker: Dictionary, runs_fn: Callable, yield_fn: Callable) -> Dictionary:
 	var srch := ore_search(origin, marker, runs_fn, yield_fn)
@@ -145,6 +159,10 @@ static func search(marker: Dictionary, origin: Vector2i, voxel: Object) -> Searc
 	match str(marker.get("kind", "")):
 		"ore_near_surface":
 			return ore_search(origin, marker,
+				func(t: Vector2i) -> Array: return voxel.get_runs_at_tile(t),
+				func(t: Vector2i, span: Dictionary) -> Dictionary: return voxel.natural_yield(t, span))
+		"rock_near":
+			return rock_search(origin, marker,
 				func(t: Vector2i) -> Array: return voxel.get_runs_at_tile(t),
 				func(t: Vector2i, span: Dictionary) -> Dictionary: return voxel.natural_yield(t, span))
 	return null

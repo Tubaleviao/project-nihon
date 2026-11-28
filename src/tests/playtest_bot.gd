@@ -1913,9 +1913,9 @@ func _bare_hands_tools() -> String:
 		GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
 		await _until(func(): return _mined.size() > n, 4.0)
 	var out := TutorialMarker.tile_world_pos(tile + Vector2i(8, 0), 0.0); _teleport_to(out["chunk"], out["local"])   # a brush pit is body-wide: climb out 4 m
-	var dig_secs: float = held.slice(0, -1).reduce(func(a, b): return a + b, 0.0) if depth > 0 else 0.0
+	var dig_secs: float = (held.slice(0, -1).reduce(func(a, b): return a + b, 0.0) if depth > 0 else 0.0) + await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))   # 303: `dig` wants soil
 	var rock_budget := WorkTime.seconds("Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
-	if depth == 0 or held.has(-1.0) or (depth > 1 and _root._inventory.get_item_count("Soil") <= int(had[0])) \
+	if depth == 0 or held.has(-1.0) or _root._inventory.get_item_count("Soil") <= int(had[0]) \
 			or _root._inventory.get_item_count("Ferrite") <= int(had[1]) or dig_secs >= DIG_TO_ROCK_BUDGET_S or float(held[-1]) > rock_budget:
 		_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))   # a failed dig must not hold the pack at its cap
 		_dig_deferred = "dig to rock at %s: Ferrite %d blocks down, held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s" % [str(tile), depth, str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(-maxi(depth, 1)))]
