@@ -1257,7 +1257,7 @@ func _attach_built(key: String, chunk: Vector2i, heightmap: Array, arrays: Dicti
 	built_rev += 1
 	var lod := int(arrays.get("lod", 1))
 	_near.note_built(key, lod)
-	if keeps_render() and not arrays.is_empty():
+	if keeps_render() and not arrays.is_empty() and not bool(entry.get("stale", false)):   # a stale edit attach is never cached
 		_cache.put(key, cache_signature(chunk, lod), arrays, heightmap)
 		_m1.disk_note(chunk, lod, arrays, heightmap, entry)   # Phase 244
 	builds_attached += 1

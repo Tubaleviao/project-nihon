@@ -349,12 +349,21 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 	var own := str(biomes.get(_key(chunk_pos), DEFAULT_BIOME))
 	var topsoil := {}   # tile key -> topsoilDepth of the biome shown there
 	var hosts := {}     # tile key -> host rock layer there
+	# Perf (edit-to-visible): this runs on every build of a chunk with an edit, over every vertex, so the tile key
+	# (a formatted string, canonical across the seam) is made once per tile, not once per vertex: many vertices
+	# share a tile, and almost none of them are dug. "" marks a tile that is not.
+	var keys := {}      # vertex tile -> its tile key when the tile is dug, else ""
 	for i in natural:
 		var v := verts[i]
 		var tile := Vector2i(floori((v.x + corner.x) / VoxelConsts.TILE_SIZE), floori((v.z + corner.y) / VoxelConsts.TILE_SIZE))
-		var k := VoxelConsts.tile_key(tile)
-		if not tops.has(k):
+		var cached: Variant = keys.get(tile)
+		if cached == null:
+			var tk := VoxelConsts.tile_key(tile)
+			cached = tk if tops.has(tk) else ""
+			keys[tile] = cached
+		if cached == "":
 			continue
+		var k: String = cached
 		var filled := -1
 		for span in fills.get(k, []):
 			if v.y >= float(span[0]) - FILL_EPS and v.y <= float(span[1]) + FILL_EPS:

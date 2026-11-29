@@ -148,6 +148,7 @@ func note_attached(key: String, chunk: Vector2i = NO_CHUNK) -> void:
 		"frames": Engine.get_process_frames() - int(o["f0"]) + 1, "at_usec": now,
 		"job_ms": float(o.get("job_usec", 0)) / 1000.0,   # a main-thread build's own work, without the gather and attach
 		"prebuilt": bool(o.get("prebuilt", false)),
+		"stale": bool(o.get("stale", false)),   # a superseded held build served it (`EditPrebuild.take`)
 		"miss": str(o.get("miss", "")),   # why a PRIMARY rebuild was not a held build (`EditPrebuild.last_miss`)
 	})
 	if samples.size() > MAX_SAMPLES:
@@ -193,6 +194,14 @@ func _build_now(chunk: Vector2i, key: String) -> bool:
 			# #679: `take` returned it only because the chunk's input still matches what it was built from, so the
 			# disk key of the state now is the key of the state it read.
 			var lod := int((ready["arrays"] as Dictionary).get("lod", 1))
+			if bool(ready.get("stale", false)):
+				# A superseded held build (`EditPrebuild.take`): the dig is exact, a seam may be a map behind. It shows
+				# now, is never cached, and the exact build follows at once, first in line for a worker.
+				_open[key]["stale"] = true
+				sl._attach_built(key, chunk, ready["heightmap"], ready["arrays"], int(sl.voxel_slice.chunk_revision(chunk)), { "stale": true })
+				if not _queue.has(chunk):
+					_queue.append(chunk)
+				return true
 			sl._attach_built(key, chunk, ready["heightmap"], ready["arrays"], int(sl.voxel_slice.chunk_revision(chunk)),
 				{ "disk_key": m1.dispatch_disk_key(chunk, lod), "disk_lod": lod })
 			return true

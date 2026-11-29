@@ -17,6 +17,13 @@ extends RefCounted
 ## Every attach in the chunk's 3x3 ring marks the held build stale (`note_changed`); the next frame (`refresh`)
 ## compares the parts the edit does not write (maps, biomes, seed) with the chunk's input now and, when they differ,
 ## builds it again (`redo`, the edit applied for a moment again).
+##
+## Perf CI (after Phase 300's 1 s dig): on a slow machine the ring keeps streaming in for the whole hold, so the
+## last restart can land a few ms before the completion and the held build is still running then. The builds it
+## replaced are kept (`_older`): when the newest is still building, the newest finished one whose EDIT input (op
+## logs, depletion, the chunk's own map) is the chunk's now is taken instead (`stale`). Only the world round it
+## moved on (a neighbour's map arrived), so the dig shows at once and `EditRemesh` queues the exact rebuild after
+## it; the stale arrays are never cached (`entry.stale`).
 
 const VoxelCoarse := preload("res://src/terrain/voxel_coarse.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
@@ -30,11 +37,17 @@ var hits := 0
 var misses := 0
 ## Held builds started again because the ring round the chunk changed during the work (`refresh`).
 var restarts := 0
+## Completions served by a finished superseded build while the newest was still building (`take`, `stale`).
+var stale_hits := 0
 ## Why the last held build was not started or not used ("" after a hit): the playtest reports it.
 var last_miss := ""
 
 var _spec: Dictionary = {}   # { chunk, task, result, sig, redo, stale }
 var _orphans: Array = []   # task ids of dropped builds, waited for once they finish
+var _older: Array = []   # specs of the held chunk superseded by a restart, oldest first (at most MAX_OLDER)
+const MAX_OLDER := 4
+## The parts of a signature the edit itself writes: a superseded build may serve only when these match now.
+const EDIT_PARTS := ["edits", "depleted"]
 
 func _init(manager: Node, part: RefCounted) -> void:
 	sl = manager
@@ -68,6 +81,8 @@ func start(chunk: Vector2i, redo: Callable = Callable()) -> bool:
 		return _not_started("not a full-detail build")
 	var sig := signature(b["input"], known)   # before the worker fills its seam strips into the input
 	var task := WorkerThreadPool.add_task(b["job"], true, "edit prebuild %s" % key)
+	if not _older.is_empty() and (_older[-1]["chunk"] as Vector2i) != chunk:
+		_older.clear()
 	_spec = { "chunk": chunk, "task": task, "result": b["result"], "sig": sig, "redo": redo, "stale": false }
 	return true
 
@@ -93,7 +108,12 @@ func refresh() -> void:
 	var redo: Callable = _spec["redo"]
 	if redo.is_valid():
 		restarts += 1
+		var old := _spec
 		redo.call()
+		if has(chunk):   # restarted for the same chunk: the replaced build may still serve (`take`)
+			_older.append(old)
+			if _older.size() > MAX_OLDER:
+				_older.pop_front()
 
 ## The held build of `chunk` as `{ arrays, heightmap }` when it is finished and its input is the chunk's input
 ## now; else `{}` (and a held build of this chunk is dropped).
@@ -103,10 +123,17 @@ func take(chunk: Vector2i) -> Dictionary:
 		return {}
 	var spec := _spec
 	if not WorkerThreadPool.is_task_completed(int(spec["task"])):
+		var older := _finished_older(chunk, known_now(chunk))
+		drop()
+		_older.clear()
+		if not older.is_empty():
+			stale_hits += 1
+			last_miss = ""
+			return older
 		misses += 1
 		last_miss = "still building"
-		drop()
 		return {}
+	_older.clear()
 	WorkerThreadPool.wait_for_task_completion(int(spec["task"]))
 	_spec = {}
 	var known: Array = sl.voxel_slice._heightmaps.get(sl._chunk_key(chunk), [])
@@ -124,6 +151,45 @@ func take(chunk: Vector2i) -> Dictionary:
 	last_miss = ""
 	var hm: Array = result[1] if result[1] is Array and not (result[1] as Array).is_empty() else known
 	return { "arrays": result[0], "heightmap": hm }
+
+func known_now(chunk: Vector2i) -> Array:
+	return sl.voxel_slice._heightmaps.get(sl._chunk_key(chunk), [])
+
+## The newest superseded build of `chunk` that has finished, came back non-empty and read the edit input the chunk
+## has now (`EDIT_PARTS` and its own map), as `take` returns it with `stale`; else `{}`.
+func _finished_older(chunk: Vector2i, known: Array) -> Dictionary:
+	if _older.is_empty():
+		return {}
+	var now := signature(sl.voxel_slice.gather_build_input_deferred(chunk), known)
+	for i in range(_older.size() - 1, -1, -1):
+		var o: Dictionary = _older[i]
+		if (o["chunk"] as Vector2i) != chunk or not _finished(int(o["task"])):
+			continue
+		var result: Array = o["result"]
+		if not (result[0] is Dictionary) or not same_edit(o["sig"], now):
+			continue
+		var hm: Array = result[1] if result[1] is Array and not (result[1] as Array).is_empty() else known
+		return { "arrays": result[0], "heightmap": hm, "stale": true }
+	return {}
+
+## Two signatures with the same edit input: the op logs, the depletion and the chunk's own map (`first_difference`
+## also compares the ring's maps, which a superseded build may be behind on).
+static func same_edit(a: Dictionary, b: Dictionary) -> bool:
+	for k in EDIT_PARTS:
+		if a[k] != b[k]:
+			return false
+	return _same_map(a["known"], b["known"])
+
+## A dropped build's task has finished (and is waited for, as `reap` does): its result may be read.
+func _finished(task: int) -> bool:
+	var i := _orphans.find(task)
+	if i < 0:
+		return true   # already reaped
+	if not WorkerThreadPool.is_task_completed(task):
+		return false
+	WorkerThreadPool.wait_for_task_completion(task)
+	_orphans.remove_at(i)
+	return true
 
 ## What a full-detail build reads, kept so it can be compared: the plain data by value, the maps by reference.
 static func signature(input: Dictionary, known: Array) -> Dictionary:
@@ -187,6 +253,7 @@ func reap() -> void:
 ## Wait for everything (the manager is going away).
 func finish() -> void:
 	drop()
+	_older.clear()
 	for t in _orphans:
 		WorkerThreadPool.wait_for_task_completion(int(t))
 	_orphans.clear()

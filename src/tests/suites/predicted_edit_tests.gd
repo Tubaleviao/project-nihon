@@ -53,6 +53,8 @@ func register() -> void:
 	_run_test("edit remesh: the work's dig is built ahead and attached as is at completion", _test_prebuilt_edit)
 	_run_test("edit remesh: a prebuilt dig whose chunk changed meanwhile is not used", _test_prebuilt_miss)
 	_run_test("edit remesh: a held build survives its ring streaming in during the work", _test_prebuilt_ring_streamed)
+	_run_test("edit remesh: a held build still running at completion is served by the one it replaced, never cached, then rebuilt exact", _test_prebuilt_stale_serves)
+	_run_test("edit remesh: a replaced held build whose edits differ from the chunk's now is not served", _test_prebuilt_stale_refused)
 	_run_test("edit remesh: a rebuilt chunk keeps its unchanged collision quadrants", _test_reuse_shapes)
 	_run_test("edit prediction: another player's edit of the tile survives a rollback", _test_predict_other_player_same_tile)
 	_run_test("edit prediction: vein depletion by the host survives a rollback, only the prediction's own goes", _test_predict_vein_elsewhere)
@@ -537,6 +539,81 @@ func _test_prebuilt_ring_streamed() -> void:
 	voxel.mine_block(aim, Vector3.UP)
 	assert_eq(remesh.prebuild.hits, 1, "the completion attaches the rebuilt held build")
 	assert_eq(remesh.prebuild.misses, 0, "no miss")
+	voxel._heightmaps.erase("1,0")
+	_free_rig(rig)
+
+## Perf CI (after Phase 300's 1 s dig) — a ring chunk streamed in just before the completion: the restarted held build
+## is still running. Swap its task for one held open, so the suite decides "still building" itself.
+func _restart_still_building(rig: Dictionary, aim: Vector3) -> Array:
+	var voxel: VoxelSlice = rig["voxel"]
+	var remesh: EditRemesh = rig["remesh"]
+	assert_true(voxel._edit.prebuild_edit("mine", aim, Vector3.UP, ""), "built ahead")
+	_wait_prebuild(remesh)
+	voxel._heightmaps["1,0"] = (voxel._heightmaps["0,0"] as Array).duplicate(true)   # the east neighbour streamed in
+	remesh.note_attached("1,0", Vector2i(1, 0))
+	remesh.prebuild.refresh()
+	assert_eq(remesh.prebuild.restarts, 1, "the ring's new map built it again")
+	remesh.prebuild._orphans.append(int(remesh.prebuild._spec["task"]))   # the real restart, waited for as a dropped one
+	var gate := Semaphore.new()
+	var blocker := WorkerThreadPool.add_task(func() -> void: gate.wait(), true, "suite: held build still running")
+	remesh.prebuild._spec["task"] = blocker
+	return [gate, blocker]
+
+func _release_still_building(remesh: EditRemesh, held: Array) -> void:
+	(held[0] as Semaphore).post()
+	remesh.prebuild.finish()
+	if not remesh.prebuild._orphans.is_empty():
+		WorkerThreadPool.wait_for_task_completion(int(held[1]))
+
+func _test_prebuilt_stale_serves() -> void:
+	var rig := _home_rig()
+	var cm: ChunkManager = rig["cm"]
+	var voxel: VoxelSlice = rig["voxel"]
+	var remesh: EditRemesh = rig["remesh"]
+	remesh.sync_enabled = true
+	remesh.prebuild.without_native = true
+	remesh._sync_frame = -1
+	var aim := _home_aim(voxel, Vector2i(16, 16))
+	var held := _restart_still_building(rig, aim)
+	cm._cache.invalidate("0,0")
+	var n0 := remesh.samples.size()
+	assert_true(bool(voxel.mine_block(aim, Vector3.UP).get("success", false)), "the dig applied")
+	var own: Array = remesh.samples.slice(n0).filter(func(x: Dictionary) -> bool: return str(x["chunk"]) == "0,0")
+	assert_eq(own.size(), 1, "the dug chunk attached in the same call")
+	assert_true(bool(own[0]["sync"]) and bool(own[0]["prebuilt"]) and bool(own[0]["stale"]), "from the build the restart replaced")
+	assert_eq([remesh.prebuild.stale_hits, remesh.prebuild.misses], [1, 0], "a stale hit, no miss")
+	assert_true(voxel.has_collision(HOME), "with its collision")
+	assert_false(cm._cache.has_entry("0,0"), "a stale build is never cached")
+	assert_true(remesh.queued().has(HOME), "the exact build is queued after it")
+	_release_still_building(remesh, held)
+	_pump(cm)
+	var faces := _collision_faces(voxel, HOME)
+	cm.request_rebuild(HOME)
+	_pump(cm)
+	assert_eq(_collision_faces(voxel, HOME), faces, "the follow-up is the chunk's exact build")
+	voxel._heightmaps.erase("1,0")
+	_free_rig(rig)
+
+func _test_prebuilt_stale_refused() -> void:
+	var rig := _home_rig()
+	var voxel: VoxelSlice = rig["voxel"]
+	var remesh: EditRemesh = rig["remesh"]
+	remesh.sync_enabled = true
+	remesh.prebuild.without_native = true
+	remesh._sync_frame = -1
+	var aim := _home_aim(voxel, Vector2i(16, 16))
+	var held := _restart_still_building(rig, aim)
+	# Another dig lands on the chunk before the completion (a remote actor's): the replaced build lacks it.
+	voxel.mine_block(_home_aim(voxel, Vector2i(30, 30)), Vector3.UP, "player_9_1_cafe")
+	remesh._sync_frame = -1
+	var n0 := remesh.samples.size()
+	voxel.mine_block(aim, Vector3.UP)
+	assert_eq([remesh.prebuild.stale_hits, remesh.prebuild.misses], [0, 1], "not served: still building")
+	assert_eq(remesh.prebuild.last_miss, "still building", "the miss says why")
+	assert_false(remesh.samples.slice(n0).any(func(x: Dictionary) -> bool: return bool(x.get("prebuilt", false))), "nothing prebuilt attached")
+	_release_still_building(remesh, held)
+	_pump(rig["cm"])
+	assert_true(remesh.samples.size() > n0, "the dig still rebuilt its chunk")
 	voxel._heightmaps.erase("1,0")
 	_free_rig(rig)
 
