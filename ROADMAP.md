@@ -28,7 +28,8 @@ introductions of the arcs they belonged to, are archived in
 
 ### Priority order
 
-Reordered by the owner on 2026-11-22 (first set on 2026-11-10, revised on 2026-11-12 after the
+Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29
+(first set on 2026-11-10, revised on 2026-11-12 after the
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
 comes next. A phase that needs an earlier one still waits for it. The list is renumbered from 1 whenever
@@ -41,12 +42,22 @@ work in order.
 |---|---|---|
 | 1 | 303 | Rock at hand: boulders round the newcomer and rocky mountains, mined with a pick |
 | 2 | 247 | Ground cover: grass and bushes by biome |
-| 3 | 235 | Roads |
-| 4 | 234 | Boats |
-| 5 | 258 | The public wiki and the community channels |
-| 6 | 299 | Many registries: signed entries, gossip and no single owner |
-| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 304 | The camera never goes into the ground |
+| 4 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
+| 5 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
+| 6 | 307 | A new world starts in the morning |
+| 7 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
+| 8 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
+| 9 | 310 | Durability in the hotbar, and an item's details on right click |
+| 10 | 311 | E interacts with the world, and an E shows what it will touch |
+| 11 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
+| 12 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 13 | 235 | Roads |
+| 14 | 234 | Boats |
+| 15 | 258 | The public wiki and the community channels |
+| 16 | 299 | Many registries: signed entries, gossip and no single owner |
+| 17 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 18 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -77,11 +88,15 @@ Why this order:
 - **303 right after 300 (2026-11-28, owner).** With the brush, bare hands dig soil only and rock needs a pick, so the
   tutorial's "mine stone" must find rock a newcomer can reach: boulders near the spawn and mountains whose rock shows.
   It turns the playtest `tutorial` step green again (red on main since the Phase 290 budget).
+- **304–313 right after 247 (2026-11-29, owner).** The fifth playtest set. The visual bugs come first (camera,
+  floating objects, far ground), since every later screenshot shows them; 305 comes after 247 because it reuses
+  247's drawn-surface sampling. Then the first minutes (morning start, creatures on arrival), then the hand and the
+  hotbar (309 before 310 and 311, which read the held item), then combat feedback and the skill wheel.
 - **258 late.** A public wiki and Discussions matter once there are players to read them.
 - **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs parked Phase
   227 (design-only) first.
 - **251 last.** A standing checkpoint, never closed. Each session's findings become new phases placed
-  where the owner says (past sets: 219–224, 259–276, 278–290, 291–296).
+  where the owner says (past sets: 219–224, 259–276, 278–290, 291–296, 304–313).
 
 ### Next: playtest fixes and the game's front door (Phases 219–226)
 
@@ -381,6 +396,30 @@ of a category (knife, sword, axe, hammer, pick…), and what it can do follows f
 | 294 | Other players and creatures walk instead of jumping | Done |
 | 295 | Equipment categories and traits replace tools (fabric) | Done |
 | 296 | Work and combat by trait: no more tools in the game | Done |
+
+### Next: the fifth playtest set (Phases 304–313)
+
+Filed by the owner on 2026-11-29 after playing `main` (Phase 251), with screenshots. What was found: far grass shows
+grey rock-like streaks that vanish as the player comes close; trees, branches and rocks float above the ground; after
+digging a hole and stepping in, the camera goes under the ground; a fight shows neither the creature's HP nor whether
+a hit did damage; a station opens with U instead of E, and nothing shows what is interactive; a new world starts at
+night; creatures appear only after the player has walked around, out of nothing; an axe anywhere in the pack fells
+trees at axe speed, and the selected hotbar item is not felt to be in the hand; durability is not in the hotbar and
+right click in the inventory shows no details; the skill window shows the same skill several times. Placed after 247
+in the priority order.
+
+| Phase | Title | Status |
+|---|---|---|
+| 304 | The camera never goes into the ground | Open |
+| 305 | Trees, branches and rocks sit on the ground they are drawn on | Open |
+| 306 | Far ground looks like near ground: no rock streaks from the level of detail | Open |
+| 307 | A new world starts in the morning | Open |
+| 308 | Creatures are there when the player arrives, and the first spawn is safe | Open |
+| 309 | The hotbar equips: the selected item is in the hand and the only one that works | Open |
+| 310 | Durability in the hotbar, and an item's details on right click | Open |
+| 311 | E interacts with the world, and an E shows what it will touch | Open |
+| 312 | A fight you can read: the creature's HP and the damage dealt and taken | Open |
+| 313 | One icon per skill: a unique skill wheel, details on right click | Open |
 
 ## Phase 225 — The options window
 
@@ -806,6 +845,264 @@ size range, host rock, ore share and rocky altitude threshold; newcomer ring min
 the `mine_stone` step, and the new catalog keys. Runtime (world-gen, `WORLDGEN_VERSION`, newcomer edits, pick-only
 hold, marker, tests) pending.
 
+## Phase 304 — The camera never goes into the ground
+
+Owner's playtest, 2026-11-29: after digging a hole and stepping into it, the camera goes below the ground and
+shows the underside of the terrain. The third-person camera (`src/player/player_slice.gd` ~887, no `SpringArm3D`)
+is kept out of the ground by `_update_camera_clearance` (~432–447): one thin ray from the pivot to the camera on
+`TERRAIN_COLLISION_LAYER`, pulling the camera in to the hit minus 0.4 m. A thin ray slips past the edge of a dug
+hole, the near plane still clips the wall, and where a dug chunk's collider is not rebuilt yet the ray hits nothing.
+
+- A sphere cast (radius covering the near plane's corners) from the pivot to the wanted camera position replaces
+  the ray; the camera stops at the hit, so the near plane never crosses a surface.
+- A fallback that does not depend on the collider: the camera point is tested against the voxel field (the chunk's
+  solid query, which includes the player's predicted dig from Phase 263). A camera point inside solid ground moves
+  in along the arm until it is clear, down to the pivot.
+- The pivot itself is kept clear: when the player stands in a narrow pit, the arm shortens toward a first-person
+  distance instead of going through the wall. Zooming out is limited the same way.
+- Smoothing: the camera moves in at once and eases back out, so it never flickers through a wall.
+
+**Acceptance criteria**
+- Suite: with a dug pit (a brush dig, Phase 300) and the player at its bottom, for camera yaws every 15° and
+  pitches from −60° to +60°, the computed camera position and its near-plane corners are never inside solid voxels.
+- Suite: with the terrain collider removed (a chunk waiting for its rebuild), the fallback still keeps the camera out
+  of solid ground.
+- Suite: on flat open ground the camera distance is unchanged (no regression to the normal view).
+
+## Phase 305 — Trees, branches and rocks sit on the ground they are drawn on
+
+Owner's playtest, 2026-11-29 (screenshot: a trunk ending in mid-air, a branch above the grass, a slab over the
+character's head): trees, loose branches and stones float. Their height comes from the analytic generator
+(`TerrainSlice.get_height_at` → `_height_at`, `src/terrain/terrain_slice.gd` ~414): trees once at spawn
+(`src/world/tree_slice.gd` ~1283), loose items at each redraw (`src/world/loose_item_slice.gd` ~68, drawn at
++0.09 m, ~448). The drawn ground is the smooth surface-nets mesh (Phase 240) and, past the window, the coarser LOD
+meshes (Phase 243). Neither matches the analytic height exactly, and nothing re-places an object when its chunk is
+rebuilt at another detail level.
+
+- One helper, shared with Phase 247's ground cover: the height and normal of the drawn surface under (x, z), from the
+  chunk's built mesh (the triangle under that point). Trees, loose items and Phase 303's boulders use it.
+- An object is drawn when its chunk's mesh exists, at that mesh's height (minus a small sink for a trunk base, so a
+  slope never shows a gap under the uphill side), and is re-placed when that chunk is rebuilt or changes detail
+  level, including the LOD cross-fade (Phase 243): during the fade it follows the level being faded in.
+- Logical positions do not change: the host's records, the pick-up ray and the felling checks keep the logical
+  position; only the drawn transform moves. Host and client therefore still agree.
+- A tree whose ground is dug out from under it (Phase 300) follows the new surface or falls (Phase 282); it never
+  hangs in the air.
+
+**Acceptance criteria**
+- Suite: for a sample of trees, loose items and boulders on generated chunks, the drawn base is within 0.05 m of the
+  built mesh's surface under it, at full detail and at each LOD level.
+- Suite: rebuilding a chunk at another detail level re-places its objects (their drawn heights match the new mesh);
+  their logical positions are unchanged.
+- Suite: digging the ground under a tree leaves no drawn trunk base more than 0.05 m above the surface.
+- The playtest `walk` and `stream` steps meet their budgets.
+
+## Phase 306 — Far ground looks like near ground: no rock streaks from the level of detail
+
+Owner's playtest, 2026-11-29 (screenshot: grey, rock-looking cuts across far grass that vanish up close): the level
+of detail shows, and it shows as a different material. LOD chunks take their material weights from their own coarse
+mesh: `VoxelLod.build_lod_arrays` (`src/terrain/voxel_lod.gd` ~124–137) calls `TerrainWeights.apply_at`, which reads
+the slope from the coarse vertex normals (`acos(normals[i].y)`, `src/terrain/terrain_weights.gd` ~476) and blends
+rock in by slope (`smoothstep` around `slopeMin` ± 8°, ~169–172). A coarse, faceted normal is steeper than the
+ground it stands for, so far grass turns to rock along ridges and folds. The distant ring does not use the weights at
+all: it colours by altitude only (rock from 150 to 300 m, `src/terrain/distant_terrain.gd` ~295–305), so it can
+disagree with both.
+
+- LOD weights are computed from the ground they stand for, not from the coarse mesh: the slope at a LOD vertex is
+  the full-detail slope at that point (the generator's gradient at the full-detail cell size, or the mean of the
+  full-detail normals it covers), and the biome and altitude terms are the same ones the near chunks use.
+- The distant ring uses the same material rule (biome, altitude band, slope from the same source) and draws the
+  terrain materials' colour or a low-mip texture, instead of its altitude-only palette.
+- The cross-fade between levels (Phase 243) blends the same materials, so a level change is not seen as a material
+  change.
+- Dug and built ground (Phases 300–301) shows its edited material at every level that draws it.
+
+**Acceptance criteria**
+- Suite: over a sample of tiles across biomes (grassland, forest, hills, mountains), the dominant material at each
+  LOD level matches the full-detail dominant material at the same point in at least 95% of samples, and grass is
+  never drawn as rock on ground whose full-detail slope is below the rock threshold.
+- Suite: the distant ring's material at a point matches the full-detail rule at that point (same sample bar).
+- The playtest `horizon` and `flight` steps meet their budgets.
+
+## Phase 307 — A new world starts in the morning
+
+Owner's playtest, 2026-11-29: a new world starts at night. The world clock starts at `time_days = 0.0`
+(`src/world/world_clock.gd` ~34), and day 0 is midnight on the spring equinox (`world_clock.gd` ~4, ~100–102), so the first player
+spends the first minutes in the dark.
+
+- A new world's clock starts at a start hour in the fabric (`WorldSystem.startHour`, morning: 07:00), still on the
+  spring equinox. The fabric change is its own PR, as usual.
+- Only a new world is affected: a saved world keeps its saved time, and a player joining a running world sees that
+  world's time.
+- The tutorial and anything that reads "day 1" (the HUD's date) still count from the world's first day.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; the validator rejects a start hour outside 0–24.
+- Suite: a freshly created world's clock reads the fabric start hour on day 1, and the sun is above the horizon at
+  the newcomer grounds; a loaded save keeps its saved time.
+- The playtest `create` step's first screenshot is taken in daylight (the sun elevation it records is above 0).
+
+## Phase 308 — Creatures are there when the player arrives, and the first spawn is safe
+
+Owner's playtest, 2026-11-29: a player enters an empty world, and creatures appear out of nothing later, while they
+walk. Creatures are spawned per chunk as it streams in (`ChunkManager._spawn_chunk_contents` →
+`creature_slice.spawn_for_chunk`, `src/terrain/chunk_manager.gd` ~871–882), waiting for the chunk's generation
+record; packs the population cap refuses retry every `DEFERRED_RETRY_INTERVAL` (`src/creature/creature_slice.gd`
+~136–139). There is no safe radius around a new character's spawn point; the newcomer grounds only limit which
+creatures live there (~634–645, ~461–479).
+
+- Find and fix why the first creatures are late: measure, from join, when each chunk round the spawn gets its
+  contents and when its creatures reach the client, and remove the wait (deferred records, the retry interval, the
+  sync of creatures to a newly joined peer).
+- The host spawns the contents of the chunks round the spawn point before the player is placed, and sends the
+  creatures in range with the join snapshot, so they are there on the first frame.
+- Creatures never pop into view: new ones spawn out of the player's sight or beyond the near ring; one that must
+  appear in view fades in.
+- A safe start: within a radius of a new character's first spawn point (fabric, `newcomerSafeRadius`), no hostile
+  creature spawns and the density is reduced; hostile creatures that wander in turn back at its edge, as at the
+  newcomer grounds' edge. The radius applies to the first spawn only, not to respawns at a bed.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass with the safe radius.
+- Suite (host): after a join, the creatures of the spawn's chunk ring are in the join snapshot; none is created in the
+  player's view cone inside the near ring after the first frame.
+- Suite (host): no hostile creature spawns inside the safe radius of a first spawn; a hostile creature reaching its
+  edge turns back; a bed respawn has no safe radius.
+- Net harness step: a client joining sees at least one creature within its first second.
+- The playtest `fight` and `tutorial` steps still pass.
+
+## Phase 309 — The hotbar equips: the selected item is in the hand and the only one that works
+
+Extends Phase 280 (the held mesh) and corrects Phase 296, whose spec has work read the held item: the code still
+searches the whole pack.
+
+Owner's playtest, 2026-11-29: the hotbar should work as a quick-equip bar. The selected tool or weapon should be in
+the character's hand, and an axe anywhere in the pack fells trees at axe speed. Phase 280 attaches the held mesh
+(`HeldItem.set_held`, `src/character/held_item.gd` ~50–100), and combat reads the held item (`GearTiers.wielded`,
+`src/character/gear_tiers.gd` ~87–94). Work does not: `WorkTime.held_tool` (`src/core/work_time.gd` ~92–96) calls
+`inventory.find_for_work` (`src/inventory/inventory_slice.gd` ~339–350), the fastest unbroken tool in the whole pack,
+for felling, mining and digging (`work_host.gd` ~87, `voxel_dig.gd` ~145, `voxel_shape.gd` ~103).
+
+- Work reads the held item only: the selected hotbar item, else the equipped main hand, else bare hands. The host
+  uses the held item id it already checks and syncs (Phase 280), never a search of the inventory. Felling, mining,
+  digging, dissecting, lock picking and every other `workTraits` job (Phase 296) follow the same rule.
+- Durability is taken from the held item only.
+- The held item is seen in the hand for every equipment category (knife, sword, axe, pick, shovel, hammer…): any
+  held item that does not show is fixed, with the grip from the model (Phase 280).
+- A tutorial or hint that says "you need an axe" says "hold an axe" (localized), and the work bar's speed label
+  names the held item.
+
+**Acceptance criteria**
+- Suite (host): with a stone axe in the pack and an empty hand, felling runs at bare-hands speed (or is refused where
+  bare hands cannot); with the axe selected, at axe speed. The same for a pick on rock and a shovel on soil.
+- Suite (host): durability is taken from the held item, never from another item in the pack.
+- Suite: no caller of `find_for_work` remains in the work paths (a source audit).
+- Suite: every equipment category's placeholder model attaches under `socket_weapon_r` when held.
+- Playtest `mine`, `gather` and `tutorial` steps select the tool before working and pass.
+
+## Phase 310 — Durability in the hotbar, and an item's details on right click
+
+Owner's playtest, 2026-11-29: the player should see durability in the hotbar, and an item's details on right click
+in the inventory. Durability exists per instance (`get_durability`, `src/inventory/inventory_slice.gd` ~356); the
+inventory shows it in the hover tooltip (`src/ui/ui_windows.gd` ~31–34, `src/ui/item_tooltip.gd`), as a tint on worn
+items (`src/ui/ui_slice.gd` ~854) and as `[cur/max]` in the text list. The hotbar shows nothing, and right click in
+the inventory opens an actions menu (`src/ui/ui_slice.gd` ~870–886) with no details.
+
+- Each hotbar slot holding an item with durability draws a thin bar along its bottom, coloured by the share left
+  (green, yellow, red) and hidden at full; a broken item shows a broken mark. The bar follows the instance the slot
+  will hold (the one Phase 309 equips).
+- Right click on an inventory item opens a details panel next to it: name, icon, category and traits (Phase 296),
+  damage, what it can do, durability as a number and a bar, weight and stack count. The actions (drop, split,
+  equip…) stay in the same panel, under the details.
+- All labels are catalog keys in both locales; numbers are formatted for the locale.
+
+**Acceptance criteria**
+- Suite: a hotbar slot with a damaged item has a durability bar whose fill is the share left; a full or
+  durability-less item has none; the bar updates when the held item loses durability.
+- Suite: right click on an inventory item opens the details panel with its name, durability, traits and actions; the
+  panel closes on Esc or a click outside.
+- Locale check: every new key is in `en` and `pt_BR`.
+
+## Phase 311 — E interacts with the world, and an E shows what it will touch
+
+Owner's playtest, 2026-11-29: a station opens with U; E should be the one key to interact with the world, and the
+player should see an "E" over whatever they can interact with. Today only picking up is on E (the `pick_up` action,
+Phase 279). U opens the nearest station, or a nearer chest, door or bed; Shift+U picks a lock and Ctrl+U hits it
+(`src/player/player_slice.gd` ~533–539). The only prompt is a cursor label for pickup, chop and carcass
+(~1371–1392); stations, chests, doors and beds have none.
+
+- One `interact` action on E (an input-map action that replaces Phase 279's `pick_up`; `pick_up_key_tests.gd`,
+  the playtest's `_pick_loose` and every label that reads `pick_up` move to `interact`) does what the target offers: pick up a loose
+  item, open a station's window, open a chest, open or close a door, use a bed. Shift+E picks a lock and Ctrl+E hits
+  it. U is freed. Alt+E still opens the inventory; the equipment toggle stays on T.
+- One target at a time: of the interactable things in reach, the one closest to the centre of the screen (the
+  smallest angle from the camera's forward ray, among those in line of sight) is the target. E acts on that target
+  and nothing else.
+- An "E" key prompt is drawn over the target (the key's label from `InputLabels`, so a rebinding shows the new key),
+  with the action's name under it ("Open", "Pick up", "Sleep"…, localized). Only the target shows a prompt.
+- The tutorial and hints that name U name the `interact` action's key.
+
+**Acceptance criteria**
+- Suite: with a station, a chest and a loose item in reach, the target is the one with the smallest angle from the
+  camera's forward ray; only it has a prompt; E acts on it; turning the camera moves the target.
+- Suite: no `KEY_U` remains in the interaction handlers (a source audit); E in a focused text field does nothing;
+  Alt+E opens the inventory and interacts with nothing.
+- Suite: Shift+E on a locked chest emits the lock-pick intent and Ctrl+E the hit intent.
+- Locale check: every prompt action name is in both locales. Playtest `craft` and `tutorial` steps use the action.
+
+## Phase 312 — A fight you can read: the creature's HP and the damage dealt and taken
+
+Owner's playtest, 2026-11-29: in a fight the player cannot see the creature's HP, nor whether they are damaging it
+at all. The host keeps creature `hp` (`src/creature/creature_slice.gd` ~45); the `combat_hit` packet
+(`src/networking/net_packets.gd` ~140, handled at `src/networking/net_session.gd` ~483–494) carries the attacker,
+the defender and the outcome, but no damage and no HP, and the client only plays animation and hit-feel
+(`src/battle/combat_wiring.gd` ~526–545).
+
+- `combat_hit` carries the damage dealt and the defender's HP share after the hit (host values, in the binary
+  format of Phase 256 if the packet is on it).
+- A health bar over a creature the player is fighting (hit it, or was hit by it, in the last few seconds) or is
+  aiming at, with its name; it hides a while after the fight ends.
+- Floating damage numbers at the point of impact: damage the player deals in one colour, damage they take in
+  another, a miss or a blocked hit as a localized word, a heavy (stagger) hit larger.
+- Shown at the impact time of Phase 287, together with the hit effect. Numbers are formatted for the locale; both
+  can be switched off in the options window (keys in both locales).
+
+**Acceptance criteria**
+- Suite (host): a landed hit's `combat_hit` carries the damage and the HP share the host computed; a cancelled hit
+  sends none (Phase 287).
+- Suite: on `combat_hit_synced` the creature's bar shows the synced share and a damage number is spawned with the
+  dealt or taken style; the bar hides after the fight timeout; the options switch hides both.
+- Net harness step: client A hits a creature and sees its HP share fall; client B in range sees the same bar.
+- Playtest `fight` step records the creature's HP share falling to 0.
+
+## Phase 313 — One icon per skill: a unique skill wheel, details on right click
+
+Supersedes parts of done phases, by the owner's decision: Phase 271's one node per skill and tier, its name label on
+each node and its tier requires-lines; and Phase 272's page opening on selection. Their suite tests change with it.
+
+Owner's playtest, 2026-11-29: the skill window shows the same skill several times. The wheel's data has one node per
+skill per tier (`${skill}:${tier}` for five tiers, the `SKILL_TIERS.forEach` loop in
+`fabric/gameplay/skill_wheel.js`), and the view labels each node with the skill's name only
+(`src/ui/skill_wheel_view.gd` ~2–4, 76, 216), so each skill is five identical buttons. Per-skill icons exist
+(`icons/skills/<Skill>.png.raw`, `src/ui/ui_icons.gd` ~6, 18). The skill page (Phase 272) opens on a left click, and
+right mouse drag pans the canvas (`src/ui/zoom_canvas.gd` ~104).
+
+- One node per skill on the wheel, an icon only, no name. Its tier is shown on the icon (a ring or pips), and the
+  wheel keeps Phase 271's layout: shared skills in the centre, each skill toward its professions, the more advanced
+  and unique ones further out. Lines join a skill to the skills it requires; what each tier unlocks moves to the
+  skill's page.
+- Every skill has its own icon, and no two skills share one. Missing icons get distinct placeholders (generated per
+  skill: shape and colour from the skill's family); the production art is filed as a `project-nihon-assets` phase when this one starts.
+- Right click on a skill (a press and release with no drag, so panning still works) opens its page (Phase 272): its
+  name, tier, XP, what it unlocks. Hovering shows the name as a tooltip. A left click selects it.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; the validator rejects a wheel with two nodes for one skill and two skills
+  with the same icon key.
+- Suite: the wheel view builds exactly one button per skill, each with that skill's icon and no text label.
+- Suite: every skill has an icon placeholder at its key, and the keys are unique.
+- Suite: a right click without drag on a skill opens its page; a right drag pans and opens nothing.
+
 ## Phase 251 — A human playtest: what would make the game fun
 
 The owner plays the game, as a new player would, to find what keeps it from being fun. Per the rule
@@ -841,6 +1138,11 @@ findings come back as new phases.
   order). Findings: other players are drawn as shapes, not people; other players and creatures jump instead of
   walking; a right click moves the pointer up-left; the market shows the seller's id. The owner also dropped
   the tool concept for equipment categories and traits.
+- 2026-11-29: filed as Phases 304–313 (after 247 in the priority order). Findings: rock-like streaks on far grass
+  from the level of detail; trees, branches and rocks floating; the camera going under the ground in a dug hole; no
+  creature HP or damage shown in a fight; stations on U and no prompt for what is interactive; a new world starting
+  at night; creatures appearing late and out of nothing; work using any tool in the pack instead of the held one;
+  no durability in the hotbar or details on right click; the same skill shown several times in the skill window.
 
 ## Phase 258 — The public wiki and the community channels
 
