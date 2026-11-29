@@ -24,6 +24,15 @@ const FOREST_TREES := 12
 const LOOSE_LISTED := 12
 const LOOSE_RADIUS := 120.0
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
+## Phase 300/303 — a dig is a brush at the aimed point and bare hands cut soil only, so the digger makes a stone pick
+## and digs the Ferrite the chest chain spends where the host knows it lies: the nearest column round the clan with
+## Ferrite at most FERRITE_MAX_BLOCKS down (the tutorial's own `ore_near_surface` search), found once.
+const FERRITE_MAX_BLOCKS := 16
+const FERRITE_RADIUS_M := 48.0
+## The aim sits this far under the vein's top, so the pick's sphere (0.5 m, a little more with the tier) stays in it.
+const FERRITE_AIM_BELOW_M := 0.55
 const CLAN_NAME_ARG := "--stress-clan-name"
 ## Phase 262 — the starting kit is empty, and the clan scenario's chop and build beats need an axe and a hammer.
 ## This probe exists only on a `--server --stress-host --stress-clan` boot, so it is a test-only path no real
@@ -43,8 +52,14 @@ var _trees: Array = []
 var _trees_at := -INF
 ## [id, kind, x, z] of the nearest loose items (`_nearest_loose`), refreshed with the trees.
 var _loose: Array = []
+## The same round the clan itself (`loose_home`): the digger's stone pick is made before anyone walks to the forest,
+## and the host holds loose items only in chunks a player streams in.
+var _loose_home: Array = []
 ## [x, z] of the forest the chop chain walks to (`_find_forest`), found once the clan is full; [] before.
 var _forest: Array = []
+## [chunk x, chunk y, local x, local y, local z] of the digger's Ferrite aim (`_find_ferrite`), [] before it is found.
+var _ferrite: Array = []
+var _ferrite_tried := false
 var _whisper_count := 0
 ## First wall second (since attach) each flag became true.
 var _seen: Dictionary = {}
@@ -194,13 +209,17 @@ func world_record() -> Dictionary:
 		_forest = _find_forest(_clan_centre(members))
 	if not _forest.is_empty():
 		_clear_creatures_near(members)
+	if not _ferrite_tried and members.size() >= StressClanRules.MEMBERS:
+		_ferrite_tried = true
+		_ferrite = _find_ferrite(_clan_centre(members))
 	if _wall_s() - _trees_at >= TREES_EVERY_S:
 		_trees_at = _wall_s()
 		var at := Vector2(float(_forest[0]), float(_forest[1])) if not _forest.is_empty() else _clan_centre(members)
 		_trees = _nearest_trees(at)
 		_loose = _nearest_loose(at)
+		_loose_home = _nearest_loose(_clan_centre(members))
 	return {
-		"techs": techs, "trees": _trees, "forest": _forest, "loose": _loose, "inventories": inventories, "trade_ids": _root._trade._trades.keys(),
+		"techs": techs, "trees": _trees, "forest": _forest, "loose": _loose, "loose_home": _loose_home, "ferrite": _ferrite, "inventories": inventories, "trade_ids": _root._trade._trades.keys(),
 		"clans": clans.count(), "clan_id": best_id, "members": members.size(), "member_ids": members.keys(),
 		"invited_ids": invited, "skills": skills, "skilled_members": skilled, "trades": _trades, "structures": owned,
 		"chest_access": access, "chest_items": items, "whispers": _whispers(),
@@ -222,6 +241,28 @@ func _clear_creatures_near(members: Dictionary) -> void:
 			var c: Vector3 = (creatures._instances[iid] as Dictionary)["position"]
 			if Vector2(c.x - (p as Vector3).x, c.z - (p as Vector3).z).length() <= CREATURE_CLEAR_M:
 				creatures.despawn_instance(str(iid))
+
+## The digger's aim in the nearest column round `centre` with Ferrite near the surface, from the host's own columns.
+func _find_ferrite(centre: Vector2) -> Array:
+	var voxel: Node = _root._voxel
+	if voxel == null:
+		return []
+	var origin := Vector2i(floori(centre.x / VoxelConsts.TILE_SIZE), floori(centre.y / VoxelConsts.TILE_SIZE))
+	var hit := TutorialMarker.find_ore_near_surface(origin,
+		{ "item": "Ferrite", "maxDepthBlocks": FERRITE_MAX_BLOCKS, "radiusMetres": FERRITE_RADIUS_M },
+		func(t: Vector2i) -> Array: return voxel.get_runs_at_tile(t),
+		func(t: Vector2i, span: Dictionary) -> Dictionary: return voxel.natural_yield(t, span))
+	if hit.is_empty():
+		print("[Clan] no Ferrite within %.0f m of the clan" % FERRITE_RADIUS_M)
+		return []
+	var tile: Vector2i = hit["tile"]
+	var runs: Array = voxel.get_runs_at_tile(tile)
+	var vein_top := float((runs[-1] as Dictionary)["top"]) - float(int(hit["depth_blocks"]) - 1) * VoxelConsts.STEP_HEIGHT
+	var at: Dictionary = TutorialMarker.tile_world_pos(tile, vein_top - FERRITE_AIM_BELOW_M)
+	var c: Vector2i = at["chunk"]
+	var l: Vector3 = at["local"]
+	print("[Clan] Ferrite at tile %s, %d blocks down" % [str(tile), int(hit["depth_blocks"])])
+	return [c.x, c.y, l.x, l.y, l.z]
 
 func _clan_centre(members: Dictionary) -> Vector2:
 	var sum := Vector2.ZERO

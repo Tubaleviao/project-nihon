@@ -45,6 +45,7 @@ var seconds := 20.0
 var out_path := ""
 var steady_path := ""
 var address := "127.0.0.1"
+var port := NetworkingSlice.DEFAULT_PORT   ## `--stress-port`: another port than the default (a live server holds it)
 
 ## One entry per bot: { holder, slice, index, online, leaving, joined_once, connect_s, walk_s,
 ## next_send_s, retries, anchor, failed }.
@@ -79,6 +80,7 @@ func _ready() -> void:
 	out_path = arg_value(args, "--stress-out", "")
 	steady_path = arg_value(args, "--stress-steady", "")
 	address = arg_value(args, "--stress-addr", "127.0.0.1")
+	port = int(arg_value(args, "--stress-port", str(NetworkingSlice.DEFAULT_PORT)))
 	if n <= 0 or not StressRules.is_pattern(pattern):
 		push_error("stress-bots: need --stress-bots <n> > 0 and a --stress-pattern in %s" % [StressRules.PATTERNS])
 		get_tree().quit(2)
@@ -241,7 +243,7 @@ func _connect(bot: Dictionary) -> void:
 	bot["retries"] = 0
 	bot["connect_s"] = _clock_s
 	bot["anchor"] = {}
-	var err: Error = slice.connect_to(address, NetworkingSlice.DEFAULT_PORT)
+	var err: Error = slice.connect_to(address, port)
 	if err != OK:
 		bot["failed"] = true
 		_join_failures += 1
