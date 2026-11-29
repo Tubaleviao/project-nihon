@@ -927,7 +927,7 @@ disagree with both.
 ## Phase 307 — A new world starts in the morning
 
 Owner's playtest, 2026-11-29: a new world starts at night. The world clock starts at `time_days = 0.0`
-(`src/world/world_clock.gd` ~34), and day 0 is midnight on the spring equinox (~4, ~100–102), so the first player
+(`src/world/world_clock.gd` ~34), and day 0 is midnight on the spring equinox (`world_clock.gd` ~4, ~100–102), so the first player
 spends the first minutes in the dark.
 
 - A new world's clock starts at a start hour in the fabric (`WorldSystem.startHour`, morning: 07:00), still on the
@@ -973,6 +973,9 @@ creatures live there (~634–645, ~461–479).
 
 ## Phase 309 — The hotbar equips: the selected item is in the hand and the only one that works
 
+Extends Phase 280 (the held mesh) and corrects Phase 296, whose spec has work read the held item: the code still
+searches the whole pack.
+
 Owner's playtest, 2026-11-29: the hotbar should work as a quick-equip bar. The selected tool or weapon should be in
 the character's hand, and an axe anywhere in the pack fells trees at axe speed. Phase 280 attaches the held mesh
 (`HeldItem.set_held`, `src/character/held_item.gd` ~50–100), and combat reads the held item (`GearTiers.wielded`,
@@ -1003,7 +1006,7 @@ Owner's playtest, 2026-11-29: the player should see durability in the hotbar, an
 in the inventory. Durability exists per instance (`get_durability`, `src/inventory/inventory_slice.gd` ~356); the
 inventory shows it in the hover tooltip (`src/ui/ui_windows.gd` ~31–34, `src/ui/item_tooltip.gd`), as a tint on worn
 items (`src/ui/ui_slice.gd` ~854) and as `[cur/max]` in the text list. The hotbar shows nothing, and right click in
-the inventory opens an actions menu (~870–886) with no details.
+the inventory opens an actions menu (`src/ui/ui_slice.gd` ~870–886) with no details.
 
 - Each hotbar slot holding an item with durability draws a thin bar along its bottom, coloured by the share left
   (green, yellow, red) and hidden at full; a broken item shows a broken mark. The bar follows the instance the slot
@@ -1028,7 +1031,8 @@ Phase 279). U opens the nearest station, or a nearer chest, door or bed; Shift+U
 (`src/player/player_slice.gd` ~533–539). The only prompt is a cursor label for pickup, chop and carcass
 (~1371–1392); stations, chests, doors and beds have none.
 
-- One `interact` action on E (an input-map action, replacing `pick_up`) does what the target offers: pick up a loose
+- One `interact` action on E (an input-map action that replaces Phase 279's `pick_up`; `pick_up_key_tests.gd`,
+  the playtest's `_pick_loose` and every label that reads `pick_up` move to `interact`) does what the target offers: pick up a loose
   item, open a station's window, open a chest, open or close a door, use a bed. Shift+E picks a lock and Ctrl+E hits
   it. U is freed. Alt+E still opens the inventory; the equipment toggle stays on T.
 - One target at a time: of the interactable things in reach, the one closest to the centre of the screen (the
@@ -1073,6 +1077,9 @@ the defender and the outcome, but no damage and no HP, and the client only plays
 
 ## Phase 313 — One icon per skill: a unique skill wheel, details on right click
 
+Supersedes parts of done phases, by the owner's decision: Phase 271's one node per skill and tier, its name label on
+each node and its tier requires-lines; and Phase 272's page opening on selection. Their suite tests change with it.
+
 Owner's playtest, 2026-11-29: the skill window shows the same skill several times. The wheel's data has one node per
 skill per tier (`${skill}:${tier}` for five tiers, the `SKILL_TIERS.forEach` loop in
 `fabric/gameplay/skill_wheel.js`), and the view labels each node with the skill's name only
@@ -1082,9 +1089,10 @@ right mouse drag pans the canvas (`src/ui/zoom_canvas.gd` ~104).
 
 - One node per skill on the wheel, an icon only, no name. Its tier is shown on the icon (a ring or pips), and the
   wheel keeps Phase 271's layout: shared skills in the centre, each skill toward its professions, the more advanced
-  and unique ones further out.
+  and unique ones further out. Lines join a skill to the skills it requires; what each tier unlocks moves to the
+  skill's page.
 - Every skill has its own icon, and no two skills share one. Missing icons get distinct placeholders (generated per
-  skill: shape and colour from the skill's family); art pairs with a `project-nihon-assets` phase.
+  skill: shape and colour from the skill's family); the production art is filed as a `project-nihon-assets` phase when this one starts.
 - Right click on a skill (a press and release with no drag, so panning still works) opens its page (Phase 272): its
   name, tier, XP, what it unlocks. Hovering shows the name as a tooltip. A left click selects it.
 
