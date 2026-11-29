@@ -50,6 +50,8 @@ dug-out column walls down to bedrock, and coarse distant cells under bedrock kee
 ground shader guards its divisions and blend floors against the black spots seen in playtest (Phase 285). A host boot no longer fires a stray combat round. Tree models that
 fail to load are retried. The split source files are named for what they hold (Phase 257). The
 production art pin is the assets repo's newest `main`.
+A dig shows in the frame it completes again on a slow machine, even while the ground round it is still
+streaming in, and a dug chunk's soil shading costs less to build.
 
 ## v0.2.0
 

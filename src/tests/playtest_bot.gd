@@ -460,7 +460,7 @@ static func edit_visible_record(samples: Array) -> Dictionary:
 		"frames_p95": percentile(col.call("frames"), 95.0), "ms_p95": percentile(col.call("total_ms"), 95.0),
 		"queue_ms_p95": percentile(col.call("queue_ms"), 95.0), "build_ms_p95": percentile(col.call("build_ms"), 95.0), "job_ms_p95": percentile(col.call("job_ms"), 95.0),
 		"on_main_thread": own.filter(func(s: Dictionary) -> bool: return bool(s["sync"])).size(),
-		"prebuilt": own.filter(func(s: Dictionary) -> bool: return bool(s.get("prebuilt", false))).size(),
+		"prebuilt": own.filter(func(s: Dictionary) -> bool: return bool(s.get("prebuilt", false))).size(), "stale": own.filter(func(s: Dictionary) -> bool: return bool(s.get("stale", false))).size(),
 		"misses": own.reduce(func(acc: Dictionary, s: Dictionary) -> Dictionary:
 			var why := str(s.get("miss", ""))
 			if why != "":
@@ -1318,9 +1318,9 @@ func _step_mine() -> Array:
 	await _until(func(): return own.call() >= int(pit["holds"]), STEP_TIMEOUT_SECS)
 	_edit_visible = edit_visible_record(remesh.samples.slice(n0))
 	var e := _edit_visible
-	return [int(e["edits"]) > 0 and bool(pit["ok"]), "pit %.2f m deep, %.1f m across in %d holds (first held %.1f s, mined %s); %d edits visible in %.0f frames / %.1f ms p95 (queue %.1f, build %.1f of which the job %.1f, %d on the main thread, %d prebuilt, misses %s)" % [
+	return [int(e["edits"]) > 0 and bool(pit["ok"]), "pit %.2f m deep, %.1f m across in %d holds (first held %.1f s, mined %s); %d edits visible in %.0f frames / %.1f ms p95 (queue %.1f, build %.1f of which the job %.1f, %d on the main thread, %d prebuilt (%d stale), misses %s)" % [
 		float(pit["depth"]), float(pit["width"]), int(pit["holds"]), held, str(_mined.back()), int(e["edits"]), float(e["frames_p95"]), float(e["ms_p95"]), float(e["queue_ms_p95"]),
-		float(e["build_ms_p95"]), float(e["job_ms_p95"]), int(e["on_main_thread"]), int(e["prebuilt"]), JSON.stringify(e["misses"])]]
+		float(e["build_ms_p95"]), float(e["job_ms_p95"]), int(e["on_main_thread"]), int(e["prebuilt"]), int(e.get("stale", 0)), JSON.stringify(e["misses"])]]
 
 ## Phase 259 — hold work on a target the way the player does: ask the host to start it, wait for its duration, and
 ## return the seconds the work took (-1.0 when the host never answered). The completion request is the caller's.

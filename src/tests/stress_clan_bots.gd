@@ -18,6 +18,14 @@ const TREES_WAIT_S := 2.5
 const SMITH_FERRITE := 6
 ## Most layers the smith digs looking for that Ferrite.
 const DIG_MAX := 10
+## Phase 300 — the work beat's soil digs (each about 6 Soil, 1.5 kg a unit: the mates still take the wood they chop):
+## per bot, the mason's (it then places all it dug, so Building tops its Mining), the spacing of one bot's spots and
+## the rows (wider than a hands sphere and its blend), and the depths under the anchor a spot is aimed at, in order
+## (deep enough that the whole sphere is in the topsoil, which is about 2 m at a newcomer spawn).
+const SOIL_DIGS := 2
+const MASON_DIGS := 1
+const SPOT_SPACING := 1.3
+const SOIL_AIM_DEPTHS := [1.5, 2.1, 0.9]
 
 var bots: Array = []
 var live_path := ""
@@ -130,26 +138,20 @@ func run() -> void:
 	_beat("accept", "host clan has %d members" % int(live().get("world", {}).get("members", 0)), full)
 	if not full:
 		return _finish()
-	# work: bots 0-1 mine the top layers, bot 3 digs deeper (its ore feeds the chest chain), and bot 2 mines a few
-	# top layers and then builds with what it dug, so the members' highest skills differ. Phase 274: stone, ore and
-	# soil all grow Mining, so mining alone gives every member the same highest skill; placing grows Building.
-	# Phase 259: each mine is timed work the host starts and times. The bots stand on one tile, so they work one
-	# after another (a second worker on the same block would find it gone when the first completes).
-	# The digger keeps going (up to `DIG_MAX` layers) until it holds the Ferrite the chest chain spends: the ore
-	# under a spawn varies with the minted player ids, and five of six layers of ore left it one ingot short.
+	# work: bots 0-1 dig soil, bot 2 digs a little and then builds with what it dug, and bot 3 makes a stone pick and
+	# digs the Ferrite the chest chain spends, so the members' highest skills differ. Phase 274: stone, ore and soil all
+	# grow Mining, so mining alone gives every member the same highest skill; placing grows Building.
+	# Phase 259: each dig is timed work the host starts and times.
+	# Phase 300: a dig is one brush op at the aimed point (bare hands: a 0.35 m sphere of soil, about 6 units), not the
+	# column's top slab, so each bot digs its own row of fresh spots just under the ground it stands on: aimed at one
+	# spot twice, or at another bot's, a dig lands in the hole and yields nothing. Phase 303: bare hands cut no rock.
 	var mason := StressClanRules.MEMBERS - 2
 	var digger := StressClanRules.MEMBERS - 1
 	for i in range(StressClanRules.MEMBERS):
-		var at: Dictionary = (bots[i] as Dictionary)["anchor"]
-		var pid := str(_slice(i).claimed_player_id)
-		for k in range(3 if i == mason else (DIG_MAX if i == digger else 6)):
-			if i == digger and k >= 6 and await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE, 2.0):
-				break
-			var depth := 0.5 + float(k) + (4.0 if i == digger else 0.0)
-			var pos := WorldPos.normalized({ "chunk": at["chunk"], "local": (at["local"] as Vector3) + Vector3(0.0, -depth, 0.0) })
-			await _hold_work([[i, "block", "", pos]])
-			_slice(i).send_edit("mine", pos, Vector3.UP)
-			await get_tree().create_timer(0.3).timeout
+		if i != digger:
+			for k in range(MASON_DIGS if i == mason else SOIL_DIGS):
+				await _dig_soil(i, k)
+	await _dig_ferrite(digger)
 	await _build_with_dug(mason)
 	var differ := await _until(func(): return _seen("skills_differ"), 20.0)
 	_beat("work", "host skills: %s" % JSON.stringify(live().get("world", {}).get("skills", {})), differ)
@@ -311,6 +313,61 @@ func run() -> void:
 	print("[Clan] refusals %s" % JSON.stringify(live().get("refusals", [])))
 	_finish()
 
+## Phase 300 — bot `i`'s dig number `k`: a fresh spot of its own row west of its anchor, just under the ground there
+## (the anchor is the body, not the ground under it, and the ground round it is not level: a sphere aimed there that
+## yields nothing is aimed again at the next depth).
+func _dig_soil(i: int, k: int) -> void:
+	var at: Dictionary = (bots[i] as Dictionary)["anchor"]
+	var pid := str(_slice(i).claimed_player_id)
+	for depth: float in SOIL_AIM_DEPTHS:
+		var before := _mining(pid)
+		var pos := WorldPos.normalized({ "chunk": at["chunk"], "local": (at["local"] as Vector3) + Vector3(-1.5 - SPOT_SPACING * float(k), -depth, -2.0 + SPOT_SPACING * float(i)) })
+		await _hold_work([[i, "block", "", pos]])
+		_slice(i).send_edit("mine", pos, Vector3.UP)
+		var grew := await _until(func(): return _mining(pid) > before, 3.0)
+		print("[Clan] bot %d dig %d at %.1f m down: Mining %.0f -> %.0f" % [i, k, depth, before, _mining(pid)])
+		if grew:
+			return
+
+## Phase 300/303 — the digger makes a stone pick by hand from loose items (a newcomer's first tool), walks to the
+## Ferrite the host's probe found (`ferrite`) and digs it until it holds what the chest chain spends: the pack's cap
+## (50 kg, Ferrite 7.2 kg a unit) holds about that much, so it drops what else a dig yields (the soil or stone round
+## the vein) before the next one, as a player would (`drop_intent`).
+func _dig_ferrite(i: int) -> void:
+	var pid := str(_slice(i).claimed_player_id)
+	(bots[i] as Dictionary)["hold"] = true
+	await _pick_loose(i, { "Branch": 1, "LooseStone": 2 }, "loose_home")
+	await _craft(i, "RecipeStonePick", "StonePick")
+	await _until(func(): return not (live().get("world", {}).get("ferrite", []) as Array).is_empty(), 20.0)
+	var f: Array = live().get("world", {}).get("ferrite", [])
+	print("[Clan] digger: StonePick %d, Ferrite aim %s" % [_count(pid, "StonePick"), str(f)])
+	if f.size() != 5:
+		return
+	var spot := WorldPos.normalized({ "chunk": Vector2i(int(f[0]), int(f[1])), "local": Vector3(float(f[2]), float(f[3]), float(f[4])) })
+	var sp := WorldPos.to_scene(spot, Vector2i.ZERO)
+	await _walk(i, Vector2(sp.x, sp.z + 1.5))
+	for k in range(DIG_MAX):
+		if _count(pid, "Ferrite") >= SMITH_FERRITE:
+			break
+		await _drop_ground_but(i, "Ferrite")
+		var pos := WorldPos.normalized({ "chunk": spot["chunk"], "local": (spot["local"] as Vector3) + Vector3(0.0, -0.4 * float(k), 0.0) })
+		await _hold_work([[i, "block", "", pos]])
+		_slice(i).send_edit("mine", pos, Vector3.UP)
+		await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE, 3.0)
+		print("[Clan] digger dig %d: Ferrite %d, pack %s" % [k, _count(pid, "Ferrite"), JSON.stringify(live().get("world", {}).get("inventories", {}).get(pid, {}))])
+
+## Bot `i` drops every ground material in its pack but `keep`, and waits until the host shows them gone.
+func _drop_ground_but(i: int, keep: String) -> void:
+	var pid := str(_slice(i).claimed_player_id)
+	var pack: Dictionary = live().get("world", {}).get("inventories", {}).get(pid, {})
+	for k: Variant in pack.keys():
+		if str(k) != keep and GameData.MATERIALS.has(str(k)) and int(pack[k]) > 0:
+			_slice(i).send_raw({ "type": "drop_intent", "id": str(k), "qty": int(pack[k]) })
+			await _until(func(): return _count(pid, str(k)) == 0, 3.0)
+
+func _mining(pid: String) -> float:
+	return float((live().get("world", {}).get("skills", {}).get(pid, {}) as Dictionary).get("Mining", 0.0))
+
 ## PR #644 review — bot `i` builds with the ground it dug, so its highest skill is Building, not Mining. It builds
 ## as the clan: a private block left standing would end the `dismantle_private` beat early (the probe would see
 ## a private structure before that beat and never see it gone). Each placed block grows Building by the fabric's
@@ -346,15 +403,15 @@ func _chop(i: int, trees: Array, first: int, count: int) -> void:
 			func(): return _carried(pid) > held)
 		await get_tree().create_timer(0.8).timeout
 
-## Phase 268 — bot `i` walks to the host's listed loose items (`loose`: [id, kind, x, z]) and picks up `want`
+## Phase 268 — bot `i` walks to the host's listed loose items (`listing`, `loose` or `loose_home`: [id, kind, x, z]) and picks up `want`
 ## (kind -> count) of them. Each pick is a `loose_pick_intent` the host checks against its reach.
-func _pick_loose(i: int, want: Dictionary) -> void:
+func _pick_loose(i: int, want: Dictionary, listing: String = "loose") -> void:
 	(bots[i] as Dictionary)["hold"] = true
 	var pid := str(_slice(i).claimed_player_id)
-	await _until(func(): return not (live().get("world", {}).get("loose", []) as Array).is_empty(), 10.0)
+	await _until(func(): return not (live().get("world", {}).get(listing, []) as Array).is_empty(), 10.0)
 	var tried := {}
 	for _round in range(3):
-		for row: Variant in (live().get("world", {}).get("loose", []) as Array):
+		for row: Variant in (live().get("world", {}).get(listing, []) as Array):
 			var it: Array = row
 			var kind := str(it[1])
 			if tried.has(str(it[0])) or _count(pid, kind) >= int(want.get(kind, 0)):
