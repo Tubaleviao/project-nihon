@@ -27,6 +27,7 @@ func register() -> void:
 	_run_test("ground cover: an unload and reload while an emit runs ignores the old emit", _test_race_reload)
 	_run_test("ground cover: a failed emit is not retried and the arrays held are only what the emit reads", _test_failed_and_slim)
 	_run_test("ground cover: the distance option and the wind switch apply live", _test_live_options)
+	_run_test("ground cover: a chunk far from the world origin keeps its arrays and asks for no rebuild", _test_far_from_origin)
 
 func _site(over: Dictionary = {}) -> Dictionary:
 	var s := { "biome": "TemperateGrassland", "material": "TerrainGrass", "slope_deg": 5.0, "altitude": 20.0, "lod": "full", "blocked": false }
@@ -532,3 +533,36 @@ func _test_live_options() -> void:
 	ProjectSettings.set_setting(GroundCover.FADE_SETTING, old)
 	GameSettings.values = saved_values
 	_free_all(parts)
+
+## Far from the origin the scene is rebased: the chunk index is huge while its root sits near the viewer. The arrays are
+## kept and no rebuild is asked (a rebuild that dropped them again looped forever at the pole and the tower).
+func _test_far_from_origin() -> void:
+	var old: Variant = ProjectSettings.get_setting(GroundCover.FADE_SETTING, 48)
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, 48)
+	var chunk := Vector2i(-3298, -3545)
+	var job := _job(_above_sea(20.0), 0.0, "TerrainGrass", { "chunk": chunk })
+	var parts := _gc()
+	var gc: Node = parts[0]
+	var root: Node3D = parts[2]
+	root.position = Vector3(64, 0, -32)   # the rebased frame: near the viewer whatever the index
+	var mgr := Node.new()
+	var sc := GDScript.new()
+	sc.source_code = "extends Node\nvar asked := 0\nfunc request_rebuild(_c: Vector2i, _p: int = 0) -> void:\n\tasked += 1\n" \
+		+ "func is_first_ring_ready() -> bool:\n\treturn true\nfunc is_catching_up() -> bool:\n\treturn false\n" \
+		+ "func is_moving_fast() -> bool:\n\treturn false\n"
+	sc.reload()
+	mgr.set_script(sc)
+	gc.chunks = mgr
+	var viewer := Vector3(80, 30, -16)
+	gc.tick(viewer)   # the viewer is known before the chunk is announced, as in a running session
+	gc.on_surface_built(chunk, _arrays(job), root)
+	var st: Dictionary = gc._state[chunk]
+	assert_false((st["arrays"] as Dictionary).is_empty(), "the arrays of a near chunk are kept far from the origin")
+	for i in 5:
+		gc.tick(viewer)
+		gc.flush()
+	assert_eq(int(mgr.get("asked")), 0, "no rebuild is asked")
+	assert_true(gc.applied >= 1, "and its cover is applied")
+	gc.on_chunk_unloaded(chunk)
+	_free_all([gc, parts[1], root, mgr])
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, old)

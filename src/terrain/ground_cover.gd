@@ -21,6 +21,8 @@ const WorldShape := preload("res://src/terrain/world_shape.gd")
 const FADE_SETTING := "nihon/graphics/ground_cover_distance"
 const DEFAULT_FADE := 48.0
 const MAX_FADE := 128.0
+const ASK_METRES := MAX_FADE + 48.0      ## a chunk without arrays this near asks for a rebuild when the cover is wanted
+const KEEP_METRES := ASK_METRES + 16.0   ## arrays are held up to here (above ASK_METRES, so an asked rebuild keeps them)
 const TICK_SECONDS := 0.2
 const MAX_IN_FLIGHT := 2
 ## Placeholder tints by kind (production art replaces the meshes and may recolour them).
@@ -94,7 +96,7 @@ func on_surface_built(chunk: Vector2i, arrays: Dictionary, root: Node3D) -> void
 		_state[chunk] = st
 	_next_token += 1
 	st["root"] = root
-	st["arrays"] = _slim(arrays) if _keeps_arrays(chunk) else {}
+	st["arrays"] = _slim(arrays) if _keeps_arrays(st) else {}
 	st["token"] = _next_token
 	st["stale"] = true
 	st["asked"] = false
@@ -111,16 +113,16 @@ static func _slim(a: Dictionary) -> Dictionary:
 			out[k] = a[k]
 	return out
 
-## Arrays are kept only for chunks the fade distance can reach (the option's maximum plus a chunk) and never while the
-## option is off; a chunk dropped here asks for a rebuild when the cover is wanted (`tick`).
-func _keeps_arrays(chunk: Vector2i) -> bool:
+## Arrays are kept only for chunks the fade distance can reach and never while the option is off; a chunk dropped here
+## asks for a rebuild when the cover is wanted (`tick`). The distance is the one `tick` uses (the chunk root against the
+## viewer, both in the rebased scene frame): measuring from the chunk index instead put every chunk far from the
+## world origin out of reach, so `tick` asked for a rebuild that dropped the arrays again, without end.
+func _keeps_arrays(st: Dictionary) -> bool:
 	if fade_metres() <= 0.0:
 		return false
 	if _last_viewer == null:
 		return true
-	var v: Vector3 = _last_viewer
-	var c := (Vector2(chunk) + Vector2(0.5, 0.5)) * float(Emit.CHUNK_TILES) * Emit.TILE
-	return Vector2(v.x, v.z).distance_to(c) < MAX_FADE + 48.0 + 16.0
+	return _chunk_distance(st, _last_viewer) <= KEEP_METRES
 
 func on_chunk_unloaded(chunk: Vector2i) -> void:
 	var st: Dictionary = _state.get(chunk, {})
@@ -149,14 +151,14 @@ func tick(viewer: Vector3) -> void:
 		var d := _chunk_distance(st, viewer)
 		var need := _quantise(Rules.density_factor(d, fade))
 		if (st["arrays"] as Dictionary).is_empty():
-			if d > MAX_FADE + 48.0:
+			if d > ASK_METRES:
 				continue
 			if need > 0.0 and bool(st["stale"]) and not bool(st["asked"]) and chunks != null and is_instance_valid(chunks):
 				st["asked"] = true   # the arrays were let go (the option was off, or the chunk was far): rebuild announces them again
 				chunks.request_rebuild(chunk)
 			_update_cells(st, viewer, fade, d)
 			continue
-		if d > MAX_FADE + 48.0 + 16.0:
+		if d > KEEP_METRES:
 			st["arrays"] = {}
 		elif need > 0.0 and int(st["task"]) < 0 and int(st["failed"] if st.has("failed") else -1) != int(st["token"]) and (need > float(st["cap_done"]) or bool(st["stale"])):
 			wanted.append([d, chunk, need])
