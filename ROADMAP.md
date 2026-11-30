@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 238–245, 248–250, 252–257, 259–276, 281–283, 289, 300, 301, 302 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 238–245, 248–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,24 +40,23 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 303 | Rock at hand: boulders round the newcomer and rocky mountains, mined with a pick |
-| 2 | 247 | Ground cover: grass and bushes by biome |
-| 3 | 304 | The camera never goes into the ground |
-| 4 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
-| 5 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
-| 6 | 307 | A new world starts in the morning |
-| 7 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
-| 8 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
-| 9 | 310 | Durability in the hotbar, and an item's details on right click |
-| 10 | 311 | E interacts with the world, and an E shows what it will touch |
-| 11 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 12 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 13 | 235 | Roads |
-| 14 | 234 | Boats |
-| 15 | 258 | The public wiki and the community channels |
-| 16 | 299 | Many registries: signed entries, gossip and no single owner |
-| 17 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 18 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 247 | Ground cover: grass and bushes by biome |
+| 2 | 304 | The camera never goes into the ground |
+| 3 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
+| 4 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
+| 5 | 307 | A new world starts in the morning |
+| 6 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
+| 7 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
+| 8 | 310 | Durability in the hotbar, and an item's details on right click |
+| 9 | 311 | E interacts with the world, and an E shows what it will touch |
+| 10 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
+| 11 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 12 | 235 | Roads |
+| 13 | 234 | Boats |
+| 14 | 258 | The public wiki and the community channels |
+| 15 | 299 | Many registries: signed entries, gossip and no single owner |
+| 16 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -231,10 +230,6 @@ mesher (Phase 240) a slab barely shows. The review kept the brush ops, the smoot
 (`sdf_operations.h`), paint-on-edit and the populator's placement filters (into 247); it left the
 octree storage, since the run columns, op logs and stable-world rule already work and the brush can be
 rasterised into them.
-
-| Phase | Title | Status |
-|---|---|---|
-| 303 | Rock at hand: boulders round the newcomer and rocky mountains, mined with a pick | Open |
 
 ### Next: foundations, the server's ceiling and a human playtest (Phases 248–251)
 
@@ -802,54 +797,6 @@ Trees use `multimesh_pool.gd` and impostors (Phase 23). Natural ground has no gr
   or a placed block, nor on a slope or altitude outside its kind's range, nor in a fresh dig (Phase
   300), and density falls with distance.
 - The playtest `walk` and `flight` steps meet their budgets with ground cover on.
-
-## Phase 303 — Rock at hand: boulders round the newcomer and rocky mountains, mined with a pick
-
-Owner, 2026-11-28: bare hands do not mine at all (rock or ore), a pick does, and a new player must find rock to mine
-without digging a pit to a vein. Phase 300 already keeps rock and ore out of the hands' and the shovel's brush; the
-tutorial's `mine_stone` (Phase 290: dig to a Ferrite vein under at most 5 soil blocks) was written for slab digging
-and fails on main.
-
-- **Boulders:** small natural rock outcrops (about 0.5 to 1.5 m, the biome's host rock, some with a Ferrite
-  share) on the ground. Fabric: a `Boulders` world system with per-biome density, size range and ore share, and a
-  newcomer-grounds minimum (at least N boulders within the newcomer radius, Phase 262's ground beside the spawn).
-  They are natural ground (they mesh smooth and the pick's brush cuts them), never placed blocks. A world-gen
-  change: bump `TerrainSlice.WORLDGEN_VERSION` with a history line and golden values, and keep the stable-world
-  rule (recorded chunks never change; existing worlds gain boulders only on unrecorded land, plus the newcomer
-  minimum, which is placed as natural-ground edits by the host the first time a newcomer spawns there).
-- **Rocky mountains:** above a fabric relief or altitude threshold per biome, `topsoilDepth` thins to zero, so
-  steep and high ground is host rock at the surface: the rock the shader already draws on slopes is rock a pick
-  mines directly.
-- **Tools:** only a pick takes natural rock or ore, by brush or by single slab. A hold on rock with bare hands or
-  a shovel shows "needs a pick" (an i18n key, en and pt_BR) instead of a work bar.
-- **Tutorial:** `mine_stone` marks the nearest boulder or surface rock within 30 m (a new marker kind) and
-  completes on the first rock or ore gathered with a pick; `tools/check_tutorial.js` checks the newcomer minimum
-  can always satisfy the marker radius.
-
-Acceptance criteria:
-
-- `npm run validate`, `check-drift`, and a `tools/check_boulders.js` that proves the validator refuses a
-  negative density, a size over the brush radius cap and a newcomer minimum the radius cannot hold (CI step).
-- Suite tests: the worldgen golden values at the new version; on the pinned seed the newcomer ground holds at
-  least the fabric minimum of boulders within its radius; a boulder's cells classify as host rock (or Ferrite where
-  its share says); a column above the rocky threshold has rock at its natural top; a recorded chunk is unchanged
-  by the version bump; bare hands and a shovel on a boulder remove nothing and spend nothing, a stone pick removes
-  rock and yields it.
-- The playtest `tutorial` step passes: the bare-hands chapter crafts the stone tools, walks to the marked
-  boulder and mines it with the stone pick within the rock budget (`WorkTime` Ferrite or host rock with a
-  StonePick, plus the slack).
-
-**Progress:** the fabric half landed: `fabric/gameplay/boulders.js` (`Boulders` world system: per-biome density,
-size range, host rock, ore share and rocky altitude threshold; newcomer ring minimum; the "needs a pick" key
-`hold.needs_pick`), its validator and `tools/check_boulders.js` (CI), the `rock_near` marker kind and `rock` tag on
-the `mine_stone` step, and the new catalog keys. Runtime, so far (autopilot branch `autopilot/1129-ecde33-next`): rocky mountains (`BouldersRules.topsoil_depth`
-thins the soil line in the GDScript and native-result run build, the dug-ground shader weights and the natural yield);
-pick-only natural rock (`VoxelEdit.needs_pick`: bare hands and a shovel get a `hold.needs_pick` system message and
-spend nothing); the newcomer minimum (`BouldersRules.newcomer_plan`, laid by the host as fill edits when a newcomer
-spawns, `newcomer_boulders_requested`); `tests/suites/boulders_tests.gd`. The `mine_stone` marker kind and the `rock`
-tag already existed. Still pending: biome-wide boulders on unrecorded land (density, size, ore share) with the
-`WORLDGEN_VERSION` bump, history line and golden values; the client-side "needs a pick" hint on the hold; the playtest
-`tutorial` step's walk to the marked boulder and the `check_tutorial.js` radius proof against the runtime ring.
 
 ## Phase 304 — The camera never goes into the ground
 

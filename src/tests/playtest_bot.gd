@@ -1903,25 +1903,22 @@ func _bare_hands_tools() -> String:
 	var tile: Vector2i = spot["tile"]; var stand: Dictionary = TutorialMarker.tile_world_pos(tile, 0.0)
 	_teleport_to(stand["chunk"], stand["local"])
 	await _until(func(): return _root._chunk_manager.is_chunk_built(stand["chunk"]), STEP_TIMEOUT_SECS)   # `_hold_work` heals
+	var soil_secs: float = await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))   # 303: `dig` wants one Soil, from the surface, with the shovel
+	_teleport_to(stand["chunk"], stand["local"]); await _until(func(): return _root._chunk_manager.is_chunk_built(stand["chunk"]), STEP_TIMEOUT_SECS)
 	var runs: Array = _root._voxel.get_runs_at_tile(tile)
-	var depth := TutorialMarker.depth_of(tile, runs, "Ferrite", int(spot.get("max_blocks", 6)), func(t: Vector2i, sp: Dictionary) -> Dictionary: return _root._voxel.natural_yield(t, sp))
-	var held: Array = []   # seconds held per block, the last one the rock
-	for i in depth:
-		var here := TutorialMarker.tile_world_pos(tile, float((runs[-1] as Dictionary)["top"]) - float(i) * VoxelSlice.STEP_HEIGHT)
-		var n := _mined.size()
-		held.append(await _hold_work("block", "", TutorialMarker.to_vector(here), false, here))
-		GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
-		await _until(func(): return _mined.size() > n, 4.0)
-	var out := TutorialMarker.tile_world_pos(tile + Vector2i(8, 0), 0.0); _teleport_to(out["chunk"], out["local"])   # a brush pit is body-wide: climb out 4 m
-	var dig_secs: float = (held.slice(0, -1).reduce(func(a, b): return a + b, 0.0) if depth > 0 else 0.0) + await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))   # 303: `dig` wants soil
-	var rock_budget := WorkTime.seconds("Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
-	if depth == 0 or held.has(-1.0) or _root._inventory.get_item_count("Soil") <= int(had[0]) \
-			or _root._inventory.get_item_count("Ferrite") <= int(had[1]) or dig_secs >= DIG_TO_ROCK_BUDGET_S or float(held[-1]) > rock_budget:
+	var here := TutorialMarker.tile_world_pos(tile, float((runs[-1] as Dictionary)["top"]))   # the marked boulder or surface rock: one stone-pick hold
+	var n := _mined.size()
+	var held: float = await _hold_work("block", "", TutorialMarker.to_vector(here), false, here)
+	GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
+	await _until(func(): return _mined.size() > n, 4.0)
+	var rocks: Array = _mined.slice(n).filter(func(m: Array) -> bool: return TutorialMarker.is_rock(str(m[0])))
+	var rock_budget := WorkTime.seconds(str(rocks[0][0]) if not rocks.is_empty() else "Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
+	if rocks.is_empty() or held < 0.0 or held > rock_budget or soil_secs >= DIG_TO_ROCK_BUDGET_S or _root._inventory.get_item_count("Soil") <= int(had[0]):
 		_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))   # a failed dig must not hold the pack at its cap
-		_dig_deferred = "dig to rock at %s: Ferrite %d blocks down, held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s" % [str(tile), depth, str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(-maxi(depth, 1)))]
-		print("[Playtest] tutorial dig-to-rock, report only until Phase 303 (bare hands mine no rock; boulders for the pick): ", _dig_deferred)
+		_dig_deferred = "marked rock at %s: held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s" % [str(tile), str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(n))]
+		print("[Playtest] tutorial marked rock, report only: ", _dig_deferred)
 		return ""
-	print("[Playtest] bare hands: picked a branch and a stone, lashed %d tools, dug to Ferrite %d blocks down, %.1f m from the search, held %s s; %.1f s of the step left" % [BARE_HANDS_RECIPES.size(), depth, float(spot.get("distance", 0.0)), str(held), float(_step_deadline_ms - Time.get_ticks_msec()) * 0.001])
+	print("[Playtest] bare hands: picked a branch and a stone, lashed %d tools, mined marked rock %.1f m from the search in %s s; %.1f s of the step left" % [BARE_HANDS_RECIPES.size(), float(spot.get("distance", 0.0)), str(held), float(_step_deadline_ms - Time.get_ticks_msec()) * 0.001])
 	# The pack has a weight cap and the rest of the step adds research materials and ingots: what the bare-hands
 	# work left behind (ore, soil, spare loose items, the used stone tools; the knife stays for the harvest) goes.
 	# The tutorial reads what the pack gained a frame later (`TutorialWiring._scan_pack`): let it see the ore first.
