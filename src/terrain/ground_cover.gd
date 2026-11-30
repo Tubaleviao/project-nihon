@@ -2,7 +2,8 @@ extends Node3D
 ## Phase 247 — the drawn ground cover of one chunk: one MultiMeshInstance3D per (kind, distance band), children of the
 ## chunk's root, so a rebuilt or unloaded chunk takes its cover with it. Distance culling is the renderer's own
 ## `visibility_range_end`, density falls with distance through the three bands (`GroundCoverRules.band_of`). Client
-## only: a headless or server boot attaches nothing (`ground_cover_for` returns null without geometry).
+## only: its one caller (`VoxelBuild.build_chunk`) sits inside the `attach_geometry` branch, so a headless or server
+## boot attaches nothing.
 
 const Rules := preload("res://src/terrain/ground_cover_rules.gd")
 const SHADER := preload("res://src/terrain/ground_cover.gdshader")

@@ -17,7 +17,7 @@ Trees use `multimesh_pool.gd` and impostors (Phase 23). Natural ground has no gr
   floats or sinks where the smooth surface sits off the run top. Each plant kind has a level of detail:
   grass only on full-detail chunks, bushes on coarse ones too. A rebuilt chunk re-emits from its new
   mesh, so nothing is saved.
-- Drawn with the MultiMesh pool in cells around the camera, with a density that falls with distance,
+- Drawn with one MultiMesh per kind and distance band under each chunk's root, with a density that falls with distance,
   and gone past a fade distance set by the graphics option. A wind sway in the vertex shader. A placed
   block or a mined tile removes the cover there.
 
@@ -27,7 +27,7 @@ Trees use `multimesh_pool.gd` and impostors (Phase 23). Natural ground has no gr
 - Suite tests: placement is identical for the same seed and tile, nothing grows on rock, snow, water
   or a placed block, nor on a slope or altitude outside its kind's range, nor in a fresh dig (Phase
   300), and density falls with distance.
-- The playtest `walk` and `flight` steps meet their budgets with ground cover on.
+- The playtest `walk` and `flight` steps meet their budgets with ground cover on (gated by `perf.yml` on the PR; not run locally).
 
 **As built.** Fabric `GroundCover` (`fabric/world/ground_cover.js`, checked by `tools/check_ground_cover.js` in CI): two kinds,
 `GrassTuft` (full-detail chunks, leans with the surface) and `Bush` (coarse chunks too, upright), each with the terrain

@@ -944,7 +944,7 @@ options.ground_cover.off,Off,Desligado
 options.ground_cover.near,Near,Perto
 options.ground_cover.normal,Normal,Normal
 options.ground_cover.far,Far,Longe
-options.next_world,View distance and terrain quality take effect in the next world.,A distância de visão e a qualidade do terreno valem a partir do próximo mundo.
+options.next_world,"View distance, terrain quality and ground cover take effect in the next world.","A distância de visão, a qualidade do terreno e a grama valem a partir do próximo mundo."
 work.progress,{0}  ~{1} s  ({2}),{0}  ~{1} s  ({2})
 work.tool.hands,Bare hands,Mãos nuas
 work.tool.pick,Pick,Picareta

@@ -153,8 +153,9 @@ static func plan(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: St
 				(cells[key] as Array).append([a, b, c, n])
 	var tx0 := chunk_pos.x * per_edge
 	var tz0 := chunk_pos.y * per_edge
-	var kind_i := 0
+	var kind_names := kinds.keys()
 	for name in live:
+		var kind_i := kind_names.find(name)   # the kind's place in the fabric table, so a biome's live set never shifts the hashes
 		var k: Dictionary = kinds[name]
 		var layers: Dictionary = live[name]
 		var dens := float((k["biomes"] as Dictionary)[biome])
@@ -166,9 +167,9 @@ static func plan(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: St
 					continue
 				var wx := tx0 + cx
 				var wz := tz0 + cz
-				var count := mini(MAX_PER_TILE, int(floor(expect)) + (1 if hash01(seed_v, wx, wz, 1 + kind_i * 16) < expect - floor(expect) else 0))
+				var count := mini(MAX_PER_TILE, int(floor(expect)) + (1 if hash01(seed_v, wx, wz, 1 + kind_i * 32) < expect - floor(expect) else 0))
 				for j in count:
-					var salt := 2 + kind_i * 16 + j * 4
+					var salt := 2 + kind_i * 32 + j * 5
 					var px := (float(cx) + hash01(seed_v, wx, wz, salt)) * tile
 					var pz := (float(cz) + hash01(seed_v, wx, wz, salt + 1)) * tile
 					var hit := _surface_at(verts, tris, px + corner.x, pz + corner.y)
@@ -192,7 +193,6 @@ static func plan(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: St
 						"yaw": hash01(seed_v, wx, wz, salt + 3) * TAU,
 						"rank": hash01(seed_v, wx, wz, salt + 4),
 					})
-		kind_i += 1
 	return out
 
 ## The highest upward triangle of `tris` under (x, z): `{ y, normal, vertex }` (vertex = the nearest corner), or {}.

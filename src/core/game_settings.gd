@@ -28,13 +28,13 @@ const WINDOW_MODES := ["windowed", "fullscreen", "borderless"]
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
 const SCALE_MODES := ["native", "bilinear", "fsr2"]
 const TERRAIN_QUALITIES := ["auto", "low", "high"]
-## Phase 247 — ground cover draw distance in metres by choice (0 = off); the fabric range clamps it. Chunks read it as they build.
+## Phase 247 — ground cover draw distance in metres by choice (0 = off); the fabric range clamps it. Chunks read it as they build, so it is a WORLD_KEY: a live world keeps one look.
 const GROUND_COVER := { "off": 0.0, "near": 30.0, "normal": 60.0, "far": 120.0 }
 const GROUND_COVER_SETTING := "nihon/graphics/ground_cover_distance"
 
 ## Read once when a world's terrain is built: changed in a live world they are saved but applied only to
 ## the next one (the haze reads the rings live, so applying mid-world would split fog from terrain).
-const WORLD_KEYS := ["view_distance", "terrain_quality"]
+const WORLD_KEYS := ["view_distance", "terrain_quality", "ground_cover"]
 
 ## key → rule, grouped by the tab that shows it. The label key of each is `options.<key>`.
 const SPEC := {
