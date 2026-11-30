@@ -6,6 +6,7 @@ const TickProbe := preload("res://src/core/tick_probe.gd")
 const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 const FreshWaterMesh := preload("res://src/terrain/fresh_water_mesh.gd")
 const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
+const GroundCover := preload("res://src/terrain/ground_cover.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 var s: Node
@@ -127,6 +128,11 @@ func build_chunk(chunk_pos: Vector2i, heightmap: Array, arrays: Dictionary = {},
 			mesh_inst.mesh = surface
 			mesh_inst.material_override = chunk_mat
 			root.add_child(mesh_inst)
+
+		# Phase 247: grass and bushes on the drawn natural ground; part of the chunk root, so a rebuild or unload takes them.
+		var cover: Node3D = GroundCover.ground_cover_for(built, chunk_pos, int(s._world_seed()), s._biome_at(s._chunk_center_xz(chunk_pos)))
+		if cover != null:
+			root.add_child(cover)
 
 		# --- Water (Phase 51): a flat, collision-free surface where the ground is below sea level. ---
 		var water_mesh = s.water_mesh_for(chunk_pos, heightmap, bool(built.get("local", false)))
