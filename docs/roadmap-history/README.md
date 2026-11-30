@@ -110,7 +110,6 @@ covers `src/`, `tools/`, the live docs and `CLAUDE.md`; this archive is excluded
 | 300 | [phases-300.md](phases-300.md) |
 | 301 | [phases-301.md](phases-301.md) |
 | 302 | [phases-245-302.md](phases-245-302.md) |
-| 303 | [phases-303.md](phases-303.md) |
 
 Phases with no section of their own were merged into another phase:
 

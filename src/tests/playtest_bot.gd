@@ -1915,7 +1915,7 @@ func _bare_hands_tools() -> String:
 	var rock_budget := WorkTime.seconds(str(rocks[0][0]) if not rocks.is_empty() else "Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
 	if rocks.is_empty() or held < 0.0 or held > rock_budget or soil_secs >= DIG_TO_ROCK_BUDGET_S or _root._inventory.get_item_count("Soil") <= int(had[0]):
 		_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))   # a failed dig must not hold the pack at its cap
-		_dig_deferred = "marked rock at %s: held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s" % [str(tile), str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(n))]
+		_dig_deferred = "marked rock at %s: held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s; pick %d, shovel %d, target %s" % [str(tile), str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(n)), _root._inventory.get_item_count("StonePick"), _root._inventory.get_item_count("StoneShovel"), str(_root._voxel.work_target(TutorialMarker.to_vector(here), Vector3.UP, here))]
 		print("[Playtest] tutorial marked rock, report only: ", _dig_deferred)
 		return ""
 	print("[Playtest] bare hands: picked a branch and a stone, lashed %d tools, mined marked rock %.1f m from the search in %s s; %.1f s of the step left" % [BARE_HANDS_RECIPES.size(), float(spot.get("distance", 0.0)), str(held), float(_step_deadline_ms - Time.get_ticks_msec()) * 0.001])
