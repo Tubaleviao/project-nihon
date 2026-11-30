@@ -798,6 +798,8 @@ Trees use `multimesh_pool.gd` and impostors (Phase 23). Natural ground has no gr
   300), and density falls with distance.
 - The playtest `walk` and `flight` steps meet their budgets with ground cover on.
 
+**Progress:** the fabric half landed (branch `autopilot/1130-0b9fcb-ground-cover`): `fabric/gameplay/ground_cover.js` (`GroundCover` world system: kinds with terrain materials, biomes, density, slope, altitude and scale ranges, align flag and level of detail), its validator, `tools/check_ground_cover.js` (CI) and the generated `GameData` rows. Still pending: the runtime (placement from (seed, tile) on the drawn mesh, the MultiMesh pool, wind shader, removal on a placed block or mined tile), the suite tests and the playtest budgets. Phase 249's drawn-surface helper is the placement's height source.
+
 ## Phase 304 — The camera never goes into the ground
 
 Owner's playtest, 2026-11-29: after digging a hole and stepping into it, the camera goes below the ground and

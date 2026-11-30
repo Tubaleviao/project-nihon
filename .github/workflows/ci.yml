@@ -556,6 +556,8 @@ jobs:
 
       - name: Check the boulders validation rejects bad tables (Phase 303)
         run: node tools/check_boulders.js
+      - name: Check the ground cover validation rejects bad tables (Phase 247)
+        run: node tools/check_ground_cover.js
 
       - name: Check the equipment validation rejects bad tables (Phase 295)
         run: node tools/check_equipment.js
