@@ -40,6 +40,9 @@ var _meshes: Array = []
 var _material: ShaderMaterial
 var _layer_names: Array = []
 var _timer := 0.0
+var _next_token := 0          ## unique per announcement and per emit, never reused (a recreated state cannot match an old task)
+var _last_viewer: Variant = null
+var _sway_on := true
 
 ## The cover node for a rendered client, or null (nothing is made on a headless boot).
 static func attach(root: Node, voxel_slice: Node, chunk_manager: Node) -> Node:
@@ -87,16 +90,37 @@ func on_surface_built(chunk: Vector2i, arrays: Dictionary, root: Node3D) -> void
 		return
 	var st: Dictionary = _state.get(chunk, {})
 	if st.is_empty():
-		st = { "cells": [], "container": null, "token": 0, "cap_done": 0.0, "building": false, "shown": false }
+		st = { "cells": [], "container": null, "token": 0, "cap_done": 0.0, "task": -1, "shown": false, "asked": false }
 		_state[chunk] = st
+	_next_token += 1
 	st["root"] = root
-	st["arrays"] = arrays
-	st["token"] = int(st["token"]) + 1
+	st["arrays"] = _slim(arrays) if _keeps_arrays(chunk) else {}
+	st["token"] = _next_token
 	st["stale"] = true
+	st["asked"] = false
 	var box: Variant = st["container"]
 	if box != null and is_instance_valid(box) and (box as Node).get_parent() != root:
 		(box as Node).get_parent().remove_child(box)   # the old root is on its way out: the cover moves to the new one
 		root.add_child(box)
+
+## The keys the emit reads: holding the whole build dictionary would pin every array of the chunk.
+static func _slim(a: Dictionary) -> Dictionary:
+	var out := {}
+	for k in ["vertices", "normals", "indices", "custom0", "custom1", "smooth_vertex_count", "local", "lod", "fresh_water"]:
+		if a.has(k):
+			out[k] = a[k]
+	return out
+
+## Arrays are kept only for chunks the fade distance can reach (the option's maximum plus a chunk) and never while the
+## option is off; a chunk dropped here asks for a rebuild when the cover is wanted (`tick`).
+func _keeps_arrays(chunk: Vector2i) -> bool:
+	if fade_metres() <= 0.0:
+		return false
+	if _last_viewer == null:
+		return true
+	var v: Vector3 = _last_viewer
+	var c := (Vector2(chunk) + Vector2(0.5, 0.5)) * float(Emit.CHUNK_TILES) * Emit.TILE
+	return Vector2(v.x, v.z).distance_to(c) < MAX_FADE + 48.0 + 16.0
 
 func on_chunk_unloaded(chunk: Vector2i) -> void:
 	var st: Dictionary = _state.get(chunk, {})
@@ -109,6 +133,8 @@ func on_chunk_unloaded(chunk: Vector2i) -> void:
 ## cover is missing, stale or too thin for how near it now is, and set every cell's visible count.
 func tick(viewer: Vector3) -> void:
 	var fade := fade_metres()
+	_last_viewer = viewer
+	_sync_sway()
 	var wanted: Array = []
 	for chunk: Vector2i in _state.keys():
 		var st: Dictionary = _state[chunk]
@@ -122,7 +148,17 @@ func tick(viewer: Vector3) -> void:
 			continue
 		var d := _chunk_distance(st, viewer)
 		var need := _quantise(Rules.density_factor(d, fade))
-		if need > 0.0 and not bool(st["building"]) and (need > float(st["cap_done"]) or bool(st["stale"])):
+		if (st["arrays"] as Dictionary).is_empty():
+			if d > MAX_FADE + 48.0:
+				continue
+			if need > 0.0 and bool(st["stale"]) and not bool(st["asked"]) and chunks != null and is_instance_valid(chunks):
+				st["asked"] = true   # the arrays were let go (the option was off, or the chunk was far): rebuild announces them again
+				chunks.request_rebuild(chunk)
+			_update_cells(st, viewer, fade, d)
+			continue
+		if d > MAX_FADE + 48.0 + 16.0:
+			st["arrays"] = {}
+		elif need > 0.0 and int(st["task"]) < 0 and int(st["failed"] if st.has("failed") else -1) != int(st["token"]) and (need > float(st["cap_done"]) or bool(st["stale"])):
 			wanted.append([d, chunk, need])
 		_update_cells(st, viewer, fade, d)
 	if wanted.is_empty() or _tasks.size() >= MAX_IN_FLIGHT or _holding_back():
@@ -184,7 +220,7 @@ func _start(chunk: Vector2i, cap: float) -> void:
 	var job := {
 		"vertices": a["vertices"], "normals": a["normals"], "indices": a["indices"],
 		"custom0": a["custom0"], "custom1": a.get("custom1", PackedByteArray()),
-		"natural": mini(int(a.get("smooth_vertex_count", (a["vertices"] as PackedVector3Array).size())), (a["vertices"] as PackedVector3Array).size()),
+		"fresh": a.get("fresh_water", null), "natural": mini(int(a.get("smooth_vertex_count", (a["vertices"] as PackedVector3Array).size())), (a["vertices"] as PackedVector3Array).size()),
 		"local": bool(a.get("local", false)), "chunk": chunk, "biome": _biome(chunk), "seed": int(voxel._world_seed()),
 		"full": int(a.get("lod", 1)) == 1, "table": Rules.kinds().duplicate(true), "layers": _layer_names,
 		"sea": WorldShape.sea_level(), "cap": cap, "tints": TINTS,
@@ -192,16 +228,22 @@ func _start(chunk: Vector2i, cap: float) -> void:
 	var result: Array = [null]
 	var id := WorkerThreadPool.add_task(func() -> void: result[0] = Emit.emit(job), false, "ground cover")
 	_tasks.append({ "id": id, "chunk": chunk, "token": st["token"], "cap": cap, "result": result })
-	st["building"] = true
+	st["task"] = id
 
 func _biome(chunk: Vector2i) -> String:
 	return str(voxel._biome_at(voxel._chunk_center_xz(chunk)))
+
+func _sync_sway() -> void:
+	if _material != null and Meshes.sway_enabled() != _sway_on:
+		_sway_on = Meshes.sway_enabled()
+		Meshes.apply_sway(_material)
 
 func _ensure_assets() -> void:
 	if not _meshes.is_empty():
 		return
 	_meshes = [Meshes.tuft(), Meshes.bush()]
 	_material = Meshes.material()
+	_sway_on = Meshes.sway_enabled()
 	_layer_names.resize(TerrainWeights.LAYERS)
 	_layer_names.fill("")
 	for l: Dictionary in TerrainWeights.table()["layers"]:
@@ -233,10 +275,15 @@ func _apply(t: Dictionary) -> void:
 	var st: Dictionary = _state.get(t["chunk"], {})
 	if st.is_empty():
 		return
-	st["building"] = false
+	if int(st["task"]) == int(t["id"]):
+		st["task"] = -1
 	if int(t["token"]) != int(st["token"]) or not is_instance_valid(st["root"]):
 		return   # the chunk was rebuilt (or went) while it ran: the next tick emits from the new mesh
-	var result: Dictionary = (t["result"] as Array)[0]
+	var out: Variant = (t["result"] as Array)[0]
+	if not (out is Dictionary):
+		st["failed"] = int(t["token"])   # the worker produced nothing: no retry until the mesh changes
+		return
+	var result: Dictionary = out
 	var box := Node3D.new()
 	box.name = "GroundCover"
 	var cells: Array = []

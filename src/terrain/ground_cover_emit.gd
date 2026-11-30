@@ -9,6 +9,7 @@ extends RefCounted
 ## instances ordered by density level so a cell shows its first `visible_count(f)` instances at density share `f`.
 
 const MeshSurface := preload("res://src/terrain/mesh_surface.gd")
+const FreshWaterMesh := preload("res://src/terrain/fresh_water_mesh.gd")
 const Rules := preload("res://src/terrain/ground_cover_rules.gd")
 
 const CHUNK_TILES := 64
@@ -46,6 +47,7 @@ static func emit(job: Dictionary) -> Dictionary:
 	var out := { "cells": [], "plants": 0 }
 	if v.is_empty() or idx.is_empty() or c0.size() < v.size() * 4 or cap <= 0.0:
 		return out
+	var wet := _wet_tiles(job.get("fresh", null), chunk, origin, bool(job["local"]), seed_v)
 	var index := MeshSurface.build_index(v, idx, origin, TILE, CHUNK_TILES)
 	var dominant := PackedInt32Array()
 	dominant.resize(v.size())
@@ -54,6 +56,8 @@ static func emit(job: Dictionary) -> Dictionary:
 	var total := 0
 	for tz in CHUNK_TILES:
 		for tx in CHUNK_TILES:
+			if wet[tz * CHUNK_TILES + tx] != 0:
+				continue   # under a lake or river: the bed grows nothing
 			var tile := Vector2i(chunk.x * CHUNK_TILES + tx, chunk.y * CHUNK_TILES + tz)
 			var corner := Vector2(origin.x + float(tx) * TILE, origin.y + float(tz) * TILE)
 			var hit := MeshSurface.sample_indexed(index, v, n, idx, corner + Vector2(TILE, TILE) * 0.5)
@@ -98,9 +102,31 @@ static func emit(job: Dictionary) -> Dictionary:
 		var quad := key % 4
 		var lo := Vector3(origin.x + float(quad % 2) * QUAD_METRES, g["ymin"], origin.y + float(quad / 2) * QUAD_METRES)
 		(out["cells"] as Array).append({ "group": key / 4, "quad": quad, "buffer": buffer, "ends": ends, "count": count,
-			"aabb": AABB(lo - Vector3(0.3, 0.0, 0.3), Vector3(QUAD_METRES + 0.6, float(g["ymax"]) - float(g["ymin"]) + 0.3, QUAD_METRES + 0.6)) })
+			"aabb": AABB(lo - Vector3(1.0, 0.5, 1.0), Vector3(QUAD_METRES + 2.0, float(g["ymax"]) - float(g["ymin"]) + 2.0, QUAD_METRES + 2.0)) })
 	out["plants"] = total
 	return out
+
+## One byte per tile of the chunk, 1 where lake or river water lies over it. `fresh` is the build's `fresh_water` mesh
+## arrays (quads at the water level, `FreshWaterMesh`); a build that did not carry them (a disk-cache hit) has them
+## made here, which is worker-safe.
+static func _wet_tiles(fresh: Variant, chunk: Vector2i, origin: Vector2, local: bool, seed_v: int) -> PackedByteArray:
+	var wet := PackedByteArray()
+	wet.resize(CHUNK_TILES * CHUNK_TILES)
+	var arrays: Array = fresh if fresh is Array else FreshWaterMesh.worker_arrays(chunk, seed_v, local)
+	if arrays.is_empty() or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+		return wet
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var q := 0
+	while q + 3 < v.size():   # four vertices a quad: (x0, z0), (x1, z0), (x1, z1), (x0, z1)
+		var x0 := clampi(floori((v[q].x - origin.x) / TILE + 0.001), 0, CHUNK_TILES)
+		var x1 := clampi(ceili((v[q + 1].x - origin.x) / TILE - 0.001), 0, CHUNK_TILES)
+		var z0 := clampi(floori((v[q].z - origin.y) / TILE + 0.001), 0, CHUNK_TILES)
+		var z1 := clampi(ceili((v[q + 3].z - origin.y) / TILE - 0.001), 0, CHUNK_TILES)
+		for tz in range(z0, z1):
+			for tx in range(x0, x1):
+				wet[tz * CHUNK_TILES + tx] = 1
+		q += 4
+	return wet
 
 ## How many of a cell's first instances show at density share `f` (0..1): the levels up to `ceil(f * LEVELS)`.
 static func visible_count(ends: PackedInt32Array, f: float) -> int:

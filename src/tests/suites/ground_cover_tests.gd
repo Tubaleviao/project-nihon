@@ -4,6 +4,8 @@ extends "res://src/tests/test_support.gd"
 const GroundCoverRules := preload("res://src/terrain/ground_cover_rules.gd")
 const GroundCoverEmit := preload("res://src/terrain/ground_cover_emit.gd")
 const GroundCover := preload("res://src/terrain/ground_cover.gd")
+const FreshWaterMesh := preload("res://src/terrain/fresh_water_mesh.gd")
+const GameSettings := preload("res://src/core/game_settings.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 
 func register() -> void:
@@ -18,6 +20,13 @@ func register() -> void:
 	_run_test("ground cover: a chunk's cover is uploaded, fades with distance, and follows its chunk", _test_node_pipeline)
 	_run_test("ground cover: a placed block or a dig re-emits the chunk without cover there", _test_node_edit)
 	_run_test("ground cover: off on a headless boot and with a zero fade distance", _test_node_off)
+	_run_test("ground cover emit: a lake or river bed above the sea grows nothing", _test_emit_fresh_water)
+	_run_test("ground cover: a chunk built through the real path has no cover on a dug tile or a placed block", _test_real_chunk)
+	_run_test("ground cover: a new mesh announced while an emit runs drops the stale cover", _test_race_new_mesh)
+	_run_test("ground cover: an unload while an emit runs applies nothing", _test_race_unload)
+	_run_test("ground cover: an unload and reload while an emit runs ignores the old emit", _test_race_reload)
+	_run_test("ground cover: a failed emit is not retried and the arrays held are only what the emit reads", _test_failed_and_slim)
+	_run_test("ground cover: the distance option and the wind switch apply live", _test_live_options)
 
 func _site(over: Dictionary = {}) -> Dictionary:
 	var s := { "biome": "TemperateGrassland", "material": "TerrainGrass", "slope_deg": 5.0, "altitude": 20.0, "lod": "full", "blocked": false }
@@ -98,7 +107,7 @@ func _job(y0: float, slope: float, material: String, over: Dictionary = {}) -> D
 	var job := {
 		"vertices": v, "normals": n, "indices": idx, "custom0": w0, "custom1": w1, "natural": v.size(), "local": true,
 		"chunk": Vector2i(2, -3), "biome": "TemperateGrassland", "seed": 77, "full": true, "table": GroundCoverRules.kinds(),
-		"layers": _layer_names(), "sea": WorldShape.sea_level(), "cap": 1.0, "tints": {},
+		"layers": _layer_names(), "sea": WorldShape.sea_level(), "cap": 1.0, "tints": {}, "fresh": [],
 	}
 	job.merge(over, true)
 	return job
@@ -245,7 +254,7 @@ func _free_all(items: Array) -> void:
 
 func _arrays(job: Dictionary) -> Dictionary:
 	return { "vertices": job["vertices"], "normals": job["normals"], "indices": job["indices"], "custom0": job["custom0"],
-		"custom1": job["custom1"], "smooth_vertex_count": job["natural"], "local": true, "lod": 1 }
+		"custom1": job["custom1"], "smooth_vertex_count": job["natural"], "local": true, "lod": 1, "fresh_water": [], "junk": PackedByteArray([1]) }
 
 func _test_node_pipeline() -> void:
 	var old: Variant = ProjectSettings.get_setting(GroundCover.FADE_SETTING, 48)
@@ -296,6 +305,8 @@ func _test_node_edit() -> void:
 	var after: int = gc.visible_instances()
 	assert_true(after < before and after > before / 2, "the blocked square lost its cover, the rest kept it (%d -> %d)" % [before, after])
 	assert_eq(root2.get_child_count(), 1, "one set of cells under the new root")
+	assert_eq(_node_instances_in(gc, Rect2(8.0, 8.0, 6.0, 6.0)), 0, "the placed block's footprint holds no cover at node level")
+	assert_true(_node_instances_in(gc, Rect2(20.0, 20.0, 6.0, 6.0)) > 0, "cover stands elsewhere on the chunk")
 	root.free()
 	gc.on_chunk_unloaded(chunk)
 	gc.free()
@@ -322,4 +333,202 @@ func _test_node_off() -> void:
 	assert_eq(gc.flush(), 0, "a zero fade distance starts no work")
 	assert_eq(gc.visible_instances(), 0, "and draws nothing")
 	ProjectSettings.set_setting(GroundCover.FADE_SETTING, old)
+	_free_all(parts)
+
+## Instances in the cells of every tracked chunk whose origin lies in `rect` (chunk-local metres).
+func _node_instances_in(gc: Node, rect: Rect2) -> int:
+	var n := 0
+	for st: Dictionary in gc._state.values():
+		for c: Dictionary in st["cells"]:
+			var mm := (c["node"] as MultiMeshInstance3D).multimesh
+			var b := mm.buffer
+			for i in mm.instance_count:
+				if rect.has_point(Vector2(b[i * 16 + 3], b[i * 16 + 11])):
+					n += 1
+	return n
+
+func _quiet_node(job: Dictionary, chunk: Vector2i = Vector2i(0, 0)) -> Array:
+	var parts := _gc()
+	parts[0].on_surface_built(chunk, _arrays(job), parts[2])
+	return parts
+
+func _test_emit_fresh_water() -> void:
+	var surfaces := PackedFloat64Array()
+	surfaces.resize(64 * 64)
+	surfaces.fill(NAN)
+	for tz in range(16, 32):
+		for tx in range(16, 32):
+			surfaces[tz * 64 + tx] = _above_sea(21.0)   # a lake over a bed that is itself above the sea
+	var water := FreshWaterMesh.arrays_for(Vector2i(2, -3), surfaces, true)
+	var dry := GroundCoverEmit.emit(_job(_above_sea(20.0), 0.0, "TerrainGrass"))
+	var wet := GroundCoverEmit.emit(_job(_above_sea(20.0), 0.0, "TerrainGrass", { "fresh": water }))
+	var lake := Rect2(8.0, 8.0, 8.0, 8.0)
+	var before := 0
+	for o: Vector3 in _origins(dry):
+		if lake.has_point(Vector2(o.x, o.z)):
+			before += 1
+	var inside := 0
+	for o: Vector3 in _origins(wet):
+		if lake.has_point(Vector2(o.x, o.z)):
+			inside += 1
+	assert_true(before > 100, "the bed grew cover when dry (%d)" % before)
+	assert_eq(inside, 0, "nothing grows under the lake")
+	assert_true(_count_of(wet) > _count_of(dry) / 2, "the shore and the rest of the chunk keep their cover")
+
+func _test_real_chunk() -> void:
+	var biome := Node.new()
+	var g := GDScript.new()
+	g.source_code = "extends Node\nfunc get_biome_at(_xz: Vector2) -> String:\n\treturn \"TemperateGrassland\"\n"
+	g.reload()
+	biome.set_script(g)
+	var v := VoxelSlice.new()
+	add_child(v)
+	v.terrain_slice = biome
+	var h := WorldShape.sea_level() + 20.0
+	for tx in range(3, 10):
+		for tz in range(3, 10):
+			v._edit._append_edit(Vector2i(tx, tz), { "op": "remove", "bottom": h - 1.0, "top": h }, false)
+	for tx in range(20, 22):
+		for tz in range(20, 22):
+			v._edit._append_edit(Vector2i(tx, tz), { "op": "add", "bottom": h, "top": h + 0.5, "material": "Concrete" }, false)
+	var heard: Array = []
+	var listener := func(c: Vector2i, a: Dictionary, r: Node3D) -> void: heard.append([c, a, r])
+	GameBus.chunk_surface_built.connect(listener)
+	var hm: Array = []
+	hm.resize(64 * 64)
+	hm.fill(h)
+	v.build_chunk(Vector2i.ZERO, hm)
+	GameBus.chunk_surface_built.disconnect(listener)
+	assert_eq(heard.size(), 1, "the real build announces its surface once")
+	if heard.size() == 1:
+		var a: Dictionary = heard[0][1]
+		var job := _job(h, 0.0, "TerrainGrass", { "chunk": Vector2i.ZERO, "vertices": a["vertices"], "normals": a["normals"],
+			"indices": a["indices"], "custom0": a["custom0"], "custom1": a["custom1"], "local": bool(a.get("local", false)),
+			"natural": int(a.get("smooth_vertex_count", (a["vertices"] as PackedVector3Array).size())), "seed": 5 })
+		var result := GroundCoverEmit.emit(job)
+		var pit := 0
+		var block := 0
+		var grass := 0
+		for o: Vector3 in _origins(result):
+			if Rect2(2.0, 2.0, 2.5, 2.5).has_point(Vector2(o.x, o.z)):
+				pit += 1
+			if Rect2(10.0, 10.0, 1.0, 1.0).has_point(Vector2(o.x, o.z)):
+				block += 1
+			if o.x > 16.0:
+				grass += 1
+		assert_true(grass > 200, "untouched ground of the real chunk grows cover (%d)" % grass)
+		assert_eq(pit, 0, "nothing grows on the fresh dig")
+		assert_eq(block, 0, "nothing grows on a placed block")
+	v.terrain_slice = null
+	v.free()
+	biome.free()
+
+func _test_race_new_mesh() -> void:
+	var job := _job(_above_sea(20.0), 0.0, "TerrainGrass", { "chunk": Vector2i(0, 0) })
+	var parts := _quiet_node(job)
+	var gc: Node = parts[0]
+	var root: Node3D = parts[2]
+	var viewer := Vector3(16, 30, 16)
+	gc.tick(viewer)   # the emit is in flight, from the open mesh
+	gc.on_surface_built(Vector2i(0, 0), _arrays(_with_block(job, Rect2(8.0, 8.0, 6.0, 6.0))), root)
+	assert_eq(gc.flush(), 1, "the old emit finished")
+	assert_eq(gc.applied, 0, "but its cover was not applied to the new mesh")
+	assert_eq(root.get_child_count(), 0, "no stale cells on the root")
+	gc.tick(viewer)
+	gc.flush()
+	assert_eq(gc.applied, 1, "the new mesh's own emit is applied")
+	assert_eq(_node_instances_in(gc, Rect2(8.0, 8.0, 6.0, 6.0)), 0, "and the block's footprint is empty")
+	_free_all(parts)
+
+func _test_race_unload() -> void:
+	var parts := _quiet_node(_job(_above_sea(20.0), 0.0, "TerrainGrass", { "chunk": Vector2i(0, 0) }))
+	var gc: Node = parts[0]
+	gc.tick(Vector3(16, 30, 16))
+	gc.on_chunk_unloaded(Vector2i(0, 0))
+	assert_eq(gc.flush(), 1, "the emit finished")
+	assert_eq(gc.applied, 0, "nothing was applied for an unloaded chunk")
+	assert_eq(gc.tracked_chunks(), 0, "and the chunk stays forgotten")
+	_free_all(parts)
+
+func _test_race_reload() -> void:
+	var job := _job(_above_sea(20.0), 0.0, "TerrainGrass", { "chunk": Vector2i(0, 0) })
+	var parts := _quiet_node(job)
+	var gc: Node = parts[0]
+	var viewer := Vector3(16, 30, 16)
+	gc.tick(viewer)
+	gc.on_chunk_unloaded(Vector2i(0, 0))
+	var root2 := Node3D.new()
+	root2.set_meta("centre", Vector3(16, 0, 16))
+	gc.on_surface_built(Vector2i(0, 0), _arrays(_with_block(job, Rect2(8.0, 8.0, 6.0, 6.0))), root2)   # streamed back in
+	assert_eq(gc.flush(), 1, "the old emit finished")
+	assert_eq(gc.applied, 0, "the old emit's cover did not land on the reloaded chunk")
+	assert_eq(root2.get_child_count(), 0, "no cells from the old mesh")
+	gc.tick(viewer)
+	assert_eq(gc.flush(), 1, "the reloaded chunk runs its own emit, once")
+	assert_eq(gc.applied, 1, "and it is applied")
+	assert_eq(_node_instances_in(gc, Rect2(8.0, 8.0, 6.0, 6.0)), 0, "from the new mesh: no cover on the block")
+	gc.on_chunk_unloaded(Vector2i(0, 0))
+	gc.free()
+	parts[1].free()
+	parts[2].free()
+	root2.free()
+
+func _test_failed_and_slim() -> void:
+	var parts := _quiet_node(_job(_above_sea(20.0), 0.0, "TerrainGrass", { "chunk": Vector2i(0, 0) }))
+	var gc: Node = parts[0]
+	var st: Dictionary = gc._state[Vector2i(0, 0)]
+	assert_false((st["arrays"] as Dictionary).has("junk"), "only the keys the emit reads are held")
+	assert_true((st["arrays"] as Dictionary).has("vertices"), "the mesh is held")
+	var id := WorkerThreadPool.add_task(func() -> void: pass)
+	st["task"] = id
+	gc._tasks.append({ "id": id, "chunk": Vector2i(0, 0), "token": st["token"], "cap": 1.0, "result": [null] })
+	assert_eq(gc.flush(), 1, "the aborted emit is reaped without an error")
+	assert_eq(gc.applied, 0, "and applies nothing")
+	gc.tick(Vector3(16, 30, 16))
+	assert_eq(gc.flush(), 0, "it is not retried for the same mesh")
+	_free_all(parts)
+
+func _test_live_options() -> void:
+	var old: Variant = ProjectSettings.get_setting(GroundCover.FADE_SETTING, 48)
+	var old_sway: Variant = ProjectSettings.get_setting("nihon/graphics/tree_sway", true)
+	var saved_values: Dictionary = GameSettings.values
+	GameSettings.values = GameSettings.defaults()
+	GameSettings.values["ground_cover_distance"] = 64   # in memory only: no settings file is written
+	GameSettings.apply("ground_cover_distance")
+	assert_eq(int(ProjectSettings.get_setting(GroundCover.FADE_SETTING)), 64, "the option sets the setting the cover reads")
+	assert_eq(GroundCover.fade_metres(), 64.0, "and the fade distance follows it")
+	var parts := _quiet_node(_job(_above_sea(20.0), 0.0, "TerrainGrass", { "chunk": Vector2i(0, 0) }))
+	var gc: Node = parts[0]
+	var viewer := Vector3(16, 30, 16)
+	gc.tick(viewer)
+	gc.flush()
+	gc.tick(viewer)
+	assert_true(gc.visible_instances() > 0, "cover on at 64 m")
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, 0)
+	gc.tick(viewer)
+	assert_eq(gc.visible_instances(), 0, "a zero distance drops the cover")
+	assert_eq(gc.tracked_chunks(), 1, "the chunk stays tracked")
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, 64)
+	gc.tick(viewer)
+	gc.flush()
+	gc.tick(viewer)
+	assert_true(gc.visible_instances() > 0, "raising it again emits the cover again")
+	var before: int = gc.visible_instances()
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, 20)
+	gc.tick(Vector3(16 + 60, 30, 16))
+	assert_eq(gc.visible_instances(), 0, "a shorter distance fades the far cover out")
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, 64)
+	assert_true(before > 0, "(baseline had cover)")
+	# The wind follows the setting while the cover is up.
+	var mat: ShaderMaterial = gc._material
+	assert_true(float(mat.get_shader_parameter("sway_amount")) > 0.0, "wind on")
+	ProjectSettings.set_setting("nihon/graphics/tree_sway", false)
+	gc.tick(viewer)
+	assert_eq(float(mat.get_shader_parameter("sway_amount")), 0.0, "turning the sway setting off stills the wind at once")
+	ProjectSettings.set_setting("nihon/graphics/tree_sway", true)
+	gc.tick(viewer)
+	assert_true(float(mat.get_shader_parameter("sway_amount")) > 0.0, "and on again")
+	ProjectSettings.set_setting("nihon/graphics/tree_sway", old_sway)
+	ProjectSettings.set_setting(GroundCover.FADE_SETTING, old)
+	GameSettings.values = saved_values
 	_free_all(parts)

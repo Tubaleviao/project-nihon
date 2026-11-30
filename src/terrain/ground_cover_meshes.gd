@@ -5,6 +5,7 @@ extends RefCounted
 ## through the usual placeholder rule (same keys, same scale: a tuft is about 0.5 m tall, a bush 0.7 m).
 
 const SHADER := preload("res://src/terrain/ground_cover.gdshader")
+const DEFAULT_SWAY := 0.14
 const SWAY_SETTING := "nihon/graphics/tree_sway"   # the same low-quality switch trees use
 
 static func tuft() -> ArrayMesh:
@@ -58,6 +59,12 @@ static func _mesh(verts: PackedVector3Array, norms: PackedVector3Array, cols: Pa
 static func material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
-	if not bool(ProjectSettings.get_setting(SWAY_SETTING, true)):
-		m.set_shader_parameter("sway_amount", 0.0)
+	apply_sway(m)
 	return m
+
+static func sway_enabled() -> bool:
+	return bool(ProjectSettings.get_setting(SWAY_SETTING, true))
+
+## Wind on or off from the setting; `GroundCover` calls it again when the setting changes.
+static func apply_sway(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("sway_amount", DEFAULT_SWAY if sway_enabled() else 0.0)
