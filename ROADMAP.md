@@ -842,8 +842,14 @@ Acceptance criteria:
 **Progress:** the fabric half landed: `fabric/gameplay/boulders.js` (`Boulders` world system: per-biome density,
 size range, host rock, ore share and rocky altitude threshold; newcomer ring minimum; the "needs a pick" key
 `hold.needs_pick`), its validator and `tools/check_boulders.js` (CI), the `rock_near` marker kind and `rock` tag on
-the `mine_stone` step, and the new catalog keys. Runtime (world-gen, `WORLDGEN_VERSION`, newcomer edits, pick-only
-hold, marker, tests) pending.
+the `mine_stone` step, and the new catalog keys. Runtime, so far (autopilot branch `autopilot/1129-ecde33-next`): rocky mountains (`BouldersRules.topsoil_depth`
+thins the soil line in the GDScript and native-result run build, the dug-ground shader weights and the natural yield);
+pick-only natural rock (`VoxelEdit.needs_pick`: bare hands and a shovel get a `hold.needs_pick` system message and
+spend nothing); the newcomer minimum (`BouldersRules.newcomer_plan`, laid by the host as fill edits when a newcomer
+spawns, `newcomer_boulders_requested`); `tests/suites/boulders_tests.gd`. The `mine_stone` marker kind and the `rock`
+tag already existed. Still pending: biome-wide boulders on unrecorded land (density, size, ore share) with the
+`WORLDGEN_VERSION` bump, history line and golden values; the client-side "needs a pick" hint on the hold; the playtest
+`tutorial` step's walk to the marked boulder and the `check_tutorial.js` radius proof against the runtime ring.
 
 ## Phase 304 — The camera never goes into the ground
 

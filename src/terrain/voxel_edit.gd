@@ -24,6 +24,9 @@ var brush_enabled := false
 ## Phase 301 — tile key -> filled spans while a brush op classifies its cells (`fill_spans_of`), else null.
 var _fill_memo: Variant = null
 
+## Phase 303: false lets bare hands take natural rock (a fixture of tests about something else than tools).
+var pick_only := true
+
 func _init(slice: Node) -> void:
 	s = slice
 	_dig = VoxelDig.new(slice, self)
@@ -1096,4 +1099,4 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 ## Phase 303 — only a pick takes natural rock or ore: true when the yield of a natural `material` is rock or ore
 ## and `inventory` holds no working pick. Placed blocks keep their own rules (`StructureSlice.plan_mine`).
 func needs_pick(natural: bool, material: String, inventory: Node) -> bool:
-	return natural and TutorialMarker.is_rock(material) and _held_pick(inventory) == ""
+	return pick_only and natural and TutorialMarker.is_rock(material) and _held_pick(inventory) == ""

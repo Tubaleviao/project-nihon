@@ -32,9 +32,9 @@ const row = (density, oreShare, host, rockyAboveMetres, sizeMinMetres = 0.5, siz
 const BIOMES = {
   TemperateForest:    row(6,  0.15, 'Ashite',    600),
   TemperateGrassland: row(8,  0.15, 'Ashite',    600),
-  VolcanicBadlands:   row(20, 0.30, 'Ashite',    300),
-  TwilightGrove:      row(8,  0.20, 'Lumenfite', 400),
-  VoidRift:           row(12, 0.25, 'Ashite',    300),
+  VolcanicBadlands:   row(20, 0.30, 'Ashite',    700),
+  TwilightGrove:      row(8,  0.20, 'Lumenfite', 900),
+  VoidRift:           row(12, 0.25, 'Ashite',    900),
   Ocean:              row(0,  0,    'Ashite',    null),
   Beach:              row(1,  0.05, 'Ashite',    null),
   Desert:             row(10, 0.20, 'Ashite',    500),

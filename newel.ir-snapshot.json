@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:c6ff5afbf436743d87e652a39136b1b537da2f26a763b1f3006e5e8af9a86b26",
+  "schemaHash": "sha256:f0dacd2c592d8f6183f40c850e75f2858bb1745778c67e64aeb22ca51fe32d45",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -44989,7 +44989,7 @@
                 "sizeMaxMetres": 1.5,
                 "oreShare": 0.3,
                 "host": "Ashite",
-                "rockyAboveMetres": 300
+                "rockyAboveMetres": 700
               },
               "TwilightGrove": {
                 "density": 8,
@@ -44997,7 +44997,7 @@
                 "sizeMaxMetres": 1.5,
                 "oreShare": 0.2,
                 "host": "Lumenfite",
-                "rockyAboveMetres": 400
+                "rockyAboveMetres": 900
               },
               "VoidRift": {
                 "density": 12,
@@ -45005,7 +45005,7 @@
                 "sizeMaxMetres": 1.5,
                 "oreShare": 0.25,
                 "host": "Ashite",
-                "rockyAboveMetres": 300
+                "rockyAboveMetres": 900
               },
               "Ocean": {
                 "density": 0,

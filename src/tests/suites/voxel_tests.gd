@@ -333,6 +333,7 @@ func _test_voxel_mine_yields_material() -> void:
 ## there is no material above it left to yield.
 func _test_voxel_mine_bedrock() -> void:
 	var v := _make_voxel()
+	v._edit.pick_only = false   # the floor, not the tool, is under test
 	var floor_y: float = VoxelSlice.BEDROCK_DEPTH
 	var last_step: float = floor_y + VoxelSlice.STEP_HEIGHT
 	# A column whose only material is the last step above the floor.
@@ -1436,6 +1437,8 @@ func _test_mine_topsoil_yields_biome_soil() -> void:
 			if b == null or b.get("soilMaterial") == null or checked.has(biome):
 				continue
 			var base := v._base_top_for_tile(t)
+			if v.BouldersRules.is_rocky(v.shown_biome_at(p), base):
+				continue   # Phase 303: a rocky mountain has no topsoil
 			var top_span := { "bottom": 0.0, "top": v.get_voxel_height_at(p) }
 			# A live vein at the tile would yield its ore instead, so skip those tiles.
 			if not VoxelSlice._live_vein_at(p, VoxelSlice._run_depth(top_span, base), v._world_seed(), v._vein_taken, {}).is_empty():
