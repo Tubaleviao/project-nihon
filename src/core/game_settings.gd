@@ -28,6 +28,9 @@ const WINDOW_MODES := ["windowed", "fullscreen", "borderless"]
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
 const SCALE_MODES := ["native", "bilinear", "fsr2"]
 const TERRAIN_QUALITIES := ["auto", "low", "high"]
+## Phase 247 — ground cover draw distance in metres by choice (0 = off); the fabric range clamps it. Chunks read it as they build.
+const GROUND_COVER := { "off": 0.0, "near": 30.0, "normal": 60.0, "far": 120.0 }
+const GROUND_COVER_SETTING := "nihon/graphics/ground_cover_distance"
 
 ## Read once when a world's terrain is built: changed in a live world they are saved but applied only to
 ## the next one (the haze reads the rings live, so applying mid-world would split fog from terrain).
@@ -48,6 +51,7 @@ const SPEC := {
 	"render_scale": { "tab": "graphics", "type": "float", "default": 1.0, "min": 0.5, "max": 1.0 },
 	"scale_mode": { "tab": "graphics", "type": "choice", "default": "native", "values": SCALE_MODES },
 	"terrain_quality": { "tab": "graphics", "type": "choice", "default": "auto", "values": TERRAIN_QUALITIES },
+	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": ["off", "near", "normal", "far"] },
 	"tutorial": { "tab": "game", "type": "bool", "default": true },
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },
@@ -190,6 +194,8 @@ static func apply(key: String, viewport: Viewport = null) -> void:
 			ProjectSettings.set_setting(TerrainMaterialScript.QUALITY_SETTING, terrain_quality_setting(str(v)))
 			# Phase 283: tree sway is off on the low graphics path
 			ProjectSettings.set_setting(TreeMaterialScript.SWAY_SETTING, str(v) != "low")
+		"ground_cover":
+			ProjectSettings.set_setting(GROUND_COVER_SETTING, float(GROUND_COVER.get(str(v), 60.0)))
 		_:
 			pass   # tutorial: saved in the tutorial state; sensitivity and invert are read where used
 
