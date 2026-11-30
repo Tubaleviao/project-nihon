@@ -179,12 +179,15 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Duskfiber](entities/duskfiber.md) — Fibrous bark harvested from the Duskwood trees that grow only in twilight biomes where day and night cycle at unusual speeds
 - [Ferrite](entities/ferrite.md) — Common dark-grey metal found in surface veins across temperate biomes, volcanic lava-tube edges, and stabilised sections of void rifts
 - [Grass](entities/grass.md) — Living turf that covers temperate ground (forest and grassland)
+- [Gravel](entities/gravel.md) — Broken stone spread as a road bed
 - [Leyframe](entities/leyframe.md) — A composite of steel lattice bound with aethermite shards at an arcane forge, light and nearly unbending
 - [Lumenfite](entities/lumenfite.md) — Translucent crystalline mineral that absorbs ambient light during the day and releases it slowly at night
+- [PackedDirt](entities/packeddirt.md) — Soil tamped hard into a path surface
 - [Sand](entities/sand.md) — Loose grains that cover beaches, deserts and the sea floor
 - [Snow](entities/snow.md) — Packed snow that caps alpine peaks and the polar ground
 - [Soil](entities/soil.md) — Loose earth under a biome's cover, down to its `topsoilDepth`
 - [Steel](entities/steel.md) — Ferrite refined twice over a master forge into rolled beams
+- [StonePaving](entities/stonepaving.md) — Dressed ashite set flat as a paved road
 - [Thornwood](entities/thornwood.md) — Dense, dark-veined wood from the Thornwood tree that grows in lowland forests
 - [Veilsteel](entities/veilsteel.md) — Blue-black alloy smelted from ferrite ingots and aethermite shards under high heat
 - [Voidite](entities/voidite.md) — Jet-black crystalline ore found only in void-touched biomes and deep rifts
@@ -231,6 +234,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeFerritePick](entities/recipeferritepick.md) — Craft a ferrite mining pick from two ferrite ingots and one thornwood plank
 - [RecipeFerriteShortSword](entities/recipeferriteshortsword.md) — Forge a ferrite short sword from one refined ferrite ingot
 - [RecipeForge](entities/recipeforge.md) — Stack eight loose stones into a hearth and fit a plank bellows at a carpentry bench
+- [RecipeGravel](entities/recipegravel.md) — Break three loose stones into four tiles of gravel at a carpentry bench
 - [RecipeHealthPotion](entities/recipehealthpotion.md) — Brew a health-restoring potion from aethermite dust and harvested herbs at an alchemy bench
 - [RecipeHearth](entities/recipehearth.md) — Lay a hearth from six thornwood planks and four ferrite ingots at a carpentry bench
 - [RecipeLeyframe](entities/recipeleyframe.md) — Bind two steel and two raw aethermite into two leyframe at an arcane forge
@@ -239,6 +243,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeMasonryBench](entities/recipemasonrybench.md) — Set a slab of loose stones on a four-plank frame at a carpentry bench
 - [RecipeMasterForge](entities/recipemasterforge.md) — Clad a cut-stone hearth in six ferrite ingots at a forge
 - [RecipeNoviceTunic](entities/recipenovicetunic.md) — Sew two duskfiber strands into a plain tunic at a carpentry bench
+- [RecipePackedDirt](entities/recipepackeddirt.md) — Tamp two soil into four tiles of packed dirt, by hand
 - [RecipeRefinedVoiditeShard](entities/reciperefinedvoiditeshard.md) — Stabilise one raw voidite crystal into a refined voidite shard at a forge
 - [RecipeSkinningKnife](entities/recipeskinningknife.md) — Craft a skinning knife from one ferrite ingot and one thornwood plank
 - [RecipeStaminaPotion](entities/recipestaminapotion.md) — Brew a stamina-restoring potion from aethermite dust and root reagents
@@ -246,6 +251,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeStoneAxe](entities/recipestoneaxe.md) — Lash a knapped stone into a split branch: a stone axe
 - [RecipeStoneHammer](entities/recipestonehammer.md) — Bind a heavy round stone to a short branch: a stone hammer
 - [RecipeStoneKnife](entities/recipestoneknife.md) — Set a sharp stone flake in a branch grip: a stone knife
+- [RecipeStonePaving](entities/recipestonepaving.md) — Dress two ashite blocks into four paving stones at a masonry bench
 - [RecipeStonePick](entities/recipestonepick.md) — Bind a pointed stone across a branch: a stone pick
 - [RecipeStoneShovel](entities/recipestoneshovel.md) — Tie a flat stone to a long branch: a stone shovel
 - [RecipeThornwoodPlank](entities/recipethornwoodplank.md) — Mill two thornwood logs into three thornwood planks at a carpentry bench
@@ -359,6 +365,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [PersistenceSystem](entities/persistencesystem.md) — Defines the authoritative save lifecycle: which directory the world and per-player records live in, how often the server autosaves, how a headless server is asked to shut down cleanly, and how a record is written so a kill mid-write cannot truncate it
 - [RemoteMotion](entities/remotemotion.md) — How a client draws bodies it does not simulate (other players, creatures): it keeps the host's last states, plays them back a buffer behind, moves the body between them every frame, extrapolates a late state for at most one send interval, snaps only across a teleport, turns the body at a turn rate and picks idle, walk or run from the speed played back
 - [ResearchPointRule](entities/researchpointrule.md) — Points of research a player earns per source: a craft, a gathered resource, and a one-time bonus for the first craft of each recipe
+- [Roads](entities/roads.md) — Built paths: road surfaces (packed dirt, gravel, stone paving) laid on the ground with a shovel, each with a walking and a mount speed multiplier, a recipe, the Building xp it grants and the traffic wear it takes
 - [SelfRespawn](entities/selfrespawn.md) — Any player may kill their own character to respawn at their bed or the world spawn, with the normal death rules, from a command or a menu button, so no one can be trapped inside another's structure
 - [Settlement](entities/settlement.md) — A player-founded village: a Hearth, members with roles and a shared Stockpile
 - [SettlementProjects](entities/settlementprojects.md) — Structures a village builds together: a palisade, a storehouse, a workshop, a watchtower

@@ -36,6 +36,7 @@ const work         = require('./gameplay/work')
 const workTimes    = require('./gameplay/work_times')
 const digBrushes   = require('./gameplay/dig_brushes')
 const boulders     = require('./gameplay/boulders')
+const roads        = require('./gameplay/roads')
 const groundCover  = require('./world/ground_cover')
 const combos       = require('./gameplay/combos')
 const workClips    = require('./gameplay/work_clips')
@@ -78,6 +79,7 @@ equipment.validateEquipment(equipment.equipmentData(), equipment.equipmentRefs()
 workTimes.validateWorkTimes(workTimes.workTimesData(), workTimes.workTimesRefs()) // Phase 259
 digBrushes.validateDigBrushes(digBrushes.digBrushesData(), digBrushes.digBrushesRefs()) // Phase 300
 boulders.validateBoulders(boulders.bouldersData(), boulders.bouldersRefs()) // Phase 303
+roads.validateRoads(roads.roadsData(), roads.roadsRefs()) // Phase 235
 groundCover.validateGroundCover(groundCover.groundCoverData(), groundCover.groundCoverRefs()) // Phase 247
 combos.validateCombos(combos.combosData()) // Phase 287
 workClips.validateWorkClips(workClips.workClipsData()) // Phase 281
@@ -201,6 +203,9 @@ module.exports = defineFabric({
       Concrete:   materials.Concrete,
       Steel:      materials.Steel,
       Leyframe:   materials.Leyframe,
+      PackedDirt:  materials.PackedDirt,
+      Gravel:      materials.Gravel,
+      StonePaving: materials.StonePaving,
     },
     // World — Biomes + Systems
     {
@@ -346,6 +351,9 @@ module.exports = defineFabric({
       RecipeAshiteBlock:               recipes.RecipeAshiteBlock,
       RecipeCement:                    recipes.RecipeCement,
       RecipeConcrete:                  recipes.RecipeConcrete,
+      RecipePackedDirt:                recipes.RecipePackedDirt,
+      RecipeGravel:                    recipes.RecipeGravel,
+      RecipeStonePaving:               recipes.RecipeStonePaving,
       RecipeSteel:                     recipes.RecipeSteel,
       RecipeLeyframe:                  recipes.RecipeLeyframe,
       RecipeBed:                       recipes.RecipeBed,
@@ -407,6 +415,7 @@ module.exports = defineFabric({
       WorkTimes:           workTimes.WorkTimes,
       DigBrushes:          digBrushes.DigBrushes,
       Boulders:            boulders.Boulders,
+      Roads:               roads.Roads,
       GroundCover:         groundCover.GroundCover,
       CombatCombos:        combos.CombatCombos,
       WorkClips:           workClips.WorkClips,

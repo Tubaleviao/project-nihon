@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/materials/stonepaving.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+density = 2.6
+hardness = 4.0
+conductivity = 0.3
+magicAffinity = 0.02
+depthBand = {"min":0,"max":0}
+leyGated = false
+granular = false
+rarity = 0
+durability = 220
+structuralClass = 2
+description = "Dressed ashite set flat as a paved road. The fastest surface on foot and on a mount."
+tags = ["material"]

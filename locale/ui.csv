@@ -1072,3 +1072,9 @@ bake.stage.terrain,"Eroding mountains, filling basins and carving rivers…","Er
 bake.stage.biome,Reading the climate and biomes…,Lendo o clima e os biomas…
 bake.stage.save,Saving the planet…,Salvando o planeta…
 bake.progress,{0}  {1:0}%,{0}  {1:0}%
+road.no_item,"You carry nothing to pave with: make packed dirt, gravel or stone paving.","Você não leva nada para pavimentar: faça terra batida, cascalho ou pavimento de pedra."
+road.not_ground,A road can only be laid on open ground or on another road.,Uma estrada só pode ser assentada em chão aberto ou sobre outra estrada.
+road.needs_shovel,You need a shovel to lay a road.,Você precisa de uma pá para assentar uma estrada.
+road.laid,Laid {0}.,Assentado: {0}.
+shovel.op.pave,pave,pavimentar
+map.roads,Roads,Estradas

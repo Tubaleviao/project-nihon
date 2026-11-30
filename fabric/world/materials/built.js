@@ -64,4 +64,52 @@ module.exports = {
     },
   }),
 
+  // ─── Road surfaces (Phase 235) ─────────────────────────────────────────────
+  // Made at a bench or by hand and laid on the ground's top layer by a shovel's `pave` work (fabric/gameplay/roads.js
+  // holds their speed multipliers). Each is also an ordinary placeable block.
+  PackedDirt: defineEntity({
+    tags: ['material'],
+    description: 'Soil tamped hard into a path surface. Walkers and mounts cross it a little faster than open ground.',
+    goal: 'The first road surface (Phase 235)',
+    fields: {
+      id:           { type: 'uuid', primaryKey: true },
+      density:      { type: 'decimal', description: 'g/cm³', defaultValue: 1.8 },
+      hardness:     { type: 'decimal', description: 'Mohs equivalent 1–10', defaultValue: 1.5 },
+      conductivity: { type: 'decimal', description: 'Thermal conductivity rating 0–1', defaultValue: 0.1 },
+      magicAffinity: { type: 'decimal', description: 'Capacity to hold enchantment 0–1', defaultValue: 0.01 },
+      ...depositFields({ min: 0, max: 0, why: 'Tamped by hand from soil: no packed dirt lies in the ground.' }),
+      ...structuralFields({ rarity: 'common', durability: 40, structuralClass: 'earth', why: 'Tamped earth.' }),
+    },
+  }),
+
+  Gravel: defineEntity({
+    tags: ['material'],
+    description: 'Broken stone spread as a road bed. Drains well and carries wheels and hooves faster than dirt.',
+    goal: 'The second road surface (Phase 235)',
+    fields: {
+      id:           { type: 'uuid', primaryKey: true },
+      density:      { type: 'decimal', description: 'g/cm³', defaultValue: 1.9 },
+      hardness:     { type: 'decimal', description: 'Mohs equivalent 1–10', defaultValue: 3.0 },
+      conductivity: { type: 'decimal', description: 'Thermal conductivity rating 0–1', defaultValue: 0.2 },
+      magicAffinity: { type: 'decimal', description: 'Capacity to hold enchantment 0–1', defaultValue: 0.01 },
+      ...depositFields({ min: 0, max: 0, why: 'Broken from loose stones at a bench: no gravel lies in the ground.' }),
+      ...structuralFields({ rarity: 'common', durability: 60, structuralClass: 'earth', why: 'Loose broken stone.' }),
+    },
+  }),
+
+  StonePaving: defineEntity({
+    tags: ['material'],
+    description: 'Dressed ashite set flat as a paved road. The fastest surface on foot and on a mount.',
+    goal: 'The top road surface (Phase 235)',
+    fields: {
+      id:           { type: 'uuid', primaryKey: true },
+      density:      { type: 'decimal', description: 'g/cm³', defaultValue: 2.6 },
+      hardness:     { type: 'decimal', description: 'Mohs equivalent 1–10', defaultValue: 4.0 },
+      conductivity: { type: 'decimal', description: 'Thermal conductivity rating 0–1', defaultValue: 0.3 },
+      magicAffinity: { type: 'decimal', description: 'Capacity to hold enchantment 0–1', defaultValue: 0.02 },
+      ...depositFields({ min: 0, max: 0, why: 'Dressed at a masonry bench: no paving lies in the ground.' }),
+      ...structuralFields({ rarity: 'common', durability: 220, structuralClass: 'stone', why: 'Dressed stone.' }),
+    },
+  }),
+
 }

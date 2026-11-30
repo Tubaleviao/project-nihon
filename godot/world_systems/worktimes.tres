@@ -7,6 +7,6 @@ script = ExtResource("1")
 id = ""
 bareHandsSpeed = 0.25
 actions = {"dig":{"work":"dig","families":["soil"]},"mine":{"work":"mine","families":["stone","metal"]},"chop":{"work":"fell","families":["wood"]}}
-workSeconds = {"Grass":0.6,"Soil":0.8,"Sand":0.6,"Snow":0.5,"Ashite":2.5,"Lumenfite":3.5,"Ferrite":3,"Veilsteel":5,"Aethermite":7,"Voidite":9,"Concrete":4,"Steel":6,"Leyframe":6,"Thornwood":4,"Duskfiber":5}
+workSeconds = {"Grass":0.6,"Soil":0.8,"Sand":0.6,"Snow":0.5,"Ashite":2.5,"Lumenfite":3.5,"Ferrite":3,"Veilsteel":5,"Aethermite":7,"Voidite":9,"Concrete":4,"Steel":6,"Leyframe":6,"PackedDirt":0.8,"Gravel":1,"StonePaving":3,"Thornwood":4,"Duskfiber":5}
 description = "How long gathering takes: a base time per material, the work each action wants (the held item's speed at it comes from Equipment.workTraits), and the slow factor of bare hands (also the speed of an item that cannot do the work)."
 tags = ["world-system"]
