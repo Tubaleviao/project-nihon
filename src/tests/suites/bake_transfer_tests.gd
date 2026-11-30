@@ -182,7 +182,7 @@ func _test_plan_version_by_world() -> void:
 	assert_eq(int(t.plan_for_world(7, true).version), Bake.BAKE_VERSION, "a new world plans the newest")
 	assert_eq(int(t.plan_for_world(7, false, 14).version), Bake.BAKE_VERSION_245, "a world without the baked macro keeps its bake")
 	assert_eq(TerrainSlice.sanitize_world_version(16), 16, "a known version passes")
-	for bad in [-5, 0, 14, 19, 99999, "17", 17.0, null, [17]]:
+	for bad in [-5, 0, 14, 20, 99999, "17", 17.0, null, [17]]:
 		assert_eq(TerrainSlice.sanitize_world_version(bad), -1, "an unknown or mistyped version from the host is ignored: %s" % str(bad))
 	t.free()
 	TerrainSlice.set_world_circumference(TerrainSlice.DEFAULT_CIRCUMFERENCE_KM, false)

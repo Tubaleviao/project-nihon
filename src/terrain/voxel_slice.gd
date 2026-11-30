@@ -93,12 +93,10 @@ extends Node
 ## first place, and the merge key — material/colour — is exactly the attribute a
 ## merged quad has to share.
 const Diag := preload("res://src/core/diag.gd")
-
-## Shared box authoring for the vein deposits (Phase 31).
 const MeshUtil := preload("res://src/core/mesh_util.gd")
-## Phase 43 — the deterministic ore field: veins, their depth band and ley gate.
 const OreField := preload("res://src/terrain/ore_field.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
+const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const BiomeBlend := preload("res://src/terrain/biome_blend.gd")
 const TerrainMaterial := preload("res://src/terrain/terrain_material.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
@@ -438,6 +436,7 @@ func _ready() -> void:
 	GameBus.block_place_requested.connect(_on_place_requested)
 	GameBus.block_cycle_material_requested.connect(_on_cycle_requested)
 	GameBus.block_changed.connect(_on_block_changed)
+	GameBus.newcomer_boulders_requested.connect(func(c: Vector2, pid: String) -> void: if is_authoritative: _edit.lay_newcomer_boulders(c, pid))   # Phase 303
 	GameBus.block_edit_acked.connect(_predict.on_acked)
 	GameBus.work_start_requested.connect(_edit.prebuild_on_work)   # PR #648 review: the edit built while the work runs
 
@@ -606,9 +605,10 @@ static func build_runs(chunk_pos: Vector2i, heightmap: Array, input: Dictionary)
 	if NativeBuilder.use_native("build_runs"):   # Phase 168: same result, computed in C++
 		var native := NativeBuilder.builder().call("build_runs", chunk_pos, heightmap, input, native_runs_cfg()) as Dictionary
 		if native.has("runs"):   # #452: a rejected input (heightmap size, vein callable) comes back empty
+			var bm: Dictionary = input.get("biomes", {})   # Phase 303: the native build knows no rocky band
+			BouldersRules.thin_runs(native["runs"], func(xz: Vector2) -> String: return blended_biome(xz, bm, biome_of(xz, bm)))
 			return native
 	return build_runs_gd(chunk_pos, heightmap, input)
-
 ## Phase 168 — what the native `build_runs` cannot read itself, snapshotted once (fabric tables are fixed
 ## after boot) and warmed from `_ready`; `NativeBuilder.memo` fills it under a lock for a worker that gets there first.
 static func native_runs_cfg() -> Dictionary:
@@ -720,7 +720,7 @@ static func _apply_topsoil(entry: Dictionary, world_xz: Vector2, biomes: Diction
 	# The biome's tint is snowed over toward the poles, as the rock is (`natural_color`).
 	entry["top_color"] = icy(style["top"], world_xz.y)
 	entry["soil_color"] = icy(style["soil"], world_xz.y)
-	entry["soil_depth"] = float(style["depth"])
+	entry["soil_depth"] = BouldersRules.topsoil_depth(shown, surface, float(style["depth"]))   # Phase 303: rocky mountains
 
 ## Phase 49 — the biome whose surface a tile WEARS. Within `BLEND_TILES` of a chunk border, a
 ## tile may show the biome across that border instead of its own: the chance falls from one half

@@ -53,7 +53,9 @@ const HEIGHT_SCALE := 5.0    # world units peak-to-valley of the small-scale DET
 ## smooth-subtracted bowl with a sloping bank and a low levee (`lakeFreeboard`, `lakeMaxLevee`), and beside an older recorded chunk the water eases to its ground.
 ## 18 = Phase 232 river seam: the planet bake wraps east-west (drains, fill, erosion treat the X edges as neighbours), baked rivers
 ## cross the seam as one cell step, and the local river cell is an exact divisor of the circumference.
-const WORLDGEN_VERSION := 18
+## 19 = Phase 303 boulders: a chunk recorded at this version carries `o` (0 = its boulders are due, 1 = laid by the host as
+## natural-ground fills, `BouldersRules.chunk_plan`) and the rocky band of each biome has no topsoil. The generator's ground is unchanged.
+const WORLDGEN_VERSION := 19
 ## The first worldgen version whose rivers are the planet bake's; a world recorded earlier keeps the local trace.
 const BAKE_WORLDGEN_VERSION := 14
 ## The first worldgen version whose macro height is the planet bake's; a world recorded at 14 keeps the noise shape.

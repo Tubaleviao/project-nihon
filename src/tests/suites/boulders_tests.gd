@@ -1,0 +1,183 @@
+extends "res://src/tests/test_support.gd"
+## Phase 303 — rock at hand: the rocky-mountain topsoil rule, the newcomer boulder plan and its placement as
+## natural-ground fills, and pick-only rock.
+
+const RegionStore := preload("res://src/persistence/region_store.gd")
+const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
+const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
+const WorkHost := preload("res://src/core/work_host.gd")
+
+func register() -> void:
+	_run_test("boulders: topsoil thins to zero in a biome's rocky band and only there", _test_rocky_topsoil)
+	_run_test("boulders: the newcomer plan holds the fabric minimum, is deterministic and never overlaps", _test_newcomer_plan)
+	_run_test("boulders: laying a plan fills natural ground with host rock and Ferrite, once", _test_lay)
+	_run_test("boulders: a chunk's plan follows the biome density and keeps off the edge", _test_chunk_plan)
+	_run_test("boulders: a freshly recorded chunk is laid once and a pre-boulder chunk never", _test_chunk_record_flag)
+	_run_test("boulders: a streamed chunk's contents spawn lays its boulders first", _test_streamed_chunk_lays)
+	_run_test("boulders: bare hands cannot take natural rock, a pick can", _test_pick_only)
+
+func _test_rocky_topsoil() -> void:
+	var row := BouldersRules.row("Alpine")
+	var above := float(row["rockyAboveMetres"])
+	assert_eq(BouldersRules.topsoil_depth("Alpine", above - 1.0, 1.5), 1.5, "below the threshold the biome's own depth stays")
+	assert_eq(BouldersRules.topsoil_depth("Alpine", above, 1.5), 0.0, "at the threshold the soil is gone")
+	assert_eq(BouldersRules.topsoil_depth("Alpine", above + 900.0, 1.5), 0.0, "and higher up")
+	assert_eq(BouldersRules.topsoil_depth("Ocean", 5000.0, 1.5), 1.5, "a biome with no rocky band keeps its soil")
+	assert_eq(BouldersRules.topsoil_depth("NoSuchBiome", 5000.0, 1.5), 1.5, "an unknown biome keeps its soil")
+	assert_true(BouldersRules.lowest_rocky() <= above, "the cheap gate is the lowest threshold")
+
+func _test_newcomer_plan() -> void:
+	var n := BouldersRules.newcomer()
+	var centre := Vector2(100.0, -40.0)
+	var row := BouldersRules.row("TemperateGrassland")
+	var plan := BouldersRules.newcomer_plan(7, "p1", centre, "Ashite", row)
+	assert_eq(plan.size(), int(n["minCount"]), "the fabric minimum is laid")
+	var ores := 0
+	for i in plan.size():
+		var b: Dictionary = plan[i]
+		assert_true((b["xz"] as Vector2).distance_to(centre) <= float(n["radiusMetres"]), "boulder %d is inside the newcomer radius" % i)
+		assert_true(float(b["radius"]) * 2.0 >= float(row["sizeMinMetres"]) - 0.001 and float(b["radius"]) * 2.0 <= float(row["sizeMaxMetres"]) + 0.001, "its size is the biome's")
+		if str(b["material"]) == "Ferrite":
+			ores += 1
+		for j in i:
+			assert_true((b["xz"] as Vector2).distance_to(plan[j]["xz"]) > float(b["radius"]) + float(plan[j]["radius"]), "footprints %d and %d do not overlap" % [i, j])
+	assert_true(ores >= int(n["minOreCount"]), "at least the fabric's Ferrite share")
+	assert_eq(BouldersRules.newcomer_plan(7, "p1", centre, "Ashite", row), plan, "the same seed and player lay the same boulders")
+	assert_true(BouldersRules.newcomer_plan(7, "p2", centre, "Ashite", row) != plan, "another player gets another ring")
+
+func _test_lay() -> void:
+	var v := _make_voxel()
+	var plan: Array = [
+		{ "xz": Vector2(10.3, 10.3), "radius": 0.6, "height": 0.8, "material": "Ferrite" },
+		{ "xz": Vector2(20.2, 14.1), "radius": 0.3, "height": 0.4, "material": "Ashite" },
+	]
+	assert_eq(v._edit.lay_boulders(plan), plan.size(), "every boulder changed a column")
+	var seen := {}
+	for b: Dictionary in plan:
+		var tile: Vector2i = v._world_to_tile(b["xz"])
+		var runs: Array = v.get_runs_at_tile(tile)
+		assert_true(float(runs[-1]["top"]) > 2.0, "the column under a boulder's middle stands above the 2 m ground")
+		var spans: Array = v._edit.fill_spans_of(tile)
+		assert_true(not spans.is_empty(), "the boulder is a fill edit, natural ground and not a placed block")
+		seen[str(spans[0][2])] = true
+		assert_eq(str(runs[-1]["material"]), "", "never a placed block")
+	assert_true(seen.has("Ferrite") and seen.has("Ashite"), "both host rock and Ferrite are laid")
+	var edits_before: int = v._edits.size()
+	assert_eq(v._edit.lay_boulders(plan), 0, "laying the same plan again changes nothing")
+	assert_eq(v._edits.size(), edits_before, "no edit is added twice")
+	v.free()
+
+func _test_pick_only() -> void:
+	var v := _make_voxel()
+	v._edit.brush_enabled = false
+	var inv := InventorySlice.new()
+	add_child(inv)
+	v.inventory_slice = inv
+	assert_true(v._edit.needs_pick(true, "Ferrite", inv), "bare hands on natural ore need a pick")
+	assert_true(v._edit.needs_pick(true, "Ashite", inv), "bare hands on natural host rock need a pick")
+	assert_true(not v._edit.needs_pick(true, "Soil", inv), "soil needs none")
+	assert_true(not v._edit.needs_pick(false, "Ashite", inv), "a placed block keeps its own rules")
+	assert_true(not v._edit.needs_pick(true, "Concrete", inv), "built stone is not natural rock")
+	inv.add_item("StoneShovel", 1)
+	assert_true(v._edit.needs_pick(true, "Ferrite", inv), "a shovel is not a pick")
+	inv.add_item("StonePick", 1)
+	assert_true(not v._edit.needs_pick(true, "Ferrite", inv), "a pick takes rock and ore")
+	# A slab of natural rock: lay a boulder, aim at it.
+	var inv2 := InventorySlice.new()
+	add_child(inv2)
+	v.inventory_slice = inv2
+	v._edit.lay_boulders([{ "xz": Vector2(8.25, 8.25), "radius": 0.5, "height": 0.6, "material": "Ferrite" }])
+	var tile: Vector2i = v._world_to_tile(Vector2(8.25, 8.25))
+	var top: float = float(v.get_runs_at_tile(tile)[-1]["top"])
+	var aim := Vector3(8.25, top, 8.25)
+	var before: Array = v.get_runs_at_tile(tile)
+	var r := v.mine_block(aim, Vector3.UP, "")
+	assert_true(not bool(r.get("success", false)), "bare hands on a boulder remove nothing")
+	assert_eq(v.get_runs_at_tile(tile), before, "and the ground is as it was")
+	inv2.add_item("StonePick", 1)
+	r = v.mine_block(aim, Vector3.UP, "")
+	assert_true(bool(r.get("success", false)), "a stone pick takes it")
+	assert_eq(str(r.get("material", "")), "Ferrite", "and yields Ferrite")
+	# The work host starts no hold on rock without a pick.
+	var inv3 := InventorySlice.new()
+	add_child(inv3)
+	v.inventory_slice = inv3
+	v._edit.lay_boulders([{ "xz": Vector2(12.25, 12.25), "radius": 0.5, "height": 0.6, "material": "Ferrite" }])
+	var wh := WorkHost.new()
+	wh.voxel_slice = v
+	var t2: Vector2i = v._world_to_tile(Vector2(12.25, 12.25))
+	var aim2 := Vector3(12.25, float(v.get_runs_at_tile(t2)[-1]["top"]), 12.25)
+	assert_true(wh.resolve("", "block", "", aim2, Vector3.UP, {}).is_empty(), "no hold starts on a boulder with bare hands")
+	inv3.add_item("StonePick", 1)
+	assert_true(not wh.resolve("", "block", "", aim2, Vector3.UP, {}).is_empty(), "a pick starts the hold")
+	inv3.free()
+	inv.free()
+	inv2.free()
+	v.free()
+
+func _test_chunk_plan() -> void:
+	var row := BouldersRules.row("Alpine")
+	var a := BouldersRules.chunk_plan(5, Vector2i(2, -3), Vector2(64.0, -96.0), 32.0, "Ashite", row)
+	assert_eq(BouldersRules.chunk_plan(5, Vector2i(2, -3), Vector2(64.0, -96.0), 32.0, "Ashite", row), a, "the same chunk lays the same boulders")
+	var total := 0
+	for cx in 40:
+		var plan := BouldersRules.chunk_plan(5, Vector2i(cx, 0), Vector2(cx * 32.0, 0.0), 32.0, "Ashite", row)
+		total += plan.size()
+		for b in plan:
+			var xz: Vector2 = b["xz"]
+			assert_true(xz.x - cx * 32.0 >= 1.4 and xz.x - cx * 32.0 <= 30.6 and xz.y >= 1.4 and xz.y <= 30.6, "a boulder keeps off the chunk's edge")
+	var expect := float(row["density"]) * 32.0 * 32.0 / 10000.0 * 40.0
+	assert_true(absf(float(total) - expect) < expect * 0.5, "the count follows the biome density (%d vs %.1f)" % [total, expect])
+	assert_eq(BouldersRules.chunk_plan(5, Vector2i(0, 0), Vector2.ZERO, 32.0, "Ashite", BouldersRules.row("Ocean")), [], "an ocean chunk has none")
+
+func _test_chunk_record_flag() -> void:
+	var rec := RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 0 })
+	assert_eq(int(rec.get("o", -1)), 0, "a due chunk keeps o = 0")
+	rec = RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 7 })
+	assert_true(not rec.has("o"), "a bad flag is dropped alone")
+	rec = RegionStore.normalize_gen({ "v": 12, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0] })
+	assert_true(not rec.has("o"), "a chunk recorded before boulders has no flag and is never laid")
+	# lay_chunk_boulders: a recorded chunk with o = 0 is laid once, then written back with o = 1.
+	var v := _make_voxel()
+	var written: Array = []
+	v._edit.record_writer = func(c: Vector2i, r: Dictionary) -> void: written.append([c, r])
+	var terrain := TerrainSlice.new()
+	add_child(terrain)
+	terrain.set_world_seed(11)
+	v.terrain_slice = terrain
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "VolcanicBadlands", "h": [2.0, 2.0, 2.0, 2.0], "o": 0 }))
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_eq(written.size(), 1, "the record is written back once")
+	assert_eq(int(written[0][1]["o"]), 1, "with o = 1")
+	assert_true(not v._edits.is_empty(), "the dense biome laid boulders as edits")
+	ChunkRecords.set_record(Vector2i(0, 0), written[0][1])
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_eq(written.size(), 1, "a laid chunk is not laid again")
+	ChunkRecords.clear()
+	terrain.free()
+	v.free()
+
+
+class LaySpy extends Node:
+	var laid: Array = []
+	var _edit: Node = self
+	func lay_chunk_boulders(c: Vector2i) -> void:
+		laid.append(c)
+
+## The production path (ChunkManager streaming a chunk in) reaches `lay_chunk_boulders`; `chunk_ready` never fires there.
+func _test_streamed_chunk_lays() -> void:
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	var real: Node = cm.voxel_slice
+	var spy := LaySpy.new()
+	add_child(spy)
+	cm.voxel_slice = spy
+	cm.load_chunk(Vector2i(0, 0))
+	_wait_for_builds(cm)
+	assert_eq(spy.laid.size(), 1, "a built chunk's contents spawn lays its boulders once")
+	cm.voxel_slice = real
+	rig["cm"].free()
+	rig["voxel"].free()
+	rig["terrain"].free()
+	rig["player"].free()
+	spy.free()

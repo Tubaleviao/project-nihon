@@ -17,6 +17,7 @@ extends RefCounted
 ## The table comes from `GameData.TERRAIN_MATERIALS` and `GameData.BIOMES`, preloaded constants, so a
 ## worker may read it (as `VoxelSlice.surface_style` does); `warm()` builds it once on the main thread.
 
+const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const BiomeBlend := preload("res://src/terrain/biome_blend.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
@@ -381,7 +382,7 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 				var b: String = VoxelSliceScript.blended_biome(xz, biomes, own)
 				var res: Variant = GameData.BIOMES.get(b, null)
 				var td: Variant = res.get("topsoilDepth") if res != null else null
-				topsoil[k] = float(td) if td != null else 0.0
+				topsoil[k] = BouldersRules.topsoil_depth(b, float(tops[k]), float(td) if td != null else 0.0)   # Phase 303: rocky ground has no soil
 				hosts[k] = host_layer(t, VoxelSliceScript.biome_of(xz, biomes), rock)
 			var edge := float(topsoil[k])
 			var to_rock := smoothstep(edge - SOIL_BAND * 0.5, edge + SOIL_BAND * 0.5, depth)

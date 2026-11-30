@@ -8,6 +8,9 @@ const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WorkTime := preload("res://src/core/work_time.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
+const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
+const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
+const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
@@ -21,6 +24,9 @@ var _shape: RefCounted
 var brush_enabled := false
 ## Phase 301 — tile key -> filled spans while a brush op classifies its cells (`fill_spans_of`), else null.
 var _fill_memo: Variant = null
+
+## Phase 303: false lets bare hands take natural rock (a fixture of tests about something else than tools).
+var pick_only := true
 
 func _init(slice: Node) -> void:
 	s = slice
@@ -76,6 +82,10 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		quantity = int(yielded["quantity"])
 		vein = yielded["vein"]
 		host_rock = bool(yielded.get("host", false))
+		if needs_pick(true, material, inventory):   # Phase 303: bare hands and a shovel do not take rock or ore
+			if not s._is_remote_actor(player_id):
+				GameBus.system_message.emit(BouldersRules.needs_pick_key(), [], player_id)
+			return { "success": false, "material": "", "quantity": 0, "position": world_pos, "player_id": player_id }
 
 	# Tool durability: mining consumes the held pick. A broken pick blocks the
 	# mine; bare-handed (no pick) mining is still allowed. A hit on someone else's
@@ -181,8 +191,11 @@ func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
 	if vein.is_empty():
 		var biome = s._biome_at(xz)
 		# The soil is the one the surface draws: the tile's BLENDED biome (Phase 64).
-		var b: Variant = GameData.BIOMES.get(s.shown_biome_at(xz), null)
+		var shown_name: String = s.shown_biome_at(xz)
+		var b: Variant = GameData.BIOMES.get(shown_name, null)
 		var topsoil: Variant = b.get("topsoilDepth") if b != null else null
+		if b != null and topsoil != null:   # Phase 303: rocky mountains have no soil at their surface
+			topsoil = BouldersRules.topsoil_depth(shown_name, float(s._base_top_for_tile(tile)), float(topsoil))
 		if b != null and b.get("soilMaterial") != null \
 				and depth < float(topsoil if topsoil != null else 0.0):
 			return { "material": str(b.get("soilMaterial")), "quantity": 1, "vein": {} }
@@ -351,6 +364,68 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 	GameBus.block_edit_span.emit(tile, float(span["bottom"]), float(span["top"]))
 	GameBus.block_changed.emit("place", world_pos, normal, chosen)
 	return true
+
+## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: dome-shaped natural-ground fills
+## (`fill` edits of the host rock, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
+## ground. Idempotent (a column that already holds a fill is left alone) and bounded by the plan's size. Returns the
+## boulders laid.
+func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
+	if s.terrain_slice == null:
+		return 0
+	var biome: String = s.terrain_slice.get_biome_at(centre)
+	return lay_boulders(BouldersRules.newcomer_plan(int(s.terrain_slice.get_world_seed()), player_id, centre, s.OreField.host_material(biome), BouldersRules.row(biome)))
+
+## Phase 303 — set by the host's root: `(chunk, record)` stores a record (`ChunkManager.update_record`).
+var record_writer: Callable = Callable()
+
+## Phase 303 — a freshly recorded chunk (record `o` == 0) gets its biome's boulders once, then its record says so.
+## A chunk recorded before boulders (no `o`) never changes. Host only; `ChunkManager._spawn_chunk_contents` calls it once the chunk is built and recorded, before creatures and trees stand on it.
+func lay_chunk_boulders(chunk: Vector2i) -> void:
+	if not record_writer.is_valid() and s.chunk_manager != null and s.chunk_manager.has_method("update_record"):
+		record_writer = s.chunk_manager.update_record   # the record says the boulders are laid
+	if not s.is_authoritative or s.terrain_slice == null or not record_writer.is_valid():
+		return
+	var canon := TerrainSlice.wrap_chunk(chunk)
+	var rec := ChunkRecords.get_record(canon)
+	if rec.is_empty() or int(rec.get("o", 1)) != 0:
+		return
+	var extent: float = float(s.CHUNK_SIZE) * s.TILE_SIZE
+	var biome := str(rec["b"])
+	lay_boulders(BouldersRules.chunk_plan(int(s.terrain_slice.get_world_seed()), canon, Vector2(chunk) * extent, extent, s.OreField.host_material(biome), BouldersRules.row(biome)))
+	var done := rec.duplicate()
+	done["o"] = 1
+	record_writer.call(canon, done)
+
+## `lay_newcomer_boulders`' placement: the planned boulders as fill edits. Returns the boulders that changed a column.
+func lay_boulders(plan: Array) -> int:
+	var laid := 0
+	var chunks: Dictionary = {}
+	for b: Dictionary in plan:
+		var r: float = b["radius"]
+		var c: Vector2 = b["xz"]
+		var t0: Vector2i = s._world_to_tile(c - Vector2(r, r))
+		var t1: Vector2i = s._world_to_tile(c + Vector2(r, r))
+		var any := false
+		for tz in range(t0.y, t1.y + 1):
+			for tx in range(t0.x, t1.x + 1):
+				var tile := Vector2i(tx, tz)
+				var d := (Vector2((float(tx) + 0.5) * s.TILE_SIZE, (float(tz) + 0.5) * s.TILE_SIZE) - c).length()
+				if tile == s._world_to_tile(c):
+					d = minf(d, r * 0.5)   # the middle tile always holds rock, however small the boulder
+				if d >= r or not fill_spans_of(tile).is_empty():
+					continue
+				var steps := maxi(1, roundi(float(b["height"]) * sqrt(1.0 - (d / r) * (d / r)) / s.STEP_HEIGHT))
+				var bottom := _natural_ground(s.get_runs_at_tile(tile))
+				_append_edit(tile, { "op": "add", "bottom": bottom, "top": bottom + steps * s.STEP_HEIGHT, "material": "", "fill": str(b["material"]) })
+				s._mark_dirty(tile)
+				for chunk: Vector2i in s._touched_chunks(tile):
+					chunks[chunk] = true
+				any = true
+		if any:
+			laid += 1
+	for chunk: Vector2i in chunks:
+		s._rebuild_chunk(chunk)
+	return laid
 
 ## Phase 198 — the host builds a finished settlement structure: no pack is debited (the project took its
 ## materials) and no claim guard asks. Phase 212 — every block goes at its exact height, `dy` blocks above the
@@ -1039,6 +1114,12 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 	if span.is_empty():
 		return {}
 	var material := str(span["material"])
-	if material == "":
+	var natural := material == ""
+	if natural:
 		material = str(_natural_yield(tile, span)["material"])
-	return { "material": material, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])] }
+	return { "material": material, "natural": natural, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])] }
+
+## Phase 303 — only a pick takes natural rock or ore: true when the yield of a natural `material` is rock or ore
+## and `inventory` holds no working pick. Placed blocks keep their own rules (`StructureSlice.plan_mine`).
+func needs_pick(natural: bool, material: String, inventory: Node) -> bool:
+	return pick_only and natural and TutorialMarker.is_rock(material) and _held_pick(inventory) == ""

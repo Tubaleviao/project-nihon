@@ -584,7 +584,7 @@ const BAKE_245_GRID_HASH := "02f476d4f2e4be725cd44c5aa644d5ebdeb633d7815dac95b71
 const BAKE_245_PLANET_HASH := "5d02e3a30f858524e6be0b7af38fd2afb205ec01370cd04185a70cf351baeeb6"
 
 func _test_bake_profiles() -> void:
-	assert_eq(Bake.BAKE_VERSION, TerrainSlice.WORLDGEN_VERSION, "the newest bake version is the worldgen version")
+	assert_true(Bake.BAKE_VERSION <= TerrainSlice.WORLDGEN_VERSION and Bake.BAKE_VERSION >= Bake.BAKE_VERSION_WRAP, "the newest bake version is no newer than the worldgen version")
 	assert_eq(Bake.BAKE_VERSION_245, TerrainSlice.BAKE_WORLDGEN_VERSION, "the Phase 245 bake version is the first baked worldgen")
 	var old := Bake.bake_gd(_grid(), W, H, SEA, 12, Callable(), Bake.BAKE_VERSION_245)
 	assert_eq(Bake.hash_hex(Bake.to_bytes(old)), BAKE_245_GRID_HASH, "the worldgen-14 profile bakes the Phase 245 bytes (GDScript)")

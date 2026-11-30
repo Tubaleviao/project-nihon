@@ -2679,6 +2679,7 @@ func _test_ore_vein_yields_and_exhausts() -> void:
 	var inv := InventorySlice.new()
 	add_child(inv)
 	v.inventory_slice = inv
+	v._edit.pick_only = false   # the test mines a whole vein; tools are not its subject
 	v.build_chunk(chunk, _flat_heightmap(2.0))
 	# Every (tile, slice) of THIS vein, top-down per tile.
 	var slices: Array = []
@@ -2734,6 +2735,7 @@ func _test_ore_host_rock_yield() -> void:
 	var inv := InventorySlice.new()
 	add_child(inv)
 	v.inventory_slice = inv
+	v._edit.pick_only = false   # host rock by hand: the yield is under test, not the tool
 	var chunk := _find_chunk_with_biome(terrain, ["VolcanicBadlands"])
 	assert_true(chunk.x != -1, "found a volcanic chunk")
 	v.build_chunk(chunk, _flat_heightmap(2.0))
@@ -2783,6 +2785,7 @@ func _test_ore_depletion_persists() -> void:
 	var id := str(vein["id"])
 	var v := VoxelSlice.new()
 	add_child(v)
+	v._edit.pick_only = false   # a vein by hand: the depletion is under test, not the tool
 	v.build_chunk(chunk, _flat_heightmap(2.0))
 	var g: Vector2i = chunk * 64 + (found["tile"] as Vector2i)
 	var xz := Vector2(g.x * 0.5 + 0.25, g.y * 0.5 + 0.25)
@@ -2901,6 +2904,7 @@ func _test_ore_client_replays_depletion() -> void:
 	var flat := _flat_heightmap(2.0)
 	var host := VoxelSlice.new()
 	add_child(host)
+	host._edit.pick_only = false   # a vein by hand: the replay is under test, not the tool
 	host.build_chunk(chunk, flat)
 	# The client is NOT in the tree, so it does not hear the host's block_changed on the bus;
 	# the edit is handed to it explicitly, exactly as the network would.

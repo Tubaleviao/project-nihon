@@ -6,6 +6,7 @@ extends RefCounted
 const WorkTime := preload("res://src/core/work_time.gd")
 const WorkSession := preload("res://src/core/work_session.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
+const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 
 var sessions := WorkSession.new()
 var tree_slice: Node = null
@@ -68,6 +69,10 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		skill_action = action
 		inventory = voxel_slice.inventory_for(player_id)
 		registry = voxel_slice.player_registry
+		# Phase 303: only a pick takes natural rock or ore; no work bar starts for hands or a shovel.
+		if voxel_slice._edit.needs_pick(bool(tgt.get("natural", false)), material, inventory):
+			GameBus.system_message.emit(BouldersRules.needs_pick_key(), [], player_id)
+			return {}
 		# `mine_block` spends the held pick on any block and the axe only when no pick is held, so a wood block
 		# is timed with the pick when one is held.
 		if action == "chop" and WorkTime.held_tool(inventory, "mine") != "":
