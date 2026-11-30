@@ -800,6 +800,10 @@ func _test_voxel_rare_vein_materials() -> void:
 ## or self-heal, so the churn tracked the streamed rebuild count rather than the slice.
 ## Asserted on the BUILT MESHES rather than on the private field, so the test describes the
 ## guarantee (the meshes share one instance) and not the mechanism that happens to hold it.
+## The ground surface and its deposit overlay only: a chunk that holds a lake also carries Water/FreshWater meshes.
+func _ground_meshes(v: Node, chunk: Vector2i) -> Array:
+	return _chunk_mesh_instances(v, chunk).filter(func(m): return not (m.name in ["Water", "FreshWater"]))
+
 func _test_voxel_terrain_material_is_one_instance() -> void:
 	var terrain := TerrainSlice.new()
 	add_child(terrain)
@@ -818,7 +822,7 @@ func _test_voxel_terrain_material_is_one_instance() -> void:
 	assert_true(rare.x != -1, "found a biome that grants a rare vein")
 
 	v.build_chunk(rare, flat)
-	var meshes := _chunk_mesh_instances(v, rare)
+	var meshes := _ground_meshes(v, rare)
 	assert_eq(meshes.size(), 2, "the chunk carries a surface and a deposit overlay")
 	var surface_mat: Material = (meshes[0] as MeshInstance3D).material_override
 	var deposit_mat: Material = (meshes[1] as MeshInstance3D).material_override
@@ -831,7 +835,7 @@ func _test_voxel_terrain_material_is_one_instance() -> void:
 
 	# A rebuild — an edit, a re-stream, the self-heal — must not mint another one.
 	v.build_chunk(rare, flat)
-	var rebuilt := _chunk_mesh_instances(v, rare)
+	var rebuilt := _ground_meshes(v, rare)
 	assert_eq(rebuilt.size(), 2, "the rebuild carries the same two meshes")
 	assert_true(is_same((rebuilt[0] as MeshInstance3D).material_override, surface_mat),
 		"a rebuild reuses the same material instance")
