@@ -1820,7 +1820,6 @@ func _model_diag(iid: String) -> String:
 ## player's own windows keys' targets, then the events the tutorial saw are replayed: the moving, gathering,
 ## first-tools, first-stations and first-hunt chapters must all complete. The screenshot shows a card.
 const TUTORIAL_CHAPTERS := ["moving", "gathering", "first_tools", "first_stations", "first_hunt"]
-const DIG_DEFERRED_STEPS := ["mine_stone", "craft_tool", "use_tool"]; var _dig_deferred := ""   # Phase 300 → 303: a failed dig-to-rock (why, in `_dig_deferred`) is reported, not gated, and leaves these open
 
 ## Hold the right button over the middle of the view and drag: the camera orbits as a player's look does.
 func _look_around() -> void:
@@ -1898,26 +1897,25 @@ func _bare_hands_tools() -> String:
 	# Phase 290 — where the `mine_stone` marker points, dig the soil, then mine the Ferrite, top face by top face.
 	await _settle_unharmed()
 	var had := [_root._inventory.get_item_count("Soil"), _root._inventory.get_item_count("Ferrite")]
+	await _until(func(): return _root._tutorial_wiring.marker != null, 20.0)   # the marker search runs a few microseconds a frame
 	var spot: Dictionary = TutorialMarker.spot_for("mine_stone", _root._tutorial_wiring.marker, TutorialMarker.tile_of(_root._player.get_world_pos()), _root._voxel, TutorialRules.steps())
-	if spot.is_empty(): return "no mine_stone marker within reach of %s" % str(_root._player.get_world_pos())
+	if spot.is_empty(): return "no mine_stone marker within reach of %s (marker %s, step %s, search %s)" % [str(_root._player.get_world_pos()), str(_root._tutorial_wiring.marker), str(_root._tutorial_wiring._marker_step), str(_root._tutorial_wiring._search)]
 	var tile: Vector2i = spot["tile"]; var stand: Dictionary = TutorialMarker.tile_world_pos(tile, 0.0)
 	_teleport_to(stand["chunk"], stand["local"])
 	await _until(func(): return _root._chunk_manager.is_chunk_built(stand["chunk"]), STEP_TIMEOUT_SECS)   # `_hold_work` heals
-	var soil_secs: float = await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))   # 303: `dig` wants one Soil, from the surface, with the shovel
-	_teleport_to(stand["chunk"], stand["local"]); await _until(func(): return _root._chunk_manager.is_chunk_built(stand["chunk"]), STEP_TIMEOUT_SECS)
 	var runs: Array = _root._voxel.get_runs_at_tile(tile)
 	var here := TutorialMarker.tile_world_pos(tile, float((runs[-1] as Dictionary)["top"]))   # the marked boulder or surface rock: one stone-pick hold
 	var n := _mined.size()
 	var held: float = await _hold_work("block", "", TutorialMarker.to_vector(here), false, here)
 	GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
 	await _until(func(): return _mined.size() > n, 4.0)
+	# 303: the pick's brush takes a metre of ground round the rock, so the rock goes first and the soil `dig` wants (one Soil, from the surface, with the shovel) after, on what is left of the ground.
+	var soil_secs: float = await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))
 	var rocks: Array = _mined.slice(n).filter(func(m: Array) -> bool: return TutorialMarker.is_rock(str(m[0])))
 	var rock_budget := WorkTime.seconds(str(rocks[0][0]) if not rocks.is_empty() else "Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
 	if rocks.is_empty() or held < 0.0 or held > rock_budget or soil_secs >= DIG_TO_ROCK_BUDGET_S or _root._inventory.get_item_count("Soil") <= int(had[0]):
-		_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))   # a failed dig must not hold the pack at its cap
-		_dig_deferred = "marked rock at %s: held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s; pick %d, shovel %d, target %s" % [str(tile), str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(n)), _root._inventory.get_item_count("StonePick"), _root._inventory.get_item_count("StoneShovel"), str(_root._voxel.work_target(TutorialMarker.to_vector(here), Vector3.UP, here))]
-		print("[Playtest] tutorial marked rock, report only: ", _dig_deferred)
-		return ""
+		_root._inventory.consume_items(_DigPit.leftovers(_root._inventory))   # a failed mine must not hold the pack at its cap
+		return "marked rock at %s: held %s s (budgets: soil < %.1f s, rock <= %.1f s), mined %s; target %s" % [str(tile), str(held), DIG_TO_ROCK_BUDGET_S, rock_budget, str(_mined.slice(n)), str(_root._voxel.work_target(TutorialMarker.to_vector(here), Vector3.UP, here))]
 	print("[Playtest] bare hands: picked a branch and a stone, lashed %d tools, mined marked rock %.1f m from the search in %s s; %.1f s of the step left" % [BARE_HANDS_RECIPES.size(), float(spot.get("distance", 0.0)), str(held), float(_step_deadline_ms - Time.get_ticks_msec()) * 0.001])
 	# The pack has a weight cap and the rest of the step adds research materials and ingots: what the bare-hands
 	# work left behind (ore, soil, spare loose items, the used stone tools; the knife stays for the harvest) goes.
@@ -2058,9 +2056,8 @@ func _step_tutorial() -> Array:
 			open_steps.append(str(s["id"]))
 	wiring.slice.restart()   # a card to photograph: the session starts the tutorial over
 	await _until(func(): return wiring.card != null and wiring.card.visible, 1.0)
-	var deferred_only: bool = _dig_deferred != "" and open_steps.all(func(st: String) -> bool: return DIG_DEFERRED_STEPS.has(st))
-	var ok: bool = (missing.is_empty() or deferred_only) and wiring.card != null and wiring.card.visible
-	return [ok, "%d steps completed by the session; chapters missing: %s; open steps: %s%s" % [done.size(), str(missing), str(open_steps), " (dig-to-rock deferred to Phase 303)" if deferred_only else ""]]
+	var ok: bool = missing.is_empty() and wiring.card != null and wiring.card.visible
+	return [ok, "%d steps completed by the session; chapters missing: %s; open steps: %s" % [done.size(), str(missing), str(open_steps)]]
 
 ## Travel: two waystones set down with the player's own keys, attuned, then the intent; the body must land at the second.
 func _step_travel() -> Array:
