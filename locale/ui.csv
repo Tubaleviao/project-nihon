@@ -921,6 +921,7 @@ options.fps_cap,FPS cap (0 = none),Limite de FPS (0 = sem limite)
 options.render_scale,Render scale,Escala de renderização
 options.scale_mode,Upscaling,Ampliação
 options.terrain_quality,Terrain quality,Qualidade do terreno
+options.ground_cover_distance,Grass and bush distance (0 = none),Distância de grama e arbustos (0 = nenhuma)
 options.tutorial,Tutorial,Tutorial
 options.mouse_sensitivity,Mouse sensitivity,Sensibilidade do mouse
 options.invert_y,Invert vertical look,Inverter o olhar vertical

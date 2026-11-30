@@ -26,6 +26,10 @@ signal chunk_loaded(chunk_pos: Vector2i)
 ## chunk_pos : Vector2i  — grid coordinates of the chunk
 signal chunk_unloaded(chunk_pos: Vector2i)
 
+## Emitted by VoxelBuild when a chunk's ground surface is attached (a client that draws geometry; Phase 247): the
+## build's arrays and the chunk's root node, for the ground cover to emit from. Never synced.
+signal chunk_surface_built(chunk_pos: Vector2i, arrays: Dictionary, root: Node3D)
+
 # ---------------------------------------------------------------------------
 # Battle
 # ---------------------------------------------------------------------------

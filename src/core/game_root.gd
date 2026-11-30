@@ -549,9 +549,8 @@ func _build_and_boot() -> void:
 	# A voxel slice with no manager (an isolated rig) keeps the synchronous build.
 	_voxel.chunk_manager = _chunk_manager
 
-	# Minimap overlay (Phase 17) — top-right, biome-coloured chunk view. Pure
-	# presentation, so a headless dedicated server (Phase 27) skips it entirely,
-	# the same way the lighting block below does.
+	# Minimap overlay (Phase 17) — top-right, biome-coloured chunk view. Pure presentation, so a
+	# headless dedicated server (Phase 27) skips it entirely, like the lighting block below.
 	if not _is_server:
 		_distant = DistantTerrain.new()
 		_distant.name = "DistantTerrain"
@@ -560,6 +559,7 @@ func _build_and_boot() -> void:
 		# #444: no null guard, so the bands are always made (`_rebase` exists whenever this is not a server)
 		_rebase.targets.append_array([_distant, _distant.make_bands(self)])
 		_lod = preload("res://src/terrain/lod_terrain.gd").attach(self, _voxel, _rebase, _distant)
+		preload("res://src/terrain/ground_cover.gd").attach(self, _voxel, _chunk_manager)   # Phase 247: client-only
 		var minimap_layer := CanvasLayer.new()
 		minimap_layer.name = "MinimapLayer"
 		minimap_layer.layer = 20

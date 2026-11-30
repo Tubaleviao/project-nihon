@@ -9,6 +9,7 @@ extends RefCounted
 const Diag := preload("res://src/core/diag.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const LodRingPolicy := preload("res://src/terrain/lod_ring_policy.gd")
+const GroundCoverScript := preload("res://src/terrain/ground_cover.gd")
 const TerrainMaterialScript := preload("res://src/terrain/terrain_material.gd")
 const TreeMaterialScript := preload("res://src/world/tree_material.gd")
 const TutorialState := preload("res://src/tutorial/tutorial_state.gd")
@@ -48,6 +49,7 @@ const SPEC := {
 	"render_scale": { "tab": "graphics", "type": "float", "default": 1.0, "min": 0.5, "max": 1.0 },
 	"scale_mode": { "tab": "graphics", "type": "choice", "default": "native", "values": SCALE_MODES },
 	"terrain_quality": { "tab": "graphics", "type": "choice", "default": "auto", "values": TERRAIN_QUALITIES },
+	"ground_cover_distance": { "tab": "graphics", "type": "int", "default": 48, "min": 0, "max": 128 },   # Phase 247 — metres; 0 = no grass or bushes
 	"tutorial": { "tab": "game", "type": "bool", "default": true },
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },
@@ -176,6 +178,8 @@ static func apply(key: String, viewport: Viewport = null) -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(v) else DisplayServer.VSYNC_DISABLED)
 		"view_distance":
 			ProjectSettings.set_setting(LodRingPolicy.RINGS_SETTING, int(v))
+		"ground_cover_distance":
+			ProjectSettings.set_setting(GroundCoverScript.FADE_SETTING, int(v))
 		"fps_cap":
 			Engine.max_fps = int(v)
 		"render_scale", "scale_mode":

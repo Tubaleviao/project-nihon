@@ -168,6 +168,7 @@ func build_chunk(chunk_pos: Vector2i, heightmap: Array, arrays: Dictionary = {},
 			})
 			deposit_inst.material_override = chunk_mat
 			root.add_child(deposit_inst)
+		GameBus.chunk_surface_built.emit(chunk_pos, built, root)   # Phase 247: ground cover emits from this mesh
 
 	# --- Collision: ONE ConcavePolygonShape3D per chunk, from the same triangles
 	# the mesh shows. The per-row run-merge this replaces existed because
