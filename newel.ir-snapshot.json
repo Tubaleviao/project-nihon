@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:f0dacd2c592d8f6183f40c850e75f2858bb1745778c67e64aeb22ca51fe32d45",
+  "schemaHash": "sha256:b80db1ade68c7962f4f8d20cdc1b31d01dbdd8c72177b4636988d093ee5ab527",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -45062,6 +45062,124 @@
                 "oreShare": 0.15,
                 "host": "Ashite",
                 "rockyAboveMetres": 600
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "GroundCover": {
+        "name": "GroundCover",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Grass tufts and bushes on natural ground: per kind the terrain materials, biome densities, slope and altitude bands, scale range, surface alignment, level of detail and wind sway; plus the placement tile and the draw fade distances. Client-only.",
+        "goal": "Natural ground is not bare: grass and bushes grow where the biome says (Phase 247)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "tileMetres": {
+            "name": "tileMetres",
+            "type": "decimal",
+            "description": "Edge of a placement tile in metres",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 2
+          },
+          "cellTiles": {
+            "name": "cellTiles",
+            "type": "integer",
+            "description": "Tiles per streamed cell edge",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 8
+          },
+          "densityMax": {
+            "name": "densityMax",
+            "type": "decimal",
+            "description": "Largest tufts per 100 m2 any biome may have",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 400
+          },
+          "fade": {
+            "name": "fade",
+            "type": "json",
+            "description": "{ baseMetres, minMetres, maxMetres, falloff }: draw distance (scaled by the graphics option) and the density share left at its edge",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "baseMetres": 60,
+              "minMetres": 20,
+              "maxMetres": 160,
+              "falloff": 0.5
+            }
+          },
+          "kinds": {
+            "name": "kinds",
+            "type": "json",
+            "description": "{ <kind>: { materials, biomes {biome: per 100 m2}, slopeMin/Max, altitudeMin/Max, scaleMin/Max, alignToNormal, detail, windSway, meshKey } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "GrassTuft": {
+                "slopeMin": 0,
+                "slopeMax": 30,
+                "altitudeMin": 0,
+                "altitudeMax": 700,
+                "scaleMin": 0.6,
+                "scaleMax": 1.2,
+                "alignToNormal": true,
+                "detail": "full",
+                "windSway": 0.08,
+                "materials": [
+                  "TerrainGrass",
+                  "TerrainMoss"
+                ],
+                "meshKey": "tuft",
+                "biomes": {
+                  "TemperateForest": 14,
+                  "TemperateGrassland": 22,
+                  "Taiga": 8,
+                  "Savanna": 12,
+                  "TwilightGrove": 10
+                }
+              },
+              "Bush": {
+                "slopeMin": 0,
+                "slopeMax": 35,
+                "altitudeMin": 0,
+                "altitudeMax": 800,
+                "scaleMin": 0.8,
+                "scaleMax": 1.8,
+                "alignToNormal": false,
+                "detail": "coarse",
+                "windSway": 0.03,
+                "materials": [
+                  "TerrainGrass",
+                  "TerrainMoss"
+                ],
+                "meshKey": "bush",
+                "biomes": {
+                  "TemperateForest": 3,
+                  "TemperateGrassland": 1,
+                  "Taiga": 2,
+                  "Savanna": 2,
+                  "TwilightGrove": 4
+                }
               }
             }
           }

@@ -28,6 +28,7 @@ func _with_settings(fn: Callable) -> void:
 	var old_rings: Variant = ProjectSettings.get_setting("nihon/graphics/lod_rings")
 	var old_quality: Variant = ProjectSettings.get_setting("nihon/graphics/terrain_quality")
 	var old_sway: Variant = ProjectSettings.get_setting("nihon/graphics/tree_sway", true)
+	var old_cover: Variant = ProjectSettings.get_setting("nihon/graphics/ground_cover_distance", 60.0)
 	var old_vol: Array = []
 	for b in BUSES:
 		old_vol.append(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(b)))
@@ -45,6 +46,7 @@ func _with_settings(fn: Callable) -> void:
 	ProjectSettings.set_setting("nihon/graphics/lod_rings", old_rings)
 	ProjectSettings.set_setting("nihon/graphics/terrain_quality", old_quality)
 	ProjectSettings.set_setting("nihon/graphics/tree_sway", old_sway)
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old_cover)
 	var i := 0
 	for b in BUSES:
 		var idx := AudioServer.get_bus_index(b)
@@ -59,7 +61,7 @@ func _test_round_trip() -> void:
 			"volume_ui": 0.6, "window_mode": "windowed",
 			"resolution": "1600x900", "vsync": false, "view_distance": 3, "fps_cap": 120, "render_scale": 0.75,
 			"scale_mode": "fsr2", "terrain_quality": "low", "tutorial": false, "mouse_sensitivity": 1.5, "invert_y": true,
-			"camera_shake": false, "hit_stop": false,
+			"camera_shake": false, "hit_stop": false, "ground_cover": "far",
 		}
 		assert_eq(changes.size(), GameSettings.SPEC.size(), "the test changes every setting")
 		var vp := SubViewport.new()
@@ -81,6 +83,7 @@ func _test_round_trip() -> void:
 		assert_eq(int(ProjectSettings.get_setting("nihon/graphics/lod_rings")), 3, "view distance sets the LOD rings")
 		assert_eq(int(ProjectSettings.get_setting("nihon/graphics/terrain_quality")), 0, "terrain quality applied")
 		assert_false(TreeMaterial.sway_enabled(), "low terrain quality turns tree sway off (Phase 283)")
+		assert_eq(float(ProjectSettings.get_setting("nihon/graphics/ground_cover_distance")), 120.0, "ground cover distance applied")
 		assert_eq(vp.scaling_3d_mode, Viewport.SCALING_3D_MODE_FSR2, "FSR 2 upscaling applied")
 		assert_true(is_equal_approx(vp.scaling_3d_scale, 0.75), "render scale applied")
 		assert_false(bool(TutorialState.load_state()["enabled"]), "the tutorial flag is saved where the tutorial reads it")

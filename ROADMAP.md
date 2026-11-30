@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 238–245, 248–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,23 +40,22 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 247 | Ground cover: grass and bushes by biome |
-| 2 | 304 | The camera never goes into the ground |
-| 3 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
-| 4 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
-| 5 | 307 | A new world starts in the morning |
-| 6 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
-| 7 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
-| 8 | 310 | Durability in the hotbar, and an item's details on right click |
-| 9 | 311 | E interacts with the world, and an E shows what it will touch |
-| 10 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 11 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 12 | 235 | Roads |
-| 13 | 234 | Boats |
-| 14 | 258 | The public wiki and the community channels |
-| 15 | 299 | Many registries: signed entries, gossip and no single owner |
-| 16 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 304 | The camera never goes into the ground |
+| 2 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
+| 3 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
+| 4 | 307 | A new world starts in the morning |
+| 5 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
+| 6 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
+| 7 | 310 | Durability in the hotbar, and an item's details on right click |
+| 8 | 311 | E interacts with the world, and an E shows what it will touch |
+| 9 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
+| 10 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 11 | 235 | Roads |
+| 12 | 234 | Boats |
+| 13 | 258 | The public wiki and the community channels |
+| 14 | 299 | Many registries: signed entries, gossip and no single owner |
+| 15 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -216,7 +215,7 @@ detail and caching (243–244), and later flight (237), the planet bake (245) an
 | 244 | A chunk cache on disk: the host keeps generated chunks, the client keeps built meshes | Done ([phases-244.md](docs/roadmap-history/phases-244.md)) |
 | 245 | The planet bake: continents, rivers with flow, erosion and biomes at 2 km | Done (split; the rest is 302) |
 | 246 | The regional bake: 2 m erosion detail in 4 km regions, on demand around players | Parked |
-| 247 | Ground cover: grass and bushes by biome, culled by distance | Open |
+| 247 | Ground cover: grass and bushes by biome, culled by distance | Done ([phases-247.md](docs/roadmap-history/phases-247.md)) |
 | 302 | The planet bake, part 2: hydraulic erosion, biomes, macro height from the bake and the host's copy | Done |
 
 ### Arc: digging worth doing (Phases 300–301, 303)
@@ -766,37 +765,6 @@ velocity; the steady worker cap starts at half the cores and moves once a second
 the body; the ground surface of a chunk is a `ChunkSurface` (RenderingServer mesh and instance) when
 `VoxelBuild.render_server_surfaces` is on (the game, not the suite's rigs). The `flight` step is gated
 by CI's playtest run; no release-build numbers were recorded in this PR.
-
-## Phase 247 — Ground cover: grass and bushes by biome, culled by distance
-
-Trees use `multimesh_pool.gd` and impostors (Phase 23). Natural ground has no grass or bushes.
-
-- Ground cover per biome in the fabric (separate PR): plant kinds, density, and the terrain materials
-  they grow on (grass on grass, none on rock or snow). Each kind also carries the placement filters of
-  GDVoxelTerrain's `JarTerrainPopulator` (revised 2026-11-25): a slope range (from the mesh normal),
-  an altitude band, a scale range and whether it aligns to the surface normal (grass does, bushes stay
-  upright).
-- A dug, filled or flattened surface (Phases 300–301) shows soil or rock, not the biome's surface
-  material, so nothing grows on it: the material filter reads the drawn vertex's dominant weight.
-- Placement is a pure function of (seed, tile), so every client puts the same tufts in the same places.
-  It is client-only, never synced, and absent on the headless server.
-- **On the drawn surface** (Phase 249, ported from godot_voxel's instancer, MIT notice in the file and
-  a row in `native/THIRD_PARTY.md`): (seed, tile) decides whether and what grows and its jitter; the
-  height and normal come from the chunk's built mesh (the triangle under that point), so a tuft never
-  floats or sinks where the smooth surface sits off the run top. Each plant kind has a level of detail:
-  grass only on full-detail chunks, bushes on coarse ones too. A rebuilt chunk re-emits from its new
-  mesh, so nothing is saved.
-- Drawn with the MultiMesh pool in cells around the camera, with a density that falls with distance,
-  and gone past a fade distance set by the graphics option. A wind sway in the vertex shader. A placed
-  block or a mined tile removes the cover there.
-
-**Acceptance criteria**
-- `npm run validate` and `check-drift` pass. A `tools/check_*.js` rejects ground cover on a material
-  that is not a terrain material.
-- Suite tests: placement is identical for the same seed and tile, nothing grows on rock, snow, water
-  or a placed block, nor on a slope or altitude outside its kind's range, nor in a fresh dig (Phase
-  300), and density falls with distance.
-- The playtest `walk` and `flight` steps meet their budgets with ground cover on.
 
 ## Phase 304 — The camera never goes into the ground
 

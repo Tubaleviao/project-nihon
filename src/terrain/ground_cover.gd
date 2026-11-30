@@ -1,0 +1,123 @@
+extends Node3D
+## Phase 247 — the drawn ground cover of one chunk: one MultiMeshInstance3D per (kind, distance band), children of the
+## chunk's root, so a rebuilt or unloaded chunk takes its cover with it. Distance culling is the renderer's own
+## `visibility_range_end`, density falls with distance through the three bands (`GroundCoverRules.band_of`). Client
+## only: its one caller (`VoxelBuild.build_chunk`) sits inside the `attach_geometry` branch, so a headless or server
+## boot attaches nothing.
+
+const Rules := preload("res://src/terrain/ground_cover_rules.gd")
+const SHADER := preload("res://src/terrain/ground_cover.gdshader")
+
+static var _meshes: Dictionary = {}
+static var _material: ShaderMaterial = null
+
+## The node for a chunk's built `arrays`, or null when nothing grows there (or ground cover is off).
+static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: String) -> Node3D:
+	var t := Rules.table()
+	var fade := Rules.fade_metres(t)
+	if fade <= 0.0:
+		return null
+	var plants := Rules.plan(arrays, chunk_pos, seed_v, biome, t)
+	if plants.is_empty():
+		return null
+	var falloff := float((t["fade"] as Dictionary).get("falloff", 0.5))
+	var node := Node3D.new()
+	node.name = "Cover"
+	var groups := {}
+	for p in plants:
+		var key := "%s/%d" % [p["kind"], Rules.band_of(float(p["rank"]), falloff)]
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(p)
+	for key in groups:
+		var list: Array = groups[key]
+		var parts := str(key).split("/")
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_for(str(((t["kinds"] as Dictionary)[parts[0]] as Dictionary).get("meshKey", "tuft")))
+		mm.instance_count = list.size()
+		for i in list.size():
+			var p: Dictionary = list[i]
+			mm.set_instance_transform(i, transform_of(p))
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = material()
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inst.visibility_range_end = Rules.band_range_end(int(parts[1]), fade)
+		inst.set_instance_shader_parameter("sway_amount", float(((t["kinds"] as Dictionary)[parts[0]] as Dictionary).get("windSway", 0.0)))
+		node.add_child(inst)
+	return node
+
+## A plant's transform: upright or leaning with its normal, turned by its yaw, scaled.
+static func transform_of(p: Dictionary) -> Transform3D:
+	var up: Vector3 = p["normal"]
+	var basis := Basis()
+	if up.dot(Vector3.UP) < 0.9999:
+		var axis := Vector3.UP.cross(up).normalized()
+		basis = Basis(axis, acos(clampf(Vector3.UP.dot(up), -1.0, 1.0)))
+	basis = basis * Basis(Vector3.UP, float(p["yaw"]))
+	basis = basis.scaled(Vector3.ONE * float(p["scale"]))
+	return Transform3D(basis, p["pos"])
+
+## Shared sway material: the wind moves the top of each plant (vertex height above its root).
+static func material() -> ShaderMaterial:
+	if _material == null:
+		_material = ShaderMaterial.new()
+		_material.shader = SHADER
+	return _material
+
+## The placeholder meshes, generated in code: crossed quads for a tuft, a squat low-poly sphere for a bush.
+static func mesh_for(key: String) -> Mesh:
+	if _meshes.has(key):
+		return _meshes[key]
+	var m: Mesh = _bush_mesh() if key == "bush" else _tuft_mesh()
+	_meshes[key] = m
+	return m
+
+static func _tuft_mesh() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var w := 0.35
+	var h := 0.55
+	for k in 3:
+		var a := float(k) * PI / 3.0
+		var d := Vector3(cos(a), 0.0, sin(a)) * w
+		var base := v.size()
+		v.append_array([-d, d, d + Vector3.UP * h * 0.8, -d + Vector3.UP * h * 0.8])
+		uv.append_array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2])
+	return _mesh(v, uv, idx)
+
+static func _bush_mesh() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var rings := 3
+	var seg := 6
+	for r in rings + 1:
+		var phi := float(r) / float(rings) * PI * 0.5
+		for s in seg:
+			var th := float(s) / float(seg) * TAU
+			v.append(Vector3(cos(th) * cos(phi) * 0.5, sin(phi) * 0.45, sin(th) * cos(phi) * 0.5))
+			uv.append(Vector2(float(s) / float(seg), float(r) / float(rings)))
+	for r in rings:
+		for s in seg:
+			var a := r * seg + s
+			var b := r * seg + (s + 1) % seg
+			idx.append_array([a, b, a + seg, b, b + seg, a + seg])
+	return _mesh(v, uv, idx)
+
+static func _mesh(v: PackedVector3Array, uv: PackedVector2Array, idx: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var normals := PackedVector3Array()
+	for p in v:
+		normals.append(Vector3.UP)
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
