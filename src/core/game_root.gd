@@ -447,7 +447,6 @@ func _build_and_boot() -> void:
 	_tree.voxel_slice         = _voxel
 	_tree.station_slice       = _station
 	_tree.record_writer       = _chunk_manager.update_record
-	_voxel._edit.record_writer = _chunk_manager.update_record   # Phase 303: a chunk's boulders are laid once, then its record says so
 	_tree.frontier_ready      = _chunk_manager.can_record_now
 	# Phase 282 — a felled tree falls away from the feller (wired here with the tree's other collaborators, issue #709).
 	_tree.feller_pos          = func(pid: String) -> Variant: return _chest_wiring.player_pos(pid if pid != "" else _registry.local_player_id)

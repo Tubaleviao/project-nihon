@@ -863,8 +863,7 @@ func reset_rebuild_requests() -> void:
 var _seam_revision: Dictionary = {}
 
 ## Phase 42 review — spawn a chunk's per-chunk creature and tree budgets. Called once the
-## chunk's GROUND EXISTS (see `_apply_build_entry`) rather than when it enters the
-## streamed set, so no body stands on a chunk that has not been built yet.
+## chunk's GROUND EXISTS (see `_apply_build_entry`) rather than when it enters the streamed set, so no body stands on an unbuilt chunk.
 ## Spawn a chunk's contents once per residency, and not while its generation record is still deferred:
 ## the record may rebuild the ground, and a population placed on the plain generator's ground would
 ## stand under the player's edits of the rebuilt one. `_record_deferred` spawns it once the record lands.
@@ -876,8 +875,7 @@ func _spawn_contents_once(key: String, chunk_pos: Vector2i) -> void:
 
 func _spawn_chunk_contents(chunk_pos: Vector2i) -> void:
 	TickProbe.begin("chunk_contents")   # Phase 189: the flight report's breakdown
-	if voxel_slice != null and voxel_slice.has_method("lay_chunk_boulders"):
-		voxel_slice.lay_chunk_boulders(chunk_pos)   # Phase 303: biome boulders first, so creatures and trees stand on the final ground
+	if voxel_slice != null and voxel_slice.get("_edit") != null: voxel_slice._edit.lay_chunk_boulders(chunk_pos)   # Phase 303: biome boulders first, so creatures and trees stand on the final ground
 	if creature_slice != null and creature_slice.has_method("spawn_for_chunk"):
 		creature_slice.spawn_for_chunk(chunk_pos)
 	if tree_slice != null and tree_slice.has_method("spawn_for_chunk"):

@@ -381,6 +381,8 @@ var record_writer: Callable = Callable()
 ## Phase 303 — a freshly recorded chunk (record `o` == 0) gets its biome's boulders once, then its record says so.
 ## A chunk recorded before boulders (no `o`) never changes. Host only; `ChunkManager._spawn_chunk_contents` calls it once the chunk is built and recorded, before creatures and trees stand on it.
 func lay_chunk_boulders(chunk: Vector2i) -> void:
+	if not record_writer.is_valid() and s.chunk_manager != null and s.chunk_manager.has_method("update_record"):
+		record_writer = s.chunk_manager.update_record   # the record says the boulders are laid
 	if not s.is_authoritative or s.terrain_slice == null or not record_writer.is_valid():
 		return
 	var canon := TerrainSlice.wrap_chunk(chunk)

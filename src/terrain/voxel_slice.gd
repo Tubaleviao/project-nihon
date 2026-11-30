@@ -93,10 +93,7 @@ extends Node
 ## first place, and the merge key — material/colour — is exactly the attribute a
 ## merged quad has to share.
 const Diag := preload("res://src/core/diag.gd")
-
-## Shared box authoring for the vein deposits (Phase 31).
 const MeshUtil := preload("res://src/core/mesh_util.gd")
-## Phase 43 — the deterministic ore field: veins, their depth band and ley gate.
 const OreField := preload("res://src/terrain/ore_field.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
@@ -612,7 +609,6 @@ static func build_runs(chunk_pos: Vector2i, heightmap: Array, input: Dictionary)
 			BouldersRules.thin_runs(native["runs"], func(xz: Vector2) -> String: return blended_biome(xz, bm, biome_of(xz, bm)))
 			return native
 	return build_runs_gd(chunk_pos, heightmap, input)
-
 ## Phase 168 — what the native `build_runs` cannot read itself, snapshotted once (fabric tables are fixed
 ## after boot) and warmed from `_ready`; `NativeBuilder.memo` fills it under a lock for a worker that gets there first.
 static func native_runs_cfg() -> Dictionary:
@@ -1262,11 +1258,6 @@ func _make_terrain_material() -> ShaderMaterial:
 
 func _on_chunk_ready(chunk_pos: Vector2i, heightmap: Array) -> void:
 	build_chunk(chunk_pos, heightmap)
-	_edit.lay_chunk_boulders(chunk_pos)   # Phase 303
-
-## Phase 303 — lay a freshly recorded chunk's boulders (host only; no-op otherwise).
-func lay_chunk_boulders(chunk_pos: Vector2i) -> void:
-	_edit.lay_chunk_boulders(chunk_pos)
 
 func _on_mine_requested(position: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> void:
 	_edit._on_mine_requested(position, normal, player_id, exact)

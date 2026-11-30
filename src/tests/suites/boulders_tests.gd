@@ -160,6 +160,7 @@ func _test_chunk_record_flag() -> void:
 
 class LaySpy extends Node:
 	var laid: Array = []
+	var _edit: Node = self
 	func lay_chunk_boulders(c: Vector2i) -> void:
 		laid.append(c)
 
