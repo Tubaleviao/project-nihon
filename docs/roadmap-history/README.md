@@ -107,6 +107,7 @@ covers `src/`, `tools/`, the live docs and `CLAUDE.md`; this archive is excluded
 | 255 | [phases-255.md](phases-255.md) |
 | 256 | [phases-256.md](phases-256.md) |
 | 257 | [phases-257.md](phases-257.md) |
+| 247 | [phases-247.md](phases-247.md) |
 | 300 | [phases-300.md](phases-300.md) |
 | 301 | [phases-301.md](phases-301.md) |
 | 302 | [phases-245-302.md](phases-245-302.md) |
