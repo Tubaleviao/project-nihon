@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/groundcover.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+densityMax = 40.0
+slopeMaxDegrees = 60.0
+scaleMax = 4.0
+lods = ["full","coarse"]
+kinds = {"GrassTuft":{"materials":["TerrainGrass"],"biomes":["TemperateForest","TemperateGrassland","Taiga","Savanna"],"density":12,"slopeMinDegrees":0,"slopeMaxDegrees":35,"altitudeMinMetres":1.5,"altitudeMaxMetres":600,"scaleMin":0.7,"scaleMax":1.2,"alignToNormal":true,"lod":"full"},"TallGrass":{"materials":["TerrainGrass"],"biomes":["TemperateGrassland","Savanna"],"density":4,"slopeMinDegrees":0,"slopeMaxDegrees":25,"altitudeMinMetres":1.5,"altitudeMaxMetres":500,"scaleMin":0.9,"scaleMax":1.5,"alignToNormal":true,"lod":"full"},"Bush":{"materials":["TerrainGrass"],"biomes":["TemperateForest","TemperateGrassland","Taiga","Savanna"],"density":0.15,"slopeMinDegrees":0,"slopeMaxDegrees":30,"altitudeMinMetres":1.5,"altitudeMaxMetres":600,"scaleMin":0.8,"scaleMax":1.4,"alignToNormal":false,"lod":"coarse"},"MossTuft":{"materials":["TerrainMoss"],"biomes":["TwilightGrove"],"density":8,"slopeMinDegrees":0,"slopeMaxDegrees":35,"altitudeMinMetres":1.5,"altitudeMaxMetres":900,"scaleMin":0.6,"scaleMax":1.1,"alignToNormal":true,"lod":"full"},"GlowBush":{"materials":["TerrainMoss"],"biomes":["TwilightGrove"],"density":0.1,"slopeMinDegrees":0,"slopeMaxDegrees":30,"altitudeMinMetres":1.5,"altitudeMaxMetres":900,"scaleMin":0.8,"scaleMax":1.3,"alignToNormal":false,"lod":"coarse"}}
+description = "Grass and bushes on natural ground: per plant kind the terrain materials and biomes it grows on, a density, a slope range, an altitude band, a scale range, whether it aligns to the surface normal and the coarsest chunk detail it is drawn at. Client-only."
+tags = ["world-system"]
