@@ -54,11 +54,19 @@ static func density_factor(distance: float, fade_metres: float) -> float:
 ## The plants on `tile`: `[{ kind, offset: Vector2 (metres inside the tile), scale, yaw, align }]`, sorted by kind name so
 ## the result is stable. `distance` and `fade_metres` thin the density with distance from the camera.
 static func plants_in_tile(world_seed: int, tile: Vector2i, site: Dictionary, distance: float, fade_metres: float) -> Array:
-	var out: Array = []
 	var factor := density_factor(distance, fade_metres)
 	if factor <= 0.0:
+		return []
+	return ranked_plants(world_seed, tile, site, kinds(), factor)
+
+## The plants of `tile` at the density share `keep` (0..1), each with a `thr` in [0, 1]: it is drawn while the share
+## in effect is at least `thr`, so a plant that shows at a far, thin share still shows when closer (the thinning
+## removes plants, it never moves them), and the expected count at share f is f times the full density. `table` is the
+## fabric `kinds` (a worker passes its own copy). Pure, so every client puts the same tufts in the same places.
+static func ranked_plants(world_seed: int, tile: Vector2i, site: Dictionary, table: Dictionary, keep: float) -> Array:
+	var out: Array = []
+	if keep <= 0.0:
 		return out
-	var table := kinds()
 	var names: Array = table.keys()
 	names.sort()
 	for ki in names.size():
@@ -66,14 +74,17 @@ static func plants_in_tile(world_seed: int, tile: Vector2i, site: Dictionary, di
 		var kind: Dictionary = table[name]
 		if not grows(kind, site):
 			continue
-		var expect := float(kind["density"]) * TILE_AREA_M2 * factor
+		var expect := float(kind["density"]) * TILE_AREA_M2
 		var salt := (ki + 1) * 1000
-		var count := mini(MAX_PER_TILE, int(floor(expect)) + (1 if unit(world_seed, tile, salt) < expect - floor(expect) else 0))
-		for i in count:
+		var smin := float(kind["scaleMin"])
+		for i in mini(MAX_PER_TILE, ceili(expect)):
+			var thr := (float(i) + unit(world_seed, tile, salt + 100 + i)) / expect
+			if thr > keep:
+				continue
 			var s := salt + 1 + i * 4
-			var smin := float(kind["scaleMin"])
 			out.append({
 				"kind": name,
+				"thr": minf(thr, 1.0),
 				"offset": Vector2(unit(world_seed, tile, s), unit(world_seed, tile, s + 1)) * 0.5,
 				"scale": lerpf(smin, float(kind["scaleMax"]), unit(world_seed, tile, s + 2)),
 				"yaw": unit(world_seed, tile, s + 3) * TAU,
