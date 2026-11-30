@@ -3,6 +3,7 @@ extends "res://src/tests/test_support.gd"
 ## natural-ground fills, and pick-only rock.
 
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
+const WorkHost := preload("res://src/core/work_host.gd")
 
 func register() -> void:
 	_run_test("boulders: topsoil thins to zero in a biome's rocky band and only there", _test_rocky_topsoil)
@@ -92,6 +93,19 @@ func _test_pick_only() -> void:
 	r = v.mine_block(aim, Vector3.UP, "")
 	assert_true(bool(r.get("success", false)), "a stone pick takes it")
 	assert_eq(str(r.get("material", "")), "Ferrite", "and yields Ferrite")
+	# The work host starts no hold on rock without a pick.
+	var inv3 := InventorySlice.new()
+	add_child(inv3)
+	v.inventory_slice = inv3
+	v._edit.lay_boulders([{ "xz": Vector2(12.25, 12.25), "radius": 0.5, "height": 0.6, "material": "Ferrite" }])
+	var wh := WorkHost.new()
+	wh.voxel_slice = v
+	var t2: Vector2i = v._world_to_tile(Vector2(12.25, 12.25))
+	var aim2 := Vector3(12.25, float(v.get_runs_at_tile(t2)[-1]["top"]), 12.25)
+	assert_true(wh.resolve("", "block", "", aim2, Vector3.UP, {}).is_empty(), "no hold starts on a boulder with bare hands")
+	inv3.add_item("StonePick", 1)
+	assert_true(not wh.resolve("", "block", "", aim2, Vector3.UP, {}).is_empty(), "a pick starts the hold")
+	inv3.free()
 	inv.free()
 	inv2.free()
 	v.free()
