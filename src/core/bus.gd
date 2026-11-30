@@ -135,10 +135,11 @@ signal block_edit_intent(action: String, position: Vector3, normal: Vector3, mat
 ## (`{ tile: Vector2i, bottom, top }`, `{}` when the host sent none), which the client compares with its own.
 signal block_edit_acked(seq: int, accepted: bool, span: Dictionary)
 
-## PR #648 review — host: the span a mine or placement just changed (emitted just before its `block_changed`), so
-## the answer to a client's prediction can carry it.
 ## Phase 303 — a newcomer spawned at `centre` (world XZ): the host lays the fabric minimum of boulders round it.
 signal newcomer_boulders_requested(centre: Vector2, player_id: String)
+
+## PR #648 review — host: the span a mine or placement just changed (emitted just before its `block_changed`), so
+## the answer to a client's prediction can carry it.
 signal block_edit_span(tile: Vector2i, bottom: float, top: float)
 
 ## Phase 263 — client: a predicted edit was rolled back (`reason`: "refused" by the host, or "timeout").

@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("boulders: laying a plan fills natural ground with host rock and Ferrite, once", _test_lay)
 	_run_test("boulders: a chunk's plan follows the biome density and keeps off the edge", _test_chunk_plan)
 	_run_test("boulders: a freshly recorded chunk is laid once and a pre-boulder chunk never", _test_chunk_record_flag)
+	_run_test("boulders: a streamed chunk's contents spawn lays its boulders first", _test_streamed_chunk_lays)
 	_run_test("boulders: bare hands cannot take natural rock, a pick can", _test_pick_only)
 
 func _test_rocky_topsoil() -> void:
@@ -155,3 +156,27 @@ func _test_chunk_record_flag() -> void:
 	ChunkRecords.clear()
 	terrain.free()
 	v.free()
+
+
+class LaySpy extends Node:
+	var laid: Array = []
+	func lay_chunk_boulders(c: Vector2i) -> void:
+		laid.append(c)
+
+## The production path (ChunkManager streaming a chunk in) reaches `lay_chunk_boulders`; `chunk_ready` never fires there.
+func _test_streamed_chunk_lays() -> void:
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	var real: Node = cm.voxel_slice
+	var spy := LaySpy.new()
+	add_child(spy)
+	cm.voxel_slice = spy
+	cm.load_chunk(Vector2i(0, 0))
+	_wait_for_builds(cm)
+	assert_eq(spy.laid.size(), 1, "a built chunk's contents spawn lays its boulders once")
+	cm.voxel_slice = real
+	rig["cm"].free()
+	rig["voxel"].free()
+	rig["terrain"].free()
+	rig["player"].free()
+	spy.free()

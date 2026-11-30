@@ -876,6 +876,8 @@ func _spawn_contents_once(key: String, chunk_pos: Vector2i) -> void:
 
 func _spawn_chunk_contents(chunk_pos: Vector2i) -> void:
 	TickProbe.begin("chunk_contents")   # Phase 189: the flight report's breakdown
+	if voxel_slice != null and voxel_slice.has_method("lay_chunk_boulders"):
+		voxel_slice.lay_chunk_boulders(chunk_pos)   # Phase 303: biome boulders first, so creatures and trees stand on the final ground
 	if creature_slice != null and creature_slice.has_method("spawn_for_chunk"):
 		creature_slice.spawn_for_chunk(chunk_pos)
 	if tree_slice != null and tree_slice.has_method("spawn_for_chunk"):

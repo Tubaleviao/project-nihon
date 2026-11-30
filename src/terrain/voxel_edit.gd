@@ -191,10 +191,11 @@ func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
 	if vein.is_empty():
 		var biome = s._biome_at(xz)
 		# The soil is the one the surface draws: the tile's BLENDED biome (Phase 64).
-		var b: Variant = GameData.BIOMES.get(s.shown_biome_at(xz), null)
+		var shown_name: String = s.shown_biome_at(xz)
+		var b: Variant = GameData.BIOMES.get(shown_name, null)
 		var topsoil: Variant = b.get("topsoilDepth") if b != null else null
 		if b != null and topsoil != null:   # Phase 303: rocky mountains have no soil at their surface
-			topsoil = BouldersRules.topsoil_depth(s.shown_biome_at(xz), float(s._base_top_for_tile(tile)), float(topsoil))
+			topsoil = BouldersRules.topsoil_depth(shown_name, float(s._base_top_for_tile(tile)), float(topsoil))
 		if b != null and b.get("soilMaterial") != null \
 				and depth < float(topsoil if topsoil != null else 0.0):
 			return { "material": str(b.get("soilMaterial")), "quantity": 1, "vein": {} }
@@ -378,13 +379,13 @@ func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
 var record_writer: Callable = Callable()
 
 ## Phase 303 — a freshly recorded chunk (record `o` == 0) gets its biome's boulders once, then its record says so.
-## A chunk recorded before boulders (no `o`) never changes. Host only; the chunk must be built.
+## A chunk recorded before boulders (no `o`) never changes. Host only; `ChunkManager._spawn_chunk_contents` calls it once the chunk is built and recorded, before creatures and trees stand on it.
 func lay_chunk_boulders(chunk: Vector2i) -> void:
 	if not s.is_authoritative or s.terrain_slice == null or not record_writer.is_valid():
 		return
 	var canon := TerrainSlice.wrap_chunk(chunk)
 	var rec := ChunkRecords.get_record(canon)
-	if rec.is_empty() or int(rec.get("o", 1)) != 0 or not s._chunks.has(s._chunk_key(chunk)):
+	if rec.is_empty() or int(rec.get("o", 1)) != 0:
 		return
 	var extent: float = float(s.CHUNK_SIZE) * s.TILE_SIZE
 	var biome := str(rec["b"])
