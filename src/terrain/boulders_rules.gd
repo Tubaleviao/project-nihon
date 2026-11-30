@@ -99,3 +99,34 @@ static func newcomer_plan(world_seed: int, player_id: String, centre: Vector2, h
 		out.append({ "xz": p, "radius": size * 0.5, "height": size * 0.6,
 			"material": ore if out.size() < ores else host })
 	return out
+
+## Phase 303 — the boulders of one freshly recorded chunk: `density` per hectare of the biome's row, a fixed number
+## from the seed and chunk (fractional part by a roll), each at least `sizeMax` from the chunk's edge so the build
+## never reaches a neighbour that is not loaded. `chunk_origin` and `extent` are world metres of the chunk.
+## Pure and deterministic in `world_seed` and `chunk`. Each is `{ xz, radius, height, material }`.
+static func chunk_plan(world_seed: int, chunk: Vector2i, chunk_origin: Vector2, extent: float, host: String, biome_row: Dictionary) -> Array:
+	var density := float(biome_row.get("density", 0.0))
+	if density <= 0.0:
+		return []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d#%d,%d#chunk_boulders" % [world_seed, chunk.x, chunk.y])
+	var expected := density * extent * extent / 10000.0
+	var count := int(floor(expected)) + (1 if rng.randf() < expected - floor(expected) else 0)
+	var smin := float(biome_row.get("sizeMinMetres", 0.5))
+	var smax := float(biome_row.get("sizeMaxMetres", 1.5))
+	var share := float(biome_row.get("oreShare", 0.0))
+	var ore := str((_res().get("oreMaterial")) if _res() != null else "Ferrite")
+	var out: Array = []
+	var guard := 0
+	while out.size() < count and guard < count * 20 + 20:
+		guard += 1
+		var p := chunk_origin + Vector2(rng.randf_range(smax, extent - smax), rng.randf_range(smax, extent - smax))
+		var size := rng.randf_range(smin, smax)
+		var clear := true
+		for b in out:
+			if p.distance_to(b["xz"]) < (size + float(b["radius"]) * 2.0) * 0.5 + 0.5:
+				clear = false
+				break
+		if clear:
+			out.append({ "xz": p, "radius": size * 0.5, "height": size * 0.6, "material": ore if rng.randf() < share else host })
+	return out

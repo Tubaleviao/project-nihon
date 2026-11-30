@@ -2,6 +2,8 @@ extends "res://src/tests/test_support.gd"
 ## Phase 303 — rock at hand: the rocky-mountain topsoil rule, the newcomer boulder plan and its placement as
 ## natural-ground fills, and pick-only rock.
 
+const RegionStore := preload("res://src/persistence/region_store.gd")
+const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const WorkHost := preload("res://src/core/work_host.gd")
 
@@ -9,6 +11,8 @@ func register() -> void:
 	_run_test("boulders: topsoil thins to zero in a biome's rocky band and only there", _test_rocky_topsoil)
 	_run_test("boulders: the newcomer plan holds the fabric minimum, is deterministic and never overlaps", _test_newcomer_plan)
 	_run_test("boulders: laying a plan fills natural ground with host rock and Ferrite, once", _test_lay)
+	_run_test("boulders: a chunk's plan follows the biome density and keeps off the edge", _test_chunk_plan)
+	_run_test("boulders: a freshly recorded chunk is laid once and a pre-boulder chunk never", _test_chunk_record_flag)
 	_run_test("boulders: bare hands cannot take natural rock, a pick can", _test_pick_only)
 
 func _test_rocky_topsoil() -> void:
@@ -108,4 +112,46 @@ func _test_pick_only() -> void:
 	inv3.free()
 	inv.free()
 	inv2.free()
+	v.free()
+
+func _test_chunk_plan() -> void:
+	var row := BouldersRules.row("Alpine")
+	var a := BouldersRules.chunk_plan(5, Vector2i(2, -3), Vector2(64.0, -96.0), 32.0, "Ashite", row)
+	assert_eq(BouldersRules.chunk_plan(5, Vector2i(2, -3), Vector2(64.0, -96.0), 32.0, "Ashite", row), a, "the same chunk lays the same boulders")
+	var total := 0
+	for cx in 40:
+		var plan := BouldersRules.chunk_plan(5, Vector2i(cx, 0), Vector2(cx * 32.0, 0.0), 32.0, "Ashite", row)
+		total += plan.size()
+		for b in plan:
+			var xz: Vector2 = b["xz"]
+			assert_true(xz.x - cx * 32.0 >= 1.4 and xz.x - cx * 32.0 <= 30.6 and xz.y >= 1.4 and xz.y <= 30.6, "a boulder keeps off the chunk's edge")
+	var expect := float(row["density"]) * 32.0 * 32.0 / 10000.0 * 40.0
+	assert_true(absf(float(total) - expect) < expect * 0.5, "the count follows the biome density (%d vs %.1f)" % [total, expect])
+	assert_eq(BouldersRules.chunk_plan(5, Vector2i(0, 0), Vector2.ZERO, 32.0, "Ashite", BouldersRules.row("Ocean")), [], "an ocean chunk has none")
+
+func _test_chunk_record_flag() -> void:
+	var rec := RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 0 })
+	assert_eq(int(rec.get("o", -1)), 0, "a due chunk keeps o = 0")
+	rec = RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 7 })
+	assert_true(not rec.has("o"), "a bad flag is dropped alone")
+	rec = RegionStore.normalize_gen({ "v": 12, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0] })
+	assert_true(not rec.has("o"), "a chunk recorded before boulders has no flag and is never laid")
+	# lay_chunk_boulders: a recorded chunk with o = 0 is laid once, then written back with o = 1.
+	var v := _make_voxel()
+	var written: Array = []
+	v._edit.record_writer = func(c: Vector2i, r: Dictionary) -> void: written.append([c, r])
+	var terrain := TerrainSlice.new()
+	add_child(terrain)
+	terrain.set_world_seed(11)
+	v.terrain_slice = terrain
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "VolcanicBadlands", "h": [2.0, 2.0, 2.0, 2.0], "o": 0 }))
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_eq(written.size(), 1, "the record is written back once")
+	assert_eq(int(written[0][1]["o"]), 1, "with o = 1")
+	assert_true(not v._edits.is_empty(), "the dense biome laid boulders as edits")
+	ChunkRecords.set_record(Vector2i(0, 0), written[0][1])
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_eq(written.size(), 1, "a laid chunk is not laid again")
+	ChunkRecords.clear()
+	terrain.free()
 	v.free()

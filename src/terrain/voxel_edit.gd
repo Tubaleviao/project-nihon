@@ -9,6 +9,7 @@ const WorkTime := preload("res://src/core/work_time.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
+const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
@@ -372,6 +373,25 @@ func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
 		return 0
 	var biome: String = s.terrain_slice.get_biome_at(centre)
 	return lay_boulders(BouldersRules.newcomer_plan(int(s.terrain_slice.get_world_seed()), player_id, centre, s.OreField.host_material(biome), BouldersRules.row(biome)))
+
+## Phase 303 — set by the host's root: `(chunk, record)` stores a record (`ChunkManager.update_record`).
+var record_writer: Callable = Callable()
+
+## Phase 303 — a freshly recorded chunk (record `o` == 0) gets its biome's boulders once, then its record says so.
+## A chunk recorded before boulders (no `o`) never changes. Host only; the chunk must be built.
+func lay_chunk_boulders(chunk: Vector2i) -> void:
+	if not s.is_authoritative or s.terrain_slice == null or not record_writer.is_valid():
+		return
+	var canon := TerrainSlice.wrap_chunk(chunk)
+	var rec := ChunkRecords.get_record(canon)
+	if rec.is_empty() or int(rec.get("o", 1)) != 0 or not s._chunks.has(s._chunk_key(chunk)):
+		return
+	var extent: float = float(s.CHUNK_SIZE) * s.TILE_SIZE
+	var biome := str(rec["b"])
+	lay_boulders(BouldersRules.chunk_plan(int(s.terrain_slice.get_world_seed()), canon, Vector2(chunk) * extent, extent, s.OreField.host_material(biome), BouldersRules.row(biome)))
+	var done := rec.duplicate()
+	done["o"] = 1
+	record_writer.call(canon, done)
 
 ## `lay_newcomer_boulders`' placement: the planned boulders as fill edits. Returns the boulders that changed a column.
 func lay_boulders(plan: Array) -> int:

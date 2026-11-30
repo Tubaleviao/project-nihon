@@ -474,6 +474,9 @@ static func normalize_gen(rec: Variant) -> Dictionary:
 			out["t"] = int(t)   # a malformed optional field is dropped alone (Phase 116)
 		else:
 			_note_malformed_gen("t")
+	# Phase 303 — boulders of the chunk: 0 = due, 1 = laid. Absent on a chunk recorded before them (never laid).
+	if d.has("o") and _is_whole_number(d["o"]) and (int(d["o"]) == 0 or int(d["o"]) == 1):
+		out["o"] = int(d["o"])
 	if d.has("x"):
 		var xs: Variant = d["x"]
 		if xs is Array:

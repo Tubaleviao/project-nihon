@@ -69,7 +69,7 @@ static func _report(progress: Callable, stage: StringName, fraction: float) -> v
 ## 18 = Phase 232: the grid wraps east-west (the X edges are neighbours, not boundaries), so a river crosses the world seam.
 const BAKE_VERSION_WRAP := 18
 const BAKE_VERSION_245 := 14
-const BAKE_VERSION := 18   ## the newest; `TerrainSlice.WORLDGEN_VERSION` (the suite holds them equal)
+const BAKE_VERSION := 18   ## the newest bake (worldgen 19, Phase 303, did not change it; the suite keeps it at most the worldgen version)
 
 ## The algorithm a bake of `version` runs: { talus (mm), hydraulic (bool), biome (bool), wrap (bool) }. Any version
 ## up to BAKE_VERSION_245 is the Phase 245 profile, up to BAKE_VERSION_WRAP - 1 the Phase 302 one (X edges are

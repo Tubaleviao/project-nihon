@@ -1258,6 +1258,7 @@ func _make_terrain_material() -> ShaderMaterial:
 
 func _on_chunk_ready(chunk_pos: Vector2i, heightmap: Array) -> void:
 	build_chunk(chunk_pos, heightmap)
+	_edit.lay_chunk_boulders(chunk_pos)   # Phase 303
 
 func _on_mine_requested(position: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> void:
 	_edit._on_mine_requested(position, normal, player_id, exact)

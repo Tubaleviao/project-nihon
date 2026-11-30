@@ -657,7 +657,7 @@ func _record_generation(chunk_pos: Vector2i) -> void:
 		return
 	_deferred_records.erase(ChunkRecords.key_of(canon))
 	_deferred_since.erase(ChunkRecords.key_of(canon))
-	var rec := RegionStore.normalize_gen(Frontier.record_for(canon, int(terrain_slice.get_world_seed())))
+	var rec := RegionStore.normalize_gen(Frontier.record_for(canon, int(terrain_slice.get_world_seed())).merged({ "o": 0 }))   # Phase 303: boulders due
 	if rec.is_empty():
 		return   # a generator value outside the height range: leave the chunk to the generator
 	if ChunkRecords.set_record(canon, rec):
