@@ -986,7 +986,7 @@ func _move(delta: float) -> void:
 		var basis := _pivot.global_transform.basis
 		dir = (basis.x * dir.x + basis.z * dir.z).normalized()
 
-	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted))
+	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted, get_position().y))
 	speed = held_speed(speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0)
 	speed *= stat("moveSpeedFactor") * admin_speed_factor * mount_speed_factor
 	_vel.x = dir.x * speed

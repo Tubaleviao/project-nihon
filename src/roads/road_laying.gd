@@ -20,6 +20,9 @@ const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const I18n := preload("res://src/core/i18n.gd")
 
+## How far (m) the aimed point may sit from the column's top run: a slope inside the tile, never another surface.
+const AIM_TOLERANCE := 2.0
+
 var s: Node   # the VoxelSlice
 var e: RefCounted   # its VoxelEdit
 
@@ -60,6 +63,9 @@ func span_at(position: Vector3, normal: Vector3, exact: Dictionary = {}) -> Dict
 	if str(top_run.get("material", "")) != "":
 		return {}   # a placed block (a floor, a roof, another road): never repaved
 	var top := float(top_run["top"])
+	# The aim must be on this surface, not on a floor under a ledge or an arch whose top run is far above it.
+	if absf(position.y - top) > AIM_TOLERANCE:
+		return {}
 	var bottom: float = top - s.STEP_HEIGHT
 	if bottom < float(top_run["bottom"]) - 0.000001 or bottom < s.BEDROCK_DEPTH:
 		return {}

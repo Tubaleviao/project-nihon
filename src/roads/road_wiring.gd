@@ -21,7 +21,7 @@ func road_factor(peer: int, mounted: bool) -> float:
 	if root == null or root._voxel == null or root._networking == null or not root._networking.has_last_known_state(peer):
 		return 1.0
 	var p: Vector3 = root._networking.get_last_known_state(peer)
-	return RoadRules.road_factor_at(root._voxel, Vector2(p.x, p.z), mounted)
+	return RoadRules.road_factor_at(root._voxel, Vector2(p.x, p.z), mounted, p.y)
 
 func mount_road_factor(peer: int) -> float:
 	return road_factor(peer, true)
@@ -42,7 +42,7 @@ func foot_speed_cap(peer: int) -> float:
 
 ## The on-foot cap (pure): `SPEED` x `max(1, move_factor)` x the road under `at` on `slice` x the slack x the admin moves.
 static func foot_cap(slice: Object, at: Vector3, move_factor: float, admin_speed: float = 1.0, fly: bool = false) -> float:
-	var rate: float = PlayerSlice.SPEED * maxf(1.0, move_factor) * RoadRules.road_factor_at(slice, Vector2(at.x, at.z), false) * FOOT_SLACK
+	var rate: float = PlayerSlice.SPEED * maxf(1.0, move_factor) * RoadRules.road_factor_at(slice, Vector2(at.x, at.z), false, at.y) * FOOT_SLACK
 	return rate * admin_speed * (AdminRules.FLY_SPEED_FACTOR if fly else 1.0)
 
 func _connect_all() -> void:

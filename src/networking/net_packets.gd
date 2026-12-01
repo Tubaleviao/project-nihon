@@ -71,7 +71,10 @@ const SPEED_BUDGET_SECONDS := 1.0
 ## past `RELOCATE_M` is a relocation, not travel: the ledger starts again from it. Travel at any pace under it (a
 ## walker claiming road speed off road) is still judged. Unset: every jump is judged (the mounted and carry caps).
 var peer_relocates: Callable = Callable()
-const RELOCATE_M := 64.0
+const RELOCATE_M := 32.0
+## One accepted relocation per peer per this long: a client cannot string 'respawns' together to outrun the cap.
+const RELOCATE_MIN_MSEC := 10000
+var _relocated_msec: Dictionary = {}
 ## #474 — a report that arrives after a lag stall may cover the stall's travel, up to this many seconds of it,
 ## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
 const SPEED_STALL_SECONDS := 3.0
@@ -106,7 +109,9 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	led["msec"] = now
 	var from: Vector3 = fold_nearest(sl.get_last_known_state(peer), pos)
 	var gap := Vector2(pos.x - from.x, pos.z - from.z)
-	if gap.length() > RELOCATE_M and peer_relocates.is_valid() and bool(peer_relocates.call(peer)):
+	if gap.length() > RELOCATE_M and peer_relocates.is_valid() and bool(peer_relocates.call(peer)) \
+			and now - int(_relocated_msec.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
+		_relocated_msec[peer] = now
 		speed_ledger.erase(peer)
 		return null
 	if gap.length() <= budget:

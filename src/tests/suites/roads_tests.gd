@@ -167,6 +167,10 @@ func _test_persist_and_minimap() -> void:
 		assert_eq(str(_top(v2, tx, 20)["material"]), "StonePaving", "tile %d is still a road after a reload" % tx)
 		assert_eq(float(_top(v2, tx, 20)["top"]), 2.0, "at the same height")
 	assert_eq(RoadRules.road_factor_at(v2, Vector2(10.25, 10.25), false), RoadRules.walk_multiplier("StonePaving"), "and still fast")
+	var rw := RoadRules.walk_multiplier("StonePaving")
+	assert_eq(RoadRules.road_factor_at(v2, Vector2(10.25, 10.25), false, 2.0), rw, "a body on the road gets its factor")
+	assert_eq(RoadRules.road_factor_at(v2, Vector2(10.25, 10.25), false, 9.0), 1.0, "a body far above it does not")
+	assert_eq(RoadRules.road_factor_at(v2, Vector2(10.25, 10.25), false, -4.0), 1.0, "nor one far below it")
 	assert_eq(RoadMap.road_tiles(v2._edits).size(), 3, "the projection finds the three tiles")
 	var segs := RoadMap.segments(RoadMap.road_tiles(v2._edits))
 	assert_eq(segs.size(), 2, "joined by two lines")
@@ -208,6 +212,7 @@ func _test_refusals() -> void:
 	assert_eq(v.get_runs_at_tile(Vector2i(20, 20)), before, "nothing changed")
 	assert_eq(int(r["reg"].get_inventory("p4").get_item_count("StonePaving")), 2, "and nothing was spent")
 	assert_false(v._edit._roads.lay(_xyz(20, 20), Vector3.RIGHT, "p1", {}), "a side face is no ground to pave")
+	assert_false(v._edit._roads.lay(_xyz(20, 20, 40.0), Vector3.UP, "p1", {}), "an aim far from the column's top surface is no ground to pave")
 	# The best surface the pack holds is spent first; a road is not re-laid.
 	assert_true(_lay(r, "p1", 20, 20), "p1 lays")
 	assert_true(notes.has(RoadRules.key("laid")), "and is told the tile was laid")
@@ -307,6 +312,9 @@ func _test_host_cap() -> void:
 	var here: Vector3 = n.get_last_known_state(6)
 	n._route_c2h(6, { "type": "player_moved", "position": [here.x + 200.0, here.y, here.z] })
 	assert_near(n.get_last_known_state(6).x, here.x + 200.0, "an on-foot relocation is accepted")
+	# A second jump at once is not a respawn: relocations are rate-limited, so a cheat cannot chain them.
+	n._route_c2h(6, { "type": "player_moved", "position": [here.x + 400.0, here.y, here.z] })
+	assert_true(n.get_last_known_state(6).x < here.x + 300.0, "a second relocation at once is corrected")
 	var at: Vector3 = n.get_last_known_state(6)
 	for i in 6:
 		n._route_c2h(6, { "type": "player_moved", "position": [at.x + leg * float(i + 1), at.y, at.z] })

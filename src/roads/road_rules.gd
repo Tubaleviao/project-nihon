@@ -66,21 +66,36 @@ static func materials_best_first() -> Array:
 		out.append(str((all[n] as Dictionary).get("material", "")))
 	return out
 
-## The material of the top solid run of `slice`'s tile at `xz`, "" when the column is empty or natural. Only a tile with
-## edits can hold a road, so an unedited column answers at once without resolving its natural runs.
-static func top_material_at(slice: Object, xz: Vector2) -> String:
+## The top solid run of `slice`'s tile at `xz` as `{ material, top }`, `{}` when the column is empty or natural. Only a
+## tile with edits can hold a road, so an unedited column answers at once without resolving its natural runs.
+static func top_run_at(slice: Object, xz: Vector2) -> Dictionary:
 	if slice == null or not slice.has_method("get_runs_at_tile") or not ("_edits" in slice):
-		return ""
+		return {}
 	var tile: Vector2i = slice._world_to_tile(xz)
 	if not (slice._edits as Dictionary).has(slice._tile_key(tile)):
-		return ""
+		return {}
 	var runs: Array = slice.get_runs_at_tile(tile)
-	return str((runs[-1] as Dictionary).get("material", "")) if not runs.is_empty() else ""
+	if runs.is_empty():
+		return {}
+	var run: Dictionary = runs[-1]
+	return { "material": str(run.get("material", "")), "top": float(run.get("top", 0.0)) }
+
+## The material of the top solid run of `slice`'s tile at `xz`, "" when the column is empty or natural.
+static func top_material_at(slice: Object, xz: Vector2) -> String:
+	return str(top_run_at(slice, xz).get("material", ""))
+
+## How far under / over a road's surface a body's y may be and still stand on it (a step down, a hop or a fall's start).
+const BELOW_M := 1.0
+const ABOVE_M := 3.0
 
 ## The speed factor of the road under `xz` for a walker (`mounted` false) or a rider: 1.0 off road. The same function
-## on the host (its own voxel data) and on the client (prediction).
-static func road_factor_at(slice: Object, xz: Vector2, mounted: bool) -> float:
-	var m := top_material_at(slice, xz)
+## on the host (its own voxel data) and on the client (prediction). With `y` (the body's world y) a road far above or
+## below the body (a paved roof, a pillar of paving, a flight over a road) does not count; NAN skips the height check.
+static func road_factor_at(slice: Object, xz: Vector2, mounted: bool, y: float = NAN) -> float:
+	var run := top_run_at(slice, xz)
+	var m := str(run.get("material", ""))
 	if m == "":
+		return NO_ROAD
+	if not is_nan(y) and (y < float(run["top"]) - BELOW_M or y > float(run["top"]) + ABOVE_M):
 		return NO_ROAD
 	return mount_multiplier(m) if mounted else walk_multiplier(m)
