@@ -78,8 +78,8 @@ static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shi
 	var fractions := arm.get_world_3d().direct_space_state.cast_motion(params)
 	if fractions.size() == 2 and fractions[0] < 1.0:
 		var hit := fractions[0] * distance + RADIUS
-		target = maxf(hit - ground_clearance, MIN_ARM) if hit < distance else distance
+		target = minf(distance, maxf(hit - ground_clearance, MIN_ARM))
 	if voxel_slice != null and voxel_slice.has_method("get_column_runs_at"):
-		var runs_at := func(xz: Vector2) -> Array: return voxel_slice.get_column_runs_at(xz - Vector2(shift.x, shift.z))
+		var runs_at := func(xz: Vector2) -> Array: return voxel_slice.get_column_runs_at(xz)
 		target = minf(target, arm_length(runs_at, from - shift, back, basis.x.normalized(), basis.y.normalized(), distance))
 	return target
