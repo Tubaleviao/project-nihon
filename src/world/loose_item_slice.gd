@@ -69,7 +69,8 @@ func attach(root: Node) -> void:
 	height_fn = func(xz: Vector2) -> float:   # Phase 305: the drawn ground when a mesh is there, else the generator
 		var h := DrawnGround.height_at(root.get_tree(), root._voxel._origin.value, xz) if root.is_inside_tree() else NAN
 		return h if not is_nan(h) else float(root._terrain.get_height_at(xz))
-	GameBus.ground_drawn.connect(func(_surface: Node) -> void: _drawn_from = Vector2(INF, INF))   # redraw on the new mesh
+	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
+		GameBus.ground_drawn.connect(_on_ground_drawn)   # redraw on the new mesh
 	inventory_slice = root._inventory
 	player_registry = root._registry
 	networking = root._networking
@@ -77,6 +78,14 @@ func attach(root: Node) -> void:
 	local_exact = func() -> Dictionary: return root._player.get_world_pos()
 	scene_position = func() -> Vector3: return root._player.get_scene_position()
 	render_visuals = not root._is_server
+
+## Phase 305: a surface was drawn, so the items near it are drawn again on the new mesh.
+func _on_ground_drawn(_surface: Node) -> void:
+	_drawn_from = Vector2(INF, INF)
+
+func _exit_tree() -> void:
+	if GameBus.ground_drawn.is_connected(_on_ground_drawn):
+		GameBus.ground_drawn.disconnect(_on_ground_drawn)
 
 ## The networking slice: a client forwards its pick-up intent through it, the host broadcasts what it resolved.
 var networking: Node = null

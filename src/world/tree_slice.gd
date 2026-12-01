@@ -233,7 +233,8 @@ func _ready() -> void:
 	GameBus.tree_respawned.connect(_on_tree_respawned)
 	GameBus.tree_cleared.connect(_on_tree_cleared)
 	GameBus.block_edit_resolved.connect(_on_block_edit_resolved)
-	GameBus.station_placed.connect(_on_station_placed); TreeGround.wire(self)   # Phase 305
+	GameBus.station_placed.connect(_on_station_placed)
+	GameBus.ground_drawn.connect(_on_ground_drawn)   # Phase 305
 	if render_visuals:
 		_sway_on = TreeMaterial.sway_enabled()
 		_build_pool()
@@ -242,7 +243,12 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	if render_visuals and not ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.connect(refresh_sway)
 
+## Phase 305: a ground surface was drawn; the standing trees on it are re-placed on its height.
+func _on_ground_drawn(surface: Node) -> void:
+	TreeGround.replace_under(self, surface)
+
 func _exit_tree() -> void:
+	if GameBus.ground_drawn.is_connected(_on_ground_drawn): GameBus.ground_drawn.disconnect(_on_ground_drawn)
 	if ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.disconnect(refresh_sway)
 
 func _process(delta: float) -> void:

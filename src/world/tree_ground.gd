@@ -36,9 +36,3 @@ static func replace_under(slice: Node, surface: Node) -> void:
 		var pool: Node = slice._tree_pool(tree)
 		if pool != null and int(tree["mi"]) >= 0:
 			pool.set_transform(int(tree["mi"]), slice._fall.growth_transform(tid, pos))
-
-## Connect the slice to the bus: a drawn surface re-places the trees on it.
-static func wire(slice: Node) -> void:
-	GameBus.ground_drawn.connect(func(surface: Node) -> void:
-		if is_instance_valid(slice):
-			replace_under(slice, surface))
