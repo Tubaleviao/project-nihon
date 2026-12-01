@@ -4,6 +4,7 @@ extends RefCounted
 ## state is "felled at time t". Driven by `step(delta)`, which tests call with explicit time steps.
 
 const TreeMaterial := preload("res://src/world/tree_material.gd")
+const TreeGround := preload("res://src/world/tree_ground.gd")
 const FALL_SECONDS := 2.5
 const SINK_SECONDS := 1.5
 const BOUNCE_SECONDS := 0.3
@@ -37,7 +38,7 @@ func growth_transform(tree_id: String, pos: Vector3) -> Transform3D:
 	if not _growing.has(tree_id):
 		return _s._visual_transform(pos)
 	var k := clampf(float(_growing[tree_id]) / GROW_SECONDS, 0.0, 1.0)
-	return Transform3D(Basis().scaled(Vector3.ONE * lerpf(SAPLING_SCALE, 1.0, k)), pos)
+	return Transform3D(Basis().scaled(Vector3.ONE * lerpf(SAPLING_SCALE, 1.0, k)), TreeGround.drawn_pos(_s, pos))
 
 ## #629 — tilt a standing tree's instance by `angle` radians about its foot (the work mark's chop shake); 0 puts it
 ## back. The tilt axis is fixed per tree, so each tree sways its own way. False when there is nothing to tilt (no

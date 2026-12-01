@@ -13,6 +13,7 @@ const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
 const Diag := preload("res://src/core/diag.gd")
+const DrawnGround := preload("res://src/terrain/drawn_ground.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 
@@ -65,7 +66,10 @@ func _ready() -> void:
 ## Wire the slice to the running game (`root` is the GameRoot): the world, the pack, the registry, the network.
 func attach(root: Node) -> void:
 	terrain_slice = root._terrain
-	height_fn = root._terrain.get_height_at
+	height_fn = func(xz: Vector2) -> float:   # Phase 305: the drawn ground when a mesh is there, else the generator
+		var h := DrawnGround.height_at(root.get_tree(), root._voxel._origin.value, xz) if root.is_inside_tree() else NAN
+		return h if not is_nan(h) else float(root._terrain.get_height_at(xz))
+	GameBus.ground_drawn.connect(func(_surface: Node) -> void: _drawn_from = Vector2(INF, INF))   # redraw on the new mesh
 	inventory_slice = root._inventory
 	player_registry = root._registry
 	networking = root._networking

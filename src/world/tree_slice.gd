@@ -71,6 +71,7 @@ const DENSITY_NOISE := 0.5
 const SpawnRoll := preload("res://src/world/spawn_roll.gd")
 const WorldClock := preload("res://src/world/world_clock.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const TreeGround := preload("res://src/world/tree_ground.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const RegionStore := preload("res://src/persistence/region_store.gd")
 
@@ -232,7 +233,7 @@ func _ready() -> void:
 	GameBus.tree_respawned.connect(_on_tree_respawned)
 	GameBus.tree_cleared.connect(_on_tree_cleared)
 	GameBus.block_edit_resolved.connect(_on_block_edit_resolved)
-	GameBus.station_placed.connect(_on_station_placed)
+	GameBus.station_placed.connect(_on_station_placed); TreeGround.wire(self)   # Phase 305
 	if render_visuals:
 		_sway_on = TreeMaterial.sway_enabled()
 		_build_pool()
@@ -1385,7 +1386,6 @@ func _build_pool() -> void:
 func refresh_sway() -> void:
 	_sway_on = TreeMaterial.refresh_pools([_pool] + _model_pools.values(), _sway_on)
 
-
 func _make_pool(pool_name: String, mesh: Mesh) -> Node:
 	var pool := MultimeshPool.new()
 	pool.name = pool_name
@@ -1438,7 +1438,7 @@ func _alloc_visual(species: String, pos: Vector3, tree_id: String) -> Dictionary
 ## The shared mesh is authored above the origin, so the surface position is the
 ## instance position — no half-height offset to bake in.
 func _visual_transform(pos: Vector3) -> Transform3D:
-	return Transform3D(Basis(), pos)
+	return Transform3D(Basis(), TreeGround.drawn_pos(self, pos))
 
 ## Advance the fall and growth presentation by `delta` seconds (see `TreeFall`).
 func step_visuals(delta: float) -> void:
