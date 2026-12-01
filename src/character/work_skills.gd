@@ -13,7 +13,7 @@ const SkillTiers := preload("res://src/core/skill_tiers.gd")
 const SkillFocus := preload("res://src/character/skill_focus.gd")
 
 ## Kinds of work with a single row.
-const SINGLE_KINDS := ["build", "dismantle", "repair", "lockpick"]
+const SINGLE_KINDS := ["build", "dismantle", "repair", "lockpick", "pave"]
 ## Rows of the table with no grant site yet, and why. The suite fails on any other row with no grant site
 ## and on an entry here that gained one, so wiring a row means removing it from this list.
 const UNWIRED := {}

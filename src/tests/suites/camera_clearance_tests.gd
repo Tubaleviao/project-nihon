@@ -10,6 +10,7 @@ func register() -> void:
 	_run_test("camera clearance: the fallback reads the voxel field, so it needs no collider", _test_fallback_without_collider)
 	_run_test("camera clearance: on flat open ground the camera distance is unchanged", _test_open_ground)
 	_run_test("camera clearance: the arm moves in at once and eases back out", _test_smooth)
+	_run_test("camera clearance: the voxel fallback reads logical columns after a scene origin shift", _test_shifted_origin)
 
 func _pit() -> VoxelSlice:
 	var v := _make_voxel()
@@ -73,3 +74,16 @@ func _test_smooth() -> void:
 	assert_true(CameraClearance.smooth(3.0, 12.0, 0.016) > 3.0, "and moves")
 	assert_eq(CameraClearance.smooth(NAN, 12.0, 0.016), 12.0, "the first frame snaps")
 	assert_eq(CameraClearance.smooth(3.0, 12.0, 100.0), 12.0, "never past the target")
+
+func _test_shifted_origin() -> void:
+	var v := _pit()
+	var top := _top(v)
+	var logical := Vector3(AIM.x, top + 2.0, AIM.z)
+	var b := _basis(0.0, 60.0)
+	var unshifted := CameraClearance.voxel_length(v, logical, b, 24.0, Vector3.ZERO)
+	var shift := Vector3(-512.0, 0.0, -1024.0)   # scene = logical + shift, as after the scene origin moves out
+	var shifted := CameraClearance.voxel_length(v, logical + shift, b, 24.0, shift)
+	assert_true(unshifted < 24.0, "the pit pulls the arm in (%.2f m)" % unshifted)
+	assert_eq(shifted, unshifted, "the same pit under a shifted origin gives the same arm")
+	assert_eq(CameraClearance.voxel_length(null, logical, b, 24.0, Vector3.ZERO), 24.0, "no voxel slice: the zoom distance")
+	v.free()

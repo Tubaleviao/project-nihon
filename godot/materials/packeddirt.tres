@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/materials/packeddirt.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+density = 1.8
+hardness = 1.5
+conductivity = 0.1
+magicAffinity = 0.01
+depthBand = {"min":0,"max":0}
+leyGated = false
+granular = false
+rarity = 0
+durability = 40
+structuralClass = 0
+description = "Soil tamped hard into a path surface. Walkers and mounts cross it a little faster than open ground."
+tags = ["material"]

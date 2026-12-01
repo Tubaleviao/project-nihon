@@ -22,6 +22,7 @@ const BiomeBlend := preload("res://src/terrain/biome_blend.gd")
 const RevealedStore := preload("res://src/persistence/revealed_store.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const MapMath := preload("res://src/ui/map_math.gd")
+const RoadMap := preload("res://src/roads/road_map.gd")
 const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const CHUNK_SIZE := TerrainSlice.CHUNK_METERS   # world units per chunk
 
@@ -56,6 +57,8 @@ var player_slice: Node = null
 ## Phase 54 — the HUD's time-of-day and season line, set by game_root when it changes.
 var clock_text: String = ""
 var terrain_slice: Node = null
+## Phase 235 — the voxel slice whose edits hold the roads this client knows (read-only; unset, the chunk manager's).
+var voxel_slice: Node = null
 
 ## Explored chunks, keyed by `Vector2i` -> true, oldest first. Persistent for the session: once
 ## revealed, a chunk stays on the map even after it streams out of view.
@@ -454,6 +457,10 @@ func _draw() -> void:
 		else:
 			draw_rect(item[0], item[1], false, item[3])
 
+	# Phase 235 — roads are lines over the biome cells.
+	for seg: Array in road_lines(view_size):
+		draw_line(seg[0], seg[1], ROAD_COLOR, ROAD_WIDTH if seg[0] != seg[1] else 1.0)
+
 	# The clock and coordinates sit below the map, not over it.
 	if clock_text != "":
 		_draw_outlined(Vector2(4.0, view_size.y + 14.0), clock_text, Color(1, 0.95, 0.7, 0.95))
@@ -492,6 +499,89 @@ func _draw_outlined(pos: Vector2, text: String, col: Color) -> void:
 	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 11, 4, Color(0, 0, 0, 0.85))
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 11, col)
 # ---------------------------------------------------------------------------
+
+## Phase 235 — road lines. `road_segments` is the roads this client knows, as world-XZ pairs, from the voxel slice's
+## edits. Each tile's op log is replayed only when it changed (its length and last op, `_road_sig`), so a refresh
+## walks the edit keys but replays nothing that did not move; it runs when the slice's edit count changed (at most
+## once per `ROAD_MIN_MSEC`) or every `ROAD_REFRESH_MSEC`. Past `ROAD_MAX_SEGMENTS` the ones nearest the player are
+## kept. `road_lines` is the part inside a view of `view_size`, as screen-space pairs (a lone tile is a dot).
+const ROAD_COLOR := Color(0.96, 0.86, 0.55)
+const ROAD_WIDTH := 2.0
+const ROAD_REFRESH_MSEC := 5000
+const ROAD_MIN_MSEC := 500
+const ROAD_MAX_SEGMENTS := 6000
+var _road_segments: Array = []
+var _road_edit_count := -1
+var _road_stamp := -ROAD_REFRESH_MSEC
+var _road_sig: Dictionary = {}     # tile key -> the op log signature last replayed
+var _road_tiles: Dictionary = {}   # Vector2i -> true, the road tiles known
+
+func road_segments(force := false) -> Array:
+	var vs: Node = voxel_slice
+	if vs == null and chunk_manager != null and "voxel_slice" in chunk_manager:
+		vs = chunk_manager.voxel_slice   # the game wires the chunk manager's; a test may set its own
+	if vs == null or not ("_edits" in vs):
+		return []
+	var edits: Dictionary = vs._edits
+	var now := Time.get_ticks_msec()
+	var age := now - _road_stamp
+	if not force and (age < ROAD_MIN_MSEC or (edits.size() == _road_edit_count and age < ROAD_REFRESH_MSEC)):
+		return _road_segments
+	_road_edit_count = edits.size()
+	_road_stamp = now
+	if _road_sig.size() > edits.size():
+		_road_sig.clear()   # edits were dropped (a new world, a reload): start over
+		_road_tiles.clear()
+	var changed := false
+	for key: String in edits:
+		var ops: Variant = edits[key]
+		if not (ops is Array):
+			continue
+		var sig := _ops_sig(ops)
+		if int(_road_sig.get(key, -1)) == sig:
+			continue
+		_road_sig[key] = sig
+		var parts := key.split(",")
+		if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			continue
+		var tile := Vector2i(int(parts[0]), int(parts[1]))
+		var was := _road_tiles.has(tile)
+		var road := RoadMap.ops_leave_road(ops)
+		if road:
+			_road_tiles[tile] = true
+		else:
+			_road_tiles.erase(tile)
+		changed = changed or road != was
+	if not changed and not force:
+		return _road_segments
+	var tiles: Array = _road_tiles.keys()
+	_road_segments = RoadMap.segments(tiles)
+	for t: Vector2i in RoadMap.lone_tiles(tiles):
+		var c := RoadMap.centre(t)
+		_road_segments.append([c, c])
+	if _road_segments.size() > ROAD_MAX_SEGMENTS:
+		var at := _player_pos
+		_road_segments.sort_custom(func(a: Array, b: Array) -> bool:
+			return (a[0] as Vector2).distance_squared_to(at) < (b[0] as Vector2).distance_squared_to(at))
+		_road_segments.resize(ROAD_MAX_SEGMENTS)
+	return _road_segments
+
+static func _ops_sig(ops: Array) -> int:
+	return hash([ops.size(), ops[-1] if not ops.is_empty() else null])
+
+func road_lines(view_size: Vector2, force := false) -> Array:
+	var out: Array = []
+	if _player_chunk == Vector2i(-9999, -9999):
+		return out
+	var cell_px := minf(view_size.x, view_size.y) / _chunks_across
+	var centre := view_size * 0.5
+	var rect := Rect2(Vector2.ZERO, view_size).grow(4.0)
+	for seg: Array in road_segments(force):
+		var a: Vector2 = centre + ((seg[0] as Vector2) - _player_pos) / CHUNK_SIZE * cell_px
+		var b: Vector2 = centre + ((seg[1] as Vector2) - _player_pos) / CHUNK_SIZE * cell_px
+		if rect.has_point(a) or rect.has_point(b):
+			out.append([a, b])
+	return out
 
 ## Sub-cells per chunk edge in the minimap's per-tile surface colour.
 const CELLS_PER_CHUNK := 4

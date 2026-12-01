@@ -317,6 +317,8 @@ func forget_player_id(peer_id: int) -> void:
 	sl._rate_warn_ms.erase(peer_id)
 	_look_buckets.erase(peer_id)
 	sl._m2.speed_ledger.erase(peer_id)
+	sl._m2._relocated_msec.erase(peer_id)
+	sl._m2.teleport_arrivals.erase(peer_id)
 	# Phase 37 — and so is snapshot reassembly: a snapshot that lost a chunk is never
 	# completed, so its buffer entry lived for the whole session (one leak per lost
 	# chunk, on a connection that may be long gone). The parts are keyed by

@@ -27,6 +27,7 @@ Grinding ashite to cement and casting it with soil. Unlocks concrete, which carr
 | requiresTechMasterForge | hasOne | [TechMasterForge](techmasterforge.md) |
 | unlocksRecipeCement | hasOne | [RecipeCement](recipecement.md) |
 | unlocksRecipeConcrete | hasOne | [RecipeConcrete](recipeconcrete.md) |
+| unlocksRecipeStonePaving | hasOne | [RecipeStonePaving](recipestonepaving.md) |
 
 ## States
 
