@@ -1672,9 +1672,7 @@ func _step_spawn_near_friend() -> void:
 	var radius: float = float(_root.SpawnFinder.rule()["friend_radius"]) + 1.0
 	if _role == "host":
 		var old_id := _bound_player_id
-		# The client first waits out the host's relocation window (see the client half below).
-		var wait_s: float = 60.0 + float(_root._networking._m2.RELOCATE_MIN_MSEC) / 1000.0 + 1.0
-		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", wait_s * _time_scale)
+		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", (61.0 + _root._networking._m2.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)
 		if not ok:
 			_report("spawn_near_friend", "fail", "no_new_identity")
 			return
@@ -1691,12 +1689,8 @@ func _step_spawn_near_friend() -> void:
 			"near-friend" if dist <= radius else "placed_%dm_away" % int(dist))
 		return
 	var old_handle := str(_root._networking.claimed_handle)
-	# Phase 235 — the far window step's reports jumped this body ~100 km; the host accepts one on-foot relocation
-	# per `RELOCATE_MIN_MSEC`, so a re-pin inside that window would be clamped as travel and the friend placed out
-	# there. Wait it out first.
-	await _await_settle(float(_root._networking._m2.RELOCATE_MIN_MSEC) / 1000.0 + 1.0)
-	# Re-pin the friend's position and give it time to reach the host before leaving: on a delayed link the
-	# host's last report can still be an earlier step's position, and the friend is placed from it.
+	await _await_settle(1.0 + _root._networking._m2.RELOCATE_MIN_MSEC / 1000.0)   # Phase 235: the far step's jump used the relocation window
+	# Re-pin the friend's position and let it reach the host before leaving (a delayed link may still hold an earlier one).
 	_report_position()
 	await _await_settle(2.0 * _time_scale)
 	_root._networking.disconnect_all()
