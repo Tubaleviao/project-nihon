@@ -28,6 +28,7 @@ const CarcassSlice     := preload("res://src/loot/carcass_slice.gd")
 const CarcassWiring    := preload("res://src/loot/carcass_wiring.gd")
 const LootWiring       := preload("res://src/loot/loot_wiring.gd")
 const MountWiring      := preload("res://src/creature/mount_wiring.gd")
+const RoadWiring       := preload("res://src/roads/road_wiring.gd")
 const InventorySlice   := preload("res://src/inventory/inventory_slice.gd")
 const CharacterSlice   := preload("res://src/character/character_slice.gd")
 const CraftingSlice    := preload("res://src/crafting/crafting_slice.gd")
@@ -102,6 +103,7 @@ var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWir
 var _creation_wiring := CreationWiring.new(); var _title_wiring := TitleWiring.new(); var _roster_wiring := RosterWiring.new()   # Phase 226
 var _carcass_wiring := CarcassWiring.new(); var _loot_wiring := LootWiring.new()
 var _mount_wiring := MountWiring.new()
+var _road_wiring := RoadWiring.new()   # Phase 235
 var _peer_wiring := PeerWiring.new()
 var _snapshot_wiring := SnapshotWiring.new()
 var _persistence_wiring := PersistenceWiring.new()
@@ -271,7 +273,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
@@ -296,9 +298,8 @@ func _ready() -> void:
 	# creature_died calls were marking every freshly spawned creature dead and
 	# hiding its body on world boot.
 	#
-	# Phase 39 — a harness boot skips the suite: the two are separate CI jobs, and the
-	# suite's own GameBus emissions would arrive at the harness's slices before the
-	# scenario started.
+	# Phase 39 — a harness boot skips the suite: the two are separate CI jobs, and the suite's own GameBus emissions
+	# would arrive at the harness's slices before the scenario started.
 	if _net_harness_role == "" and should_run_tests(OS.get_cmdline_user_args(), OS.is_debug_build()):
 		_boot_wiring.run_tests()
 	await _build_and_boot()
@@ -450,14 +451,13 @@ func _build_and_boot() -> void:
 	_tree.frontier_ready      = _chunk_manager.can_record_now
 	# Phase 282 — a felled tree falls away from the feller (wired here with the tree's other collaborators, issue #709).
 	_tree.feller_pos          = func(pid: String) -> Variant: return _chest_wiring.player_pos(pid if pid != "" else _registry.local_player_id)
-	# Phase 36 — the wire is policed with evidence the bus cannot carry: a tree chop
-	# intent names only a tree id (its position for the reach check comes from the tree
-	# slice) and a trade invite names a counterparty (resolved against the registry's
-	# online set). Both checks fail closed when unwired.
+	# Phase 36 — the wire is policed with evidence the bus cannot carry: a tree chop intent names only a tree id (its
+	# position for the reach check comes from the tree slice) and a trade invite names a counterparty (resolved against
+	# the registry's online set). Both checks fail closed when unwired.
 	_networking.tree_slice      = _tree
 	_networking.player_registry = _registry
 	_networking.peer_held = _peer_wiring.peer_is_held
-	_networking.peer_speed_cap = _mount_wiring.peer_speed_cap
+	_networking.peer_speed_cap = _road_wiring.peer_speed_cap
 	# Phase 85 — chat and admin commands act on the registry's players, the local body and pack,
 	# and reach a remote player through the networking slice's host → peer doors. A headless
 	# server builds no box.

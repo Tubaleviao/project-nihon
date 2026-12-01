@@ -76,13 +76,14 @@ const WORK = {
   build:     { skill: 'Building', xp: 2 },
   dismantle: { skill: 'Building', xp: 2 },
   repair:    { skill: 'Building', xp: 3 },
+  pave:      { skill: 'Building', xp: 1 }, // Phase 235: a laid road tile grants this times the surface's `xp` (Roads.surfaces)
   lockpick:  { skill: 'Lockpicking', xp: 15 },
 }
 
-const SINGLE_KINDS = ['build', 'dismantle', 'repair', 'lockpick']
+const SINGLE_KINDS = ['build', 'dismantle', 'repair', 'lockpick', 'pave']
 const FAMILY_FILES = { metal: 'metals', stone: 'stones', wood: 'woods', soil: 'soils' }
 // Phase 212 — the made materials (materials/built.js) are gathered as what they are made of.
-const BUILT_FAMILIES = { Concrete: 'stone', Steel: 'metal', Leyframe: 'metal' }
+const BUILT_FAMILIES = { Concrete: 'stone', Steel: 'metal', Leyframe: 'metal', PackedDirt: 'soil', Gravel: 'soil', StonePaving: 'stone' }
 
 /** Phase 207 — every material's gather family, { <material>: 'metal' | 'stone' | 'wood' | 'soil' }, from the
  *  file that defines it, so the runtime picks WorkSkills.gather[family] for a mined or chopped block. */

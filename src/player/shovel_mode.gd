@@ -11,6 +11,8 @@ const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
+const RoadRules := preload("res://src/roads/road_rules.gd")
+const RoadLaying := preload("res://src/roads/road_laying.gd")
 
 const KEY := KEY_N
 const SHOW_SECONDS := 2.5
@@ -63,6 +65,10 @@ func available() -> Array:
 	for op in VoxelShape.ops_of(VoxelShape.held_brush(_pack())):
 		if GroundShaping.OPS.has(op):
 			out.append(op)
+	# Phase 235 — a tool that can do the fabric's `pave` work also lays roads (the pack must hold a road item: the host decides).
+	var pack := _pack()
+	if pack != null and pack.has_method("find_for_work") and str(pack.find_for_work(RoadLaying.work())) != "":
+		out.append(RoadRules.OP)
 	return out
 
 ## The op a block hold does now: the chosen mode when the held tool can do it, else a dig.

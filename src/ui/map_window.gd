@@ -829,6 +829,7 @@ func _biome_color(biome: String) -> Color:
 
 func _draw_markers(sz: Vector2) -> void:
 	var origin := sz * 0.5
+	_draw_roads(origin, sz)
 	var pxz := _player_xz()
 	if not pxz.is_empty():
 		var s := screen_of_xz(pxz[0], pxz[1])
@@ -848,6 +849,22 @@ func _draw_markers(sz: Vector2) -> void:
 			var m := marker_for(w["pos"], sz)
 			if not m.is_empty():
 				_draw_marker(origin, m, str(w["name"]), Color(0.4, 0.9, 1.0), Color(0.7, 0.95, 1.0))
+
+## Phase 235 — every road this client knows, as lines (the minimap holds the projection from the voxel edits).
+func _draw_roads(origin: Vector2, sz: Vector2) -> void:
+	if minimap == null or not minimap.has_method("road_segments"):
+		return
+	var rect := Rect2(Vector2.ZERO, sz).grow(8.0)
+	for seg: Array in minimap.road_segments():
+		var a := screen_of_xz((seg[0] as Vector2).x / TerrainSlice.CHUNK_METERS, (seg[0] as Vector2).y / TerrainSlice.CHUNK_METERS)
+		var b := screen_of_xz((seg[1] as Vector2).x / TerrainSlice.CHUNK_METERS, (seg[1] as Vector2).y / TerrainSlice.CHUNK_METERS)
+		if not a["visible"] or not b["visible"] or not rect.has_point(origin + (a["pos"] as Vector2)):
+			continue
+		var pa: Vector2 = origin + (a["pos"] as Vector2)
+		var pb: Vector2 = origin + (b["pos"] as Vector2)
+		if pa.distance_to(pb) > 64.0:
+			continue   # joined across a face edge of the net: never a line
+		draw_line(pa, pb, Color(0.96, 0.86, 0.55), 2.0 if pa != pb else 1.0)
 
 ## Phase 140 — a circle of the claim's radius around each settlement's hearth, from the host's last view.
 func _draw_claims(origin: Vector2) -> void:

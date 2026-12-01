@@ -14,6 +14,8 @@ const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
+const RoadLaying := preload("res://src/roads/road_laying.gd")
+const RoadRules := preload("res://src/roads/road_rules.gd")
 
 var s: Node
 ## Phase 300 — the brush dig (`VoxelDig`). Off (the default of a bare slice, which the tests build), every dig is the
@@ -21,6 +23,8 @@ var s: Node
 var _dig: RefCounted
 ## Phase 301 — fill, flatten and smooth (`VoxelShape`), under the same `brush_enabled` switch as the dig.
 var _shape: RefCounted
+## Phase 235 — laying a road (`RoadLaying`): the shovel's `pave` work, beside the ground ops.
+var _roads: RefCounted
 var brush_enabled := false
 ## Phase 301 — tile key -> filled spans while a brush op classifies its cells (`fill_spans_of`), else null.
 var _fill_memo: Variant = null
@@ -32,6 +36,7 @@ func _init(slice: Node) -> void:
 	s = slice
 	_dig = VoxelDig.new(slice, self)
 	_shape = VoxelShape.new(slice, self, _dig)
+	_roads = RoadLaying.new(slice, self)
 
 func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: String = "", exact: Dictionary = {}) -> Dictionary:
 	# Phase 300 — a dig with a brush of at least the fabric's minimum radius is one brush op; the single slab below
@@ -796,6 +801,8 @@ func _apply_edit(action: String, position: Vector3, normal: Vector3, material: S
 		return _dig.apply_wire(position, normal, material, level)   # Phase 300: the host's brush op
 	if action == "shape":
 		return _shape.apply_wire(position, normal, material, level)   # Phase 301: fill, flatten or smooth
+	if action == RoadRules.OP:
+		return _roads.apply_wire(position, normal, material, level)   # Phase 235: one road tile
 	var r = s._resolve_edit_tile(action, position, normal)
 	var tile: Vector2i = r["tile"]
 	var xz: Vector2 = r["xz"]
@@ -999,7 +1006,12 @@ func _on_mine_requested(position: Vector3, normal: Vector3, player_id: String, e
 ## Phase 301 — a fill, flatten or smooth hold completed (`GameBus.ground_shape_requested`): the host shapes the
 ## ground; a client predicts the whole op and sends the intent (action = the op kind) with its number.
 func _on_shape_requested(kind: String, position: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> void:
-	if s.is_authoritative:
+	if kind == RoadRules.OP:   # Phase 235: a road tile; not predicted (the host's `block_changed` is applied as it comes)
+		if s.is_authoritative:
+			_roads.lay(position, normal, player_id, exact)
+		else:
+			GameBus.block_edit_intent.emit(kind, position, normal, "", exact, 0)
+	elif s.is_authoritative:
 		shape_ground(kind, position, normal, player_id, exact)
 	else:
 		GameBus.block_edit_intent.emit(kind, position, normal, "", exact, s._predict.predict(kind, position, normal, "", exact))

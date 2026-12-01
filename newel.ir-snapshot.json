@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:b80db1ade68c7962f4f8d20cdc1b31d01dbdd8c72177b4636988d093ee5ab527",
+  "schemaHash": "sha256:4eef3dad394a89294dd9361c37667715927a6bccf393092a37c1b83133700bc8",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -4756,6 +4756,393 @@
             ],
             "pii": false,
             "defaultValue": "composite"
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "PackedDirt": {
+        "name": "PackedDirt",
+        "tags": [
+          "material"
+        ],
+        "description": "Soil tamped hard into a path surface. Walkers and mounts cross it a little faster than open ground.",
+        "goal": "The first road surface (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "density": {
+            "name": "density",
+            "type": "decimal",
+            "description": "g/cm³",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1.8
+          },
+          "hardness": {
+            "name": "hardness",
+            "type": "decimal",
+            "description": "Mohs equivalent 1–10",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1.5
+          },
+          "conductivity": {
+            "name": "conductivity",
+            "type": "decimal",
+            "description": "Thermal conductivity rating 0–1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.1
+          },
+          "magicAffinity": {
+            "name": "magicAffinity",
+            "type": "decimal",
+            "description": "Capacity to hold enchantment 0–1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.01
+          },
+          "depthBand": {
+            "name": "depthBand",
+            "type": "json",
+            "description": "Depth band [min, max) in world units below the natural surface where a vein may form; empty when max <= min. Tamped by hand from soil: no packed dirt lies in the ground.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "min": 0,
+              "max": 0
+            }
+          },
+          "leyGated": {
+            "name": "leyGated",
+            "type": "boolean",
+            "description": "True when a vein of this material forms only near a ley line",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "granular": {
+            "name": "granular",
+            "type": "boolean",
+            "description": "True when a placed span of this material falls to the first support below it when undermined (Phase 137); rock, ores and metals stay put",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "description": "How rare the material is (the item rarity scale); clan tiers weigh buildings by it (Phase 203)",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Base durability of a placed block; weather, age and damage lower it (StructureDurability, Phase 203). Tamped earth.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 40
+          },
+          "structuralClass": {
+            "name": "structuralClass",
+            "type": "enum",
+            "description": "Structural class: the most floors a structure carrying this material may have (Structure.classes, Phase 203)",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "earth",
+              "wood",
+              "stone",
+              "concrete",
+              "steel",
+              "composite"
+            ],
+            "pii": false,
+            "defaultValue": "earth"
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Gravel": {
+        "name": "Gravel",
+        "tags": [
+          "material"
+        ],
+        "description": "Broken stone spread as a road bed. Drains well and carries wheels and hooves faster than dirt.",
+        "goal": "The second road surface (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "density": {
+            "name": "density",
+            "type": "decimal",
+            "description": "g/cm³",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1.9
+          },
+          "hardness": {
+            "name": "hardness",
+            "type": "decimal",
+            "description": "Mohs equivalent 1–10",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 3
+          },
+          "conductivity": {
+            "name": "conductivity",
+            "type": "decimal",
+            "description": "Thermal conductivity rating 0–1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "magicAffinity": {
+            "name": "magicAffinity",
+            "type": "decimal",
+            "description": "Capacity to hold enchantment 0–1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.01
+          },
+          "depthBand": {
+            "name": "depthBand",
+            "type": "json",
+            "description": "Depth band [min, max) in world units below the natural surface where a vein may form; empty when max <= min. Broken from loose stones at a bench: no gravel lies in the ground.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "min": 0,
+              "max": 0
+            }
+          },
+          "leyGated": {
+            "name": "leyGated",
+            "type": "boolean",
+            "description": "True when a vein of this material forms only near a ley line",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "granular": {
+            "name": "granular",
+            "type": "boolean",
+            "description": "True when a placed span of this material falls to the first support below it when undermined (Phase 137); rock, ores and metals stay put",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "description": "How rare the material is (the item rarity scale); clan tiers weigh buildings by it (Phase 203)",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Base durability of a placed block; weather, age and damage lower it (StructureDurability, Phase 203). Loose broken stone.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 60
+          },
+          "structuralClass": {
+            "name": "structuralClass",
+            "type": "enum",
+            "description": "Structural class: the most floors a structure carrying this material may have (Structure.classes, Phase 203)",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "earth",
+              "wood",
+              "stone",
+              "concrete",
+              "steel",
+              "composite"
+            ],
+            "pii": false,
+            "defaultValue": "earth"
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "StonePaving": {
+        "name": "StonePaving",
+        "tags": [
+          "material"
+        ],
+        "description": "Dressed ashite set flat as a paved road. The fastest surface on foot and on a mount.",
+        "goal": "The top road surface (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "density": {
+            "name": "density",
+            "type": "decimal",
+            "description": "g/cm³",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 2.6
+          },
+          "hardness": {
+            "name": "hardness",
+            "type": "decimal",
+            "description": "Mohs equivalent 1–10",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 4
+          },
+          "conductivity": {
+            "name": "conductivity",
+            "type": "decimal",
+            "description": "Thermal conductivity rating 0–1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.3
+          },
+          "magicAffinity": {
+            "name": "magicAffinity",
+            "type": "decimal",
+            "description": "Capacity to hold enchantment 0–1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.02
+          },
+          "depthBand": {
+            "name": "depthBand",
+            "type": "json",
+            "description": "Depth band [min, max) in world units below the natural surface where a vein may form; empty when max <= min. Dressed at a masonry bench: no paving lies in the ground.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "min": 0,
+              "max": 0
+            }
+          },
+          "leyGated": {
+            "name": "leyGated",
+            "type": "boolean",
+            "description": "True when a vein of this material forms only near a ley line",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "granular": {
+            "name": "granular",
+            "type": "boolean",
+            "description": "True when a placed span of this material falls to the first support below it when undermined (Phase 137); rock, ores and metals stay put",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "description": "How rare the material is (the item rarity scale); clan tiers weigh buildings by it (Phase 203)",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Base durability of a placed block; weather, age and damage lower it (StructureDurability, Phase 203). Dressed stone.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 220
+          },
+          "structuralClass": {
+            "name": "structuralClass",
+            "type": "enum",
+            "description": "Structural class: the most floors a structure carrying this material may have (Structure.classes, Phase 203)",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "earth",
+              "wood",
+              "stone",
+              "concrete",
+              "steel",
+              "composite"
+            ],
+            "pii": false,
+            "defaultValue": "stone"
           }
         },
         "relations": {},
@@ -18397,7 +18784,8 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "dig": 1.2
+              "dig": 1.2,
+              "pave": 1.2
             }
           },
           "combatDamage": {
@@ -37660,6 +38048,306 @@
         "pii": [],
         "gdpr": {}
       },
+      "RecipePackedDirt": {
+        "name": "RecipePackedDirt",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Tamp two soil into four tiles of packed dirt, by hand.",
+        "goal": "The first road: packed dirt from soil, no station (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "Soil",
+                  "quantity": 2
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "PackedDirt",
+                  "quantity": 4
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "PackedDirt"
+          },
+          "inputSoil": {
+            "name": "inputSoil",
+            "kind": "hasOne",
+            "target": "Soil"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Tamp two soil into four tiles of packed dirt, by hand.",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Needs no station",
+              "Two soil yield four packed dirt"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeGravel": {
+        "name": "RecipeGravel",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Break three loose stones into four tiles of gravel at a carpentry bench.",
+        "goal": "The second road: gravel from stones (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "LooseStone",
+                  "quantity": 3
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Gravel",
+                  "quantity": 4
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Gravel"
+          },
+          "inputLooseStone": {
+            "name": "inputLooseStone",
+            "kind": "hasOne",
+            "target": "LooseStone"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Break three loose stones into four tiles of gravel at a carpentry bench.",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Requires a carpentry bench structure",
+              "Three loose stones yield four gravel"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeStonePaving": {
+        "name": "RecipeStonePaving",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Dress two ashite blocks into four paving stones at a masonry bench.",
+        "goal": "The fastest road: stone paving from dressed stone (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "masonry bench",
+              "requiredTier": "apprentice",
+              "inputs": [
+                {
+                  "item": "AshiteBlock",
+                  "quantity": 2
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "StonePaving",
+                  "quantity": 4
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "journeyman"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "StonePaving"
+          },
+          "inputAshiteBlock": {
+            "name": "inputAshiteBlock",
+            "kind": "hasOne",
+            "target": "AshiteBlock"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Dress two ashite blocks into four paving stones at a masonry bench.",
+            "rules": [
+              "Requires Carpentry: Journeyman",
+              "Requires a masonry bench structure",
+              "Two ashite blocks yield four stone paving"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "RecipeSteel": {
         "name": "RecipeSteel",
         "tags": [
@@ -40935,7 +41623,8 @@
             "defaultValue": {
               "unlocks": [
                 "RecipeCement",
-                "RecipeConcrete"
+                "RecipeConcrete",
+                "RecipeStonePaving"
               ],
               "requires": [
                 "TechMasterForge"
@@ -40965,6 +41654,11 @@
             "name": "unlocksRecipeConcrete",
             "kind": "hasOne",
             "target": "RecipeConcrete"
+          },
+          "unlocksRecipeStonePaving": {
+            "name": "unlocksRecipeStonePaving",
+            "kind": "hasOne",
+            "target": "RecipeStonePaving"
           }
         },
         "behaviors": {
@@ -43674,6 +44368,10 @@
                 "skill": "Building",
                 "xp": 3
               },
+              "pave": {
+                "skill": "Building",
+                "xp": 1
+              },
               "lockpick": {
                 "skill": "Lockpicking",
                 "xp": 15
@@ -43823,7 +44521,10 @@
               "Snow": "soil",
               "Concrete": "stone",
               "Steel": "metal",
-              "Leyframe": "metal"
+              "Leyframe": "metal",
+              "PackedDirt": "soil",
+              "Gravel": "soil",
+              "StonePaving": "stone"
             }
           },
           "bonuses": {
@@ -43907,7 +44608,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table. There are no tools that cannot be used in combat; picks are the weakest weapons. Categories (what an item of each can do at full strength; a weaker one, such as a stone axe, may do less): knife (1-handed, Sharp + Piercing, combat x0.8): dissect; sword (1-handed, Sharp + Piercing, combat x1): combat only; greatsword (2-handed, Sharp + Piercing, combat x1.2): combat only; axe (1-handed, Sharp + Blunt (heavy), combat x1): fell, cutBone; hammer (1-handed, Blunt (heavy), combat x0.8): build; mace (1-handed, Blunt (heavy), combat x1.1): combat only; spear (2-handed, Piercing, combat x1): combat only; pick (1-handed, Piercing + Blunt (light), combat x0.5): mine; shovel (1-handed, Broad + Blunt (light), combat x0.6): dig; saw (1-handed, Sharp, combat x0.7): cutBone; lockpick (1-handed, Piercing, combat x0.8): pickLock; bow (2-handed, Piercing, combat x0.6): combat only; shield (1-handed, Blunt (heavy), combat x0.8): combat only.",
+        "description": "Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table. There are no tools that cannot be used in combat; picks are the weakest weapons. Categories (what an item of each can do at full strength; a weaker one, such as a stone axe, may do less): knife (1-handed, Sharp + Piercing, combat x0.8): dissect; sword (1-handed, Sharp + Piercing, combat x1): combat only; greatsword (2-handed, Sharp + Piercing, combat x1.2): combat only; axe (1-handed, Sharp + Blunt (heavy), combat x1): fell, cutBone; hammer (1-handed, Blunt (heavy), combat x0.8): build; mace (1-handed, Blunt (heavy), combat x1.1): combat only; spear (2-handed, Piercing, combat x1): combat only; pick (1-handed, Piercing + Blunt (light), combat x0.5): mine; shovel (1-handed, Broad + Blunt (light), combat x0.6): dig, pave; saw (1-handed, Sharp, combat x0.7): cutBone; lockpick (1-handed, Piercing, combat x0.8): pickLock; bow (2-handed, Piercing, combat x0.6): combat only; shield (1-handed, Blunt (heavy), combat x0.8): combat only.",
         "goal": "One rule for what a held item can do, in work and in combat, instead of a tool type per item",
         "fields": {
           "id": {
@@ -44168,6 +44869,18 @@
                   }
                 ]
               },
+              "pave": {
+                "bareHands": false,
+                "ways": [
+                  {
+                    "category": "shovel",
+                    "traits": {
+                      "Broad": {}
+                    },
+                    "speed": 1
+                  }
+                ]
+              },
               "pickLock": {
                 "bareHands": false,
                 "ways": [
@@ -44352,7 +45065,8 @@
                   "Blunt"
                 ],
                 "canDo": [
-                  "dig"
+                  "dig",
+                  "pave"
                 ],
                 "combatMultiplier": 0.6
               },
@@ -44672,6 +45386,9 @@
               "Concrete": 4,
               "Steel": 6,
               "Leyframe": 6,
+              "PackedDirt": 0.8,
+              "Gravel": 1,
+              "StonePaving": 3,
               "Thornwood": 4,
               "Duskfiber": 5
             }
@@ -45062,6 +45779,114 @@
                 "oreShare": 0.15,
                 "host": "Ashite",
                 "rockyAboveMetres": 600
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Roads": {
+        "name": "Roads",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Built paths: road surfaces (packed dirt, gravel, stone paving) laid on the ground with a shovel, each with a walking and a mount speed multiplier, a recipe, the Building xp it grants and the traffic wear it takes.",
+        "goal": "A clan that wants its villages close builds roads between them (Phase 235)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "work": {
+            "name": "work",
+            "type": "string",
+            "description": "The equipment work a tool needs to lay a road",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "pave"
+          },
+          "multiplierMax": {
+            "name": "multiplierMax",
+            "type": "decimal",
+            "description": "Largest speed multiplier any surface may have",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 3
+          },
+          "minCrossings": {
+            "name": "minCrossings",
+            "type": "integer",
+            "description": "A surface lasts at least this many crossings (durability / wearPerCrossing)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 10
+          },
+          "keys": {
+            "name": "keys",
+            "type": "json",
+            "description": "Catalog keys of the road notices and refusals",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "noItem": "road.no_item",
+              "notGround": "road.not_ground",
+              "needsShovel": "road.needs_shovel",
+              "laid": "road.laid"
+            }
+          },
+          "surfaces": {
+            "name": "surfaces",
+            "type": "json",
+            "description": "{ <surface>: { tier, material, walkMultiplier, mountMultiplier, recipe, skill, xp, layingSeconds, durability, wearPerCrossing } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "packed_dirt": {
+                "tier": 1,
+                "material": "PackedDirt",
+                "walkMultiplier": 1.15,
+                "mountMultiplier": 1.1,
+                "recipe": "RecipePackedDirt",
+                "skill": "Building",
+                "xp": 1,
+                "layingSeconds": 1,
+                "durability": 200,
+                "wearPerCrossing": 0.02
+              },
+              "gravel": {
+                "tier": 2,
+                "material": "Gravel",
+                "walkMultiplier": 1.25,
+                "mountMultiplier": 1.2,
+                "recipe": "RecipeGravel",
+                "skill": "Building",
+                "xp": 2,
+                "layingSeconds": 1.5,
+                "durability": 600,
+                "wearPerCrossing": 0.02
+              },
+              "stone_paving": {
+                "tier": 3,
+                "material": "StonePaving",
+                "walkMultiplier": 1.4,
+                "mountMultiplier": 1.35,
+                "recipe": "RecipeStonePaving",
+                "skill": "Building",
+                "xp": 3,
+                "layingSeconds": 2,
+                "durability": 2000,
+                "wearPerCrossing": 0.02
               }
             }
           }

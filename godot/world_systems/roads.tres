@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/roads.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+work = "pave"
+multiplierMax = 3.0
+minCrossings = 10
+keys = {"noItem":"road.no_item","notGround":"road.not_ground","needsShovel":"road.needs_shovel","laid":"road.laid"}
+surfaces = {"packed_dirt":{"tier":1,"material":"PackedDirt","walkMultiplier":1.15,"mountMultiplier":1.1,"recipe":"RecipePackedDirt","skill":"Building","xp":1,"layingSeconds":1,"durability":200,"wearPerCrossing":0.02},"gravel":{"tier":2,"material":"Gravel","walkMultiplier":1.25,"mountMultiplier":1.2,"recipe":"RecipeGravel","skill":"Building","xp":2,"layingSeconds":1.5,"durability":600,"wearPerCrossing":0.02},"stone_paving":{"tier":3,"material":"StonePaving","walkMultiplier":1.4,"mountMultiplier":1.35,"recipe":"RecipeStonePaving","skill":"Building","xp":3,"layingSeconds":2,"durability":2000,"wearPerCrossing":0.02}}
+description = "Built paths: road surfaces (packed dirt, gravel, stone paving) laid on the ground with a shovel, each with a walking and a mount speed multiplier, a recipe, the Building xp it grants and the traffic wear it takes."
+tags = ["world-system"]

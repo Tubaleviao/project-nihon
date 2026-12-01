@@ -16,6 +16,7 @@ extends "res://src/tests/test_support.gd"
 const SUITES: Array[String] = [
 	"res://src/tests/suites/dig_brush_tests.gd",
 	"res://src/tests/suites/boulders_tests.gd",
+	"res://src/tests/suites/roads_tests.gd",
 	"res://src/tests/suites/ground_cover_tests.gd",
 	"res://src/tests/suites/ground_shaping_tests.gd",
 	"res://src/tests/suites/camera_clearance_tests.gd",
