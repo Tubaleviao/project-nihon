@@ -79,7 +79,13 @@ static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shi
 	if fractions.size() == 2 and fractions[0] < 1.0:
 		var hit := fractions[0] * distance + RADIUS
 		target = maxf(hit - ground_clearance, MIN_ARM) if hit < distance else distance
-	if voxel_slice != null and voxel_slice.has_method("get_column_runs_at"):
-		var runs_at := func(xz: Vector2) -> Array: return voxel_slice.get_column_runs_at(xz - Vector2(shift.x, shift.z))
-		target = minf(target, arm_length(runs_at, from - shift, back, basis.x.normalized(), basis.y.normalized(), distance))
-	return target
+	return minf(target, voxel_length(voxel_slice, from, basis, distance, shift))
+
+## The voxel-field arm length for an arm at scene position `from` with `basis` (+Z the way back), or `distance` when
+## there is no voxel slice. `shift` is the scene origin offset: the walk runs in logical positions (`from - shift`),
+## which is what `get_column_runs_at` takes, so the columns are not shifted a second time.
+static func voxel_length(voxel_slice: Object, from: Vector3, basis: Basis, distance: float, shift: Vector3) -> float:
+	if voxel_slice == null or not voxel_slice.has_method("get_column_runs_at"):
+		return distance
+	var runs_at := func(xz: Vector2) -> Array: return voxel_slice.get_column_runs_at(xz)
+	return arm_length(runs_at, from - shift, basis.z.normalized(), basis.x.normalized(), basis.y.normalized(), distance)
