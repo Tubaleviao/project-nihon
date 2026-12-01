@@ -19,6 +19,7 @@ func register() -> void:
 	_run_test("ground cover: a biome without a density grows nothing", _test_biome)
 	_run_test("ground cover: density falls with distance and is gone past the fade", _test_density_distance)
 	_run_test("ground cover: a plant stands on the mesh and grass leans with it, bushes stay upright", _test_on_surface)
+	_run_test("ground cover: a stored plan counts only when its signature matches, and sway uses a shared material", _test_stored_plan)
 	_run_test("ground cover: the node holds one multimesh per kind and band and is absent when off", _test_node)
 
 func _layer(name: String) -> int:
@@ -184,3 +185,23 @@ func _test_node() -> void:
 	assert_true(GroundCover.ground_cover_for(_flat(g), Vector2i(0, 0), 3, "TemperateGrassland") == null, "off with a distance of 0")
 	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)
 	assert_true(GroundCover.ground_cover_for(_flat(_layer("TerrainRock")), Vector2i(0, 0), 3, "TemperateGrassland") == null, "no node on rock")
+
+func _test_stored_plan() -> void:
+	var g := _layer("TerrainGrass")
+	var old: Variant = ProjectSettings.get_setting("nihon/graphics/ground_cover_distance", null)
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", 60.0)
+	var t := GroundCover.Rules.table()
+	var a := _flat(g)
+	a["cover_plan"] = []
+	a["cover_sig"] = GroundCover.Rules.plan_signature(3, "TemperateGrassland", t)
+	assert_true(GroundCover.ground_cover_for(a, Vector2i(0, 0), 3, "TemperateGrassland") == null, "a matching stored plan is used")
+	var b := _flat(g)
+	b["cover_plan"] = []
+	b["cover_sig"] = GroundCover.Rules.plan_signature(4, "TemperateGrassland", t)
+	var node := GroundCover.ground_cover_for(b, Vector2i(0, 0), 3, "TemperateGrassland")
+	assert_true(node != null, "a stale stored plan is replanned")
+	if node != null:
+		node.free()
+	assert_true(GroundCover.material(0.1) == GroundCover.material(0.1), "one material per sway amount")
+	assert_true(GroundCover.material(0.1) != GroundCover.material(0.2), "another sway, another material")
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)
