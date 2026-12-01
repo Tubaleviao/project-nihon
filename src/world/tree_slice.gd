@@ -3,16 +3,14 @@ extends Node
 ## Planned split: suggested, no phase yet: tree placement and noise to a tree_placement.gd.
 ## Wood materials (Thornwood / Duskfiber) deliberately do NOT spawn as ground in
 ## VoxelSlice.BIOME_BIAS (the ore field's biome bias, Phase 43): the fabric's biome prose spawns them as *trees*, so
-## this slice is where a player actually gets lumber. Trees are placed
-## deterministically inside each loaded chunk — the position and the id derive
-## from the chunk coordinate, the species, and an index, so host and client agree
-## on both with no snapshot for placement — sit on the terrain surface like
-## creatures, and are felled with an item that can do `fell` (an axe, Phase 296): the wood lands in
-## the inventory and the stump regrows after a cooldown.
+## this slice is where a player actually gets lumber. Trees are placed deterministically inside each loaded
+## chunk — the position and the id derive from the chunk coordinate, the species, and an index, so host and
+## client agree on both with no snapshot for placement — sit on the terrain surface like creatures, and are
+## felled with an item that can do `fell` (an axe, Phase 296): the wood lands in the inventory and the stump
+## regrows after a cooldown.
 ##
-## Only *state* is replicated: chopping is authoritative (a client forwards the
-## intent, the host re-runs the chop and broadcasts the result), mirroring the
-## voxel-edit path.
+## Only *state* is replicated: chopping is authoritative (a client forwards the intent, the host re-runs the
+## chop and broadcasts the result), mirroring the voxel-edit path.
 ##
 ## Plug contract (GameBus signals consumed / emitted):
 ##   IN  : tree_chop_requested(tree_id, player_id)         — player intent
@@ -234,7 +232,7 @@ func _ready() -> void:
 	GameBus.tree_cleared.connect(_on_tree_cleared)
 	GameBus.block_edit_resolved.connect(_on_block_edit_resolved)
 	GameBus.station_placed.connect(_on_station_placed)
-	GameBus.ground_drawn.connect(_on_ground_drawn)   # Phase 305
+	TreeGround.wire(self)   # Phase 305
 	if render_visuals:
 		_sway_on = TreeMaterial.sway_enabled()
 		_build_pool()
@@ -243,12 +241,8 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	if render_visuals and not ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.connect(refresh_sway)
 
-## Phase 305: a ground surface was drawn; the standing trees on it are re-placed on its height.
-func _on_ground_drawn(surface: Node) -> void:
-	TreeGround.replace_under(self, surface)
-
 func _exit_tree() -> void:
-	if GameBus.ground_drawn.is_connected(_on_ground_drawn): GameBus.ground_drawn.disconnect(_on_ground_drawn)
+	TreeGround.unwire(self)
 	if ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.disconnect(refresh_sway)
 
 func _process(delta: float) -> void:

@@ -23,8 +23,16 @@ static func drawn_pos(slice: Node, pos: Vector3) -> Vector3:
 		return pos
 	return Vector3(pos.x, pos.y + dy, pos.z)
 
+## Re-place the standing trees of `slice` whenever a ground surface is drawn; `unwire` drops it (the bound callable is equal).
+static func wire(slice: Node) -> void:
+	GameBus.ground_drawn.connect(replace_under.bind(slice))
+
+static func unwire(slice: Node) -> void:
+	if GameBus.ground_drawn.is_connected(replace_under.bind(slice)):
+		GameBus.ground_drawn.disconnect(replace_under.bind(slice))
+
 ## Re-place the standing trees under a freshly drawn `surface`.
-static func replace_under(slice: Node, surface: Node) -> void:
+static func replace_under(surface: Node, slice: Node) -> void:
 	if not slice.is_inside_tree() or not (surface is Node3D):
 		return
 	var rect := DrawnGround.logical_rect(surface as Node3D, slice._origin.value)
