@@ -44,6 +44,8 @@ var render_visuals: bool = true
 var local_position: Callable = Callable()
 ## `(Vector2) -> float`: the ground height.
 var height_fn: Callable = Callable()
+## Phase 305: the height an item is drawn at (the built mesh under it); the logical `height_fn` when unset.
+var draw_height_fn: Callable = Callable()
 var inventory_slice: Node = null
 var player_registry: Node = null
 ## `() -> float`: the clock the regrow deadline uses (wall-clock seconds).
@@ -66,7 +68,8 @@ func _ready() -> void:
 ## Wire the slice to the running game (`root` is the GameRoot): the world, the pack, the registry, the network.
 func attach(root: Node) -> void:
 	terrain_slice = root._terrain
-	height_fn = func(xz: Vector2) -> float:   # Phase 305: the drawn ground when a mesh is there, else the generator
+	height_fn = root._terrain.get_height_at   # logical: existence, reach and grounds never depend on what is drawn
+	draw_height_fn = func(xz: Vector2) -> float:   # Phase 305: the drawn ground when a mesh is there, else the generator
 		var h := DrawnGround.height_at(root.get_tree(), root._voxel._origin.value, xz) if root.is_inside_tree() else NAN
 		return h if not is_nan(h) else float(root._terrain.get_height_at(xz))
 	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
@@ -458,7 +461,8 @@ func redraw() -> void:
 			var jit: Vector2 = it["jitter"]
 			var dx := float(t.x) * TILE + float(jit.x) - ax
 			var dz := float(t.y) * TILE + float(jit.y) - az
-			var y := float(height_fn.call(xz)) if height_fn.is_valid() else p.y
+			var hf := draw_height_fn if draw_height_fn.is_valid() else height_fn
+			var y := float(hf.call(xz)) if hf.is_valid() else p.y
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
 			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + 0.09, dz)))
 			mm2.set_instance_color(i, _fallback_color(kind) if mmi.get_meta("fallback", false) else Color.WHITE)
