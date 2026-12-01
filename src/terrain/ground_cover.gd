@@ -18,7 +18,12 @@ static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: in
 	if fade <= 0.0:
 		return null
 	# The worker brings the plan with the build (`cover_plan`); a synchronous build plans here.
-	var plants: Array = arrays["cover_plan"] if arrays.has("cover_plan") else Rules.plan(arrays, chunk_pos, seed_v, biome, t)
+	# A stored plan (it may come from the disk cache) counts only when its signature matches seed, biome and table.
+	var plants: Array
+	if arrays.has("cover_plan") and int(arrays.get("cover_sig", 0)) == Rules.plan_signature(seed_v, biome, t):
+		plants = arrays["cover_plan"]
+	else:
+		plants = Rules.plan(arrays, chunk_pos, seed_v, biome, t)
 	if plants.is_empty():
 		return null
 	var falloff := float((t["fade"] as Dictionary).get("falloff", 0.5))

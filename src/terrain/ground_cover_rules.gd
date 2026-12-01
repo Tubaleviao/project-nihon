@@ -87,6 +87,10 @@ static func dominant_layer(w0: PackedByteArray, w1: PackedByteArray, i: int) -> 
 ## Plants for one chunk from its built `arrays` (`vertices`, `normals`, `indices`, `custom0/1`, `smooth_vertex_count`,
 ## `local`, `lod`). Returns `[{ kind, pos (vertex space), normal, scale, yaw, rank }]` sorted for a stable order.
 ## `biome` is the chunk's own biome; `t` the table (default: the fabric one).
+## What a plan depends on besides the mesh: a stored plan is used only when this matches (disk-cached builds outlive fabric edits).
+static func plan_signature(seed_v: int, biome: String, t: Dictionary) -> int:
+	return str([seed_v, biome, t]).hash()
+
 static func plan(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: String, t: Dictionary = {}, tw: Dictionary = {}) -> Array:
 	var out: Array = []
 	var tab := t if not t.is_empty() else table()

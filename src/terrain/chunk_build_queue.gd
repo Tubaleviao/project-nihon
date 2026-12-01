@@ -682,6 +682,7 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 			_add_fresh_water(result[0], chunk_pos, seed_v, keep_render)
 		if not cover_table.is_empty() and result[0] is Dictionary:
 			(result[0] as Dictionary)["cover_plan"] = GroundCoverRules.plan(result[0], chunk_pos, seed_v, cover_biome, cover_table)
+			(result[0] as Dictionary)["cover_sig"] = GroundCoverRules.plan_signature(seed_v, cover_biome, cover_table)
 		result[2] = Time.get_ticks_usec() - t0
 	return { "job": job, "result": result, "revision": revision, "input": gathered, "known": cached, "lod": lod }
 
