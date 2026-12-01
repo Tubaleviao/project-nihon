@@ -3,6 +3,7 @@ extends RefCounted
 
 const HeldItem := preload("res://src/character/held_item.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
+const RoadRules := preload("res://src/roads/road_rules.gd")
 var sl: Node
 
 func _init(slice: Node) -> void:
@@ -81,6 +82,15 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 		speed_ledger.erase(peer)
 		return null
 	var now := Time.get_ticks_msec()
+	# Phase 235 — a report that has arrived at the spot the host itself just teleported the peer to (a waystone, a
+	# respawn, an admin move) is not travel: the ledger starts again from it. Reports still in flight from before the
+	# teleport, or anywhere else, are judged as usual (so a pull-back's own teleport never lets a cheat through).
+	var pending: Variant = sl._teleport_pending.get(peer, null)
+	if pending is Dictionary and now - int(pending["msec"]) <= sl.TELEPORT_PENDING_MSEC:
+		var target: Vector3 = sl.WorldPos.to_scene(pending["pos"], Vector2i.ZERO)
+		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
+			speed_ledger.erase(peer)
+			return null
 	var max_budget: float = cap * SPEED_BUDGET_SECONDS
 	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": now, "pulled": now - SPEED_PULLBACK_MIN_MS })
 	var elapsed := float(now - int(led["msec"])) / 1000.0
@@ -734,6 +744,11 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				# plans the op from its own tool, skill and runs (a tool without the op plans nothing).
 				if _work_claimed(sender, action, "", ipos, inorm, iexact):
 					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
+			elif action == RoadRules.OP:
+				# Phase 235 — a road tile: the completion of a pave hold the host timed; the host plans it again from
+				# its own tool, pack and runs.
+				if _work_claimed(sender, action, "", ipos, inorm, iexact):
+					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
 			else:
 				sl.Diag.error("NetworkingSlice: unknown block_edit_intent action '%s'" % action)
 			# Nothing applied it (the edit's `block_changed` clears the mark): the prediction is refused.
@@ -997,7 +1012,7 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 	if kind == "tree":
 		if not sl._chop_is_in_reach(sender, tree_id):
 			return
-	elif kind == "block" or GroundShaping.OPS.has(kind):
+	elif kind == "block" or GroundShaping.OPS.has(kind) or kind == RoadRules.OP:
 		if payload.has("pk") and not sl.WorldPos.packet_has_pos(payload):
 			sl._warn_malformed_position(sender)
 			return

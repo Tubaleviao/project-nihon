@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:16a93fdf289dcc51647195b713a873c1a74742780f3ce7faa1fd756b50a35a3d",
+  "schemaHash": "sha256:4eef3dad394a89294dd9361c37667715927a6bccf393092a37c1b83133700bc8",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -44370,7 +44370,7 @@
               },
               "pave": {
                 "skill": "Building",
-                "xp": 2
+                "xp": 1
               },
               "lockpick": {
                 "skill": "Lockpicking",

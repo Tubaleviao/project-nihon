@@ -29,7 +29,8 @@ ROOT = ui.ROOT
 ICON_DIR = Path("assets/icons/items")
 
 # Materials the item generator has no colour for (it only paints what an item is made of).
-MATERIAL_COLORS = dict(MATERIAL_COLORS, Soil=(112, 78, 52), Snow=(226, 236, 246))
+MATERIAL_COLORS = dict(MATERIAL_COLORS, Soil=(112, 78, 52), Snow=(226, 236, 246),
+                       PackedDirt=(134, 100, 66), Gravel=(140, 138, 132), StonePaving=(168, 164, 154))
 
 # material -> form
 MATERIAL_FORMS = {
@@ -37,6 +38,7 @@ MATERIAL_FORMS = {
     "Grass": "block", "Thornwood": "log", "Duskfiber": "sheaf",
     "Ashite": "pile", "Sand": "pile", "Snow": "pile", "Soil": "pile",
     "Concrete": "block", "Steel": "ore", "Leyframe": "block",
+    "PackedDirt": "pile", "Gravel": "pile", "StonePaving": "block",
 }
 
 # harvest/loot output -> (kind, colour)

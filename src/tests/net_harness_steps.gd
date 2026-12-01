@@ -10,6 +10,7 @@ const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
+const RoadMap := preload("res://src/roads/road_map.gd")
 
 ## Phase 208 — the host stands a chest of its own clan (the client is not in it) at the client's feet, holding five
 ## Thornwood. The client uses it and asks to take one: both are refused, the chest still holds five, the
@@ -1467,6 +1468,117 @@ func _shape_runs(voxel: Node, ops: Array) -> String:
 				runs.append("fill%.3f-%.3f:%s" % [float(seg[0]), float(seg[1]), str(seg[2])])
 			parts.append("%d,%d=%s" % [tx, tz, ",".join(runs)])
 	return "%s;%s" % [str(d["kind"]), ";".join(parts)]
+
+## Phase 235 — roads. The host's own player lays a strip of stone paving (the shovel's `pave` work, a road item each
+## tile) beside RENDEZVOUS. The client walks onto it at a pace above the off-road speed cap and inside the road's: the
+## host accepts every report (no correction). Then the client walks the same pace on open ground: the host corrects
+## it (a teleport back) because it reads its own voxels, not what the client says. Both peers report the strip's tile
+## count and the two outcomes, so the line only matches when the client's roads are the host's.
+const ROAD_TILES := 44
+const ROAD_Z := 20.25
+const ROAD_X0 := 4.25
+const ROAD_LEG_M := 0.7      # per ROAD_LEG_S: 7 m/s, between the walking cap (5.6) and the road's (7.9)
+const ROAD_LEG_S := 0.1
+const ROAD_OFF_LEG_M := 0.8  # 8 m/s on open ground: drains the one-second budget in about two seconds
+func road_walk_synced(h: Node) -> void:
+	var voxel: Node = h._root._voxel
+	var edits_before: int = RoadMap.road_tiles(voxel._edits).size()
+	await h._await_settle(1.0 * h._time_scale)
+	var detail := ""
+	var ok := false
+	if h._role == "host":
+		var peer: int = h._peer_id()
+		h._root._networking._teleport_pending.erase(peer)   # a pending teleport of an earlier step is not this step's correction
+		var pack: Node = h._root._inventory
+		var had: Dictionary = pack.get_contents().duplicate()
+		pack.add_item("StoneShovel", 1)
+		pack.add_item("StonePaving", ROAD_TILES)
+		for i in ROAD_TILES:
+			var xz := Vector2(ROAD_X0 + 0.5 * i, ROAD_Z)
+			GameBus.ground_shape_requested.emit("pave", Vector3(xz.x, voxel.get_voxel_height_at(xz), xz.y), Vector3.UP, "", {})
+		var laid: int = RoadMap.road_tiles(voxel._edits).size() - edits_before
+		var now: Dictionary = pack.get_contents()
+		var extra: Dictionary = {}   # the host's pack goes back as it was
+		for item in now:
+			var n: int = int(now[item]) - int(had.get(item, 0))
+			if n > 0:
+				extra[item] = n
+		if not extra.is_empty():
+			pack.consume_items(extra)
+		# The client walks the strip: the host must see it arrive at the far end, never pulled back on the way.
+		var end_x := ROAD_X0 + 0.5 * (ROAD_TILES - 1)
+		var corrections: Array = [0]
+		var watch := func() -> void:
+			if h._root._networking._teleport_pending.has(peer):
+				corrections[0] += 1
+		var arrived: bool = await h._await_until(func() -> bool:
+			watch.call()
+			return absf(h._root._networking.get_last_known_state(peer).x - end_x) < 1.5 and corrections[0] == 0, h._step_timeout() * 6.0)
+		# Then the client's open-ground walk: a correction must come.
+		var corrected: bool = await h._await_until(func() -> bool: return h._root._networking._teleport_pending.has(peer), h._step_timeout() * 6.0)
+		ok = laid == ROAD_TILES and arrived and corrected
+		detail = "road%d-%s-%s" % [laid, "walked" if arrived else "not_walked", "corrected" if corrected else "not_corrected"]
+	else:
+		var laid_seen: bool = await h._await_until(func() -> bool: return RoadMap.road_tiles(voxel._edits).size() - edits_before >= ROAD_TILES, h._step_timeout() * 3.0)
+		var laid: int = RoadMap.road_tiles(voxel._edits).size() - edits_before
+		var player: Node = h._root._player
+		var seen0: int = h._teleports_seen.size()
+		h._report_actual = true
+		# To the strip's start at an ordinary pace (the host caps a walker at 5.6 m/s off road).
+		var from := Vector2(h.RENDEZVOUS.x, h.RENDEZVOUS.z)
+		var start := Vector2(ROAD_X0, ROAD_Z)
+		var legs := maxi(1, ceili(from.distance_to(start)))
+		for i in range(0, legs + 1):
+			var p := from.lerp(start, float(i) / float(legs))
+			player.place_at_world_pos(WorldPos.from_world(p.x, voxel.get_voxel_height_at(p) + 1.0, p.y))
+			h._report_position()
+			await h._await_settle(0.3)
+		# Along the road at road speed.
+		var x := ROAD_X0
+		var end_x := ROAD_X0 + 0.5 * (ROAD_TILES - 1)
+		while x < end_x:
+			x = minf(x + ROAD_LEG_M, end_x)
+			player.place_at_world_pos(WorldPos.from_world(x, voxel.get_voxel_height_at(Vector2(x, ROAD_Z)) + 1.0, ROAD_Z))
+			h._report_position()
+			await h._await_settle(ROAD_LEG_S)
+		await h._await_settle(0.5 * h._time_scale)
+		var pulled_on_road: bool = h._teleports_seen.size() > seen0
+		# Off the road (8 m north of the strip), at 8 m/s.
+		var off_z := ROAD_Z + 8.0
+		var q := Vector2(end_x, off_z)
+		var walk_in := maxi(1, ceili(Vector2(end_x, ROAD_Z).distance_to(q)))
+		for i in range(1, walk_in + 1):   # a slow leg off the strip (the host reads the road under the last position: this one is on it)
+			var pp := Vector2(end_x, ROAD_Z).lerp(q, float(i) / float(walk_in))
+			player.place_at_world_pos(WorldPos.from_world(pp.x, voxel.get_voxel_height_at(pp) + 1.0, pp.y))
+			h._report_position()
+			await h._await_settle(0.3)
+		await h._await_settle(1.0 * h._time_scale)
+		var seen1: int = h._teleports_seen.size()
+		var ox := end_x
+		for i in 40:
+			ox -= ROAD_OFF_LEG_M
+			var op := Vector2(ox, off_z)
+			player.place_at_world_pos(WorldPos.from_world(op.x, voxel.get_voxel_height_at(op) + 1.0, op.y))
+			h._report_position()
+			await h._await_settle(ROAD_LEG_S)
+			if h._teleports_seen.size() > seen1:
+				break
+		var corrected: bool = h._teleports_seen.size() > seen1
+		# Walk back to RENDEZVOUS under the walking cap, so the reports after this step are not a jump.
+		await h._await_settle(1.0 * h._time_scale)
+		var here: Vector3 = player.get_position()
+		var back := Vector2(here.x, here.z)
+		var legs_back := maxi(1, ceili(back.distance_to(from)))
+		for i in range(1, legs_back + 1):
+			var pb := back.lerp(from, float(i) / float(legs_back))
+			player.place_at_world_pos(WorldPos.from_world(pb.x, voxel.get_voxel_height_at(pb) + 1.0, pb.y))
+			h._report_position()
+			await h._await_settle(0.3)
+		h._report_actual = false
+		h._report_position()
+		ok = laid_seen and laid == ROAD_TILES and not pulled_on_road and corrected
+		detail = "road%d-%s-%s" % [laid, "walked" if not pulled_on_road else "not_walked", "corrected" if corrected else "not_corrected"]
+	h._report("road_walk_synced", h.verdict(ok, true), detail)
 
 ## Phase 300 — one slab mined with the brush off: `sand_settles` checks the sand lands exactly one step down, and a
 ## brush dig would cut several steps under it.

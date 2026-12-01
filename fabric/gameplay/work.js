@@ -76,7 +76,7 @@ const WORK = {
   build:     { skill: 'Building', xp: 2 },
   dismantle: { skill: 'Building', xp: 2 },
   repair:    { skill: 'Building', xp: 3 },
-  pave:      { skill: 'Building', xp: 2 }, // Phase 235: the road surface's own xp (Roads.surfaces) is what a laid tile grants
+  pave:      { skill: 'Building', xp: 1 }, // Phase 235: a laid road tile grants this times the surface's `xp` (Roads.surfaces)
   lockpick:  { skill: 'Lockpicking', xp: 15 },
 }
 

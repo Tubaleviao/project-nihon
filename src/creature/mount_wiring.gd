@@ -115,6 +115,7 @@ func mounted_speed_cap(peer: int) -> float:
 	if pid == "" or not slice.is_mounted(pid):
 		return 0.0
 	var rate: float = slice.accepted_speed(pid, PlayerSlice.SPEED * root._registry.stat_of(pid, "moveSpeedFactor")) * SPEED_SLACK
+	rate *= root._road_wiring.mount_road_factor(peer)   # Phase 235: the road under the mount, from the host's own voxels
 	# The admin moves the host set for the player (`/speed`, `/fly`) apply on a mount as on foot.
 	if root._chat != null:
 		var moves: Dictionary = root._chat.admin_moves_of(pid)

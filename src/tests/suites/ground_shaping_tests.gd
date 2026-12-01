@@ -490,7 +490,7 @@ func _test_shovel_mode() -> void:
 	inv.add_item("StonePick", 1)
 	assert_eq(m.available(), ["dig"], "a pick only digs")
 	inv.add_item("StoneShovel", 1)
-	assert_eq(m.available(), ["dig", "fill", "flatten", "smooth"], "the shovel can do all four")
+	assert_eq(m.available(), ["dig", "fill", "flatten", "smooth", "pave"], "the shovel can do all four, and lay roads (Phase 235)")
 	assert_eq(m.cycle(), "fill", "the key cycles to fill")
 	assert_eq(m.cycle(), "flatten", "then flatten")
 	assert_true(m.visible and m.text != "", "and the line names the op")

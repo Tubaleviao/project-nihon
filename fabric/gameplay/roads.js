@@ -4,7 +4,7 @@ const { defineEntity } = require('@newel/core')
 // (a hold, timed `layingSeconds` of the surface) from a road item in the pack: the item is the material's block
 // (made by `recipe`), spent one per tile. Walking on it multiplies the walking speed by `walkMultiplier`, riding by
 // `mountMultiplier`, both read from the host's own voxel data; off road they are 1. Weather's factor (Phase 128)
-// still applies on top. Laying grows `skill` by `xp`. `durability` and `wearPerCrossing` are the traffic the surface
+// still applies on top. Laying a tile grows `skill` by `xp` times the xp of the work row `pave` (1 here), so a better surface teaches more. `durability` and `wearPerCrossing` are the traffic the surface
 // takes before it must be re-laid (data only this phase: the runtime does not wear a road yet).
 //   Rules (decidable): a multiplier is a number >= 1; a mount never gains more than a walker (mount <= walk) and the
 //   tiers rise strictly (a higher tier is faster for both); each surface lays a distinct built material and names a
