@@ -3,7 +3,7 @@ render_mode cull_disabled;
 // Phase 247 — ground cover: a green gradient up the plant (UV.y), and a wind sway that grows with height.
 uniform vec3 base_color : source_color = vec3(0.18, 0.32, 0.10);
 uniform vec3 tip_color : source_color = vec3(0.45, 0.62, 0.22);
-instance uniform float sway_amount = 0.06;
+uniform float sway_amount = 0.06;
 uniform float sway_speed = 1.4;
 
 void vertex() {

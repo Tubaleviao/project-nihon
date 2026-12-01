@@ -9,7 +9,7 @@ const Rules := preload("res://src/terrain/ground_cover_rules.gd")
 const SHADER := preload("res://src/terrain/ground_cover.gdshader")
 
 static var _meshes: Dictionary = {}
-static var _material: ShaderMaterial = null
+static var _materials: Dictionary = {}   # sway amount -> shared material (instance uniforms exhaust the GPU's per-instance slots)
 
 ## The node for a chunk's built `arrays`, or null when nothing grows there (or ground cover is off).
 static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: String) -> Node3D:
@@ -17,7 +17,8 @@ static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: in
 	var fade := Rules.fade_metres(t)
 	if fade <= 0.0:
 		return null
-	var plants := Rules.plan(arrays, chunk_pos, seed_v, biome, t)
+	# The worker brings the plan with the build (`cover_plan`); a synchronous build plans here.
+	var plants: Array = arrays["cover_plan"] if arrays.has("cover_plan") else Rules.plan(arrays, chunk_pos, seed_v, biome, t)
 	if plants.is_empty():
 		return null
 	var falloff := float((t["fade"] as Dictionary).get("falloff", 0.5))
@@ -41,10 +42,10 @@ static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: in
 			mm.set_instance_transform(i, transform_of(p))
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm
-		inst.material_override = material()
+		var kind_def: Dictionary = (t["kinds"] as Dictionary)[parts[0]]
+		inst.material_override = material(float(kind_def.get("windSway", 0.0)))
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inst.visibility_range_end = Rules.band_range_end(int(parts[1]), fade)
-		inst.set_instance_shader_parameter("sway_amount", float(((t["kinds"] as Dictionary)[parts[0]] as Dictionary).get("windSway", 0.0)))
 		node.add_child(inst)
 	return node
 
@@ -59,12 +60,14 @@ static func transform_of(p: Dictionary) -> Transform3D:
 	basis = basis.scaled(Vector3.ONE * float(p["scale"]))
 	return Transform3D(basis, p["pos"])
 
-## Shared sway material: the wind moves the top of each plant (vertex height above its root).
-static func material() -> ShaderMaterial:
-	if _material == null:
-		_material = ShaderMaterial.new()
-		_material.shader = SHADER
-	return _material
+## Shared sway material per sway amount: the wind moves the top of each plant (vertex height above its root).
+static func material(sway: float = 0.06) -> ShaderMaterial:
+	if not _materials.has(sway):
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		m.set_shader_parameter("sway_amount", sway)
+		_materials[sway] = m
+	return _materials[sway]
 
 ## The placeholder meshes, generated in code: crossed quads for a tuft, a squat low-poly sphere for a bush.
 static func mesh_for(key: String) -> Mesh:

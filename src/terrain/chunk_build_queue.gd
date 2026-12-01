@@ -6,6 +6,7 @@ const VoxelBuilder := preload("res://src/terrain/voxel_slice.gd")
 const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 const VoxelCoarse := preload("res://src/terrain/voxel_coarse.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
+const GroundCoverRules := preload("res://src/terrain/ground_cover_rules.gd")
 const FreshWaterMesh := preload("res://src/terrain/fresh_water_mesh.gd")
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
@@ -644,6 +645,13 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 	var result: Array = [null, cached, 0]
 	var gen = gen_cache
 	var gen_key: int = gen.gen_key_of(gen_signature(chunk_pos, seed_v)) if gen != null else 0
+	# Phase 247 fix: the ground cover plan is a pure function of the built mesh, so it runs on the worker too
+	# (on the main thread it cost ~50 ms per chunk attach). Table, switch and biome are read here, on the main thread.
+	var cover_table: Dictionary = {}
+	var cover_biome := ""
+	if keep_render and geometry and GroundCoverRules.fade_metres() > 0.0:
+		cover_table = GroundCoverRules.table()
+		cover_biome = str(sl._biome_at(sl._chunk_center_xz(chunk_pos)))
 	var job := func() -> void:
 		var t0 := Time.get_ticks_usec()
 		var hm: Array = cached
@@ -672,6 +680,8 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 				TerrainWeights.apply(result[0], chunk_pos, gathered.get("biomes", {}), seed_v)
 				TerrainWeights.apply_dug(result[0], chunk_pos, hm, gathered)
 			_add_fresh_water(result[0], chunk_pos, seed_v, keep_render)
+		if not cover_table.is_empty() and result[0] is Dictionary:
+			(result[0] as Dictionary)["cover_plan"] = GroundCoverRules.plan(result[0], chunk_pos, seed_v, cover_biome, cover_table)
 		result[2] = Time.get_ticks_usec() - t0
 	return { "job": job, "result": result, "revision": revision, "input": gathered, "known": cached, "lod": lod }
 
