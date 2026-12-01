@@ -651,7 +651,7 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 	var cover_biome := ""
 	if keep_render and geometry and GroundCoverRules.fade_metres() > 0.0:
 		cover_table = GroundCoverRules.table()
-		cover_biome = str(sl._biome_at(sl._chunk_center_xz(chunk_pos)))
+		cover_biome = str(voxel._biome_at(voxel._chunk_center_xz(chunk_pos)))
 	var job := func() -> void:
 		var t0 := Time.get_ticks_usec()
 		var hm: Array = cached
