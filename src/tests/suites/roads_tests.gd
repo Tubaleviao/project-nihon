@@ -206,6 +206,7 @@ func _test_refusals() -> void:
 	assert_false(v._edit._roads.lay(_xyz(20, 20), Vector3.RIGHT, "p1", {}), "a side face is no ground to pave")
 	# The best surface the pack holds is spent first; a road is not re-laid.
 	assert_true(_lay(r, "p1", 20, 20), "p1 lays")
+	assert_true(notes.has(RoadRules.key("laid")), "and is told the tile was laid")
 	assert_eq(int(r["reg"].get_inventory("p1").get_item_count("PackedDirt")), 2, "the best surface (paving) was the one spent")
 	assert_false(_lay(r, "p1", 20, 20), "an existing road is not paved again")
 	assert_true(notes.has(RoadRules.key("notGround")), "and told so")
@@ -222,6 +223,8 @@ func _test_refusals() -> void:
 	assert_true(_lay(r, "p2", 41, 40), "p2 paves beside their own structure (with the gravel they hold)")
 	assert_eq(str(_top(v, 41, 40)["material"]), "Gravel", "in gravel")
 	assert_true(_lay(r, "p1", 60, 60), "far from anyone's structure p1 may pave")
+	assert_true(r["st"].structure_at(Vector2i(60, 60), 2.0 - float(v.STEP_HEIGHT) * 0.5) != 0, "the road is p1's, in the structure index (Phase 205)")
+	assert_false(bool(v.mine_block(_xyz(60, 60), Vector3.UP, "p2").get("success", false)), "so a stranger may not dig it up")
 	# Digging a road tile works and yields the road item.
 	var dug: Dictionary = v.mine_block(_xyz(60, 60), Vector3.UP, "p1")
 	assert_true(bool(dug.get("success", false)), "a road tile is dug like a placed block")
@@ -276,6 +279,18 @@ func _test_host_cap() -> void:
 	n._route_c2h(6, { "type": "player_moved", "position": [off.x + leg, off.y, off.z] })
 	var got: float = n.get_last_known_state(6).x - off.x
 	assert_true(got < leg - 0.1 and got <= foot * NetworkingSlice.NetPackets.SPEED_BUDGET_SECONDS + 0.01, "road speed off the road is corrected (got %f)" % got)
+	# The pull-back's own arrival does not refill the budget: the same leg straight after is cut again.
+	var back: Vector3 = n.get_last_known_state(6)
+	n._route_c2h(6, { "type": "player_moved", "position": [back.x, back.y, back.z] })
+	n._route_c2h(6, { "type": "player_moved", "position": [back.x + leg, back.y, back.z] })
+	assert_true(n.get_last_known_state(6).x - back.x < leg - 0.1, "arriving at a pull-back is no fresh budget")
+	# A client that folds across the antimeridian reports the same ground under another name: measured through it.
+	var lap := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
+	var edge := Vector3(lap * 0.5 - 1.0, 2.0, 10.0)
+	n._teleport_pending[5] = { "pos": WorldPos.from_world(edge.x, edge.y, edge.z), "msec": Time.get_ticks_msec() }
+	n._route_c2h(5, { "type": "player_moved", "position": [edge.x, edge.y, edge.z] })
+	n._route_c2h(5, { "type": "player_moved", "position": [edge.x + 2.0 - lap, edge.y, edge.z] })
+	assert_near(n.get_last_known_state(5).x, edge.x + 2.0 - lap, "a fold is two metres of travel, not a lap")
 	# A report at the spot the host itself just teleported the peer to is not travel.
 	n._teleport_pending[6] = { "pos": WorldPos.from_world(400.0, 2.0, 0.0), "msec": Time.get_ticks_msec() }
 	n._route_c2h(6, { "type": "player_moved", "position": [400.0, 2.0, 0.0] })

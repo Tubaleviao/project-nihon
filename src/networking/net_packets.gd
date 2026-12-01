@@ -4,6 +4,7 @@ extends RefCounted
 const HeldItem := preload("res://src/character/held_item.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 var sl: Node
 
 func _init(slice: Node) -> void:
@@ -86,7 +87,7 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	# respawn, an admin move) is not travel: the ledger starts again from it. Reports still in flight from before the
 	# teleport, or anywhere else, are judged as usual (so a pull-back's own teleport never lets a cheat through).
 	var pending: Variant = sl._teleport_pending.get(peer, null)
-	if pending is Dictionary and now - int(pending["msec"]) <= sl.TELEPORT_PENDING_MSEC:
+	if pending is Dictionary and not bool(pending.get("pullback", false)) and now - int(pending["msec"]) <= sl.TELEPORT_PENDING_MSEC:
 		var target: Vector3 = sl.WorldPos.to_scene(pending["pos"], Vector2i.ZERO)
 		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
 			speed_ledger.erase(peer)
@@ -97,7 +98,7 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	var limit := maxf(max_budget, cap * minf(elapsed, SPEED_STALL_SECONDS))
 	var budget := minf(float(led["budget"]) + cap * elapsed, limit)
 	led["msec"] = now
-	var from: Vector3 = sl.get_last_known_state(peer)
+	var from: Vector3 = fold_nearest(sl.get_last_known_state(peer), pos)
 	var gap := Vector2(pos.x - from.x, pos.z - from.z)
 	if gap.length() <= budget:
 		led["budget"] = budget - gap.length()
@@ -107,9 +108,26 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	var accepted := Vector3(from.x + gap.x / gap.length() * budget, pos.y, from.z + gap.y / gap.length() * budget)
 	if now - int(led["pulled"]) >= SPEED_PULLBACK_MIN_MS:
 		led["pulled"] = now
-		sl.send_teleport(peer, sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z))
+		if sl.send_teleport(peer, sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z)) and sl._teleport_pending.has(peer):
+			# Phase 235 — the pull-back's own arrival is not a fresh start: the ledger keeps judging it.
+			sl._teleport_pending[peer]["pullback"] = true
 	speed_ledger[peer] = led
 	return accepted
+
+## Phase 235 — `from` as the body a client that folded (`PeerWiring.fold_local_player`: the antimeridian lap or a
+## pole) has it: of `from` and its folded twins, the one nearest `pos`. A fold moves the body to the same ground
+## under another name, so travel through it is measured, not the lap.
+static func fold_nearest(from: Vector3, pos: Vector3) -> Vector3:
+	var best := from
+	var best_d := Vector2(pos.x - from.x, pos.z - from.z).length()
+	var lap := Vector3(float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS, 0.0, 0.0)
+	for twin: Vector3 in [from + lap, from - lap, TerrainSlice.fold_world_vec_like(from, true, 1),
+			TerrainSlice.fold_world_vec_like(from, true, -1)]:
+		var d := Vector2(pos.x - twin.x, pos.z - twin.z).length()
+		if d < best_d:
+			best = twin
+			best_d = d
+	return best
 
 ## Phase 37 — host → one client: a creature struck THIS player. Damage is applied by
 ## the machine that simulates the body (`PlayerSlice` on the peer's own client, which

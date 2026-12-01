@@ -18,6 +18,7 @@ const WorkSkills := preload("res://src/character/work_skills.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
+const I18n := preload("res://src/core/i18n.gd")
 
 var s: Node   # the VoxelSlice
 var e: RefCounted   # its VoxelEdit
@@ -41,9 +42,9 @@ static func material_to_lay(inventory: Node) -> String:
 			return str(m)
 	return ""
 
-func _notice(player_id: String, key: String) -> void:
+func _notice(player_id: String, key: String, args: Array = []) -> void:
 	if key != "":
-		GameBus.system_message.emit(key, [], player_id)
+		GameBus.system_message.emit(key, args, player_id)
 
 ## The span a road would take: `{ tile, xz, bottom, top }` when `position`'s column has natural ground on top and the
 ## aim is a top face, else `{}`.
@@ -64,7 +65,7 @@ func span_at(position: Vector3, normal: Vector3, exact: Dictionary = {}) -> Dict
 		return {}
 	return { "tile": tile, "xz": probe["xz"], "bottom": bottom, "top": top }
 
-## Host: every check short of spending. `{ span, material, plan }` (the structure plan, to commit nothing), or `{}`
+## Host: every check short of spending. `{ span, material, plan }` (the structure plan `lay` commits), or `{}`
 ## after telling `player_id` why (a keyed notice).
 func plan(position: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> Dictionary:
 	var inventory: Node = e.inventory_for(player_id)
@@ -89,7 +90,7 @@ func plan(position: Vector3, normal: Vector3, player_id: String, exact: Dictiona
 	var sp: Dictionary = {}
 	if s.structures != null:
 		# Phase 205: laid like a block on the ground, so a stranger's structure, buffer or circle refuses it.
-		sp = s.structures.plan_place(player_id, span["tile"], float(span["top"]), Vector3.UP, material, true)
+		sp = s.structures.plan_place(player_id, span["tile"], float(span["bottom"]), Vector3.UP, material, true)
 		if str(sp["verdict"]) == "refused":
 			GameBus.structure_resolved.emit(str(sp.get("player_id", player_id)), "pave", false, str(sp["reason"]))
 			return {}
@@ -118,6 +119,8 @@ func lay(position: Vector3, normal: Vector3, player_id: String, exact: Dictionar
 		return false
 	var tile: Vector2i = span["tile"]
 	_write(tile, float(span["bottom"]), float(span["top"]), material, e._edit_level(player_id))
+	if s.structures != null and not (p["structure"] as Dictionary).is_empty():
+		s.structures.commit_place(p["structure"])   # Phase 205: the road is the builder's, dismantled under the same rules
 	s._mark_dirty(tile)
 	e._push_inventory(player_id)
 	var row := RoadRules.row_for_material(material)
@@ -129,6 +132,7 @@ func lay(position: Vector3, normal: Vector3, player_id: String, exact: Dictionar
 	GameBus.block_edit_resolved.emit(tile, top)
 	GameBus.block_edit_span.emit(tile, float(span["bottom"]), top)
 	GameBus.block_changed.emit(RoadRules.OP, Vector3(xz.x, top, xz.y), Vector3.UP, material)
+	_notice(player_id, RoadRules.key("laid"), [I18n.ref("item", material)])
 	return true
 
 ## The edit itself, shared by the host and every client: the top layer becomes `material`.
