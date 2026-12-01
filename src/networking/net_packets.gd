@@ -3,6 +3,8 @@ extends RefCounted
 
 const HeldItem := preload("res://src/character/held_item.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
+const RoadRules := preload("res://src/roads/road_rules.gd")
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 var sl: Node
 
 func _init(slice: Node) -> void:
@@ -64,10 +66,30 @@ func _on_block_edit_intent(action: String, position: Vector3, normal: Vector3, m
 ## peer_id -> { budget: metres of travel earned and unspent, msec: last report, pulled: last pull-back }.
 var speed_ledger: Dictionary = {}
 const SPEED_BUDGET_SECONDS := 1.0
+## Phase 235 — `(peer_id) -> bool`: whether only the on-foot cap binds `peer` (no mount or carried body). A client's
+## own respawn (a death is resolved on its client) moves its body with no host teleport behind it, so on foot one jump
+## past `RELOCATE_M` is a relocation, not travel: the ledger starts again from it. Travel at any pace under it (a
+## walker claiming road speed off road) is still judged. Unset: every jump is judged (the mounted and carry caps).
+var peer_relocates: Callable = Callable()
+const RELOCATE_M := 32.0
+## One accepted relocation per peer per this long: a client cannot string 'respawns' together to outrun the cap.
+const RELOCATE_MIN_MSEC := 10000
+var _relocated_msec: Dictionary = {}
 ## #474 — a report that arrives after a lag stall may cover the stall's travel, up to this many seconds of it,
 ## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
 const SPEED_STALL_SECONDS := 3.0
 const SPEED_PULLBACK_MIN_MS := 250
+## Phase 235 — peer -> { pos: scene Vector3 (chunk-zero frame), msec, pullback }: where the host last teleported the
+## peer, for the ledger. Kept for TELEPORT_ARRIVAL_GRACE_MSEC, longer than the slice's `TELEPORT_PENDING_MSEC`: a client
+## may build the ground it lands on for several seconds before its first report from there, and that arrival is still
+## not travel. Only a report within `TELEPORT_ARRIVED_M` of the host's own target is let through.
+var teleport_arrivals: Dictionary = {}
+const TELEPORT_ARRIVAL_GRACE_MSEC := 15000
+
+## Phase 235 — the host teleported `peer` to `position` ({chunk, local}); `pullback` marks the ledger's own pull-back.
+func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> void:
+	teleport_arrivals[peer] = { "pos": sl.WorldPos.to_scene(position, Vector2i.ZERO), "msec": Time.get_ticks_msec(),
+		"pullback": pullback }
 
 ## Issue #426 — the position the host accepts for `peer` when its report outruns `peer_speed_cap`, or null when the
 ## report stands (no cap, first report, or within the earned travel budget). The peer is pulled back with a
@@ -81,14 +103,31 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 		speed_ledger.erase(peer)
 		return null
 	var now := Time.get_ticks_msec()
+	# Phase 235 — a report that has arrived at the spot the host itself just teleported the peer to (a waystone, a
+	# respawn, an admin move) is not travel: the ledger starts again from it. Reports still in flight from before the
+	# teleport, or anywhere else, are judged as usual (so a pull-back's own teleport never lets a cheat through).
+	var pending: Variant = teleport_arrivals.get(peer, null)
+	if pending is Dictionary and now - int(pending["msec"]) > TELEPORT_ARRIVAL_GRACE_MSEC:
+		teleport_arrivals.erase(peer)
+	elif pending is Dictionary and not bool(pending["pullback"]):
+		var target: Vector3 = pending["pos"]
+		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
+			teleport_arrivals.erase(peer)
+			speed_ledger.erase(peer)
+			return null
 	var max_budget: float = cap * SPEED_BUDGET_SECONDS
 	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": now, "pulled": now - SPEED_PULLBACK_MIN_MS })
 	var elapsed := float(now - int(led["msec"])) / 1000.0
 	var limit := maxf(max_budget, cap * minf(elapsed, SPEED_STALL_SECONDS))
 	var budget := minf(float(led["budget"]) + cap * elapsed, limit)
 	led["msec"] = now
-	var from: Vector3 = sl.get_last_known_state(peer)
+	var from: Vector3 = fold_nearest(sl.get_last_known_state(peer), pos)
 	var gap := Vector2(pos.x - from.x, pos.z - from.z)
+	if gap.length() > RELOCATE_M and peer_relocates.is_valid() and bool(peer_relocates.call(peer)) \
+			and now - int(_relocated_msec.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
+		_relocated_msec[peer] = now
+		speed_ledger.erase(peer)
+		return null
 	if gap.length() <= budget:
 		led["budget"] = budget - gap.length()
 		speed_ledger[peer] = led
@@ -97,9 +136,27 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	var accepted := Vector3(from.x + gap.x / gap.length() * budget, pos.y, from.z + gap.y / gap.length() * budget)
 	if now - int(led["pulled"]) >= SPEED_PULLBACK_MIN_MS:
 		led["pulled"] = now
-		sl.send_teleport(peer, sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z))
+		var back: Dictionary = sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z)
+		if sl.send_teleport(peer, back):
+			# Phase 235 — the pull-back's own arrival is not a fresh start: the ledger keeps judging it.
+			note_teleport(peer, back, true)
 	speed_ledger[peer] = led
 	return accepted
+
+## Phase 235 — `from` as the body a client that folded (`PeerWiring.fold_local_player`: the antimeridian lap or a
+## pole) has it: of `from` and its folded twins, the one nearest `pos`. A fold moves the body to the same ground
+## under another name, so travel through it is measured, not the lap.
+static func fold_nearest(from: Vector3, pos: Vector3) -> Vector3:
+	var best := from
+	var best_d := Vector2(pos.x - from.x, pos.z - from.z).length()
+	var lap := Vector3(float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS, 0.0, 0.0)
+	for twin: Vector3 in [from + lap, from - lap, TerrainSlice.fold_world_vec_like(from, true, 1),
+			TerrainSlice.fold_world_vec_like(from, true, -1)]:
+		var d := Vector2(pos.x - twin.x, pos.z - twin.z).length()
+		if d < best_d:
+			best = twin
+			best_d = d
+	return best
 
 ## Phase 37 — host → one client: a creature struck THIS player. Damage is applied by
 ## the machine that simulates the body (`PlayerSlice` on the peer's own client, which
@@ -734,6 +791,11 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				# plans the op from its own tool, skill and runs (a tool without the op plans nothing).
 				if _work_claimed(sender, action, "", ipos, inorm, iexact):
 					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
+			elif action == RoadRules.OP:
+				# Phase 235 — a road tile: the completion of a pave hold the host timed; the host plans it again from
+				# its own tool, pack and runs.
+				if _work_claimed(sender, action, "", ipos, inorm, iexact):
+					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
 			else:
 				sl.Diag.error("NetworkingSlice: unknown block_edit_intent action '%s'" % action)
 			# Nothing applied it (the edit's `block_changed` clears the mark): the prediction is refused.
@@ -997,7 +1059,7 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 	if kind == "tree":
 		if not sl._chop_is_in_reach(sender, tree_id):
 			return
-	elif kind == "block" or GroundShaping.OPS.has(kind):
+	elif kind == "block" or GroundShaping.OPS.has(kind) or kind == RoadRules.OP:
 		if payload.has("pk") and not sl.WorldPos.packet_has_pos(payload):
 			sl._warn_malformed_position(sender)
 			return

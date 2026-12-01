@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -50,12 +50,11 @@ work in order.
 | 8 | 311 | E interacts with the world, and an E shows what it will touch |
 | 9 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
 | 10 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 11 | 235 | Roads |
-| 12 | 234 | Boats |
-| 13 | 258 | The public wiki and the community channels |
-| 14 | 299 | Many registries: signed entries, gossip and no single owner |
-| 15 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 11 | 234 | Boats |
+| 12 | 258 | The public wiki and the community channels |
+| 13 | 299 | Many registries: signed entries, gossip and no single owner |
+| 14 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -165,7 +164,7 @@ deferred fast-travel item names. Phase 236 is the hair and dye screen the owner 
 | 232 | Water that holds up: lake shores, the river seam and mounts at fords | Done |
 | 233 | Flowing water: a bounded cellular automaton on edited chunks | Parked |
 | 234 | Boats: crossing lakes, rivers and the sea | Open |
-| 235 | Roads: built paths that speed travel on foot and on a mount | Open |
+| 235 | Roads: built paths that speed travel on foot and on a mount | Done ([phases-235.md](docs/roadmap-history/phases-235.md)) |
 | 236 | Changing hair style and colour: scissors and dye | Parked |
 
 Phases 233 and 236 were parked by the owner on 2026-11-10.
@@ -614,34 +613,6 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
 - A suite test asserts every vehicle label and refusal key exists in both `en` and `pt_BR`.
 - A net harness step: a client crafts and places a raft, boards and crosses a lake; the host's
   position for it matches the client's within one tick, and a forged position update is ignored.
-
-## Phase 235 — Roads: built paths that speed travel on foot and on a mount
-
-The other half of the deferred fast-travel item. A clan that wants its villages close builds roads
-between them, which costs work instead of being free like a waystone.
-
-- **Fabric first** (separate PR): road surfaces (packed dirt, gravel, stone paving, by tier) with a
-  walking and mount speed multiplier each, their recipes, the skill they grow (Building) and the
-  durability lost to traffic.
-- **Runtime:** a road is laid with a tool on the ground's top voxel layer (a voxel edit with a road
-  material, Phase 205 ownership and dismantling rules apply). `PlayerSlice.walking_speed` and the
-  mount speed read the surface under the body; off road nothing changes. Weather's speed factor
-  (Phase 128) still applies on top.
-- **Authority:** the host computes the speed from its own voxel data. The client predicts with the
-  same function but the host's position is authoritative; a client claiming road speed off road is
-  corrected.
-- Roads show on the minimap and the map (Phase 222) as lines.
-- Road names and prompts are `I18n.t()` keys in `en` and `pt_BR`.
-
-**Acceptance criteria**
-- `npm run validate` and `check-drift` pass; a `tools/check_roads.js` rejects a multiplier below 1 or
-  a road with no recipe, and CI runs it.
-- A suite test lays a stone road and asserts walking speed on it is the fabric multiplier times
-  `SPEED` and unchanged one voxel beside it; rain still slows the walk on the road.
-- A suite test asserts a mount on a road moves at its speed times the road multiplier.
-- A suite test asserts a road voxel survives save and reload and is drawn on the minimap.
-- A net harness step: a client walks along a road and the host accepts the speed; a client sending
-  road-speed movement off road is corrected by the host.
 
 ## Phase 237 — Flight that handles like flight
 

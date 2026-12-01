@@ -7,6 +7,7 @@ const WorkTime := preload("res://src/core/work_time.gd")
 const WorkSession := preload("res://src/core/work_session.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
+const RoadRules := preload("res://src/roads/road_rules.gd")
 
 var sessions := WorkSession.new()
 var tree_slice: Node = null
@@ -87,6 +88,16 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 			return {}
 		return { "key": str(st["key"]), "action": "dig", "material": str(st["material"]), "duration": float(st["seconds"]),
 			"plan": str(st["plan"]) }
+	elif kind == RoadRules.OP:
+		# Phase 235 — a pave hold: the host's own plan (a tool that can pave, natural ground, a road item in the pack, a
+		# tile the actor may build on), timed by the surface it would lay; the plan binds the claim to that tile and item.
+		if voxel_slice == null:
+			return {}
+		var rt: Dictionary = voxel_slice._edit._roads.work_target(pos, normal, player_id, exact)
+		if rt.is_empty():
+			return {}
+		return { "key": str(rt["key"]), "action": "dig", "material": str(rt["material"]), "duration": float(rt["seconds"]),
+			"plan": str(rt["plan"]) }
 	else:
 		return {}
 	var tool := WorkTime.held_tool(inventory, action)

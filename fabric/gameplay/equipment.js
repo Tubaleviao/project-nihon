@@ -66,6 +66,7 @@ const WORK_TRAITS = {
   mine:     { bareHands: true,  ways: [{ traits: { Piercing: {}, Blunt: {} }, speed: 1.0 }] },
   dig:      { bareHands: true,  ways: [{ traits: { Broad: {} }, speed: 1.0 }] },
   build:    { bareHands: false, ways: [{ category: 'hammer', traits: {}, speed: 1.0 }] },
+  pave:     { bareHands: false, ways: [{ category: 'shovel', traits: { Broad: {} }, speed: 1.0 }] }, // Phase 235: lays a road
   pickLock: { bareHands: false, ways: [{ category: 'lockpick', traits: {}, speed: 1.0 }] },
   dissect:  { bareHands: false, ways: [{ category: 'knife', traits: { Sharp: {} }, speed: 1.0 }] },
   cutBone:  { bareHands: false, ways: [

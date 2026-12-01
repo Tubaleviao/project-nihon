@@ -212,7 +212,7 @@ static func steps() -> Array:
 		{ "name": "book_teaches_client", "compare": true },
 		{ "name": "mount_dismount", "compare": true },
 		{ "name": "self_respawn", "compare": true },
-		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true },
+		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true },
 	]
 
 ## The step names, comma-joined — the payload of the `plan` line the runner prints
@@ -475,7 +475,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().book_teaches_client(self)
 	await LateSteps.new().mount_dismount(self)
 	await _step_self_respawn()
-	await LateSteps.new().loose_pick_synced(self); await LateSteps.new().station_from_hotbar(self); await LateSteps.new().station_craft(self); await LateSteps.new().predicted_edit(self); await LateSteps.new().dig_brush_synced(self); await LateSteps.new().ground_flatten_synced(self); await LateSteps.new().ground_flatten_host(self); await LateSteps.new().client_attack_lands(self); await LateSteps.new().client_loot_synced(self); await LateSteps.new().market_names_seller(self); await LateSteps.new().character_roster(self); await LateSteps.new().planet_bake_fetch(self); await LateSteps.new().menu_join(self); await LateSteps.new().version_refused(self)
+	await LateSteps.new().loose_pick_synced(self); await LateSteps.new().station_from_hotbar(self); await LateSteps.new().station_craft(self); await LateSteps.new().predicted_edit(self); await LateSteps.new().dig_brush_synced(self); await LateSteps.new().ground_flatten_synced(self); await LateSteps.new().ground_flatten_host(self); await LateSteps.new().road_walk_synced(self); await LateSteps.new().client_attack_lands(self); await LateSteps.new().client_loot_synced(self); await LateSteps.new().market_names_seller(self); await LateSteps.new().character_roster(self); await LateSteps.new().planet_bake_fetch(self); await LateSteps.new().menu_join(self); await LateSteps.new().version_refused(self)
 	_finish()
 
 ## End this process, with the run's own verdict carried in the exit code.
@@ -1672,7 +1672,7 @@ func _step_spawn_near_friend() -> void:
 	var radius: float = float(_root.SpawnFinder.rule()["friend_radius"]) + 1.0
 	if _role == "host":
 		var old_id := _bound_player_id
-		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", 60.0 * _time_scale)
+		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", (61.0 + _root._networking._m2.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)
 		if not ok:
 			_report("spawn_near_friend", "fail", "no_new_identity")
 			return
@@ -1689,8 +1689,8 @@ func _step_spawn_near_friend() -> void:
 			"near-friend" if dist <= radius else "placed_%dm_away" % int(dist))
 		return
 	var old_handle := str(_root._networking.claimed_handle)
-	# Re-pin the friend's position and give it time to reach the host before leaving: on a delayed link the
-	# host's last report can still be an earlier step's position, and the friend is placed from it.
+	await _await_settle(1.0 + _root._networking._m2.RELOCATE_MIN_MSEC / 1000.0)   # Phase 235: the far step's jump used the relocation window
+	# Re-pin the friend's position and let it reach the host before leaving (a delayed link may still hold an earlier one).
 	_report_position()
 	await _await_settle(2.0 * _time_scale)
 	_root._networking.disconnect_all()

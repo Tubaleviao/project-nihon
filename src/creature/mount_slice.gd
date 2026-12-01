@@ -107,6 +107,7 @@ func _on_local_resolved(player_id: String, action: String, ok: bool, reason: Str
 		if local_body != null:
 			var cid: String = str(creature_of.call(_last_asked)) if creature_of.is_valid() else ""
 			local_body.mount_speed_factor = maxf(1.0, float(_spec(cid).get("speedFactor", 1.0))) if _local_mounted else 1.0
+			local_body.mounted = _local_mounted   # Phase 235: a road's mount multiplier applies
 
 ## The fabric `mount` field of `creature_id` as a Dictionary ({} when it has none).
 static func fabric_spec(creature_id: String) -> Dictionary:

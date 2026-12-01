@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/materials/gravel.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+density = 1.9
+hardness = 3.0
+conductivity = 0.2
+magicAffinity = 0.01
+depthBand = {"min":0,"max":0}
+leyGated = false
+granular = false
+rarity = 0
+durability = 60
+structuralClass = 0
+description = "Broken stone spread as a road bed. Drains well and carries wheels and hooves faster than dirt."
+tags = ["material"]

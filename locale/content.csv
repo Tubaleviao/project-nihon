@@ -390,3 +390,10 @@ grade.heavy.name,Heavy,Pesado
 damage.slashing.name,Slashing,Cortante
 damage.blunt.name,Blunt,Contundente
 damage.piercing.name,Piercing,Perfurante
+item.PackedDirt.name,Packed dirt,Terra batida
+item.PackedDirt.desc,Soil tamped hard. Lay it with a shovel for a road a little faster than open ground.,Terra socada. Assente com uma pá para uma estrada um pouco mais rápida que o chão aberto.
+item.Gravel.name,Gravel,Cascalho
+item.Gravel.desc,Broken stone spread as a road bed. Faster than dirt.,Pedra quebrada espalhada como leito de estrada. Mais rápido que terra.
+item.StonePaving.name,Stone paving,Pavimento de pedra
+item.StonePaving.desc,Dressed ashite set flat. The fastest road on foot and mounted.,Cinzita lavrada assentada. A estrada mais rápida a pé e montado.
+work.pave.name,Lay roads,Assentar estradas

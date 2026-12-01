@@ -427,7 +427,7 @@ module.exports = {
       researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 6 },
       tier:   { type: 'integer', description: 'Technology tree tier' },
       tech: techData({
-        unlocks: ['RecipeCement', 'RecipeConcrete'],
+        unlocks: ['RecipeCement', 'RecipeConcrete', 'RecipeStonePaving'],
         requires: ['TechMasterForge'],
         researchDuration: 45,
         researchMaterials: [{ item: 'Ashite', quantity: 10 }],
@@ -437,6 +437,7 @@ module.exports = {
       requiresTechMasterForge: { name: 'requiresTechMasterForge', kind: 'hasOne', target: 'TechMasterForge' },
       unlocksRecipeCement: { name: 'unlocksRecipeCement', kind: 'hasOne', target: 'RecipeCement' },
       unlocksRecipeConcrete: { name: 'unlocksRecipeConcrete', kind: 'hasOne', target: 'RecipeConcrete' },
+      unlocksRecipeStonePaving: { name: 'unlocksRecipeStonePaving', kind: 'hasOne', target: 'RecipeStonePaving' },
     },
     stateMachine: technologyStateMachine(),
     behaviors: {

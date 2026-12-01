@@ -194,6 +194,7 @@ var carcass_slice: Node = null
 var carrying: bool = false
 var carry_speed_factor: float = 1.0
 var mount_speed_factor: float = 1.0   # Phase 216: the riding factor while mounted (MountSlice)
+var mounted: bool = false   # Phase 235: riding (MountSlice sets it with `mount_speed_factor`), so a road's mount multiplier applies
 var admin_speed_factor: float = 1.0   # Phase 182: the admin moves the host set (`/speed`, `/fly`); see `set_admin_moves`
 var flying: bool = false
 var voxel_slice: Node = null
@@ -898,8 +899,7 @@ func _build_body() -> void:
 static func is_swimming(ground_y: float, sea_level: float) -> bool:
 	return sea_level - ground_y > WADE_DEPTH
 
-## Vertical velocity of a swimming body: buoyancy pulls its feet to `sea_level - SWIM_FLOAT`
-## (up from the sea floor, down from a jump), capped at SWIM_MAX_VERTICAL.
+## Vertical velocity of a swimming body: buoyancy pulls its feet to `sea_level - SWIM_FLOAT` (up from the sea floor, down from a jump), capped at SWIM_MAX_VERTICAL.
 static func swim_vertical_velocity(feet_y: float, sea_level: float) -> float:
 	return clampf((sea_level - SWIM_FLOAT - feet_y) * SWIM_RISE_RATE, -SWIM_MAX_VERTICAL, SWIM_MAX_VERTICAL)
 
@@ -908,9 +908,9 @@ const ROOF_REACH := 4.0
 ## Head height above the feet, for the roof test.
 const HEAD_HEIGHT := 1.8
 
-## Horizontal speed (m/s): swimming is slowed by the water alone, walking by the weather's factor.
-static func walking_speed(swimming: bool, weather_factor: float) -> float:
-	return SPEED * (SWIM_SPEED_FACTOR if swimming else clampf(weather_factor, 0.0, 1.0))
+## Horizontal speed (m/s): swimming is slowed by the water alone, walking by the weather's and (Phase 235) the road's.
+static func walking_speed(swimming: bool, weather_factor: float, road_factor: float = 1.0) -> float:
+	return SPEED * (SWIM_SPEED_FACTOR if swimming else clampf(weather_factor, 0.0, 1.0) * maxf(road_factor, 1.0))
 
 ## True when a solid run of a column (see VoxelSlice.get_column_runs_at) starts above the head and within
 ## `ROOF_REACH` of it: a placed roof span, not open sky.
@@ -986,7 +986,7 @@ func _move(delta: float) -> void:
 		var basis := _pivot.global_transform.basis
 		dir = (basis.x * dir.x + basis.z * dir.z).normalized()
 
-	var speed := walking_speed(swimming, _weather_factor_now())
+	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted, get_position().y))
 	speed = held_speed(speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0)
 	speed *= stat("moveSpeedFactor") * admin_speed_factor * mount_speed_factor
 	_vel.x = dir.x * speed

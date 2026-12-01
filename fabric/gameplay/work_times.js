@@ -21,6 +21,7 @@ const WORK_SECONDS = {
   Ashite: 2.5, Lumenfite: 3.5,
   Ferrite: 3.0, Veilsteel: 5.0, Aethermite: 7.0, Voidite: 9.0,
   Concrete: 4.0, Steel: 6.0, Leyframe: 6.0,
+  PackedDirt: 0.8, Gravel: 1.0, StonePaving: 3.0,
   Thornwood: 4.0, Duskfiber: 5.0,
 }
 
