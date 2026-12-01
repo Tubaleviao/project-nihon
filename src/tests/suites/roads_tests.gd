@@ -296,16 +296,29 @@ func _test_host_cap() -> void:
 	# A client that folds across the antimeridian reports the same ground under another name: measured through it.
 	var lap := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
 	var edge := Vector3(lap * 0.5 - 1.0, 2.0, 10.0)
-	n._teleport_pending[5] = { "pos": WorldPos.from_world(edge.x, edge.y, edge.z), "msec": Time.get_ticks_msec() }
+	n._m2.note_teleport(5, WorldPos.from_world(edge.x, edge.y, edge.z))
 	n._route_c2h(5, { "type": "player_moved", "position": [edge.x, edge.y, edge.z] })
 	n._route_c2h(5, { "type": "player_moved", "position": [edge.x + 2.0 - lap, edge.y, edge.z] })
 	assert_near(n.get_last_known_state(5).x, edge.x + 2.0 - lap, "a fold is two metres of travel, not a lap")
 	# A report at the spot the host itself just teleported the peer to is not travel.
-	n._teleport_pending[6] = { "pos": WorldPos.from_world(400.0, 2.0, 0.0), "msec": Time.get_ticks_msec() }
+	n._m2.note_teleport(6, WorldPos.from_world(400.0, 2.0, 0.0))
 	n._route_c2h(6, { "type": "player_moved", "position": [400.0, 2.0, 0.0] })
 	assert_eq(n.get_last_known_state(6).x, 400.0, "a teleport's arrival is accepted")
 	n._route_c2h(6, { "type": "player_moved", "position": [900.0, 2.0, 0.0] })
 	assert_true(n.get_last_known_state(6).x < 410.0, "and a jump after it is corrected as usual")
+	# A client that builds its landing ground before reporting from there arrives after the slice's pending window
+	# (`TELEPORT_PENDING_MSEC`, a `/bring` on a slow machine): still an arrival, not travel.
+	var late: Vector3 = n.get_last_known_state(6) + Vector3(30.0, 0.0, 0.0)
+	n._m2.note_teleport(6, WorldPos.from_world(late.x, late.y, late.z))
+	n._m2.teleport_arrivals[6]["msec"] = Time.get_ticks_msec() - NetworkingSlice.TELEPORT_PENDING_MSEC - 2000
+	n._route_c2h(6, { "type": "player_moved", "position": [late.x, late.y, late.z] })
+	assert_near(n.get_last_known_state(6).x, late.x, "a late teleport arrival is accepted")
+	# Past the arrival grace the spot is judged as travel again.
+	var stale: Vector3 = late + Vector3(30.0, 0.0, 0.0)
+	n._m2.note_teleport(6, WorldPos.from_world(stale.x, stale.y, stale.z))
+	n._m2.teleport_arrivals[6]["msec"] = Time.get_ticks_msec() - NetworkingSlice.NetPackets.TELEPORT_ARRIVAL_GRACE_MSEC - 1000
+	n._route_c2h(6, { "type": "player_moved", "position": [stale.x, stale.y, stale.z] })
+	assert_true(n.get_last_known_state(6).x < stale.x - 0.1, "an arrival past the grace is judged as travel")
 	# On foot (no mount or carry cap) a jump past RELOCATE_M is the client's own respawn: a relocation, not travel. Under
 	# it, road speed off the road is still cut.
 	n._m2.peer_relocates = func(_peer: int) -> bool: return true

@@ -79,6 +79,17 @@ var _relocated_msec: Dictionary = {}
 ## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
 const SPEED_STALL_SECONDS := 3.0
 const SPEED_PULLBACK_MIN_MS := 250
+## Phase 235 — peer -> { pos: scene Vector3 (chunk-zero frame), msec, pullback }: where the host last teleported the
+## peer, for the ledger. Kept for TELEPORT_ARRIVAL_GRACE_MSEC, longer than the slice's `TELEPORT_PENDING_MSEC`: a client
+## may build the ground it lands on for several seconds before its first report from there, and that arrival is still
+## not travel. Only a report within `TELEPORT_ARRIVED_M` of the host's own target is let through.
+var teleport_arrivals: Dictionary = {}
+const TELEPORT_ARRIVAL_GRACE_MSEC := 15000
+
+## Phase 235 — the host teleported `peer` to `position` ({chunk, local}); `pullback` marks the ledger's own pull-back.
+func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> void:
+	teleport_arrivals[peer] = { "pos": sl.WorldPos.to_scene(position, Vector2i.ZERO), "msec": Time.get_ticks_msec(),
+		"pullback": pullback }
 
 ## Issue #426 — the position the host accepts for `peer` when its report outruns `peer_speed_cap`, or null when the
 ## report stands (no cap, first report, or within the earned travel budget). The peer is pulled back with a
@@ -95,10 +106,13 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	# Phase 235 — a report that has arrived at the spot the host itself just teleported the peer to (a waystone, a
 	# respawn, an admin move) is not travel: the ledger starts again from it. Reports still in flight from before the
 	# teleport, or anywhere else, are judged as usual (so a pull-back's own teleport never lets a cheat through).
-	var pending: Variant = sl._teleport_pending.get(peer, null)
-	if pending is Dictionary and not bool(pending.get("pullback", false)) and now - int(pending["msec"]) <= sl.TELEPORT_PENDING_MSEC:
-		var target: Vector3 = sl.WorldPos.to_scene(pending["pos"], Vector2i.ZERO)
+	var pending: Variant = teleport_arrivals.get(peer, null)
+	if pending is Dictionary and now - int(pending["msec"]) > TELEPORT_ARRIVAL_GRACE_MSEC:
+		teleport_arrivals.erase(peer)
+	elif pending is Dictionary and not bool(pending["pullback"]):
+		var target: Vector3 = pending["pos"]
 		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
+			teleport_arrivals.erase(peer)
 			speed_ledger.erase(peer)
 			return null
 	var max_budget: float = cap * SPEED_BUDGET_SECONDS
@@ -122,9 +136,10 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	var accepted := Vector3(from.x + gap.x / gap.length() * budget, pos.y, from.z + gap.y / gap.length() * budget)
 	if now - int(led["pulled"]) >= SPEED_PULLBACK_MIN_MS:
 		led["pulled"] = now
-		if sl.send_teleport(peer, sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z)) and sl._teleport_pending.has(peer):
+		var back: Dictionary = sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z)
+		if sl.send_teleport(peer, back):
 			# Phase 235 — the pull-back's own arrival is not a fresh start: the ledger keeps judging it.
-			sl._teleport_pending[peer]["pullback"] = true
+			note_teleport(peer, back, true)
 	speed_ledger[peer] = led
 	return accepted
 

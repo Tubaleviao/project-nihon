@@ -250,6 +250,7 @@ func send_teleport(peer_id: int, position: Dictionary) -> bool:
 		return false
 	if position.get("chunk") is Vector2i and position.get("local") is Vector3:
 		sl._teleport_pending[peer_id] = { "pos": sl.WorldPos.normalized(position), "msec": Time.get_ticks_msec() }
+		sl._m2.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
 	return true
 
 func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: Dictionary = {}) -> void:
