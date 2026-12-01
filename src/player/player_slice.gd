@@ -22,7 +22,6 @@ const UiIcons := preload("res://src/ui/ui_icons.gd")
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const CarcassHover := preload("res://src/player/carcass_hover.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
-const RoadRules := preload("res://src/roads/road_rules.gd")
 const StatusEffects := preload("res://src/battle/status_effects.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 
@@ -900,8 +899,7 @@ func _build_body() -> void:
 static func is_swimming(ground_y: float, sea_level: float) -> bool:
 	return sea_level - ground_y > WADE_DEPTH
 
-## Vertical velocity of a swimming body: buoyancy pulls its feet to `sea_level - SWIM_FLOAT`
-## (up from the sea floor, down from a jump), capped at SWIM_MAX_VERTICAL.
+## Vertical velocity of a swimming body: buoyancy pulls its feet to `sea_level - SWIM_FLOAT` (up from the sea floor, down from a jump), capped at SWIM_MAX_VERTICAL.
 static func swim_vertical_velocity(feet_y: float, sea_level: float) -> float:
 	return clampf((sea_level - SWIM_FLOAT - feet_y) * SWIM_RISE_RATE, -SWIM_MAX_VERTICAL, SWIM_MAX_VERTICAL)
 
@@ -910,8 +908,7 @@ const ROOF_REACH := 4.0
 ## Head height above the feet, for the roof test.
 const HEAD_HEIGHT := 1.8
 
-## Horizontal speed (m/s): swimming is slowed by the water alone, walking by the weather's factor. Phase 235:
-## `road_factor` (>= 1, `RoadRules.road_factor_at`) is the road under the body; the weather's factor still applies on top.
+## Horizontal speed (m/s): swimming is slowed by the water alone, walking by the weather's and (Phase 235) the road's.
 static func walking_speed(swimming: bool, weather_factor: float, road_factor: float = 1.0) -> float:
 	return SPEED * (SWIM_SPEED_FACTOR if swimming else clampf(weather_factor, 0.0, 1.0) * maxf(road_factor, 1.0))
 
@@ -924,12 +921,6 @@ static func roof_overhead(runs: Array, feet_y: float) -> bool:
 		if bottom >= head and bottom <= head + ROOF_REACH:
 			return true
 	return false
-
-## Phase 235 — the road under the body: the walking multiplier on foot, the mount multiplier mounted, 1 off road (the same
-## `RoadRules.road_factor_at` the host's speed cap reads on its own voxel data).
-func _road_factor_now() -> float:
-	var p := get_position()
-	return RoadRules.road_factor_at(voxel_slice, Vector2(p.x, p.z), mounted)
 
 ## The weather's walking factor at the body: 1 under a roof, in a rig with no weather, or when clear.
 func _weather_factor_now() -> float:
@@ -995,7 +986,7 @@ func _move(delta: float) -> void:
 		var basis := _pivot.global_transform.basis
 		dir = (basis.x * dir.x + basis.z * dir.z).normalized()
 
-	var speed := walking_speed(swimming, _weather_factor_now(), _road_factor_now())
+	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted))
 	speed = held_speed(speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0)
 	speed *= stat("moveSpeedFactor") * admin_speed_factor * mount_speed_factor
 	_vel.x = dir.x * speed

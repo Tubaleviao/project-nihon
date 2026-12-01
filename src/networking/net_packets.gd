@@ -66,6 +66,12 @@ func _on_block_edit_intent(action: String, position: Vector3, normal: Vector3, m
 ## peer_id -> { budget: metres of travel earned and unspent, msec: last report, pulled: last pull-back }.
 var speed_ledger: Dictionary = {}
 const SPEED_BUDGET_SECONDS := 1.0
+## Phase 235 — `(peer_id) -> bool`: whether only the on-foot cap binds `peer` (no mount or carried body). A client's
+## own respawn (a death is resolved on its client) moves its body with no host teleport behind it, so on foot one jump
+## past `RELOCATE_M` is a relocation, not travel: the ledger starts again from it. Travel at any pace under it (a
+## walker claiming road speed off road) is still judged. Unset: every jump is judged (the mounted and carry caps).
+var peer_relocates: Callable = Callable()
+const RELOCATE_M := 64.0
 ## #474 — a report that arrives after a lag stall may cover the stall's travel, up to this many seconds of it,
 ## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
 const SPEED_STALL_SECONDS := 3.0
@@ -100,6 +106,9 @@ func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
 	led["msec"] = now
 	var from: Vector3 = fold_nearest(sl.get_last_known_state(peer), pos)
 	var gap := Vector2(pos.x - from.x, pos.z - from.z)
+	if gap.length() > RELOCATE_M and peer_relocates.is_valid() and bool(peer_relocates.call(peer)):
+		speed_ledger.erase(peer)
+		return null
 	if gap.length() <= budget:
 		led["budget"] = budget - gap.length()
 		speed_ledger[peer] = led

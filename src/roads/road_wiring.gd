@@ -45,6 +45,14 @@ static func foot_cap(slice: Object, at: Vector3, move_factor: float, admin_speed
 	var rate: float = PlayerSlice.SPEED * maxf(1.0, move_factor) * RoadRules.road_factor_at(slice, Vector2(at.x, at.z), false) * FOOT_SLACK
 	return rate * admin_speed * (AdminRules.FLY_SPEED_FACTOR if fly else 1.0)
 
+func _connect_all() -> void:
+	if root != null and root._networking != null:
+		root._networking._m2.peer_relocates = relocates
+
+## Whether only the on-foot cap binds `peer` (`NetPackets.peer_relocates`): no mount or carried body caps it.
+func relocates(peer: int) -> bool:
+	return root != null and root._mount_wiring.peer_speed_cap(peer) <= 0.0
+
 ## The host's speed cap for `peer`: the lower of the on-foot, mounted and carried-body caps (0 = none applies).
 func peer_speed_cap(peer: int) -> float:
 	return _mount_wiring_combine(foot_speed_cap(peer), root._mount_wiring.peer_speed_cap(peer))

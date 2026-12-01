@@ -70,6 +70,10 @@ func _free_rig(r: Dictionary) -> void:
 func _lay(r: Dictionary, pid: String, tx: int, tz: int) -> bool:
 	return r["v"]._edit._roads.lay(_xyz(tx, tz), Vector3.UP, pid, {})
 
+## The road factor `PlayerSlice._move` applies to `body` (the same call, on its own voxel slice and mount state).
+func _road_under(body: PlayerSlice) -> float:
+	return RoadRules.road_factor_at(body.voxel_slice, Vector2(body.get_position().x, body.get_position().z), body.mounted)
+
 func _top(v: Node, tx: int, tz: int) -> Dictionary:
 	return (v.get_runs_at_tile(Vector2i(tx, tz)) as Array)[-1]
 
@@ -112,10 +116,10 @@ func _test_walk_speed() -> void:
 	assert_eq(int(r["reg"].get_inventory("p1").get_item_count("StonePaving")), 3, "one paving was spent")
 	var mult: float = RoadRules.walk_multiplier("StonePaving")
 	var on := _stand(v, _xyz(20, 20))
-	assert_eq(PlayerSlice.walking_speed(false, 1.0, on._road_factor_now()), PlayerSlice.SPEED * mult, "on the road: SPEED times the fabric multiplier")
+	assert_eq(PlayerSlice.walking_speed(false, 1.0, _road_under(on)), PlayerSlice.SPEED * mult, "on the road: SPEED times the fabric multiplier")
 	assert_true(mult > 1.0, "and a road is faster")
 	on.spawn_at(_xyz(21, 20))
-	assert_eq(PlayerSlice.walking_speed(false, 1.0, on._road_factor_now()), PlayerSlice.SPEED, "one tile beside it: unchanged")
+	assert_eq(PlayerSlice.walking_speed(false, 1.0, _road_under(on)), PlayerSlice.SPEED, "one tile beside it: unchanged")
 	assert_eq(PlayerSlice.walking_speed(false, 1.0), PlayerSlice.SPEED, "the default road factor changes nothing")
 	assert_eq(PlayerSlice.walking_speed(true, 1.0, mult), PlayerSlice.SPEED * PlayerSlice.SWIM_SPEED_FACTOR, "swimming ignores a road")
 	# Rain still slows the walk on the road.
@@ -126,7 +130,7 @@ func _test_walk_speed() -> void:
 	assert_true(rain < 1.0, "rain slows the walk")
 	on.spawn_at(_xyz(20, 20))
 	assert_eq(on._weather_factor_now(), rain, "the body is under the rain")
-	var wet := PlayerSlice.walking_speed(false, on._weather_factor_now(), on._road_factor_now())
+	var wet := PlayerSlice.walking_speed(false, on._weather_factor_now(), _road_under(on))
 	assert_near(wet, PlayerSlice.SPEED * rain * mult, "on the road in rain: SPEED x rain x the road")
 	assert_true(wet < PlayerSlice.SPEED * mult, "rain still slows it")
 	on.free()
@@ -139,15 +143,15 @@ func _test_mount_speed() -> void:
 	assert_true(_lay(r, "p1", 20, 20), "a road is laid")
 	var b := _stand(v, _xyz(20, 20))
 	assert_false(b.mounted, "on foot by default")
-	var walk := PlayerSlice.walking_speed(false, 1.0, b._road_factor_now())
+	var walk := PlayerSlice.walking_speed(false, 1.0, _road_under(b))
 	assert_eq(walk, PlayerSlice.SPEED * RoadRules.walk_multiplier("StonePaving"), "on foot: the walk multiplier")
 	b.mounted = true
 	b.mount_speed_factor = 2.0
-	var f := b._road_factor_now()
+	var f := _road_under(b)
 	assert_eq(f, RoadRules.mount_multiplier("StonePaving"), "mounted: the mount multiplier")
 	assert_eq(PlayerSlice.walking_speed(false, 1.0, f) * b.mount_speed_factor, PlayerSlice.SPEED * 2.0 * RoadRules.mount_multiplier("StonePaving"), "the mount's speed times the road multiplier")
 	b.spawn_at(_xyz(30, 30))
-	assert_eq(b._road_factor_now(), 1.0, "off the road a mount is as fast as before")
+	assert_eq(_road_under(b), 1.0, "off the road a mount is as fast as before")
 	b.free()
 	_free_rig(r)
 
@@ -297,6 +301,16 @@ func _test_host_cap() -> void:
 	assert_eq(n.get_last_known_state(6).x, 400.0, "a teleport's arrival is accepted")
 	n._route_c2h(6, { "type": "player_moved", "position": [900.0, 2.0, 0.0] })
 	assert_true(n.get_last_known_state(6).x < 410.0, "and a jump after it is corrected as usual")
+	# On foot (no mount or carry cap) a jump past RELOCATE_M is the client's own respawn: a relocation, not travel. Under
+	# it, road speed off the road is still cut.
+	n._m2.peer_relocates = func(_peer: int) -> bool: return true
+	var here: Vector3 = n.get_last_known_state(6)
+	n._route_c2h(6, { "type": "player_moved", "position": [here.x + 200.0, here.y, here.z] })
+	assert_near(n.get_last_known_state(6).x, here.x + 200.0, "an on-foot relocation is accepted")
+	var at: Vector3 = n.get_last_known_state(6)
+	for i in 6:
+		n._route_c2h(6, { "type": "player_moved", "position": [at.x + leg * float(i + 1), at.y, at.z] })
+	assert_true(n.get_last_known_state(6).x < at.x + leg * 6.0 - 0.1, "and road speed off the road after it is still corrected")
 	n.free()
 	_free_rig(r)
 

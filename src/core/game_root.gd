@@ -298,9 +298,8 @@ func _ready() -> void:
 	# creature_died calls were marking every freshly spawned creature dead and
 	# hiding its body on world boot.
 	#
-	# Phase 39 — a harness boot skips the suite: the two are separate CI jobs, and the
-	# suite's own GameBus emissions would arrive at the harness's slices before the
-	# scenario started.
+	# Phase 39 — a harness boot skips the suite: the two are separate CI jobs, and the suite's own GameBus emissions
+	# would arrive at the harness's slices before the scenario started.
 	if _net_harness_role == "" and should_run_tests(OS.get_cmdline_user_args(), OS.is_debug_build()):
 		_boot_wiring.run_tests()
 	await _build_and_boot()
@@ -452,10 +451,9 @@ func _build_and_boot() -> void:
 	_tree.frontier_ready      = _chunk_manager.can_record_now
 	# Phase 282 — a felled tree falls away from the feller (wired here with the tree's other collaborators, issue #709).
 	_tree.feller_pos          = func(pid: String) -> Variant: return _chest_wiring.player_pos(pid if pid != "" else _registry.local_player_id)
-	# Phase 36 — the wire is policed with evidence the bus cannot carry: a tree chop
-	# intent names only a tree id (its position for the reach check comes from the tree
-	# slice) and a trade invite names a counterparty (resolved against the registry's
-	# online set). Both checks fail closed when unwired.
+	# Phase 36 — the wire is policed with evidence the bus cannot carry: a tree chop intent names only a tree id (its
+	# position for the reach check comes from the tree slice) and a trade invite names a counterparty (resolved against
+	# the registry's online set). Both checks fail closed when unwired.
 	_networking.tree_slice      = _tree
 	_networking.player_registry = _registry
 	_networking.peer_held = _peer_wiring.peer_is_held
@@ -577,7 +575,6 @@ func _build_and_boot() -> void:
 		_minimap.chunk_manager = _chunk_manager
 		_minimap.player_slice = _player
 		_minimap.terrain_slice = _terrain
-		_minimap.voxel_slice = _voxel   # Phase 235: roads are lines
 		minimap_layer.add_child(_minimap)
 		# Phase 111 — the explored set persists per world, and a click on the minimap opens the Map window.
 		_minimap.revealed_dir = "user://saves/client"

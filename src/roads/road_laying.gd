@@ -143,13 +143,16 @@ func _write(tile: Vector2i, bottom: float, top: float, material: String, level: 
 
 ## Client: the host's `block_changed` ("pave", the tile's point, up, material) applied to this slice's own runs.
 ## `{ applied, tile, new_h, pos, material }` as `_apply_edit` answers.
-func apply_wire(position: Vector3, normal: Vector3, material: String, level: int = EditRemesh.NEIGHBOUR) -> Dictionary:
+func apply_wire(position: Vector3, _normal: Vector3, material: String, level: int = EditRemesh.NEIGHBOUR) -> Dictionary:
 	if not RoadRules.is_road_material(material) or not GameData.MATERIALS.has(material):
 		return { "applied": false }
-	var span := span_at(position, Vector3.UP if normal.y <= 0.5 else normal)
-	if span.is_empty():
+	# The host validated the tile against its own runs; the client writes the span the host names (its top layer at
+	# `position.y`), never re-judging it on its own copy, so the two logs stay the same even where they had drifted.
+	var probe: Dictionary = s._resolve_edit_tile("place", position, Vector3.UP, {})
+	var tile: Vector2i = probe["tile"]
+	var top := position.y
+	if s.get_runs_at_tile(tile).is_empty() or top - s.STEP_HEIGHT < s.BEDROCK_DEPTH:
 		return { "applied": false }
-	var tile: Vector2i = span["tile"]
-	_write(tile, float(span["bottom"]), float(span["top"]), material, level)
-	var xz: Vector2 = span["xz"]
-	return { "applied": true, "tile": tile, "new_h": float(span["top"]), "pos": Vector3(xz.x, float(span["top"]), xz.y), "material": material }
+	_write(tile, top - s.STEP_HEIGHT, top, material, level)
+	var xz: Vector2 = probe["xz"]
+	return { "applied": true, "tile": tile, "new_h": top, "pos": Vector3(xz.x, top, xz.y), "material": material }

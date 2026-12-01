@@ -57,7 +57,7 @@ var player_slice: Node = null
 ## Phase 54 — the HUD's time-of-day and season line, set by game_root when it changes.
 var clock_text: String = ""
 var terrain_slice: Node = null
-## Phase 235 — the voxel slice whose edits hold the roads this client knows (read-only).
+## Phase 235 — the voxel slice whose edits hold the roads this client knows (read-only; unset, the chunk manager's).
 var voxel_slice: Node = null
 
 ## Explored chunks, keyed by `Vector2i` -> true, oldest first. Persistent for the session: once
@@ -517,9 +517,12 @@ var _road_sig: Dictionary = {}     # tile key -> the op log signature last repla
 var _road_tiles: Dictionary = {}   # Vector2i -> true, the road tiles known
 
 func road_segments(force := false) -> Array:
-	if voxel_slice == null or not ("_edits" in voxel_slice):
+	var vs: Node = voxel_slice
+	if vs == null and chunk_manager != null and "voxel_slice" in chunk_manager:
+		vs = chunk_manager.voxel_slice   # the game wires the chunk manager's; a test may set its own
+	if vs == null or not ("_edits" in vs):
 		return []
-	var edits: Dictionary = voxel_slice._edits
+	var edits: Dictionary = vs._edits
 	var now := Time.get_ticks_msec()
 	var age := now - _road_stamp
 	if not force and (age < ROAD_MIN_MSEC or (edits.size() == _road_edit_count and age < ROAD_REFRESH_MSEC)):

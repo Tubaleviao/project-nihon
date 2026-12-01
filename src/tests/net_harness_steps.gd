@@ -11,6 +11,7 @@ const DigBrush := preload("res://src/terrain/dig_brush.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 const RoadMap := preload("res://src/roads/road_map.gd")
+const RoadRules := preload("res://src/roads/road_rules.gd")
 
 ## Phase 208 — the host stands a chest of its own clan (the client is not in it) at the client's feet, holding five
 ## Thornwood. The client uses it and asks to take one: both are refused, the chest still holds five, the
@@ -1489,14 +1490,31 @@ func road_walk_synced(h: Node) -> void:
 	if h._role == "host":
 		var peer: int = h._peer_id()
 		h._root._networking._teleport_pending.erase(peer)   # a pending teleport of an earlier step is not this step's correction
+		# `admin_moves_synced` left the client on `/speed 2` and `/fly`, which multiply its cap: walk this step as a
+		# plain walker, and give the moves back after.
+		var bound: String = h._live_bound_id()
+		var moves: Dictionary = h._root._chat.admin_moves_of(bound).duplicate()
+		h._root._chat._send_moves(bound, 1.0, false)
 		var pack: Node = h._root._inventory
 		var had: Dictionary = pack.get_contents().duplicate()
 		pack.add_item("StoneShovel", 1)
-		pack.add_item("StonePaving", ROAD_TILES)
+		var why: Array = []   # the first refusal, so a failing line says why
+		var on_note := func(key: String, _args: Array, _pid: String) -> void:
+			if why.is_empty() and key.begins_with("road.") and key != RoadRules.key("laid"):
+				why.append(key)
+		var on_struct := func(_pid: String, action: String, ok_: bool, reason: String) -> void:
+			if why.is_empty() and action == "pave" and not ok_:
+				why.append(reason)
+		GameBus.system_message.connect(on_note)
+		GameBus.structure_resolved.connect(on_struct)
 		for i in ROAD_TILES:
 			var xz := Vector2(ROAD_X0 + 0.5 * i, ROAD_Z)
+			pack.add_item("StonePaving", 1)   # one at a time: the whole strip's paving is more than a pack carries
 			GameBus.ground_shape_requested.emit("pave", Vector3(xz.x, voxel.get_voxel_height_at(xz), xz.y), Vector3.UP, "", {})
+		GameBus.system_message.disconnect(on_note)
+		GameBus.structure_resolved.disconnect(on_struct)
 		var laid: int = RoadMap.road_tiles(voxel._edits).size() - edits_before
+		var top0: String = RoadRules.top_material_at(voxel, Vector2(ROAD_X0, ROAD_Z))
 		var now: Dictionary = pack.get_contents()
 		var extra: Dictionary = {}   # the host's pack goes back as it was
 		for item in now:
@@ -1516,12 +1534,17 @@ func road_walk_synced(h: Node) -> void:
 			return absf(h._root._networking.get_last_known_state(peer).x - end_x) < 1.5 and corrections[0] == 0, h._step_timeout() * 6.0)
 		# Then the client's open-ground walk: a correction must come.
 		var corrected: bool = await h._await_until(func() -> bool: return h._root._networking._teleport_pending.has(peer), h._step_timeout() * 6.0)
+		h._root._chat._send_moves(bound, float(moves["speed"]), bool(moves["fly"]))
 		ok = laid == ROAD_TILES and arrived and corrected
 		detail = "road%d-%s-%s" % [laid, "walked" if arrived else "not_walked", "corrected" if corrected else "not_corrected"]
+		if laid != ROAD_TILES:
+			detail += "-why_%s-top_%s" % [str(why[0]) if not why.is_empty() else "none", top0 if top0 != "" else "none"]
 	else:
 		var laid_seen: bool = await h._await_until(func() -> bool: return RoadMap.road_tiles(voxel._edits).size() - edits_before >= ROAD_TILES, h._step_timeout() * 3.0)
 		var laid: int = RoadMap.road_tiles(voxel._edits).size() - edits_before
 		var player: Node = h._root._player
+		# The host takes the admin moves away for this step (see the host branch): walk only once they are gone.
+		await h._await_until(func() -> bool: return is_equal_approx(player.admin_speed_factor, 1.0) and not player.flying, h._step_timeout())
 		var seen0: int = h._teleports_seen.size()
 		h._report_actual = true
 		# To the strip's start at an ordinary pace (the host caps a walker at 5.6 m/s off road).
