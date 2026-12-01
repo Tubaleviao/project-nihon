@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,22 +40,21 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 304 | The camera never goes into the ground |
-| 2 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
-| 3 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
-| 4 | 307 | A new world starts in the morning |
-| 5 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
-| 6 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
-| 7 | 310 | Durability in the hotbar, and an item's details on right click |
-| 8 | 311 | E interacts with the world, and an E shows what it will touch |
-| 9 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 10 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 11 | 235 | Roads |
-| 12 | 234 | Boats |
-| 13 | 258 | The public wiki and the community channels |
-| 14 | 299 | Many registries: signed entries, gossip and no single owner |
-| 15 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 305 | Trees, branches and rocks sit on the ground they are drawn on |
+| 2 | 306 | Far ground looks like near ground: no rock streaks from the level of detail |
+| 3 | 307 | A new world starts in the morning |
+| 4 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
+| 5 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
+| 6 | 310 | Durability in the hotbar, and an item's details on right click |
+| 7 | 311 | E interacts with the world, and an E shows what it will touch |
+| 8 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
+| 9 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 10 | 235 | Roads |
+| 11 | 234 | Boats |
+| 12 | 258 | The public wiki and the community channels |
+| 13 | 299 | Many registries: signed entries, gossip and no single owner |
+| 14 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -404,7 +403,7 @@ in the priority order.
 
 | Phase | Title | Status |
 |---|---|---|
-| 304 | The camera never goes into the ground | Open |
+| 304 | The camera never goes into the ground | Done |
 | 305 | Trees, branches and rocks sit on the ground they are drawn on | Open |
 | 306 | Far ground looks like near ground: no rock streaks from the level of detail | Open |
 | 307 | A new world starts in the morning | Open |
@@ -765,30 +764,6 @@ velocity; the steady worker cap starts at half the cores and moves once a second
 the body; the ground surface of a chunk is a `ChunkSurface` (RenderingServer mesh and instance) when
 `VoxelBuild.render_server_surfaces` is on (the game, not the suite's rigs). The `flight` step is gated
 by CI's playtest run; no release-build numbers were recorded in this PR.
-
-## Phase 304 — The camera never goes into the ground
-
-Owner's playtest, 2026-11-29: after digging a hole and stepping into it, the camera goes below the ground and
-shows the underside of the terrain. The third-person camera (`src/player/player_slice.gd` ~887, no `SpringArm3D`)
-is kept out of the ground by `_update_camera_clearance` (~432–447): one thin ray from the pivot to the camera on
-`TERRAIN_COLLISION_LAYER`, pulling the camera in to the hit minus 0.4 m. A thin ray slips past the edge of a dug
-hole, the near plane still clips the wall, and where a dug chunk's collider is not rebuilt yet the ray hits nothing.
-
-- A sphere cast (radius covering the near plane's corners) from the pivot to the wanted camera position replaces
-  the ray; the camera stops at the hit, so the near plane never crosses a surface.
-- A fallback that does not depend on the collider: the camera point is tested against the voxel field (the chunk's
-  solid query, which includes the player's predicted dig from Phase 263). A camera point inside solid ground moves
-  in along the arm until it is clear, down to the pivot.
-- The pivot itself is kept clear: when the player stands in a narrow pit, the arm shortens toward a first-person
-  distance instead of going through the wall. Zooming out is limited the same way.
-- Smoothing: the camera moves in at once and eases back out, so it never flickers through a wall.
-
-**Acceptance criteria**
-- Suite: with a dug pit (a brush dig, Phase 300) and the player at its bottom, for camera yaws every 15° and
-  pitches from −60° to +60°, the computed camera position and its near-plane corners are never inside solid voxels.
-- Suite: with the terrain collider removed (a chunk waiting for its rebuild), the fallback still keeps the camera out
-  of solid ground.
-- Suite: on flat open ground the camera distance is unchanged (no regression to the normal view).
 
 ## Phase 305 — Trees, branches and rocks sit on the ground they are drawn on
 

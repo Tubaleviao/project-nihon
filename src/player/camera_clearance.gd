@@ -1,0 +1,85 @@
+extends RefCounted
+## Phase 304 — keeps the third-person camera out of solid ground. Pure functions: the physics sphere cast and the
+## voxel field are read by `PlayerSlice`, and the suite drives the same functions with a voxel slice and no physics.
+##
+## The camera's near plane is a small rectangle, so a point test is not enough: `corner_offsets` gives the points
+## around the camera (in its right/up basis) that must be clear too. A camera position is clear when none of them
+## lies inside a solid run of the voxel column under it.
+
+## Radius of the sphere cast and of the ring of probe points: wider than the near plane's half diagonal
+## (near 0.05 m, 60° fov, 16:9 → about 0.04 m) with a margin.
+const RADIUS := 0.3
+## Step of the walk along the arm that looks for the first solid point.
+const STEP := 0.2
+## Shortest arm: first-person distance, never on the pivot itself.
+const MIN_ARM := 0.1
+## How fast the arm eases back out (1/s); it moves in at once.
+const EASE_OUT := 6.0
+## The terrain's collision layer (`VoxelSlice.TERRAIN_COLLISION_LAYER`).
+const TERRAIN_LAYER := 2
+
+## Whether the point `p` (logical world position) is inside a solid run of its voxel column.
+## `runs_at` maps a `Vector2` (x, z) to the column's runs (`{bottom, top}`), as `VoxelSlice.get_column_runs_at`.
+static func point_solid(runs_at: Callable, p: Vector3) -> bool:
+	for run in runs_at.call(Vector2(p.x, p.z)):
+		if p.y >= float(run["bottom"]) and p.y <= float(run["top"]):
+			return true
+	return false
+
+## The probe points around a camera at `p` with the given right and up axes: the centre and six points at RADIUS.
+static func probe_points(p: Vector3, right: Vector3, up: Vector3) -> Array:
+	var back := right.cross(up)
+	return [p, p + right * RADIUS, p - right * RADIUS, p + up * RADIUS, p - up * RADIUS, p + back * RADIUS, p - back * RADIUS]
+
+## Whether a camera at `p` is clear: none of its probe points is inside solid ground.
+static func clear_at(runs_at: Callable, p: Vector3, right: Vector3, up: Vector3) -> bool:
+	for q in probe_points(p, right, up):
+		if point_solid(runs_at, q):
+			return false
+	return true
+
+## The longest arm length in [MIN_ARM, `distance`] that keeps the camera clear, walking out from `pivot` along the
+## unit vector `back` and stopping before the first blocked sample. A blocked pivot gives MIN_ARM.
+static func arm_length(runs_at: Callable, pivot: Vector3, back: Vector3, right: Vector3, up: Vector3, distance: float) -> float:
+	var good := 0.0
+	var d := STEP
+	while d < distance + STEP:
+		var at := minf(d, distance)
+		if not clear_at(runs_at, pivot + back * at, right, up):
+			return maxf(good, MIN_ARM)
+		good = at
+		if at >= distance:
+			break
+		d += STEP
+	return maxf(good, MIN_ARM)
+
+## One frame of the arm: moves in at once, eases back out over `delta` seconds. `current` NAN snaps.
+static func smooth(current: float, target: float, delta: float) -> float:
+	if is_nan(current) or target <= current:
+		return target
+	return minf(lerpf(current, target, 1.0 - exp(-EASE_OUT * delta)), target)
+
+## The arm length for `arm` (a Node3D whose +Z is the way back) at zoom `distance`: the sphere cast on the terrain
+## collision layer, then the voxel field of `voxel_slice` (when given) as a fallback that needs no collider.
+## `shift` is the scene origin offset (scene position = logical position + shift); `ground_clearance` backs the
+## cast's hit off the surface.
+static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shift: Vector3, ground_clearance: float) -> float:
+	var from := arm.global_position
+	var basis := arm.global_transform.basis
+	var back := basis.z.normalized()
+	var shape := SphereShape3D.new()
+	shape.radius = RADIUS
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = shape
+	params.transform = Transform3D(Basis.IDENTITY, from)
+	params.motion = back * distance
+	params.collision_mask = TERRAIN_LAYER
+	var target := distance
+	var fractions := arm.get_world_3d().direct_space_state.cast_motion(params)
+	if fractions.size() == 2 and fractions[0] < 1.0:
+		var hit := fractions[0] * distance + RADIUS
+		target = maxf(hit - ground_clearance, MIN_ARM) if hit < distance else distance
+	if voxel_slice != null and voxel_slice.has_method("get_column_runs_at"):
+		var runs_at := func(xz: Vector2) -> Array: return voxel_slice.get_column_runs_at(xz - Vector2(shift.x, shift.z))
+		target = minf(target, arm_length(runs_at, from - shift, back, basis.x.normalized(), basis.y.normalized(), distance))
+	return target
