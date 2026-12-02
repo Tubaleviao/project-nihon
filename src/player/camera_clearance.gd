@@ -78,7 +78,7 @@ static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shi
 	var fractions := arm.get_world_3d().direct_space_state.cast_motion(params)
 	if fractions.size() == 2 and fractions[0] < 1.0:
 		var hit := fractions[0] * distance + RADIUS
-		target = maxf(hit - ground_clearance, MIN_ARM) if hit < distance else distance
+		target = minf(distance, maxf(hit - ground_clearance, MIN_ARM))
 	return minf(target, voxel_length(voxel_slice, from, basis, distance, shift))
 
 ## The voxel-field arm length for an arm at scene position `from` with `basis` (+Z the way back), or `distance` when

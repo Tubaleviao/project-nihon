@@ -1,4 +1,5 @@
 extends Node3D
+const SurfaceProbe := preload("res://src/terrain/surface_probe.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 ## Phase 239 — one chunk's ground surface, drawn through the RenderingServer instead of a
 ## `MeshInstance3D`. The mesh is a server resource (`mesh_add_surface_from_arrays`) and the instance
@@ -9,6 +10,13 @@ const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 var _mesh: RID = RID()
 var _instance: RID = RID()
 var _vertex_count := 0
+## Phase 305: the built triangles, kept so a tree or a loose item can ask the drawn ground its height
+## (`DrawnGround`). `serial` orders surfaces by when they were built, the newest being the one being faded in.
+var _verts := PackedVector3Array()
+var _indices := PackedInt32Array()
+var _grid: Dictionary = {}
+var serial := 0
+static var _next_serial := 0
 
 ## Build the surface from a build's arrays and `material`. Returns false (and holds nothing) for empty arrays.
 func setup(arrays: Dictionary, material: Material) -> bool:
@@ -29,6 +37,11 @@ func setup(arrays: Dictionary, material: Material) -> bool:
 	_instance = RenderingServer.instance_create()
 	RenderingServer.instance_set_base(_instance, _mesh)
 	_vertex_count = verts.size()
+	_verts = verts
+	_indices = arrays["indices"]
+	_next_serial += 1
+	serial = _next_serial
+	add_to_group("drawn_ground")
 	set_notify_transform(true)
 	if is_inside_tree():
 		_enter()
@@ -45,6 +58,23 @@ func set_fade(f: float) -> void:
 func set_layers(mask: int) -> void:
 	if _instance.is_valid():
 		RenderingServer.instance_set_layer_mask(_instance, mask)
+
+## Phase 305 — the drawn surface under `local_xz` (the node's own space): `{ y, normal }` or `{}`.
+func ground_at(local_xz: Vector2) -> Dictionary:
+	if _verts.is_empty():
+		return {}
+	if _grid.is_empty():
+		_grid = SurfaceProbe.build_grid(_verts, _indices)
+	return SurfaceProbe.sample_grid(_verts, _indices, _grid, local_xz)
+
+## The xz extent of the built triangles in the node's space: `Rect2`.
+func local_rect() -> Rect2:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for v in _verts:
+		lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
+		hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
+	return Rect2(lo, hi - lo) if not _verts.is_empty() else Rect2()
 
 func has_surface() -> bool:
 	return _instance.is_valid()

@@ -3,16 +3,14 @@ extends Node
 ## Planned split: suggested, no phase yet: tree placement and noise to a tree_placement.gd.
 ## Wood materials (Thornwood / Duskfiber) deliberately do NOT spawn as ground in
 ## VoxelSlice.BIOME_BIAS (the ore field's biome bias, Phase 43): the fabric's biome prose spawns them as *trees*, so
-## this slice is where a player actually gets lumber. Trees are placed
-## deterministically inside each loaded chunk — the position and the id derive
-## from the chunk coordinate, the species, and an index, so host and client agree
-## on both with no snapshot for placement — sit on the terrain surface like
-## creatures, and are felled with an item that can do `fell` (an axe, Phase 296): the wood lands in
-## the inventory and the stump regrows after a cooldown.
+## this slice is where a player actually gets lumber. Trees are placed deterministically inside each loaded
+## chunk — the position and the id derive from the chunk coordinate, the species, and an index, so host and
+## client agree on both with no snapshot for placement — sit on the terrain surface like creatures, and are
+## felled with an item that can do `fell` (an axe, Phase 296): the wood lands in the inventory and the stump
+## regrows after a cooldown.
 ##
-## Only *state* is replicated: chopping is authoritative (a client forwards the
-## intent, the host re-runs the chop and broadcasts the result), mirroring the
-## voxel-edit path.
+## Only *state* is replicated: chopping is authoritative (a client forwards the intent, the host re-runs the
+## chop and broadcasts the result), mirroring the voxel-edit path.
 ##
 ## Plug contract (GameBus signals consumed / emitted):
 ##   IN  : tree_chop_requested(tree_id, player_id)         — player intent
@@ -71,6 +69,7 @@ const DENSITY_NOISE := 0.5
 const SpawnRoll := preload("res://src/world/spawn_roll.gd")
 const WorldClock := preload("res://src/world/world_clock.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const TreeGround := preload("res://src/world/tree_ground.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const RegionStore := preload("res://src/persistence/region_store.gd")
 
@@ -233,6 +232,7 @@ func _ready() -> void:
 	GameBus.tree_cleared.connect(_on_tree_cleared)
 	GameBus.block_edit_resolved.connect(_on_block_edit_resolved)
 	GameBus.station_placed.connect(_on_station_placed)
+	TreeGround.wire(self)   # Phase 305
 	if render_visuals:
 		_sway_on = TreeMaterial.sway_enabled()
 		_build_pool()
@@ -242,6 +242,7 @@ func _enter_tree() -> void:
 	if render_visuals and not ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.connect(refresh_sway)
 
 func _exit_tree() -> void:
+	TreeGround.unwire(self)
 	if ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.disconnect(refresh_sway)
 
 func _process(delta: float) -> void:
@@ -1385,7 +1386,6 @@ func _build_pool() -> void:
 func refresh_sway() -> void:
 	_sway_on = TreeMaterial.refresh_pools([_pool] + _model_pools.values(), _sway_on)
 
-
 func _make_pool(pool_name: String, mesh: Mesh) -> Node:
 	var pool := MultimeshPool.new()
 	pool.name = pool_name
@@ -1438,7 +1438,7 @@ func _alloc_visual(species: String, pos: Vector3, tree_id: String) -> Dictionary
 ## The shared mesh is authored above the origin, so the surface position is the
 ## instance position — no half-height offset to bake in.
 func _visual_transform(pos: Vector3) -> Transform3D:
-	return Transform3D(Basis(), pos)
+	return Transform3D(Basis(), TreeGround.drawn_pos(self, pos))
 
 ## Advance the fall and growth presentation by `delta` seconds (see `TreeFall`).
 func step_visuals(delta: float) -> void:
