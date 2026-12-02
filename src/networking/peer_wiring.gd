@@ -128,6 +128,8 @@ func place_new_player(player_id: String, friend_code: String) -> Dictionary:
 		return {}
 	root._colonization.note_home(Vector2i(floori(found.x / TerrainSlice.CHUNK_METERS), floori(found.z / TerrainSlice.CHUNK_METERS)))
 	GameBus.newcomer_boulders_requested.emit(Vector2(found.x, found.z), player_id)   # Phase 303: rock at hand
+	if root._creature != null:
+		root._creature.note_first_spawn(Vector2(found.x, found.z))   # Phase 308: a safe start round a first spawn only
 	return { "position": found, "source": source, "message": message }
 
 ## The live position of the player behind `handle`: the local player's body, else the registry.

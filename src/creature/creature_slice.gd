@@ -462,6 +462,15 @@ func move_instance(instance_id: String, delta: Vector3) -> void:
 ## a step from outside to inside is refused (one already inside may leave). A tamed creature is not wild.
 func _turned_back_at_ground(instance_id: String, cur: Dictionary, delta: Vector3) -> bool:
 	var seed_v := _world_seed()
+	var inst0: Dictionary = _instances[instance_id]
+	if not safe_starts.is_empty() and str(inst0.get("tamed_by", "")) == "" and _is_hostile(creature_table.get(str(inst0.get("creature_id", "")), null)):
+		# Phase 308: a hostile wanderer turns back at the edge of a first spawn's safe radius.
+		var mm := WorldPos.CHUNK_METERS
+		var lc: Vector3 = cur["local"]
+		var fx := float((cur["chunk"] as Vector2i).x) * mm + lc.x
+		var fz := float((cur["chunk"] as Vector2i).y) * mm + lc.z
+		if not in_safe_start(Vector2(fx, fz)) and in_safe_start(Vector2(fx + delta.x, fz + delta.z)):
+			return true
 	if not NewcomerGrounds.has_grounds(seed_v):
 		return false
 	var inst: Dictionary = _instances[instance_id]
@@ -654,6 +663,9 @@ func spawn_for_chunk(chunk_pos: Vector2i) -> void:
 			_warn_missing_spawn_fields(creature_id, chance, amp)
 			pack = SpawnRoll.pack_size(_world_seed(), chunk_pos, creature_id, pack,
 					1.0 if chance == null else float(chance) * season_mult, 0.0 if amp == null else float(amp))
+		if not safe_starts.is_empty() and in_safe_start(Vector2(float(chunk_pos.x) * WorldPos.CHUNK_METERS + half_chunk, float(chunk_pos.y) * WorldPos.CHUNK_METERS + half_chunk)):
+			# Phase 308: a reduced density round a first spawn point (a pack may drop to nothing).
+			pack = int(floor(float(pack) * float(NewcomerGrounds.rule().get("newcomerSafeDensity", 1.0))))
 		pack = mini(pack, MAX_PACK_MEMBERS)
 		var to_spawn: int = pack - int(surviving_by_species.get(creature_id, 0))
 		if to_spawn <= 0:
@@ -693,12 +705,52 @@ func _spawn_members(creature_id: String, chunk_pos: Vector2i, count: int) -> int
 			if _spawn_blocked_at(chunk_pos, spot):
 				blocked += 1
 			elif _outside_ground_list(creature_id, chunk_pos, spot):
-				pass   # Phase 261: a member whose spot falls inside a ground it is not allowed in is never spawned
+				pass
+			elif _hostile_in_safe_start(creature_id, chunk_pos, spot):
+				pass   # Phase 308: no hostile creature spawns in a first spawn's safe radius   # Phase 261: a member whose spot falls inside a ground it is not allowed in is never spawned
 			else:
 				_spawn(creature_id, chunk_pos, idx)
 			spawned += 1
 		idx += 1
 	return blocked
+
+## Phase 308 — the first spawn points of new characters (world X/Z), host side. Round each one no hostile creature
+## spawns, the density is reduced, and a hostile wanderer turns back at the edge. A respawn at a bed is not noted.
+var safe_starts: Array = []
+
+## Note a new character's first spawn point (a repeat of one already noted is ignored).
+func note_first_spawn(xz: Vector2) -> void:
+	for p in safe_starts:
+		if (p as Vector2).distance_squared_to(xz) < 1.0:
+			return
+	safe_starts.append(xz)
+
+func safe_starts_to_data() -> Array:
+	var out: Array = []
+	for p in safe_starts:
+		out.append([(p as Vector2).x, (p as Vector2).y])
+	return out
+
+func safe_starts_from_data(data: Variant) -> void:
+	safe_starts.clear()
+	if data is Array:
+		for e in data:
+			if e is Array and (e as Array).size() >= 2 and (e[0] is float or e[0] is int) and (e[1] is float or e[1] is int):
+				safe_starts.append(Vector2(float(e[0]), float(e[1])))
+
+## Whether world X/Z `xz` is inside the safe radius of a noted first spawn point.
+func in_safe_start(xz: Vector2) -> bool:
+	if safe_starts.is_empty():
+		return false
+	var r := float(NewcomerGrounds.rule().get("newcomerSafeRadius", 0.0))
+	for p in safe_starts:
+		if NewcomerGrounds.wrapped_distance(p as Vector2, xz) <= r:
+			return true
+	return false
+
+## Whether `res` is a creature a newcomer ground does not tolerate (hostile to a newcomer).
+func _is_hostile(res: Resource) -> bool:
+	return res != null and not NewcomerGrounds.aggression_allowed(NewcomerGrounds.LEVELS[clampi(int(res.get("aggressionLevel")), 0, 3)])
 
 ## Phase 206 — `(world_xz: Vector2) -> bool`: true where no creature may spawn (inside a structure's circle).
 ## Set on the host by the structure wiring; unset, nothing is blocked. A creature that walks in is not removed.
@@ -712,6 +764,12 @@ func _outside_ground_list(creature_id: String, chunk: Vector2i, local: Vector2) 
 		return false
 	var m := WorldPos.CHUNK_METERS
 	return NewcomerGrounds.inside(_world_seed(), float(chunk.x) * m + local.x, float(chunk.y) * m + local.y)
+
+func _hostile_in_safe_start(creature_id: String, chunk: Vector2i, local: Vector2) -> bool:
+	if safe_starts.is_empty() or not _is_hostile(creature_table.get(creature_id, null)):
+		return false
+	var m := WorldPos.CHUNK_METERS
+	return in_safe_start(Vector2(float(chunk.x) * m + local.x, float(chunk.y) * m + local.y))
 
 ## Whether the spot `local` (metres from `chunk`'s origin corner) is inside a circle.
 func _spawn_blocked_at(chunk: Vector2i, local: Vector2) -> bool:

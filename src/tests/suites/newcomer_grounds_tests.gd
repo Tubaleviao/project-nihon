@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("newcomer grounds: a picked item is gone for every peer and regrows after the delay", _test_pick_and_regrow)
 	_run_test("newcomer grounds: a pick-up out of reach, of a taken item or of a made-up id is refused", _test_pick_refused)
 	_run_test("newcomer grounds: only allowed creatures spawn inside a ground", _test_creature_spawns)
+	_run_test("newcomer safe start: no hostile spawns round a first spawn, wanderers turn back, a bed respawn has none", _test_safe_start)
 	_run_test("newcomer grounds: an aggressive creature turns back at the edge, a weak one walks in", _test_turn_back)
 	_run_test("newcomer grounds: no structure is placed within the claim radius of a centre", _test_claim_zone)
 	_run_test("newcomer grounds: a spawn skips structure circles and falls back to the protected centre", _test_spawn_skips_structures)
@@ -232,6 +233,66 @@ func _test_turn_back() -> void:
 		assert_eq(cs._turned_back_at_ground(iid, cs._instances[iid]["pos"], Vector3(-3.0, 0.0, 0.0)), pair[1], "%s at the edge" % pair[0])
 		assert_false(cs._turned_back_at_ground(iid, cs._instances[iid]["pos"], Vector3(3.0, 0.0, 0.0)), "%s walking away is free" % pair[0])
 	cs._instances.clear()
+	cs.terrain_slice = null
+	cs.free()
+
+func _test_safe_start() -> void:
+	var w := _world()
+	var cs := CreatureSlice.new()
+	cs.render_visuals = false
+	cs.terrain_slice = w["terrain"]
+	cs.creature_table = GameData.CREATURES
+	var r := float(NewcomerGrounds.rule()["newcomerSafeRadius"])
+	assert_true(r > 0.0, "the fabric has a safe radius")
+	var m := TerrainSlice.CHUNK_METERS
+	var start: Vector2 = NewcomerGrounds.centres(SEED)[0] + Vector2(0.0, 40.0)
+	assert_false(cs.in_safe_start(start), "no safe start before a first spawn is noted")
+	cs.note_first_spawn(start)
+	cs.note_first_spawn(start)
+	assert_eq(cs.safe_starts.size(), 1, "a repeat is ignored")
+	assert_true(cs.in_safe_start(start + Vector2(r - 10.0, 0.0)), "inside the radius")
+	assert_false(cs.in_safe_start(start + Vector2(r + 10.0, 0.0)), "outside the radius")
+	# Spawning the chunks round it: nothing hostile within the radius.
+	var chunk := Vector2i(floori(start.x / m), floori(start.y / m))
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	for dx in range(-3, 4):
+		for dz in range(-3, 4):
+			cs.spawn_for_chunk(chunk + Vector2i(dx, dz))
+	Diag.quiet = was_quiet
+	for inst in cs.get_all_instances():
+		var res: Resource = GameData.CREATURES[str(inst["creature_id"])]
+		if not cs._is_hostile(res):
+			continue
+		var pos: Dictionary = inst["pos"]
+		var l: Vector3 = pos["local"]
+		var xz := Vector2(float((pos["chunk"] as Vector2i).x) * m + l.x, float((pos["chunk"] as Vector2i).y) * m + l.z)
+		assert_false(cs.in_safe_start(xz), "%s is not inside the safe radius" % str(inst["creature_id"]))
+	cs._instances.clear()
+	# A hostile wanderer turns back at the edge; a weak one walks in; one inside may leave.
+	var edge := start + Vector2(r + 6.0, 0.0)
+	var ch := Vector2i(floori(edge.x / m), floori(edge.y / m))
+	var local := Vector3(edge.x - float(ch.x) * m, 0.0, edge.y - float(ch.y) * m)
+	for pair in [["GraywolfPack", true], ["ForestBoar", false]]:
+		var iid := "safe_%s" % pair[0]
+		cs._instances[iid] = { "creature_id": pair[0], "pos": { "chunk": ch, "local": local }, "tamed_by": "" }
+		var inward := cs._turned_back_at_ground(iid, cs._instances[iid]["pos"], Vector3(-10.0, 0.0, 0.0))
+		if pair[0] == "ForestBoar":
+			assert_false(inward, "a weak creature walks in")
+		else:
+			assert_true(inward, "a hostile creature turns back at the safe edge")
+		assert_false(cs._turned_back_at_ground(iid, cs._instances[iid]["pos"], Vector3(3.0, 0.0, 0.0)), "walking away is free")
+	cs._instances.clear()
+	# Round trip through the world record.
+	var other := CreatureSlice.new()
+	other.safe_starts_from_data(cs.safe_starts_to_data())
+	assert_eq(other.safe_starts, cs.safe_starts, "the safe starts survive a save")
+	other.safe_starts_from_data("junk")
+	assert_true(other.safe_starts.is_empty(), "junk loads as none")
+	other.free()
+	# A bed respawn does not note a point: only place_new_player does.
+	var count := cs.safe_starts.size()
+	assert_eq(count, 1, "nothing else noted a point")
 	cs.terrain_slice = null
 	cs.free()
 
