@@ -10,6 +10,7 @@ const StructureSlice := preload("res://src/structure/structure_slice.gd")
 
 
 func register() -> void:
+	_run_test("clock: a new world starts in the morning, a save keeps its time (Phase 307)", _test_clock_start_hour)
 	_run_test("admin: /time parses hh:mm and +hours and only runs the clock forward", _test_parse_time)
 	_run_test("admin: /speed takes 0.1 to 10 and flying climbs, sinks and hovers", _test_parse_speed_and_fly)
 	_run_test("admin: a non-admin is refused every admin command", _test_non_admin_refused)
@@ -570,3 +571,19 @@ func _test_regen_client() -> void:
 	client.free()
 	_free_regen_root(gr)
 	ChunkRecordsScript.clear()
+
+func _test_clock_start_hour() -> void:
+	var clock := WorldClockScript.new()
+	var hour: float = float(GameData.WORLD_SYSTEMS[WorldClockScript.WORLD_SYSTEM_KEY].get("startHour"))
+	assert_true(hour >= 5.0 and hour <= 10.0, "the fabric starts the world in the morning (hour %.1f)" % hour)
+	assert_true(absf(WorldClockScript.day_phase(clock.time_days) * 24.0 - hour) < 1e-4, "a new clock reads the start hour")
+	assert_eq(WorldClockScript.day_of_year(clock.time_days, clock.year_length_days), 1, "it is still day 1 of the year")
+	assert_eq(int(floorf(clock.time_days)) + 1, 1, "and day 1 of the world")
+	assert_true(WorldClockScript.year_fraction(clock.time_days, clock.year_length_days) < 0.02, "on the spring equinox")
+	for lat in [0.0, 20.0, 40.0, 55.0]:
+		assert_true(clock.sun_elevation_at(lat) > 0.0, "the sun is above the horizon at latitude %.0f" % lat)
+	clock.from_data({ "time_days": 3.0 })
+	assert_eq(clock.time_days, 3.0, "a loaded save keeps its saved time")
+	clock.from_data({ "time_days": 0.0 })
+	assert_eq(clock.time_days, 0.0, "even a saved midnight")
+	assert_true(absf(WorldClockScript.start_days(0.0)) < 1e-9 and WorldClockScript.start_days(12.0) == 0.5, "start_days maps hours to days")

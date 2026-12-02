@@ -92,7 +92,6 @@ func register() -> void:
 	_run_test("clock: hemispheres are opposite",                 _test_clock_hemispheres_opposite)
 	_run_test("clock: day length varies by latitude",            _test_clock_day_length_by_latitude)
 	_run_test("clock: sun follows the hour and the season",      _test_clock_sun_elevation)
-	_run_test("clock: a new world starts in the morning, a save keeps its time (Phase 307)", _test_clock_start_hour)
 	_run_test("clock: seasonal temperature, tint and snow",      _test_clock_season_effects)
 	_run_test("clock: sun follows the biome's dayNightSpeed",    _test_clock_sun_biome_daylight)
 	_run_test("clock: season tint is per chunk biome",           _test_clock_season_tint_per_chunk)
@@ -1279,7 +1278,7 @@ func _test_weather_persistence_and_wire() -> void:
 	back.from_data(json)
 	assert_eq(back.to_data(), saved, "the table survives a save/load through JSON")
 	assert_eq(back.weather_at(back.cell_center(Vector2i(2, 3)), 0), "blizzard", "and still applies")
-	back.apply_view([[1, 1, "storm", 10], [1], "junk", [1, 1, "volcano", 10], [1, 1, 5, 10], [0.0, 2.0, "fog", 3]])
+	back.apply_view([[1, 1, "storm", 10], [1], "junk", [1, 1, "volcano", 10], [1, 1, 5, 10], [0.0, 2.0, "fog", 40]])   # Phase 307: the clock starts at hour 7, so an entry must end after it
 	assert_eq(back.override_count(), 2, "a client keeps the well-formed entries only")
 	back.apply_view([[1, 1, "storm", 10], [1, 2, "storm", 0], [1, 3, "storm", 100000], [-1, 1, "storm", 10], [1, 1 << 30, "storm", 10]])
 	assert_eq(back.override_count(), 1, "an expired, over-long or off-planet entry is dropped on load")
@@ -2331,22 +2330,6 @@ func _test_clock_day_length_by_latitude() -> void:
 	assert_eq(WorldClock.daylight_fraction(85.0, decl), 1.0, "polar day")
 	assert_eq(WorldClock.daylight_fraction(-85.0, decl), 0.0, "polar night")
 	assert_true(absf(WorldClock.daylight_fraction(60.0, 0.0) - 0.5) < 1e-6, "equinox: 12 h everywhere")
-
-func _test_clock_start_hour() -> void:
-	var clock := WorldClock.new()
-	var hour: float = float(GameData.WORLD_SYSTEMS[WorldClock.WORLD_SYSTEM_KEY].get("startHour"))
-	assert_true(hour >= 5.0 and hour <= 10.0, "the fabric starts the world in the morning (hour %.1f)" % hour)
-	assert_true(absf(WorldClock.day_phase(clock.time_days) * 24.0 - hour) < 1e-4, "a new clock reads the start hour")
-	assert_eq(WorldClock.day_of_year(clock.time_days, clock.year_length_days), 1, "it is still day 1 of the year")
-	assert_eq(int(floorf(clock.time_days)) + 1, 1, "and day 1 of the world")
-	assert_true(WorldClock.year_fraction(clock.time_days, clock.year_length_days) < 0.02, "on the spring equinox")
-	for lat in [0.0, 20.0, 40.0, 55.0]:
-		assert_true(clock.sun_elevation_at(lat) > 0.0, "the sun is above the horizon at latitude %.0f" % lat)
-	clock.from_data({ "time_days": 3.0 })
-	assert_eq(clock.time_days, 3.0, "a loaded save keeps its saved time")
-	clock.from_data({ "time_days": 0.0 })
-	assert_eq(clock.time_days, 0.0, "even a saved midnight")
-	assert_true(absf(WorldClock.start_days(0.0)) < 1e-9 and WorldClock.start_days(12.0) == 0.5, "start_days maps hours to days")
 
 func _test_clock_sun_elevation() -> void:
 	var noon: float = WorldClock.sun_elevation_deg(45.0, 0.0, 0.5)
