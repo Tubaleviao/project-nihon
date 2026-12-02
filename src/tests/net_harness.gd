@@ -160,8 +160,7 @@ var _work_dur: float = 0.0
 static func steps() -> Array:
 	return [
 		{ "name": "handshake",         "compare": true },
-		{ "name": "snapshot_complete", "compare": true },
-		{ "name": "join_creatures",    "compare": true },
+		{ "name": "snapshot_complete", "compare": true }, { "name": "join_creatures", "compare": true },
 		{ "name": "lan_discovery",     "compare": true },
 		{ "name": "chop_in_reach",     "compare": true },
 		{ "name": "chop_out_of_reach", "compare": false },
