@@ -398,7 +398,7 @@ func protocol_ok(sender: int, payload: Dictionary) -> bool:
 	sl._deliver(sender, { "type": "protocol_refused", "protocol": own, "game_version": own_version })
 	if sl.is_inside_tree() and sl._peer != null:
 		var peer: ENetMultiplayerPeer = sl._peer
-		sl.get_tree().create_timer(PROTOCOL_DROP_DELAY).timeout.connect(func() -> void:
+		sl.get_tree().create_timer(PROTOCOL_DROP_DELAY + _emulated_backlog_s(sender)).timeout.connect(func() -> void:
 			# Still the refused connection (a disconnect erases the mark, and ENet may reuse the id after it); the slice
 			# may be gone already (a listen host that left to the menu).
 			if not is_instance_valid(sl) or not is_instance_valid(peer):
@@ -407,6 +407,16 @@ func protocol_ok(sender: int, payload: Dictionary) -> bool:
 					and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 				peer.disconnect_peer(sender))
 	return false
+
+## Seconds until the link emulator (Phase 135) has handed every packet queued for `peer` to ENet; 0 without
+## emulation. The refusal waits in that queue (latency, jitter, a retransmit under loss) while the drop is a real
+## ENet disconnect, so without this wait the drop overtook the refusal and the client saw a bare disconnect.
+func _emulated_backlog_s(peer: int) -> float:
+	var last := 0.0
+	for e in sl._pending:
+		if int(e["peer_id"]) == peer:
+			last = maxf(last, float(e["at_ms"]))
+	return maxf(0.0, last - float(Time.get_ticks_msec())) / 1000.0
 
 ## Route a client → host packet. Only client-originated types are accepted;
 ## host-only types sent by a malicious client are dropped and logged.

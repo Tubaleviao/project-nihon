@@ -85,6 +85,11 @@ func _init(h: Callable, s: Dictionary, sea_level: float) -> void:
 	snap = s
 	sea = sea_level
 
+## Paint (x, z), where the ground is `h`, with a `slope` (degrees) the caller already knows (a fill patch reads
+## it off its own height lattice); `color` then returns it without reading the ground again.
+func prime(x: float, z: float, h: float, slope: float) -> void:
+	_colors[Vector2(x, z)] = rule_color(biome_at(x, z, snap, cache), h - sea, slope if h > sea else 0.0, z)
+
 ## The colour at (x, z) where the ground is `h`.
 func color(x: float, z: float, h: float) -> Color:
 	var key := Vector2(x, z)
