@@ -91,6 +91,6 @@ static func duration(material: String, action: String, tool_item: String = "", t
 ## The item the player holds for `action`'s work ("" = bare hands): the inventory's fastest usable item for it.
 static func held_tool(inventory: Node, action: String) -> String:
 	var work := action_work(action)
-	if inventory == null or work == "" or not inventory.has_method("find_for_work"):
+	if inventory == null or work == "" or not inventory.has_method("held_for_work"):
 		return ""
-	return str(inventory.find_for_work(work))
+	return str(inventory.held_for_work(work))

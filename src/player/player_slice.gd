@@ -1265,6 +1265,7 @@ func _build_hud() -> void:
 	_refresh_build_hint()
 	_work_hold = preload("res://src/player/work_hold.gd").new()
 	_hud.add_child(_work_hold)
+	_work_hold.held_provider = func() -> String: return str(inventory_slice.hand_resolver.call("")) if inventory_slice != null and inventory_slice.hand_resolver.is_valid() else ""
 	_work_hold.block_probe = func(t: Dictionary) -> Variant: return null if voxel_slice == null else voxel_slice.work_target(t["position"], t["normal"], t["exact"])
 	add_child(_hud)
 

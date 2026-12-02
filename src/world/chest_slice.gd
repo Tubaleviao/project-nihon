@@ -482,7 +482,7 @@ func start_pick(player_id: String, id: String) -> String:
 	if may_open(pid, id):
 		return "not_locked"
 	var inv := _inventory(pid)
-	var tool := str(inv.find_for_work(ChestRules.lock_work())) if inv != null and inv.has_method("find_for_work") else ""
+	var tool := str(inv.held_for_work(ChestRules.lock_work())) if inv != null and inv.has_method("held_for_work") else ""
 	if tool == "":
 		return "no_tool"
 	var diff := difficulty(id)
@@ -578,11 +578,11 @@ func hit(player_id: String, id: String, method: String) -> String:
 ## else bare hands. With `wear` the tool wears as it would mining.
 func held_method(pid: String, wear: bool) -> String:
 	var inv := _inventory(pid)
-	if inv == null or not inv.has_method("find_for_work"):
+	if inv == null or not inv.has_method("held_for_work"):
 		return "hand"
 	# [method, the work that makes an item that method (Phase 296), the wear action]
 	for row: Array in [["pick", "mine", "mine"], ["axe", "fell", "chop"]]:
-		var tool := str(inv.find_for_work(row[1]))
+		var tool := str(inv.held_for_work(row[1]))
 		if tool != "":
 			if wear and inv.has_method("use_item"):
 				inv.use_item(tool, row[2])

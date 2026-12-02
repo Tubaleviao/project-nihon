@@ -1236,9 +1236,9 @@ func _regrow(tree_id: String) -> void:
 
 ## The held item that fells fastest (Phase 296: `EquipmentRules.can_do(item, "fell")`, any axe), or "".
 func _held_axe(inventory: Node) -> String:
-	if inventory == null or not inventory.has_method("find_for_work"):
+	if inventory == null or not inventory.has_method("held_for_work"):
 		return ""
-	return str(inventory.find_for_work("fell"))
+	return str(inventory.held_for_work("fell"))
 
 ## Wall-clock seconds since the Unix epoch. NOT `Time.get_ticks_msec()` — that is
 ## process uptime, which makes a saved regrowth deadline meaningless after a

@@ -1300,6 +1300,7 @@ func _step_mine() -> Array:
 	var p := _player_pos()
 	var pack0: Dictionary = _root._inventory.get_contents().duplicate()   # Phase 300: the pit's yield is handed back after it
 	if _root._inventory.get_item_count("StoneShovel") < 1: _root._inventory.add_item("StoneShovel", 1)   # Phase 300: the pit is dug with a stone shovel
+	GameBus.held_item_intent.emit("StoneShovel", "")   # Phase 309: selected, so it is the held item
 	var c := Vector2(floorf((p.x + 2.0) / 0.5) * 0.5 + 0.25, floorf(p.z / 0.5) * 0.5 + 0.25)   # a tile centre two metres ahead, so the body never stands over the pit
 	var y0: float = _root._voxel.get_voxel_height_at(c)
 	var before := _mined.size()
@@ -1415,6 +1416,7 @@ func _step_gather() -> Array:
 		return [false, "no standing tree in the loaded window (%d forest chunks found near %s, %d visited)" % [forest.size(), str(here["chunk"]), tried]]
 	if not _root._inventory.add_item("CarpenterAxe", 1):
 		return [false, "axe does not fit the pack (weight %.1f of %.1f)" % [_root._inventory.get_current_weight(), _root._inventory.get_max_weight()]]
+	GameBus.held_item_intent.emit("CarpenterAxe", "")   # Phase 309: the axe is selected, work reads the held item
 	var before := _chopped.size()
 	var target := _nearest_tree(standing)
 	# The pool grows past its first block once enough chunks have streamed in; a grow must not wipe the
@@ -1905,11 +1907,13 @@ func _bare_hands_tools() -> String:
 	await _until(func(): return _root._chunk_manager.is_chunk_built(stand["chunk"]), STEP_TIMEOUT_SECS)   # `_hold_work` heals
 	var runs: Array = _root._voxel.get_runs_at_tile(tile)
 	var here := TutorialMarker.tile_world_pos(tile, float((runs[-1] as Dictionary)["top"]))   # the marked boulder or surface rock: one stone-pick hold
+	GameBus.held_item_intent.emit("StonePick", "")   # Phase 309: the rock is worked with the selected pick
 	var n := _mined.size()
 	var held: float = await _hold_work("block", "", TutorialMarker.to_vector(here), false, here)
 	GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
 	await _until(func(): return _mined.size() > n, 4.0)
 	# 303: the pick's brush takes a metre of ground round the rock, so the rock goes first and the soil `dig` wants (one Soil, from the surface, with the shovel) after, on what is left of the ground.
+	GameBus.held_item_intent.emit("StoneShovel", "")   # Phase 309: and the soil with the selected shovel
 	var soil_secs: float = await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))
 	var rocks: Array = _mined.slice(n).filter(func(m: Array) -> bool: return TutorialMarker.is_rock(str(m[0])))
 	var rock_budget := WorkTime.seconds(str(rocks[0][0]) if not rocks.is_empty() else "Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
@@ -2666,8 +2670,9 @@ static func tower_tiles(corner: Vector2i, side: int) -> Array:
 ## rose by the block, else the host's refusal reason ("not placed" when it gave none).
 func _place_top(tile: Vector2i, material: String) -> String:
 	var v = _root._voxel
-	if str(_root._inventory.find_for_work("build")) == "":   # Phase 260 — building needs a hammer; a downed body may have lost it
+	if _root._inventory.get_item_count("StoneHammer") < 1:   # Phase 260 — building needs a hammer; a downed body may have lost it
 		_root._inventory.add_item("StoneHammer", 1)
+	GameBus.held_item_intent.emit("StoneHammer", "")   # Phase 309 — and in hand: work reads the held item
 	var top: float = v.column_top_at_tile(tile)
 	var exact := tile_exact(tile, top)
 	var before := _structure_refusals.size()

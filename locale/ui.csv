@@ -359,7 +359,7 @@ combat.refuse.weapon_tier,Needs a weapon of {0} tier.,Exige uma arma de nível {
 combat.refuse.skill_tier,Needs {0} at {1} tier.,Exige {0} no nível {1}.
 hud.carcass.harvest,X: harvest {0} · Z: carry,X: coletar {0} · Z: carregar
 hud.carcass.needs,Needs a {0} to work this body · Z: carry,Precisa de {0} para trabalhar este corpo · Z: carregar
-hold.needs_pick,Needs a pick to mine rock,Precisa de uma picareta para minerar rocha
+hold.needs_pick,Hold a pick to mine rock,Segure uma picareta para minerar rocha
 hud.carcass.carrying,Z: put the body down,Z: largar o corpo
 hud.carcass.empty,Nothing left to take · Z: carry,Nada mais a aproveitar · Z: carregar
 hud.carcass.refused.out_of_range,Too far from the body.,Longe demais do corpo.
@@ -690,7 +690,7 @@ structure.refused.foreign_circle,Only that clan's members build this close to it
 structure.refused.no_permission,Your clan role may not do that.,Seu papel no clã não permite isso.
 structure.refused.structures_full,The world holds no more structures.,O mundo não comporta mais estruturas.
 structure.refused.no_clan,You are in no clan.,Você não está em nenhum clã.
-structure.refused.build_required,You need a hammer in hand to build. A stone hammer is a branch and a stone.,Você precisa de um martelo na mão para construir. Um martelo de pedra é um galho e uma pedra.
+structure.refused.build_required,Hold a hammer to build. A stone hammer is a branch and a stone.,Segure um martelo para construir. Um martelo de pedra é um galho e uma pedra.
 structure.refused.newcomer_ground,Nothing may be built on the heart of a newcomer ground. Build a little further out.,Nada pode ser construído no centro de um terreno de recém-chegados. Construa um pouco mais longe.
 hud.loose.picked,You pick up {0}.,Você pega {0}.
 hud.loose.nothing,Nothing to pick up here.,Nada para pegar aqui.
@@ -752,7 +752,7 @@ chest.refused.bad_args,That cannot be done.,Isso não pode ser feito.
 chest.refused.no_stock,There is not that much of it.,Não há tanto disso.
 chest.refused.full,There is no room for it.,Não há espaço para isso.
 chest.refused.durable,Gear wears; a chest keeps only things that do not.,Equipamentos se desgastam; um baú guarda só o que não se desgasta.
-chest.refused.no_tool,You need a lockpick.,Você precisa de uma gazua.
+chest.refused.no_tool,Hold a lockpick.,Segure uma gazua.
 chest.refused.busy,You are already picking a lock.,Você já está arrombando uma fechadura.
 chest.refused.not_locked,It already opens for you.,Já abre para você.
 chest.refused.rate,Slow down.,Calma.
@@ -1075,6 +1075,6 @@ bake.stage.save,Saving the planet…,Salvando o planeta…
 bake.progress,{0}  {1:0}%,{0}  {1:0}%
 road.no_item,"You carry nothing to pave with: make packed dirt, gravel or stone paving.","Você não leva nada para pavimentar: faça terra batida, cascalho ou pavimento de pedra."
 road.not_ground,A road can only be laid on open ground (dig up an old road first).,Uma estrada só pode ser assentada em chão aberto (cave a estrada antiga antes).
-road.needs_shovel,You need a shovel to lay a road.,Você precisa de uma pá para assentar uma estrada.
+road.needs_shovel,Hold a shovel to lay a road.,Segure uma pá para assentar uma estrada.
 road.laid,Laid {0}.,Assentado: {0}.
 shovel.op.pave,pave,pavimentar

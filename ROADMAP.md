@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 309 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -42,16 +42,15 @@ work in order.
 |---|---|---|
 | 1 | 307 | A new world starts in the morning |
 | 2 | 308 | Creatures are there when the player arrives, and the first spawn is safe |
-| 3 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
-| 4 | 310 | Durability in the hotbar, and an item's details on right click |
-| 5 | 311 | E interacts with the world, and an E shows what it will touch |
-| 6 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 7 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 8 | 234 | Boats |
-| 9 | 258 | The public wiki and the community channels |
-| 10 | 299 | Many registries: signed entries, gossip and no single owner |
-| 11 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 12 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 310 | Durability in the hotbar, and an item's details on right click |
+| 4 | 311 | E interacts with the world, and an E shows what it will touch |
+| 5 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
+| 6 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 7 | 234 | Boats |
+| 8 | 258 | The public wiki and the community channels |
+| 9 | 299 | Many registries: signed entries, gossip and no single owner |
+| 10 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 11 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -405,7 +404,7 @@ in the priority order.
 | 306 | Far ground looks like near ground: no rock streaks from the level of detail | Done |
 | 307 | A new world starts in the morning | Open |
 | 308 | Creatures are there when the player arrives, and the first spawn is safe | Open |
-| 309 | The hotbar equips: the selected item is in the hand and the only one that works | Open |
+| 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done |
 | 310 | Durability in the hotbar, and an item's details on right click | Open |
 | 311 | E interacts with the world, and an E shows what it will touch | Open |
 | 312 | A fight you can read: the creature's HP and the damage dealt and taken | Open |
@@ -780,35 +779,6 @@ creatures live there (~634–645, ~461–479).
   edge turns back; a bed respawn has no safe radius.
 - Net harness step: a client joining sees at least one creature within its first second.
 - The playtest `fight` and `tutorial` steps still pass.
-
-## Phase 309 — The hotbar equips: the selected item is in the hand and the only one that works
-
-Extends Phase 280 (the held mesh) and corrects Phase 296, whose spec has work read the held item: the code still
-searches the whole pack.
-
-Owner's playtest, 2026-11-29: the hotbar should work as a quick-equip bar. The selected tool or weapon should be in
-the character's hand, and an axe anywhere in the pack fells trees at axe speed. Phase 280 attaches the held mesh
-(`HeldItem.set_held`, `src/character/held_item.gd` ~50–100), and combat reads the held item (`GearTiers.wielded`,
-`src/character/gear_tiers.gd` ~87–94). Work does not: `WorkTime.held_tool` (`src/core/work_time.gd` ~92–96) calls
-`inventory.find_for_work` (`src/inventory/inventory_slice.gd` ~339–350), the fastest unbroken tool in the whole pack,
-for felling, mining and digging (`work_host.gd` ~87, `voxel_dig.gd` ~145, `voxel_shape.gd` ~103).
-
-- Work reads the held item only: the selected hotbar item, else the equipped main hand, else bare hands. The host
-  uses the held item id it already checks and syncs (Phase 280), never a search of the inventory. Felling, mining,
-  digging, dissecting, lock picking and every other `workTraits` job (Phase 296) follow the same rule.
-- Durability is taken from the held item only.
-- The held item is seen in the hand for every equipment category (knife, sword, axe, pick, shovel, hammer…): any
-  held item that does not show is fixed, with the grip from the model (Phase 280).
-- A tutorial or hint that says "you need an axe" says "hold an axe" (localized), and the work bar's speed label
-  names the held item.
-
-**Acceptance criteria**
-- Suite (host): with a stone axe in the pack and an empty hand, felling runs at bare-hands speed (or is refused where
-  bare hands cannot); with the axe selected, at axe speed. The same for a pick on rock and a shovel on soil.
-- Suite (host): durability is taken from the held item, never from another item in the pack.
-- Suite: no caller of `find_for_work` remains in the work paths (a source audit).
-- Suite: every equipment category's placeholder model attaches under `socket_weapon_r` when held.
-- Playtest `mine`, `gather` and `tutorial` steps select the tool before working and pass.
 
 ## Phase 310 — Durability in the hotbar, and an item's details on right click
 

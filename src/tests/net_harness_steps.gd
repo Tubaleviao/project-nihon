@@ -1300,6 +1300,7 @@ func dig_brush_synced(h: Node) -> void:
 		var pack: Node = h._root._registry.get_inventory(bound)
 		var before: Dictionary = pack.get_contents().duplicate()
 		var added: bool = pack.add_item("StoneShovel", 1)   # the client digs once it sees it in its pack
+		GameBus.held_item_intent.emit("StoneShovel", bound)   # Phase 309: and holds it, work reads the hand
 		h._root._chest_wiring._push_inventory(bound)   # the client reads its own copy of the bag
 		var dug: bool = await h._await_until(func() -> bool: return not ops.is_empty(), h._step_timeout() * 4.0)
 		await h._await_settle(1.5 * h._time_scale)
@@ -1427,6 +1428,7 @@ func ground_flatten_host(h: Node) -> void:
 		var pack: Node = h._root._inventory
 		var before: Dictionary = pack.get_contents().duplicate()
 		pack.add_item("StoneShovel", 1)
+		GameBus.held_item_intent.emit("StoneShovel", "")   # Phase 309: work reads the held item
 		for n in [FLATTEN_SOIL, 20, 10, 5, 2, 1]:
 			if pack.add_item("Soil", n):
 				break
@@ -1498,6 +1500,7 @@ func road_walk_synced(h: Node) -> void:
 		var pack: Node = h._root._inventory
 		var had: Dictionary = pack.get_contents().duplicate()
 		pack.add_item("StoneShovel", 1)
+		GameBus.held_item_intent.emit("StoneShovel", "")   # Phase 309: work reads the held item
 		var why: Array = []   # the first refusal, so a failing line says why
 		var on_note := func(key: String, _args: Array, _pid: String) -> void:
 			if why.is_empty() and key.begins_with("road.") and key != RoadRules.key("laid"):

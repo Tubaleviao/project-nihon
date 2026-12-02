@@ -67,7 +67,7 @@ func available() -> Array:
 			out.append(op)
 	# Phase 235 — a tool that can do the fabric's `pave` work also lays roads (the pack must hold a road item: the host decides).
 	var pack := _pack()
-	if pack != null and pack.has_method("find_for_work") and str(pack.find_for_work(RoadLaying.work())) != "":
+	if pack != null and pack.has_method("held_for_work") and str(pack.held_for_work(RoadLaying.work())) != "":
 		out.append(RoadRules.OP)
 	return out
 

@@ -75,7 +75,7 @@ func span_at(position: Vector3, normal: Vector3, exact: Dictionary = {}) -> Dict
 ## after telling `player_id` why (a keyed notice).
 func plan(position: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> Dictionary:
 	var inventory: Node = e.inventory_for(player_id)
-	if inventory == null or not inventory.has_method("find_for_work") or str(inventory.find_for_work(work())) == "":
+	if inventory == null or not inventory.has_method("held_for_work") or str(inventory.held_for_work(work())) == "":
 		_notice(player_id, RoadRules.key("needsShovel"))
 		return {}
 	var span := span_at(position, normal, exact)
