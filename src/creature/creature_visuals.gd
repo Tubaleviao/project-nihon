@@ -37,10 +37,10 @@ const CORPSE_SECONDS := 8.0
 ## Seconds after death a corpse model keeps offering itself to `corpse_handoff` (a client's carcass record can
 ## arrive a little after the death state).
 const HANDOFF_SECONDS := 3.0
-## Phase 157 — seconds the body takes to travel from where it was struck to its landing, and the arc's height.
 ## Phase 308 — a model that appears in view grows from nothing over this long, so a creature never pops in.
 const APPEAR_SECONDS := 0.5
 
+## Phase 157 — seconds the body takes to travel from where it was struck to its landing, and the arc's height.
 const FALL_SECONDS := 0.35
 const FALL_ARC_M := 0.25
 ## Horizontal speed (m/s) above which the model turns to face the direction of travel.
@@ -481,13 +481,13 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 	RigTree.apply_motion(tree, float(m["speed"]), blend_for_speed(float(m["speed"])))
 
 
-## Phase 192 — this frame's squash basis for a model: a spring pulls the squash toward the contact's depth
-## times the type's give, so a bump presses in, overshoots into a little stretch when released and
-## settles. The last contact direction is kept while the spring winds down. A dead body does not squash.
 ## Phase 308 — the size, 0 to 1, of a body `age` seconds after it appeared (a smooth ease).
 static func appear_scale(age: float) -> float:
 	return smoothstep(0.0, 1.0, clampf(age / APPEAR_SECONDS, 0.0, 1.0))
 
+## Phase 192 — this frame's squash basis for a model: a spring pulls the squash toward the contact's depth
+## times the type's give, so a bump presses in, overshoots into a little stretch when released and
+## settles. The last contact direction is kept while the spring winds down. A dead body does not squash.
 func _squash_of(iid: String, m: Dictionary, state: String, delta: float) -> Basis:
 	var c: Dictionary = _contacts.get(iid, {})
 	var depth: float = float(c.get("depth", 0.0)) if state != "dead" else 0.0

@@ -656,7 +656,7 @@ func spawn_for_chunk(chunk_pos: Vector2i) -> void:
 			pack = SpawnRoll.pack_size(_world_seed(), chunk_pos, creature_id, pack,
 					1.0 if chance == null else float(chance) * season_mult, 0.0 if amp == null else float(amp))
 		if safe.contains_local(chunk_pos, Vector2(half_chunk, half_chunk)):
-			pack = int(floor(float(pack) * safe.density()))   # Phase 308: a reduced density round a first spawn
+			pack = int(ceil(float(pack) * safe.density()))   # Phase 308: a reduced (never emptied) density round a first spawn
 		pack = mini(pack, MAX_PACK_MEMBERS)
 		var to_spawn: int = pack - int(surviving_by_species.get(creature_id, 0))
 		if to_spawn <= 0:

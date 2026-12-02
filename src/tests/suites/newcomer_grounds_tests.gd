@@ -18,7 +18,7 @@ func register() -> void:
 	_run_test("newcomer grounds: a picked item is gone for every peer and regrows after the delay", _test_pick_and_regrow)
 	_run_test("newcomer grounds: a pick-up out of reach, of a taken item or of a made-up id is refused", _test_pick_refused)
 	_run_test("newcomer grounds: only allowed creatures spawn inside a ground", _test_creature_spawns)
-	_run_test("newcomer safe start: no hostile spawns round a first spawn, wanderers turn back, a bed respawn has none", _test_safe_start)
+	_run_test("newcomer safe start: no hostile spawns round a first spawn, wanderers turn back", _test_safe_start)
 	_run_test("join: the creatures round a joining peer are spawned before its snapshot, once", _test_prespawn_before_snapshot)
 	_run_test("creature visuals: a model that appears grows from nothing instead of popping in", _test_appear_scale)
 	_run_test("newcomer grounds: an aggressive creature turns back at the edge, a weak one walks in", _test_turn_back)

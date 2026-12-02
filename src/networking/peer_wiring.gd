@@ -104,12 +104,12 @@ func first_boot_spawn() -> Variant:
 				print("[Spawn] %s" % placed["message"])  # a catalog key, shown to remote peers in their locale
 	return root._local_spawn
 
-## Phase 53 — where a NEW player lands: beside the friend whose handle they gave, else on habitable
-## land far from every colonized region. Returns { position, source, message } (empty when the
-## world has no qualifying spot, and the caller keeps its old default).
 ## Phase 308 — chunks round a joining peer whose contents spawn before its snapshot (96 m AOI = 3 chunks).
 const PRESPAWN_RING_CHUNKS := 3
 
+## Phase 53 — where a NEW player lands: beside the friend whose handle they gave, else on habitable
+## land far from every colonized region. Returns { position, source, message } (empty when the
+## world has no qualifying spot, and the caller keeps its old default).
 func place_new_player(player_id: String, friend_code: String) -> Dictionary:
 	var height_fn := func(p: Vector2) -> float: return root._terrain.get_height_at(p)
 	var world_seed := root._terrain.get_world_seed()
