@@ -23,6 +23,7 @@ extends Node
 ##   build_report(steps) -> Dictionary        — static: steps + run verdict + hard failures
 ##   report_markdown(report) -> String        — static
 ##   step_names() -> Array                    — static, the fixed step order (filtered by `--playtest-only a,b`)
+const WorldClock := preload("res://src/world/world_clock.gd")
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd"); const _DigPit := preload("res://src/tests/playtest_dig_pit.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd"); const WorkAnim := preload("res://src/character/work_anim.gd")
@@ -1574,6 +1575,9 @@ func _step_create() -> Array:
 	screen.randomize_choice(WORLD_SEED)
 	screen.set_name_text(CREATE_NAME)
 	await _until(func(): return false, 0.5)
+	# Phase 307 — a new world starts in the morning: the sun the first screenshot is taken under is above the horizon.
+	var clock: WorldClock = _root._clock
+	var sun_deg: float = WorldClock.sun_elevation_deg(0.0, WorldClock.declination_deg(WorldClock.year_fraction(clock.time_days, clock.year_length_days), clock.axial_tilt), WorldClock.day_phase(clock.time_days))
 	await _screenshot("create")
 	var rig := bool(screen.has_rig())
 	# Phase 265 — the rig's hair mesh is the style the screen shows as chosen.
@@ -1589,8 +1593,8 @@ func _step_create() -> Array:
 		if str(eq[slot]) != "":
 			worn.append(str(eq[slot]))
 	var ok: bool = closed and rig and hair_ok and str(state.get("state", "")) == "created" and str(state.get("name", "")) == CREATE_NAME \
-		and not _root._player.creation_hold and bag.is_empty() and worn.is_empty()
-	return [ok, "created %s (%s, %s, colour %d); screen %s, rig %s, hair mesh %s; bag %s, worn %s" % [str(state.get("name", "?")), str(state.get("gender", "?")),
+		and not _root._player.creation_hold and bag.is_empty() and worn.is_empty() and sun_deg > 0.0
+	return [ok, "sun %.1f deg; created %s (%s, %s, colour %d); screen %s, rig %s, hair mesh %s; bag %s, worn %s" % [sun_deg, str(state.get("name", "?")), str(state.get("gender", "?")),
 		str(state.get("hair", "?")), int(state.get("hairColor", -1)), "closed" if closed else "STILL OPEN: " + str(screen.error_text()), str(rig), "matches" if hair_ok else "DIFFERS",
 		"empty" if bag.is_empty() else str(bag), "nothing" if worn.is_empty() else str(worn)]]
 
@@ -2914,7 +2918,7 @@ func _step_tower() -> Array:
 	GameBus.chat_intent.emit("/%s" % ChatCommands.RESPAWN_NAME, "")
 	if not await _until(func(): return not player.is_alive(), 5.0):
 		return [false, "/respawn did not kill the character"]
-	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 15.0):
+	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 45.0):   # the body lands at the spawn, far from the tower: its ground loads first (about 17 s in daylight)
 		return [false, "the character did not respawn"]
 	notes.append("respawned")
 	_tower_note(notes)
