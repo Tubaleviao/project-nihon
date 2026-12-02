@@ -22,6 +22,35 @@ static var _next_serial := 0
 var _rect := Rect2()
 var _indexed := false
 var _index_task := -1
+var _job: IndexJob = null
+## Index tasks of surfaces freed before their task finished: never waited on at free (a world regen frees hundreds
+## of surfaces whose tasks sit queued behind chunk builds, and blocking on each stalled the client past its ENet
+## timeout). The job holds its own copy of the arrays, so the task outlives the node; it is reaped once complete.
+static var _orphans: Array[int] = []
+
+## The extent and the triangle grid of one surface, built off the main thread from its own references to the arrays.
+class IndexJob extends RefCounted:
+	var verts: PackedVector3Array
+	var indices: PackedInt32Array
+	var rect := Rect2()
+	var grid: Dictionary = {}
+	var done := false
+	func _init(v: PackedVector3Array, i: PackedInt32Array) -> void:
+		verts = v
+		indices = i
+	func run() -> void:
+		rect = rect_of(verts)
+		grid = SurfaceProbe.build_grid(verts, indices)
+		done = true
+	static func rect_of(v: PackedVector3Array) -> Rect2:
+		if v.is_empty():
+			return Rect2()
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for p in v:
+			lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+			hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+		return Rect2(lo, hi - lo)
 
 ## Build the surface from a build's arrays and `material`. Returns false (and holds nothing) for empty arrays.
 func setup(arrays: Dictionary, material: Material) -> bool:
@@ -48,7 +77,13 @@ func setup(arrays: Dictionary, material: Material) -> bool:
 	serial = _next_serial
 	add_to_group("drawn_ground")
 	if not OS.get_cmdline_user_args().has("--run-tests"):
-		_index_task = WorkerThreadPool.add_task(_build_index)
+		_reap_orphans()
+		_job = IndexJob.new(_verts, _indices)
+		var job := _job
+		var id := get_instance_id()
+		_index_task = WorkerThreadPool.add_task(func() -> void:
+			job.run()
+			_notify_indexed.call_deferred(id))
 	set_notify_transform(true)
 	if is_inside_tree():
 		_enter()
@@ -81,37 +116,47 @@ func local_rect() -> Rect2:
 ## True while the worker thread has not finished the extent and the grid: callers on the main thread skip the
 ## surface (the generator's height stands in) and are told again through `ground_drawn` once it is indexed.
 func index_pending() -> bool:
-	return _index_task >= 0 and not _indexed
+	if _indexed or _job == null:
+		return false
+	if not _job.done:
+		return true
+	_adopt()
+	return false
 
-func _build_index() -> void:
-	_rect = _compute_rect()
-	_grid = SurfaceProbe.build_grid(_verts, _indices)
+## Take the finished job's extent and grid (the task is complete: waiting on it only releases it).
+func _adopt() -> void:
+	WorkerThreadPool.wait_for_task_completion(_index_task)
+	_rect = _job.rect
+	_grid = _job.grid
+	_job = null
+	_index_task = -1
 	_indexed = true
-	call_deferred("_on_indexed")
 
-func _on_indexed() -> void:
-	if is_inside_tree():
-		GameBus.ground_drawn.emit(self)
+## Runs on the main thread (deferred from the worker): the surface, if still alive, is now indexed.
+static func _notify_indexed(id: int) -> void:
+	var n := instance_from_id(id) as Node
+	if n != null and n.is_inside_tree():
+		GameBus.ground_drawn.emit(n)
+
+## Release the tasks of surfaces freed before their index finished, once each has finished.
+static func _reap_orphans() -> void:
+	var i := _orphans.size() - 1
+	while i >= 0:
+		if WorkerThreadPool.is_task_completed(_orphans[i]):
+			WorkerThreadPool.wait_for_task_completion(_orphans[i])
+			_orphans.remove_at(i)
+		i -= 1
 
 ## Finish the index (waiting for the worker, or building it here when no worker was started).
 func _ensure_index() -> void:
 	if _indexed:
 		return
-	if _index_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_index_task)
-		_index_task = -1
+	if _job != null:
+		_adopt()
 		return
-	_rect = _compute_rect()
+	_rect = IndexJob.rect_of(_verts)
 	_grid = SurfaceProbe.build_grid(_verts, _indices)
 	_indexed = true
-
-func _compute_rect() -> Rect2:
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for v in _verts:
-		lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
-		hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
-	return Rect2(lo, hi - lo) if not _verts.is_empty() else Rect2()
 
 func has_surface() -> bool:
 	return _instance.is_valid()
@@ -139,8 +184,9 @@ func _notification(what: int) -> void:
 			if _instance.is_valid() and is_inside_tree():
 				RenderingServer.instance_set_visible(_instance, is_visible_in_tree())
 		NOTIFICATION_PREDELETE:
-			if _index_task >= 0:
-				WorkerThreadPool.wait_for_task_completion(_index_task)
+			if _job != null:
+				_orphans.append(_index_task)   # not waited on here: see `_orphans`
+				_job = null
 				_index_task = -1
 			if _instance.is_valid():
 				RenderingServer.free_rid(_instance)
