@@ -78,6 +78,7 @@ var height_at: Callable
 var snap: Dictionary
 var sea: float
 var cache := {}
+var _colors := {}   ## { Vector2(x, z): Color } — quads share corners, so each vertex is read and painted once
 
 func _init(h: Callable, s: Dictionary, sea_level: float) -> void:
 	height_at = h
@@ -86,7 +87,12 @@ func _init(h: Callable, s: Dictionary, sea_level: float) -> void:
 
 ## The colour at (x, z) where the ground is `h`.
 func color(x: float, z: float, h: float) -> Color:
+	var key := Vector2(x, z)
+	if _colors.has(key):
+		return _colors[key]
 	var slope := 0.0
 	if h > sea:
 		slope = slope_deg(h, float(height_at.call(x + SLOPE_STEP, z)), float(height_at.call(x, z + SLOPE_STEP)))
-	return rule_color(biome_at(x, z, snap, cache), h - sea, slope, z)
+	var c := rule_color(biome_at(x, z, snap, cache), h - sea, slope, z)
+	_colors[key] = c
+	return c
