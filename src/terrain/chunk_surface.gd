@@ -17,6 +17,11 @@ var _indices := PackedInt32Array()
 var _grid: Dictionary = {}
 var serial := 0
 static var _next_serial := 0
+## The extent and the triangle grid are built on a worker thread when the game draws (a headless run, tests and the
+## server, build them on first use instead): reading them for every surface on the main thread cost ~100 ms a frame.
+var _rect := Rect2()
+var _indexed := false
+var _index_task := -1
 
 ## Build the surface from a build's arrays and `material`. Returns false (and holds nothing) for empty arrays.
 func setup(arrays: Dictionary, material: Material) -> bool:
@@ -42,6 +47,8 @@ func setup(arrays: Dictionary, material: Material) -> bool:
 	_next_serial += 1
 	serial = _next_serial
 	add_to_group("drawn_ground")
+	if DisplayServer.get_name() != "headless":
+		_index_task = WorkerThreadPool.add_task(_build_index)
 	set_notify_transform(true)
 	if is_inside_tree():
 		_enter()
@@ -63,12 +70,42 @@ func set_layers(mask: int) -> void:
 func ground_at(local_xz: Vector2) -> Dictionary:
 	if _verts.is_empty():
 		return {}
-	if _grid.is_empty():
-		_grid = SurfaceProbe.build_grid(_verts, _indices)
+	_ensure_index()
 	return SurfaceProbe.sample_grid(_verts, _indices, _grid, local_xz)
 
 ## The xz extent of the built triangles in the node's space: `Rect2`.
 func local_rect() -> Rect2:
+	_ensure_index()
+	return _rect
+
+## True while the worker thread has not finished the extent and the grid: callers on the main thread skip the
+## surface (the generator's height stands in) and are told again through `ground_drawn` once it is indexed.
+func index_pending() -> bool:
+	return _index_task >= 0 and not _indexed
+
+func _build_index() -> void:
+	_rect = _compute_rect()
+	_grid = SurfaceProbe.build_grid(_verts, _indices)
+	_indexed = true
+	call_deferred("_on_indexed")
+
+func _on_indexed() -> void:
+	if is_inside_tree():
+		GameBus.ground_drawn.emit(self)
+
+## Finish the index (waiting for the worker, or building it here when no worker was started).
+func _ensure_index() -> void:
+	if _indexed:
+		return
+	if _index_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_index_task)
+		_index_task = -1
+		return
+	_rect = _compute_rect()
+	_grid = SurfaceProbe.build_grid(_verts, _indices)
+	_indexed = true
+
+func _compute_rect() -> Rect2:
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for v in _verts:
@@ -102,6 +139,9 @@ func _notification(what: int) -> void:
 			if _instance.is_valid() and is_inside_tree():
 				RenderingServer.instance_set_visible(_instance, is_visible_in_tree())
 		NOTIFICATION_PREDELETE:
+			if _index_task >= 0:
+				WorkerThreadPool.wait_for_task_completion(_index_task)
+				_index_task = -1
 			if _instance.is_valid():
 				RenderingServer.free_rid(_instance)
 			if _mesh.is_valid():
