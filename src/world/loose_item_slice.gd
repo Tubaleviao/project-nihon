@@ -44,8 +44,15 @@ var render_visuals: bool = true
 var local_position: Callable = Callable()
 ## `(Vector2) -> float`: the ground height.
 var height_fn: Callable = Callable()
-## Phase 305: the height an item is drawn at (the built mesh under it); the logical `height_fn` when unset.
-var draw_height_fn: Callable = Callable()
+## `() -> Vector3`: the scene origin offset (what `DrawnGround` reads the drawn ground against).
+var origin_fn: Callable = Callable()
+## Phase 305: the drawn height of each item read so far (by id), the surfaces of the redraw in hand, its origin and time budget.
+var _draw_y: Dictionary = {}
+var _surfaces: Array = []
+var _origin := Vector3.ZERO
+var _budget_end_us := 0
+var _more_to_read := false
+const DRAW_BUDGET_US := 3000
 var inventory_slice: Node = null
 var player_registry: Node = null
 ## `() -> float`: the clock the regrow deadline uses (wall-clock seconds).
@@ -58,6 +65,12 @@ var _last_pick: Dictionary = {}
 var _root: Node3D = null
 var _mmis: Dictionary = {}
 var _drawn_from := Vector2(INF, INF)
+## A ground surface was drawn since the last redraw (Phase 305): the items are redrawn on it, throttled.
+var _ground_stale := false
+var _since_redraw := 0.0
+const REDRAW_MIN_SECONDS := 1.0
+## A redraw that ran out of its time budget goes on after this long.
+const CONTINUE_SECONDS := 0.15
 
 func _ready() -> void:
 	GameBus.loose_pick_requested.connect(_on_pick_requested)
@@ -69,10 +82,7 @@ func _ready() -> void:
 func attach(root: Node) -> void:
 	terrain_slice = root._terrain
 	height_fn = root._terrain.get_height_at   # logical: existence, reach and grounds never depend on what is drawn
-	draw_height_fn = func(xz: Vector2) -> float:   # Phase 305: the drawn ground when a mesh is there, else the generator
-		var h := DrawnGround.height_at(root.get_tree(), root._voxel._origin.value, xz) if root.is_inside_tree() else NAN
-		var logical := float(root._terrain.get_height_at(xz))
-		return h if not is_nan(h) and absf(h - logical) <= 16.0 else logical   # a mesh far off the ground (an overhang) is not it
+	origin_fn = func() -> Vector3: return root._voxel._origin.value
 	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
 		GameBus.ground_drawn.connect(_on_ground_drawn)   # redraw on the new mesh
 	inventory_slice = root._inventory
@@ -84,8 +94,18 @@ func attach(root: Node) -> void:
 	render_visuals = not root._is_server
 
 ## Phase 305: a surface was drawn, so the items near it are drawn again on the new mesh.
-func _on_ground_drawn(_surface: Node) -> void:
-	_drawn_from = Vector2(INF, INF)
+## Chunks stream in a few per frame, and one redraw reads the drawn surface under every item, so a redraw per
+## signal cost ~100 ms a frame while walking: the signal only marks the items stale, and `_process` redraws them
+## at most every REDRAW_MIN_SECONDS.
+func _on_ground_drawn(surface: Node) -> void:
+	_ground_stale = true
+	if not (surface is Node3D) or not origin_fn.is_valid():
+		_draw_y.clear()
+		return
+	var rect := DrawnGround.logical_rect(surface as Node3D, origin_fn.call())   # empty while the surface is still being indexed
+	for id in _draw_y.keys():
+		if rect.has_point((_draw_y[id] as Dictionary)["xz"]):
+			_draw_y.erase(id)
 
 func _exit_tree() -> void:
 	if GameBus.ground_drawn.is_connected(_on_ground_drawn):
@@ -98,12 +118,13 @@ var local_exact: Callable = Callable()
 ## `() -> Vector3`: the local player's body in scene space (the drawn items are placed relative to it).
 var scene_position: Callable = Callable()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
 	if render_visuals and local_position.is_valid():
+		_since_redraw += delta
 		var p: Vector3 = local_position.call()
-		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0:
+		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0 or (_more_to_read and _since_redraw >= CONTINUE_SECONDS) or (_ground_stale and _since_redraw >= REDRAW_MIN_SECONDS):
 			redraw()
 
 # ---------------------------------------------------------------------------
@@ -412,7 +433,16 @@ func redraw() -> void:
 		return
 	var p: Vector3 = local_position.call()
 	_drawn_from = Vector2(p.x, p.z)
+	_ground_stale = false
+	_since_redraw = 0.0
 	var items := items_near(_drawn_from, DRAW_RADIUS)
+	if _draw_y.size() > 4 * maxi(items.size(), 64):
+		_draw_y.clear()   # items left behind
+	_surfaces = []
+	if origin_fn.is_valid() and height_fn.is_valid():
+		_origin = origin_fn.call()
+		_surfaces = DrawnGround.surfaces_near(get_tree(), _origin, _drawn_from, DRAW_RADIUS + 8.0)
+	_more_to_read = false
 	# The body's exact world X/Z as 64-bit floats (a Vector3 is 32-bit: metres apart at 20,000 km).
 	var ax := float(p.x)
 	var az := float(p.z)
@@ -437,6 +467,7 @@ func redraw() -> void:
 	for gk in _mmis.keys():
 		if not groups.has(gk):
 			(_mmis[gk] as MultiMeshInstance3D).multimesh.instance_count = 0
+	_budget_end_us = Time.get_ticks_usec() + DRAW_BUDGET_US
 	for gk in groups.keys():
 		var list: Array = groups[gk]
 		var kind: String = list[0][0]["kind"]
@@ -462,11 +493,28 @@ func redraw() -> void:
 			var jit: Vector2 = it["jitter"]
 			var dx := float(t.x) * TILE + float(jit.x) - ax
 			var dz := float(t.y) * TILE + float(jit.y) - az
-			var hf := draw_height_fn if draw_height_fn.is_valid() else height_fn
-			var y := float(hf.call(xz)) if hf.is_valid() else p.y
+			var y := _item_y(str(it["id"]), xz, p.y)
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
 			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + 0.09, dz)))
 			mm2.set_instance_color(i, _fallback_color(kind) if mmi.get_meta("fallback", false) else Color.WHITE)
+
+## The y an item is drawn at (Phase 305): the drawn ground when a mesh is there, else the generator. Reading the
+## drawn surface costs ~0.6 ms an item, so the heights are kept per item until a surface is drawn, and a redraw
+## reads at most DRAW_BUDGET_US of them: the rest stand on the generator's height until the next redraw.
+func _item_y(id: String, xz: Vector2, fallback: float) -> float:
+	if not height_fn.is_valid():
+		return fallback
+	if _draw_y.has(id):
+		return float((_draw_y[id] as Dictionary)["y"])
+	var logical := float(height_fn.call(xz))
+	if _surfaces.is_empty() or Time.get_ticks_usec() > _budget_end_us:
+		if not _surfaces.is_empty():
+			_more_to_read = true
+		return logical
+	var h := DrawnGround.height_in(_surfaces, _origin, xz)
+	var y := h if not is_nan(h) and absf(h - logical) <= 16.0 else logical   # a mesh far off the ground (an overhang) is not it
+	_draw_y[id] = { "xz": xz, "y": y }
+	return y
 
 ## The multimesh instances now drawn, by "kind#variant" (tests read the meshes through these).
 func drawn_multimeshes() -> Dictionary:
