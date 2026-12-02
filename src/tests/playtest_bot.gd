@@ -1438,12 +1438,15 @@ func _unlock(tech_id: String) -> String:
 	if t.is_unlocked(tech_id, pid):
 		return ""
 	t._set_points(pid, t.max_points())   # setup: the points a session would have earned
+	var short: Array = []
 	for entry in t.get_tech_data(tech_id).get("researchMaterials", []):
-		_root._inventory.add_item(str(entry["item"]), int(entry["quantity"]))
+		if not _root._inventory.add_item(str(entry["item"]), int(entry["quantity"])):
+			short.append("%s x%d (pack %.1f of %.1f kg)" % [str(entry["item"]), int(entry["quantity"]), _root._inventory.get_current_weight(), _root._inventory.get_max_weight()])
 	var before := _researched.size()
 	GameBus.research_requested.emit(tech_id)
 	if _researched.size() == before or not bool(_researched.back()["success"]):
-		return str(_researched.back()["reason"]) if _researched.size() > before else "no research_resolved"
+		var why: String = str(_researched.back()["reason"]) if _researched.size() > before else "no research_resolved"
+		return why + (" (pack refused %s)" % str(short) if not short.is_empty() else "")
 	# The research clock runs on wall time: wait for the unlock it ends in.
 	var unlocked: bool = await _until(func(): return t.is_unlocked(tech_id, pid), STEP_TIMEOUT_SECS)
 	return "" if unlocked else "research did not finish"
@@ -1492,7 +1495,7 @@ func _place_with_keys(station_type: String) -> int:
 	var release := click.duplicate()
 	release.pressed = false
 	Input.parse_input_event(release)
-	await _until(func(): return _placed.size() > before, 2.0)
+	await _until(func(): return _placed.size() > before, 8.0)   # PR #791 CI: a starved runner can answer after 2 s
 	Input.warp_mouse(view * 0.5)   # later steps aim from the centre
 	return _placed.size() - before
 
