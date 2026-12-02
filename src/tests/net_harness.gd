@@ -423,8 +423,7 @@ func run(root: Node, role: String) -> void:
 			_finish()
 			return
 	await _step_handshake()
-	await _step_snapshot_complete(); await LateSteps.new().lan_discovery(self)   # Phase 297
-	await _step_join_creatures()   # Phase 308
+	await _step_snapshot_complete(); await LateSteps.new().lan_discovery(self); await LateSteps.new().join_creatures(self)   # Phases 297, 308
 	await _capture_spare_target()
 	await _step_chop_in_reach()
 	await _step_chop_out_of_reach()
@@ -582,13 +581,6 @@ func _step_snapshot_complete() -> void:
 		func(): return not _root._snapshot_pending and _root._networking._snapshot_buffer.is_empty() and not _root._voxel.get_heightmaps().is_empty(),
 		_step_timeout())
 	_report("snapshot_complete", verdict(ok, true), "reassembled" if ok else "incomplete")
-
-## Phase 308 — a client that joined sees at least one creature within a second of the snapshot: the host spawned
-## the contents round the spawn before the snapshot was built, so the creatures rode it.
-func _step_join_creatures() -> void:
-	var has := func() -> bool: return _root._creature.get_all_instances().size() > 0
-	var ok: bool = await _await_until(has, 1.0)
-	_report("join_creatures", verdict(ok, true), "creatures_on_join" if ok else "no_creature_within_1s")
 
 ## Step 3 — the reach guard, passing half.
 ##

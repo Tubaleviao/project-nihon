@@ -249,12 +249,12 @@ func _test_safe_start() -> void:
 	assert_true(r > 0.0, "the fabric has a safe radius")
 	var m := TerrainSlice.CHUNK_METERS
 	var start: Vector2 = NewcomerGrounds.centres(SEED)[0] + Vector2(0.0, 40.0)
-	assert_false(cs.in_safe_start(start), "no safe start before a first spawn is noted")
-	cs.note_first_spawn(start)
-	cs.note_first_spawn(start)
-	assert_eq(cs.safe_starts.size(), 1, "a repeat is ignored")
-	assert_true(cs.in_safe_start(start + Vector2(r - 10.0, 0.0)), "inside the radius")
-	assert_false(cs.in_safe_start(start + Vector2(r + 10.0, 0.0)), "outside the radius")
+	assert_false(cs.safe.contains(start), "no safe start before a first spawn is noted")
+	cs.safe.note(start)
+	cs.safe.note(start)
+	assert_eq(cs.safe.starts.size(), 1, "a repeat is ignored")
+	assert_true(cs.safe.contains(start + Vector2(r - 10.0, 0.0)), "inside the radius")
+	assert_false(cs.safe.contains(start + Vector2(r + 10.0, 0.0)), "outside the radius")
 	# Spawning the chunks round it: nothing hostile within the radius.
 	var chunk := Vector2i(floori(start.x / m), floori(start.y / m))
 	var was_quiet: bool = Diag.quiet
@@ -265,12 +265,12 @@ func _test_safe_start() -> void:
 	Diag.quiet = was_quiet
 	for inst in cs.get_all_instances():
 		var res: Resource = GameData.CREATURES[str(inst["creature_id"])]
-		if not cs._is_hostile(res):
+		if not cs.safe.is_hostile(res):
 			continue
 		var pos: Dictionary = inst["pos"]
 		var l: Vector3 = pos["local"]
 		var xz := Vector2(float((pos["chunk"] as Vector2i).x) * m + l.x, float((pos["chunk"] as Vector2i).y) * m + l.z)
-		assert_false(cs.in_safe_start(xz), "%s is not inside the safe radius" % str(inst["creature_id"]))
+		assert_false(cs.safe.contains(xz), "%s is not inside the safe radius" % str(inst["creature_id"]))
 	cs._instances.clear()
 	# A hostile wanderer turns back at the edge; a weak one walks in; one inside may leave.
 	var edge := start + Vector2(r + 6.0, 0.0)
@@ -288,13 +288,13 @@ func _test_safe_start() -> void:
 	cs._instances.clear()
 	# Round trip through the world record.
 	var other := CreatureSlice.new()
-	other.safe_starts_from_data(cs.safe_starts_to_data())
-	assert_eq(other.safe_starts, cs.safe_starts, "the safe starts survive a save")
-	other.safe_starts_from_data("junk")
-	assert_true(other.safe_starts.is_empty(), "junk loads as none")
+	other.safe.from_data(cs.safe.to_data())
+	assert_eq(other.safe.starts, cs.safe.starts, "the safe starts survive a save")
+	other.safe.from_data("junk")
+	assert_true(other.safe.starts.is_empty(), "junk loads as none")
 	other.free()
 	# A bed respawn does not note a point: only place_new_player does.
-	var count := cs.safe_starts.size()
+	var count := cs.safe.starts.size()
 	assert_eq(count, 1, "nothing else noted a point")
 	cs.terrain_slice = null
 	cs.free()

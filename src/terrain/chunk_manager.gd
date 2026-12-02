@@ -872,32 +872,7 @@ func _spawn_contents_once(key: String, chunk_pos: Vector2i) -> void:
 		return
 	_contents_spawned[key] = true
 	_spawn_chunk_contents(chunk_pos)
-
-## Phase 308 — the host spawns the contents of the chunks round `center` BEFORE a joining player's snapshot is built, so
-## the creatures in range ride that snapshot and are there on the first frame. Each chunk is recorded first (the same
-## `_record_generation` the build does), so the creatures stand on the ground the record describes; a chunk whose record is
-## deferred is left for `_record_deferred`, and a chunk already spawned is skipped (so the later build spawns nothing twice).
-## Returns how many chunks it spawned. Only a host (the creature slice authoritative) spawns anything.
-func prespawn_contents_around(center: Vector2i, radius: int) -> int:
-	if creature_slice == null or not bool(creature_slice.get("is_authoritative")):
-		return 0
-	var n := 0
-	for c in _desired_chunks(center, radius):
-		var canon := TerrainSlice.wrap_chunk(c)
-		if TerrainSlice.chunk_in_closed_site(canon):
-			continue
-		var key := _chunk_key(canon)
-		if _contents_spawned.has(key):
-			continue
-		if record_store != null and not ChunkRecords.has_record(canon):
-			_record_generation(canon)
-		if _deferred_records.has(key) or (record_store != null and not ChunkRecords.has_record(canon)):
-			continue   # a record still deferred (or not makeable): the build spawns the contents once it lands
-		_contents_spawned[key] = true
-		_spawn_chunk_contents(canon)
-		n += 1
-	return n
-
+func prespawn_contents_around(center: Vector2i, radius: int) -> int: return preload("res://src/terrain/join_prespawn.gd").run(self, center, radius)   # Phase 308
 func _spawn_chunk_contents(chunk_pos: Vector2i) -> void:
 	TickProbe.begin("chunk_contents")   # Phase 189: the flight report's breakdown
 	if voxel_slice != null and voxel_slice.get("_edit") != null: voxel_slice._edit.lay_chunk_boulders(chunk_pos)   # Phase 303: biome boulders first, so creatures and trees stand on the final ground

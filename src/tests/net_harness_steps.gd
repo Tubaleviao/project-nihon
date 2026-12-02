@@ -243,6 +243,12 @@ static func join_host(h: Node) -> Error:
 		return ERR_INVALID_PARAMETER
 	return h._root._networking.join(str(a["host"]), int(a["port"]))
 
+## Phase 308 — a client that joined sees at least one creature within a second of the snapshot: the host spawned
+## the contents round the spawn before the snapshot was built, so the creatures rode it.
+func join_creatures(h: Node) -> void:
+	var ok: bool = await h._await_until(func() -> bool: return h._root._creature.get_all_instances().size() > 0, 1.0)
+	h._report("join_creatures", h.verdict(ok, true), "creatures_on_join" if ok else "no_creature_within_1s")
+
 func lan_discovery(h: Node) -> void:
 	if h._role == "host":
 		var answered: bool = await h._await_until(func() -> bool:
