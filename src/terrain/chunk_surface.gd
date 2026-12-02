@@ -17,8 +17,8 @@ var _indices := PackedInt32Array()
 var _grid: Dictionary = {}
 var serial := 0
 static var _next_serial := 0
-## The extent and the triangle grid are built on a worker thread when the game draws (a headless run, tests and the
-## server, build them on first use instead): reading them for every surface on the main thread cost ~100 ms a frame.
+## The extent and the triangle grid are built on a worker thread when the game runs (the suite builds them on
+## first use instead, so its reads need no frames): reading them for every surface on the main thread cost ~100 ms a frame.
 var _rect := Rect2()
 var _indexed := false
 var _index_task := -1
@@ -47,7 +47,7 @@ func setup(arrays: Dictionary, material: Material) -> bool:
 	_next_serial += 1
 	serial = _next_serial
 	add_to_group("drawn_ground")
-	if DisplayServer.get_name() != "headless":
+	if not OS.get_cmdline_user_args().has("--run-tests"):
 		_index_task = WorkerThreadPool.add_task(_build_index)
 	set_notify_transform(true)
 	if is_inside_tree():
