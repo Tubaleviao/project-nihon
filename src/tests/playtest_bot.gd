@@ -2918,7 +2918,7 @@ func _step_tower() -> Array:
 	GameBus.chat_intent.emit("/%s" % ChatCommands.RESPAWN_NAME, "")
 	if not await _until(func(): return not player.is_alive(), 5.0):
 		return [false, "/respawn did not kill the character"]
-	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 15.0):
+	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 45.0):   # the body lands at the spawn, far from the tower: its ground loads first (about 17 s in daylight)
 		return [false, "the character did not respawn"]
 	notes.append("respawned")
 	_tower_note(notes)
