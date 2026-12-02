@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 261 — newcomer grounds: a few large, gentle areas where new characters start, with only weak creatures,
 ## loose stones and branches on the ground, and a protected centre.
 
+const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const LooseItemSlice := preload("res://src/world/loose_item_slice.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
@@ -18,6 +19,8 @@ func register() -> void:
 	_run_test("newcomer grounds: a pick-up out of reach, of a taken item or of a made-up id is refused", _test_pick_refused)
 	_run_test("newcomer grounds: only allowed creatures spawn inside a ground", _test_creature_spawns)
 	_run_test("newcomer safe start: no hostile spawns round a first spawn, wanderers turn back, a bed respawn has none", _test_safe_start)
+	_run_test("join: the creatures round a joining peer are spawned before its snapshot, once", _test_prespawn_before_snapshot)
+	_run_test("creature visuals: a model that appears grows from nothing instead of popping in", _test_appear_scale)
 	_run_test("newcomer grounds: an aggressive creature turns back at the edge, a weak one walks in", _test_turn_back)
 	_run_test("newcomer grounds: no structure is placed within the claim radius of a centre", _test_claim_zone)
 	_run_test("newcomer grounds: a spawn skips structure circles and falls back to the protected centre", _test_spawn_skips_structures)
@@ -295,6 +298,47 @@ func _test_safe_start() -> void:
 	assert_eq(count, 1, "nothing else noted a point")
 	cs.terrain_slice = null
 	cs.free()
+
+func _test_prespawn_before_snapshot() -> void:
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	var creatures := CreatureSlice.new()
+	add_child(creatures)
+	cm.creature_slice = creatures
+	cm.view_distance = 0
+	cm.prefetch_distance = 0
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	var n := cm.prespawn_contents_around(Vector2i(0, 0), 3)
+	Diag.quiet = was_quiet
+	assert_eq(n, 49, "the whole 7x7 ring is spawned")
+	var count := creatures.get_all_instances().size()
+	assert_true(count > 0, "creatures exist before any chunk is built (%d)" % count)
+	assert_eq(cm.prespawn_contents_around(Vector2i(0, 0), 3), 0, "a second call spawns nothing")
+	# The snapshot a joining peer is sent carries them.
+	var ids: Array = []
+	for c in creatures.get_snapshot_creatures():
+		ids.append(c["instance_id"] if c.has("instance_id") else c.get("id", ""))
+	assert_eq(ids.size(), count, "every one rides the snapshot list")
+	# The later build of those chunks spawns nothing more.
+	cm.refresh()
+	_wait_for_builds(cm)
+	assert_eq(creatures.get_all_instances().size(), count, "streaming the ring in afterwards creates none in view")
+	# A client (non-authoritative) spawns nothing.
+	creatures.is_authoritative = false
+	cm._contents_spawned.clear()
+	assert_eq(cm.prespawn_contents_around(Vector2i(10, 10), 1), 0, "only a host prespawns")
+	creatures.is_authoritative = true
+	for k in ["cm", "voxel", "terrain", "player"]:
+		rig[k].free()
+	creatures.free()
+
+func _test_appear_scale() -> void:
+	assert_eq(CreatureVisuals.appear_scale(0.0), 0.0, "starts at nothing")
+	assert_eq(CreatureVisuals.appear_scale(CreatureVisuals.APPEAR_SECONDS), 1.0, "full size when done")
+	var mid: float = CreatureVisuals.appear_scale(CreatureVisuals.APPEAR_SECONDS * 0.5)
+	assert_true(mid > 0.0 and mid < 1.0, "growing in between")
+	assert_eq(CreatureVisuals.appear_scale(99.0), 1.0, "and stays full")
 
 func _test_claim_zone() -> void:
 	var w := _world()

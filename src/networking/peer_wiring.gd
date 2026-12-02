@@ -82,6 +82,8 @@ func _on_player_joined(peer_id: int, player_id: String, reconnected: bool) -> vo
 	TickProbe.begin("window_moves")
 	root._chunk_manager.set_peer_center(peer_id, peer_window_chunk(peer_id), true)
 	root._chunk_manager.refresh(false)
+	# Phase 308 — the creatures round the player exist before the snapshot, so it carries them.
+	root._chunk_manager.prespawn_contents_around(peer_window_chunk(peer_id), PRESPAWN_RING_CHUNKS)
 	TickProbe.end()
 	TickProbe.begin("snapshots")
 	root._snapshot_wiring.send_snapshot(peer_id, root._snapshot_wiring.build_snapshot(peer_id))
@@ -105,6 +107,9 @@ func first_boot_spawn() -> Variant:
 ## Phase 53 — where a NEW player lands: beside the friend whose handle they gave, else on habitable
 ## land far from every colonized region. Returns { position, source, message } (empty when the
 ## world has no qualifying spot, and the caller keeps its old default).
+## Phase 308 — chunks round a joining peer whose contents spawn before its snapshot (96 m AOI = 3 chunks).
+const PRESPAWN_RING_CHUNKS := 3
+
 func place_new_player(player_id: String, friend_code: String) -> Dictionary:
 	var height_fn := func(p: Vector2) -> float: return root._terrain.get_height_at(p)
 	var world_seed := root._terrain.get_world_seed()

@@ -403,3 +403,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 304 | The camera never goes into the ground | Done | [phases-304.md](phases-304.md) |
 | 305 | Trees, branches and rocks sit on the ground they are drawn on | Done | [phases-305.md](phases-305.md) |
 | 306 | Far ground looks like near ground: no rock streaks from the level of detail | Done | [phases-306.md](phases-306.md) |
+| 308 | Creatures are there when the player arrives, and the first spawn is safe | Done | [phases-308.md](phases-308.md) |
