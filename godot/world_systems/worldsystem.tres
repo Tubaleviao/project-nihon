@@ -20,6 +20,7 @@ spawnHabitableBiomes = ["TemperateForest","TemperateGrassland","Savanna","Taiga"
 spawnMinColonizedDistance = 2000.0
 colonizedScore = 1.0
 dayLengthMinutes = 24.0
+startHour = 7.0
 yearLengthDays = 32.0
 axialTilt = 23.5
 clearRadiusTiles = 1
