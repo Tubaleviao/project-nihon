@@ -772,6 +772,13 @@ creatures live there (~634–645, ~461–479).
   creature spawns and the density is reduced; hostile creatures that wander in turn back at its edge, as at the
   newcomer grounds' edge. The radius applies to the first spawn only, not to respawns at a bed.
 
+**Progress (autopilot, 2026-12-02):** done: the fabric fields `newcomerSafeRadius` / `newcomerSafeDensity`, the safe start in
+`CreatureSlice` (`note_first_spawn`, `in_safe_start`, reduced pack, hostile spawn skipped, hostile turn-back, persisted as the
+world record's `safeStarts`; `place_new_player` notes only a search/first spawn, never a bed respawn) and its suite test. Open:
+measuring the late first creatures, spawning the spawn ring's contents before the player is placed (`ChunkManager`: record the
+ring with `_record_generation`, then `_spawn_chunk_contents`; check creatures do not stand on unbuilt ground), no popping in view
+(fade-in), and the net harness step.
+
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass with the safe radius.
 - Suite (host): after a join, the creatures of the spawn's chunk ring are in the join snapshot; none is created in the
