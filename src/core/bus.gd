@@ -22,6 +22,10 @@ signal chunk_ready(chunk_pos: Vector2i, heightmap: Array)
 ## chunk_pos : Vector2i  — grid coordinates of the chunk
 signal chunk_loaded(chunk_pos: Vector2i)
 
+## Phase 305 — a ground surface was attached (a chunk built or rebuilt, a level of detail changed): what stands
+## on it re-reads the drawn height. `surface` is the `ChunkSurface` node.
+signal ground_drawn(surface: Node)
+
 ## Emitted by ChunkManager when a chunk leaves the loaded set (Phase 17).
 ## chunk_pos : Vector2i  — grid coordinates of the chunk
 signal chunk_unloaded(chunk_pos: Vector2i)

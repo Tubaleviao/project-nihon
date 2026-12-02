@@ -400,3 +400,5 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 282 | A felled tree falls, then goes | Done | [phases-282.md](phases-282.md) |
 | 283 | Trees that look like trees: closed faces, a trunk and a real crown | Done | [phases-283.md](phases-283.md) |
 | 247 | Ground cover: grass and bushes by biome, culled by distance | Done | [phases-247.md](phases-247.md) |
+| 304 | The camera never goes into the ground | Done | [phases-304.md](phases-304.md) |
+| 305 | Trees, branches and rocks sit on the ground they are drawn on | Done | [phases-305.md](phases-305.md) |

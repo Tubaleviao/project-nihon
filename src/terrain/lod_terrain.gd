@@ -300,6 +300,7 @@ func _attach(key: Vector3i, built: Dictionary) -> void:
 	# far_peak counts the ring's holes with the rings drawn).
 	surface.set_layers(1 | RENDER_LAYER)
 	add_child(surface)
+	GameBus.ground_drawn.emit(surface)   # Phase 305
 	_chunks[key] = surface
 	if not _retiring.is_empty():
 		# The old set still draws the ground here: hold the new chunk back until the set is complete.

@@ -4,6 +4,7 @@ extends RefCounted
 ## state is "felled at time t". Driven by `step(delta)`, which tests call with explicit time steps.
 
 const TreeMaterial := preload("res://src/world/tree_material.gd")
+const TreeGround := preload("res://src/world/tree_ground.gd")
 const FALL_SECONDS := 2.5
 const SINK_SECONDS := 1.5
 const BOUNCE_SECONDS := 0.3
@@ -37,7 +38,7 @@ func growth_transform(tree_id: String, pos: Vector3) -> Transform3D:
 	if not _growing.has(tree_id):
 		return _s._visual_transform(pos)
 	var k := clampf(float(_growing[tree_id]) / GROW_SECONDS, 0.0, 1.0)
-	return Transform3D(Basis().scaled(Vector3.ONE * lerpf(SAPLING_SCALE, 1.0, k)), pos)
+	return Transform3D(Basis().scaled(Vector3.ONE * lerpf(SAPLING_SCALE, 1.0, k)), TreeGround.drawn_pos(_s, pos))
 
 ## #629 — tilt a standing tree's instance by `angle` radians about its foot (the work mark's chop shake); 0 puts it
 ## back. The tilt axis is fixed per tree, so each tree sways its own way. False when there is nothing to tilt (no
@@ -109,7 +110,7 @@ func begin_fall(tree_id: String, yaw: float) -> void:
 		var mat: Material = TreeMaterial.make_falling(pool.material(), _s._tree_color(tree))
 		mi.material_override = mat
 		node.add_child(mi)
-	node.position = (tree["position"] as Vector3) + _s._origin.value
+	node.position = TreeGround.drawn_pos(_s, tree["position"]) + _s._origin.value
 	_s.add_child(node)
 	_s._world_nodes.append(node)
 	_falls[tree_id] = { "node": node, "t": 0.0, "yaw": yaw }
@@ -128,7 +129,7 @@ func replace_nodes() -> void:
 	for tid in _falls:
 		var fnode: Node3D = _falls[tid]["node"]
 		if is_instance_valid(fnode) and _s._trees.has(tid):
-			fnode.position = (_s._trees[tid]["position"] as Vector3) + _s._origin.value
+			fnode.position = TreeGround.drawn_pos(_s, _s._trees[tid]["position"]) + _s._origin.value
 
 ## The tilt (radians from upright) of a tree `t` seconds into its fall: an ease-in to 90 degrees at
 ## FALL_SECONDS, then a short bounce.
@@ -158,7 +159,7 @@ func _step_fall(tree_id: String, delta: float) -> void:
 	var sink := clampf((t - FALL_SECONDS) / SINK_SECONDS, 0.0, 1.0)
 	var base: Vector3 = node.position
 	if _s._trees.has(tree_id):
-		base = (_s._trees[tree_id]["position"] as Vector3) + _s._origin.value
+		base = TreeGround.drawn_pos(_s, _s._trees[tree_id]["position"]) + _s._origin.value
 	node.position = Vector3(base.x, base.y - sink * sink * 1.2, base.z)
 	for child in node.get_children():
 		if child is GeometryInstance3D:

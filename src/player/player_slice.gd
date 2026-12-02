@@ -89,6 +89,7 @@ const TREE_COLLISION_MASK := 8 # layer 4 (bit 3) — tree trunks, for the chop r
 const PlayerRules := preload("res://src/core/player_rules.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
+const CameraClearance := preload("res://src/player/camera_clearance.gd")
 const VoxelSliceScript := preload("res://src/terrain/voxel_slice.gd")
 const VoxelRay := preload("res://src/terrain/voxel_ray.gd")
 const DiveGuard := preload("res://src/player/dive_guard.gd")
@@ -109,6 +110,7 @@ var _body:   CharacterBody3D
 var _camera: Camera3D
 ## The zoom distance the scroll wheel sets; the camera sits closer when terrain is in the way.
 var _cam_distance: float = CAMERA_DISTANCE
+var _cam_arm_len: float = NAN   # the eased arm length, NAN until the first frame
 var _pivot:  Node3D           # horizontal yaw pivot under _body
 var _cam_arm: Node3D          # pitch arm under _pivot; its Y carries the camera's height smoothing
 var _flight_cam: Dictionary = { "lag": Vector3.ZERO, "boost": 0.0 }   # Phase 237: the eased camera trail and FOV widening
@@ -433,12 +435,10 @@ func _update_camera_height(delta: float) -> void:
 func _update_camera_clearance() -> void:
 	if _camera == null or _cam_arm == null or not _camera.is_inside_tree():
 		return
-	var from := _cam_arm.global_position
-	var back := _cam_arm.global_transform.basis.z.normalized()
-	var to := from + back * _cam_distance
-	var query := PhysicsRayQueryParameters3D.create(from, to, VoxelSliceScript.TERRAIN_COLLISION_LAYER)
-	var hit := _cam_arm.get_world_3d().direct_space_state.intersect_ray(query)
-	_camera.position.z = camera_arm_length(_cam_distance, from.distance_to(hit["position"]) if not hit.is_empty() else -1.0)
+	var shift := _origin.value
+	var target := CameraClearance.target_length(_cam_arm, _cam_distance, voxel_slice, Vector3(shift.x, 0.0, shift.z), CAMERA_GROUND_CLEARANCE)
+	_cam_arm_len = CameraClearance.smooth(_cam_arm_len, target, get_process_delta_time())
+	_camera.position.z = _cam_arm_len
 
 ## The camera's distance along its arm: the zoom `distance`, or short of terrain `hit_m` along the arm (negative
 ## when nothing is in the way) by CAMERA_GROUND_CLEARANCE, never closer than a tenth of a metre.
