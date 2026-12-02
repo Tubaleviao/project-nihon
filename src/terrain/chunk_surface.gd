@@ -26,7 +26,7 @@ var _job: IndexJob = null
 ## Index tasks of surfaces freed before their task finished: never waited on at free (a world regen frees hundreds
 ## of surfaces whose tasks sit queued behind chunk builds, and blocking on each stalled the client past its ENet
 ## timeout). The job holds its own copy of the arrays, so the task outlives the node; it is reaped once complete.
-static var _orphans: Array[int] = []
+static var _orphans: Array = []   # of { task: int, job: IndexJob }: a Callable holds no reference, so the entry keeps the job alive
 
 ## The extent and the triangle grid of one surface, built off the main thread from its own references to the arrays.
 class IndexJob extends RefCounted:
@@ -141,8 +141,8 @@ func _adopt() -> void:
 static func _reap_orphans() -> void:
 	var i := _orphans.size() - 1
 	while i >= 0:
-		if WorkerThreadPool.is_task_completed(_orphans[i]):
-			WorkerThreadPool.wait_for_task_completion(_orphans[i])
+		if WorkerThreadPool.is_task_completed(int(_orphans[i]["task"])):
+			WorkerThreadPool.wait_for_task_completion(int(_orphans[i]["task"]))
 			_orphans.remove_at(i)
 		i -= 1
 
@@ -184,7 +184,7 @@ func _notification(what: int) -> void:
 				RenderingServer.instance_set_visible(_instance, is_visible_in_tree())
 		NOTIFICATION_PREDELETE:
 			if _job != null:
-				_orphans.append(_index_task)   # not waited on here: see `_orphans`
+				_orphans.append({ "task": _index_task, "job": _job })   # not waited on here, and the job must outlive its running task: see `_orphans`
 				_job = null
 				_index_task = -1
 			if _instance.is_valid():
