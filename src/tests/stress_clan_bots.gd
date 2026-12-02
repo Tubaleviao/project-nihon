@@ -193,6 +193,7 @@ func run() -> void:
 	_slice(builder).send_chat("/buildas clan")
 	await get_tree().create_timer(0.8).timeout
 	var at0: Dictionary = (bots[builder] as Dictionary)["anchor"]
+	await _hold_item(builder, "StoneHammer")
 	for k in range(3):
 		var pos := WorldPos.normalized({ "chunk": at0["chunk"], "local": (at0["local"] as Vector3) + Vector3(4.0, -0.5 + float(k) * 0.5, 0.0) })
 		_slice(builder).send_edit("place", pos, Vector3.UP, "Soil")
@@ -288,6 +289,7 @@ func run() -> void:
 	await get_tree().create_timer(0.8).timeout
 	var at3: Dictionary = (bots[solo] as Dictionary)["anchor"]
 	var far := WorldPos.normalized({ "chunk": at3["chunk"], "local": (at3["local"] as Vector3) + Vector3(-1.0, -0.5, -45.0) })
+	await _hold_item(solo, "StoneHammer")
 	_slice(solo).send_edit("place", far, Vector3.UP, "Soil")
 	var placed := await _until(func(): return _seen("private"), 8.0)
 	if placed:
@@ -306,6 +308,7 @@ func run() -> void:
 	_slice(out).send_edit("mine", dig_at, Vector3.UP)
 	await get_tree().create_timer(1.0).timeout
 	var before: int = (live().get("refusals", []) as Array).size()
+	await _hold_item(out, "StoneHammer")
 	_slice(out).send_edit("place", WorldPos.normalized({ "chunk": at4["chunk"], "local": (at4["local"] as Vector3) + Vector3(4.0, 0.5, 0.0) }), Vector3.UP, "Soil")
 	await _until(func(): return (live().get("refusals", []) as Array).size() > before, 6.0)
 	var key := _refusal_of(out, before, "outsider_build", "")
@@ -385,14 +388,21 @@ func _build_with_dug(i: int) -> void:
 			most = int(pack[k])
 			mat = str(k)
 	var at: Dictionary = (bots[i] as Dictionary)["anchor"]
+	await _hold_item(i, "StoneHammer")
 	for k in range(maxi(most, 2)):
 		var pos := WorldPos.normalized({ "chunk": at["chunk"], "local": (at["local"] as Vector3) + Vector3(4.0, -0.5 + float(k) * 0.5, 1.0) })
 		_slice(i).send_edit("place", pos, Vector3.UP, mat)
 		await get_tree().create_timer(0.4).timeout
 
+## Phase 309 — work reads the held item only: bot `i` puts `item` in the hand (the host checks the pack) and waits a beat.
+func _hold_item(i: int, item: String) -> void:
+	_slice(i).send_raw({ "type": "held_intent", "i": item })
+	await get_tree().create_timer(0.3).timeout
+
 ## Bot `i` walks to and chops `count` trees from `trees[first]` on.
 func _chop(i: int, trees: Array, first: int, count: int) -> void:
 	(bots[i] as Dictionary)["hold"] = true
+	await _hold_item(i, "CarpenterAxe")
 	for k in range(first, mini(first + count, trees.size())):
 		var tr: Array = trees[k]
 		await _walk(i, Vector2(float(tr[1]), float(tr[2]) - 3.0))

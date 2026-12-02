@@ -88,7 +88,7 @@ static func duration(material: String, action: String, tool_item: String = "", t
 	var s := speed(action, tool_item) * skill_speed(skill_action if skill_action != "" else action, tier)
 	return FALLBACK_SECONDS / s if s > 0.0 else 0.0
 
-## The item the player holds for `action`'s work ("" = bare hands): the inventory's fastest usable item for it.
+## The item the player holds for `action`'s work ("" = bare hands): the held item when it can do that work (Phase 309), never the rest of the pack.
 static func held_tool(inventory: Node, action: String) -> String:
 	var work := action_work(action)
 	if inventory == null or work == "" or not inventory.has_method("held_for_work"):

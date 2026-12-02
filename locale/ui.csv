@@ -947,9 +947,6 @@ options.ground_cover.far,Far,Longe
 options.next_world,"View distance, terrain quality and ground cover take effect in the next world.","A distância de visão, a qualidade do terreno e a grama valem a partir do próximo mundo."
 work.progress,{0}  ~{1} s  ({2}),{0}  ~{1} s  ({2})
 work.tool.hands,Bare hands,Mãos nuas
-work.tool.pick,Pick,Picareta
-work.tool.axe,Axe,Machado
-work.tool.shovel,Shovel,Pá
 controls.shovel_mode,"Shovel: {0} ({1} to change)","Pá: {0} ({1} para mudar)"
 shovel.op.dig,dig,cavar
 shovel.op.fill,fill,preencher

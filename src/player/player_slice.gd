@@ -14,6 +14,7 @@ const GameSettings := preload("res://src/core/game_settings.gd")
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
+const WorkTime := preload("res://src/core/work_time.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Diag := preload("res://src/core/diag.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
@@ -1265,7 +1266,7 @@ func _build_hud() -> void:
 	_refresh_build_hint()
 	_work_hold = preload("res://src/player/work_hold.gd").new()
 	_hud.add_child(_work_hold)
-	_work_hold.held_provider = func() -> String: return str(inventory_slice.hand_resolver.call("")) if inventory_slice != null and inventory_slice.hand_resolver.is_valid() else ""
+	_work_hold.held_provider = func(action: String) -> String: return WorkTime.held_tool(inventory_slice, action)
 	_work_hold.block_probe = func(t: Dictionary) -> Variant: return null if voxel_slice == null else voxel_slice.work_target(t["position"], t["normal"], t["exact"])
 	add_child(_hud)
 
