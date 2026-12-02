@@ -27,8 +27,14 @@ function hydrologyProblems(w) {
   return out
 }
 
+// Phase 307 — a new world's start hour is a time of day.
+function startHourProblems(w) {
+  const h = w && w.startHour
+  return typeof h === 'number' && h >= 0 && h < 24 ? [] : ['WorldSystem.startHour must be a number from 0 up to (not including) 24']
+}
+
 function validateHydrology(w) {
-  const problems = hydrologyProblems(w)
+  const problems = [...hydrologyProblems(w), ...startHourProblems(w)]
   if (problems.length) throw new Error(problems.join('\n'))
 }
 
@@ -40,4 +46,4 @@ function shippedWorld() {
   return out
 }
 
-module.exports = { hydrologyProblems, validateHydrology, shippedWorld }
+module.exports = { startHourProblems, hydrologyProblems, validateHydrology, shippedWorld }

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:4eef3dad394a89294dd9361c37667715927a6bccf393092a37c1b83133700bc8",
+  "schemaHash": "sha256:cf0fb4db163d99aafcb0cd59a126c3eb8eea8bf82a7186936f546cb803f8fe74",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -9512,6 +9512,15 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 23.5
+          },
+          "startHour": {
+            "name": "startHour",
+            "type": "decimal",
+            "description": "Hour of the day, 0 to 24 (exclusive), at which a NEW world's clock starts, on day 1 of the spring equinox: 7 is morning, so the first player does not spend the first minutes in the dark. A saved world keeps its saved time (Phase 307)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 7
           },
           "clearRadiusTiles": {
             "name": "clearRadiusTiles",

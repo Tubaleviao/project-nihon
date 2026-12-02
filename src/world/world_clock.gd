@@ -53,6 +53,14 @@ func load_fabric() -> void:
 		year_length_days = float(ws.get("yearLengthDays"))
 	if ws.get("axialTilt") != null:
 		axial_tilt = float(ws.get("axialTilt"))
+	# Phase 307: a new world starts at the fabric's start hour on day 1; a save's `from_data` and a host's
+	# tick replace this.
+	if ws.get("startHour") != null:
+		time_days = start_days(float(ws.get("startHour")))
+
+## Phase 307 — the clock reading, in days since the world began, of `hour` o'clock (0 up to 24) on day 1.
+static func start_days(hour: float) -> float:
+	return clampf(hour, 0.0, 23.999) / 24.0
 
 ## Real seconds one in-game day lasts.
 func day_seconds() -> float:

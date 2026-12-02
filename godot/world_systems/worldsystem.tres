@@ -22,6 +22,7 @@ colonizedScore = 1.0
 dayLengthMinutes = 24.0
 yearLengthDays = 32.0
 axialTilt = 23.5
+startHour = 7.0
 clearRadiusTiles = 1
 clearRadiusMetres = 3.0
 lakeFrequency = 0.35

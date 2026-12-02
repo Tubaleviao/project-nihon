@@ -32,6 +32,7 @@ The planet as a fact of the fabric. The world takes globe semantics on a flat ch
 | dayLengthMinutes | decimal | Real minutes one in-game day lasts: the world clock advances 1/dayLengthMinutes of a day per real minute (Phase 54) |
 | yearLengthDays | decimal | In-game days in one year; the seasons cycle once per year (Phase 54) |
 | axialTilt | decimal | Degrees the planet's axis leans from its orbit: the sun's declination swings ±axialTilt over a year, which sets day length and season strength by latitude (Phase 54) |
+| startHour | decimal | Hour of the day, 0 to 24 (exclusive), at which a NEW world's clock starts, on day 1 of the spring equinox: 7 is morning, so the first player does not spend the first minutes in the dark. A saved world keeps its saved time (Phase 307) |
 | clearRadiusTiles | integer | Tiles (Chebyshev) around a built-on tile within which trees are cleared for good (Phase 116) |
 | clearRadiusMetres | decimal | Metres (horizontal) around a placed station within which trees are cleared for good (Phase 116) |
 | lakeFrequency | decimal | Chance, 0–1, that a 512 m lake cell holds a lake when its basin is deep enough (Phase 217) |

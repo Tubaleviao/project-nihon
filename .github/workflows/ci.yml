@@ -491,6 +491,9 @@ jobs:
       - name: Check the hydrology validation rejects bad parameters
         run: node tools/check_hydrology.js
 
+      - name: Check the start-hour validation rejects hours outside 0-24
+        run: node tools/check_start_hour.js
+
       - name: Check the world-shape validation rejects bad seeds and continents
         run: node tools/check_world_shape.js
 

@@ -1574,6 +1574,8 @@ func _step_create() -> Array:
 	screen.randomize_choice(WORLD_SEED)
 	screen.set_name_text(CREATE_NAME)
 	await _until(func(): return false, 0.5)
+	# Phase 307 — a new world starts in the morning: the sun is up for the first screenshot.
+	var sun_elev: float = _root._clock.sun_elevation_at(TerrainSlice.latitude_at(float(_root._player.get_world_pos()["chunk"].y) * WorldPos.CHUNK_METERS + float(_root._player.get_world_pos()["local"].z)))
 	await _screenshot("create")
 	var rig := bool(screen.has_rig())
 	# Phase 265 — the rig's hair mesh is the style the screen shows as chosen.
@@ -1588,11 +1590,11 @@ func _step_create() -> Array:
 	for slot in eq:
 		if str(eq[slot]) != "":
 			worn.append(str(eq[slot]))
-	var ok: bool = closed and rig and hair_ok and str(state.get("state", "")) == "created" and str(state.get("name", "")) == CREATE_NAME \
+	var ok: bool = closed and rig and hair_ok and sun_elev > 0.0 and str(state.get("state", "")) == "created" and str(state.get("name", "")) == CREATE_NAME \
 		and not _root._player.creation_hold and bag.is_empty() and worn.is_empty()
-	return [ok, "created %s (%s, %s, colour %d); screen %s, rig %s, hair mesh %s; bag %s, worn %s" % [str(state.get("name", "?")), str(state.get("gender", "?")),
+	return [ok, "created %s (%s, %s, colour %d); screen %s, rig %s, hair mesh %s; bag %s, worn %s; sun elevation %.1f" % [str(state.get("name", "?")), str(state.get("gender", "?")),
 		str(state.get("hair", "?")), int(state.get("hairColor", -1)), "closed" if closed else "STILL OPEN: " + str(screen.error_text()), str(rig), "matches" if hair_ok else "DIFFERS",
-		"empty" if bag.is_empty() else str(bag), "nothing" if worn.is_empty() else str(worn)]]
+		"empty" if bag.is_empty() else str(bag), "nothing" if worn.is_empty() else str(worn), sun_elev]]
 
 ## Phase 179: open the Character window, check every attribute and slot is listed and the doll holds a rig, and (on
 ## a display) that the doll's viewport is not blank. The step's screenshot shows the sheet.
