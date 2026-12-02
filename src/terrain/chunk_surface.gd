@@ -35,13 +35,22 @@ class IndexJob extends RefCounted:
 	var rect := Rect2()
 	var grid: Dictionary = {}
 	var done := false
-	func _init(v: PackedVector3Array, i: PackedInt32Array) -> void:
+	var owner_id := 0
+	func _init(v: PackedVector3Array, i: PackedInt32Array, id: int) -> void:
 		verts = v
 		indices = i
+		owner_id = id
 	func run() -> void:
 		rect = rect_of(verts)
 		grid = SurfaceProbe.build_grid(verts, indices)
 		done = true
+		IndexJob.notify.call_deferred(owner_id)
+	## Main thread (deferred from the worker): the surface, if still alive, is now indexed. Static on the job
+	## class so the worker closure never references the (possibly freed) node.
+	static func notify(id: int) -> void:
+		var n := instance_from_id(id) as Node
+		if n != null and n.is_inside_tree():
+			GameBus.ground_drawn.emit(n)
 	static func rect_of(v: PackedVector3Array) -> Rect2:
 		if v.is_empty():
 			return Rect2()
@@ -78,12 +87,8 @@ func setup(arrays: Dictionary, material: Material) -> bool:
 	add_to_group("drawn_ground")
 	if not OS.get_cmdline_user_args().has("--run-tests"):
 		_reap_orphans()
-		_job = IndexJob.new(_verts, _indices)
-		var job := _job
-		var id := get_instance_id()
-		_index_task = WorkerThreadPool.add_task(func() -> void:
-			job.run()
-			_notify_indexed.call_deferred(id))
+		_job = IndexJob.new(_verts, _indices, get_instance_id())
+		_index_task = WorkerThreadPool.add_task(_job.run)
 	set_notify_transform(true)
 	if is_inside_tree():
 		_enter()
@@ -131,12 +136,6 @@ func _adopt() -> void:
 	_job = null
 	_index_task = -1
 	_indexed = true
-
-## Runs on the main thread (deferred from the worker): the surface, if still alive, is now indexed.
-static func _notify_indexed(id: int) -> void:
-	var n := instance_from_id(id) as Node
-	if n != null and n.is_inside_tree():
-		GameBus.ground_drawn.emit(n)
 
 ## Release the tasks of surfaces freed before their index finished, once each has finished.
 static func _reap_orphans() -> void:
