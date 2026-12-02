@@ -6,6 +6,8 @@ extends RefCounted
 ## around the camera (in its right/up basis) that must be clear too. A camera position is clear when none of them
 ## lies inside a solid run of the voxel column under it.
 
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+
 ## Radius of the sphere cast and of the ring of probe points: wider than the near plane's half diagonal
 ## (near 0.05 m, 60° fov, 16:9 → about 0.04 m) with a margin.
 const RADIUS := 0.3
@@ -87,5 +89,11 @@ static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shi
 static func voxel_length(voxel_slice: Object, from: Vector3, basis: Basis, distance: float, shift: Vector3) -> float:
 	if voxel_slice == null or not voxel_slice.has_method("get_column_runs_at"):
 		return distance
-	var runs_at := func(xz: Vector2) -> Array: return voxel_slice.get_column_runs_at(xz)
+	# The walk's probe points land in the same few tiles; resolve each tile's runs once per call.
+	var cache := {}
+	var runs_at := func(xz: Vector2) -> Array:
+		var key := Vector2i(floori(xz.x / VoxelConsts.TILE_SIZE), floori(xz.y / VoxelConsts.TILE_SIZE))
+		if not cache.has(key):
+			cache[key] = voxel_slice.get_column_runs_at(xz)
+		return cache[key]
 	return arm_length(runs_at, from - shift, basis.z.normalized(), basis.x.normalized(), basis.y.normalized(), distance)

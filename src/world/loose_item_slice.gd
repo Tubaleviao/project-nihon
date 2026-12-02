@@ -71,7 +71,8 @@ func attach(root: Node) -> void:
 	height_fn = root._terrain.get_height_at   # logical: existence, reach and grounds never depend on what is drawn
 	draw_height_fn = func(xz: Vector2) -> float:   # Phase 305: the drawn ground when a mesh is there, else the generator
 		var h := DrawnGround.height_at(root.get_tree(), root._voxel._origin.value, xz) if root.is_inside_tree() else NAN
-		return h if not is_nan(h) else float(root._terrain.get_height_at(xz))
+		var logical := float(root._terrain.get_height_at(xz))
+		return h if not is_nan(h) and absf(h - logical) <= 16.0 else logical   # a mesh far off the ground (an overhang) is not it
 	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
 		GameBus.ground_drawn.connect(_on_ground_drawn)   # redraw on the new mesh
 	inventory_slice = root._inventory

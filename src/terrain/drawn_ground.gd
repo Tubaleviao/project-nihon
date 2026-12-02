@@ -40,5 +40,7 @@ static func height_at(tree: SceneTree, origin: Vector3, xz: Vector2) -> float:
 
 ## The logical xz extent of a surface (what a `ground_drawn` handler compares positions with).
 static func logical_rect(s: Node3D, origin: Vector3) -> Rect2:
+	if not s.is_inside_tree():
+		return Rect2()
 	var r := surface_rect(s)
 	return Rect2(r.position - Vector2(origin.x, origin.z), r.size)

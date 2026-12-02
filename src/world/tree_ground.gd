@@ -25,7 +25,8 @@ static func drawn_pos(slice: Node, pos: Vector3) -> Vector3:
 
 ## Re-place the standing trees of `slice` whenever a ground surface is drawn; `unwire` drops it (the bound callable is equal).
 static func wire(slice: Node) -> void:
-	GameBus.ground_drawn.connect(replace_under.bind(slice))
+	if not GameBus.ground_drawn.is_connected(replace_under.bind(slice)):
+		GameBus.ground_drawn.connect(replace_under.bind(slice))
 
 static func unwire(slice: Node) -> void:
 	if GameBus.ground_drawn.is_connected(replace_under.bind(slice)):

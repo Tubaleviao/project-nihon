@@ -232,13 +232,13 @@ func _ready() -> void:
 	GameBus.tree_cleared.connect(_on_tree_cleared)
 	GameBus.block_edit_resolved.connect(_on_block_edit_resolved)
 	GameBus.station_placed.connect(_on_station_placed)
-	TreeGround.wire(self)   # Phase 305
 	if render_visuals:
 		_sway_on = TreeMaterial.sway_enabled()
 		_build_pool()
 
 ## The sway switch follows the tree: connected on every (re-)enter, dropped on exit (#747).
 func _enter_tree() -> void:
+	TreeGround.wire(self)   # Phase 305 (re-wired on every re-entry, unwired on exit)
 	if render_visuals and not ProjectSettings.settings_changed.is_connected(refresh_sway): ProjectSettings.settings_changed.connect(refresh_sway)
 
 func _exit_tree() -> void:
