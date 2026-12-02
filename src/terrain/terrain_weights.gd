@@ -462,7 +462,8 @@ static func dug_tops(chunk_pos: Vector2i, heightmap: Array, edits: Dictionary, n
 ## Phase 243 — the weights of an LOD-ring chunk's vertices (chunk-local to `corner`, world metres):
 ## every vertex reads the biome blend at its own place (an LOD chunk spans many level-0 chunks), and no
 ## wetness (the far rings draw no lake shores). Same weight function as `apply`, GDScript only.
-static func apply_at(built: Dictionary, corner: Vector2, biomes: Dictionary) -> void:
+## `slopes` (Phase 306) is each vertex's full-detail slope in degrees, when given.
+static func apply_at(built: Dictionary, corner: Vector2, biomes: Dictionary, slopes: PackedFloat32Array = PackedFloat32Array()) -> void:
 	var verts: PackedVector3Array = built.get("vertices", PackedVector3Array())
 	var normals: PackedVector3Array = built.get("normals", PackedVector3Array())
 	var n := verts.size()
@@ -474,7 +475,8 @@ static func apply_at(built: Dictionary, corner: Vector2, biomes: Dictionary) -> 
 	var sea := WorldShape.sea_level()
 	for i in n:
 		var v := verts[i]
-		var slope := rad_to_deg(acos(clampf(normals[i].y, -1.0, 1.0))) if i < normals.size() else 0.0
+		# Phase 306: the slope the caller read from the full-detail ground; a coarse mesh's normal is steeper.
+		var slope := slopes[i] if i < slopes.size() else (rad_to_deg(acos(clampf(normals[i].y, -1.0, 1.0))) if i < normals.size() else 0.0)
 		pack(weights(t, biome_weights(Vector2(v.x + corner.x, v.z + corner.y), biomes), slope, v.y - sea, INF), w0, w1, i)
 	built["custom0"] = w0
 	built["custom1"] = w1

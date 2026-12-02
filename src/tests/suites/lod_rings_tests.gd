@@ -10,6 +10,8 @@ const LodTerrain := preload("res://src/terrain/lod_terrain.gd")
 const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
 const WeatherWiring := preload("res://src/world/weather_wiring.gd")
 const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
+const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
+const DistantPaint := preload("res://src/terrain/distant_paint.gd")
 const TerrainLodTests := preload("res://src/tests/suites/terrain_lod_tests.gd")
 
 const SEED := 424242
@@ -26,6 +28,9 @@ func register() -> void:
 	_run_test("lod rings: the node queues each ring's chunks and the distant hole is the outer box", _test_lod_rings_node)
 	_run_test("lod rings: the distant square covers an LOD hole off the viewer", _test_lod_rings_hole_cover)
 	_run_test("lod rings: a rebase moves a held-back chunk once", _test_lod_rings_shift_once)
+	_run_test("lod rings: the material at every level is the full-detail material (Phase 306)", _test_lod_rings_materials)
+	_run_test("lod rings: the distant ring's material follows the same rule (Phase 306)", _test_lod_rings_distant_material)
+	_run_test("lod rings: an edited cell draws the dug-ground material at its level (Phase 306)", _test_lod_rings_dug_material)
 	_run_test("lod rings: a build started before a reset is dropped and queued again", _test_lod_rings_stale_build)
 
 ## The full chunks' surface heights over the LOD chunk, at each tile middle: `{ Vector2i(tile x, z) local: h }`.
@@ -292,3 +297,123 @@ func _test_lod_rings_stale_build() -> void:
 	assert_true(lod._queue.has(key), "the chunk is queued to build again")
 	assert_true(lod._in_flight.is_empty(), "nothing left in flight")
 	lod.free()
+
+func _dominant(w: Dictionary) -> int:
+	var best := -1
+	var top := -1.0
+	for k in w:
+		if float(w[k]) > top:
+			top = float(w[k])
+			best = int(k)
+	return best
+
+## Phase 306 — a sample of LOD chunks across the world (every level, several biomes): each vertex's dominant material
+## is the one the full-detail rule gives at that point, and ground flatter than the rock threshold is never rock.
+func _test_lod_rings_materials() -> void:
+	ChunkRecordsScript.clear()
+	var t := TerrainWeights.table()
+	var rock := int(t["rock"])
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, SEED)
+	var wrap := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
+	var sea := WorldShape.sea_level()
+	var total := 0
+	var same := 0
+	var rock_on_flat := 0
+	var biomes_seen := {}
+	for probe in [[1, Vector2i(1, 1)], [1, Vector2i(150, 3)], [2, Vector2i(-300, 20)], [2, Vector2i(40, -90)], [3, Vector2i(500, 200)], [3, Vector2i(-77, 31)]]:
+		var level: int = probe[0]
+		var lchunk: Vector2i = probe[1]
+		var built := VoxelLod.build_lod_arrays(level, lchunk, SEED)
+		var corner := VoxelLod.corner_m(level, lchunk)
+		var verts: PackedVector3Array = built["vertices"]
+		var biomes := {}
+		var at := PackedVector2Array()
+		for v in verts:
+			at.append(Vector2(v.x + corner.x, v.z + corner.y))
+		VoxelLod.gather_biomes_at(at, {}, biomes)
+		var stride := maxi(verts.size() / 400, 1)
+		for i in range(0, verts.size(), stride):
+			var p := at[i]
+			var h := DistantTerrain.ground_at(noise, SEED, p.x, p.y, wrap, {})
+			var slope := DistantPaint.slope_deg(h, DistantTerrain.ground_at(noise, SEED, p.x + DistantPaint.SLOPE_STEP, p.y, wrap, {}),
+				DistantTerrain.ground_at(noise, SEED, p.x, p.y + DistantPaint.SLOPE_STEP, wrap, {}))
+			var want := _dominant(TerrainWeights.weights(t, TerrainWeights.biome_weights(p, biomes), slope, verts[i].y - sea, INF))
+			var got := _dominant(TerrainWeights.unpack(built["custom0"], built["custom1"], i))
+			total += 1
+			if got == want:
+				same += 1
+			if got == rock and slope < float(t["rock_slope"]) - TerrainWeights.SLOPE_BAND:
+				rock_on_flat += 1
+			biomes_seen[str(biomes.get(VoxelSlice._chunk_key(Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))), ""))] = true
+	assert_true(total > 1000, "the sample is large (%d points)" % total)
+	assert_true(float(same) >= 0.95 * float(total), "the dominant material matches the full-detail one in %d of %d samples" % [same, total])
+	assert_eq(rock_on_flat, 0, "no far ground flatter than the rock threshold is drawn as rock")
+	assert_true(biomes_seen.size() >= 2, "the sample spans biomes (%s)" % [biomes_seen.keys()])
+
+## The layer whose flat colour is nearest `c`.
+func _nearest_layer(t: Dictionary, c: Color) -> int:
+	var best := -1
+	var d := INF
+	for entry in t["layers"]:
+		var lc := DistantPaint.layer_color(t, int(entry["layer"]))
+		var dist := Vector3(lc.r - c.r, lc.g - c.g, lc.b - c.b).length()
+		if dist < d:
+			d = dist
+			best = int(entry["layer"])
+	return best
+
+func _test_lod_rings_distant_material() -> void:
+	var t := TerrainWeights.table()
+	var rock := int(t["rock"])
+	var grass_biome := "TemperateForest"
+	# Flat, low ground is never rock; steep ground is; below the sea is the sea floor.
+	var flat := DistantPaint.rule_color(grass_biome, 50.0, 2.0, 0.0)
+	var steep := DistantPaint.rule_color(grass_biome, 50.0, 70.0, 0.0)
+	assert_true(_nearest_layer(t, flat) != rock, "flat ground at the distant ring is not rock")
+	assert_eq(_nearest_layer(t, steep), rock, "steep ground at the distant ring is rock")
+	assert_eq(DistantPaint.rule_color(grass_biome, -5.0, 0.0, 0.0), DistantPaint.SEA_FLOOR_COLOR, "under the sea is the sea floor")
+	# The ring's painter agrees with the rule at a point.
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, SEED)
+	var wrap := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
+	var sea := WorldShape.sea_level()
+	var painter := DistantPaint.new(func(x: float, z: float) -> float: return DistantTerrain.ground_at(noise, SEED, x, z, wrap, {}), {}, sea)
+	var total := 0
+	var same := 0
+	for i in 200:
+		var x := float(i) * 977.0 - 50000.0
+		var z := float(i % 17) * 1311.0 - 9000.0
+		var h := DistantTerrain.ground_at(noise, SEED, x, z, wrap, {})
+		var slope := DistantPaint.slope_deg(h, DistantTerrain.ground_at(noise, SEED, x + DistantPaint.SLOPE_STEP, z, wrap, {}),
+			DistantTerrain.ground_at(noise, SEED, x, z + DistantPaint.SLOPE_STEP, wrap, {}))
+		var biome := DistantPaint.biome_at(x, z, {}, {})
+		var want := DistantPaint.rule_color(biome, h - sea, slope if h > sea else 0.0, z)
+		total += 1
+		if painter.color(x, z, h).is_equal_approx(want):
+			same += 1
+	assert_true(float(same) >= 0.95 * float(total), "the painter matches the rule in %d of %d samples" % [same, total])
+
+func _test_lod_rings_dug_material() -> void:
+	ChunkRecordsScript.clear()
+	var t := TerrainWeights.table()
+	var dug := int(t["dug"])
+	assert_true(dug >= 0, "the fabric has a dug-ground material")
+	var level := 1
+	var lchunk := Vector2i(1, 1)
+	var tile := lchunk * (1 << level) * VoxelSlice.CHUNK_SIZE + Vector2i(40, 70)
+	var corner := VoxelLod.corner_m(level, lchunk)
+	var plain := VoxelLod.build_lod_arrays(level, lchunk, SEED)
+	var edited := VoxelLod.build_lod_arrays(level, lchunk, SEED, {}, { tile: 500.0 })
+	var at := Vector2((tile.x + 0.5) * VoxelSlice.TILE_SIZE, (tile.y + 0.5) * VoxelSlice.TILE_SIZE) - corner
+	var count_plain := 0
+	var count_edited := 0
+	for i in (edited["vertices"] as PackedVector3Array).size():
+		var v: Vector3 = edited["vertices"][i]
+		if Vector2(v.x, v.z).distance_to(at) < LodRingPolicy.cell_meters(level) and _dominant(TerrainWeights.unpack(edited["custom0"], edited["custom1"], i)) == dug:
+			count_edited += 1
+	for i in (plain["vertices"] as PackedVector3Array).size():
+		var v: Vector3 = plain["vertices"][i]
+		if Vector2(v.x, v.z).distance_to(at) < LodRingPolicy.cell_meters(level) and _dominant(TerrainWeights.unpack(plain["custom0"], plain["custom1"], i)) == dug:
+			count_plain += 1
+	assert_true(count_edited > 0 and count_plain == 0, "the edited cell is dug ground (%d vs %d vertices)" % [count_edited, count_plain])

@@ -18,6 +18,7 @@ extends Node3D
 
 const WorldShape := preload("res://src/terrain/world_shape.gd")
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
+const DistantPaint := preload("res://src/terrain/distant_paint.gd")
 const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
 const Horizon := preload("res://src/terrain/horizon.gd")
 
@@ -159,6 +160,7 @@ static func build_band(seed_v: int, w: float, spec: Dictionary, origin: Vector2i
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	var heights := PackedFloat32Array()
+	var painter := DistantPaint.new(func(px: float, pz: float) -> float: return point_height(seed_v, w, px, pz, height_fn), {}, sea)
 	# Phase 211 — a vertex's SUB × SUB samples lie on a lattice of `cell / (SUB - 1)` that its neighbours
 	# share (a 3 × 3 window's edge row is the next window's), so each sample is taken once and kept in its
 	# row: about 4 samples a vertex instead of 9, the same heights. Five bands reach an 8,850 m horizon.
@@ -205,7 +207,7 @@ static func build_band(seed_v: int, w: float, spec: Dictionary, origin: Vector2i
 			var x := float(ix) * cell
 			var z := float(iz) * cell
 			vertices.append(Vector3(x, band_y(h, sea), z))
-			colors.append(DistantTerrain.color_for(h - sea, z))
+			colors.append(painter.color(x, z, h))
 			heights.append(h)
 	var indices := PackedInt32Array()
 	var acc := PackedVector3Array()

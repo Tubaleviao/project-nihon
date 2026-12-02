@@ -20,13 +20,14 @@ const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const TickProbe := preload("res://src/core/tick_probe.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const Horizon := preload("res://src/terrain/horizon.gd")
+const DistantPaint := preload("res://src/terrain/distant_paint.gd")
 const CHUNK_METERS := 32.0   # TerrainSlice.CHUNK_SIZE * TILE_SIZE
 const RING_FACTOR := 10      ## the ring reaches this many times the voxel window's extent
 const GRID := 64             ## cells per side of the ring's lattice
-const LAND_COLOR := Color(0.36, 0.5, 0.28)
-const ROCK_COLOR := Color(0.5, 0.48, 0.45)
-const SNOW_COLOR := Color(0.95, 0.97, 0.98)
-const SEA_FLOOR_COLOR := Color(0.2, 0.32, 0.5)
+const LAND_COLOR := DistantPaint.LAND_COLOR
+const ROCK_COLOR := DistantPaint.ROCK_COLOR
+const SNOW_COLOR := DistantPaint.SNOW_COLOR
+const SEA_FLOOR_COLOR := DistantPaint.SEA_FLOOR_COLOR
 const RING_DROP := 0.5       ## land is drawn this far below the shape + detail height
 const EDGE_STEP := 2.0       ## ring vertices are this far apart along the window's edge
 const SKIRT_DEPTH := 12.0    ## the wall at the window's edge drops this far below the ring there
@@ -209,9 +210,10 @@ static func build_fill_mesh(seed_v: int, w: float, chunk: Vector2i, snap: Dictio
 	var colors := PackedColorArray()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
+	var painter := _painter(noise, seed_v, w, snap, sea)
 	for j in FILL_CELLS:
 		for i in FILL_CELLS:
-			_add_quad(vertices, colors, normals, indices, sea,
+			_add_quad(vertices, colors, normals, indices, sea, painter,
 				x0 + float(i) * cell, z0 + float(j) * cell, x0 + float(i + 1) * cell, z0 + float(j + 1) * cell,
 				heights[j * n + i], heights[j * n + i + 1], heights[(j + 1) * n + i + 1], heights[(j + 1) * n + i])
 	var arrays := []
@@ -303,6 +305,9 @@ static func _altitude_color(alt: float) -> Color:
 	if alt > 150.0:
 		return ROCK_COLOR
 	return LAND_COLOR
+
+static func _painter(noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float) -> DistantPaint:
+	return DistantPaint.new(func(x: float, z: float) -> float: return ground_at(noise, seed_v, x, z, w, snap), snap, sea)
 
 ## Request the ring around world XZ `center` for a voxel window of `radius_chunks`. Returns true
 ## when a build was started or queued (the centre moved a whole cell, or first call); the finished
@@ -515,6 +520,7 @@ static func build_mesh(seed_v: int, w: float, ring_center: Vector2, half_m: floa
 	var cell := half_m * 2.0 / float(GRID)
 	var sea := WorldShape.sea_level()
 	var noise := FastNoiseLite.new()   # this build's own: FastNoiseLite is not shared across threads
+	var painter := _painter(noise, seed_v, w, snap, sea)
 	TerrainSliceScript.configure_noise(noise, seed_v)
 	var heights := PackedFloat32Array()
 	heights.resize((GRID + 1) * (GRID + 1))
@@ -546,7 +552,7 @@ static func build_mesh(seed_v: int, w: float, ring_center: Vector2, half_m: floa
 			var x1 := x0 + cell
 			var z1 := z0 + cell
 			if x1 <= wl or x0 >= wr or z1 <= wb or z0 >= wt:   # clear of the window: the whole cell
-				_add_quad(vertices, colors, normals, indices, sea, x0, z0, x1, z1,
+				_add_quad(vertices, colors, normals, indices, sea, painter, x0, z0, x1, z1,
 					heights[j * (GRID + 1) + i], heights[j * (GRID + 1) + i + 1],
 					heights[(j + 1) * (GRID + 1) + i + 1], heights[(j + 1) * (GRID + 1) + i])
 				continue
@@ -598,6 +604,7 @@ static func ring_y(h: float, sea: float) -> float:
 static func _add_strip(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
 		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float,
 		x0: float, z0: float, x1: float, z1: float, along_z: bool, near_high: bool) -> void:
+	var painter := _painter(noise, seed_v, w, snap, sea)
 	var lo := z0 if along_z else x0
 	var hi := z1 if along_z else x1
 	var n := maxi(int(ceil((hi - lo) / EDGE_STEP)), 1)
@@ -619,9 +626,9 @@ static func _add_strip(vertices: PackedVector3Array, colors: PackedColorArray, n
 		var lo_h2 := h_far if near_high else h_near
 		var hi_h2 := h_near if near_high else h_far
 		if along_z:
-			_add_quad(vertices, colors, normals, indices, sea, a, prev_t, b, t, lo_h, hi_h, hi_h2, lo_h2)
+			_add_quad(vertices, colors, normals, indices, sea, painter, a, prev_t, b, t, lo_h, hi_h, hi_h2, lo_h2)
 		else:
-			_add_quad(vertices, colors, normals, indices, sea, prev_t, a, t, b, lo_h, lo_h2, hi_h2, hi_h)
+			_add_quad(vertices, colors, normals, indices, sea, painter, prev_t, a, t, b, lo_h, lo_h2, hi_h2, hi_h)
 		prev_t = t
 		prev_near = h_near
 		prev_far = h_far
@@ -634,15 +641,15 @@ static func _ground_along(noise: FastNoiseLite, seed_v: int, w: float, snap: Dic
 	return ground_at(noise, seed_v, along, across, w, snap)
 
 static func _add_quad(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
-		indices: PackedInt32Array, sea: float, x0: float, z0: float, x1: float, z1: float,
+		indices: PackedInt32Array, sea: float, painter: DistantPaint, x0: float, z0: float, x1: float, z1: float,
 		h00: float, h10: float, h11: float, h01: float) -> void:
 	var base := vertices.size()
 	vertices.append(Vector3(x0, ring_y(h00, sea), z0))
 	vertices.append(Vector3(x1, ring_y(h10, sea), z0))
 	vertices.append(Vector3(x1, ring_y(h11, sea), z1))
 	vertices.append(Vector3(x0, ring_y(h01, sea), z1))
-	for v in [[h00, z0], [h10, z0], [h11, z1], [h01, z1]]:
-		colors.append(color_for(v[0] - sea, v[1]))
+	for v in [[h00, x0, z0], [h10, x1, z0], [h11, x1, z1], [h01, x0, z1]]:
+		colors.append(painter.color(v[1], v[2], v[0]))
 	var n := (vertices[base + 2] - vertices[base]).cross(vertices[base + 1] - vertices[base]).normalized()
 	if n.y < 0.0:
 		n = -n
@@ -656,6 +663,7 @@ static func _add_quad(vertices: PackedVector3Array, colors: PackedColorArray, no
 static func _add_skirt(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
 		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float,
 		window_center: Vector2, win_half_m: float) -> void:
+	var painter := _painter(noise, seed_v, w, snap, sea)
 	var steps := maxi(int(ceil(win_half_m)), 1)   # ~2 m per step along each 2 * window_half_m side
 	var corners := [
 		Vector2(window_center.x - win_half_m, window_center.y - win_half_m),
@@ -669,6 +677,7 @@ static func _add_skirt(vertices: PackedVector3Array, colors: PackedColorArray, n
 		var out_n := Vector3((b - a).y, 0.0, -(b - a).x).normalized()   # outward-facing for this winding
 		var prev_top := Vector3.ZERO
 		var prev_h := 0.0
+		var prev_p := a
 		for k in steps + 1:
 			var p := a.lerp(b, float(k) / float(steps))
 			var h := ground_at(noise, seed_v, p.x, p.y, w, snap)
@@ -679,15 +688,18 @@ static func _add_skirt(vertices: PackedVector3Array, colors: PackedColorArray, n
 				vertices.append(top)
 				vertices.append(top - Vector3(0.0, SKIRT_DEPTH, 0.0))
 				vertices.append(prev_top - Vector3(0.0, SKIRT_DEPTH, 0.0))
-				colors.append(color_for(prev_h - sea, prev_top.z))
-				colors.append(color_for(h - sea, p.y))
-				colors.append(color_for(h - sea, p.y))
-				colors.append(color_for(prev_h - sea, prev_top.z))
+				var c0 := painter.color(prev_p.x, prev_p.y, prev_h)
+				var c1 := painter.color(p.x, p.y, h)
+				colors.append(c0)
+				colors.append(c1)
+				colors.append(c1)
+				colors.append(c0)
 				for _k in 4:
 					normals.append(out_n)
 				indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 			prev_top = top
 			prev_h = h
+			prev_p = p
 
 ## Phase 164 — the polar rings around the square lattice. Ring 0 is the square's boundary row (its
 ## 4 × GRID vertices, corners included, with the heights the square used, so the two share every edge
@@ -699,6 +711,7 @@ static func _add_skirt(vertices: PackedVector3Array, colors: PackedColorArray, n
 static func _add_polar(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
 		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float,
 		ring_center: Vector2, half_m: float, heights: PackedFloat32Array, control: BuildControl) -> bool:
+	var painter := _painter(noise, seed_v, w, snap, sea)
 	var cell := half_m * 2.0 / float(GRID)
 	var n := 4 * GRID
 	var dirs: Array[Vector2] = []
@@ -717,7 +730,7 @@ static func _add_polar(vertices: PackedVector3Array, colors: PackedColorArray, n
 		var h := heights[ij.y * (GRID + 1) + ij.x]
 		dirs.append((p - ring_center).normalized())
 		vertices.append(Vector3(p.x, ring_y(h, sea), p.y))
-		colors.append(color_for(h - sea, p.y))
+		colors.append(painter.color(p.x, p.y, h))
 	var r1 := first_polar_radius(half_m)
 	var q := pow(outer_radius_for(half_m, w) / r1, 1.0 / float(POLAR_RINGS - 1))
 	for k in range(1, POLAR_RINGS + 1):
@@ -730,7 +743,7 @@ static func _add_polar(vertices: PackedVector3Array, colors: PackedColorArray, n
 			var p := ring_center + dirs[s] * r
 			var h := ground_at(noise, seed_v, p.x, p.y, w, snap)
 			vertices.append(Vector3(p.x, ring_y(h, sea), p.y))
-			colors.append(color_for(h - sea, p.y))
+			colors.append(painter.color(p.x, p.y, h))
 	var acc := PackedVector3Array()
 	acc.resize(n * (POLAR_RINGS + 1))
 	for k in POLAR_RINGS:
