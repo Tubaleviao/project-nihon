@@ -616,6 +616,13 @@ func predicted_edit(h: Node) -> void:
 	# The player's work on it built the dug chunk ahead (PR #648 review), as `work_start_requested` does.
 	voxel._edit.prebuild_edit("mine", Vector3(xz.x, top - 0.05, xz.y), Vector3.UP, "")
 	await h._await_settle(0.5 * h._time_scale)
+	# A slow runner can still be building after the fixed settle, and the dig would then not lead the answer
+	# (main CI: lead0 under wan_br). Wait for the held build to finish, bounded.
+	var pre: RefCounted = remesh.prebuild
+	var pre_done: bool = await h._await_until(func() -> bool:
+		return pre._spec.is_empty() or WorkerThreadPool.is_task_completed(int(pre._spec.get("task", -1))), h._step_timeout() * 2.0)
+	if not pre_done:
+		print("[Harness] predicted_edit: prebuild still running after the wait")
 	var n0: int = remesh.samples.size()
 	var t0 := Time.get_ticks_usec()
 	GameBus.block_mine_requested.emit(Vector3(xz.x, top - 0.05, xz.y), Vector3.UP, "", {})
