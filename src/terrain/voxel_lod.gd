@@ -22,6 +22,7 @@ const VoxelSmooth := preload("res://src/terrain/voxel_smooth.gd")
 const OreField := preload("res://src/terrain/ore_field.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
+const DistantPaint := preload("res://src/terrain/distant_paint.gd")
 const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
 const LodRingPolicy := preload("res://src/terrain/lod_ring_policy.gd")
 
@@ -134,5 +135,54 @@ static func build_lod_arrays(level: int, lchunk: Vector2i, seed_v: int, snap: Di
 			for o in [Vector2.ZERO, Vector2(-reach, -reach), Vector2(reach, reach), Vector2(-reach, reach), Vector2(reach, -reach)]:
 				at.append(Vector2(v.x + corner.x, v.z + corner.y) + o)
 		gather_biomes_at(at, snap, biomes)
-		TerrainWeights.apply_at(built, corner, biomes)
+		TerrainWeights.apply_at(built, corner, biomes, full_detail_slopes(built, corner, seed_v, snap))
+		if not edit_tops.is_empty():
+			mark_edited(built, level, lchunk, edit_tops)
 	return built
+
+## Phase 306 — an edited cell (one `edit_tops` raised) is drawn in the dug-ground material at this level
+## as the near chunks draw their edited tiles, so a dug or built place does not turn back to grass in
+## the distance. A vertex takes the layer when the cell it stands in holds an edited tile.
+static func mark_edited(built: Dictionary, level: int, lchunk: Vector2i, edit_tops: Dictionary) -> void:
+	var dug := int(TerrainWeights.table()["dug"])
+	if dug < 0 or not built.has("custom0"):
+		return
+	var cell := LodRingPolicy.cell_meters(level)
+	var corner := corner_m(level, lchunk)
+	var cells := {}
+	for tile in edit_tops:
+		var t: Vector2i = tile
+		var cx := floori(((float(t.x) + 0.5) * TILE_SIZE - corner.x) / cell)
+		var cz := floori(((float(t.y) + 0.5) * TILE_SIZE - corner.y) / cell)
+		if cx >= 0 and cz >= 0 and cx < CELLS and cz < CELLS:
+			cells[cz * CELLS + cx] = true
+	var w0: PackedByteArray = built["custom0"]
+	var w1: PackedByteArray = built["custom1"]
+	var verts: PackedVector3Array = built["vertices"]
+	for i in verts.size():
+		if cells.has(clampi(floori(verts[i].z / cell), 0, CELLS - 1) * CELLS + clampi(floori(verts[i].x / cell), 0, CELLS - 1)):
+			for k in 4:
+				w0[i * 4 + k] = 0
+				w1[i * 4 + k] = 0
+			TerrainWeights.pack({ dug: 1.0 }, w0, w1, i)
+	built["custom0"] = w0
+	built["custom1"] = w1
+
+## Phase 306 — the slope in degrees at each vertex of `built` (chunk-local to `corner`), read from the
+## generator at the full-detail cell size (`DistantPaint.SLOPE_STEP`), not from the coarse mesh's faceted
+## normals: far grass stays grass on a fold the coarse mesh draws steep. Worker-safe.
+static func full_detail_slopes(built: Dictionary, corner: Vector2, seed_v: int, snap: Dictionary) -> PackedFloat32Array:
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, seed_v)
+	var w := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
+	var step := DistantPaint.SLOPE_STEP
+	var verts: PackedVector3Array = built.get("vertices", PackedVector3Array())
+	var out := PackedFloat32Array()
+	out.resize(verts.size())
+	for i in verts.size():
+		var x := verts[i].x + corner.x
+		var z := verts[i].z + corner.y
+		var h := DistantTerrain.ground_at(noise, seed_v, x, z, w, snap)
+		out[i] = DistantPaint.slope_deg(h, DistantTerrain.ground_at(noise, seed_v, x + step, z, w, snap),
+			DistantTerrain.ground_at(noise, seed_v, x, z + step, w, snap))
+	return out
