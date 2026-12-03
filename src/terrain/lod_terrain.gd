@@ -293,14 +293,13 @@ func _attach(key: Vector3i, built: Dictionary) -> void:
 	surface.name = "Lod_%d_%d_%d" % [key.x, key.y, key.z]
 	var corner := VoxelLod.corner_m(key.x, Vector2i(key.y, key.z))
 	surface.position = Vector3(corner.x + _origin.value.x, _origin.value.y, corner.y + _origin.value.z)
-	if not surface.setup(built, _material_for(key.x, str(built.get("biome", "")))):
+	if not surface.setup(built, _material_for(key.x, str(built.get("biome", ""))), false):   # not probed: see ChunkSurface.setup
 		surface.free()
 		return
 	# A layer of their own too, so a check can draw the far ground with or without them (the playtest's
 	# far_peak counts the ring's holes with the rings drawn).
 	surface.set_layers(1 | RENDER_LAYER)
 	add_child(surface)
-	GameBus.ground_drawn.emit(surface)   # Phase 305
 	_chunks[key] = surface
 	if not _retiring.is_empty():
 		# The old set still draws the ground here: hold the new chunk back until the set is complete.

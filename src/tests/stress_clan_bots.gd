@@ -350,7 +350,14 @@ func _dig_ferrite(i: int) -> void:
 		if _count(pid, "Ferrite") >= SMITH_FERRITE:
 			break
 		await _drop_ground_but(i, "Ferrite")
-		var pos := WorldPos.normalized({ "chunk": spot["chunk"], "local": (spot["local"] as Vector3) + Vector3(0.0, -0.4 * float(k), 0.0) })
+		# The first dig opens a pit under the surface at the aim; each later one mines the pit's floor (the top of the
+		# run under it, a face the host takes as the top-face hit it is). A fixed step down from the aim could land in
+		# the pit's air or off any face, and the host then dug nothing (8 of 40 main runs, on the column at (32, 44)).
+		var local: Vector3 = spot["local"]
+		var runs: Array = live().get("world", {}).get("ferrite_runs", [])
+		if k > 0 and runs.size() >= 2:
+			local.y = float((runs[-2] as Array)[1])   # run heights are world y, which the chunk does not offset
+		var pos := WorldPos.normalized({ "chunk": spot["chunk"], "local": local })
 		await _hold_work([[i, "block", "", pos]])
 		_slice(i).send_edit("mine", pos, Vector3.UP)
 		await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE, 3.0)

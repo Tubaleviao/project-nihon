@@ -730,13 +730,13 @@ func run(root: Node) -> void:
 		_home = _root._player.get_world_pos().duplicate()
 		_seed_village()
 		for step_name in step_names():
+			if step_name != "create": _root._clock.time_days = floorf(_root._clock.time_days)   # midnight, as before Phase 307 (#794): a daylit scene on the software renderer takes the cores the chunk workers need (flight cover 100% -> <15%); `create` checks the morning sun first
 			var rec: Dictionary = await _run_step(step_name)
 			_steps_done.append(rec)
 			steps.append(rec)
 	_finish(steps)
 
-## Phase 206 — a village of structures round the spawn, so walk, craft and fight pay the circle lookups a town
-## costs (every spawn and placement asks the index). Recorded in the host's structure index only, not the
+## Phase 206 — a village of structures round the spawn, so walk, craft and fight pay the circle lookups a town costs (every spawn and placement asks the index). Recorded in the host's structure index only, not the
 ## world: other players' private houses, whose circles keep creatures away but refuse none of the bot's builds.
 ## They are recorded high above the ground (`VILLAGE_ALTITUDE_M`), so no block of the world coincides with one.
 func _seed_village() -> void:
