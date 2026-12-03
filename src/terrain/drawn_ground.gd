@@ -47,7 +47,7 @@ static func surfaces_near(tree: SceneTree, origin: Vector3, xz: Vector2, radius:
 static func height_in(surfaces: Array, origin: Vector3, xz: Vector2) -> float:
 	var scene_xz := xz + Vector2(origin.x, origin.z)
 	for e in surfaces:
-		if (e["rect"] as Rect2).has_point(scene_xz):
+		if is_instance_valid(e["node"]) and (e["rect"] as Rect2).has_point(scene_xz):   # a snapshot can outlive a surface
 			var r: Dictionary = (e["node"] as Node).call("ground_at", scene_xz - (e["pos"] as Vector2))
 			if not r.is_empty():
 				return float(r["y"]) + float(e["y"]) - origin.y
