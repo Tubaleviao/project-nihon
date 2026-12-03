@@ -14,6 +14,7 @@ const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const InventorySlice := preload("res://src/inventory/inventory_slice.gd")
 
 ## How far a harvester may drift from where the action began before it is cancelled.
 const MOVE_CANCEL_M := 0.6
@@ -131,16 +132,22 @@ func level_of(player_id: String) -> int:
 func tool_for(player_id: String, carcass_id: String) -> Dictionary:
 	var inv := _inventory_of(player_id)
 	var candidates: Array = []
-	var worn: String = str(root._registry.get_equipment(_pid(player_id)).get("MainHand", ""))
-	if worn != "":
-		candidates.append(worn)
-	if inv != null:
-		for item in inv.get_contents():
-			if not candidates.has(item):
-				candidates.append(item)
-		for item in inv.get_durability_data():
-			if not candidates.has(item):
-				candidates.append(item)
+	if inv != null and InventorySlice.has_hand():
+		# Phase 309 — the held item only (selected hotbar item, else main hand), never the rest of the pack.
+		var held: String = inv.held_item()
+		if held != "":
+			candidates.append(held)
+	else:
+		var worn: String = str(root._registry.get_equipment(_pid(player_id)).get("MainHand", ""))
+		if worn != "":
+			candidates.append(worn)
+		if inv != null:
+			for item in inv.get_contents():
+				if not candidates.has(item):
+					candidates.append(item)
+			for item in inv.get_durability_data():
+				if not candidates.has(item):
+					candidates.append(item)
 	var best := {}
 	for item in candidates:
 		if not _usable(inv, str(item)):
@@ -209,6 +216,9 @@ func _needs_category(carcass_id: String, category: String) -> bool:
 	return false
 
 func _holds(player_id: String, item: String) -> bool:
+	var held_inv := _inventory_of(player_id)
+	if held_inv != null and InventorySlice.has_hand():
+		return held_inv.held_item() == item
 	if str(root._registry.get_equipment(_pid(player_id)).get("MainHand", "")) == item:
 		return true
 	var inv := _inventory_of(player_id)
