@@ -351,12 +351,19 @@ func _dig_ferrite(i: int) -> void:
 			break
 		await _drop_ground_but(i, "Ferrite")
 		# The first dig opens a pit under the surface at the aim; each later one mines the pit's floor (the top of the
-		# run under it, a face the host takes as the top-face hit it is). A fixed step down from the aim could land in
-		# the pit's air or off any face, and the host then dug nothing (8 of 40 main runs, on the column at (32, 44)).
+		# highest run at or below the aim, a face the host takes as the top-face hit it is). A fixed step down from the
+		# aim could land in the pit's air or off any face, and the host then dug nothing (8 of 40 main runs, on the
+		# column at (32, 44)). Picking by height, not `runs[-2]`, holds when the pit broke the surface (one run left)
+		# or a natural cave splits the column below.
 		var local: Vector3 = spot["local"]
-		var runs: Array = live().get("world", {}).get("ferrite_runs", [])
-		if k > 0 and runs.size() >= 2:
-			local.y = float((runs[-2] as Array)[1])   # run heights are world y, which the chunk does not offset
+		if k > 0:
+			var floor_y := -INF
+			for r: Array in live().get("world", {}).get("ferrite_runs", []):
+				var top := float(r[1])   # run heights are world y, which the chunk does not offset
+				if top <= local.y + 0.01:
+					floor_y = maxf(floor_y, top)
+			if is_finite(floor_y):
+				local.y = floor_y
 		var pos := WorldPos.normalized({ "chunk": spot["chunk"], "local": local })
 		await _hold_work([[i, "block", "", pos]])
 		_slice(i).send_edit("mine", pos, Vector3.UP)

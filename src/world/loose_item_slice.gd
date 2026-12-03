@@ -112,13 +112,15 @@ func _on_ground_drawn(surface: Node) -> void:
 	var rect := DrawnGround.logical_rect(surface as Node3D, origin_fn.call())   # empty while the surface is still being indexed
 	if not rect.has_area():
 		return   # still indexing: its own signal follows once it is
+	# The kept heights under it go whatever the reach: `_draw_y` also holds items left behind (`redraw` clears it
+	# only past 4× the drawn count), and a height kept from the old mesh would stand when the player walks back.
+	for id in _draw_y.keys():
+		if rect.has_point((_draw_y[id] as Dictionary)["xz"]):
+			_draw_y.erase(id)
 	var reach := DRAW_RADIUS + 8.0
 	if is_finite(_drawn_from.x) and not rect.intersects(Rect2(_drawn_from - Vector2(reach, reach), Vector2(reach, reach) * 2.0)):
 		return
 	_ground_stale = true
-	for id in _draw_y.keys():
-		if rect.has_point((_draw_y[id] as Dictionary)["xz"]):
-			_draw_y.erase(id)
 
 func _exit_tree() -> void:
 	if GameBus.ground_drawn.is_connected(_on_ground_drawn):
