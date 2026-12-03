@@ -59,6 +59,9 @@ var _loose_home: Array = []
 var _forest: Array = []
 ## [chunk x, chunk y, local x, local y, local z] of the digger's Ferrite aim (`_find_ferrite`), [] before it is found.
 var _ferrite: Array = []
+## The tile of that aim: its column's solid runs go out live (`ferrite_runs`, [[bottom, top], ...]) so the digger aims
+## each dig after the first at the floor of the pit it opened, a face the host mines, not at a fixed depth.
+var _ferrite_tile := Vector2i(0, 0)
 var _ferrite_tried := false
 var _whisper_count := 0
 ## First wall second (since attach) each flag became true.
@@ -219,7 +222,7 @@ func world_record() -> Dictionary:
 		_loose = _nearest_loose(at)
 		_loose_home = _nearest_loose(_clan_centre(members))
 	return {
-		"techs": techs, "trees": _trees, "forest": _forest, "loose": _loose, "loose_home": _loose_home, "ferrite": _ferrite, "inventories": inventories, "trade_ids": _root._trade._trades.keys(),
+		"techs": techs, "trees": _trees, "forest": _forest, "loose": _loose, "loose_home": _loose_home, "ferrite": _ferrite, "ferrite_runs": _ferrite_runs(), "inventories": inventories, "trade_ids": _root._trade._trades.keys(),
 		"clans": clans.count(), "clan_id": best_id, "members": members.size(), "member_ids": members.keys(),
 		"invited_ids": invited, "skills": skills, "skilled_members": skilled, "trades": _trades, "structures": owned,
 		"chest_access": access, "chest_items": items, "whispers": _whispers(),
@@ -256,6 +259,7 @@ func _find_ferrite(centre: Vector2) -> Array:
 		print("[Clan] no Ferrite within %.0f m of the clan" % FERRITE_RADIUS_M)
 		return []
 	var tile: Vector2i = hit["tile"]
+	_ferrite_tile = tile
 	var runs: Array = voxel.get_runs_at_tile(tile)
 	var vein_top := float((runs[-1] as Dictionary)["top"]) - float(int(hit["depth_blocks"]) - 1) * VoxelConsts.STEP_HEIGHT
 	var at: Dictionary = TutorialMarker.tile_world_pos(tile, vein_top - FERRITE_AIM_BELOW_M)
@@ -263,6 +267,14 @@ func _find_ferrite(centre: Vector2) -> Array:
 	var l: Vector3 = at["local"]
 	print("[Clan] Ferrite at tile %s, %d blocks down" % [str(tile), int(hit["depth_blocks"])])
 	return [c.x, c.y, l.x, l.y, l.z]
+
+func _ferrite_runs() -> Array:
+	var out: Array = []
+	if _ferrite.is_empty() or _root._voxel == null:
+		return out
+	for r: Dictionary in _root._voxel.get_runs_at_tile(_ferrite_tile):
+		out.append([float(r["bottom"]), float(r["top"])])
+	return out
 
 func _clan_centre(members: Dictionary) -> Vector2:
 	var sum := Vector2.ZERO

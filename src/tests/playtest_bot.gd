@@ -23,6 +23,7 @@ extends Node
 ##   build_report(steps) -> Dictionary        — static: steps + run verdict + hard failures
 ##   report_markdown(report) -> String        — static
 ##   step_names() -> Array                    — static, the fixed step order (filtered by `--playtest-only a,b`)
+const WorldClock := preload("res://src/world/world_clock.gd")
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd"); const _DigPit := preload("res://src/tests/playtest_dig_pit.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd"); const WorkAnim := preload("res://src/character/work_anim.gd")
@@ -293,7 +294,7 @@ static func _step_timeout(step: String) -> float:
 	if step == "tower":
 		return TOWER_TIMEOUT_SECS
 	if step == "mount":
-		return MOUNT_RIDE_SECS + 45.0   # + mount/dismount waits (STEP_TIMEOUT_SECS * 0.25 each) + 1.5 s settle: 121.5 s worst
+		return MOUNT_RIDE_SECS + 45.0   # + mount/dismount waits (STEP_TIMEOUT_SECS * 0.25 each) + 1.5 s settle
 	if step == "tutorial": return STEP_TIMEOUT_SECS * 2.0   # Phase 300 → 303: ~30 s of brush soil holds before research's 10 s
 	return 480.0 if step == "revisit" else (STREAM_TIMEOUT_SECS if step == "stream" or step == "pole" or step == "flight" else STEP_TIMEOUT_SECS)
 
@@ -729,13 +730,13 @@ func run(root: Node) -> void:
 		_home = _root._player.get_world_pos().duplicate()
 		_seed_village()
 		for step_name in step_names():
+			if step_name != "create": _root._clock.time_days = floorf(_root._clock.time_days)   # midnight, as before Phase 307 (#794): a daylit scene on the software renderer takes the cores the chunk workers need (flight cover 100% -> <15%); `create` checks the morning sun first
 			var rec: Dictionary = await _run_step(step_name)
 			_steps_done.append(rec)
 			steps.append(rec)
 	_finish(steps)
 
-## Phase 206 — a village of structures round the spawn, so walk, craft and fight pay the circle lookups a town
-## costs (every spawn and placement asks the index). Recorded in the host's structure index only, not the
+## Phase 206 — a village of structures round the spawn, so walk, craft and fight pay the circle lookups a town costs (every spawn and placement asks the index). Recorded in the host's structure index only, not the
 ## world: other players' private houses, whose circles keep creatures away but refuse none of the bot's builds.
 ## They are recorded high above the ground (`VILLAGE_ALTITUDE_M`), so no block of the world coincides with one.
 func _seed_village() -> void:
@@ -1576,6 +1577,9 @@ func _step_create() -> Array:
 	screen.randomize_choice(WORLD_SEED)
 	screen.set_name_text(CREATE_NAME)
 	await _until(func(): return false, 0.5)
+	# Phase 307 — a new world starts in the morning: the sun the first screenshot is taken under is above the horizon.
+	var clock: WorldClock = _root._clock
+	var sun_deg: float = WorldClock.sun_elevation_deg(0.0, WorldClock.declination_deg(WorldClock.year_fraction(clock.time_days, clock.year_length_days), clock.axial_tilt), WorldClock.day_phase(clock.time_days))
 	await _screenshot("create")
 	var rig := bool(screen.has_rig())
 	# Phase 265 — the rig's hair mesh is the style the screen shows as chosen.
@@ -1591,8 +1595,8 @@ func _step_create() -> Array:
 		if str(eq[slot]) != "":
 			worn.append(str(eq[slot]))
 	var ok: bool = closed and rig and hair_ok and str(state.get("state", "")) == "created" and str(state.get("name", "")) == CREATE_NAME \
-		and not _root._player.creation_hold and bag.is_empty() and worn.is_empty()
-	return [ok, "created %s (%s, %s, colour %d); screen %s, rig %s, hair mesh %s; bag %s, worn %s" % [str(state.get("name", "?")), str(state.get("gender", "?")),
+		and not _root._player.creation_hold and bag.is_empty() and worn.is_empty() and sun_deg > 0.0
+	return [ok, "sun %.1f deg; created %s (%s, %s, colour %d); screen %s, rig %s, hair mesh %s; bag %s, worn %s" % [sun_deg, str(state.get("name", "?")), str(state.get("gender", "?")),
 		str(state.get("hair", "?")), int(state.get("hairColor", -1)), "closed" if closed else "STILL OPEN: " + str(screen.error_text()), str(rig), "matches" if hair_ok else "DIFFERS",
 		"empty" if bag.is_empty() else str(bag), "nothing" if worn.is_empty() else str(worn)]]
 
@@ -2113,7 +2117,9 @@ const MOUNT_RIDE_M := 200.0
 ## below is what judges the mount, the deadline only has to leave room for the 200 m.
 ## 90 s since PR #655's CI run (a CI note, not a Phase 276 rule): 191 m of 200 in 60 s with one throw into water and the
 ## same 8.9 m/s cruise (a slow runner's wall-clock deadline, not a regression). The full 200 m is still required.
-const MOUNT_RIDE_SECS := 90.0
+## 150 s since the CI run on PR #800: 173 m of 200 in 90 s at 8.8 m/s with no throw (37 legs of 0.5 s = 18.5 s of physics in 90 s
+## of wall clock, a starved runner; the same code passed on the previous head). Speed and the full 200 m are still judged.
+const MOUNT_RIDE_SECS := 150.0
 const MOUNT_SPEED_SLACK := 0.9
 func _step_mount() -> Array:
 	var me: String = str(_root._registry.local_player_id)
@@ -2919,7 +2925,7 @@ func _step_tower() -> Array:
 	GameBus.chat_intent.emit("/%s" % ChatCommands.RESPAWN_NAME, "")
 	if not await _until(func(): return not player.is_alive(), 5.0):
 		return [false, "/respawn did not kill the character"]
-	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 15.0):
+	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 45.0):   # the body lands at the spawn, far from the tower: its ground loads first (about 17 s in daylight)
 		return [false, "the character did not respawn"]
 	notes.append("respawned")
 	_tower_note(notes)

@@ -854,7 +854,7 @@ func _step_admin_teleport() -> void:
 		var ok: bool = await _await_until(func():
 			var seen: Dictionary = _root._networking.get_last_known_exact(peer)
 			return not seen.is_empty() and seen["chunk"] == here["chunk"] \
-				and (seen["local"] as Vector3).distance_to(here["local"]) < 1.0, _step_timeout())
+				and (seen["local"] as Vector3).distance_to(here["local"]) < 1.0, _step_timeout() * 3.0 + 3.0)   # the client waits for its home chunk, the landing chunk and a 2.5 s settle one after another, each up to a step timeout
 		_report("admin_teleport", verdict(ok, true), "landed-within-1m" if ok else "no_landing")
 		return
 	# Phase 125 — home is recorded once the body stands on loaded ground, not at the instant the step starts.

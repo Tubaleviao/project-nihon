@@ -52,6 +52,11 @@ var _surfaces: Array = []
 var _origin := Vector3.ZERO
 var _budget_end_us := 0
 var _more_to_read := false
+## The items a redraw left on the generator's height for lack of budget: [multimesh, index, id, xz, basis, dx, dz]. A
+## continuation reads only these and moves their instances, instead of redoing the whole redraw (grouping every
+## item and walking every drawn surface again cost ~6 ms a frame on top of the reads while walking).
+var _unread: Array = []
+var _since_continue := 0.0
 const DRAW_BUDGET_US := 3000
 var inventory_slice: Node = null
 var player_registry: Node = null
@@ -97,15 +102,25 @@ func attach(root: Node) -> void:
 ## Chunks stream in a few per frame, and one redraw reads the drawn surface under every item, so a redraw per
 ## signal cost ~100 ms a frame while walking: the signal only marks the items stale, and `_process` redraws them
 ## at most every REDRAW_MIN_SECONDS.
+## A surface clear of the drawn items' circle changes none of them: it leaves them as they are (chunks keep streaming
+## round a player standing still, and a full redraw a second for each far one put the craft step over budget).
 func _on_ground_drawn(surface: Node) -> void:
-	_ground_stale = true
 	if not (surface is Node3D) or not origin_fn.is_valid():
+		_ground_stale = true
 		_draw_y.clear()
 		return
 	var rect := DrawnGround.logical_rect(surface as Node3D, origin_fn.call())   # empty while the surface is still being indexed
+	if not rect.has_area():
+		return   # still indexing: its own signal follows once it is
+	# The kept heights under it go whatever the reach: `_draw_y` also holds items left behind (`redraw` clears it
+	# only past 4× the drawn count), and a height kept from the old mesh would stand when the player walks back.
 	for id in _draw_y.keys():
 		if rect.has_point((_draw_y[id] as Dictionary)["xz"]):
 			_draw_y.erase(id)
+	var reach := DRAW_RADIUS + 8.0
+	if is_finite(_drawn_from.x) and not rect.intersects(Rect2(_drawn_from - Vector2(reach, reach), Vector2(reach, reach) * 2.0)):
+		return
+	_ground_stale = true
 
 func _exit_tree() -> void:
 	if GameBus.ground_drawn.is_connected(_on_ground_drawn):
@@ -123,9 +138,12 @@ func _process(delta: float) -> void:
 		tick()
 	if render_visuals and local_position.is_valid():
 		_since_redraw += delta
+		_since_continue += delta
 		var p: Vector3 = local_position.call()
-		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0 or (_more_to_read and _since_redraw >= CONTINUE_SECONDS) or (_ground_stale and _since_redraw >= REDRAW_MIN_SECONDS):
+		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0 or (_ground_stale and _since_redraw >= REDRAW_MIN_SECONDS):
 			redraw()
+		elif _more_to_read and _since_continue >= CONTINUE_SECONDS:
+			_continue_reads()
 
 # ---------------------------------------------------------------------------
 # Placement (pure)
@@ -435,6 +453,8 @@ func redraw() -> void:
 	_drawn_from = Vector2(p.x, p.z)
 	_ground_stale = false
 	_since_redraw = 0.0
+	_since_continue = 0.0
+	_unread = []
 	var items := items_near(_drawn_from, DRAW_RADIUS)
 	if _draw_y.size() > 4 * maxi(items.size(), 64):
 		_draw_y.clear()   # items left behind
@@ -493,10 +513,31 @@ func redraw() -> void:
 			var jit: Vector2 = it["jitter"]
 			var dx := float(t.x) * TILE + float(jit.x) - ax
 			var dz := float(t.y) * TILE + float(jit.y) - az
-			var y := _item_y(str(it["id"]), xz, p.y)
+			var id := str(it["id"])
+			var y := _item_y(id, xz, p.y)
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
 			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + 0.09, dz)))
+			if not _draw_y.has(id) and not _surfaces.is_empty():
+				_unread.append([mm2, i, id, xz, basis, dx, dz])
 			mm2.set_instance_color(i, _fallback_color(kind) if mmi.get_meta("fallback", false) else Color.WHITE)
+
+## Read the drawn height of the items the last redraw left unread, within the time budget, and move their instances.
+func _continue_reads() -> void:
+	_since_continue = 0.0
+	_more_to_read = false
+	_budget_end_us = Time.get_ticks_usec() + DRAW_BUDGET_US
+	var left: Array = []
+	for e in _unread:
+		var mm: MultiMesh = e[0]
+		var id: String = e[2]
+		var y := _item_y(id, e[3], 0.0)
+		if not _draw_y.has(id):
+			left.append(e)
+			continue
+		if int(e[1]) < mm.instance_count:
+			mm.set_instance_transform(int(e[1]), Transform3D(e[4], Vector3(float(e[5]), y + 0.09, float(e[6]))))
+	_unread = left
+	_more_to_read = not _unread.is_empty()
 
 ## The y an item is drawn at (Phase 305): the drawn ground when a mesh is there, else the generator. Reading the
 ## drawn surface costs ~0.6 ms an item, so the heights are kept per item until a surface is drawn, and a redraw

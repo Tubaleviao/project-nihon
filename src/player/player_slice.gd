@@ -112,6 +112,7 @@ var _camera: Camera3D
 ## The zoom distance the scroll wheel sets; the camera sits closer when terrain is in the way.
 var _cam_distance: float = CAMERA_DISTANCE
 var _cam_arm_len: float = NAN   # the eased arm length, NAN until the first frame
+var _cam_kept := {}   # the camera's voxel walk, kept while the arm holds still (`CameraClearance.kept_length`)
 var _pivot:  Node3D           # horizontal yaw pivot under _body
 var _cam_arm: Node3D          # pitch arm under _pivot; its Y carries the camera's height smoothing
 var _flight_cam: Dictionary = { "lag": Vector3.ZERO, "boost": 0.0 }   # Phase 237: the eased camera trail and FOV widening
@@ -431,13 +432,12 @@ func _update_camera_height(delta: float) -> void:
 	_cam_follow_y = follow_height(_cam_follow_y, body_y, delta)
 	_cam_arm.position.y = CAMERA_PIVOT_HEIGHT + (_cam_follow_y - body_y)
 
-## Pull the camera in along its arm when terrain lies between it and the pivot (a spring arm), and let it
-## back out to the zoom distance when the way is clear.
+## Pull the camera in along its arm when terrain lies between it and the pivot (a spring arm), out again when clear.
 func _update_camera_clearance() -> void:
 	if _camera == null or _cam_arm == null or not _camera.is_inside_tree():
 		return
 	var shift := _origin.value
-	var target := CameraClearance.target_length(_cam_arm, _cam_distance, voxel_slice, Vector3(shift.x, 0.0, shift.z), CAMERA_GROUND_CLEARANCE)
+	var target := CameraClearance.target_length(_cam_arm, _cam_distance, voxel_slice, Vector3(shift.x, 0.0, shift.z), CAMERA_GROUND_CLEARANCE, _cam_kept)
 	_cam_arm_len = CameraClearance.smooth(_cam_arm_len, target, get_process_delta_time())
 	_camera.position.z = _cam_arm_len
 

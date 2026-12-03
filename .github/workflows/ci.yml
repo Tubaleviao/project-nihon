@@ -455,6 +455,9 @@ jobs:
       - name: Check the weather table validation rejects bad tables
         run: node tools/check_weather.js
 
+      - name: Check the start hour validation rejects bad hours
+        run: node tools/check_start_hour.js
+
       - name: Check the settlement validation rejects bad tables
         run: node tools/check_settlement.js
 

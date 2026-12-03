@@ -211,6 +211,14 @@ static func build_fill_mesh(seed_v: int, w: float, chunk: Vector2i, snap: Dictio
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var painter := _painter(noise, seed_v, w, snap, sea)
+	# A patch is made on the main thread: its slope comes from the lattice just read rather than from two more
+	# generator reads a vertex (which made a patch ~7.5 ms and the walk's worst frames over budget).
+	for j in n:
+		for i in n:
+			var h := heights[j * n + i]
+			var gx := (heights[j * n + mini(i + 1, n - 1)] - heights[j * n + maxi(i - 1, 0)]) / (cell * float(mini(i + 1, n - 1) - maxi(i - 1, 0)))
+			var gz := (heights[mini(j + 1, n - 1) * n + i] - heights[maxi(j - 1, 0) * n + i]) / (cell * float(mini(j + 1, n - 1) - maxi(j - 1, 0)))
+			painter.prime(x0 + float(i) * cell, z0 + float(j) * cell, h, DistantPaint.slope_deg(h, h + gx * DistantPaint.SLOPE_STEP, h + gz * DistantPaint.SLOPE_STEP))
 	for j in FILL_CELLS:
 		for i in FILL_CELLS:
 			_add_quad(vertices, colors, normals, indices, sea, painter,

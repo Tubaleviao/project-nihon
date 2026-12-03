@@ -51,9 +51,31 @@ static func layer_color(t: Dictionary, layer: int) -> Color:
 
 ## Phase 306 — the material rule the near and LOD chunks use (`TerrainWeights.weights`) as one flat
 ## colour: the chunk's `biome`, the altitude and the full-detail `slope` (degrees), whitened at the poles.
+## The rule is read once per biome, whole metre of altitude and whole degree of slope (`_rule_cache`): a fill
+## patch paints its 81 vertices on the main thread, and the weights' dictionaries for each made a patch ~3 ms.
 static func rule_color(biome: String, alt: float, slope: float, z: float) -> Color:
 	if alt < 0.0:
 		return VoxelSlice.icy(SEA_FLOOR_COLOR, z)
+	var key := "%s|%d|%d" % [biome, roundi(alt), roundi(slope)]
+	_rule_mutex.lock()
+	var hit: Variant = _rule_cache.get(key)
+	_rule_mutex.unlock()
+	if hit != null:
+		return VoxelSlice.icy(hit as Color, z)
+	var c := rule_color_raw(biome, float(roundi(alt)), float(roundi(slope)))
+	_rule_mutex.lock()
+	if _rule_cache.size() >= RULE_CACHE_MAX:
+		_rule_cache.clear()
+	_rule_cache[key] = c
+	_rule_mutex.unlock()
+	return VoxelSlice.icy(c, z)
+
+const RULE_CACHE_MAX := 65536
+static var _rule_cache: Dictionary = {}
+static var _rule_mutex := Mutex.new()
+
+## `rule_color` before the polar whitening, uncached.
+static func rule_color_raw(biome: String, alt: float, slope: float) -> Color:
 	var t := TerrainWeights.table()
 	var w := TerrainWeights.weights(t, { biome: 1.0 }, slope, alt, INF)
 	var c := Color(0.0, 0.0, 0.0, 1.0)
@@ -63,7 +85,7 @@ static func rule_color(biome: String, alt: float, slope: float, z: float) -> Col
 		c.r += lc.r * f
 		c.g += lc.g * f
 		c.b += lc.b * f
-	return VoxelSlice.icy(c, z)
+	return c
 
 ## The biome under (x, z): the recorded chunk's where `snap` holds one, else the generator's; `cache` is
 ## the caller's `{ chunk: biome }` so a build asks once per chunk.
@@ -84,6 +106,11 @@ func _init(h: Callable, s: Dictionary, sea_level: float) -> void:
 	height_at = h
 	snap = s
 	sea = sea_level
+
+## Paint (x, z), where the ground is `h`, with a `slope` (degrees) the caller already knows (a fill patch reads
+## it off its own height lattice); `color` then returns it without reading the ground again.
+func prime(x: float, z: float, h: float, slope: float) -> void:
+	_colors[Vector2(x, z)] = rule_color(biome_at(x, z, snap, cache), h - sea, slope if h > sea else 0.0, z)
 
 ## The colour at (x, z) where the ground is `h`.
 func color(x: float, z: float, h: float) -> Color:

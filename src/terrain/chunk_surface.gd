@@ -62,7 +62,10 @@ class IndexJob extends RefCounted:
 		return Rect2(lo, hi - lo)
 
 ## Build the surface from a build's arrays and `material`. Returns false (and holds nothing) for empty arrays.
-func setup(arrays: Dictionary, material: Material) -> bool:
+## `probe` false (an LOD ring's chunk) keeps the surface out of the `drawn_ground` group: nothing that reads the drawn
+## ground (trees, loose items) stands past the voxel window, and indexing every ring chunk on the worker pool slowed
+## the near chunks' builds (the flight step's coverage fell from ~100% to ~30% with Phase 305).
+func setup(arrays: Dictionary, material: Material, probe: bool = true) -> bool:
 	var verts: PackedVector3Array = arrays.get("vertices", PackedVector3Array())
 	if verts.is_empty():
 		return false
@@ -80,6 +83,11 @@ func setup(arrays: Dictionary, material: Material) -> bool:
 	_instance = RenderingServer.instance_create()
 	RenderingServer.instance_set_base(_instance, _mesh)
 	_vertex_count = verts.size()
+	if not probe:
+		set_notify_transform(true)
+		if is_inside_tree():
+			_enter()
+		return true
 	_verts = verts
 	_indices = arrays["indices"]
 	_next_serial += 1
