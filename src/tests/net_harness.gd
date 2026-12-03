@@ -862,16 +862,27 @@ func _step_admin_teleport() -> void:
 	var home: Dictionary = _root._player.get_world_pos()
 	var got: bool = await _await_until(func(): return _teleports_seen.size() > before, _step_timeout())
 	var near := false
-	if got:
+	_report_actual = true
+	# The teleport taken can still be a pull-back the host's speed check sent before the /bring (wan_bad delivers it
+	# late, after this step started), with the /bring itself still in flight: the body then reported from the wrong
+	# spot and went home before the /bring landed, and the host waited out its timeout while every later step failed.
+	# So a teleport that arrives while the body settles is the newer word: land on it and settle again.
+	var taken := before
+	for attempt in 4:
+		if _teleports_seen.size() <= taken:
+			break
+		taken = _teleports_seen.size()
 		var want: Dictionary = _teleports_seen.back()
 		# The landing is only meaningful once the destination chunk is loaded under the body, so `near`
 		# is judged after that wait and never latched from the pre-load position.
 		var loaded: bool = await _await_until(func(): return _root._chunk_manager.is_chunk_built(want["chunk"]), _step_timeout())
 		var at: Dictionary = _root._player.get_world_pos()
 		near = loaded and at["chunk"] == want["chunk"] and (at["local"] as Vector3).distance_to(want["local"]) < 1.0
-	_report_actual = true
-	_report_position()
-	await _await_settle(2.5)
+		_report_position()
+		await _await_settle(2.5 * _time_scale)
+	if not got:
+		_report_position()
+		await _await_settle(2.5)
 	_report_actual = false
 	_report_position()
 	# Send the client back to where it was, so the steps after this one start from the usual place, and
@@ -897,9 +908,16 @@ func _step_waystone_travel() -> void:
 	# Scaled with the link: on a slow link the host's last known position lags the teleport by seconds, and a
 	# stone placed at the stale spot is out of reach of the client forever.
 	await _await_settle(3.0 * _time_scale)
+	# The client reports RENDEZVOUS while its body stood elsewhere (the /bring's landing, then home), so the host's
+	# speed check walks the body back to it in pull-backs a second apart. A stone placed mid-walk is left behind by
+	# the next pull-back (wan_bad: every run). Both sides wait for the walk to end with the body at RENDEZVOUS.
+	var rendezvous: Dictionary = WorldPos.from_world(RENDEZVOUS.x, RENDEZVOUS.y, RENDEZVOUS.z)
 	if _role == "host":
 		var target := _bound_id()
 		var peer := _peer_id()
+		await _await_until(func():
+			var at: Dictionary = _root._networking.get_last_known_exact(peer)
+			return not at.is_empty() and at["chunk"] == rendezvous["chunk"] and (at["local"] as Vector3).distance_to(rendezvous["local"]) < 1.0, _step_timeout())
 		var got_exact: bool = await _await_until(func(): return not _root._networking.get_last_known_exact(peer).is_empty(), _step_timeout())
 		var seen: Dictionary = _root._networking.get_last_known_exact(peer)
 		if not got_exact or seen.is_empty():
@@ -923,6 +941,14 @@ func _step_waystone_travel() -> void:
 				and (now_at["local"] as Vector3).distance_to(want["local"]) < 2.0, _step_timeout())
 		_report("waystone_travel", verdict(ok, true), "travelled-to-second-stone" if ok else "no_travel")
 		return
+	# No pull-back for a second: the walk is over. The body then stands where it reports (RENDEZVOUS), on the stone.
+	var quiet := { "seen": _teleports_seen.size(), "ms": Time.get_ticks_msec() }   # a lambda captures locals by value
+	await _await_until(func():
+		if _teleports_seen.size() != int(quiet["seen"]):
+			quiet["seen"] = _teleports_seen.size()
+			quiet["ms"] = Time.get_ticks_msec()
+		return Time.get_ticks_msec() - int(quiet["ms"]) >= int(1500.0 * _time_scale), _step_timeout())
+	GameBus.player_teleport.emit(rendezvous)
 	var home: Dictionary = _root._player.get_world_pos()
 	# The two stones are the ones the host attuned this client to, read from the synced attunement list
 	# rather than assuming the host's station counter started at zero. The list is sorted as text, so the
