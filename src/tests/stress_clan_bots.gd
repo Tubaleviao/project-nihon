@@ -256,10 +256,15 @@ func run() -> void:
 			await get_tree().create_timer(1.0).timeout
 		_slice(smith).send_chest("place", { "type": "chest", "ox": 0.0, "oy": 0.0, "oz": 2.0 })
 		await get_tree().create_timer(1.0).timeout
-		_slice(smith).send_chest("use", {})
-		await get_tree().create_timer(0.8).timeout
-		_slice(smith).send_chest("mode", { "mode": "clan" })
-		chest_ok = await _until(func(): return _seen("chest_clan"), 8.0)
+		# Open, then set the mode, a few times over: on a busy host the place (or the open) can land after the 0.8 s
+		# wait, and a `mode` with no chest open is refused (no_lock) and was never sent again.
+		for _try in range(3):
+			_slice(smith).send_chest("use", {})
+			await get_tree().create_timer(0.8).timeout
+			_slice(smith).send_chest("mode", { "mode": "clan" })
+			chest_ok = await _until(func(): return _seen("chest_clan"), 4.0)
+			if chest_ok:
+				break
 		_beat("chest_clan", "host lists a clan chest in access mode clan", chest_ok)
 		var pack: Dictionary = live().get("world", {}).get("inventories", {}).get(smith_pid, {})
 		var put_item := ""
@@ -274,7 +279,11 @@ func run() -> void:
 		# outsider: bot 4 walks to the chest and tries to open it and take from it.
 		(bots[OUTSIDER] as Dictionary)["hold"] = true
 		var cp := WorldPos.to_scene((bots[smith] as Dictionary)["anchor"], Vector2i.ZERO)
-		await _walk(OUTSIDER, Vector2(cp.x + 1.0, cp.z))
+		# The chest went down 2 m along +Z from the smith (grid-snapped): walk to beside it, not beside the smith. A
+		# goal 1 m east of the smith left the outsider up to ~3.2 m from the chest once `_walk`'s 1 m arrival slack
+		# and the snap were added, past the 3 m chest reach, so the host answered `no_lock` (no chest near) instead
+		# of the membership refusal the beat checks for.
+		await _walk(OUTSIDER, Vector2(cp.x + 0.5, cp.z + 2.0))
 		var n0: int = (live().get("refusals", []) as Array).size()
 		_slice(OUTSIDER).send_chest("use", {})
 		await get_tree().create_timer(0.8).timeout

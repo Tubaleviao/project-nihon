@@ -846,6 +846,9 @@ func _step_join_line_localized() -> void:
 ## the host's, and the host then sees the client's next position report from there.
 func _step_admin_teleport() -> void:
 	if _role == "host":
+		# The client counts the teleports it has seen when the step starts and waits for a newer one: give it time to
+		# get there, so the /bring is never the one it counts as old.
+		await _await_settle(1.0 * _time_scale)
 		var target := _bound_id()
 		var peer := _peer_id()
 		var handle: String = _root._registry.public_handle(target)
@@ -858,9 +861,13 @@ func _step_admin_teleport() -> void:
 		_report("admin_teleport", verdict(ok, true), "landed-within-1m" if ok else "no_landing")
 		return
 	# Phase 125 — home is recorded once the body stands on loaded ground, not at the instant the step starts.
+	# Only a teleport that arrives during this step is the /bring: on a lossy, jittered link (wan_bad) reports from
+	# earlier steps reach the host out of order and its speed check pulls the body back, so the list is not empty
+	# when the step starts, and taking its last entry judged an old pull-back while the host waited for the bring.
+	var before := _teleports_seen.size()
 	var home_loaded: bool = await _await_until(func(): return _root._chunk_manager.is_chunk_built(_root._player.get_world_pos()["chunk"]), _step_timeout())
 	var home: Dictionary = _root._player.get_world_pos()
-	var got: bool = await _await_until(func(): return not _teleports_seen.is_empty(), _step_timeout())
+	var got: bool = await _await_until(func(): return _teleports_seen.size() > before, _step_timeout())
 	var near := false
 	if got:
 		var want: Dictionary = _teleports_seen.back()
