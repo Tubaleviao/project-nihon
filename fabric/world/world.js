@@ -28,6 +28,7 @@ module.exports = {
       spawnMinColonizedDistance: { type: 'decimal', description: 'Minimum distance in metres from any colonized region for a new player spawn (Phase 53)', defaultValue: 2000 },
       colonizedScore:           { type: 'decimal', description: 'Colonization score (edited chunks + homes x 10 + recent presence) at which a region counts as colonized (Phase 53)', defaultValue: 1 },
       dayLengthMinutes: { type: 'decimal', description: 'Real minutes one in-game day lasts: the world clock advances 1/dayLengthMinutes of a day per real minute (Phase 54)', defaultValue: 24 },
+      startHour:        { type: 'decimal', description: 'Hour of the day, 0 up to 24, at which a NEW world\'s clock starts, on the spring equinox of day 1: 7 is early morning, so the first player does not begin in the dark (Phase 307). A saved world keeps its saved time', defaultValue: 7 },
       yearLengthDays:   { type: 'decimal', description: 'In-game days in one year; the seasons cycle once per year (Phase 54)', defaultValue: 32 },
       axialTilt:        { type: 'decimal', description: 'Degrees the planet\'s axis leans from its orbit: the sun\'s declination swings ±axialTilt over a year, which sets day length and season strength by latitude (Phase 54)', defaultValue: 23.5 },
       clearRadiusTiles:   { type: 'integer', description: 'Tiles (Chebyshev) around a built-on tile within which trees are cleared for good (Phase 116)', defaultValue: 1 },

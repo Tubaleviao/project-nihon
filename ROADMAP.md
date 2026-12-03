@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 308 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,7 +40,6 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 307 | A new world starts in the morning |
 | 2 | 309 | The hotbar equips: the selected item is in the hand and the only one that works |
 | 3 | 310 | Durability in the hotbar, and an item's details on right click |
 | 4 | 311 | E interacts with the world, and an E shows what it will touch |
@@ -402,7 +401,7 @@ in the priority order.
 | 304 | The camera never goes into the ground | Done |
 | 305 | Trees, branches and rocks sit on the ground they are drawn on | Done |
 | 306 | Far ground looks like near ground: no rock streaks from the level of detail | Done |
-| 307 | A new world starts in the morning | Open |
+| 307 | A new world starts in the morning | Done |
 | 308 | Creatures are there when the player arrives, and the first spawn is safe | Done |
 | 309 | The hotbar equips: the selected item is in the hand and the only one that works | Open |
 | 310 | Durability in the hotbar, and an item's details on right click | Open |
@@ -733,23 +732,6 @@ the body; the ground surface of a chunk is a `ChunkSurface` (RenderingServer mes
 `VoxelBuild.render_server_surfaces` is on (the game, not the suite's rigs). The `flight` step is gated
 by CI's playtest run; no release-build numbers were recorded in this PR.
 
-## Phase 307 — A new world starts in the morning
-
-Owner's playtest, 2026-11-29: a new world starts at night. The world clock starts at `time_days = 0.0`
-(`src/world/world_clock.gd` ~34), and day 0 is midnight on the spring equinox (`world_clock.gd` ~4, ~100–102), so the first player
-spends the first minutes in the dark.
-
-- A new world's clock starts at a start hour in the fabric (`WorldSystem.startHour`, morning: 07:00), still on the
-  spring equinox. The fabric change is its own PR, as usual.
-- Only a new world is affected: a saved world keeps its saved time, and a player joining a running world sees that
-  world's time.
-- The tutorial and anything that reads "day 1" (the HUD's date) still count from the world's first day.
-
-**Acceptance criteria**
-- `npm run validate` / `check-drift` pass; the validator rejects a start hour outside 0–24.
-- Suite: a freshly created world's clock reads the fabric start hour on day 1, and the sun is above the horizon at
-  the newcomer grounds; a loaded save keeps its saved time.
-- The playtest `create` step's first screenshot is taken in daylight (the sun elevation it records is above 0).
 
 ## Phase 309 — The hotbar equips: the selected item is in the hand and the only one that works
 

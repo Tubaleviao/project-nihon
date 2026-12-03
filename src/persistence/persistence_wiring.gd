@@ -527,6 +527,7 @@ func load_world_records() -> void:
 	root._peer_wiring.wire_colonization()
 	if root._loaded_world.is_empty():
 		print("[Server] no world record at %s — booting a fresh world" % root._persistence.world_path())
+		root._clock.start_new_world()   # Phase 307 — a new world starts in the morning
 		# Phase 245 — the fresh world's seed is adopted through `set_world_seed`, so the host bakes the rivers a client will bake.
 		root._terrain.set_world_seed(root._terrain.get_world_seed())
 	else:

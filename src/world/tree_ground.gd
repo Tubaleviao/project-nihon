@@ -37,6 +37,8 @@ static func replace_under(surface: Node, slice: Node) -> void:
 	if not slice.is_inside_tree() or not (surface is Node3D):
 		return
 	var rect := DrawnGround.logical_rect(surface as Node3D, slice._origin.value)
+	if not rect.has_area():
+		return   # still indexing (or no triangles): it is signalled again once indexed
 	for tid in slice._trees:
 		var tree: Dictionary = slice._trees[tid]
 		var pos: Vector3 = tree["position"]

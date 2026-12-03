@@ -19,6 +19,7 @@ extends Resource
 @export var spawnMinColonizedDistance: float
 @export var colonizedScore: float
 @export var dayLengthMinutes: float
+@export var startHour: float
 @export var yearLengthDays: float
 @export var axialTilt: float
 @export var clearRadiusTiles: int

@@ -116,7 +116,8 @@ func build_chunk(chunk_pos: Vector2i, heightmap: Array, arrays: Dictionary = {},
 			surface_node.name = "Surface"
 			if surface_node.setup(built, chunk_mat):
 				root.add_child(surface_node)
-				GameBus.ground_drawn.emit(surface_node)   # Phase 305
+				if not surface_node.index_pending():
+					GameBus.ground_drawn.emit(surface_node)   # Phase 305; an indexing surface emits it once indexed
 				drawn = true
 				if old_surface != null:
 					lod_fade.cross_fade([old_surface], [surface_node])

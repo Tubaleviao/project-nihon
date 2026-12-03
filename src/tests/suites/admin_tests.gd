@@ -11,6 +11,7 @@ const StructureSlice := preload("res://src/structure/structure_slice.gd")
 
 func register() -> void:
 	_run_test("admin: /time parses hh:mm and +hours and only runs the clock forward", _test_parse_time)
+	_run_test("world clock: a new world starts at the fabric start hour on day 1 in daylight, a saved one keeps its time", _test_new_world_morning)
 	_run_test("admin: /speed takes 0.1 to 10 and flying climbs, sinks and hovers", _test_parse_speed_and_fly)
 	_run_test("admin: a non-admin is refused every admin command", _test_non_admin_refused)
 	_run_test("admin: /time moves the host clock and tells the clients", _test_time_command)
@@ -75,6 +76,27 @@ func _keys(heard: Array) -> Array:
 	for h in heard:
 		out.append(str(h[0]))
 	return out
+
+func _test_new_world_morning() -> void:
+	var clock := WorldClockScript.new()
+	var ws: Variant = GameData.WORLD_SYSTEMS.get("WorldSystem", null)
+	assert_true(ws != null and float(ws.get("startHour")) > 0.0, "the fabric carries a start hour")
+	clock.start_new_world()
+	assert_true(absf(clock.time_days * 24.0 - clock.start_hour) < 1e-9, "the clock reads the start hour")
+	assert_eq(clock.start_hour, float(ws.get("startHour")), "which is the fabric's")
+	assert_eq(WorldClockScript.day_of_year(clock.time_days, clock.year_length_days), 1, "still day 1 of the year")
+	assert_eq(WorldClockScript.season_of(0.0, WorldClockScript.year_fraction(clock.time_days, clock.year_length_days)), "spring", "on the spring equinox")
+	assert_true(clock.text_for(0.0).begins_with("Day 1"), "the HUD date counts from the first day")
+	var decl: float = WorldClockScript.declination_deg(WorldClockScript.year_fraction(clock.time_days, clock.year_length_days), clock.axial_tilt)
+	for lat in [0.0, 10.0, -10.0]:
+		assert_true(WorldClockScript.sun_elevation_deg(lat, decl, WorldClockScript.day_phase(clock.time_days)) > 0.0, "the sun is up at latitude %s" % lat)
+	# A loaded save keeps its time (the new-world start is only taken when there is no record).
+	var saved := WorldClockScript.new()
+	saved.from_data({ "time_days": 12.0 })
+	assert_eq(saved.time_days, 12.0, "a saved clock keeps its saved time")
+	var midnight := WorldClockScript.new()
+	midnight.from_data({ "time_days": 0.0 })
+	assert_eq(midnight.time_days, 0.0, "even a saved midnight")
 
 func _test_non_admin_refused() -> void:
 	var rig := _chat_rig()

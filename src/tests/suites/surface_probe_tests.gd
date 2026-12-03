@@ -7,6 +7,7 @@ func register() -> void:
 	_run_test("surface probe: the height under a point interpolates the covering triangle", _test_interpolates)
 	_run_test("surface probe: a tree stands on the drawn mesh, follows a newer level and a dug surface, its logical position unchanged", _test_tree_on_drawn_ground)
 	_run_test("surface probe: the drawn height matches the mesh at each level of detail and undoes the scene offset", _test_lod_levels_probe)
+	_run_test("surface probe: a snapshot of nearby surfaces reads the same height as the whole group", _test_snapshot_matches_group)
 	_run_test("surface probe: a point off the mesh reads nothing, the highest of stacked surfaces wins", _test_off_and_stacked)
 
 func _test_interpolates() -> void:
@@ -84,3 +85,21 @@ func _test_lod_levels_probe() -> void:
 		var shifted := DrawnGround.height_at(get_tree(), Vector3(1000.0, 5.0, -500.0), mid - Vector2(1000.0, -500.0))
 		assert_true(absf(shifted - (float(direct["y"]) - 5.0)) < 0.001, "level %d: the scene origin offset is undone" % level)
 		surface.free()
+
+func _test_snapshot_matches_group() -> void:
+	var lchunk := Vector2i(2, -1)
+	var built := VoxelLod.build_lod_arrays(1, lchunk, 12345)
+	var surface := ChunkSurface.new()
+	assert_true(surface.setup(built, null), "built")
+	add_child(surface)
+	var corner := VoxelLod.corner_m(1, lchunk)
+	surface.position = Vector3(corner.x, 0.0, corner.y)
+	var mid := corner + Vector2(33.3, 41.7)
+	var origin := Vector3(1000.0, 5.0, -500.0)
+	var xz := mid - Vector2(origin.x, origin.z)
+	var snap := DrawnGround.surfaces_near(get_tree(), origin, xz, 16.0)
+	assert_eq(snap.size(), 1, "the surface under the point is in the snapshot")
+	assert_eq(DrawnGround.height_in(snap, origin, xz), DrawnGround.height_at(get_tree(), origin, xz), "same height as the group walk")
+	assert_true(DrawnGround.surfaces_near(get_tree(), origin, xz + Vector2(5000.0, 0.0), 16.0).is_empty(), "a far point has no surfaces")
+	assert_true(is_nan(DrawnGround.height_in([], origin, xz)), "an empty snapshot reads nothing")
+	surface.free()

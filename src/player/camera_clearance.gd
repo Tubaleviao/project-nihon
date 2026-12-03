@@ -65,7 +65,9 @@ static func smooth(current: float, target: float, delta: float) -> float:
 ## collision layer, then the voxel field of `voxel_slice` (when given) as a fallback that needs no collider.
 ## `shift` is the scene origin offset (scene position = logical position + shift); `ground_clearance` backs the
 ## cast's hit off the surface.
-static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shift: Vector3, ground_clearance: float) -> float:
+## `kept` (the caller's own dictionary, empty at first) keeps the voxel walk while the arm holds still: see `kept_length`.
+static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shift: Vector3, ground_clearance: float,
+		kept: Variant = null) -> float:
 	var from := arm.global_position
 	var basis := arm.global_transform.basis
 	var back := basis.z.normalized()
@@ -81,7 +83,23 @@ static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shi
 	if fractions.size() == 2 and fractions[0] < 1.0:
 		var hit := fractions[0] * distance + RADIUS
 		target = minf(distance, maxf(hit - ground_clearance, MIN_ARM))
+	if kept is Dictionary:
+		return minf(target, kept_length(kept, voxel_slice, from, basis, distance, shift))
 	return minf(target, voxel_length(voxel_slice, from, basis, distance, shift))
+
+## How long a kept voxel walk stands for a still arm: an edit beside the camera shows within this.
+const KEEP_MS := 250
+
+## `voxel_length`, kept in `kept` while the arm holds still in the world (a player crafting or fighting in place) for
+## at most KEEP_MS: the walk is up to ~25 samples of seven points, every frame otherwise.
+static func kept_length(kept: Dictionary, voxel_slice: Object, from: Vector3, basis: Basis, distance: float, shift: Vector3) -> float:
+	var key := [(from - shift).snapped(Vector3.ONE * 0.02), basis.z.snapped(Vector3.ONE * 0.002), distance, voxel_slice]
+	var now := Time.get_ticks_msec()
+	if key != kept.get("key", []) or now - int(kept.get("at", -KEEP_MS - 1)) > KEEP_MS:
+		kept["key"] = key
+		kept["at"] = now
+		kept["len"] = voxel_length(voxel_slice, from, basis, distance, shift)
+	return float(kept["len"])
 
 ## The voxel-field arm length for an arm at scene position `from` with `basis` (+Z the way back), or `distance` when
 ## there is no voxel slice. `shift` is the scene origin offset: the walk runs in logical positions (`from - shift`),

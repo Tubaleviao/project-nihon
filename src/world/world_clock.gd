@@ -35,6 +35,8 @@ var time_days: float = 0.0
 var day_length_minutes: float = 24.0
 var year_length_days: float = 32.0
 var axial_tilt: float = 23.5
+## Phase 307 — hour of day (0 to 24) a NEW world's clock starts at; a saved world keeps its saved time.
+var start_hour: float = 7.0
 ## Pending slew (in-game days) a client is still working off.
 var _slew_days: float = 0.0
 
@@ -53,6 +55,16 @@ func load_fabric() -> void:
 		year_length_days = float(ws.get("yearLengthDays"))
 	if ws.get("axialTilt") != null:
 		axial_tilt = float(ws.get("axialTilt"))
+	if ws.get("startHour") != null:
+		var h := float(ws.get("startHour"))
+		if h >= 0.0 and h < 24.0:
+			start_hour = h
+
+## Phase 307 — a brand-new world: day 1 (the spring equinox) at the fabric's start hour. Never
+## called for a loaded save, which takes its time from `from_data`.
+func start_new_world() -> void:
+	time_days = start_hour / 24.0
+	_slew_days = 0.0
 
 ## Real seconds one in-game day lasts.
 func day_seconds() -> float:

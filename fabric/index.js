@@ -104,6 +104,7 @@ require('./world/creatures/shared').validateBodyFields(creatures)
 // Phase 216 — a mount spec is valid and sits only on a tameable creature.
 require('./world/creatures/shared').validateMounts(creatures)
 require('./world/hydrology').validateHydrology(require('./world/hydrology').shippedWorld())
+require('./world/world_start').validateStartHour(require('./world/hydrology').shippedWorld())
 require('./world/world_shape').validateWorldShape(require('./world/hydrology').shippedWorld())
 
 // Phase 137 — every biome's `surfaceMaterial` must declare whether it is `granular` (settles when undermined).
