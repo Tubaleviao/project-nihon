@@ -56,6 +56,9 @@ var _more_to_read := false
 ## continuation reads only these and moves their instances, instead of redoing the whole redraw (grouping every
 ## item and walking every drawn surface again cost ~6 ms a frame on top of the reads while walking).
 var _unread: Array = []
+## Every instance the last redraw placed, `[multimesh, index, id, xz, basis, dx, dz]`: a surface drawn under a player
+## standing still re-reads only these instances' heights (`_reread_ground`) instead of redrawing them all.
+var _drawn: Array = []
 var _since_continue := 0.0
 const DRAW_BUDGET_US := 2000   # the drawn-height reads of one redraw or continuation; the rest go on CONTINUE_SECONDS later
 ## Perf: tile -> `_tile_entry` (an empty dictionary for a tile with no item), for `_tile_cache_seed` and `_tile_cache_fn`.
@@ -145,8 +148,10 @@ func _process(delta: float) -> void:
 		_since_redraw += delta
 		_since_continue += delta
 		var p: Vector3 = local_position.call()
-		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0 or (_ground_stale and _since_redraw >= REDRAW_MIN_SECONDS):
+		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0:
 			redraw()
+		elif _ground_stale and _since_redraw >= REDRAW_MIN_SECONDS:
+			_reread_ground()
 		elif _more_to_read and _since_continue >= CONTINUE_SECONDS:
 			_continue_reads()
 
@@ -492,6 +497,7 @@ func redraw() -> void:
 	_since_redraw = 0.0
 	_since_continue = 0.0
 	_unread = []
+	_drawn = []
 	var entries := _entries_near(_drawn_from, DRAW_RADIUS)
 	if _draw_y.size() > 4 * maxi(entries.size(), 64):
 		_draw_y.clear()   # items left behind
@@ -564,9 +570,30 @@ func redraw() -> void:
 			var y := _item_y(id, xz, p.y, float(list[i][2]))
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
 			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + 0.09, dz)))
+			var rec := [mm2, i, id, xz, basis, dx, dz]
+			_drawn.append(rec)
 			if not _draw_y.has(id) and not _surfaces.is_empty():
-				_unread.append([mm2, i, id, xz, basis, dx, dz])
+				_unread.append(rec)
 			mm2.set_instance_color(i, _fallback_color(kind) if mmi.get_meta("fallback", false) else Color.WHITE)
+
+## Perf: a surface was drawn under the items while the player stood still. The items, their looks and their places
+## are unchanged, only the heights the new mesh dropped from `_draw_y` are stale: re-read those, within the time
+## budget, instead of a full redraw (~600 tiles regrouped and every transform rewritten each second the chunks
+## round the player kept streaming put the craft and fight steps over their frame budget).
+func _reread_ground() -> void:
+	if _drawn.is_empty() or not origin_fn.is_valid() or not height_fn.is_valid():
+		redraw()
+		return
+	_ground_stale = false
+	_since_redraw = 0.0
+	_origin = origin_fn.call()
+	_surfaces = DrawnGround.surfaces_near(get_tree(), _origin, _drawn_from, DRAW_RADIUS + 8.0)
+	if _surfaces.is_empty():
+		_unread = []
+		_more_to_read = false
+		return
+	_unread = _drawn.filter(func(e: Array) -> bool: return not _draw_y.has(str(e[2])))
+	_continue_reads()
 
 ## Read the drawn height of the items the last redraw left unread, within the time budget, and move their instances.
 func _continue_reads() -> void:
@@ -575,6 +602,9 @@ func _continue_reads() -> void:
 	_budget_end_us = Time.get_ticks_usec() + DRAW_BUDGET_US
 	var left: Array = []
 	for e in _unread:
+		if Time.get_ticks_usec() > _budget_end_us:
+			left.append(e)   # over budget: not even the generator's height is asked, the instance stands where it is
+			continue
 		var mm: MultiMesh = e[0]
 		var id: String = e[2]
 		var y := _item_y(id, e[3], 0.0)
