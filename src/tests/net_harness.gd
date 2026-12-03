@@ -1,21 +1,16 @@
 extends Node
 ## Phase 39 — the two-client network harness.
 ## Every guarantee Phases 34–38 landed was proven at the ROUTING level: a test called
-## `NetworkingSlice._route_c2h(sender, payload)` with the sender handed in as an
-## argument and read the bus. Not one byte ever crossed a socket. This runner is the
-## missing half: it drives a REAL ENet session between two processes — the same
-## `NetworkingSlice.host()` / `join()` the game itself ships with, the same
-## `--server` / `--client` boot roles, real peer-id assignment — and asserts on what the
-## transport actually carried.
+## `NetworkingSlice._route_c2h(sender, payload)` with the sender handed in as an argument and read the bus. Not one byte
+## ever crossed a socket. This runner is the missing half: it drives a REAL ENet session between two processes — the
+## same `NetworkingSlice.host()` / `join()` the game itself ships with, the same `--server` / `--client` boot roles,
+## real peer-id assignment — and asserts on what the transport actually carried.
 ##
-## It cannot live in `TestSuite`. `TestSuite._run_tests()` is called synchronously from
-## `GameRoot._ready()` and has not a single `await` in its ~7,900 lines, deliberately, so
-## that its bus emissions cannot leak into production world state. An
-## `ENetMultiplayerPeer` only delivers when the tree ticks, so a socket-driven scenario
-## needs frames — which means its own boot mode and its own `await`-driven pump loop.
-## The parts of it that are PURE (the step table, the line format, the convergence
-## verdict) ARE registered in the synchronous suite, so they are still covered on every
-## boot.
+## It cannot live in `TestSuite`. `TestSuite._run_tests()` is called synchronously from `GameRoot._ready()` and has not
+## a single `await` in its ~7,900 lines, deliberately, so that its bus emissions cannot leak into production world
+## state. An `ENetMultiplayerPeer` only delivers when the tree ticks, so a socket-driven scenario needs frames — which
+## means its own boot mode and its own `await`-driven pump loop. The parts of it that are PURE (the step table, the line
+## format, the convergence verdict) ARE registered in the synchronous suite, so they are still covered on every boot.
 ##
 ## Design notes, all four load-bearing:
 ##
@@ -846,8 +841,7 @@ func _step_join_line_localized() -> void:
 ## the host's, and the host then sees the client's next position report from there.
 func _step_admin_teleport() -> void:
 	if _role == "host":
-		# The client counts the teleports it has seen when the step starts and waits for a newer one: give it time to
-		# get there, so the /bring is never the one it counts as old.
+		# Let the client count the teleports it has already seen first, so this /bring is never one it counts as old.
 		await _await_settle(1.0 * _time_scale)
 		var target := _bound_id()
 		var peer := _peer_id()
@@ -861,9 +855,8 @@ func _step_admin_teleport() -> void:
 		_report("admin_teleport", verdict(ok, true), "landed-within-1m" if ok else "no_landing")
 		return
 	# Phase 125 — home is recorded once the body stands on loaded ground, not at the instant the step starts.
-	# Only a teleport that arrives during this step is the /bring: on a lossy, jittered link (wan_bad) reports from
-	# earlier steps reach the host out of order and its speed check pulls the body back, so the list is not empty
-	# when the step starts, and taking its last entry judged an old pull-back while the host waited for the bring.
+	# Only a teleport during this step is the /bring: on wan_bad, out-of-order reports make the host pull the body
+	# back earlier, so the list may already hold an old pull-back when the step starts.
 	var before := _teleports_seen.size()
 	var home_loaded: bool = await _await_until(func(): return _root._chunk_manager.is_chunk_built(_root._player.get_world_pos()["chunk"]), _step_timeout())
 	var home: Dictionary = _root._player.get_world_pos()

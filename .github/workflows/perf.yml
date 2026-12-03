@@ -149,6 +149,9 @@ jobs:
           GODOT: /tmp/godot/Godot_v4.7-stable_linux.x86_64
           NET_HARNESS_LOGDIR: ${{ runner.temp }}/net-harness-wan-br
           NET_PROFILE: wan_br
+          # 300 s × the profile's 1.6 time scale (480 s) was too tight: main's passing runs took 442–449 s and
+          # one timed out with every step passing. Same base as the loopback harness in ci.yml.
+          NET_HARNESS_TIMEOUT: "480"
         run: |
           tools/net_harness.sh || exit 1
           # Print the predicted edit's timings for the log (report only: the step's verdict above already requires
