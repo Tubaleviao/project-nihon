@@ -595,7 +595,7 @@ static func _features_in(seed_v: int, x0: float, z0: float, x1: float, z1: float
 			if not lk.is_empty() and _disc_touches(lk, x0, z0, x1, z1):
 				out["lakes"].append(lk)
 	# Phase 245: with a planet bake loaded the rivers are the baked ones, not the local trace.
-	var bk: Variant = _bake_entry(seed_v)
+	var bk: Variant = _baked.get(seed_v)
 	if bk != null:
 		out["segs"].append_array(baked_segs(bk["bake"], float(bk["cell"]), x0, z0, x1, z1))
 		return out
@@ -628,44 +628,29 @@ static func _features_in(seed_v: int, x0: float, z0: float, x1: float, z1: float
 	return out
 
 static var _baked: Dictionary = {}   # seed → { bake: Dictionary, cell: float (m), macro: bool }
-## Guards `_baked`: worker threads (chunk and distant-band builds) read it while the main thread installs or
-## clears a bake (a client adopting the host's seed); an unguarded read during the write crashed the client.
-static var _baked_mutex := Mutex.new()
-
-static func _bake_entry(seed_v: int) -> Variant:
-	_baked_mutex.lock()
-	var bk: Variant = _baked.get(seed_v)
-	_baked_mutex.unlock()
-	return bk
 
 ## Phase 245 — read this seed's rivers from `bake` (`PlanetBake.bake_planet`), whose cells are `circumference_m / w`
 ## metres wide, instead of tracing them. Clears every cache. Main thread, before chunks build.
 ## Phase 302: with `macro` the macro height is the bake's too (`TerrainSlice.macro_height`); a world recorded at
 ## worldgen 14 keeps the noise macro height under its baked rivers.
 static func use_bake(seed_v: int, bake: Dictionary, circumference_m: float, macro: bool = true) -> void:
-	_baked_mutex.lock()
 	_baked[seed_v] = { "bake": bake, "cell": circumference_m / float(int(bake["w"])), "macro": macro }
-	_baked_mutex.unlock()
 	reset_cache()
 
 ## The bake entry (`{ bake, cell, macro }`) whose macro height this seed's ground reads, or null. Any thread.
 static func macro_bake(seed_v: int) -> Variant:
-	var bk: Variant = _bake_entry(seed_v)
+	var bk: Variant = _baked.get(seed_v)
 	return bk if bk != null and bool(bk["macro"]) else null
 
 static func clear_bake(seed_v: int) -> void:
-	_baked_mutex.lock()
 	_baked.erase(seed_v)
-	_baked_mutex.unlock()
 	reset_cache()
 
 static func clear_all_bakes() -> void:
-	_baked_mutex.lock()
 	_baked.clear()
-	_baked_mutex.unlock()
 
 static func has_bake(seed_v: int) -> bool:
-	return _bake_entry(seed_v) != null
+	return _baked.has(seed_v)
 
 ## The river segments (`[ax, az, bx, bz, surf_a, surf_b, half_end, half_start]`, as `water_at` reads them) of the baked
 ## river cells that touch the box: each river cell runs to the cell it drains to, its width from its flow, its surface
