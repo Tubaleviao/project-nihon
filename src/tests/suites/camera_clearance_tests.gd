@@ -11,6 +11,7 @@ func register() -> void:
 	_run_test("camera clearance: on flat open ground the camera distance is unchanged", _test_open_ground)
 	_run_test("camera clearance: the arm moves in at once and eases back out", _test_smooth)
 	_run_test("camera clearance: the voxel fallback reads logical columns after a scene origin shift", _test_shifted_origin)
+	_run_test("camera clearance: a still arm keeps its length for KEEP_MS, a moved or expired one reads again", _test_kept_arm)
 
 func _pit() -> VoxelSlice:
 	var v := _make_voxel()
@@ -86,4 +87,31 @@ func _test_shifted_origin() -> void:
 	assert_true(unshifted < 24.0, "the pit pulls the arm in (%.2f m)" % unshifted)
 	assert_eq(shifted, unshifted, "the same pit under a shifted origin gives the same arm")
 	assert_eq(CameraClearance.voxel_length(null, logical, b, 24.0, Vector3.ZERO), 24.0, "no voxel slice: the zoom distance")
+	v.free()
+
+## The cast and the voxel walk are kept while the arm holds still (a player crafting or fighting in place); the
+## sphere query is made once per caller. A move, a zoom or KEEP_MS passing reads both again.
+func _test_kept_arm() -> void:
+	var v := _pit()
+	var top := _top(v)
+	var arm := Node3D.new()
+	add_child(arm)
+	arm.global_transform = Transform3D(_basis(0.0, 60.0), Vector3(AIM.x, top + 2.0, AIM.z))
+	var fresh := CameraClearance.target_length(arm, 24.0, v, Vector3.ZERO, 0.3)
+	assert_true(fresh < 24.0, "the pit pulls the arm in (%.2f m)" % fresh)
+	var kept := {}
+	assert_eq(CameraClearance.target_length(arm, 24.0, v, Vector3.ZERO, 0.3, kept), fresh, "kept: the same length as a fresh read")
+	var params: Variant = kept.get("params")
+	assert_true(params != null, "the sphere query is kept for the next read")
+	kept["len"] = 5.5   # a marker: only a kept read returns it
+	assert_eq(CameraClearance.target_length(arm, 24.0, v, Vector3.ZERO, 0.3, kept), 5.5, "a still arm reuses the kept length")
+	arm.global_position += Vector3(0.0, 0.0, 1.0)
+	assert_true(CameraClearance.target_length(arm, 24.0, v, Vector3.ZERO, 0.3, kept) != 5.5, "a moved arm reads again")
+	assert_true(kept.get("params") == params, "with the same query object")
+	kept["len"] = 5.5
+	assert_true(CameraClearance.target_length(arm, 20.0, v, Vector3.ZERO, 0.3, kept) != 5.5, "a zoom reads again")
+	kept["len"] = 5.5
+	kept["at"] = int(kept["at"]) - CameraClearance.KEEP_MS - 1
+	assert_true(CameraClearance.target_length(arm, 20.0, v, Vector3.ZERO, 0.3, kept) != 5.5, "so does a kept length older than KEEP_MS")
+	arm.free()
 	v.free()

@@ -111,7 +111,7 @@ var _camera: Camera3D
 ## The zoom distance the scroll wheel sets; the camera sits closer when terrain is in the way.
 var _cam_distance: float = CAMERA_DISTANCE
 var _cam_arm_len: float = NAN   # the eased arm length, NAN until the first frame
-var _cam_kept := {}   # the camera's voxel walk, kept while the arm holds still (`CameraClearance.kept_length`)
+var _cam_kept := {}   # the camera arm length, kept while the arm holds still (`CameraClearance.target_length`)
 var _pivot:  Node3D           # horizontal yaw pivot under _body
 var _cam_arm: Node3D          # pitch arm under _pivot; its Y carries the camera's height smoothing
 var _flight_cam: Dictionary = { "lag": Vector3.ZERO, "boost": 0.0 }   # Phase 237: the eased camera trail and FOV widening
