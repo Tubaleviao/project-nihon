@@ -15,11 +15,19 @@ const WorldShape := preload("res://src/terrain/world_shape.gd")
 const MAX_PER_TILE := 4
 const MIN_UP := 0.2   # a triangle whose normal leans under this (an overhang or wall) carries no cover
 
+static var _table_memo: Dictionary = {}   # fabric data is constant for a run: one instance, so `plan_signature` can cache its hash
+static var _sig_table: Dictionary = {}    # the table whose hash is cached in `_sig_table_hash` (compared by identity)
+static var _sig_table_hash: int = 0
+static var _sig_mutex := Mutex.new()      # `plan_signature` runs on build workers and the main thread
+
 static func table() -> Dictionary:
+	if not _table_memo.is_empty():
+		return _table_memo
 	var r: Resource = GameData.WORLD_SYSTEMS.get("GroundCover", null)
 	if r == null:
 		return {}
-	return { "tile": float(r.get("tileMetres")), "fade": r.get("fade"), "kinds": r.get("kinds") }
+	_table_memo = { "tile": float(r.get("tileMetres")), "fade": r.get("fade"), "kinds": r.get("kinds") }
+	return _table_memo
 
 ## Draw distance in metres: the fabric base, or the graphics option `nihon/graphics/ground_cover_distance`,
 ## clamped to the fabric's range. 0 in the option switches ground cover off.
@@ -86,7 +94,15 @@ static func dominant_layer(w0: PackedByteArray, w1: PackedByteArray, i: int) -> 
 
 ## What a plan depends on besides the mesh: a stored plan is used only when this matches (disk-cached builds outlive fabric edits).
 static func plan_signature(seed_v: int, biome: String, t: Dictionary) -> int:
-	return str([seed_v, biome, t]).hash()
+	# The table is the costly part to stringify and is the same instance on every call: hash it once per instance.
+	# A different table (a test's own dictionary) misses the cache and replaces it.
+	_sig_mutex.lock()
+	if not is_same(t, _sig_table):
+		_sig_table = t
+		_sig_table_hash = str(t).hash()
+	var th := _sig_table_hash
+	_sig_mutex.unlock()
+	return [seed_v, biome, th].hash()
 
 ## Plants for one chunk from its built `arrays` (`vertices`, `normals`, `indices`, `custom0/1`, `smooth_vertex_count`,
 ## `local`, `lod`). Returns `[{ kind, pos (vertex space), normal, scale, yaw, rank }]` sorted for a stable order.

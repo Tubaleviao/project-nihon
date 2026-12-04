@@ -4,6 +4,12 @@ extends RefCounted
 ## `_record_generation` the build does), so the creatures stand on the ground the record describes; a chunk whose record
 ## is deferred is left for `_record_deferred`, and a chunk already spawned is skipped (the later build spawns nothing
 ## twice). Only a host (the creature slice authoritative) spawns anything. `cm` is the ChunkManager.
+##
+## Cost: up to (2*radius+1)^2 = 49 chunks are recorded and spawned synchronously on the host main thread per join.
+## This is deliberate and not spread over frames: the contents must exist before the join snapshot is built in the
+## same call (deferring them brings back the pop-in). Chunks already spawned are skipped, so a join into an area
+## another peer already loaded is cheap. The cost is measured by the perf workflow (perf.yml playtest/join budget),
+## not capped here (issue #796).
 
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")

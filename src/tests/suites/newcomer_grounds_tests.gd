@@ -7,6 +7,7 @@ const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const LooseItemSlice := preload("res://src/world/loose_item_slice.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const SafeStart := preload("res://src/creature/safe_start.gd")
 
 const SEED := 7
 
@@ -19,6 +20,9 @@ func register() -> void:
 	_run_test("newcomer grounds: a pick-up out of reach, of a taken item or of a made-up id is refused", _test_pick_refused)
 	_run_test("newcomer grounds: only allowed creatures spawn inside a ground", _test_creature_spawns)
 	_run_test("newcomer safe start: no hostile spawns round a first spawn, wanderers turn back", _test_safe_start)
+	_run_test("newcomer safe start: the roster choice, the plain host boot and a remote join all reach place_new_player", _test_safe_start_reached_by_every_new_character_path)
+	_run_test("newcomer safe start: the list of first spawn points is capped and merges near repeats", _test_safe_start_is_capped)
+	_run_test("creature visuals: a model never draws at scale 0", _test_drawn_scale_never_zero)
 	_run_test("join: the creatures round a joining peer are spawned before its snapshot, once", _test_prespawn_before_snapshot)
 	_run_test("creature visuals: a model that appears grows from nothing instead of popping in", _test_appear_scale)
 	_run_test("newcomer grounds: an aggressive creature turns back at the edge, a weak one walks in", _test_turn_back)
@@ -299,6 +303,43 @@ func _test_safe_start() -> void:
 	cs.terrain_slice = null
 	cs.free()
 
+func _test_safe_start_reached_by_every_new_character_path() -> void:
+	var peer := FileAccess.get_file_as_string("res://src/networking/peer_wiring.gd")
+	var place_at := peer.find("func place_new_player(")
+	var note_at := peer.find("root._creature.safe.note(", place_at)
+	assert_true(place_at >= 0 and note_at > place_at, "place_new_player notes the safe start")
+	assert_true(peer.find("\nfunc ", place_at + 10) == -1 or note_at < peer.find("\nfunc ", place_at + 10), "the note is inside place_new_player")
+	var first_boot_at := peer.find("func first_boot_spawn(")
+	assert_true(first_boot_at >= 0 and peer.find("place_new_player(root._registry.local_player_id", first_boot_at) > first_boot_at, "a host's first boot places through place_new_player")
+	var gr := FileAccess.get_file_as_string("res://src/core/game_root.gd")
+	var boot_at := gr.find("func _boot_host_as_character(")
+	assert_true(boot_at >= 0 and gr.find("_peer_wiring.first_boot_spawn()", boot_at) > boot_at, "_boot_host_as_character (the roster choice and the plain boot) places a new character")
+	var roster := FileAccess.get_file_as_string("res://src/character/roster_wiring.gd")
+	var enter_at := roster.find("func enter_local(")
+	assert_true(enter_at >= 0 and roster.find("root._boot_host_as_character()", enter_at) > enter_at, "a roster choice boots through _boot_host_as_character")
+	var reg := FileAccess.get_file_as_string("res://src/persistence/persistence_wiring.gd")
+	assert_true(reg.find("set_spawn_placer(root._peer_wiring.place_new_player)") >= 0, "a remote new character is placed by place_new_player")
+
+func _test_safe_start_is_capped() -> void:
+	var s := SafeStart.new()
+	var r := float(NewcomerGrounds.rule()["newcomerSafeRadius"])
+	s.note(Vector2(0.0, 0.0))
+	s.note(Vector2(0.0, r * 0.1))
+	assert_eq(s.starts.size(), 1, "a start within the merge share of one already noted is merged away")
+	for i in range(1, SafeStart.MAX_STARTS + 40):
+		s.note(Vector2(0.0, float(i) * r * 3.0))
+	assert_eq(s.starts.size(), SafeStart.MAX_STARTS, "the list stops at the cap")
+	assert_eq(s.starts[s.starts.size() - 1], Vector2(0.0, float(SafeStart.MAX_STARTS + 39) * r * 3.0), "the newest is kept")
+	assert_false(s.starts.has(Vector2(0.0, 0.0)), "the oldest was dropped")
+	assert_true(s.contains(s.starts[0]), "a kept start still protects")
+	var big: Array = []
+	for i in SafeStart.MAX_STARTS + 10:
+		big.append([0.0, float(i) * 1000.0])
+	var t := SafeStart.new()
+	t.from_data(big)
+	assert_eq(t.starts.size(), SafeStart.MAX_STARTS, "an oversized old save loads trimmed to the cap")
+	assert_eq(t.starts[0], Vector2(0.0, 10.0 * 1000.0), "keeping the newest")
+
 func _test_prespawn_before_snapshot() -> void:
 	var rig := _make_chunk_build_rig()
 	var cm: ChunkManager = rig["cm"]
@@ -339,6 +380,12 @@ func _test_appear_scale() -> void:
 	var mid: float = CreatureVisuals.appear_scale(CreatureVisuals.APPEAR_SECONDS * 0.5)
 	assert_true(mid > 0.0 and mid < 1.0, "growing in between")
 	assert_eq(CreatureVisuals.appear_scale(99.0), 1.0, "and stays full")
+
+func _test_drawn_scale_never_zero() -> void:
+	assert_eq(CreatureVisuals.drawn_scale(0.0), CreatureVisuals.MIN_APPEAR_SCALE, "a new model starts small, not at nothing")
+	assert_true(CreatureVisuals.drawn_scale(0.0) > 0.0, "a non-degenerate basis on frame one")
+	assert_eq(CreatureVisuals.drawn_scale(CreatureVisuals.APPEAR_SECONDS), 1.0, "full size when done")
+	assert_true(CreatureVisuals.drawn_scale(CreatureVisuals.APPEAR_SECONDS * 0.5) > CreatureVisuals.MIN_APPEAR_SCALE, "growing in between")
 
 func _test_claim_zone() -> void:
 	var w := _world()

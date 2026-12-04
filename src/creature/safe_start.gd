@@ -5,14 +5,23 @@ extends RefCounted
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 
+## At most this many first spawn points are kept (the newest); every hostile spawn and step scans them.
+const MAX_STARTS := 128
+## A point within this share of the safe radius of one already noted adds almost no cover and is not kept.
+const MERGE_RADIUS_SHARE := 0.25
+
 var starts: Array = []
 
-## Note a new character's first spawn point (a repeat of one already noted is ignored).
+## Note a new character's first spawn point (a repeat, or a point within MERGE_RADIUS_SHARE of the safe radius
+## of one already noted, is ignored; past MAX_STARTS the oldest is dropped).
 func note(xz: Vector2) -> void:
+	var merge_r := float(NewcomerGrounds.rule().get("newcomerSafeRadius", 0.0)) * MERGE_RADIUS_SHARE
 	for p in starts:
-		if (p as Vector2).distance_squared_to(xz) < 1.0:
+		if (p as Vector2).distance_squared_to(xz) < 1.0 or NewcomerGrounds.wrapped_distance(p as Vector2, xz) <= merge_r:
 			return
 	starts.append(xz)
+	while starts.size() > MAX_STARTS:
+		starts.remove_at(0)
 
 func to_data() -> Array:
 	var out: Array = []
@@ -26,6 +35,8 @@ func from_data(data: Variant) -> void:
 		for e in data:
 			if e is Array and (e as Array).size() >= 2 and (e[0] is float or e[0] is int) and (e[1] is float or e[1] is int):
 				starts.append(Vector2(float(e[0]), float(e[1])))
+	while starts.size() > MAX_STARTS:
+		starts.remove_at(0)
 
 ## Whether world X/Z `xz` is inside the safe radius of a noted first spawn point.
 func contains(xz: Vector2) -> bool:

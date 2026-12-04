@@ -9,12 +9,15 @@ const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 
 ## True when the op log `ops` of a tile leaves a road material on its top layer: replayed in order, a road `add`
-## sets the span, a later `remove` touching it or any `add` above it clears it, and an add of another material that
-## overlaps replaces it.
+## sets the span, a `remove` touching the span or an add of another material overlapping it clears it for good, and
+## an add of another material above the span only covers it: the road shows again once a later `remove` takes that
+## cover away (a block placed on a road, then mined).
 static func ops_leave_road(ops: Array) -> bool:
+	var eps := 0.000001
 	var road := false
 	var bottom := 0.0
 	var top := 0.0
+	var covers: Array = []   # [bottom, top] of the blocks laid above the road's span and not yet removed
 	for op in ops:
 		if not (op is Dictionary):
 			continue
@@ -29,11 +32,22 @@ static func ops_leave_road(ops: Array) -> bool:
 				road = true
 				bottom = b
 				top = t
-			elif road and t > bottom + 0.000001:
-				road = false   # another material laid over or beside the road's span
-		elif kind == "remove" and road and t > bottom + 0.000001 and b < top - 0.000001:
-			road = false
-	return road
+				covers = []
+			elif road and t > bottom + eps:
+				if b < top - eps:
+					road = false   # laid into the road's span: replaced
+				else:
+					covers.append([b, t])
+		elif kind == "remove" and road:
+			if t > bottom + eps and b < top - eps:
+				road = false
+			else:
+				var kept: Array = []
+				for c: Array in covers:
+					if not (b < float(c[1]) - eps and t > float(c[0]) + eps):
+						kept.append(c)
+				covers = kept
+	return road and covers.is_empty()
 
 ## Every road tile among `edits` (`{ "x,z": [ops] }`, the slice's `get_edits` shape), as `Vector2i` tiles.
 static func road_tiles(edits: Dictionary) -> Array:

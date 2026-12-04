@@ -9,7 +9,7 @@ const Rules := preload("res://src/terrain/ground_cover_rules.gd")
 const SHADER := preload("res://src/terrain/ground_cover.gdshader")
 
 static var _meshes: Dictionary = {}
-static var _materials: Dictionary = {}   # sway amount -> shared material (instance uniforms exhaust the GPU's per-instance slots)
+static var _materials: Dictionary = {}   # sway amount -> shared material (instance uniforms exhaust the GPU's per-instance slots). Keyed by sway only; fabric data is read once per run and there is no fabric reload path, so it cannot grow past the few sway values in use (#781 item closed: no reload path exists).
 
 ## The node for a chunk's built `arrays`, or null when nothing grows there (or ground cover is off).
 static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: String) -> Node3D:

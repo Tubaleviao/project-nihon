@@ -404,7 +404,13 @@ func _test_lod_rings_dug_material() -> void:
 	var tile := lchunk * (1 << level) * VoxelSlice.CHUNK_SIZE + Vector2i(40, 70)
 	var corner := VoxelLod.corner_m(level, lchunk)
 	var plain := VoxelLod.build_lod_arrays(level, lchunk, SEED)
-	var edited := VoxelLod.build_lod_arrays(level, lchunk, SEED, {}, { tile: 500.0 })
+	var per := int(round(LodRingPolicy.cell_meters(level) / VoxelSlice.TILE_SIZE))
+	var origin := Vector2i(floori(float(tile.x) / per) * per, floori(float(tile.y) / per) * per)
+	var dug_tops := {}
+	for dz in per:
+		for dx in per:
+			dug_tops[origin + Vector2i(dx, dz)] = -1000.0   # the whole cell dug far below the natural top
+	var edited := VoxelLod.build_lod_arrays(level, lchunk, SEED, {}, dug_tops)
 	var at := Vector2((tile.x + 0.5) * VoxelSlice.TILE_SIZE, (tile.y + 0.5) * VoxelSlice.TILE_SIZE) - corner
 	var count_plain := 0
 	var count_edited := 0

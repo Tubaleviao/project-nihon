@@ -498,6 +498,8 @@ func _process(_delta: float) -> void:
 	_m1.adapt_workers()
 	_near.tick()
 	_poll_region_reads()
+	if voxel_slice != null and voxel_slice.get("_edit") != null and voxel_slice._edit.has_method("release_laid_marks"):
+		voxel_slice._edit.release_laid_marks()   # #774: a laid chunk's `o` mark, once its boulder edits are saved
 	flush_records()
 	if _active:
 		_drain_load_queue()

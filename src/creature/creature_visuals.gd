@@ -39,6 +39,8 @@ const CORPSE_SECONDS := 8.0
 const HANDOFF_SECONDS := 3.0
 ## Phase 308 — a model that appears in view grows from nothing over this long, so a creature never pops in.
 const APPEAR_SECONDS := 0.5
+## A model never draws at exactly 0 (a degenerate basis for its first frame): it starts from this size.
+const MIN_APPEAR_SCALE := 0.01
 
 ## Phase 157 — seconds the body takes to travel from where it was struck to its landing, and the arc's height.
 const FALL_SECONDS := 0.35
@@ -443,7 +445,7 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		m["fall_t"] = float(m["fall_t"]) + delta
 		var u := clampf(float(m["fall_t"]) / FALL_SECONDS, 0.0, 1.0)
 		draw_pos = fall_start(m).lerp(pos, u) + Vector3(0.0, DeathPush.arc_height(u, FALL_ARC_M), 0.0)
-	var grown := appear_scale(float(m["appear"]))
+	var grown := drawn_scale(float(m["appear"]))
 	if grown < 1.0:
 		m["appear"] = float(m["appear"]) + delta
 	node.transform = Transform3D((_squash_of(iid, m, state, delta) * Basis(Vector3.UP, float(m["yaw"]))).scaled(Vector3.ONE * grown), draw_pos)
@@ -484,6 +486,10 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 ## Phase 308 — the size, 0 to 1, of a body `age` seconds after it appeared (a smooth ease).
 static func appear_scale(age: float) -> float:
 	return smoothstep(0.0, 1.0, clampf(age / APPEAR_SECONDS, 0.0, 1.0))
+
+## The scale a model is drawn at: `appear_scale`, but never below MIN_APPEAR_SCALE.
+static func drawn_scale(age: float) -> float:
+	return maxf(appear_scale(age), MIN_APPEAR_SCALE)
 
 ## Phase 192 — this frame's squash basis for a model: a spring pulls the squash toward the contact's depth
 ## times the type's give, so a bump presses in, overshoots into a little stretch when released and

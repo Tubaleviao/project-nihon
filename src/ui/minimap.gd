@@ -502,7 +502,7 @@ func _draw_outlined(pos: Vector2, text: String, col: Color) -> void:
 
 ## Phase 235 — road lines. `road_segments` is the roads this client knows, as world-XZ pairs, from the voxel slice's
 ## edits. Each tile's op log is replayed only when it changed (its length and last op, `_road_sig`), so a refresh
-## walks the edit keys but replays nothing that did not move; it runs when the slice's edit count changed (at most
+## walks the edit keys but replays nothing that did not move; it runs when the slice's edit count or edit revision changed (at most
 ## once per `ROAD_MIN_MSEC`) or every `ROAD_REFRESH_MSEC`. Past `ROAD_MAX_SEGMENTS` the ones nearest the player are
 ## kept. `road_lines` is the part inside a view of `view_size`, as screen-space pairs (a lone tile is a dot).
 const ROAD_COLOR := Color(0.96, 0.86, 0.55)
@@ -510,8 +510,13 @@ const ROAD_WIDTH := 2.0
 const ROAD_REFRESH_MSEC := 5000
 const ROAD_MIN_MSEC := 500
 const ROAD_MAX_SEGMENTS := 6000
-var _road_segments: Array = []
+const ROAD_RESORT_M := 64.0   # past this move since the last sort, a truncated set is re-sorted nearest first
+var _road_segments: Array = []        # what is drawn: `_road_all`, or its `road_max_segments` nearest the player
+var _road_all: Array = []             # every segment, unsorted, rebuilt when a tile changed
+var _road_sorted_at := Vector2.ZERO   # the player position `_road_segments` was cut for
+var road_max_segments: int = ROAD_MAX_SEGMENTS
 var _road_edit_count := -1
+var _road_edit_rev := -1              # sum of the slice's per-chunk edit revisions at the last refresh
 var _road_stamp := -ROAD_REFRESH_MSEC
 var _road_sig: Dictionary = {}     # tile key -> the op log signature last replayed
 var _road_tiles: Dictionary = {}   # Vector2i -> true, the road tiles known
@@ -525,9 +530,14 @@ func road_segments(force := false) -> Array:
 	var edits: Dictionary = vs._edits
 	var now := Time.get_ticks_msec()
 	var age := now - _road_stamp
-	if not force and (age < ROAD_MIN_MSEC or (edits.size() == _road_edit_count and age < ROAD_REFRESH_MSEC)):
+	var rev := 0
+	if "_edit_rev" in vs:
+		for r: Variant in (vs._edit_rev as Dictionary).values():
+			rev += int(r)
+	if not force and (age < ROAD_MIN_MSEC or (edits.size() == _road_edit_count and rev == _road_edit_rev and age < ROAD_REFRESH_MSEC)):
 		return _road_segments
 	_road_edit_count = edits.size()
+	_road_edit_rev = rev
 	_road_stamp = now
 	if _road_sig.size() > edits.size():
 		_road_sig.clear()   # edits were dropped (a new world, a reload): start over
@@ -552,18 +562,24 @@ func road_segments(force := false) -> Array:
 		else:
 			_road_tiles.erase(tile)
 		changed = changed or road != was
-	if not changed and not force:
+	var moved := _road_all.size() > road_max_segments and _player_pos.distance_to(_road_sorted_at) > ROAD_RESORT_M
+	if not changed and not force and not moved:
 		return _road_segments
-	var tiles: Array = _road_tiles.keys()
-	_road_segments = RoadMap.segments(tiles)
-	for t: Vector2i in RoadMap.lone_tiles(tiles):
-		var c := RoadMap.centre(t)
-		_road_segments.append([c, c])
-	if _road_segments.size() > ROAD_MAX_SEGMENTS:
+	if changed or force:
+		var tiles: Array = _road_tiles.keys()
+		_road_all = RoadMap.segments(tiles)
+		for t: Vector2i in RoadMap.lone_tiles(tiles):
+			var c := RoadMap.centre(t)
+			_road_all.append([c, c])
+	_road_sorted_at = _player_pos
+	if _road_all.size() > road_max_segments:
 		var at := _player_pos
+		_road_segments = _road_all.duplicate()
 		_road_segments.sort_custom(func(a: Array, b: Array) -> bool:
 			return (a[0] as Vector2).distance_squared_to(at) < (b[0] as Vector2).distance_squared_to(at))
-		_road_segments.resize(ROAD_MAX_SEGMENTS)
+		_road_segments.resize(road_max_segments)
+	else:
+		_road_segments = _road_all
 	return _road_segments
 
 static func _ops_sig(ops: Array) -> int:
