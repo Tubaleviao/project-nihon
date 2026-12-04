@@ -54,6 +54,7 @@ const SeamWrap       := preload("res://src/terrain/seam_wrap.gd")
 const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
 const CreatureMotion := preload("res://src/creature/creature_motion.gd")
+const CreatureSurface := preload("res://src/creature/creature_surface.gd")
 
 ## Global cap on live instances (0 = unbounded). Host-only; see `set_population_cap`.
 var _population_cap: int = 0
@@ -116,6 +117,7 @@ var _last_broadcast: Dictionary = {}
 
 ## Phase 294 — the creatures' remote motion (client tracks, far-creature hold on the host): `creature_motion.gd`.
 var _motion := CreatureMotion.new(self)
+var _surface := CreatureSurface.new(self)
 ## `() -> Dictionary` of player positions (world metres) on the host; unset means every creature counts as near.
 var player_positions: Callable = Callable()
 
@@ -327,15 +329,11 @@ func fresh_water_width(tile: Vector2i) -> float:
 
 ## The walkable height (column top) of `tile`, or NAN when there is no surface or the chunk is not loaded.
 func surface_at_tile(tile: Vector2i) -> float:
-	if voxel_slice == null:
-		return NAN
-	if chunk_built.is_valid():
-		var cs := _chunk_size()
-		var chunk := Vector2i(floori(float(tile.x) / float(cs)), floori(float(tile.y) / float(cs)))
-		if not bool(chunk_built.call(chunk)):
-			return NAN
-	var ts := _tile_size()
-	return float(voxel_slice.get_voxel_height_at(Vector2((float(tile.x) + 0.5) * ts, (float(tile.y) + 0.5) * ts)))
+	return _surface.at(tile)
+
+## A tile's surface is read once within an AI tick (see `CreatureSurface`).
+func begin_surface_memo() -> void: _surface.begin()
+func end_surface_memo() -> void: _surface.end()
 
 ## Tiles in one lap of the world (the seam), 0 when unwired.
 func lap_tiles() -> int:

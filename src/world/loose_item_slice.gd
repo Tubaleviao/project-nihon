@@ -56,8 +56,16 @@ var _more_to_read := false
 ## continuation reads only these and moves their instances, instead of redoing the whole redraw (grouping every
 ## item and walking every drawn surface again cost ~6 ms a frame on top of the reads while walking).
 var _unread: Array = []
+## Every instance the last redraw placed, `[multimesh, index, id, xz, basis, dx, dz]`: a surface drawn under a player
+## standing still re-reads only these instances' heights (`_reread_ground`) instead of redrawing them all.
+var _drawn: Array = []
 var _since_continue := 0.0
-const DRAW_BUDGET_US := 3000
+const DRAW_BUDGET_US := 2000   # the drawn-height reads of one redraw or continuation; the rest go on CONTINUE_SECONDS later
+## Perf: tile -> `_tile_entry` (an empty dictionary for a tile with no item), for `_tile_cache_seed` and `_tile_cache_fn`.
+var _tile_cache: Dictionary = {}
+var _tile_cache_seed := 0
+var _tile_cache_fn: Callable = Callable()
+const TILE_CACHE_MAX := 16384
 var inventory_slice: Node = null
 var player_registry: Node = null
 ## `() -> float`: the clock the regrow deadline uses (wall-clock seconds).
@@ -140,8 +148,10 @@ func _process(delta: float) -> void:
 		_since_redraw += delta
 		_since_continue += delta
 		var p: Vector3 = local_position.call()
-		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0 or (_ground_stale and _since_redraw >= REDRAW_MIN_SECONDS):
+		if Vector2(p.x, p.z).distance_to(_drawn_from) > 8.0:
 			redraw()
+		elif _ground_stale and _since_redraw >= REDRAW_MIN_SECONDS:
+			_reread_ground()
 		elif _more_to_read and _since_continue >= CONTINUE_SECONDS:
 			_continue_reads()
 
@@ -211,19 +221,51 @@ func is_taken(id: String) -> bool:
 
 ## Every untaken item within `radius` of `centre` (world XZ).
 func items_near(centre: Vector2, radius: float) -> Array:
+	return _entries_near(centre, radius).map(func(e: Dictionary) -> Dictionary: return e["it"])
+
+## `items_near` as tile-cache entries `{ it, h, dry, look }` (see `_tile_entry`).
+func _entries_near(centre: Vector2, radius: float) -> Array:
 	var out: Array = []
 	var seed_v := _seed()
+	_check_tile_cache(seed_v)
 	var t0 := Vector2i(floori((centre.x - radius) / TILE), floori((centre.y - radius) / TILE))
 	var t1 := Vector2i(floori((centre.x + radius) / TILE), floori((centre.y + radius) / TILE))
 	for tx in range(t0.x, t1.x + 1):
 		for tz in range(t0.y, t1.y + 1):
-			var it := item_at(seed_v, tx, tz)
-			if it.is_empty() or _taken.has(it["id"]):
+			var e := _tile_entry(seed_v, tx, tz)
+			if e.is_empty() or not bool(e["dry"]):
 				continue
-			if (it["xz"] as Vector2).distance_to(centre) > radius or not _dry(it["xz"]):
+			var it: Dictionary = e["it"]
+			if _taken.has(it["id"]) or (it["xz"] as Vector2).distance_to(centre) > radius:
 				continue
-			out.append(it)
+			out.append(e)
 	return out
+
+## Perf: a tile's generated item `it` with its logical ground height `h`, whether it is `dry`, and its drawn `look`
+## (filled by the first redraw), cached; an empty dictionary for a tile with no item. The item and the height are pure
+## functions of the seed and the generator (a recorded chunk never changes), and a redraw asks ~600 tiles of which a
+## step of 8 m changes about one row, so recomputing every hash and height each time cost ~12 ms a redraw.
+func _tile_entry(seed_v: int, tx: int, tz: int) -> Dictionary:
+	var key := Vector2i(tx, tz)
+	var hit: Variant = _tile_cache.get(key, null)
+	if hit != null:
+		return hit
+	var it := item_at(seed_v, tx, tz)
+	var e: Dictionary = {}
+	if not it.is_empty():
+		var h := float(height_fn.call(it["xz"])) if height_fn.is_valid() else NAN
+		e = { "it": it, "h": h, "dry": is_nan(h) or h >= WorldShape.sea_level() + 0.5, "look": {} }
+	if _tile_cache.size() >= TILE_CACHE_MAX:
+		_tile_cache.clear()
+	_tile_cache[key] = e
+	return e
+
+## Drop the tile cache when the seed or the height function it was filled with changed.
+func _check_tile_cache(seed_v: int) -> void:
+	if seed_v != _tile_cache_seed or height_fn != _tile_cache_fn:
+		_tile_cache.clear()
+		_tile_cache_seed = seed_v
+		_tile_cache_fn = height_fn
 
 ## The nearest untaken item within the pick reach of `centre`, or an empty dictionary.
 func nearest_pickable(centre: Vector2) -> Dictionary:
@@ -455,8 +497,9 @@ func redraw() -> void:
 	_since_redraw = 0.0
 	_since_continue = 0.0
 	_unread = []
-	var items := items_near(_drawn_from, DRAW_RADIUS)
-	if _draw_y.size() > 4 * maxi(items.size(), 64):
+	_drawn = []
+	var entries := _entries_near(_drawn_from, DRAW_RADIUS)
+	if _draw_y.size() > 4 * maxi(entries.size(), 64):
 		_draw_y.clear()   # items left behind
 	_surfaces = []
 	if origin_fn.is_valid() and height_fn.is_valid():
@@ -478,12 +521,22 @@ func redraw() -> void:
 	_root.global_position = Vector3(anchor.x, 0.0, anchor.z)
 	# Group the items by (kind, variant): one MultiMesh per group, its mesh from the kind's model.
 	var groups: Dictionary = {}
-	for it in items:
-		var look := look_at_tile(it["tile"], str(it["kind"]), variant_keys(str(it["kind"])).size())
+	var variants: Dictionary = {}   # kind -> variant_keys(kind), asked once per redraw
+	for e in entries:
+		var it: Dictionary = e["it"]
+		var kind0 := str(it["kind"])
+		if not variants.has(kind0):
+			variants[kind0] = variant_keys(kind0)
+		var n_variants := (variants[kind0] as Array).size()
+		var look: Dictionary = e["look"]
+		if look.is_empty() or int(look["count"]) != n_variants:
+			look = look_at_tile(it["tile"], kind0, n_variants)
+			look["count"] = n_variants
+			e["look"] = look   # kept in the tile cache
 		var gk := "%s#%d" % [it["kind"], look["variant"]]
 		if not groups.has(gk):
 			groups[gk] = []
-		groups[gk].append([it, look])
+		groups[gk].append([it, look, float(e["h"])])
 	for gk in _mmis.keys():
 		if not groups.has(gk):
 			(_mmis[gk] as MultiMeshInstance3D).multimesh.instance_count = 0
@@ -497,7 +550,7 @@ func redraw() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
-			var model := loose_mesh(variant_keys(kind)[int(list[0][1]["variant"])], kind)
+			var model := loose_mesh((variants[kind] as Array)[int(list[0][1]["variant"])], kind)
 			mm.mesh = model if model != null else fallback_box()
 			mmi.set_meta("fallback", model == null)
 			mmi.multimesh = mm
@@ -514,12 +567,33 @@ func redraw() -> void:
 			var dx := float(t.x) * TILE + float(jit.x) - ax
 			var dz := float(t.y) * TILE + float(jit.y) - az
 			var id := str(it["id"])
-			var y := _item_y(id, xz, p.y)
+			var y := _item_y(id, xz, p.y, float(list[i][2]))
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
 			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + 0.09, dz)))
+			var rec := [mm2, i, id, xz, basis, dx, dz]
+			_drawn.append(rec)
 			if not _draw_y.has(id) and not _surfaces.is_empty():
-				_unread.append([mm2, i, id, xz, basis, dx, dz])
+				_unread.append(rec)
 			mm2.set_instance_color(i, _fallback_color(kind) if mmi.get_meta("fallback", false) else Color.WHITE)
+
+## Perf: a surface was drawn under the items while the player stood still. The items, their looks and their places
+## are unchanged, only the heights the new mesh dropped from `_draw_y` are stale: re-read those, within the time
+## budget, instead of a full redraw (~600 tiles regrouped and every transform rewritten each second the chunks
+## round the player kept streaming put the craft and fight steps over their frame budget).
+func _reread_ground() -> void:
+	if _drawn.is_empty() or not origin_fn.is_valid() or not height_fn.is_valid():
+		redraw()
+		return
+	_ground_stale = false
+	_since_redraw = 0.0
+	_origin = origin_fn.call()
+	_surfaces = DrawnGround.surfaces_near(get_tree(), _origin, _drawn_from, DRAW_RADIUS + 8.0)
+	if _surfaces.is_empty():
+		_unread = []
+		_more_to_read = false
+		return
+	_unread = _drawn.filter(func(e: Array) -> bool: return not _draw_y.has(str(e[2])))
+	_continue_reads()
 
 ## Read the drawn height of the items the last redraw left unread, within the time budget, and move their instances.
 func _continue_reads() -> void:
@@ -528,6 +602,9 @@ func _continue_reads() -> void:
 	_budget_end_us = Time.get_ticks_usec() + DRAW_BUDGET_US
 	var left: Array = []
 	for e in _unread:
+		if Time.get_ticks_usec() > _budget_end_us:
+			left.append(e)   # over budget: not even the generator's height is asked, the instance stands where it is
+			continue
 		var mm: MultiMesh = e[0]
 		var id: String = e[2]
 		var y := _item_y(id, e[3], 0.0)
@@ -542,12 +619,12 @@ func _continue_reads() -> void:
 ## The y an item is drawn at (Phase 305): the drawn ground when a mesh is there, else the generator. Reading the
 ## drawn surface costs ~0.6 ms an item, so the heights are kept per item until a surface is drawn, and a redraw
 ## reads at most DRAW_BUDGET_US of them: the rest stand on the generator's height until the next redraw.
-func _item_y(id: String, xz: Vector2, fallback: float) -> float:
+func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NAN) -> float:
 	if not height_fn.is_valid():
 		return fallback
 	if _draw_y.has(id):
 		return float((_draw_y[id] as Dictionary)["y"])
-	var logical := float(height_fn.call(xz))
+	var logical := known_logical if not is_nan(known_logical) else float(height_fn.call(xz))
 	if _surfaces.is_empty() or Time.get_ticks_usec() > _budget_end_us:
 		if not _surfaces.is_empty():
 			_more_to_read = true

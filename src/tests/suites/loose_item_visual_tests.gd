@@ -12,6 +12,7 @@ func register() -> void:
 	_run_test("loose items: a missing model key falls back to a box with a vertex-colour material", _test_fallback)
 	_run_test("loose items: the same tile gives the same yaw, scale and variant, within bounds", _test_look_deterministic)
 	_run_test("loose items: an absent variant key is never picked and every loose kind has placeholder models", _test_variants)
+	_run_test("loose items: the tile cache answers as the generator does and drops itself when the height function changes", _test_tile_cache)
 
 func _drawn() -> Dictionary:
 	var h := func(_p: Vector2) -> float: return 100.0
@@ -69,3 +70,27 @@ func _test_variants() -> void:
 		for tx in 100:
 			assert_true(int(LooseItemSlice.look_at_tile(Vector2i(tx, 0), kind, keys.size())["variant"]) < keys.size(), "picked variant exists")
 	assert_eq(LooseItemSlice.look_at_tile(Vector2i(3, 4), "Branch", 1)["variant"], 0, "one key means variant 0")
+
+## Perf: `items_near` reads a per-tile cache; a second ask returns the same items, a taken item still drops out, and a
+## new height function (another world) is not answered from the old one's cache.
+func _test_tile_cache() -> void:
+	var dry := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, dry)
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	l.height_fn = dry
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	var first: Array = l.items_near(c, 40.0)
+	assert_true(first.size() > 0, "items near the ground's centre (%d)" % first.size())
+	var expect: Array = []
+	for it in first:
+		var t: Vector2i = it["tile"]
+		expect.append(LooseItemSlice.item_at(SEED, t.x, t.y))
+	assert_eq(first, expect, "each cached item is the generator's item for its tile, with no extra fields")
+	assert_eq(l.items_near(c, 40.0), first, "a second ask from the cache gives the same items")
+	l._taken[str(first[0]["id"])] = 1.0
+	assert_eq(l.items_near(c, 40.0).size(), first.size() - 1, "a taken item drops out of a cached ask")
+	l._taken.clear()
+	l.height_fn = func(_p: Vector2) -> float: return -1000.0   # all under the sea
+	assert_eq(l.items_near(c, 40.0).size(), 0, "a new height function is asked again, not answered from the cache")
+	l.free()

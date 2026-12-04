@@ -21,6 +21,7 @@ const TickProbe := preload("res://src/core/tick_probe.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const Horizon := preload("res://src/terrain/horizon.gd")
 const DistantPaint := preload("res://src/terrain/distant_paint.gd")
+const ClimateField := preload("res://src/terrain/climate_field.gd")
 const CHUNK_METERS := 32.0   # TerrainSlice.CHUNK_SIZE * TILE_SIZE
 const RING_FACTOR := 10      ## the ring reaches this many times the voxel window's extent
 const GRID := 64             ## cells per side of the ring's lattice
@@ -141,6 +142,21 @@ const FILL_PER_CALL := 3   ## patches built per `set_unbuilt` call (each samples
 ## ~1–2.5 ms, so three in one frame were a 3–7 ms spike every time the window moved.
 const FILL_BUDGET_USEC := 1000
 var _fills: Dictionary = {}   ## Vector2i chunk -> MeshInstance3D
+## Patch meshes are built on `WorkerThreadPool` tasks (the default): a patch's (FILL_CELLS+1)² generator reads cost
+## 2–4 ms of the main thread on every frame that made one, the worst frames of a step that starts after a teleport.
+## The main thread only makes the mesh from the worker's arrays, so a patch stands a frame or two after its chunk
+## is listed. False builds each one in the call, as before (the suite's pacing tests).
+var fills_on_workers := true
+## Vector2i chunk -> FillJob in flight (at most FILL_PER_CALL).
+var _fill_jobs: Dictionary = {}
+
+## One patch build on a worker: the inputs are copied in before it starts, `arrays` is written by the worker
+## and read only after `wait_for_task_completion`.
+class FillJob extends RefCounted:
+	var task := -1
+	var seed_v := 0   ## the world the patch was built for: a restream meanwhile drops it
+	var arrays: Array = []   ## the surface arrays; the mesh itself is made on the main thread (`fill_mesh_of`)
+
 ## Phase 194 — the inputs `rebuild` last made patches for, and whether it left some unmade.
 var _unbuilt_key: Array = []
 var _fills_owed := false
@@ -161,29 +177,76 @@ func set_unbuilt(chunks: Array, near: Vector2i = Vector2i.ZERO, budget_usec: int
 		if not want.has(c):
 			(_fills[c] as MeshInstance3D).free()
 			_fills.erase(c)
+	if fills_on_workers:
+		_harvest_fill_jobs(want, false)
 	var fresh: Array = []
 	for c in want:
-		if not _fills.has(c):
+		if not _fills.has(c) and not _fill_jobs.has(c):
 			fresh.append(c)
 	fresh.sort_custom(func(a, b): return (a - near).length_squared() < (b - near).length_squared())
 	var made := 0
 	var t0 := Time.get_ticks_usec()
 	for c: Vector2i in fresh:
+		if fills_on_workers:
+			if _fill_jobs.size() >= FILL_PER_CALL:
+				break
+			_start_fill_job(c)
+			continue
 		if made >= FILL_PER_CALL or (made > 0 and budget_usec > 0 and Time.get_ticks_usec() - t0 >= budget_usec):
 			break
 		made += 1
-		var circ_chunks := TerrainSliceScript.circumference_chunks()
-		var snap: Dictionary = ChunkRecords.snapshot_near(c, 1, circ_chunks) if not ChunkRecords.is_empty() else {}
-		var mi := MeshInstance3D.new()
-		mi.name = "Fill_%d_%d" % [c.x, c.y]
-		mi.mesh = build_fill_mesh(world_seed, circumference_m, c, snap)
-		mi.material_override = Horizon.curvature_material(circumference_m)
-		mi.layers = 1 | RING_RENDER_LAYER
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = _origin.value
-		add_child(mi)
-		_fills[c] = mi
+		_attach_fill(c, build_fill_mesh(world_seed, circumference_m, c, _fill_snap(c)))
 	return _fills.size()
+
+## True while a patch build is in flight on a worker.
+func fills_pending() -> bool:
+	return not _fill_jobs.is_empty()
+
+## The recorded corners a patch for `chunk` reads (taken on the main thread: the records change there).
+func _fill_snap(chunk: Vector2i) -> Dictionary:
+	if ChunkRecords.is_empty():
+		return {}
+	return ChunkRecords.snapshot_near(chunk, 1, TerrainSliceScript.circumference_chunks())
+
+func _attach_fill(chunk: Vector2i, mesh: ArrayMesh) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Fill_%d_%d" % [chunk.x, chunk.y]
+	mi.mesh = mesh
+	mi.material_override = Horizon.curvature_material(circumference_m)
+	mi.layers = 1 | RING_RENDER_LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = _origin.value
+	add_child(mi)
+	_fills[chunk] = mi
+
+func _start_fill_job(chunk: Vector2i) -> void:
+	# Everything a patch reads from the fabric is snapshotted here, on the main thread, never first on a worker:
+	# the world shape and polar caches (as `rebuild` does), the biome envelopes `biome_at` picks from (TerrainSlice
+	# warms them in `_ready`; a ring without one would paint a worker's patch from an empty table) and the layer table.
+	WorldShape.warm()
+	TerrainSliceScript.warm_polar_caches()
+	ClimateField.warm()
+	DistantPaint.TerrainWeights.table()
+	var job := FillJob.new()
+	job.seed_v = world_seed
+	# A static function handed plain values (see `_start`): a task bound to this node would lock it.
+	job.task = WorkerThreadPool.add_task(Callable(get_script(), "_fill_job").bind(job, world_seed, circumference_m, chunk, _fill_snap(chunk)))
+	_fill_jobs[chunk] = job
+
+static func _fill_job(job: FillJob, seed_v: int, w: float, chunk: Vector2i, snap: Dictionary) -> void:
+	job.arrays = build_fill_arrays(seed_v, w, chunk, snap)
+
+## Attach every finished patch whose chunk is still in `want` (a chunk built meanwhile drops its result).
+## With `block`, waits for the builds still running first; `want` null keeps none (teardown).
+func _harvest_fill_jobs(want: Variant, block: bool) -> void:
+	for c: Vector2i in _fill_jobs.keys():
+		var job: FillJob = _fill_jobs[c]
+		if not block and not WorkerThreadPool.is_task_completed(job.task):
+			continue
+		WorkerThreadPool.wait_for_task_completion(job.task)
+		_fill_jobs.erase(c)
+		if want is Dictionary and (want as Dictionary).has(c) and not _fills.has(c) and not job.arrays.is_empty() and job.seed_v == world_seed:
+			_attach_fill(c, fill_mesh_of(job.arrays))
 
 ## True when a patch stands under `chunk`.
 func covers_chunk(chunk: Vector2i) -> bool:
@@ -194,6 +257,10 @@ func fill_count() -> int:
 
 ## The patch for `chunk`: `FILL_CELLS`² quads over its 32 m square, heights as the ring's (`ground_at`).
 static func build_fill_mesh(seed_v: int, w: float, chunk: Vector2i, snap: Dictionary = {}) -> ArrayMesh:
+	return fill_mesh_of(build_fill_arrays(seed_v, w, chunk, snap))
+
+## The patch's surface arrays (pure data: safe on a worker, where no mesh is made; see `fill_mesh_of`).
+static func build_fill_arrays(seed_v: int, w: float, chunk: Vector2i, snap: Dictionary = {}) -> Array:
 	var noise := FastNoiseLite.new()
 	TerrainSliceScript.configure_noise(noise, seed_v)
 	var sea := WorldShape.sea_level()
@@ -230,6 +297,10 @@ static func build_fill_mesh(seed_v: int, w: float, chunk: Vector2i, snap: Dictio
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+## A patch's mesh from `build_fill_arrays`. Main thread: the rendering server's mesh is made here, never on a worker.
+static func fill_mesh_of(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -333,7 +404,8 @@ func rebuild(center: Vector2, radius_chunks: int, chunks: Node = null, hole: Rec
 			_unbuilt_key = key
 			TickProbe.begin("distant_fills")   # Phase 183 — the playtest profiler's view of the fill patches
 			var unbuilt: Array = chunks.unbuilt_window_chunks()
-			_fills_owed = set_unbuilt(unbuilt, chunks.player_chunk(), FILL_BUDGET_USEC) < unbuilt.size()
+			# A patch in flight on a worker keeps the list read, so the next frame attaches it.
+			_fills_owed = set_unbuilt(unbuilt, chunks.player_chunk(), FILL_BUDGET_USEC) < unbuilt.size() or fills_pending()
 			TickProbe.end()
 	var lod_hole := hole.size.x > 0.0
 	window_half_m = hole.size.x * 0.5 if lod_hole else (float(radius_chunks) + 0.5) * CHUNK_METERS
@@ -487,6 +559,9 @@ func _notification(what: int) -> void:
 		_join_worker(false)
 
 func _join_worker(remember: bool) -> void:
+	if fills_pending():
+		_harvest_fill_jobs(null, true)   # joined and dropped: the next `rebuild` reads the list again
+		_fills_owed = true
 	if _task < 0:
 		return
 	if _control != null:
