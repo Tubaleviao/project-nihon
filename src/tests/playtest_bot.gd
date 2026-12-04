@@ -31,8 +31,7 @@ const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WaystoneSlice := preload("res://src/world/waystone_slice.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
-const Horizon := preload("res://src/terrain/horizon.gd")
-const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
+const Horizon := preload("res://src/terrain/horizon.gd"); const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
 const DistantBands := preload("res://src/terrain/distant_bands.gd")
 const LodTerrain := preload("res://src/terrain/lod_terrain.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
@@ -49,7 +48,7 @@ const ChestWiring := preload("res://src/world/chest_wiring.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const TutorialRules := preload("res://src/tutorial/tutorial_rules.gd")
-const WorkTime := preload("res://src/core/work_time.gd")
+const WorkTime := preload("res://src/core/work_time.gd"); const _Diag := preload("res://src/tests/playtest_diag.gd")
 
 const ARG := "--playtest-bot"
 const OUT_DIR := "res://playtest"
@@ -1444,17 +1443,7 @@ func _unlock(tech_id: String) -> String:
 	var before := _researched.size()
 	GameBus.research_requested.emit(tech_id)
 	if _researched.size() == before or not bool(_researched.back()["success"]):
-		if _researched.size() == before:
-			return "no research_resolved"
-		var reason := str(_researched.back()["reason"])
-		if reason == "missing_materials":
-			var missing: Array = []
-			for entry in t.get_tech_data(tech_id).get("researchMaterials", []):
-				var have: int = int(_root._inventory.get_item_count(str(entry["item"])))
-				if have < int(entry["quantity"]):
-					missing.append("%s %d/%d" % [str(entry["item"]), have, int(entry["quantity"])])
-			reason += " [%s; pack %.1f of %.1f kg]" % [", ".join(missing), _root._inventory.get_current_weight(), _root._inventory.get_max_weight()]
-		return reason
+		return _Diag.research_detail(_root, t.get_tech_data(tech_id), str(_researched.back()["reason"])) if _researched.size() > before else "no research_resolved"
 	# The research clock runs on wall time: wait for the unlock it ends in.
 	var unlocked: bool = await _until(func(): return t.is_unlocked(tech_id, pid), STEP_TIMEOUT_SECS)
 	return "" if unlocked else "research did not finish"
@@ -1526,14 +1515,6 @@ func _place_walking(station_type: String, tries: int) -> int:
 		_key(KEY_W, false)
 	return 0
 
-## Why a placement of `station_type` is refused now, for a step's failure message: the station slice's blocker at the
-## aimed spot (or "no blocker" when aim or the item was the problem), the held placer item, the pack count and position.
-func _refusal_detail(station_type: String) -> String:
-	var station = _root._station
-	var item := StationRules.placement_item(station_type)
-	var why: String = station.placement_blocker(station_type, station.snap_to_grid(_root._player._station_target()))
-	return "blocker %s; placer item '%s', held '%s', pack %d; at %s" % [why if why != "" else "none (aim or item)", item, _root._player._station_placer.item, int(_root._inventory.get_item_count(item)), str(_player_pos().snapped(Vector3.ONE * 0.1))]
-
 ## True once the body is within crafting reach of a `station_type`. When it is not, the body is walked (a
 ## teleport) to station `station_id`. Returns whether it is in reach after that.
 func _reach_station(station_type: String, station_id: String) -> bool:
@@ -1595,8 +1576,7 @@ func _step_create() -> Array:
 	await _until(func(): return false, 0.5)
 	# Phase 307 — a new world starts in the morning: the sun the first screenshot is taken under is above the horizon.
 	var clock: WorldClock = _root._clock
-	var year_frac: float = WorldClock.year_fraction(clock.time_days, clock.year_length_days)
-	var decl_deg: float = WorldClock.declination_deg(year_frac, clock.axial_tilt)
+	var decl_deg: float = WorldClock.declination_deg(WorldClock.year_fraction(clock.time_days, clock.year_length_days), clock.axial_tilt)
 	var sun_deg: float = WorldClock.sun_elevation_deg(0.0, decl_deg, WorldClock.day_phase(clock.time_days))   # latitude 0: the spawn is on the equator of the test frame
 	await _screenshot("create")
 	var rig := bool(screen.has_rig())
@@ -1669,7 +1649,7 @@ func _step_place() -> Array:
 		placed = await _place_with_keys("forge")
 		if placed > 0:
 			break
-	var built: String = str(_root._work_anim_wiring.last_clip.get(1, "")); return [placed > 0 and built == "build", "placed %s (clip %s)" % [str(_placed.back()[0]), built] if placed > 0 else "forge placement refused (%s)" % _refusal_detail("forge")]
+	var built: String = str(_root._work_anim_wiring.last_clip.get(1, "")); return [placed > 0 and built == "build", "placed %s (clip %s)" % [str(_placed.back()[0]), built] if placed > 0 else "forge placement refused (%s)" % _Diag.refusal_detail(_root, "forge", _player_pos())]
 
 ## Fight: a creature set down within reach loses HP to the player's melee round and is drawn as a model.
 func _step_fight() -> Array:

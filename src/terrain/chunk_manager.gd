@@ -487,19 +487,16 @@ var _first_ring: Dictionary = {}
 var _first_ring_center: Vector2i = Vector2i.ZERO
 
 func _process(_delta: float) -> void:
-	# Phase 42 review — the APPLY pass runs whether or not streaming is active. `stop()`
-	# only ends NEW work; a build already in flight belongs to a chunk that is still
-	# loaded, and while the poll sat behind the `_active` guard nothing applied it and
-	# nothing awaited it — the chunk was left without a mesh and the task's result sat in
-	# the pool until shutdown (the same exit-134 leak `_exit_tree` now closes there).
+	# Phase 42 review — the APPLY pass runs whether or not streaming is active. `stop()` only ends NEW work; a build
+	# already in flight belongs to a chunk that is still loaded, and while the poll sat behind the `_active` guard nothing applied it and
+	# nothing awaited it — the chunk was left without a mesh and the task's result sat in the pool until shutdown.
 	TickProbe.begin("chunks")   # Phase 162 — the stress run's per-phase tick cost
 	begin_pump()
 	_apply_finished_builds()
 	_m1.adapt_workers()
 	_near.tick()
 	_poll_region_reads()
-	if voxel_slice != null and voxel_slice.get("_edit") != null and voxel_slice._edit.has_method("release_laid_marks"):
-		voxel_slice._edit.release_laid_marks()   # #774: a laid chunk's `o` mark, once its boulder edits are saved
+	if voxel_slice != null and "_edit" in voxel_slice: voxel_slice._edit.release_laid_marks()   # #774: a laid chunk's `o` mark, once its boulder edits are saved
 	flush_records()
 	if _active:
 		_drain_load_queue()
