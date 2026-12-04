@@ -65,41 +65,45 @@ static func smooth(current: float, target: float, delta: float) -> float:
 ## collision layer, then the voxel field of `voxel_slice` (when given) as a fallback that needs no collider.
 ## `shift` is the scene origin offset (scene position = logical position + shift); `ground_clearance` backs the
 ## cast's hit off the surface.
-## `kept` (the caller's own dictionary, empty at first) keeps the voxel walk while the arm holds still: see `kept_length`.
+## `kept` (the caller's own dictionary, empty at first) keeps the result while the arm holds still: see `KEEP_MS`.
 static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shift: Vector3, ground_clearance: float,
 		kept: Variant = null) -> float:
 	var from := arm.global_position
 	var basis := arm.global_transform.basis
-	var back := basis.z.normalized()
-	var shape := SphereShape3D.new()
-	shape.radius = RADIUS
-	var params := PhysicsShapeQueryParameters3D.new()
-	params.shape = shape
+	if not (kept is Dictionary):
+		return minf(cast_length(arm, from, basis, distance, ground_clearance, {}), voxel_length(voxel_slice, from, basis, distance, shift))
+	var k: Dictionary = kept
+	var key := [(from - shift).snapped(Vector3.ONE * 0.02), basis.z.snapped(Vector3.ONE * 0.002), distance, ground_clearance, voxel_slice]
+	var now := Time.get_ticks_msec()
+	if key != k.get("key", []) or now - int(k.get("at", -KEEP_MS - 1)) > KEEP_MS:
+		k["key"] = key
+		k["at"] = now
+		k["len"] = minf(cast_length(arm, from, basis, distance, ground_clearance, k), voxel_length(voxel_slice, from, basis, distance, shift))
+	return float(k["len"])
+
+## How long a kept arm length stands for a still arm (a player crafting or fighting in place): an edit or a chunk's
+## collision arriving beside the camera shows within this. Both reads are kept: the voxel walk is up to ~25 samples
+## of seven points, and the sphere cast a physics query.
+const KEEP_MS := 250
+
+## The sphere cast's arm length (`distance` when nothing is hit). The shape and the query are made once and kept in
+## `reuse` (the caller's dictionary): a new `SphereShape3D` each frame was a physics shape made and freed per frame.
+static func cast_length(arm: Node3D, from: Vector3, basis: Basis, distance: float, ground_clearance: float, reuse: Dictionary) -> float:
+	var params: PhysicsShapeQueryParameters3D = reuse.get("params")
+	if params == null:
+		var shape := SphereShape3D.new()
+		shape.radius = RADIUS
+		params = PhysicsShapeQueryParameters3D.new()
+		params.shape = shape
+		params.collision_mask = TERRAIN_LAYER
+		reuse["params"] = params
 	params.transform = Transform3D(Basis.IDENTITY, from)
-	params.motion = back * distance
-	params.collision_mask = TERRAIN_LAYER
-	var target := distance
+	params.motion = basis.z.normalized() * distance
 	var fractions := arm.get_world_3d().direct_space_state.cast_motion(params)
 	if fractions.size() == 2 and fractions[0] < 1.0:
 		var hit := fractions[0] * distance + RADIUS
-		target = minf(distance, maxf(hit - ground_clearance, MIN_ARM))
-	if kept is Dictionary:
-		return minf(target, kept_length(kept, voxel_slice, from, basis, distance, shift))
-	return minf(target, voxel_length(voxel_slice, from, basis, distance, shift))
-
-## How long a kept voxel walk stands for a still arm: an edit beside the camera shows within this.
-const KEEP_MS := 250
-
-## `voxel_length`, kept in `kept` while the arm holds still in the world (a player crafting or fighting in place) for
-## at most KEEP_MS: the walk is up to ~25 samples of seven points, every frame otherwise.
-static func kept_length(kept: Dictionary, voxel_slice: Object, from: Vector3, basis: Basis, distance: float, shift: Vector3) -> float:
-	var key := [(from - shift).snapped(Vector3.ONE * 0.02), basis.z.snapped(Vector3.ONE * 0.002), distance, voxel_slice]
-	var now := Time.get_ticks_msec()
-	if key != kept.get("key", []) or now - int(kept.get("at", -KEEP_MS - 1)) > KEEP_MS:
-		kept["key"] = key
-		kept["at"] = now
-		kept["len"] = voxel_length(voxel_slice, from, basis, distance, shift)
-	return float(kept["len"])
+		return minf(distance, maxf(hit - ground_clearance, MIN_ARM))
+	return distance
 
 ## The voxel-field arm length for an arm at scene position `from` with `basis` (+Z the way back), or `distance` when
 ## there is no voxel slice. `shift` is the scene origin offset: the walk runs in logical positions (`from - shift`),

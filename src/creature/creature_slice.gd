@@ -122,6 +122,7 @@ var player_positions: Callable = Callable()
 func _ready() -> void:
 	GameBus.creature_died.connect(_on_creature_died)
 	GameBus.creature_state_changed.connect(_on_creature_state_changed)
+	GameBus.block_changed.connect(_on_block_changed_memo)
 	if render_visuals:
 		_build_pool()
 		_build_visuals()
@@ -329,6 +330,33 @@ func fresh_water_width(tile: Vector2i) -> float:
 func surface_at_tile(tile: Vector2i) -> float:
 	if voxel_slice == null:
 		return NAN
+	if _surface_memo_on:
+		var hit: Variant = _surface_memo.get(tile)
+		if hit != null:
+			return hit
+		var v := _surface_read(tile)
+		_surface_memo[tile] = v
+		return v
+	return _surface_read(tile)
+
+## Within one AI tick (`begin_surface_memo` .. `end_surface_memo`) a tile's surface is read once: a walking creature
+## asked for its own tile three times a frame (its walk, the step's ground snap, a shove), each a chunk-key string and a
+## column read. Nothing in the tick changes the ground; a block change clears the memo all the same.
+var _surface_memo: Dictionary = {}
+var _surface_memo_on := false
+
+func begin_surface_memo() -> void:
+	_surface_memo.clear()
+	_surface_memo_on = true
+
+func end_surface_memo() -> void:
+	_surface_memo_on = false
+	_surface_memo.clear()
+
+func _on_block_changed_memo(_action: String, _position: Vector3, _normal: Vector3, _material: String) -> void:
+	_surface_memo.clear()
+
+func _surface_read(tile: Vector2i) -> float:
 	if chunk_built.is_valid():
 		var cs := _chunk_size()
 		var chunk := Vector2i(floori(float(tile.x) / float(cs)), floori(float(tile.y) / float(cs)))

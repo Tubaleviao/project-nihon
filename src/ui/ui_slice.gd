@@ -1140,7 +1140,8 @@ func _on_research_resolved(result: Dictionary) -> void:
 			_technology_feedback.text = I18n.t(key, [I18n.content("tech", str(result.get("tech_id", "")))])
 		else:
 			_technology_feedback.text = "%s: %s" % [I18n.content("tech", str(result.get("tech_id", ""))), I18n.reason_text(str(result.get("reason", "?")))]
-	refresh_technology()
+	if is_window_open(WINDOW_TECHNOLOGY):   # a closed window is redrawn when it opens (`refresh_all`)
+		refresh_technology()
 
 func _on_research_points_synced(player_id: String, _points: int) -> void:
 	_m2.on_research_points_synced(player_id)
@@ -1154,9 +1155,13 @@ func _announce_tier(skill: String, tier: String) -> void:
 	_skills_window.announce(skill, tier)
 	push_toast(I18n.t("ui.skill_unlocked_toast", [I18n.content("skill", skill), I18n.t(SkillPagePanel.TIER_KEY % tier)]))
 
+## Only the open windows are redrawn (as `on_research_points_synced` does): the tree and the recipe lists were
+## rebuilt with their windows shut, ~7 ms of the frame a research completes on. `open_window` redraws the rest.
 func _on_technology_unlocked(_tech_id: String, _player_id: String) -> void:
-	refresh_technology()
-	refresh_crafting()
+	if is_window_open(WINDOW_TECHNOLOGY):
+		refresh_technology()
+	if is_window_open(WINDOW_CRAFTING) or is_window_open(WINDOW_STATION):
+		refresh_crafting()
 
 ## Whether a resolved action concerns THIS machine's player. A listen host resolves
 ## craft / repair / research for remote peers too (Phase 34), and their outcome must
@@ -1174,12 +1179,17 @@ func _on_item_picked_up(_item_id: String, _quantity: int) -> void:
 	refresh_hud()
 
 func _on_inventory_changed() -> void:
-	refresh_inventory()
+	# A closed window's list is rebuilt when it opens (`open_window` runs `refresh_all`), so a pack change
+	# rebuilds only what is on screen: the bag grid (a button and icon per item) and the market's item list
+	# were remade on every change with their windows shut, ~8 ms of the frame a harvest lands on.
+	if is_window_open(WINDOW_INVENTORY):
+		refresh_inventory()
 	refresh_hud()
 	# Phase 213 — a row per recipe (~200 ms) on every pack change, any player's: a closed list is rebuilt on open.
 	if is_window_open(WINDOW_CRAFTING) or is_window_open(WINDOW_STATION):
 		refresh_crafting()
-	_refresh_market_item_selector()
+	if is_window_open(WINDOW_MARKET):
+		_refresh_market_item_selector()
 
 func _on_block_mined(_material: String, _quantity: int, _position: Vector3) -> void:
 	refresh_inventory()

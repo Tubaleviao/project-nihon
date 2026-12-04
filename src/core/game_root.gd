@@ -555,6 +555,7 @@ func _build_and_boot() -> void:
 	if not _is_server:
 		_distant = DistantTerrain.new()
 		_distant.name = "DistantTerrain"
+		_distant.fills_on_workers = true   # the window's fill patches build off the main thread
 		_distant.circumference_m = float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
 		add_child(_distant)
 		# #444: no null guard, so the bands are always made (`_rebase` exists whenever this is not a server)

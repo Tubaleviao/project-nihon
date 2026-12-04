@@ -38,6 +38,8 @@ func register() -> void:
 	_run_test("ui: layout persists through a file",            _test_ui_layout_file_roundtrip)
 	_run_test("ui: closing windows ends a drag",               _test_ui_drag_state_resets)
 	_run_test("ui: inventory rows project N slots",            _test_ui_inventory_rows)
+	_run_test("ui: a pack change rebuilds the bag grid only while its window is open", _test_ui_inventory_grid_closed)
+	_run_test("ui: an unlock redraws the technology window only while it is open", _test_ui_tech_unlock_closed)
 	_run_test("ui: item icon key + action intent mapping",     _test_ui_icon_key_and_intent)
 	_run_test("ui: controls legend lives behind ?, not HUD",   _test_ui_controls_panel)
 	_run_test("hud: hotbar fill / wrap / kinds",               _test_hud_hotbar_pure)
@@ -857,6 +859,44 @@ func _test_ui_drag_state_resets() -> void:
 	ui._drag_key = "inventory"
 	ui._close_all_windows()
 	assert_eq(ui._drag_key, "", "closing windows ends a drag")
+	ui.free()
+
+## The bag grid (a button and icon per item) is rebuilt on a pack change only while the inventory window is open;
+## opening it fills it from the current pack (`refresh_all`), so what is shown is never stale.
+func _test_ui_inventory_grid_closed() -> void:
+	var ui := _new_test_ui()
+	var inv := InventorySlice.new()
+	add_child(inv)
+	ui.inventory_slice = inv
+	ui.close_window(ui.WINDOW_INVENTORY)
+	inv.add_item("Ferrite", 5)
+	assert_eq(ui._inventory_grid.get_child_count(), 0, "closed: the change does not rebuild the grid")
+	ui.open_window(ui.WINDOW_INVENTORY)
+	assert_eq(ui._inventory_grid.get_child_count(), 1, "opening it shows the pack as it is")
+	inv.add_item("Thornwood", 2)
+	assert_eq(ui._inventory_grid.get_child_count(), 2, "open: a change rebuilds it at once")
+	ui.close_window(ui.WINDOW_INVENTORY)
+	inv.consume_items({ "Thornwood": 2 })
+	ui.open_window(ui.WINDOW_INVENTORY)
+	assert_eq(ui._inventory_grid.get_child_count(), 1, "a change made while closed shows on the next open")
+	ui.free()
+	inv.free()
+
+func _test_ui_tech_unlock_closed() -> void:
+	var ui := _new_test_ui()
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
+	for c in ui._technology_box.get_children():
+		c.free()
+	GameBus.technology_unlocked.emit("TechStoneTools", "")
+	GameBus.research_resolved.emit({ "tech_id": "TechStoneTools", "success": true, "reason": "", "status": "unlocked", "player_id": "" })
+	assert_eq(ui._technology_box.get_child_count(), 0, "closed: the unlock does not rebuild the list")
+	ui.open_window(ui.WINDOW_TECHNOLOGY)
+	assert_true(ui._technology_box.get_child_count() > 0, "opening it draws the list")
+	for c in ui._technology_box.get_children():
+		c.free()
+	GameBus.technology_unlocked.emit("TechStoneTools", "")
+	assert_true(ui._technology_box.get_child_count() > 0, "open: an unlock redraws it at once")
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
 	ui.free()
 
 func _test_ui_inventory_rows() -> void:
