@@ -129,6 +129,7 @@ func _test_cache_restream_clears() -> void:
 func _test_distant_unbuilt_cover() -> void:
 	var ring := DistantTerrainScript.new()
 	ring.world_seed = 7
+	ring.fills_on_workers = false   # built in the call, so the pacing is read at once
 	add_child(ring)
 	var a := Vector2i(1, 1)
 	var b := Vector2i(2, 1)
@@ -158,6 +159,7 @@ func _test_distant_unbuilt_cover() -> void:
 func _test_distant_fill_budget() -> void:
 	var ring := DistantTerrainScript.new()
 	ring.world_seed = 7
+	ring.fills_on_workers = false   # built in the call, so the pacing is read at once
 	add_child(ring)
 	var many: Array = []
 	for i in 4:
@@ -305,6 +307,7 @@ class StubChunks extends Node:
 func _test_distant_rebuild_on_change() -> void:
 	var ring := DistantTerrainScript.new()
 	ring.world_seed = 7
+	ring.fills_on_workers = false   # built in the call, so the pacing is read at once
 	add_child(ring)
 	var bands: Node3D = ring.make_bands(self)
 	var stub := StubChunks.new()

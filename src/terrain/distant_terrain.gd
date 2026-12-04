@@ -142,12 +142,11 @@ const FILL_PER_CALL := 3   ## patches built per `set_unbuilt` call (each samples
 ## ~1–2.5 ms, so three in one frame were a 3–7 ms spike every time the window moved.
 const FILL_BUDGET_USEC := 1000
 var _fills: Dictionary = {}   ## Vector2i chunk -> MeshInstance3D
-## Patch meshes are built on `WorkerThreadPool` tasks when true (the game sets it): a patch's
-## (FILL_CELLS+1)² generator reads cost 2–4 ms of the main thread on every frame that made one, the
-## worst frames of a step that starts after a teleport. The main thread only attaches a finished mesh, so
-## a patch stands a frame or two after its chunk is listed. False (the default, the suite's rigs) builds
-## each one in the call, as before.
-var fills_on_workers := false
+## Patch meshes are built on `WorkerThreadPool` tasks (the default): a patch's (FILL_CELLS+1)² generator reads cost
+## 2–4 ms of the main thread on every frame that made one, the worst frames of a step that starts after a teleport.
+## The main thread only makes the mesh from the worker's arrays, so a patch stands a frame or two after its chunk
+## is listed. False builds each one in the call, as before (the suite's pacing tests).
+var fills_on_workers := true
 ## Vector2i chunk -> FillJob in flight (at most FILL_PER_CALL).
 var _fill_jobs: Dictionary = {}
 
