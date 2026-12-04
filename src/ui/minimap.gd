@@ -530,6 +530,8 @@ func road_segments(force := false) -> Array:
 	var edits: Dictionary = vs._edits
 	var now := Time.get_ticks_msec()
 	var age := now - _road_stamp
+	if not force and age < ROAD_MIN_MSEC:
+		return _road_segments
 	var rev := 0
 	if "_edit_rev" in vs:
 		for r: Variant in (vs._edit_rev as Dictionary).values():

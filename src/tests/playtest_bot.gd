@@ -1532,7 +1532,7 @@ func _refusal_detail(station_type: String) -> String:
 	var station = _root._station
 	var item := StationRules.placement_item(station_type)
 	var why: String = station.placement_blocker(station_type, station.snap_to_grid(_root._player._station_target()))
-	return "blocker %s; placer item '%s', held '%s', pack %d; at %s" % [why if why != "" else "none (aim or item)", _root._player._station_placer.item, item, int(_root._inventory.get_item_count(item)), str(_player_pos().snapped(Vector3.ONE * 0.1))]
+	return "blocker %s; placer item '%s', held '%s', pack %d; at %s" % [why if why != "" else "none (aim or item)", item, _root._player._station_placer.item, int(_root._inventory.get_item_count(item)), str(_player_pos().snapped(Vector3.ONE * 0.1))]
 
 ## True once the body is within crafting reach of a `station_type`. When it is not, the body is walked (a
 ## teleport) to station `station_id`. Returns whether it is in reach after that.

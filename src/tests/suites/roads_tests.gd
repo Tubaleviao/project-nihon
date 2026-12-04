@@ -362,6 +362,7 @@ func _test_road_map_cover() -> void:
 	assert_false(RoadMap.ops_leave_road([laid, into, _road_op("remove", "", 1.5, 2.0)]), "and mining that block leaves no road")
 	assert_true(RoadMap.ops_leave_road([laid, into, laid]), "a road laid again is a road")
 	assert_false(RoadMap.ops_leave_road([laid, block, _road_op("add", "Ashite", 2.5, 3.0), _road_op("remove", "", 2.5, 3.0)]), "one of two covers mined: still covered")
+	assert_false(RoadMap.ops_leave_road([laid, _road_op("add", "Ashite", 2.0, 3.0), _road_op("remove", "", 2.5, 3.0)]), "half a cover mined: still covered")
 
 func _test_minimap_revision_and_resort() -> void:
 	var v := _make_voxel()

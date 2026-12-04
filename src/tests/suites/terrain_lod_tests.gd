@@ -32,7 +32,7 @@ func register() -> void:
 	_run_test("lod: a coarse cell at bedrock is still covered, natively too (#614)", _test_lod_bedrock_cell_covered)
 	_run_test("lod: a record off the generator rebuilds the coarse chunks round it, a plain one does not (#614)", _test_lod_record_rebuilds_coarse)
 	_run_test("lod: a dig tints its coarse cell by share, a placed block or filled hole does not (follow-up #793)", _test_lod_mark_edited_dug_share)
-	_run_test("lod: the distant ring builds with one shared painter, same mesh as before (follow-up #792)", _test_distant_shared_painter)
+	_run_test("lod: the distant ring builds with one shared painter, and two builds of it are identical (follow-up #792)", _test_distant_shared_painter)
 
 func _probe_chunks() -> Array:
 	var pole := TerrainSlice.pole_chunks()
@@ -605,21 +605,35 @@ func _test_lod_mark_edited_dug_share() -> void:
 	var origin := lchunk * span + Vector2i(cx * per, cz * per)   # the cell's first tile
 	var plain := VoxelLod.build_lod_arrays(level, lchunk, seed_v)
 	assert_eq(_max_dug_in_cell(plain, level, cx, cz), 0.0, "no edits, no dug ground in the cell")
-	var one := { origin: -1000.0 }
+	# Realistic tops: the natural voxel ground of each tile, dug a step below it, filled to it, or raised a step above.
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, seed_v)
+	var wm := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
+	var natural := func(tile: Vector2i) -> float:
+		var px := (float(tile.x) + 0.5) * VoxelConsts.TILE_SIZE
+		var pz := (float(tile.y) + 0.5) * VoxelConsts.TILE_SIZE
+		return VoxelConsts.voxel_height(TerrainSlice.polar_ground(seed_v, TerrainSlice.shape_height_in({}, seed_v, px, pz, wm) + TerrainSlice.detail_of(noise, px, pz), px, pz, wm))
 	var whole := {}
+	var filled := {}
 	var raised := {}
 	for dz in per:
 		for dx in per:
-			whole[origin + Vector2i(dx, dz)] = -1000.0
-			raised[origin + Vector2i(dx, dz)] = 1000.0
+			var tile := origin + Vector2i(dx, dz)
+			var nat: float = natural.call(tile)
+			whole[tile] = nat - VoxelConsts.STEP_HEIGHT
+			filled[tile] = nat
+			raised[tile] = nat + VoxelConsts.STEP_HEIGHT
+	var one := { origin: float(natural.call(origin)) - VoxelConsts.STEP_HEIGHT }
 	var b_one := VoxelLod.build_lod_arrays(level, lchunk, seed_v, {}, one)
 	var b_whole := VoxelLod.build_lod_arrays(level, lchunk, seed_v, {}, whole)
+	var b_filled := VoxelLod.build_lod_arrays(level, lchunk, seed_v, {}, filled)
 	var b_raised := VoxelLod.build_lod_arrays(level, lchunk, seed_v, {}, raised)
 	var d_one := _max_dug_in_cell(b_one, level, cx, cz)
 	var d_whole := _max_dug_in_cell(b_whole, level, cx, cz)
 	assert_true(d_whole > 0.9, "a wholly dug cell is dug ground (%f)" % d_whole)
 	assert_true(d_one > 0.0 and d_one < 0.1, "one dug tile of %d only tints its cell (%f)" % [per * per, d_one])
-	assert_eq(_max_dug_in_cell(b_raised, level, cx, cz), 0.0, "a wholly raised cell (placed blocks, filled holes) is not dug ground")
+	assert_eq(_max_dug_in_cell(b_filled, level, cx, cz), 0.0, "a wholly filled cell (holes filled flush) is not dug ground")
+	assert_eq(_max_dug_in_cell(b_raised, level, cx, cz), 0.0, "a wholly raised cell (placed blocks) is not dug ground")
 	# A neighbouring cell is untouched by the dig.
 	assert_eq(_max_dug_in_cell(b_whole, level, cx + 1, cz), 0.0, "the next cell is not dug")
 

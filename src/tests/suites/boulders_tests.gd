@@ -6,6 +6,8 @@ const RegionStore := preload("res://src/persistence/region_store.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const WorkHost := preload("res://src/core/work_host.gd")
+const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 
 func register() -> void:
 	_run_test("boulders: topsoil thins to zero in a biome's rocky band and only there", _test_rocky_topsoil)
@@ -17,6 +19,7 @@ func register() -> void:
 	_run_test("boulders: bare hands cannot take natural rock, a pick can", _test_pick_only)
 	_run_test("boulders: a chunk recorded before the thinning keeps its topsoil", _test_old_chunk_keeps_topsoil)
 	_run_test("boulders: the GDScript topsoil thins by the run's own top like the native path", _test_topsoil_uses_run_top)
+	_run_test("boulders: a dug wall in an old chunk keeps its soil, as its mining does", _test_dug_old_chunk_keeps_soil)
 	_run_test("boulders: the laid mark waits for the boulder edits to be saved", _test_laid_mark_waits_for_save)
 
 func _test_rocky_topsoil() -> void:
@@ -207,6 +210,39 @@ func _test_old_chunk_keeps_topsoil() -> void:
 	BouldersRules.thin_runs(runs, func(_p: Vector2) -> String: return "Alpine")
 	assert_eq(float(runs["0,0"][0]["soil_depth"]), 0.0, "and the native-path pass thins it")
 	ChunkRecords.clear()
+
+## #774: `apply_dug` paints the walls of a dug rocky-band tile with the same topsoil rule as the mining yield.
+func _test_dug_old_chunk_keeps_soil() -> void:
+	var t := TerrainWeights.table()
+	var dug := int(t["dug"])
+	var n := VoxelConsts.CHUNK_SIZE
+	var above := float(BouldersRules.row("Alpine")["rockyAboveMetres"])
+	var td := float(BouldersRules.row("Alpine").get("topsoilDepth", 1.0))
+	var top := above + 10.0
+	var heightmap: Array = []
+	heightmap.resize(n * n)
+	heightmap.fill(top)
+	var biomes := {}
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			biomes[TerrainWeights._key(Vector2i(dx, dz))] = "Alpine"
+	var verts := PackedVector3Array([Vector3(5.5 * VoxelConsts.TILE_SIZE, top - td * 0.5, 5.5 * VoxelConsts.TILE_SIZE)])
+	var edits := { "5,5": [{ "op": "remove", "bottom": top - td - 1.0, "top": top }] }
+	var soil_weight := func(rec: Dictionary) -> float:
+		if not rec.is_empty():
+			ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen(rec))
+		var built := { "vertices": verts, "custom0": PackedByteArray(), "custom1": PackedByteArray(), "smooth_vertex_count": 1 }
+		built["custom0"].resize(4)
+		built["custom1"].resize(4)
+		TerrainWeights.pack({ TerrainWeights.biome_layer(t, "Alpine"): 1.0 }, built["custom0"], built["custom1"], 0)
+		TerrainWeights.apply_dug(built, Vector2i.ZERO, heightmap, { "edits": edits, "biomes": biomes })
+		ChunkRecords.clear()
+		return float(TerrainWeights.unpack(built["custom0"], built["custom1"], 0).get(dug, 0.0))
+	assert_true(soil_weight.call({}) < 0.01, "unrecorded rocky ground digs to rock, not soil")
+	var old := { "v": 18, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 0 }
+	assert_true(soil_weight.call(old) > 0.5, "a v18 chunk's dug wall keeps its soil under the topsoil depth")
+	var current := { "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 0 }
+	assert_true(soil_weight.call(current) < 0.01, "a current chunk's dug wall is rock in the band")
 
 ## #774: `_apply_topsoil` judges the run's own top, as `thin_runs` does, not the column's natural surface.
 func _test_topsoil_uses_run_top() -> void:

@@ -16,8 +16,11 @@ var starts: Array = []
 ## of one already noted, is ignored; past MAX_STARTS the oldest is dropped).
 func note(xz: Vector2) -> void:
 	var merge_r := float(NewcomerGrounds.rule().get("newcomerSafeRadius", 0.0)) * MERGE_RADIUS_SHARE
-	for p in starts:
-		if (p as Vector2).distance_squared_to(xz) < 1.0 or NewcomerGrounds.wrapped_distance(p as Vector2, xz) <= merge_r:
+	for i in starts.size():
+		var p: Vector2 = starts[i]
+		if p.distance_squared_to(xz) < 1.0 or NewcomerGrounds.wrapped_distance(p, xz) <= merge_r:
+			starts.remove_at(i)
+			starts.append(p)   # still in use: kept as the newest
 			return
 	starts.append(xz)
 	while starts.size() > MAX_STARTS:

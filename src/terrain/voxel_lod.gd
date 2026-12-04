@@ -167,7 +167,10 @@ static func mark_edited(built: Dictionary, level: int, lchunk: Vector2i, edit_to
 		var cz := floori(((float(t.y) + 0.5) * TILE_SIZE - corner.y) / cell)
 		if cx < 0 or cz < 0 or cx >= CELLS or cz >= CELLS:
 			continue
-		var natural := VoxelConsts.voxel_height(DistantTerrain.ground_at(noise, seed_v, (float(t.x) + 0.5) * TILE_SIZE, (float(t.y) + 0.5) * TILE_SIZE, w, snap))
+		var px := (float(t.x) + 0.5) * TILE_SIZE
+		var pz := (float(t.y) + 0.5) * TILE_SIZE
+		# The voxel ground without the Phase 217 lake/river surface: a bed under water is not a dug tile's top.
+		var natural := VoxelConsts.voxel_height(TerrainSlice.polar_ground(seed_v, TerrainSlice.shape_height_in(snap, seed_v, px, pz, w) + TerrainSlice.detail_of(noise, px, pz), px, pz, w))
 		if float(edit_tops[tile]) > natural - DUG_MIN_DEPTH:
 			continue
 		var key := cz * CELLS + cx

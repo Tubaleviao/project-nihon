@@ -44,8 +44,15 @@ static func ops_leave_road(ops: Array) -> bool:
 			else:
 				var kept: Array = []
 				for c: Array in covers:
-					if not (b < float(c[1]) - eps and t > float(c[0]) + eps):
+					var cb := float(c[0])
+					var ct := float(c[1])
+					if not (b < ct - eps and t > cb + eps):
 						kept.append(c)
+						continue
+					if cb < b - eps:
+						kept.append([cb, b])   # the part under the mined span stays
+					if ct > t + eps:
+						kept.append([t, ct])   # and the part above it
 				covers = kept
 	return road and covers.is_empty()
 

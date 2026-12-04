@@ -382,7 +382,7 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 				var b: String = VoxelSliceScript.blended_biome(xz, biomes, own)
 				var res: Variant = GameData.BIOMES.get(b, null)
 				var td: Variant = res.get("topsoilDepth") if res != null else null
-				topsoil[k] = BouldersRules.topsoil_depth(b, float(tops[k]), float(td) if td != null else 0.0)   # Phase 303: rocky ground has no soil
+				topsoil[k] = BouldersRules.topsoil_depth_at(b, float(tops[k]), float(td) if td != null else 0.0, xz)   # Phase 303: rocky ground has no soil; #774: not in a chunk recorded before the thinning
 				hosts[k] = host_layer(t, VoxelSliceScript.biome_of(xz, biomes), rock)
 			var edge := float(topsoil[k])
 			var to_rock := smoothstep(edge - SOIL_BAND * 0.5, edge + SOIL_BAND * 0.5, depth)
