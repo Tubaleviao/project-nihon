@@ -171,6 +171,10 @@ ui.drop_qty_half,Half,Metade
 ui.drop_qty_one,1,1
 ui.drop_qty_title,How many to drop?,Quantos largar?
 ui.empty,(empty),(vazio)
+ui.detail_damage,Damage: {0},Dano: {0}
+ui.detail_durability,Durability: {0} / {1},Durabilidade: {0} / {1}
+ui.detail_quantity,Count: {0},Quantidade: {0}
+ui.detail_weight,Weight: {0} kg each,Peso: {0} kg cada
 ui.equip_slot,Equip ({0}),Equipar ({0})
 ui.for,For,A favor
 ui.friend_code,Friend code: {0},Código de amigo: {0}
