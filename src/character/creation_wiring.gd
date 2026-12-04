@@ -28,7 +28,19 @@ func _connect_all() -> void:
 func own_state() -> Dictionary:
 	if root._is_client:
 		return _own_state.duplicate()
-	return root._registry.creation_of(root._registry.local_player_id)
+	# Perf: asked every frame by `tick`; sanitizing (name and choice checks) runs only when the record changed.
+	var pid: String = root._registry.local_player_id
+	var raw: Variant = root._registry.get_record(pid).get("creation", {})
+	if pid != _host_pid or typeof(raw) != typeof(_host_raw) or raw != _host_raw:
+		_host_pid = pid
+		_host_raw = raw.duplicate(true) if raw is Dictionary else raw
+		_host_state = CreationRules.sanitize_state(raw)
+	return _host_state.duplicate()
+
+## Perf: the host's last sanitized own state, for the record it was sanitized from.
+var _host_pid := ""
+var _host_raw: Variant = null
+var _host_state: Dictionary = {}
 
 ## The name this machine's own player is shown by.
 func own_display_name() -> String:

@@ -27,6 +27,7 @@ func register() -> void:
 	_run_test("knockback: a struck creature stops at water and cliffs, a flyer is not pushed, the path is dropped (#726)", _test_knockback_walkability)
 	_run_test("ai lod: a far idle creature ticks once a stride with the time it missed", _test_ai_lod_far_stride)
 	_run_test("ai lod: a near or chasing creature ticks every frame", _test_ai_lod_full_rate)
+	_run_test("surface memo: within an AI tick a tile is read once, the same value; a block change or the tick's end drops it", _test_surface_memo)
 
 func _flat_rules(extra: Dictionary = {}) -> Dictionary:
 	var r := { "max_step": 0.75, "can_swim": false, "radius": 24, "sea_level": 0.0, "lap_tiles": 0 }
@@ -436,3 +437,37 @@ func _test_knockback_walkability() -> void:
 	ai.forget_path("nobody")
 	gr.free()
 	_free_walker(w)
+
+func _test_surface_memo() -> void:
+	var reads := [0]
+	var heights := { Vector2i(3, 4): 7.0 }
+	var v := FakeVoxel.new()
+	v.fn = func(x: int, z: int) -> float:
+		reads[0] += 1
+		return float(heights.get(Vector2i(x, z), 2.0))
+	add_child(v)
+	var c := CreatureSlice.new()
+	c.voxel_slice = v
+	add_child(c)
+	var t := Vector2i(3, 4)
+	assert_eq(c.surface_at_tile(t), 7.0, "no memo: the column is read")
+	assert_eq(c.surface_at_tile(t), 7.0, "and read again")
+	assert_eq(reads[0], 2, "each call reads")
+	c.begin_surface_memo()
+	reads[0] = 0
+	assert_eq(c.surface_at_tile(t), 7.0, "in a tick: the same value")
+	assert_eq(c.surface_at_tile(t), 7.0, "twice")
+	assert_eq(reads[0], 1, "read once")
+	c.chunk_built = func(_ch: Vector2i) -> bool: return false
+	var unbuilt := c.surface_at_tile(Vector2i(9, 9))
+	assert_true(is_nan(unbuilt) and is_nan(c.surface_at_tile(Vector2i(9, 9))), "an unbuilt chunk reads NAN, memo or not")
+	c.chunk_built = Callable()
+	heights[t] = 9.0
+	assert_eq(c.surface_at_tile(t), 7.0, "a change no signal announced waits for the next tick")
+	GameBus.block_changed.emit("mine", Vector3(3.5, 7.0, 4.5), Vector3.UP, "")
+	assert_eq(c.surface_at_tile(t), 9.0, "a block change drops the memo at once")
+	c.end_surface_memo()
+	heights[t] = 11.0
+	assert_eq(c.surface_at_tile(t), 11.0, "after the tick every call reads again")
+	c.free()
+	v.free()

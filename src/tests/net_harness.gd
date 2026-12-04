@@ -1,21 +1,16 @@
 extends Node
 ## Phase 39 — the two-client network harness.
 ## Every guarantee Phases 34–38 landed was proven at the ROUTING level: a test called
-## `NetworkingSlice._route_c2h(sender, payload)` with the sender handed in as an
-## argument and read the bus. Not one byte ever crossed a socket. This runner is the
-## missing half: it drives a REAL ENet session between two processes — the same
-## `NetworkingSlice.host()` / `join()` the game itself ships with, the same
-## `--server` / `--client` boot roles, real peer-id assignment — and asserts on what the
-## transport actually carried.
+## `NetworkingSlice._route_c2h(sender, payload)` with the sender handed in as an argument and read the bus. Not one byte
+## ever crossed a socket. This runner is the missing half: it drives a REAL ENet session between two processes — the
+## same `NetworkingSlice.host()` / `join()` the game itself ships with, the same `--server` / `--client` boot roles,
+## real peer-id assignment — and asserts on what the transport actually carried.
 ##
-## It cannot live in `TestSuite`. `TestSuite._run_tests()` is called synchronously from
-## `GameRoot._ready()` and has not a single `await` in its ~7,900 lines, deliberately, so
-## that its bus emissions cannot leak into production world state. An
-## `ENetMultiplayerPeer` only delivers when the tree ticks, so a socket-driven scenario
-## needs frames — which means its own boot mode and its own `await`-driven pump loop.
-## The parts of it that are PURE (the step table, the line format, the convergence
-## verdict) ARE registered in the synchronous suite, so they are still covered on every
-## boot.
+## It cannot live in `TestSuite`. `TestSuite._run_tests()` is called synchronously from `GameRoot._ready()` and has not
+## a single `await` in its ~7,900 lines, deliberately, so that its bus emissions cannot leak into production world
+## state. An `ENetMultiplayerPeer` only delivers when the tree ticks, so a socket-driven scenario needs frames — which
+## means its own boot mode and its own `await`-driven pump loop. The parts of it that are PURE (the step table, the line
+## format, the convergence verdict) ARE registered in the synchronous suite, so they are still covered on every boot.
 ##
 ## Design notes, all four load-bearing:
 ##
@@ -440,7 +435,7 @@ func run(root: Node, role: String) -> void:
 	await _step_chat_relayed()
 	await _step_join_line_localized()
 	await _step_admin_teleport()
-	await _step_waystone_travel()
+	await LateSteps.new().waystone_travel(self)
 	await _step_bed_spawn()
 	await _step_settlement()
 	await _step_settlement_project()
@@ -846,6 +841,8 @@ func _step_join_line_localized() -> void:
 ## the host's, and the host then sees the client's next position report from there.
 func _step_admin_teleport() -> void:
 	if _role == "host":
+		# Let the client count the teleports it has already seen first, so this /bring is never one it counts as old.
+		await _await_settle(1.0 * _time_scale)
 		var target := _bound_id()
 		var peer := _peer_id()
 		var handle: String = _root._registry.public_handle(target)
@@ -858,20 +855,34 @@ func _step_admin_teleport() -> void:
 		_report("admin_teleport", verdict(ok, true), "landed-within-1m" if ok else "no_landing")
 		return
 	# Phase 125 — home is recorded once the body stands on loaded ground, not at the instant the step starts.
+	# Only a teleport during this step is the /bring: on wan_bad, out-of-order reports make the host pull the body
+	# back earlier, so the list may already hold an old pull-back when the step starts.
+	var before := _teleports_seen.size()
 	var home_loaded: bool = await _await_until(func(): return _root._chunk_manager.is_chunk_built(_root._player.get_world_pos()["chunk"]), _step_timeout())
 	var home: Dictionary = _root._player.get_world_pos()
-	var got: bool = await _await_until(func(): return not _teleports_seen.is_empty(), _step_timeout())
+	var got: bool = await _await_until(func(): return _teleports_seen.size() > before, _step_timeout())
 	var near := false
-	if got:
+	_report_actual = true
+	# The teleport taken can still be a pull-back the host's speed check sent before the /bring (wan_bad delivers it
+	# late, after this step started), with the /bring itself still in flight: the body then reported from the wrong
+	# spot and went home before the /bring landed, and the host waited out its timeout while every later step failed.
+	# So a teleport that arrives while the body settles is the newer word: land on it and settle again.
+	var taken := before
+	for attempt in 4:
+		if _teleports_seen.size() <= taken:
+			break
+		taken = _teleports_seen.size()
 		var want: Dictionary = _teleports_seen.back()
 		# The landing is only meaningful once the destination chunk is loaded under the body, so `near`
 		# is judged after that wait and never latched from the pre-load position.
 		var loaded: bool = await _await_until(func(): return _root._chunk_manager.is_chunk_built(want["chunk"]), _step_timeout())
 		var at: Dictionary = _root._player.get_world_pos()
 		near = loaded and at["chunk"] == want["chunk"] and (at["local"] as Vector3).distance_to(want["local"]) < 1.0
-	_report_actual = true
-	_report_position()
-	await _await_settle(2.5)
+		_report_position()
+		await _await_settle(2.5 * _time_scale)
+	if not got:
+		_report_position()
+		await _await_settle(2.5)
 	_report_actual = false
 	_report_position()
 	# Send the client back to where it was, so the steps after this one start from the usual place, and
@@ -885,78 +896,8 @@ func _step_admin_teleport() -> void:
 		"landed-within-1m" if all_ok else "no_landing-home%d-got%d-near%d-back%d" % [int(home_loaded), int(got), int(near), int(back)])
 	await _await_settle(1.0)
 
-## Step 7d2 — Phase 125: the host puts two waystones 80 m apart, the first under the client, attunes the
-## client to both and stocks the fare; the client asks to travel from the first to the second over the
-## socket. The client lands at the second stone and the host sees its next report from there.
-const WAYSTONE_GAP_M := 80.0
 ## Host: where the client stood before the waystone step sent it 80 m away (it teleports home after).
 var _client_home_exact: Dictionary = {}
-
-func _step_waystone_travel() -> void:
-	# The client was just sent home by the step before: let its reports settle so the stone sits where it stands.
-	# Scaled with the link: on a slow link the host's last known position lags the teleport by seconds, and a
-	# stone placed at the stale spot is out of reach of the client forever.
-	await _await_settle(3.0 * _time_scale)
-	if _role == "host":
-		var target := _bound_id()
-		var peer := _peer_id()
-		var got_exact: bool = await _await_until(func(): return not _root._networking.get_last_known_exact(peer).is_empty(), _step_timeout())
-		var seen: Dictionary = _root._networking.get_last_known_exact(peer)
-		if not got_exact or seen.is_empty():
-			_report("waystone_travel", "fail", "no_client_position")
-			return
-		_client_home_exact = seen
-		var base: Vector3 = WorldPos.to_scene(seen, seen["chunk"])
-		var a: String = _root._station.place_station("waystone", base)
-		var b: String = _root._station.place_station("waystone", base + Vector3(WAYSTONE_GAP_M, 0.0, 0.0))
-		_root._waystones.note_exact(a, seen)
-		var dest := { "chunk": seen["chunk"], "local": (seen["local"] as Vector3) + Vector3(WAYSTONE_GAP_M, 0.0, 0.0) }
-		_root._waystones.note_exact(b, WorldPos.normalized(dest))
-		_root._registry.record_waystones(target, [a, b])
-		# Push the list to the client as an attune would: it names the stones from this sync.
-		GameBus.waystones_synced.emit(target, _root._registry.get_waystones(target))
-		_root._registry.get_inventory(target).add_item(_root._waystones.rules()["costItem"], 5)
-		var want: Dictionary = WorldPos.normalized(dest)
-		var ok: bool = await _await_until(func():
-			var now_at: Dictionary = _root._networking.get_last_known_exact(peer)
-			return not now_at.is_empty() and now_at["chunk"] == want["chunk"] \
-				and (now_at["local"] as Vector3).distance_to(want["local"]) < 2.0, _step_timeout())
-		_report("waystone_travel", verdict(ok, true), "travelled-to-second-stone" if ok else "no_travel")
-		return
-	var home: Dictionary = _root._player.get_world_pos()
-	# The two stones are the ones the host attuned this client to, read from the synced attunement list
-	# rather than assuming the host's station counter started at zero. The list is sorted as text, so the
-	# order of placement (first stone at the client, second 80 m on) comes from the id's number.
-	if not await _await_until(func(): return _root._waystones._view.size() >= 2, _step_timeout()):
-		_report("waystone_travel", "fail", "no_attunements_synced")
-		return
-	var ids: Array = (_root._waystones._view as Array).duplicate()
-	ids.sort_custom(func(x, y): return int(str(x).get_slice("_", 1)) < int(str(y).get_slice("_", 1)))
-	var from_id := str(ids[ids.size() - 2])
-	var to_id := str(ids[ids.size() - 1])
-	var before := _teleports_seen.size()
-	var tries := 0
-	var got: bool = false
-	while tries < int(_step_timeout()) and not got:
-		GameBus.waystone_travel_intent.emit(from_id, to_id, "")
-		tries += 1
-		got = await _await_until(func(): return _teleports_seen.size() > before, 1.0)
-	# The host checks the 80 m gap from its own record of the client; here the body must stand on the
-	# exact landing the host sent.
-	var near := false
-	if got:
-		var want: Dictionary = _teleports_seen.back()
-		await _await_until(func(): return _root._chunk_manager.is_chunk_built(want["chunk"]), _step_timeout())
-		var at: Dictionary = _root._player.get_world_pos()
-		near = at["chunk"] == want["chunk"] and (at["local"] as Vector3).distance_to(want["local"]) < 1.0
-	_report_actual = true
-	_report_position()
-	await _await_settle(2.5)
-	_report_actual = false
-	_report_position()
-	_report("waystone_travel", verdict(got and near, true), "travelled-to-second-stone" if (got and near) else "no_travel-got%d-near%d" % [int(got), int(near)])
-	GameBus.player_teleport.emit(home)
-	await _await_settle(1.0)
 
 ## Phase 185 — the bed is the spawn point, host-owned and owner-only. The host hands the client a Bed; the
 ## client places it over the socket (an intent, not a local placement); the host records it and syncs it to

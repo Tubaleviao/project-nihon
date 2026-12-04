@@ -1222,14 +1222,14 @@ func _fly_east(home_chunk: Vector2i, home_local: Vector3) -> Dictionary:
 		"near_ms_per_attach": near_ring_ms(times) / float(attached) if attached > 0 else 0.0,
 		"phases": chunk_phases_ms(times, attached) }
 
-## Put the body back where a flight started and wait for its chunk to be built.
-## The world's own creatures can down the body while it waits on a slow build (CI's GDScript run saw
-## HP 0 here), and a downed body respawns at its respawn point, out of reach of the home chunk. So a
-## downed body is let respawn, healed and carried home again, under one deadline.
+## Put the body back where a flight started and wait for its chunk to be built. The world's own creatures can down the
+## body while it waits on a slow build (CI's GDScript run saw HP 0 here), and a downed body respawns at its respawn
+## point, out of reach of the home chunk. So a downed body is let respawn, healed and carried home again, under one
+## deadline (doubled for the GDScript builder, whose post-flight queue held the home chunk past a step timeout in CI).
 func _return_home(home_chunk: Vector2i, home_local: Vector3) -> bool:
 	var cm = _root._chunk_manager
 	var player = _root._player
-	var deadline_ms := Time.get_ticks_msec() + int((PlayerSlice.RESPAWN_DELAY + STEP_TIMEOUT_SECS) * 1000.0)
+	var deadline_ms := Time.get_ticks_msec() + int((PlayerSlice.RESPAWN_DELAY + STEP_TIMEOUT_SECS * (1.0 if NativeBuilder.mode() == NativeBuilder.MODE_NATIVE else 2.0)) * 1000.0)
 	while true:
 		var left := float(deadline_ms - Time.get_ticks_msec()) / 1000.0
 		if left <= 0.0:

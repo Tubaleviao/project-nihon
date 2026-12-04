@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("distant: the unbuilt list and the bands are read again only when their inputs change", _test_distant_rebuild_on_change)
 	_run_test("distant: the ring covers an unbuilt window chunk and leaves a built one to the voxel mesh", _test_distant_unbuilt_cover)
 	_run_test("distant: a spent fill budget makes one patch a call, and the rest follow", _test_distant_fill_budget)
+	_run_test("distant: fill patches built on workers attach later, the same mesh, and a chunk built meanwhile gets none", _test_distant_fill_workers)
 
 func _free_rig(rig: Dictionary) -> void:
 	for k in ["cm", "voxel", "terrain", "player"]:
@@ -128,6 +129,7 @@ func _test_cache_restream_clears() -> void:
 func _test_distant_unbuilt_cover() -> void:
 	var ring := DistantTerrainScript.new()
 	ring.world_seed = 7
+	ring.fills_on_workers = false   # built in the call, so the pacing is read at once
 	add_child(ring)
 	var a := Vector2i(1, 1)
 	var b := Vector2i(2, 1)
@@ -157,6 +159,7 @@ func _test_distant_unbuilt_cover() -> void:
 func _test_distant_fill_budget() -> void:
 	var ring := DistantTerrainScript.new()
 	ring.world_seed = 7
+	ring.fills_on_workers = false   # built in the call, so the pacing is read at once
 	add_child(ring)
 	var many: Array = []
 	for i in 4:
@@ -167,6 +170,49 @@ func _test_distant_fill_budget() -> void:
 		ring.set_unbuilt(many, Vector2i(10, 0), 1)
 	assert_eq(ring.fill_count(), 4, "one call each covers the rest")
 	ring.free()
+
+## Fill patches on workers (the craft and fight steps' worst frames were a 2–4 ms patch made on the main thread):
+## a call starts at most FILL_PER_CALL builds and attaches none; a later call attaches what finished, the mesh is
+## the one the main thread would have made, a chunk built in between drops its result, and freeing the ring joins.
+func _test_distant_fill_workers() -> void:
+	var ring := DistantTerrainScript.new()
+	ring.world_seed = 7
+	ring.fills_on_workers = true
+	add_child(ring)
+	var many: Array = []
+	for i in 5:
+		many.append(Vector2i(10 + i, 0))
+	assert_eq(ring.set_unbuilt(many, Vector2i(10, 0)), 0, "no patch is made in the call")
+	assert_true(ring.fills_pending(), "the builds are in flight")
+	assert_eq(ring._fill_jobs.size(), DistantTerrainScript.FILL_PER_CALL, "at most FILL_PER_CALL at once, nearest first")
+	assert_true(ring._fill_jobs.has(Vector2i(10, 0)), "the nearest is among them")
+	_join_fills(ring, many)
+	assert_eq(ring.fill_count(), DistantTerrainScript.FILL_PER_CALL, "the finished ones attach on a later call")
+	var got := (ring._fills[Vector2i(10, 0)] as MeshInstance3D).mesh.surface_get_arrays(0)
+	var want := DistantTerrainScript.build_fill_mesh(7, ring.circumference_m, Vector2i(10, 0), ring._fill_snap(Vector2i(10, 0))).surface_get_arrays(0)
+	assert_eq(got[Mesh.ARRAY_VERTEX], want[Mesh.ARRAY_VERTEX], "the worker's patch has the main thread's vertices")
+	assert_eq(got[Mesh.ARRAY_COLOR], want[Mesh.ARRAY_COLOR], "and colours")
+	# A chunk built (delisted) while its patch is in flight, or finished but not yet attached, gets none.
+	var late := Vector2i(30, 0)
+	ring.set_unbuilt(many + [late], Vector2i(10, 0))
+	assert_true(ring._fill_jobs.has(late) or ring.fill_count() > DistantTerrainScript.FILL_PER_CALL, "more patches started")
+	_join_fills(ring, many)
+	_join_fills(ring, many)
+	_join_fills(ring, many)
+	assert_false(ring.covers_chunk(late), "a chunk built while its patch was in flight gets none")
+	assert_eq(ring.fill_count(), many.size(), "every listed chunk is covered")
+	ring.set_unbuilt(many + [late], Vector2i(10, 0))
+	assert_true(ring.fills_pending(), "a build in flight at teardown")
+	ring.free()   # joins the worker: no task outlives the ring
+
+## Wait for every patch in flight to finish, then one `set_unbuilt(list)` call (which attaches them and starts the next).
+func _join_fills(ring: Node, list: Array) -> void:
+	for job in ring._fill_jobs.values():
+		var waited := 0
+		while not WorkerThreadPool.is_task_completed(job.task) and waited < 5000:
+			OS.delay_msec(1)
+			waited += 1
+	ring.set_unbuilt(list, Vector2i(10, 0))
 
 ## Phase 194 (#512) — the cache signs a build with its own and its neighbours' edit revisions. A dig or a place
 ## did not bump them, so a chunk cached before a neighbour's edit came back with the old seam.
@@ -261,6 +307,7 @@ class StubChunks extends Node:
 func _test_distant_rebuild_on_change() -> void:
 	var ring := DistantTerrainScript.new()
 	ring.world_seed = 7
+	ring.fills_on_workers = false   # built in the call, so the pacing is read at once
 	add_child(ring)
 	var bands: Node3D = ring.make_bands(self)
 	var stub := StubChunks.new()

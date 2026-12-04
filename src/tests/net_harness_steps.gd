@@ -1621,3 +1621,88 @@ static func slab_mine(voxel: Node, pos: Vector3, normal: Vector3) -> Dictionary:
 	var mined: Dictionary = voxel.mine_block(pos, normal)
 	voxel._edit.brush_enabled = was
 	return mined
+
+## Step 7d2 — Phase 125: the host puts two waystones 80 m apart, the first under the client, attunes the
+## client to both and stocks the fare; the client asks to travel from the first to the second over the
+## socket. The client lands at the second stone and the host sees its next report from there.
+const WAYSTONE_GAP_M := 80.0
+func waystone_travel(h: Node) -> void:
+	# The client was just sent home by the step before: let its reports settle so the stone sits where it stands.
+	# Scaled with the link: on a slow link the host's last known position lags the teleport by seconds, and a
+	# stone placed at the stale spot is out of reach of the client forever.
+	await h._await_settle(3.0 * h._time_scale)
+	# The client reports RENDEZVOUS while its body stood elsewhere (the /bring's landing, then home), so the host's
+	# speed check walks the body back to it in pull-backs a second apart. A stone placed mid-walk is left behind by
+	# the next pull-back (wan_bad: every run). Both sides wait for the walk to end with the body at RENDEZVOUS.
+	var rendezvous: Dictionary = WorldPos.from_world(h.RENDEZVOUS.x, h.RENDEZVOUS.y, h.RENDEZVOUS.z)
+	if h._role == "host":
+		var target: String = h._bound_id()
+		var peer: int = h._peer_id()
+		await h._await_until(func():
+			var at: Dictionary = h._root._networking.get_last_known_exact(peer)
+			return not at.is_empty() and at["chunk"] == rendezvous["chunk"] and (at["local"] as Vector3).distance_to(rendezvous["local"]) < 1.0, h._step_timeout())
+		var got_exact: bool = await h._await_until(func(): return not h._root._networking.get_last_known_exact(peer).is_empty(), h._step_timeout())
+		var seen: Dictionary = h._root._networking.get_last_known_exact(peer)
+		if not got_exact or seen.is_empty():
+			h._report("waystone_travel", "fail", "no_client_position")
+			return
+		h._client_home_exact = seen
+		var base: Vector3 = WorldPos.to_scene(seen, seen["chunk"])
+		var a: String = h._root._station.place_station("waystone", base)
+		var b: String = h._root._station.place_station("waystone", base + Vector3(WAYSTONE_GAP_M, 0.0, 0.0))
+		h._root._waystones.note_exact(a, seen)
+		var dest := { "chunk": seen["chunk"], "local": (seen["local"] as Vector3) + Vector3(WAYSTONE_GAP_M, 0.0, 0.0) }
+		h._root._waystones.note_exact(b, WorldPos.normalized(dest))
+		h._root._registry.record_waystones(target, [a, b])
+		# Push the list to the client as an attune would: it names the stones from this sync.
+		GameBus.waystones_synced.emit(target, h._root._registry.get_waystones(target))
+		h._root._registry.get_inventory(target).add_item(h._root._waystones.rules()["costItem"], 5)
+		var want: Dictionary = WorldPos.normalized(dest)
+		var ok: bool = await h._await_until(func():
+			var now_at: Dictionary = h._root._networking.get_last_known_exact(peer)
+			return not now_at.is_empty() and now_at["chunk"] == want["chunk"] \
+				and (now_at["local"] as Vector3).distance_to(want["local"]) < 2.0, h._step_timeout())
+		h._report("waystone_travel", h.verdict(ok, true), "travelled-to-second-stone" if ok else "no_travel")
+		return
+	# No pull-back for a second: the walk is over. The body then stands where it reports (RENDEZVOUS), on the stone.
+	var quiet := { "seen": h._teleports_seen.size(), "ms": Time.get_ticks_msec() }   # a lambda captures locals by value
+	await h._await_until(func():
+		if h._teleports_seen.size() != int(quiet["seen"]):
+			quiet["seen"] = h._teleports_seen.size()
+			quiet["ms"] = Time.get_ticks_msec()
+		return Time.get_ticks_msec() - int(quiet["ms"]) >= int(1500.0 * h._time_scale), h._step_timeout())
+	GameBus.player_teleport.emit(rendezvous)
+	var home: Dictionary = h._root._player.get_world_pos()
+	# The two stones are the ones the host attuned this client to, read from the synced attunement list
+	# rather than assuming the host's station counter started at zero. The list is sorted as text, so the
+	# order of placement (first stone at the client, second 80 m on) comes from the id's number.
+	if not await h._await_until(func(): return h._root._waystones._view.size() >= 2, h._step_timeout()):
+		h._report("waystone_travel", "fail", "no_attunements_synced")
+		return
+	var ids: Array = (h._root._waystones._view as Array).duplicate()
+	ids.sort_custom(func(x, y): return int(str(x).get_slice("_", 1)) < int(str(y).get_slice("_", 1)))
+	var from_id := str(ids[ids.size() - 2])
+	var to_id := str(ids[ids.size() - 1])
+	var before: int = h._teleports_seen.size()
+	var tries := 0
+	var got: bool = false
+	while tries < int(h._step_timeout()) and not got:
+		GameBus.waystone_travel_intent.emit(from_id, to_id, "")
+		tries += 1
+		got = await h._await_until(func(): return h._teleports_seen.size() > before, 1.0)
+	# The host checks the 80 m gap from its own record of the client; here the body must stand on the
+	# exact landing the host sent.
+	var near := false
+	if got:
+		var want: Dictionary = h._teleports_seen.back()
+		await h._await_until(func(): return h._root._chunk_manager.is_chunk_built(want["chunk"]), h._step_timeout())
+		var at: Dictionary = h._root._player.get_world_pos()
+		near = at["chunk"] == want["chunk"] and (at["local"] as Vector3).distance_to(want["local"]) < 1.0
+	h._report_actual = true
+	h._report_position()
+	await h._await_settle(2.5)
+	h._report_actual = false
+	h._report_position()
+	h._report("waystone_travel", h.verdict(got and near, true), "travelled-to-second-stone" if (got and near) else "no_travel-got%d-near%d" % [int(got), int(near)])
+	GameBus.player_teleport.emit(home)
+	await h._await_settle(1.0)

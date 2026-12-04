@@ -190,7 +190,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	TickProbe.begin("creature_ai")   # Phase 162 — the stress run's per-phase tick cost
+	# A tile's surface is read once per tick (see `CreatureSlice.begin_surface_memo`).
+	var memo := creature_slice != null and creature_slice.has_method("begin_surface_memo")
+	if memo:
+		creature_slice.begin_surface_memo()
 	_tick_all(delta)
+	if memo:
+		creature_slice.end_surface_memo()
 	TickProbe.end()
 
 var _tick_delta := 0.0
