@@ -2851,6 +2851,9 @@ func _step_structure_damage() -> void:
 		_root._registry.get_inventory(bound).add_item(STRUCTURE_TRY_MAT, 1)
 		GameBus.inventory_synced.emit(bound, _root._registry.get_inventory(bound).get_contents(), _root._registry.get_inventory(bound).get_durability_data())
 		_root._inventory.add_item(STRUCTURE_MAT, 1)
+		if _root._inventory.get_item_count("StoneHammer") < 1:
+			_root._inventory.add_item("StoneHammer", 1)
+		GameBus.held_item_intent.emit("StoneHammer", "")   # Phase 309: building reads the held item
 		var ground: float = voxel.get_voxel_height_at(target)
 		var placed: bool = voxel.place_block(Vector3(target.x, ground, target.y), Vector3.UP, STRUCTURE_MAT)
 		var sid: int = st.structure_at(tile, ground + 0.0625)
@@ -2950,6 +2953,9 @@ func _step_self_respawn() -> void:
 			loaded = await _await_until(func(): return voxel.get_heightmaps().has(VoxelSlice._chunk_key(VoxelSlice._tile_to_chunk(centre))), _step_timeout())
 		var built := 0
 		if loaded:
+			if _root._inventory.get_item_count("StoneHammer") < 1:
+				_root._inventory.add_item("StoneHammer", 1)
+			GameBus.held_item_intent.emit("StoneHammer", "")   # Phase 309
 			for off: Vector2i in _wall_ring():
 				var at := Vector2((float(centre.x + off.x) + 0.5) * VoxelSlice.TILE_SIZE, (float(centre.y + off.y) + 0.5) * VoxelSlice.TILE_SIZE)
 				for i in WALL_STEPS:

@@ -104,3 +104,13 @@ static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
 				await bot._until(func(): return bot._mined.size() > n, 4.0)
 				return maxf(secs, 0.0)
 	return 0.0
+
+## Phase 309 — work reads the held item, and the hotbar re-announces its selected box whenever that box's item changes
+## (a craft or a pickup refills it), which would put the bot's tool back in the pack. So the bot puts `item` into the
+## selected box (the hotbar then holds it for good) and tells the host it is in hand.
+static func hold(bot: Node, item: String) -> void:
+	var ui: Variant = bot._root._ui
+	var bar: Variant = ui.hotbar if ui != null else null
+	if bar != null and bar.has_method("assign"):
+		bar.assign(int(bar.selected), item)
+	GameBus.held_item_intent.emit(item, "")
