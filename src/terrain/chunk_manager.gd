@@ -872,7 +872,7 @@ func _spawn_contents_once(key: String, chunk_pos: Vector2i) -> void:
 		return
 	_contents_spawned[key] = true
 	_spawn_chunk_contents(chunk_pos)
-
+func prespawn_contents_around(center: Vector2i, radius: int) -> int: return preload("res://src/terrain/join_prespawn.gd").run(self, center, radius)   # Phase 308
 func _spawn_chunk_contents(chunk_pos: Vector2i) -> void:
 	TickProbe.begin("chunk_contents")   # Phase 189: the flight report's breakdown
 	if voxel_slice != null and voxel_slice.get("_edit") != null: voxel_slice._edit.lay_chunk_boulders(chunk_pos)   # Phase 303: biome boulders first, so creatures and trees stand on the final ground

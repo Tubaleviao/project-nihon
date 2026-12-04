@@ -23,6 +23,8 @@ Where a new character starts: a few large, gentle grounds on the open continent 
 | `looseRegrowSeconds` | decimal | yes | Seconds until a picked loose item is back |
 | `pickReachMetres` | decimal | yes | Reach for picking a loose item up, m |
 | `claimRadiusMetres` | decimal | yes | No structure within this of a ground centre, m |
+| `newcomerSafeRadius` | decimal | yes | Phase 308: no hostile creature spawns within this of a new character's first spawn point, and wanderers turn back at its edge, m |
+| `newcomerSafeDensity` | decimal | yes | Phase 308: share of the usual creature density kept inside the safe radius, 0 to 1 |
 | `resourceRadiusMetres` | decimal | yes | Resource guarantee radius around each spawn point, m |
 | `spawnRadiusMetres` | decimal | yes | A spawn lies within this of a ground centre, m |
 

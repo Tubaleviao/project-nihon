@@ -15,5 +15,7 @@ extends Resource
 @export var looseRegrowSeconds: float
 @export var pickReachMetres: float
 @export var claimRadiusMetres: float
+@export var newcomerSafeRadius: float
+@export var newcomerSafeDensity: float
 @export var resourceRadiusMetres: float
 @export var spawnRadiusMetres: float
