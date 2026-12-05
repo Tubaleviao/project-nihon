@@ -400,15 +400,15 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 	var share := -1.0
 	if outcome != "swing" and root._battle != null and not BattleSlice.is_player_target(defender_id):
 		share = root._battle.hp_share(defender_id)
+	# A non-lethal heavy hit goes out as "stagger" so every client plays the stagger clip too (and draws it larger).
+	var wire := "stagger" if reaction == "stagger" and (outcome == "hit" or outcome == "critical") else outcome
 	# Only a hosting machine has clients to tell; offline, the send would just warn on every swing.
 	if root._networking != null and root._networking.is_host():
 		var at: Variant = _event_position(a_key, d_key)
 		if at != null:   # no resolvable position: an AOI broadcast around the origin would be wrong
-			# A non-lethal heavy hit goes out as "stagger" so every client plays the stagger clip too.
-			var wire := "stagger" if reaction == "stagger" and (outcome == "hit" or outcome == "critical") else outcome
 			root._networking.send_combat_hit(a_key, d_key, wire, at, "", damage if outcome != "swing" else -1.0, share)
 	# The hosting (or offline) player reads the fight too: clients get this on the packet, the host here.
-	_on_combat_hit_detail_synced(a_key, d_key, outcome, damage if outcome != "swing" else -1.0, share)
+	_on_combat_hit_detail_synced(a_key, d_key, wire, damage if outcome != "swing" else -1.0, share)
 
 ## Phase 287 — host: a creature a player's landed (non-killing) hit struck is pushed a short way away from the
 ## attacker, the fabric's `knockbackLight` or (for a stagger) `knockbackHeavy` metres, stopping at ground it can
