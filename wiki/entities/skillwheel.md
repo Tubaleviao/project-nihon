@@ -7,9 +7,9 @@ title: "SkillWheel"
 
 `world-system`
 
-The skill wheel: each skill tier is a node with an affinity per profession (which pulls it toward that profession on the rim) and a depth (how far from the centre it sits), plus what the tier unlocks.
+The skill wheel: each skill is one node with an icon, an affinity per profession (which pulls it toward that profession on the rim), a depth (how far from the centre it sits), the skills it requires and what each tier unlocks.
 
-> Draw skills as a wheel of professions with shared skills in the centre instead of a grid of tiers (Phase 271)
+> Draw skills as a wheel of professions with shared skills in the centre instead of a grid of tiers (Phase 271), one icon per skill (Phase 313)
 
 ## Attributes
 
@@ -17,5 +17,5 @@ The skill wheel: each skill tier is a node with an affinity per profession (whic
 | ----- | ---- | ----------- |
 | professions | json | Profession ids, in rim order |
 | professionSkills | json | { <profession>: [skills it is built from] } |
-| nodes | json | { "<Skill>:<tier>": { skill, tier, depth, affinity, requires, unlock } } |
+| nodes | json | { "<Skill>": { skill, icon, depth, affinity, requires, tiers: { <tier>: unlock } } } |
 

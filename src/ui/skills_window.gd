@@ -1,6 +1,6 @@
 extends VBoxContainer
-## Phase 272 — the skills window: the wheel (Phase 271) with the selected skill's page beside it. Selecting a node
-## opens its skill's page; `open_skill` does the same for the toast that announces a newly reached tier.
+## Phase 272 — the skills window: the wheel (Phase 271) with the selected skill's page beside it. A right click on a node
+## (Phase 313; a left click only selects it) opens its skill's page; `open_skill` does the same for the toast that announces a newly reached tier.
 
 const SkillWheelView := preload("res://src/ui/skill_wheel_view.gd")
 const SkillPagePanel := preload("res://src/ui/skill_page_panel.gd")
@@ -29,7 +29,7 @@ func build(title_node: Control, fit_button: Button) -> void:
 	wheel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wheel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	fit_button.pressed.connect(wheel.fit_all)
-	wheel.node_selected.connect(func(id: String) -> void: show_skill_of_node(id))
+	wheel.node_page_requested.connect(func(id: String) -> void: show_skill_of_node(id))
 	row.add_child(wheel)
 	var scroll := ScrollContainer.new()
 	scroll.name = "SkillPageScroll"
@@ -45,12 +45,11 @@ func show_skill_of_node(node_id: String) -> void:
 	var n: Variant = SkillWheelLayout.fabric_nodes().get(node_id, null)
 	page.show_skill(str(n["skill"]) if n is Dictionary else "")
 
-## Open a skill's page (the unlock toast) and mark `node_id` on the wheel (selecting it shows the page, so both agree).
+## Open a skill's page (the unlock toast) and mark `node_id` on the wheel. A left click only selects; the page opens here.
 func open_skill(skill: String, node_id: String = "") -> void:
+	page.show_skill(skill)
 	if node_id != "" and wheel.nodes.has(node_id):
 		wheel.select(node_id)
-	else:
-		page.show_skill(skill)
 
 ## Host: copy the registry's own XP into the page's table now (the periodic copy can be a second old).
 static func sync_xp(reg: Object, pid: String) -> void:
@@ -62,8 +61,8 @@ static func xp_hash() -> int:
 
 ## A tier was reached: open its page and pulse its node.
 func announce(skill: String, tier: String) -> void:
-	open_skill(skill, "%s:%s" % [skill, tier])
-	wheel.pulse("%s:%s" % [skill, tier])
+	open_skill(skill, skill)
+	wheel.pulse(skill)
 
 ## The wheel shows where the recent play time went: professions glow by share, the centre lists the leading skills.
 func refresh_focus() -> void:
