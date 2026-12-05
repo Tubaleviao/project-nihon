@@ -56,6 +56,8 @@ const SPEC := {
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },
 	"camera_shake": { "tab": "game", "type": "bool", "default": true },   # Phase 287 — a landed hit shakes the camera
+	"fight_bars": { "tab": "game", "type": "bool", "default": true },     # Phase 312 — a health bar over the creature being fought
+	"fight_numbers": { "tab": "game", "type": "bool", "default": true },  # Phase 312 — floating damage numbers
 	"hit_stop": { "tab": "game", "type": "bool", "default": true },       # Phase 287 — a landed hit freezes the attacker 40 ms
 }
 

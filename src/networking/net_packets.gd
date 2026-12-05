@@ -194,7 +194,7 @@ func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> vo
 ## attacker and the target. Keys are "p:<peer id>" (a player; the host's own body is peer 1) or
 ## "c:<creature id>"; nothing else rides along, so no identity or health leaves the host. Animation
 ## only: a client never reads damage or outcome from it as game state.
-func send_combat_hit(attacker_key: String, defender_key: String, outcome: String, position: Vector3, clip: String = "") -> void:
+func send_combat_hit(attacker_key: String, defender_key: String, outcome: String, position: Vector3, clip: String = "", damage: float = -1.0, hp_share: float = -1.0) -> void:
 	if sl._role != sl.Role.HOST:
 		sl.Diag.warn("NetworkingSlice: send_combat_hit called on non-host — dropped")
 		return
@@ -206,6 +206,11 @@ func send_combat_hit(attacker_key: String, defender_key: String, outcome: String
 	}
 	if clip != "":
 		msg["c"] = clip   # #726: the combo clip of a "swing", so viewers play the host's step
+	# Phase 312: the host's damage and the creature's HP share after the hit, for the viewers' bar and numbers.
+	if damage >= 0.0:
+		msg["m"] = snappedf(damage, 0.1)
+	if hp_share >= 0.0:
+		msg["h"] = snappedf(clampf(hp_share, 0.0, 1.0), 0.01)
 	sl._broadcast_aoi(msg, position)
 
 ## Phase 281 — host → clients in range of `position`: peer `subject_peer` (the host's own body is peer 1) started

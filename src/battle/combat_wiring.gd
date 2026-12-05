@@ -395,7 +395,7 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 		if at != null:   # no resolvable position: an AOI broadcast around the origin would be wrong
 			# A non-lethal heavy hit goes out as "stagger" so every client plays the stagger clip too.
 			var wire := "stagger" if reaction == "stagger" and (outcome == "hit" or outcome == "critical") else outcome
-			root._networking.send_combat_hit(a_key, d_key, wire, at)
+			root._networking.send_combat_hit(a_key, d_key, wire, at, "", damage if outcome != "swing" else -1.0, root._battle.hp_share(defender_id) if root._battle != null else -1.0)
 
 ## Phase 287 — host: a creature a player's landed (non-killing) hit struck is pushed a short way away from the
 ## attacker, the fabric's `knockbackLight` or (for a stagger) `knockbackHeavy` metres, stopping at ground it can
