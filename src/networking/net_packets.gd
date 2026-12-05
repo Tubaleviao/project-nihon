@@ -192,7 +192,7 @@ func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> vo
 
 ## Phase 156 — host → clients in range of `position`: one swing resolved, so each client can animate the
 ## attacker and the target. Keys are "p:<peer id>" (a player; the host's own body is peer 1) or
-## "c:<creature id>"; nothing else rides along, so no identity or health leaves the host. Animation
+## "c:<creature id>"; nothing else rides along, so no identity leaves the host and the only health is a creature's HP share (Phase 312). Animation
 ## only: a client never reads damage or outcome from it as game state.
 func send_combat_hit(attacker_key: String, defender_key: String, outcome: String, position: Vector3, clip: String = "", damage: float = -1.0, hp_share: float = -1.0) -> void:
 	if sl._role != sl.Role.HOST:
