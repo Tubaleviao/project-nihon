@@ -57,6 +57,11 @@ func _build_hud() -> void:
 		return sl.crafting_slice.get_skills() if sl.crafting_slice != null else {}
 	sl.hotbar.weapon_provider = func() -> Array: return GearTiers.wielded_items(sl.character_slice, sl.inventory_slice)
 	sl.hotbar.local_player_provider = local_player_id
+	sl.hotbar.durability_provider = func(item_id: String) -> Array:   # Phase 310: [left, max], [] without a model
+		if sl.inventory_slice == null or sl.inventory_slice.get_item_count(item_id) <= 0:
+			return []
+		var cur: float = sl.inventory_slice.get_durability(item_id)
+		return [] if cur < 0.0 else [cur, sl.inventory_slice.get_max_durability(item_id)]
 	sl.hotbar.build()
 	sl.hotbar.slot_selected.connect(sl._on_hotbar_selected)
 	sl.hotbar.drag_began.connect(sl._on_drag_began)
@@ -436,9 +441,9 @@ func _build_ui() -> void:
 	sl._panels[sl.WINDOW_MAP] = sl._build_window(sl.WINDOW_MAP, "win.map", sl._build_map_content(), Vector2(200, 80))
 	sl._panels[sl.WINDOW_ADMIN] = sl._build_window(sl.WINDOW_ADMIN, "win.admin", sl._m2._build_admin_content(), Vector2(600, 80))
 
-	sl._slot_menu = PopupMenu.new()
-	sl._slot_menu.id_pressed.connect(sl._on_slot_menu_pressed)
-	sl._ui.add_child(sl._slot_menu)
+	sl.item_details = preload("res://src/ui/item_details_panel.gd").new()
+	sl.item_details.setup(sl)
+	sl._ui.add_child(sl.item_details)
 	sl._load_layout()
 	sl._apply_layout()
 	# The panels have no real size until their first layout pass: re-fit once it has run.

@@ -82,11 +82,14 @@ var tier_provider: Callable = Callable()
 var weapon_provider: Callable = Callable()
 ## `Callable() -> String`: this machine's player id; gear changes of other players are ignored when set.
 var local_player_provider: Callable = Callable()
+## Phase 310 — (item_id) -> [left, max] of the instance the box holds, [] when it has no durability.
+var durability_provider: Callable = Callable()
 
 ## Items the player took off the bar by hand: auto-fill leaves them out until they are used up.
 var _declined: Dictionary = {}
 var _buttons: Array = []
 var _keys: Array = []
+var _bars: Array = []   # Phase 310 — one durability ColorRect per box
 var _row1: HBoxContainer = null
 var _row2: HBoxContainer = null
 var _more: Button = null
@@ -153,6 +156,20 @@ func _make_row(from: int, to: int) -> HBoxContainer:
 		key.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		key.add_theme_constant_override("outline_size", 3)
 		b.add_child(key)
+		var bar := ColorRect.new()   # Phase 310 — thin durability bar along the bottom, hidden at full
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.visible = false
+		var mark := Label.new()
+		mark.text = BAR_BROKEN_MARK
+		mark.visible = false
+		mark.position = Vector2(SLOT_PX - 24.0, -SLOT_PX + 12.0)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_theme_color_override("font_color", Color(0.9, 0.2, 0.2))
+		mark.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		mark.add_theme_constant_override("outline_size", 3)
+		bar.add_child(mark)
+		b.add_child(bar)
+		_bars.append(bar)
 		row.add_child(b)
 		_buttons.append(b)
 		_keys.append(key)
@@ -607,6 +624,7 @@ func _render(held: Dictionary = {}) -> void:
 		b.add_theme_stylebox_override("pressed", _box(picked, true))
 		b.icon = null
 		(_keys[i] as Label).text = _key_text(i)
+		_draw_durability(i, entry)
 		if entry == "":
 			b.text = ""
 			b.tooltip_text = ""
@@ -641,3 +659,47 @@ func _box(picked: bool, hover: bool) -> StyleBoxFlat:
 	sb.set_border_width_all(3 if picked else 1)
 	sb.set_corner_radius_all(4)
 	return sb
+
+# ---------------------------------------------------------------------------
+# Phase 310 — durability bar
+# ---------------------------------------------------------------------------
+
+const BAR_PX := 4.0
+const BAR_BROKEN_MARK := "✖"
+
+## Share of durability left (0..1), or -1 when the item has none.
+static func durability_share(cur: float, max_d: float) -> float:
+	if cur < 0.0 or max_d <= 0.0:
+		return -1.0
+	return clampf(cur / max_d, 0.0, 1.0)
+
+## Green above half, yellow above a quarter, red below.
+static func durability_color(share: float) -> Color:
+	if share > 0.5:
+		return Color(0.3, 0.8, 0.3)
+	if share > 0.25:
+		return Color(0.95, 0.8, 0.2)
+	return Color(0.9, 0.2, 0.2)
+
+func _draw_durability(index: int, entry: String) -> void:
+	var bar: ColorRect = _bars[index]
+	bar.visible = false
+	if entry == "" or is_skill(entry) or not durability_provider.is_valid():
+		return
+	var d: Array = durability_provider.call(entry)
+	if d.size() < 2:
+		return
+	var share := durability_share(float(d[0]), float(d[1]))
+	if share < 0.0 or share >= 1.0:
+		return
+	var w := SLOT_PX - 8.0
+	var broken := share <= 0.0
+	bar.color = durability_color(share)
+	bar.position = Vector2(4.0, SLOT_PX - BAR_PX - 3.0)
+	bar.size = Vector2(w if broken else maxf(share * w, 1.0), BAR_PX)
+	bar.visible = true
+	(bar.get_child(0) as Label).visible = broken   # the broken mark
+
+## The bar of box `index` (the tests read its fill).
+func durability_bar_at(index: int) -> ColorRect:
+	return _bars[index]
