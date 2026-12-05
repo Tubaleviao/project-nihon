@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Phase 271 — proves the skill-wheel validator rejects bad tables: affinities that sum to neither 0 nor 1, an
-// unknown profession, ; the shipped table passes.
+// unknown profession, two nodes for one skill, a shared or missing icon, a missing node, a depth that does not
+// pass a required skill; the shipped table passes.
 //   node tools/check_skill_wheel.js
 'use strict';
 const w = require('../fabric/gameplay/skill_wheel');

@@ -172,7 +172,7 @@ func node_input(event: InputEvent, id: String) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
-			_right_press = {"id": id, "start": mb.global_position, "dragged": false}
+			_right_press = {"id": id, "start": mb.global_position, "last": mb.global_position, "dragged": false}
 		else:
 			var press := _right_press
 			_right_press = {}
@@ -186,7 +186,9 @@ func node_input(event: InputEvent, id: String) -> void:
 		if not bool(_right_press["dragged"]) and mm.global_position.distance_to(_right_press["start"]) > CLICK_SLOP:
 			_right_press["dragged"] = true
 		if bool(_right_press["dragged"]):
-			pan(mm.relative)
+			# Global delta: `mm.relative` is localized into the zoomed content, so it would pan at 1/zoom speed.
+			pan(mm.global_position - (_right_press["last"] as Vector2))
+		_right_press["last"] = mm.global_position
 
 func select(id: String) -> void:
 	selected = id

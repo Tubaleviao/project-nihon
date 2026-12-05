@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:74fd2519a38869604d4d6182e94cc9b105b9fe5bd65ad13867e9f4cfceb14706",
+  "schemaHash": "sha256:6d6c094c2566bdc5d9af17bf524d8eaa10d64c20bde7fe43047a408f5c3a7b34",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -46775,7 +46775,7 @@
               "Enchanting": {
                 "skill": "Enchanting",
                 "icon": "icons/skills/Enchanting.png.raw",
-                "depth": 0.7999999999999999,
+                "depth": 0.8,
                 "affinity": {
                   "Arcanist": 1
                 },

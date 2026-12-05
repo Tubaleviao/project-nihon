@@ -45,12 +45,11 @@ func show_skill_of_node(node_id: String) -> void:
 	var n: Variant = SkillWheelLayout.fabric_nodes().get(node_id, null)
 	page.show_skill(str(n["skill"]) if n is Dictionary else "")
 
-## Open a skill's page (the unlock toast) and mark `node_id` on the wheel (selecting it shows the page, so both agree).
+## Open a skill's page (the unlock toast) and mark `node_id` on the wheel. A left click only selects; the page opens here.
 func open_skill(skill: String, node_id: String = "") -> void:
+	page.show_skill(skill)
 	if node_id != "" and wheel.nodes.has(node_id):
 		wheel.select(node_id)
-	else:
-		page.show_skill(skill)
 
 ## Host: copy the registry's own XP into the page's table now (the periodic copy can be a second old).
 static func sync_xp(reg: Object, pid: String) -> void:

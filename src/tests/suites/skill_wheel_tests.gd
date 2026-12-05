@@ -18,6 +18,8 @@ func register() -> void:
 	_run_test("skill wheel: no node label equals a tier name or an entity id", _test_labels)
 	_run_test("skill wheel: the view builds one icon-only button per skill", _test_one_button_per_skill)
 	_run_test("skill wheel: every skill has its own icon placeholder", _test_unique_icons)
+	_run_test("skill wheel: no two skill icons overlap", _test_no_overlap)
+	_run_test("skill wheel: a right drag pans by the mouse's distance at any zoom", _test_pan_zoomed)
 	_run_test("skill wheel: a right click without a drag opens the page, a right drag pans and opens nothing", _test_right_click)
 	_run_test("skill wheel: every new string is in both locales", _test_locales)
 
@@ -177,4 +179,25 @@ func _test_right_click() -> void:
 	v.select("Smithing")
 	assert_eq(selected, ["Smithing"], "a left click selects")
 	assert_eq(opened, ["Smithing"], "selecting does not open the page")
+	v.free()
+
+func _test_no_overlap() -> void:
+	var v := _view()
+	var ids: Array = v.nodes.keys()
+	ids.sort()
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			var a := Rect2(v.node_center(ids[i]) - SkillWheelView.NODE_SIZE / 2.0, SkillWheelView.NODE_SIZE)
+			var b := Rect2(v.node_center(ids[j]) - SkillWheelView.NODE_SIZE / 2.0, SkillWheelView.NODE_SIZE)
+			assert_true(not a.intersects(b), "%s and %s icons do not overlap" % [ids[i], ids[j]])
+	v.free()
+
+func _test_pan_zoomed() -> void:
+	var v := _view()
+	v.zoom = 0.4
+	var before: Vector2 = v.offset
+	v.node_input(_right_event(true, Vector2(10, 10)), "Mining")
+	# A node under a 0.4 zoom sees the 30 px mouse move as 75 local px.
+	v.node_input(_right_motion(Vector2(40, 10), Vector2(75, 0)), "Mining")
+	assert_eq(v.offset - before, Vector2(30, 0), "the canvas follows the mouse 1:1 at zoom 0.4")
 	v.free()

@@ -67,7 +67,7 @@ function skillDepth(skill, nodes, memo, stack = []) {
   const profs = Object.keys(n.affinity).length
   let d = profs === 0 ? 0 : profs === 1 ? 0.6 : 0.35
   if (profs > 0) for (const r of n.requires) d = Math.max(d, skillDepth(r, nodes, memo, stack.concat(skill)) + 0.1)
-  memo[skill] = Math.min(1, d)
+  memo[skill] = Math.round(Math.min(1, d) * 100) / 100
   return memo[skill]
 }
 
