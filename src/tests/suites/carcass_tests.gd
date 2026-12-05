@@ -22,6 +22,7 @@ func register() -> void:
 	_run_test("carcass: a poor tool scales only its own entries; none entries keep the bare-hand yield", _test_bare_hand_entries_ignore_tool)
 	_run_test("carcass: a harvested stack keeps its quality grade through the bag, a sync and a save", _test_harvest_quality_reaches_stack)
 	_run_test("carcass: harvesting wears by the default value", _test_harvest_wear_value)
+	_run_test("carcass: a knife in the pack with an empty hand is bare hands (Phase 309)", _test_tool_is_held_only)
 	_run_test("carcass: a fresh body adopts the dying creature's model, one body per kill", _test_adopts_dying_model)
 	_run_test("carcass: a body with no model to adopt draws the creature's own, never a white block", _test_own_body_model)
 	_run_test("carcass: a carried body rides on the carrier's shoulders, a dragged one stays down", _test_carried_body_lift)
@@ -503,6 +504,22 @@ func _test_bare_hand_entries_ignore_tool() -> void:
 
 
 ## Phase 195 — a harvest wears the knife by the default decrement; its own entry equalled it and is gone (#444).
+func _test_tool_is_held_only() -> void:
+	var f := _fixture()
+	var cid: String = f["sl"].create_for_death("ForestBoar", Vector3(1, 0, 0), "p1")
+	f["inv"].add_item("SkinningKnife", 1)
+	var hand := {"item": ""}
+	InventorySlice.hand_resolver = func(_o: String) -> String: return str(hand["item"])
+	var wiring = f["gr"]._carcass_wiring
+	assert_true(wiring.tool_for("p1", cid).is_empty(), "a knife in the pack with an empty hand is bare hands")
+	assert_false(wiring._holds("p1", "SkinningKnife"), "an unheld knife is not held")
+	hand["item"] = "SkinningKnife"
+	assert_eq(str(wiring.tool_for("p1", cid).get("item", "")), "SkinningKnife", "the held knife works the body")
+	assert_true(wiring._holds("p1", "SkinningKnife"), "and counts as held")
+	InventorySlice.hand_resolver = Callable()
+	_free_fixture(f)
+
+
 func _test_harvest_wear_value() -> void:
 	assert_false(InventorySlice.ACTION_DECREMENT.has("harvest"), "harvest has no entry of its own")
 	assert_eq(float(InventorySlice.ACTION_DECREMENT.get("harvest", InventorySlice.DURABILITY_DECREMENT)), 1.0,

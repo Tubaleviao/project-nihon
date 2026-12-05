@@ -87,6 +87,12 @@ static func slab(voxel: Node, mine: Callable) -> void:
 static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
 	if bot._root._inventory.get_item_count("Soil") > had:
 		return 0.0
+	# The pick's brush banks several Ferrite and the pack sits at its weight cap: let the tutorial see the ore first, then
+	# hand most of it back so the Soil fits.
+	var pack: Node = bot._root._inventory
+	if pack.get_current_weight() > pack.get_max_weight() - 4.0 and pack.get_item_count("Ferrite") > 1:
+		await bot._until(func(): return false, 0.3)
+		pack.consume_items({ "Ferrite": pack.get_item_count("Ferrite") - 1 })
 	var yield_fn := func(t: Vector2i, sp: Dictionary) -> Dictionary: return bot._root._voxel.natural_yield(t, sp)
 	for r in range(0, 5):
 		for dx in range(-r, r + 1):
@@ -104,3 +110,13 @@ static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
 				await bot._until(func(): return bot._mined.size() > n, 4.0)
 				return maxf(secs, 0.0)
 	return 0.0
+
+## Phase 309 — work reads the held item, and the hotbar re-announces its selected box whenever that box's item changes
+## (a craft or a pickup refills it), which would put the bot's tool back in the pack. So the bot puts `item` into the
+## selected box (the hotbar then holds it for good) and tells the host it is in hand.
+static func hold(bot: Node, item: String) -> void:
+	var ui: Variant = bot._root._ui
+	var bar: Variant = ui.hotbar if ui != null else null
+	if bar != null and bar.has_method("assign"):
+		bar.assign(int(bar.selected), item)
+	GameBus.held_item_intent.emit(item, "")

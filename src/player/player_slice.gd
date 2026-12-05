@@ -1263,8 +1263,8 @@ func _build_hud() -> void:
 	_station_label.add_theme_constant_override("outline_size", 5)
 	_hud.add_child(_station_label)
 	_refresh_build_hint()
-	_work_hold = preload("res://src/player/work_hold.gd").new()
-	_hud.add_child(_work_hold)
+	_work_hold = preload("res://src/player/work_hold.gd").new(); _hud.add_child(_work_hold)
+	_work_hold.held_provider = func(action: String) -> String: return preload("res://src/core/work_time.gd").held_tool(inventory_slice, action)
 	_work_hold.block_probe = func(t: Dictionary) -> Variant: return null if voxel_slice == null else voxel_slice.work_target(t["position"], t["normal"], t["exact"])
 	add_child(_hud)
 

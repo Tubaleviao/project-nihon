@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 280 — the hotbar item in the hand: the mesh at `socket_weapon_r`, and the host's checks on a held-item message.
 
 const HeldItem := preload("res://src/character/held_item.gd")
+const WorkTime := preload("res://src/core/work_time.gd")
 const RigTree := preload("res://src/character/rig_tree.gd")
 const Hotbar := preload("res://src/ui/hotbar.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
@@ -22,6 +23,10 @@ func register() -> void:
 	_run_test("held item: using up the held item syncs empty", _test_pack_empties)
 	_run_test("held item: the hotbar selection is the held item and a skill box holds nothing", _test_hotbar_emits)
 	_run_test("held item: a station is carried at the chest, shrunk to its carried size", _test_station_carried)
+	_run_test("held item (309): work reads the held item, never the rest of the pack", _test_work_reads_hand)
+	_run_test("held item (309): durability is taken from the held item only", _test_wear_from_held)
+	_run_test("held item (309): no work path searches the pack for a tool", _test_no_pack_search_in_work_paths)
+	_run_test("held item (309): every equipment category's model attaches under socket_weapon_r", _test_every_category_attaches)
 
 
 func _char_fixture() -> Dictionary:
@@ -248,4 +253,92 @@ func _test_station_carried() -> void:
 		assert_true(maxf(size.x, maxf(size.y, size.z)) <= HeldItem.CARRY_EXTENT + 0.001, "carried size %s fits %s m" % [size, HeldItem.CARRY_EXTENT])
 	assert_true(ch.set_held_item(iid, TOOL), "a tool after the station")
 	assert_eq(str(ch.held_node_of(iid).get_meta("socket", "")), "socket_weapon_r", "a tool goes back to the right hand")
+	ch.free()
+
+
+## Phase 309 — an inventory whose hand is `hand["item"]`.
+func _hand_pack(hand: Dictionary) -> InventorySlice:
+	var inv := InventorySlice.new()
+	add_child(inv)
+	InventorySlice.hand_resolver = func(_owner: String) -> String: return str(hand["item"])
+	return inv
+
+
+func _test_work_reads_hand() -> void:
+	var hand := {"item": ""}
+	var inv := _hand_pack(hand)
+	inv.add_item("StoneAxe", 1)
+	inv.add_item("StonePick", 1)
+	inv.add_item("StoneShovel", 1)
+	for w in ["fell", "mine", "dig"]:
+		assert_eq(inv.held_for_work(w), "", "%s: tools in the pack with an empty hand are bare hands" % w)
+	assert_eq(WorkTime.held_tool(inv, "chop"), "", "felling with an empty hand runs at bare-hands speed")
+	hand["item"] = "StoneAxe"
+	assert_eq(inv.held_for_work("fell"), "StoneAxe", "the selected axe fells")
+	assert_eq(inv.held_for_work("mine"), "", "an axe held does not mine, the pick in the pack is not used")
+	hand["item"] = "StonePick"
+	assert_eq(inv.held_for_work("mine"), "StonePick", "the selected pick mines")
+	assert_eq(inv.held_for_work("fell"), "", "and does not fell")
+	hand["item"] = "StoneShovel"
+	assert_eq(inv.held_for_work("dig"), "StoneShovel", "the selected shovel digs")
+	hand["item"] = "StoneAxe"
+	inv.consume_items({"StoneAxe": 1})
+	assert_eq(inv.held_for_work("fell"), "", "a held item that left the pack does nothing")
+	InventorySlice.hand_resolver = Callable()
+	inv.free()
+
+
+func _test_wear_from_held() -> void:
+	var hand := {"item": "StoneShovel"}
+	var inv := _hand_pack(hand)
+	inv._max_weight = 1.0e9
+	var v := _make_voxel()
+	v.inventory_slice = inv
+	inv.add_item("StoneShovel", 1)
+	inv.add_item("StonePick", 1)
+	var top := v.get_voxel_height_at(Vector2(16.0, 16.0))
+	var shovel_before := inv.get_durability("StoneShovel")
+	var pick_before := inv.get_durability("StonePick")
+	var r := v.mine_block(Vector3(16.0, top, 16.0))
+	assert_true(bool(r.get("success", false)), "the held shovel digs the top of the column")
+	assert_true(inv.get_durability("StoneShovel") < shovel_before, "the held shovel wears")
+	assert_eq(inv.get_durability("StonePick"), pick_before, "the pick in the pack does not")
+	InventorySlice.hand_resolver = Callable()
+	v.free()
+	inv.free()
+
+
+func _test_no_pack_search_in_work_paths() -> void:
+	var offenders: Array = []
+	var stack: Array = ["res://src"]
+	while not stack.is_empty():
+		var dir: String = stack.pop_back()
+		for sub in DirAccess.get_directories_at(dir):
+			if sub != "tests":
+				stack.append(dir + "/" + sub)
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd") or dir + "/" + f == "res://src/inventory/inventory_slice.gd":
+				continue
+			if FileAccess.get_file_as_string(dir + "/" + f).contains("find_for_work"):
+				offenders.append(dir + "/" + f)
+	assert_eq(offenders, [], "only the inventory's own fallback may search the pack for a tool")
+
+
+func _test_every_category_attaches() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	var seen: Dictionary = {}
+	for key in GameData.ITEMS:
+		var cat := EquipmentRules.category_of(str(key))
+		if cat == "" or seen.has(cat):
+			continue
+		seen[cat] = str(key)
+	assert_true(seen.size() >= 5, "the fabric names several equipment categories (%d)" % seen.size())
+	for cat in seen:
+		assert_true(ch.set_held_item(iid, str(seen[cat])), "%s (%s) is held" % [cat, seen[cat]])
+		var node := ch.held_node_of(iid)
+		assert_true(node != null, "%s: a mesh is in the hand" % cat)
+		if node != null:
+			assert_eq(str(node.get_meta("socket", "")), "socket_weapon_r", "%s: under socket_weapon_r" % cat)
 	ch.free()

@@ -31,6 +31,8 @@ var _label: Label = null
 ## Phase 290 — the client's own read of a block target, `VoxelSlice.work_target`'s `{material, key}`: material ""
 ## (or `{}`) when there is nothing to work (air, a closed site, bedrock), null when unknown. Unset (tests, no terrain): every target is workable.
 var block_probe: Callable = Callable()
+## Phase 309 — `(action) -> String`: the held item that does the action's work, so the bar names it ("" = bare hands).
+var held_provider: Callable = Callable()
 var _chain_from: Dictionary = {}   # the dug target a chained dig continued from ({} = not chained)
 var _last_aim: Dictionary = {}     # the aimed face of the last tick
 ## #698 — a chained dig waits while `block_probe` still gives the dug block's "key": the column is stale (a placed
@@ -378,7 +380,8 @@ func show_work(action: String, material: String, duration: float, elapsed: float
 	_hint.visible = false
 	_hint_left = 0.0
 	_bar.value = clampf(elapsed / duration, 0.0, 1.0) if duration > 0.0 else 0.0
-	var tool_key := "work.tool." + ("axe" if action == "chop" else ("shovel" if action == "dig" else "pick"))
-	_label.text = I18n.t("work.progress", [I18n.content("item", material), int(ceil(maxf(duration - elapsed, 0.0))), I18n.t(tool_key)]) \
+	var held := str(held_provider.call(action)) if held_provider.is_valid() else ""
+	var tool_name := I18n.content("item", held) if held != "" else I18n.t("work.tool.hands")
+	_label.text = I18n.t("work.progress", [I18n.content("item", material), int(ceil(maxf(duration - elapsed, 0.0))), tool_name]) \
 		+ "\n" + I18n.t("controls.work_keep_holding", [InputLabels.work_input(kind)])
 	_show_bar(true)

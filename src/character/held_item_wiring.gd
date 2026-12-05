@@ -8,6 +8,8 @@ extends "res://src/core/wiring.gd"
 ## shows the item on the avatar it names (this machine's own body included); one for an avatar not built yet waits.
 
 const HeldItem := preload("res://src/character/held_item.gd")
+const GearTiers := preload("res://src/character/gear_tiers.gd")
+const InventorySlice := preload("res://src/inventory/inventory_slice.gd")
 
 ## Player id -> item id held (host). Absent = empty hands.
 var _held: Dictionary = {}
@@ -21,6 +23,7 @@ var _pending: Dictionary = {}
 var _applied: Dictionary = {}
 
 func _connect_all() -> void:
+	InventorySlice.hand_resolver = _hand_of_owner
 	connect_bus(GameBus.held_item_intent, _on_intent)
 	connect_bus(GameBus.peer_held_item_synced, _on_peer_synced)
 	connect_bus(GameBus.inventory_synced, _on_inventory_synced)
@@ -30,6 +33,22 @@ func _connect_all() -> void:
 	connect_bus(GameBus.peer_disconnected, _forget_peer)
 	connect_bus(GameBus.peer_equipment_evicted, _forget_peer)
 	connect_bus(GameBus.aoi_pair_entered, _on_aoi_pair_entered)
+
+func unwire() -> void:
+	if InventorySlice.hand_resolver == _hand_of_owner:
+		InventorySlice.hand_resolver = Callable()
+	super.unwire()
+
+## Phase 309 — what a pack's owner holds in the hand ("" = the local pack): the selected hotbar item, else the equipped
+## main hand. The host reads its own record of each player; a client reads its own body's view.
+func _hand_of_owner(owner_id: String) -> String:
+	if root._is_client:
+		return GearTiers.wielded(root._character)
+	var held := held_of(owner_id)
+	if held != "":
+		return held
+	var pid := _local_id() if _is_local(owner_id) else owner_id
+	return str(root._registry.get_equipment(pid).get("MainHand", ""))
 
 func _local_id() -> String:
 	return root._registry.local_player_id if not root._registry.local_player_id.is_empty() else "player"
