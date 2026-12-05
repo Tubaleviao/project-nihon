@@ -55,6 +55,10 @@ signal work_strike(peer: int, kind: String)
 ## "stagger" (a non-lethal "hit" or "critical" that staggers the target; the critical flag is not carried).
 ## A "swing" is preceded by `combat_swing_clip_synced` when the host named its combo clip (#726).
 signal combat_hit_synced(attacker_key: String, defender_key: String, outcome: String)
+## Phase 312 — client side: sent just before `combat_hit_synced` with the host's numbers: the damage dealt and the
+## defender creature's HP share (0..1) after the hit; -1.0 for either when the host did not send it (a miss has 0
+## damage; a player defender has no share).
+signal combat_hit_detail_synced(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float)
 ## #726 — client side: the attack clip (a rig-contract clip name) of the swing the host just announced for
 ## `attacker_key`, sent just before its "swing" `combat_hit_synced`, so every viewer plays the host's combo step.
 signal combat_swing_clip_synced(attacker_key: String, clip: String)

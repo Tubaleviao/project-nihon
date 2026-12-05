@@ -15,6 +15,8 @@ extends Node
 ## Running HP for each combatant, keyed by entity_id.
 ## Populated on first hit; reset via reset_hp().
 var _hp_state: Dictionary = {}
+## Phase 312 — creature id -> the max HP its first round was resolved with (the denominator of `hp_share`).
+var _max_hp_state: Dictionary = {}
 
 ## Set by game_root so instance IDs can be resolved to fabric creature keys.
 var creature_slice: Node = null
@@ -156,6 +158,7 @@ func resolve_round(attacker_id: String, defender_id: String, held_item: String =
 	# allowed to hold a number it cannot verify; see the branch above.)
 	if not _hp_state.has(defender_id):
 		_hp_state[defender_id] = max_hp
+	_max_hp_state[defender_id] = max_hp
 
 	if status_effects != null and outcome != "miss":
 		damage *= status_effects.damage_factor(defender_id, now)
@@ -241,9 +244,15 @@ func _roll_on_hit(attacker_res: Resource, attacker_id: String, target_id: String
 func get_hp(entity_id: String) -> float:
 	return _hp_state.get(entity_id, -1.0)
 
+## Phase 312 — the share (0..1) of its max HP a creature has left; -1.0 when it is not in combat.
+func hp_share(entity_id: String) -> float:
+	var mx: float = _max_hp_state.get(entity_id, 0.0)
+	return clampf(float(_hp_state[entity_id]) / mx, 0.0, 1.0) if mx > 0.0 and _hp_state.has(entity_id) else -1.0
+
 ## Reset a combatant's tracked HP back to its base value (e.g. on respawn).
 func reset_hp(entity_id: String) -> void:
 	_hp_state.erase(entity_id)
+	_max_hp_state.erase(entity_id)
 
 # ---------------------------------------------------------------------------
 # Private

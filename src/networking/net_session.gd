@@ -492,6 +492,12 @@ func _route_h2c(payload: Dictionary) -> void:
 				var c: Variant = payload.get("c", null)
 				if o == "swing" and c is String and ComboChain.is_contract_clip(c):
 					GameBus.combat_swing_clip_synced.emit(a, c)
+				# Phase 312: the host's damage and HP share ride along; a malformed or absent one is -1 (unknown).
+				var dmg: Variant = payload.get("m", -1.0)
+				var share: Variant = payload.get("h", -1.0)
+				GameBus.combat_hit_detail_synced.emit(a, d, o, \
+					clampf(float(dmg), 0.0, 100000.0) if (dmg is float or dmg is int) and is_finite(float(dmg)) and float(dmg) >= 0.0 else -1.0, \
+					clampf(float(share), 0.0, 1.0) if (share is float or share is int) and is_finite(float(share)) and float(share) >= 0.0 else -1.0)
 				GameBus.combat_hit_synced.emit(a, d, o)
 		"work_anim":
 			# Phase 281 — animation only. Peer ids and kinds are bounded; an unknown kind is dropped by the wiring.
