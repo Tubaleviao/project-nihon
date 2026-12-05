@@ -51,6 +51,12 @@ func _rig() -> Dictionary:
 	reg.get_inventory("p2").add_item("Gravel", 2)
 	reg.get_inventory("p3").add_item("StoneShovel", 1)
 	reg.get_inventory("p4").add_item("StonePaving", 2)
+	# Phase 309: each pack holds its tool (p2 the hammer; a test that paves with p2 swaps to the shovel).
+	var hands := {
+		"p1": _rig_hand(reg.get_inventory("p1"), "StoneShovel"),
+		"p2": _rig_hand(reg.get_inventory("p2"), "StoneHammer"),
+		"p3": _rig_hand(reg.get_inventory("p3"), "StoneShovel"),
+	}
 	var clans := ClanSlice.new()
 	clans.registry = reg
 	add_child(clans)
@@ -62,7 +68,7 @@ func _rig() -> Dictionary:
 	v.is_authoritative = true
 	v.player_registry = reg
 	v.structures = st
-	return { "reg": reg, "clans": clans, "st": st, "v": v }
+	return { "reg": reg, "clans": clans, "st": st, "v": v, "hands": hands }
 
 func _free_rig(r: Dictionary) -> void:
 	r["v"].free()
@@ -232,6 +238,7 @@ func _test_refusals() -> void:
 	assert_false(_lay(r, "p1", 41, 40), "p1 may not pave against p2's structure")
 	assert_true(structure_notes.any(func(n: Array) -> bool: return n[0] == "pave" and not n[1]), "and is told why")
 	assert_eq(v.get_runs_at_tile(Vector2i(41, 40)), mine_before, "the tile is untouched")
+	r["hands"]["p2"]["item"] = "StoneShovel"
 	assert_true(_lay(r, "p2", 41, 40), "p2 paves beside their own structure (with the gravel they hold)")
 	assert_eq(str(_top(v, 41, 40)["material"]), "Gravel", "in gravel")
 	assert_true(_lay(r, "p1", 60, 60), "far from anyone's structure p1 may pave")

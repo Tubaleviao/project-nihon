@@ -169,6 +169,13 @@ func _sum_durability_across(invs: Array) -> float:
 				total += float(v)
 	return total
 
+## Phase 309 (#799) — give an isolated rig's pack a hand: it holds `hand["item"]` (change the dictionary to change the hand).
+## Without a resolver a pack's owner has bare hands, so work never reads the rest of the pack.
+func _rig_hand(inv: Node, item: String = "") -> Dictionary:
+	var hand := {"item": item}
+	inv.hand_resolver = func(_owner: String) -> String: return str(hand["item"])
+	return hand
+
 ## Build a VoxelSlice over a flat 2.0-tall synthetic chunk (deterministic).
 func _make_voxel() -> VoxelSlice:
 	var v := VoxelSlice.new()

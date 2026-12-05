@@ -699,6 +699,7 @@ func _test_net_remote_place_spends_the_actor() -> void:
 	var peer_inv: Node = reg.get_inventory(peer_pid)
 	peer_inv.add_item("Ashite", 2)
 	peer_inv.add_item("StoneHammer", 1)   # Phase 260 — building needs a hammer in hand
+	_rig_hand(peer_inv, "StoneHammer")   # Phase 309 — and the actor holds it
 
 	var placed: Array = []
 	var on_placed := func(material: String, _pos: Vector3) -> void:
@@ -760,6 +761,7 @@ func _test_net_remote_chop_credits_the_actor() -> void:
 
 	var peer_inv: Node = reg.get_inventory(peer_pid)
 	peer_inv.add_item("CarpenterAxe", 1)
+	_rig_hand(peer_inv, "CarpenterAxe")   # Phase 309: the chopper holds the axe
 	var wear_before: float = float(peer_inv.get_durability_data()["CarpenterAxe"][0])
 
 	var synced: Array = []

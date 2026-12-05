@@ -8,6 +8,7 @@ const PlayerSlice := preload("res://src/player/player_slice.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
+const GearTiers := preload("res://src/character/gear_tiers.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 const RoadMap := preload("res://src/roads/road_map.gd")
@@ -1338,9 +1339,9 @@ func dig_brush_synced(h: Node) -> void:
 			pack.consume_items(extra)
 			h._root._chest_wiring._push_inventory(bound)
 	else:
-		var shovel: bool = await h._await_until(func() -> bool: return h._root._inventory.get_item_count("StoneShovel") >= 1, h._step_timeout() * 2.0)
+		var shovel: bool = await h._await_until(func() -> bool: return h._root._inventory.get_item_count("StoneShovel") >= 1 and GearTiers.wielded(h._root._character) == "StoneShovel", h._step_timeout() * 2.0)   # the pack AND the synced held item: work reads the hand
 		if not shovel:
-			h._report("dig_brush_synced", "fail", "shovel_never_synced-%s" % str(h._root._inventory.get_contents().keys()))
+			h._report("dig_brush_synced", "fail", "shovel_never_synced-%s-wielded%s" % [str(h._root._inventory.get_contents().keys()), GearTiers.wielded(h._root._character)])
 			GameBus.block_changed.disconnect(on_changed)
 			return
 		var body: Vector3 = h._root._player.get_position()
@@ -1407,7 +1408,7 @@ func ground_flatten_synced(h: Node) -> void:
 			h._root._chest_wiring._push_inventory(bound)
 	else:
 		var soil: bool = await h._await_until(func() -> bool: return h._root._inventory.get_item_count("Soil") >= 1 \
-			and h._root._inventory.get_item_count("StoneShovel") >= 1, h._step_timeout() * 2.0)
+			and h._root._inventory.get_item_count("StoneShovel") >= 1 and GearTiers.wielded(h._root._character) == "StoneShovel", h._step_timeout() * 2.0)   # Phase 309: the synced hand too
 		if not soil:
 			h._report("ground_flatten_synced", "fail", "soil_never_synced-%s" % str(h._root._inventory.get_contents().keys()))
 			GameBus.block_changed.disconnect(on_changed)

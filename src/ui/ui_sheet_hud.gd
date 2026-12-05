@@ -60,7 +60,7 @@ func _build_hud() -> void:
 	sl.hotbar.durability_provider = func(item_id: String) -> Array:   # Phase 310: [left, max], [] without a model
 		if sl.inventory_slice == null or sl.inventory_slice.get_item_count(item_id) <= 0:
 			return []
-		var cur: float = sl.inventory_slice.get_durability(item_id)
+		var cur: float = sl.inventory_slice.get_active_durability(item_id)
 		return [] if cur < 0.0 else [cur, sl.inventory_slice.get_max_durability(item_id)]
 	sl.hotbar.build()
 	sl.hotbar.slot_selected.connect(sl._on_hotbar_selected)

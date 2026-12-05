@@ -50,6 +50,7 @@ func _rig() -> Dictionary:
 	for p in ["p1", "p2", "p3", "p4"]:
 		reg.ensure_player(p)
 		reg.get_inventory(p).add_item("StoneHammer", 1)   # Phase 260 — building needs a hammer in hand
+		_rig_hand(reg.get_inventory(p), "StoneHammer")   # Phase 309 — and holds it: work reads the hand
 	var clans := ClanSlice.new()
 	clans.registry = reg
 	add_child(clans)
@@ -99,6 +100,8 @@ func _online(r: Dictionary, pid: String, peer: int) -> void:
 
 func _give(r: Dictionary, pid: String, item: String, n: int) -> void:
 	r["reg"].get_inventory(pid).add_item(item, n)
+	if item == "Lockpick":
+		_rig_hand(r["reg"].get_inventory(pid), item)   # Phase 309: the lockpick is in hand to pick a lock
 
 func _count(r: Dictionary, pid: String, item: String) -> int:
 	return int(r["reg"].get_inventory(pid).get_item_count(item))

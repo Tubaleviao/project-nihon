@@ -4,7 +4,6 @@ extends RefCounted
 
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const I18n := preload("res://src/core/i18n.gd")
-const InventorySlice := preload("res://src/inventory/inventory_slice.gd")
 
 ## The smallest pick radius (metres) around a body's centre; heavier bodies get a larger one (`radius_for`).
 const RADIUS_M := 0.9
@@ -76,7 +75,7 @@ static func prompt(carcasses: Node, cid: String, inventory: Node) -> String:
 		# A fully worn tool does not count: the host refuses it too.
 		var worn: Dictionary = inventory.get_durability_data()
 		var pool: Array = inventory.get_contents().keys()
-		if InventorySlice.has_hand():
+		if inventory.has_hand():
 			# Phase 309 — only the held item counts, as on the host.
 			pool = [inventory.held_item()] if inventory.held_item() != "" else []
 		for item in pool:

@@ -70,6 +70,8 @@ func _inventory(v: VoxelSlice, items: Dictionary = {}) -> InventorySlice:
 	v.inventory_slice = inv
 	for k in items:
 		inv.add_item(k, int(items[k]))
+	# Phase 309: the tool in the pack is the one in hand (the shovel first, else the pick, else bare hands).
+	_rig_hand(inv, "StoneShovel" if items.has("StoneShovel") else ("StonePick" if items.has("StonePick") else ""))
 	return inv
 
 ## The flat chunk's own natural runs of a tile, as the dig sees them.
@@ -296,6 +298,7 @@ func _test_host_plans_radius() -> void:
 	reg.record_skill("p1", skill, "master")
 	var inv2: Node = reg.get_inventory("p1")
 	inv2.add_item("StoneShovel", 1)
+	_rig_hand(inv2, "StoneShovel")   # Phase 309: the shovel is in hand
 	var pm: Dictionary = dig.plan(AIM, Vector3.UP, "p1")
 	var want := mini(roundi((float(fab["radius"]) + 4.0 * float(GameData.WORLD_SYSTEMS["DigBrushes"].get("skillRadiusPerTier"))) * 1000.0),
 		VoxelDig.radius_cap_mm())
@@ -551,6 +554,7 @@ func _test_brush_loose_stone() -> void:
 	var rock_digs := 0
 	var x := 16.25
 	var z := 16.25
+	var hand := _rig_hand(inv, "StoneShovel")   # Phase 309: the hand is the tool the block needs (a refused swing swaps it)
 	for _i in 60:
 		if inv.get_item_count("StonePick") <= 0:
 			inv.add_item("StonePick", 1)
@@ -559,6 +563,9 @@ func _test_brush_loose_stone() -> void:
 		var before := inv.get_item_count(StoneTools.LOOSE_STONE)
 		var top := v.get_voxel_height_at(Vector2(x, z))
 		var r := v.mine_block(Vector3(x, top, z), Vector3.UP, "")
+		if not bool(r.get("success", false)):
+			hand["item"] = "StonePick" if hand["item"] == "StoneShovel" else "StoneShovel"
+			r = v.mine_block(Vector3(x, top, z), Vector3.UP, "")
 		if not bool(r.get("success", false)):
 			break
 		if WorkTimeRef.action_for_material(str(r["material"])) != "dig":

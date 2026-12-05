@@ -24,6 +24,7 @@ func register() -> void:
 	_run_test("held item: the hotbar selection is the held item and a skill box holds nothing", _test_hotbar_emits)
 	_run_test("held item: a station is carried at the chest, shrunk to its carried size", _test_station_carried)
 	_run_test("held item (309): work reads the held item, never the rest of the pack", _test_work_reads_hand)
+	_run_test("held item (309): a pack with no hand resolver is bare hands, and resolvers are per pack", _test_unbound_pack_is_bare)
 	_run_test("held item (309): durability is taken from the held item only", _test_wear_from_held)
 	_run_test("held item (309): no work path searches the pack for a tool", _test_no_pack_search_in_work_paths)
 	_run_test("held item (309): every equipment category's model attaches under socket_weapon_r", _test_every_category_attaches)
@@ -260,7 +261,7 @@ func _test_station_carried() -> void:
 func _hand_pack(hand: Dictionary) -> InventorySlice:
 	var inv := InventorySlice.new()
 	add_child(inv)
-	InventorySlice.hand_resolver = func(_owner: String) -> String: return str(hand["item"])
+	inv.hand_resolver = func(_owner: String) -> String: return str(hand["item"])
 	return inv
 
 
@@ -284,8 +285,27 @@ func _test_work_reads_hand() -> void:
 	hand["item"] = "StoneAxe"
 	inv.consume_items({"StoneAxe": 1})
 	assert_eq(inv.held_for_work("fell"), "", "a held item that left the pack does nothing")
-	InventorySlice.hand_resolver = Callable()
 	inv.free()
+
+
+func _test_unbound_pack_is_bare() -> void:
+	var a := InventorySlice.new()
+	var b := InventorySlice.new()
+	add_child(a)
+	add_child(b)
+	a.add_item("StoneAxe", 1)
+	b.add_item("StoneAxe", 1)
+	assert_false(a.has_hand(), "no resolver bound")
+	assert_eq(a.held_for_work("fell"), "", "an unbound pack is bare hands, the axe in it is not searched out")
+	var hand := _rig_hand(a, "StoneAxe")
+	assert_true(a.has_hand(), "a resolver is bound to this pack")
+	assert_false(b.has_hand(), "the other pack has none: the resolver is not process-wide")
+	assert_eq(a.held_for_work("fell"), "StoneAxe", "the bound pack works with its hand")
+	assert_eq(b.held_for_work("fell"), "", "the other stays bare")
+	hand["item"] = ""
+	assert_eq(a.held_for_work("fell"), "", "an empty hand is bare hands")
+	a.free()
+	b.free()
 
 
 func _test_wear_from_held() -> void:
@@ -303,12 +323,14 @@ func _test_wear_from_held() -> void:
 	assert_true(bool(r.get("success", false)), "the held shovel digs the top of the column")
 	assert_true(inv.get_durability("StoneShovel") < shovel_before, "the held shovel wears")
 	assert_eq(inv.get_durability("StonePick"), pick_before, "the pick in the pack does not")
-	InventorySlice.hand_resolver = Callable()
 	v.free()
 	inv.free()
 
 
 func _test_no_pack_search_in_work_paths() -> void:
+	# Phase 309 (#799): every pack-wide tool scan, not just find_for_work, stays in the owners listed here.
+	var allowed := {"res://src/inventory/inventory_slice.gd": true, "res://src/character/equipment_rules.gd": true,
+		"res://src/core/work_time.gd": true, "res://src/loot/carcass_rules.gd": true}
 	var offenders: Array = []
 	var stack: Array = ["res://src"]
 	while not stack.is_empty():
@@ -317,11 +339,14 @@ func _test_no_pack_search_in_work_paths() -> void:
 			if sub != "tests":
 				stack.append(dir + "/" + sub)
 		for f in DirAccess.get_files_at(dir):
-			if not f.ends_with(".gd") or dir + "/" + f == "res://src/inventory/inventory_slice.gd":
+			var path: String = dir + "/" + f
+			if not f.ends_with(".gd") or allowed.has(path):
 				continue
-			if FileAccess.get_file_as_string(dir + "/" + f).contains("find_for_work"):
-				offenders.append(dir + "/" + f)
-	assert_eq(offenders, [], "only the inventory's own fallback may search the pack for a tool")
+			var text := FileAccess.get_file_as_string(path)
+			for needle in ["find_for_work", "work_speed(", "_item_durability_cache"]:
+				if text.contains(needle):
+					offenders.append("%s: %s" % [path, needle])
+	assert_eq(offenders, [], "only the inventory, the equipment rules and the work-time/carcass rules may rank pack items for work")
 
 
 func _test_every_category_attaches() -> void:

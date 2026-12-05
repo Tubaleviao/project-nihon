@@ -176,6 +176,12 @@ func _test_plan_signature() -> void:
 	assert_eq(GroundCover.Rules.plan_signature(3, "TemperateGrassland", t1), s, "back to the first table after a miss")
 	assert_true(GroundCover.Rules.plan_signature(4, "TemperateGrassland", t1) != s, "another seed, another signature")
 	assert_true(GroundCover.Rules.plan_signature(3, "Desert", t1) != s, "another biome, another signature")
+	var t3 := { "tile": 4.0, "kinds": [] }
+	var s3 := GroundCover.Rules.plan_signature(3, "TemperateGrassland", t3)
+	t3["tile"] = 6.0
+	assert_true(GroundCover.Rules.plan_signature(3, "TemperateGrassland", t3) != s3, "a table changed in place gives another signature")
+	var fab := GroundCover.Rules.table()
+	assert_eq(GroundCover.Rules.plan_signature(3, "Desert", fab), [3, "Desert", str(fab).hash()].hash(), "the fabric table's signature is its content hash")
 	assert_true(GroundCover.Rules.table() == GroundCover.Rules.table(), "the fabric table is one memoized value")
 
 func _test_node() -> void:

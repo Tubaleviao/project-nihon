@@ -26,6 +26,7 @@ extends Node
 const WorldClock := preload("res://src/world/world_clock.gd")
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd"); const _DigPit := preload("res://src/tests/playtest_dig_pit.gd")
+const _Tower := preload("res://src/tests/playtest_tower.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd"); const WorkAnim := preload("res://src/character/work_anim.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WaystoneSlice := preload("res://src/world/waystone_slice.gd")
@@ -627,8 +628,8 @@ func _ready() -> void:
 	GameBus.chest_resolved.connect(func(_p: String, action: String, _ok: bool, reason: String): _chest_results.append([action, reason]))
 	GameBus.writing_resolved.connect(func(_p: String, action: String, item: String, _ok: bool, reason: String): _writing_results.append([action, item, reason]))
 	GameBus.player_respawned.connect(func(_pos: Vector3): _respawns += 1)
-	GameBus.creature_spawned.connect(func(iid: String, _c: String, _pos: Vector3): _note_spawn(iid))
-	GameBus.creature_respawned.connect(func(iid: String, _c: String): _note_spawn(iid))
+	GameBus.creature_spawned.connect(func(iid: String, _c: String, _pos: Vector3): _Tower.note_spawn(self, iid))
+	GameBus.creature_respawned.connect(func(iid: String, _c: String): _Tower.note_spawn(self, iid))
 	# Phase 174: the bot's callbacks run first and FrameEnd's last, so the two clocks bracket the frame's
 	# _process and _physics_process work. Performance.TIME_PROCESS cannot stand in: Godot publishes the MAX
 	# process time of the last second, once a second, so a per-frame sample of it is the step's worst frame.
@@ -840,6 +841,7 @@ func _run_step(step: String) -> Dictionary:
 
 func _run_step_body(step: String) -> void:
 	_step_result = await call("_step_" + step)
+	GameBus.held_item_intent.emit("", "")   # Phase 309 — no step hands its tool (shovel, axe, pick) on to the next, `fight` included
 
 ## Poll `pred` once a frame until it holds or `secs` of wall clock pass.
 func _until(pred: Callable, secs: float) -> bool:
@@ -2628,71 +2630,6 @@ func _window_settled() -> bool:
 # Phase 213 — a clan's tower on a mountain: the arc, played
 # ---------------------------------------------------------------------------
 
-## Phase 213 — a creature spawn or respawn the host admitted: counted, and recorded when its spawn point lies inside
-## a structure's circle (`StructureSlice.spawn_blocked`), which no wild spawn may.
-func _note_spawn(iid: String) -> void:
-	if _root == null or _root._structures == null or _root._creature == null:
-		return
-	var inst: Dictionary = _root._creature._instances.get(iid, {})
-	var at: Variant = inst.get("spawn_exact", null)
-	if not (at is Dictionary):
-		return
-	var m := WorldPos.CHUNK_METERS
-	var xz := Vector2(float(at["chunk"].x) * m + at["local"].x, float(at["chunk"].y) * m + at["local"].z)
-	_spawns_seen += 1
-	if _root._structures.spawn_blocked(xz):
-		_circle_spawns.append("%s at (%.0f, %.0f)" % [str(inst.get("creature_id", iid)), xz.x, xz.y])
-
-## The exact point at the middle of world tile `tile`, `y` metres up, as { chunk, local }.
-static func tile_exact(tile: Vector2i, y: float) -> Dictionary:
-	var cs := VoxelSlice.CHUNK_SIZE
-	var chunk := Vector2i(floori(float(tile.x) / float(cs)), floori(float(tile.y) / float(cs)))
-	return { "chunk": chunk, "local": Vector3((float(tile.x - chunk.x * cs) + 0.5) * VoxelSlice.TILE_SIZE, y,
-		(float(tile.y - chunk.y * cs) + 0.5) * VoxelSlice.TILE_SIZE) }
-
-static func _exact_xyz(exact: Dictionary) -> Vector3:
-	var m := WorldPos.CHUNK_METERS
-	var l: Vector3 = exact["local"]
-	return Vector3(float(exact["chunk"].x) * m + l.x, l.y, float(exact["chunk"].y) * m + l.z)
-
-## The world tile under the ground point `xz`.
-static func tile_of(xz: Vector2) -> Vector2i:
-	return Vector2i(floori(xz.x / VoxelSlice.TILE_SIZE), floori(xz.y / VoxelSlice.TILE_SIZE))
-
-## The tiles of a tower footprint at `corner`: `side` + 1 columns along x (the last is the higher class's row) by
-## `side` along z.
-static func tower_tiles(corner: Vector2i, side: int) -> Array:
-	var out: Array = []
-	for x in side + 1:
-		for z in side:
-			out.append(corner + Vector2i(x, z))
-	return out
-
-## Place `material` on top of `tile`'s column with the player's own intent (a top-face click). "" when the column
-## rose by the block, else the host's refusal reason ("not placed" when it gave none).
-func _place_top(tile: Vector2i, material: String) -> String:
-	var v = _root._voxel
-	if _root._inventory.get_item_count("StoneHammer") < 1:   # Phase 260 — building needs a hammer; a downed body may have lost it
-		_root._inventory.add_item("StoneHammer", 1)
-	_DigPit.hold(self, "StoneHammer"); var top: float = v.column_top_at_tile(tile)
-	var exact := tile_exact(tile, top)
-	var before := _structure_refusals.size()
-	GameBus.block_place_requested.emit(_exact_xyz(exact), Vector3.UP, "", material, exact)
-	if float(v.column_top_at_tile(tile)) > top + 0.001:
-		return ""
-	for i in range(_structure_refusals.size() - 1, before - 1, -1):
-		if str(_structure_refusals[i]) != "":
-			return str(_structure_refusals[i])
-	return "not placed"
-
-## Mine the top block of `tile`'s column with the player's own intent. Whether the column went down.
-func _mine_top(tile: Vector2i) -> bool:
-	var v = _root._voxel
-	var top: float = v.column_top_at_tile(tile)
-	var exact := tile_exact(tile, top)
-	_DigPit.slab(v, func(): GameBus.block_mine_requested.emit(_exact_xyz(exact), Vector3.UP, "", exact))   # one column only
-	return float(v.column_top_at_tile(tile)) < top - 0.001
-
 ## Phase 213 — the arc, played. Beside home the bot founds a clan and builds as it, dismantles fresh blocks for half
 ## their material (at Building level 0, before any of the step's work grows it), flattens a footprint and raises a
 ## 5 × 5 wood tower to the top of floor 2: the next block, on floor 3, is refused. It then raises a concrete row
@@ -2758,7 +2695,7 @@ func _step_tower() -> Array:
 	if not await _until(func(): return str(_root._structures.build_mode(pid)) == "clan", 5.0):
 		return [false, "/buildas clan left the build mode %s" % str(_root._structures.build_mode(pid))]
 	notes.append("founded %s" % TOWER_CLAN)
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# The flattest footprint on a ring round home (natural ground, in a built chunk).
 	var home_xz := Vector2(float(_home["chunk"].x) * WorldPos.CHUNK_METERS + _home["local"].x, float(_home["chunk"].y) * WorldPos.CHUNK_METERS + _home["local"].z)
@@ -2768,11 +2705,11 @@ func _step_tower() -> Array:
 	var scan := func() -> bool:
 		best["spread"] = INF
 		for b in TOWER_BEARINGS:
-			var c := tile_of(home_xz + Vector2.from_angle(TAU * float(b) / float(TOWER_BEARINGS)) * TOWER_OFFSET_M)
+			var c := _Tower.tile_of(home_xz + Vector2.from_angle(TAU * float(b) / float(TOWER_BEARINGS)) * TOWER_OFFSET_M)
 			var lo := INF
 			var hi := -INF
 			var built := true
-			for t: Vector2i in tower_tiles(c, TOWER_SIDE):
+			for t: Vector2i in _Tower.tower_tiles(c, TOWER_SIDE):
 				var chunk := Vector2i(floori(float(t.x) / float(VoxelSlice.CHUNK_SIZE)), floori(float(t.y) / float(VoxelSlice.CHUNK_SIZE)))
 				built = built and _root._chunk_manager.is_chunk_built(chunk)
 				var top: float = v.column_top_at_tile(t)
@@ -2787,7 +2724,7 @@ func _step_tower() -> Array:
 	var corner: Vector2i = best["corner"]
 	if spread > TOWER_MAX_SPREAD_M:
 		return [false, "no footprint near home within %.1f m of level (flattest %.2f m)" % [TOWER_MAX_SPREAD_M, spread]]
-	var tiles := tower_tiles(corner, TOWER_SIDE)
+	var tiles := _Tower.tower_tiles(corner, TOWER_SIDE)
 
 	# Fresh blocks dismantled at Building level 0 come back at half: two blocks, one back.
 	var level: int = _root._structures._level_of(pid)
@@ -2795,7 +2732,7 @@ func _step_tower() -> Array:
 	var probe: Vector2i = tiles[0]
 	inv.add_item(TOWER_WOOD, TOWER_DISMANTLE_BLOCKS)
 	for i in TOWER_DISMANTLE_BLOCKS:
-		var why := _place_top(probe, TOWER_WOOD)
+		var why := _Tower.place_top(self, probe, TOWER_WOOD)
 		if why != "":
 			return [false, "a block to dismantle was refused: %s" % why]
 	var sid: int = _root._structures.structure_at(probe, v.column_top_at_tile(probe) - VoxelSlice.STEP_HEIGHT * 0.5)
@@ -2804,7 +2741,7 @@ func _step_tower() -> Array:
 		return [false, "the first block is not the clan's (%s %s)" % [str(owned.get("kind", "none")), str(owned.get("owner", ""))]]
 	var wood_before: int = inv.get_item_count(TOWER_WOOD)
 	for i in TOWER_DISMANTLE_BLOCKS:
-		if not _mine_top(probe):
+		if not _Tower.mine_top(self, probe):
 			return [false, "dismantling block %d failed" % (i + 1)]
 	var returned: int = inv.get_item_count(TOWER_WOOD) - wood_before
 	var expect := floori(float(TOWER_DISMANTLE_BLOCKS) * share + 0.000001)
@@ -2816,7 +2753,7 @@ func _step_tower() -> Array:
 		return [false, "dismantled %d fresh blocks at Building level %d (share %.2f): %d came back, %d expected" % [
 			TOWER_DISMANTLE_BLOCKS, level, share, returned, expect]]
 	notes.append("dismantled %d fresh blocks for %d (%.0f%%, Building level %d)" % [TOWER_DISMANTLE_BLOCKS, returned, 100.0 * share, level])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# Level the footprint: mine every column down to the lowest one.
 	var ground := INF
@@ -2825,13 +2762,13 @@ func _step_tower() -> Array:
 	var mined := 0
 	for t: Vector2i in tiles:
 		while float(v.column_top_at_tile(t)) > ground + 0.001:
-			if not _mine_top(t):
+			if not _Tower.mine_top(self, t):
 				return [false, "the footprint could not be levelled at %s" % str(t)]
 			mined += 1
 		await get_tree().process_frame
 	inv.replace_contents({})
 	notes.append("levelled the footprint (spread %.2f m, %d blocks mined)" % [spread, mined])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# Wood, course by course, to the top of its last floor; the next block is refused.
 	var per_floor: int = StructureLimits.floor_mm() / roundi(VoxelSlice.STEP_HEIGHT * 1000.0)
@@ -2842,25 +2779,25 @@ func _step_tower() -> Array:
 		if not inv.add_item(TOWER_WOOD, wood_tiles.size()):
 			return [false, "the pack took no %s for course %d" % [TOWER_WOOD, course]]
 		for t: Vector2i in wood_tiles:
-			var why := _place_top(t, TOWER_WOOD)
+			var why := _Tower.place_top(self, t, TOWER_WOOD)
 			if why != "":
 				return [false, "wood course %d (floor %d) refused at %s: %s" % [course, course / per_floor + 1, str(t), why]]
 		await get_tree().process_frame
 	var mid: Vector2i = corner + Vector2i(TOWER_SIDE / 2, TOWER_SIDE / 2)
 	inv.add_item(TOWER_WOOD, 1)
 	var refused_floor := StructureLimits.floor_of(roundi(float(v.column_top_at_tile(mid)) * 1000.0), roundi(ground * 1000.0))
-	var refusal := _place_top(mid, TOWER_WOOD)
+	var refusal := _Tower.place_top(self, mid, TOWER_WOOD)
 	if refusal != StructureLimits.TOO_MANY_FLOORS or refused_floor != wood_floors + 1:
 		return [false, "a wood block on floor %d was %s, not refused as %s" % [refused_floor, "placed" if refusal == "" else "refused: " + refusal, StructureLimits.TOO_MANY_FLOORS]]
 	notes.append("wood to floor %d (%d blocks), floor %d refused (%s)" % [wood_floors, wood_tiles.size() * wood_floors * per_floor, refused_floor, refusal])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# A higher class from the ground beside it, on past the wood's limit.
 	for course in TOWER_HIGH_FLOORS * per_floor:
 		if not inv.add_item(TOWER_HIGH, high_tiles.size()):
 			return [false, "the pack took no %s for course %d" % [TOWER_HIGH, course]]
 		for t: Vector2i in high_tiles:
-			var why := _place_top(t, TOWER_HIGH)
+			var why := _Tower.place_top(self, t, TOWER_HIGH)
 			if why != "":
 				return [false, "%s course %d (floor %d) refused at %s: %s" % [TOWER_HIGH, course, course / per_floor + 1, str(t), why]]
 		await get_tree().process_frame
@@ -2869,21 +2806,21 @@ func _step_tower() -> Array:
 	if top_floor != TOWER_HIGH_FLOORS or str(tower.get("owner", "")) != clan:
 		return [false, "the %s row stopped on floor %d (owner %s)" % [TOWER_HIGH, top_floor, str(tower.get("owner", "none"))]]
 	notes.append("%s on to floor %d; one clan structure of %d blocks" % [TOWER_HIGH, top_floor, int(tower.get("count", 0))])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# Stand west of the tower: a chest at the feet, set to owner-only.
 	var west := Vector2((float(corner.x) - TOWER_VIEW_M / VoxelSlice.TILE_SIZE) * VoxelSlice.TILE_SIZE, (float(corner.y) + float(TOWER_SIDE) * 0.5) * VoxelSlice.TILE_SIZE)
 	var west_chunk := Vector2i(floori(west.x / WorldPos.CHUNK_METERS), floori(west.y / WorldPos.CHUNK_METERS))
 	_teleport_to(west_chunk, Vector3(west.x - float(west_chunk.x) * WorldPos.CHUNK_METERS, 0.0, west.y - float(west_chunk.y) * WorldPos.CHUNK_METERS))
 	await _until(func(): return false, 1.0)
-	var chest := await _place_chest()
+	var chest := await _Tower.place_chest(self)
 	if chest[0] == "":
 		return [false, "chest: %s" % chest[1]]
 	var lock: Dictionary = _root._chests.get_lock(chest[0])
 	if str(lock.get("mode", "")) != "owner":
 		return [false, "the chest is in mode %s, not owner" % str(lock.get("mode", "?"))]
 	notes.append("chest %s" % chest[1])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# A book read teaches what it holds.
 	var book := ""
@@ -2903,7 +2840,7 @@ func _step_tower() -> Array:
 	if _writing_results.size() == reads or str(_writing_results.back()[2]) != "" or not _root._technology.is_unlocked(taught, pid) or inv.get_item_count(book) != 1:
 		return [false, "reading %s: %s" % [book, str(_writing_results.back()[2]) if _writing_results.size() > reads else "no writing_resolved"]]
 	notes.append("read %s (learnt %s, kept it)" % [book, taught])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# The tower, from the west.
 	var pivot: Node3D = player._pivot
@@ -2923,10 +2860,10 @@ func _step_tower() -> Array:
 	if not await _until(func(): return _respawns > respawns and player.is_alive(), PlayerRules.RESPAWN_DELAY + 45.0):   # the body lands at the spawn, far from the tower: its ground loads first (about 17 s in daylight)
 		return [false, "the character did not respawn"]
 	notes.append("respawned")
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	# Fly to the tallest summit of the strongest massifs.
-	var peak := await _find_peak()
+	var peak := await _Tower.find_peak(self)
 	if peak.is_empty():
 		return [false, "no massif summit of %.0f m" % TOWER_PEAK_MIN_M]
 	GameBus.admin_moves_synced.emit(speed, true)   # what `/fly` sends
@@ -2946,54 +2883,10 @@ func _step_tower() -> Array:
 	await _until(func(): return false, 1.0)
 	await _screenshot("tower_peak")
 	notes.append("flew to a %.0f m peak (body at %.0f m)" % [ground_m, body_m])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 
 	notes.append("%d creature spawns in the session, %d inside a circle" % [_spawns_seen, _circle_spawns.size()])
-	_tower_note(notes)
+	_Tower.tower_note(self, notes)
 	if not _circle_spawns.is_empty():
 		return [false, "; ".join(notes) + ": " + ", ".join(_circle_spawns.slice(0, 5))]
 	return [true, "; ".join(notes)]
-
-## Print the tower step's latest note with the step's wall time so far: a slow or hung phase shows in the log.
-func _tower_note(notes: Array) -> void:
-	print("[Playtest] tower %.1f s: %s" % [float(Time.get_ticks_msec() - _tower_started_ms) / 1000.0, str(notes.back())])
-
-## Place a chest beside the body with the player's own intent, open it and set it to clan, then owner-only.
-## [id, note], or ["", why] when it failed.
-func _place_chest() -> Array:
-	_root._inventory.add_item(ChestRules.placement_item("chest"), 1)
-	var here := _player_pos()
-	var off := Vector3.ZERO
-	for b in 8:
-		var d := Vector3(cos(TAU * float(b) / 8.0), 0.0, sin(TAU * float(b) / 8.0)) * 1.5 + Vector3(0.0, -0.4, 0.0)
-		if _root._station.placement_blocker("chest", _root._station.snap_to_grid(here + d), _root._registry.local_player_id) == "":
-			off = d
-			break
-	if off == Vector3.ZERO:
-		return ["", "no free spot round the body"]
-	var placed := _placed.size()
-	var results := _chest_results.size()
-	GameBus.chest_intent.emit("place", { "type": "chest", "ox": off.x, "oy": off.y, "oz": off.z }, "")
-	if _placed.size() == placed:
-		return ["", "placement refused (%s)" % (str(_chest_results.back()[1]) if _chest_results.size() > results else "no reply")]
-	var id := str(_placed.back()[0])
-	for row: Array in [["use", {}], ["mode", { "mode": "clan" }], ["mode", { "mode": "owner" }], ["close", {}]]:
-		var n := _chest_results.size()
-		GameBus.chest_intent.emit(str(row[0]), row[1], "")
-		if _chest_results.size() == n or str(_chest_results.back()[1]) != "":
-			return ["", "%s refused (%s)" % [str(row[0]), str(_chest_results.back()[1]) if _chest_results.size() > n else "no reply"]]
-	return [id, "%s placed, set to clan and then owner-only" % id]
-
-## The tallest crest at least TOWER_PEAK_MIN_M high near the strongest massif summits: [height, xz], or [].
-func _find_peak() -> Array:
-	var seed_v: int = _root._terrain.get_world_seed()
-	var w := Horizon.default_circumference()
-	var t0 := Time.get_ticks_msec()
-	for sm in WorldShape.massif_summits(seed_v, w, FAR_PEAK_CANDIDATES * 2):
-		var hit: Array = TerrainSlice.highest_macro_near(seed_v, sm[1], w, FAR_PEAK_SUMMIT_RADIUS_M, FAR_PEAK_SUMMIT_STEP_M)
-		if float(hit[0]) >= TOWER_PEAK_MIN_M:
-			return hit
-		if Time.get_ticks_msec() - t0 > COAST_WORK_MS:
-			await get_tree().process_frame
-			t0 = Time.get_ticks_msec()
-	return []

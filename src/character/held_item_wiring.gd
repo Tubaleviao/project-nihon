@@ -23,7 +23,7 @@ var _pending: Dictionary = {}
 var _applied: Dictionary = {}
 
 func _connect_all() -> void:
-	InventorySlice.hand_resolver = _hand_of_owner
+	_bind_hand(root._inventory)
 	connect_bus(GameBus.held_item_intent, _on_intent)
 	connect_bus(GameBus.peer_held_item_synced, _on_peer_synced)
 	connect_bus(GameBus.inventory_synced, _on_inventory_synced)
@@ -35,12 +35,38 @@ func _connect_all() -> void:
 	connect_bus(GameBus.aoi_pair_entered, _on_aoi_pair_entered)
 
 func unwire() -> void:
-	if InventorySlice.hand_resolver == _hand_of_owner:
-		InventorySlice.hand_resolver = Callable()
+	_unbind_hand(root._inventory)
+	for pid in _bound.keys():
+		_unbind_hand(_bound[pid])
+	_bound.clear()
 	super.unwire()
+
+## Phase 309 (#799) — each pack answers "what is in my owner's hand" through its own `hand_resolver` (an instance field,
+## no process-wide state). The local pack is bound at wire time, a peer's pack when the peer joins or first sends an intent.
+## player id -> the pack bound for it (host).
+var _bound: Dictionary = {}
+
+func _bind_hand(pack: Variant) -> void:
+	if pack != null and is_instance_valid(pack):
+		pack.hand_resolver = _hand_of_owner
+
+func _unbind_hand(pack: Variant) -> void:
+	if pack != null and is_instance_valid(pack) and pack.hand_resolver == _hand_of_owner:
+		pack.hand_resolver = Callable()
+
+## Host: bind the pack of registry player `pid` (created on first ask, as every other reader does).
+func _bind_peer_pack(pid: String) -> void:
+	if pid == "" or _is_local(pid) or root._registry == null or _bound.has(pid):
+		return
+	var pack: Node = root._registry.get_inventory(pid)
+	if pack != null:
+		_bind_hand(pack)
+		_bound[pid] = pack
 
 ## Phase 309 — what a pack's owner holds in the hand ("" = the local pack): the selected hotbar item, else the equipped
 ## main hand. The host reads its own record of each player; a client reads its own body's view.
+## A client reads its own body's held item, which only changes when the host syncs it (never ahead of the host's `_held`;
+## the host never trusts a client's claim of what it wields).
 func _hand_of_owner(owner_id: String) -> String:
 	if root._is_client:
 		return GearTiers.wielded(root._character)
@@ -74,6 +100,7 @@ func _on_intent(item_id: String, player_id: String) -> void:
 	if root._is_client:
 		return   # a client's own intent is forwarded by the networking slice
 	var pid := _local_id() if _is_local(player_id) else player_id
+	_bind_peer_pack(pid)
 	_deferred.erase(pid)   # the newest selection supersedes any rate-limited wish, an empty box included
 	if item_id == "":
 		_hold(pid, "")   # empty hands need no evidence
@@ -148,8 +175,11 @@ func _on_aoi_pair_entered(viewer: int, subject: int) -> void:
 		root._networking._m2.send_peer_held_to(viewer, { subject: item })
 
 ## A late joiner learns what the players inside its AOI hold.
-func _on_player_joined(peer_id: int, _player_id: String, _reconnected: bool) -> void:
-	if root._is_client or root._networking == null:
+func _on_player_joined(peer_id: int, player_id: String, _reconnected: bool) -> void:
+	if root._is_client:
+		return
+	_bind_peer_pack(player_id)
+	if root._networking == null:
 		return
 	var out := {}
 	for pid in _held:
@@ -163,6 +193,7 @@ func _on_player_left(player_id: String) -> void:
 	_deferred.erase(player_id)
 	_held.erase(player_id)
 	_stamps.erase(player_id)
+	_bound.erase(player_id)
 
 # ---------------------------------------------------------------------------
 # Client (and the listen host's view of its clients)

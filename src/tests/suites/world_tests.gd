@@ -479,6 +479,7 @@ func _test_tree_chop_yields_wood_and_wears_axe() -> void:
 	var inv := InventorySlice.new()
 	add_child(inv)
 	inv.add_item("CarpenterAxe", 1)
+	_rig_hand(inv, "CarpenterAxe")   # Phase 309: the axe is in hand
 	t.inventory_slice = inv
 	t.spawn_for_chunk(Vector2i(0, 0))
 	var tid: String = str(t.get_all_trees()[0]["tree_id"])
@@ -1717,6 +1718,7 @@ func _test_work_host_tree() -> void:
 	assert_true(bare["ok"], "a tree can be worked bare-handed")
 	assert_eq(str(bare["action"]), "chop", "the action is chop")
 	inv.add_item("CarpenterAxe", 1)
+	_rig_hand(inv, "CarpenterAxe")   # Phase 309: the axe is in hand
 	var with_axe: Dictionary = h.resolve("", "tree", tid, Vector3.ZERO, Vector3.UP, {})
 	assert_true(float(with_axe["duration"]) < float(bare["duration"]), "an axe shortens the host's duration")
 	assert_false(h.claim("", Host.tree_key(tid), 100.0 + float(bare["duration"]) - 0.5), "an early claim is refused")
