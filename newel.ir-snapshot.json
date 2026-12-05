@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:bc25b6b2ee4b1726f245967b31bfd248dce25033c53c4f2c157354b2d83c2dc8",
+  "schemaHash": "sha256:74fd2519a38869604d4d6182e94cc9b105b9fe5bd65ad13867e9f4cfceb14706",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -46256,8 +46256,8 @@
         "tags": [
           "world-system"
         ],
-        "description": "The skill wheel: each skill tier is a node with an affinity per profession (which pulls it toward that profession on the rim) and a depth (how far from the centre it sits), plus what the tier unlocks.",
-        "goal": "Draw skills as a wheel of professions with shared skills in the centre instead of a grid of tiers (Phase 271)",
+        "description": "The skill wheel: each skill is one node with an icon, an affinity per profession (which pulls it toward that profession on the rim), a depth (how far from the centre it sits), the skills it requires and what each tier unlocks.",
+        "goal": "Draw skills as a wheel of professions with shared skills in the centre instead of a grid of tiers (Phase 271), one icon per skill (Phase 313)",
         "fields": {
           "id": {
             "name": "id",
@@ -46333,1968 +46333,877 @@
           "nodes": {
             "name": "nodes",
             "type": "json",
-            "description": "{ \"<Skill>:<tier>\": { skill, tier, depth, affinity, requires, unlock } }",
+            "description": "{ \"<Skill>\": { skill, icon, depth, affinity, requires, tiers: { <tier>: unlock } } }",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "Swordsmanship:novice": {
+              "Swordsmanship": {
                 "skill": "Swordsmanship",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Swordsmanship.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Warrior": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Swordsmanship.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Swordsmanship.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "executePowerStrike"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "executeCounterSlash"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "executeWhirlwindBlade"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Swordsmanship.master"
+                  }
                 }
               },
-              "Swordsmanship:apprentice": {
-                "skill": "Swordsmanship",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Swordsmanship:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executePowerStrike"
-                }
-              },
-              "Swordsmanship:journeyman": {
-                "skill": "Swordsmanship",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Swordsmanship:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeCounterSlash"
-                }
-              },
-              "Swordsmanship:expert": {
-                "skill": "Swordsmanship",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Swordsmanship:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeWhirlwindBlade"
-                }
-              },
-              "Swordsmanship:master": {
-                "skill": "Swordsmanship",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Swordsmanship:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Swordsmanship.master"
-                }
-              },
-              "Archery:novice": {
+              "Archery": {
                 "skill": "Archery",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Archery.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Ranger": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Archery.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Archery.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "executeSteadyShot"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "executeMultiShot"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "executePierceShot"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Archery.master"
+                  }
                 }
               },
-              "Archery:apprentice": {
-                "skill": "Archery",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Archery:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeSteadyShot"
-                }
-              },
-              "Archery:journeyman": {
-                "skill": "Archery",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Archery:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeMultiShot"
-                }
-              },
-              "Archery:expert": {
-                "skill": "Archery",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Archery:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executePierceShot"
-                }
-              },
-              "Archery:master": {
-                "skill": "Archery",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Archery:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Archery.master"
-                }
-              },
-              "Shieldcraft:novice": {
+              "Shieldcraft": {
                 "skill": "Shieldcraft",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Shieldcraft.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Warrior": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Shieldcraft.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Shieldcraft.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "executeParry"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "executeShieldBash"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "activateFortify"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Shieldcraft.master"
+                  }
                 }
               },
-              "Shieldcraft:apprentice": {
-                "skill": "Shieldcraft",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Shieldcraft:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeParry"
-                }
-              },
-              "Shieldcraft:journeyman": {
-                "skill": "Shieldcraft",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Shieldcraft:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeShieldBash"
-                }
-              },
-              "Shieldcraft:expert": {
-                "skill": "Shieldcraft",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Shieldcraft:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "activateFortify"
-                }
-              },
-              "Shieldcraft:master": {
-                "skill": "Shieldcraft",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Warrior": 1
-                },
-                "requires": [
-                  "Shieldcraft:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Shieldcraft.master"
-                }
-              },
-              "Unarmed:novice": {
+              "Unarmed": {
                 "skill": "Unarmed",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Unarmed.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Ranger": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Unarmed.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Unarmed.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "executeDisarm"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "executeGrapple"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "executeKnockdown"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Unarmed.master"
+                  }
                 }
               },
-              "Unarmed:apprentice": {
-                "skill": "Unarmed",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Unarmed:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeDisarm"
-                }
-              },
-              "Unarmed:journeyman": {
-                "skill": "Unarmed",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Unarmed:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeGrapple"
-                }
-              },
-              "Unarmed:expert": {
-                "skill": "Unarmed",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Unarmed:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeKnockdown"
-                }
-              },
-              "Unarmed:master": {
-                "skill": "Unarmed",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Unarmed:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Unarmed.master"
-                }
-              },
-              "Smithing:novice": {
+              "Smithing": {
                 "skill": "Smithing",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Smithing.png.raw",
+                "depth": 0.35,
                 "affinity": {
                   "Blacksmith": 0.7,
                   "Warrior": 0.3
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftBasicWeapon"
+                "tiers": {
+                  "novice": {
+                    "kind": "ability",
+                    "key": "craftBasicWeapon"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Smithing.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "craftAlloyIngot"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "craftMasterwork"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Smithing.master"
+                  }
                 }
               },
-              "Smithing:apprentice": {
-                "skill": "Smithing",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Blacksmith": 0.7,
-                  "Warrior": 0.3
-                },
-                "requires": [
-                  "Smithing:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Smithing.apprentice"
-                }
-              },
-              "Smithing:journeyman": {
-                "skill": "Smithing",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Blacksmith": 0.7,
-                  "Warrior": 0.3
-                },
-                "requires": [
-                  "Smithing:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftAlloyIngot"
-                }
-              },
-              "Smithing:expert": {
-                "skill": "Smithing",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Blacksmith": 0.7,
-                  "Warrior": 0.3
-                },
-                "requires": [
-                  "Smithing:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftMasterwork"
-                }
-              },
-              "Smithing:master": {
-                "skill": "Smithing",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Blacksmith": 0.7,
-                  "Warrior": 0.3
-                },
-                "requires": [
-                  "Smithing:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Smithing.master"
-                }
-              },
-              "Carpentry:novice": {
+              "Carpentry": {
                 "skill": "Carpentry",
-                "tier": "novice",
+                "icon": "icons/skills/Carpentry.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Carpentry.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Carpentry.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "craftBuildingFrame"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "craftVehicleComponent"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "craftDuskfiberLoom"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Carpentry.master"
+                  }
                 }
               },
-              "Carpentry:apprentice": {
-                "skill": "Carpentry",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Carpentry:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftBuildingFrame"
-                }
-              },
-              "Carpentry:journeyman": {
-                "skill": "Carpentry",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Carpentry:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftVehicleComponent"
-                }
-              },
-              "Carpentry:expert": {
-                "skill": "Carpentry",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Carpentry:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftDuskfiberLoom"
-                }
-              },
-              "Carpentry:master": {
-                "skill": "Carpentry",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Carpentry:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Carpentry.master"
-                }
-              },
-              "Alchemy:novice": {
+              "Alchemy": {
                 "skill": "Alchemy",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Alchemy.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Alchemist": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "brewBasicPotion"
+                "tiers": {
+                  "novice": {
+                    "kind": "ability",
+                    "key": "brewBasicPotion"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Alchemy.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "brewEnchantmentCatalyst"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "brewVoidReagent"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Alchemy.master"
+                  }
                 }
               },
-              "Alchemy:apprentice": {
-                "skill": "Alchemy",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Alchemist": 1
-                },
-                "requires": [
-                  "Alchemy:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Alchemy.apprentice"
-                }
-              },
-              "Alchemy:journeyman": {
-                "skill": "Alchemy",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Alchemist": 1
-                },
-                "requires": [
-                  "Alchemy:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "brewEnchantmentCatalyst"
-                }
-              },
-              "Alchemy:expert": {
-                "skill": "Alchemy",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Alchemist": 1
-                },
-                "requires": [
-                  "Alchemy:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "brewVoidReagent"
-                }
-              },
-              "Alchemy:master": {
-                "skill": "Alchemy",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Alchemist": 1
-                },
-                "requires": [
-                  "Alchemy:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Alchemy.master"
-                }
-              },
-              "ArcaneForging:novice": {
+              "ArcaneForging": {
                 "skill": "ArcaneForging",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "Blacksmith": 0.5,
-                  "Alchemist": 0.5
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "ArcaneForging.novice"
-                }
-              },
-              "ArcaneForging:apprentice": {
-                "skill": "ArcaneForging",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/ArcaneForging.png.raw",
+                "depth": 0.7,
                 "affinity": {
                   "Blacksmith": 0.5,
                   "Alchemist": 0.5
                 },
                 "requires": [
-                  "ArcaneForging:novice"
+                  "Alchemy",
+                  "Smithing"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "refineAethermite"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "ArcaneForging.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "refineAethermite"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "craftArcaneComponent"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "craftArcaneForgeUpgrade"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "ArcaneForging.master"
+                  }
                 }
               },
-              "ArcaneForging:journeyman": {
-                "skill": "ArcaneForging",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Blacksmith": 0.5,
-                  "Alchemist": 0.5
-                },
-                "requires": [
-                  "ArcaneForging:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftArcaneComponent"
-                }
-              },
-              "ArcaneForging:expert": {
-                "skill": "ArcaneForging",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Blacksmith": 0.5,
-                  "Alchemist": 0.5
-                },
-                "requires": [
-                  "ArcaneForging:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "craftArcaneForgeUpgrade"
-                }
-              },
-              "ArcaneForging:master": {
-                "skill": "ArcaneForging",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Blacksmith": 0.5,
-                  "Alchemist": 0.5
-                },
-                "requires": [
-                  "ArcaneForging:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "ArcaneForging.master"
-                }
-              },
-              "VoidSmithing:novice": {
+              "VoidSmithing": {
                 "skill": "VoidSmithing",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "VoidSmithing.novice"
-                }
-              },
-              "VoidSmithing:apprentice": {
-                "skill": "VoidSmithing",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/VoidSmithing.png.raw",
+                "depth": 0.7,
                 "affinity": {
                   "VoidTouched": 1
                 },
                 "requires": [
-                  "VoidSmithing:novice"
+                  "Smithing",
+                  "VoidMagic"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "constructShieldedForge"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "VoidSmithing.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "constructShieldedForge"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "VoidSmithing.journeyman"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "refineVoidite"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "VoidSmithing.master"
+                  }
                 }
               },
-              "VoidSmithing:journeyman": {
-                "skill": "VoidSmithing",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidSmithing:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "VoidSmithing.journeyman"
-                }
-              },
-              "VoidSmithing:expert": {
-                "skill": "VoidSmithing",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidSmithing:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "refineVoidite"
-                }
-              },
-              "VoidSmithing:master": {
-                "skill": "VoidSmithing",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidSmithing:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "VoidSmithing.master"
-                }
-              },
-              "Building:novice": {
+              "Building": {
                 "skill": "Building",
-                "tier": "novice",
+                "icon": "icons/skills/Building.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Building.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Building.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Building.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Building.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Building.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Building.master"
+                  }
                 }
               },
-              "Building:apprentice": {
-                "skill": "Building",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Building:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Building.apprentice"
-                }
-              },
-              "Building:journeyman": {
-                "skill": "Building",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Building:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Building.journeyman"
-                }
-              },
-              "Building:expert": {
-                "skill": "Building",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Building:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Building.expert"
-                }
-              },
-              "Building:master": {
-                "skill": "Building",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Building:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Building.master"
-                }
-              },
-              "Tailoring:novice": {
+              "Tailoring": {
                 "skill": "Tailoring",
-                "tier": "novice",
+                "icon": "icons/skills/Tailoring.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tailoring.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Tailoring.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Tailoring.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Tailoring.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Tailoring.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Tailoring.master"
+                  }
                 }
               },
-              "Tailoring:apprentice": {
-                "skill": "Tailoring",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Tailoring:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tailoring.apprentice"
-                }
-              },
-              "Tailoring:journeyman": {
-                "skill": "Tailoring",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Tailoring:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tailoring.journeyman"
-                }
-              },
-              "Tailoring:expert": {
-                "skill": "Tailoring",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Tailoring:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tailoring.expert"
-                }
-              },
-              "Tailoring:master": {
-                "skill": "Tailoring",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Tailoring:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tailoring.master"
-                }
-              },
-              "ElementalMagic:novice": {
+              "ElementalMagic": {
                 "skill": "ElementalMagic",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/ElementalMagic.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Arcanist": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "ElementalMagic.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "ElementalMagic.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "castElementalBolt"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "castElementalField"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "castElementalStorm"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "ElementalMagic.master"
+                  }
                 }
               },
-              "ElementalMagic:apprentice": {
-                "skill": "ElementalMagic",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "ElementalMagic:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castElementalBolt"
-                }
-              },
-              "ElementalMagic:journeyman": {
-                "skill": "ElementalMagic",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "ElementalMagic:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castElementalField"
-                }
-              },
-              "ElementalMagic:expert": {
-                "skill": "ElementalMagic",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "ElementalMagic:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castElementalStorm"
-                }
-              },
-              "ElementalMagic:master": {
-                "skill": "ElementalMagic",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "ElementalMagic:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "ElementalMagic.master"
-                }
-              },
-              "VoidMagic:novice": {
+              "VoidMagic": {
                 "skill": "VoidMagic",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/VoidMagic.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "VoidTouched": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "VoidMagic.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "VoidMagic.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "castVoidTendrils"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "castVoidRift"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "castVoidAnnihilation"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "VoidMagic.master"
+                  }
                 }
               },
-              "VoidMagic:apprentice": {
-                "skill": "VoidMagic",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidMagic:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castVoidTendrils"
-                }
-              },
-              "VoidMagic:journeyman": {
-                "skill": "VoidMagic",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidMagic:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castVoidRift"
-                }
-              },
-              "VoidMagic:expert": {
-                "skill": "VoidMagic",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidMagic:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castVoidAnnihilation"
-                }
-              },
-              "VoidMagic:master": {
-                "skill": "VoidMagic",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "VoidTouched": 1
-                },
-                "requires": [
-                  "VoidMagic:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "VoidMagic.master"
-                }
-              },
-              "RestorationMagic:novice": {
+              "RestorationMagic": {
                 "skill": "RestorationMagic",
-                "tier": "novice",
+                "icon": "icons/skills/RestorationMagic.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "RestorationMagic.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "RestorationMagic.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "castHeal"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "castCleanse"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "castRegenerationField"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "RestorationMagic.master"
+                  }
                 }
               },
-              "RestorationMagic:apprentice": {
-                "skill": "RestorationMagic",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "RestorationMagic:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castHeal"
-                }
-              },
-              "RestorationMagic:journeyman": {
-                "skill": "RestorationMagic",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "RestorationMagic:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castCleanse"
-                }
-              },
-              "RestorationMagic:expert": {
-                "skill": "RestorationMagic",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "RestorationMagic:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "castRegenerationField"
-                }
-              },
-              "RestorationMagic:master": {
-                "skill": "RestorationMagic",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "RestorationMagic:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "RestorationMagic.master"
-                }
-              },
-              "Enchanting:novice": {
+              "Enchanting": {
                 "skill": "Enchanting",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Enchanting.novice"
-                }
-              },
-              "Enchanting:apprentice": {
-                "skill": "Enchanting",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/Enchanting.png.raw",
+                "depth": 0.7999999999999999,
                 "affinity": {
                   "Arcanist": 1
                 },
                 "requires": [
-                  "Enchanting:novice"
+                  "ArcaneForging",
+                  "ElementalMagic"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "applyMinorEnchantment"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Enchanting.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "applyMinorEnchantment"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "applyCompoundEnchantment"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "applyVoidBinding"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Enchanting.master"
+                  }
                 }
               },
-              "Enchanting:journeyman": {
-                "skill": "Enchanting",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "Enchanting:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "applyCompoundEnchantment"
-                }
-              },
-              "Enchanting:expert": {
-                "skill": "Enchanting",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "Enchanting:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "applyVoidBinding"
-                }
-              },
-              "Enchanting:master": {
-                "skill": "Enchanting",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Arcanist": 1
-                },
-                "requires": [
-                  "Enchanting:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Enchanting.master"
-                }
-              },
-              "Cartography:novice": {
+              "Cartography": {
                 "skill": "Cartography",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Cartography.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Pathfinder": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Cartography.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Cartography.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "draftBasicMap"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "draftResourceMap"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "draftLeylineMap"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Cartography.master"
+                  }
                 }
               },
-              "Cartography:apprentice": {
-                "skill": "Cartography",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Cartography:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "draftBasicMap"
-                }
-              },
-              "Cartography:journeyman": {
-                "skill": "Cartography",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Cartography:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "draftResourceMap"
-                }
-              },
-              "Cartography:expert": {
-                "skill": "Cartography",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Cartography:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "draftLeylineMap"
-                }
-              },
-              "Cartography:master": {
-                "skill": "Cartography",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Cartography:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Cartography.master"
-                }
-              },
-              "Tracking:novice": {
+              "Tracking": {
                 "skill": "Tracking",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tracking.novice"
-                }
-              },
-              "Tracking:apprentice": {
-                "skill": "Tracking",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/Tracking.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Ranger": 1
                 },
                 "requires": [
-                  "Tracking:novice"
+                  "Foraging"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "identifyTrail"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Tracking.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "identifyTrail"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "ageTrail"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "detectConcealedTrail"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Tracking.master"
+                  }
                 }
               },
-              "Tracking:journeyman": {
-                "skill": "Tracking",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Tracking:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "ageTrail"
-                }
-              },
-              "Tracking:expert": {
-                "skill": "Tracking",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Tracking:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "detectConcealedTrail"
-                }
-              },
-              "Tracking:master": {
-                "skill": "Tracking",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Ranger": 1
-                },
-                "requires": [
-                  "Tracking:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Tracking.master"
-                }
-              },
-              "Stealth:novice": {
+              "Stealth": {
                 "skill": "Stealth",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Stealth.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Pathfinder": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Stealth.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Stealth.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "activateCrouchHide"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "activateShadowMove"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "executeSilentAction"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Stealth.master"
+                  }
                 }
               },
-              "Stealth:apprentice": {
-                "skill": "Stealth",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Stealth:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "activateCrouchHide"
-                }
-              },
-              "Stealth:journeyman": {
-                "skill": "Stealth",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Stealth:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "activateShadowMove"
-                }
-              },
-              "Stealth:expert": {
-                "skill": "Stealth",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Stealth:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeSilentAction"
-                }
-              },
-              "Stealth:master": {
-                "skill": "Stealth",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Pathfinder": 1
-                },
-                "requires": [
-                  "Stealth:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Stealth.master"
-                }
-              },
-              "Navigation:novice": {
+              "Navigation": {
                 "skill": "Navigation",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "Ranger": 0.5,
-                  "Pathfinder": 0.5
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Navigation.novice"
-                }
-              },
-              "Navigation:apprentice": {
-                "skill": "Navigation",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/Navigation.png.raw",
+                "depth": 0.7,
                 "affinity": {
                   "Ranger": 0.5,
                   "Pathfinder": 0.5
                 },
                 "requires": [
-                  "Navigation:novice"
+                  "Cartography"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "orientByStars"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Navigation.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "orientByStars"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "plotOverlandRoute"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "leadExpedition"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Navigation.master"
+                  }
                 }
               },
-              "Navigation:journeyman": {
-                "skill": "Navigation",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Ranger": 0.5,
-                  "Pathfinder": 0.5
-                },
-                "requires": [
-                  "Navigation:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "plotOverlandRoute"
-                }
-              },
-              "Navigation:expert": {
-                "skill": "Navigation",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Ranger": 0.5,
-                  "Pathfinder": 0.5
-                },
-                "requires": [
-                  "Navigation:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "leadExpedition"
-                }
-              },
-              "Navigation:master": {
-                "skill": "Navigation",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Ranger": 0.5,
-                  "Pathfinder": 0.5
-                },
-                "requires": [
-                  "Navigation:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Navigation.master"
-                }
-              },
-              "Lockpicking:novice": {
+              "Lockpicking": {
                 "skill": "Lockpicking",
-                "tier": "novice",
+                "icon": "icons/skills/Lockpicking.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Lockpicking.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Lockpicking.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Lockpicking.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Lockpicking.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Lockpicking.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Lockpicking.master"
+                  }
                 }
               },
-              "Lockpicking:apprentice": {
-                "skill": "Lockpicking",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Lockpicking:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Lockpicking.apprentice"
-                }
-              },
-              "Lockpicking:journeyman": {
-                "skill": "Lockpicking",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Lockpicking:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Lockpicking.journeyman"
-                }
-              },
-              "Lockpicking:expert": {
-                "skill": "Lockpicking",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Lockpicking:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Lockpicking.expert"
-                }
-              },
-              "Lockpicking:master": {
-                "skill": "Lockpicking",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Lockpicking:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Lockpicking.master"
-                }
-              },
-              "Diplomacy:novice": {
+              "Diplomacy": {
                 "skill": "Diplomacy",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Diplomacy.novice"
-                }
-              },
-              "Diplomacy:apprentice": {
-                "skill": "Diplomacy",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/Diplomacy.png.raw",
+                "depth": 0.7,
                 "affinity": {
                   "Merchant": 1
                 },
                 "requires": [
-                  "Diplomacy:novice"
+                  "Speechcraft"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "negotiateTrade"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Diplomacy.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "negotiateTrade"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "proposeTreaty"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "requestTerritoryCession"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Diplomacy.master"
+                  }
                 }
               },
-              "Diplomacy:journeyman": {
-                "skill": "Diplomacy",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Diplomacy:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "proposeTreaty"
-                }
-              },
-              "Diplomacy:expert": {
-                "skill": "Diplomacy",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Diplomacy:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "requestTerritoryCession"
-                }
-              },
-              "Diplomacy:master": {
-                "skill": "Diplomacy",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Diplomacy:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Diplomacy.master"
-                }
-              },
-              "Trade:novice": {
+              "Trade": {
                 "skill": "Trade",
-                "tier": "novice",
-                "depth": 0,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Trade.novice"
-                }
-              },
-              "Trade:apprentice": {
-                "skill": "Trade",
-                "tier": "apprentice",
-                "depth": 0.25,
+                "icon": "icons/skills/Trade.png.raw",
+                "depth": 0.7,
                 "affinity": {
                   "Merchant": 1
                 },
                 "requires": [
-                  "Trade:novice"
+                  "Speechcraft"
                 ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "operateMarketStall"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Trade.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "operateMarketStall"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "executeBulkDeal"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "establishConsignment"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Trade.master"
+                  }
                 }
               },
-              "Trade:journeyman": {
-                "skill": "Trade",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Trade:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "executeBulkDeal"
-                }
-              },
-              "Trade:expert": {
-                "skill": "Trade",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Trade:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "establishConsignment"
-                }
-              },
-              "Trade:master": {
-                "skill": "Trade",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Trade:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Trade.master"
-                }
-              },
-              "Speechcraft:novice": {
+              "Speechcraft": {
                 "skill": "Speechcraft",
-                "tier": "novice",
-                "depth": 0,
+                "icon": "icons/skills/Speechcraft.png.raw",
+                "depth": 0.6,
                 "affinity": {
                   "Merchant": 1
                 },
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Speechcraft.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Speechcraft.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "convinceNpc"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "intimidateNpc"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "deceiveNpc"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Speechcraft.master"
+                  }
                 }
               },
-              "Speechcraft:apprentice": {
-                "skill": "Speechcraft",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Speechcraft:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "convinceNpc"
-                }
-              },
-              "Speechcraft:journeyman": {
-                "skill": "Speechcraft",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Speechcraft:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "intimidateNpc"
-                }
-              },
-              "Speechcraft:expert": {
-                "skill": "Speechcraft",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Speechcraft:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "deceiveNpc"
-                }
-              },
-              "Speechcraft:master": {
-                "skill": "Speechcraft",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {
-                  "Merchant": 1
-                },
-                "requires": [
-                  "Speechcraft:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Speechcraft.master"
-                }
-              },
-              "Leadership:novice": {
+              "Leadership": {
                 "skill": "Leadership",
-                "tier": "novice",
+                "icon": "icons/skills/Leadership.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Leadership.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Leadership.novice"
+                  },
+                  "apprentice": {
+                    "kind": "ability",
+                    "key": "rallyParty"
+                  },
+                  "journeyman": {
+                    "kind": "ability",
+                    "key": "commandFormation"
+                  },
+                  "expert": {
+                    "kind": "ability",
+                    "key": "inspireBreakthrough"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Leadership.master"
+                  }
                 }
               },
-              "Leadership:apprentice": {
-                "skill": "Leadership",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Leadership:novice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "rallyParty"
-                }
-              },
-              "Leadership:journeyman": {
-                "skill": "Leadership",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Leadership:apprentice"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "commandFormation"
-                }
-              },
-              "Leadership:expert": {
-                "skill": "Leadership",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Leadership:journeyman"
-                ],
-                "unlock": {
-                  "kind": "ability",
-                  "key": "inspireBreakthrough"
-                }
-              },
-              "Leadership:master": {
-                "skill": "Leadership",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Leadership:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Leadership.master"
-                }
-              },
-              "Mining:novice": {
+              "Mining": {
                 "skill": "Mining",
-                "tier": "novice",
+                "icon": "icons/skills/Mining.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Mining.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Mining.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Mining.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Mining.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Mining.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Mining.master"
+                  }
                 }
               },
-              "Mining:apprentice": {
-                "skill": "Mining",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Mining:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Mining.apprentice"
-                }
-              },
-              "Mining:journeyman": {
-                "skill": "Mining",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Mining:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Mining.journeyman"
-                }
-              },
-              "Mining:expert": {
-                "skill": "Mining",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Mining:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Mining.expert"
-                }
-              },
-              "Mining:master": {
-                "skill": "Mining",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Mining:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Mining.master"
-                }
-              },
-              "Woodcutting:novice": {
+              "Woodcutting": {
                 "skill": "Woodcutting",
-                "tier": "novice",
+                "icon": "icons/skills/Woodcutting.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Woodcutting.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Woodcutting.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Woodcutting.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Woodcutting.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Woodcutting.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Woodcutting.master"
+                  }
                 }
               },
-              "Woodcutting:apprentice": {
-                "skill": "Woodcutting",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Woodcutting:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Woodcutting.apprentice"
-                }
-              },
-              "Woodcutting:journeyman": {
-                "skill": "Woodcutting",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Woodcutting:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Woodcutting.journeyman"
-                }
-              },
-              "Woodcutting:expert": {
-                "skill": "Woodcutting",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Woodcutting:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Woodcutting.expert"
-                }
-              },
-              "Woodcutting:master": {
-                "skill": "Woodcutting",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Woodcutting:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Woodcutting.master"
-                }
-              },
-              "Foraging:novice": {
+              "Foraging": {
                 "skill": "Foraging",
-                "tier": "novice",
+                "icon": "icons/skills/Foraging.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Foraging.novice"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Foraging.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Foraging.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Foraging.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Foraging.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Foraging.master"
+                  }
                 }
               },
-              "Foraging:apprentice": {
-                "skill": "Foraging",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Foraging:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Foraging.apprentice"
-                }
-              },
-              "Foraging:journeyman": {
-                "skill": "Foraging",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Foraging:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Foraging.journeyman"
-                }
-              },
-              "Foraging:expert": {
-                "skill": "Foraging",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Foraging:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Foraging.expert"
-                }
-              },
-              "Foraging:master": {
-                "skill": "Foraging",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Foraging:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Foraging.master"
-                }
-              },
-              "Skinning:novice": {
+              "Skinning": {
                 "skill": "Skinning",
-                "tier": "novice",
+                "icon": "icons/skills/Skinning.png.raw",
                 "depth": 0,
                 "affinity": {},
                 "requires": [],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Skinning.novice"
-                }
-              },
-              "Skinning:apprentice": {
-                "skill": "Skinning",
-                "tier": "apprentice",
-                "depth": 0.25,
-                "affinity": {},
-                "requires": [
-                  "Skinning:novice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Skinning.apprentice"
-                }
-              },
-              "Skinning:journeyman": {
-                "skill": "Skinning",
-                "tier": "journeyman",
-                "depth": 0.5,
-                "affinity": {},
-                "requires": [
-                  "Skinning:apprentice"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Skinning.journeyman"
-                }
-              },
-              "Skinning:expert": {
-                "skill": "Skinning",
-                "tier": "expert",
-                "depth": 0.75,
-                "affinity": {},
-                "requires": [
-                  "Skinning:journeyman"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Skinning.expert"
-                }
-              },
-              "Skinning:master": {
-                "skill": "Skinning",
-                "tier": "master",
-                "depth": 1,
-                "affinity": {},
-                "requires": [
-                  "Skinning:expert"
-                ],
-                "unlock": {
-                  "kind": "passive",
-                  "key": "Skinning.master"
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Skinning.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Skinning.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Skinning.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Skinning.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Skinning.master"
+                  }
                 }
               }
             }

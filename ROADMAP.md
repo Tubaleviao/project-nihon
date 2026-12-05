@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,12 +41,11 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 3 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 4 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 5 | 234 | Boats |
-| 6 | 258 | The public wiki and the community channels |
-| 7 | 299 | Many registries: signed entries, gossip and no single owner |
-| 8 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 4 | 234 | Boats |
+| 5 | 258 | The public wiki and the community channels |
+| 6 | 299 | Many registries: signed entries, gossip and no single owner |
+| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -404,7 +403,7 @@ in the priority order.
 | 310 | Durability in the hotbar, and an item's details on right click | Done |
 | 311 | E interacts with the world, and an E shows what it will touch | Done |
 | 312 | A fight you can read: the creature's HP and the damage dealt and taken | Open |
-| 313 | One icon per skill: a unique skill wheel, details on right click | Open |
+| 313 | One icon per skill: a unique skill wheel, details on right click | Done |
 
 ## Phase 225 — The options window
 

@@ -1,8 +1,9 @@
 extends "res://src/ui/zoom_canvas.gd"
 ## Phase 271 — the skill wheel drawn on a zoom canvas (Phase 270): professions on the rim, one node per skill
-## tier at its `SkillWheelLayout` place, and a line from each node to the one it requires. A node shows the
-## skill's localized name (never the tier) and an icon; its state is unlocked, available or locked. A rim
-## profession shows its name and icon and a state: locked, active or mastered.
+## (Phase 313) at its `SkillWheelLayout` place, and a line from each node to the skills it requires. A node is
+## the skill's icon alone, with the player's tier shown as pips along its foot and the name as its tooltip; a
+## left click selects it, a right click without a drag opens its page (`node_page_requested`), a right drag pans.
+## A rim profession shows its name and icon and a state: locked, active or mastered.
 ## The view holds no game state: `set_rows` gives it what to show, already localized by the UI slice.
 
 const SkillWheelLayout := preload("res://src/ui/skill_wheel_layout.gd")
@@ -11,6 +12,8 @@ const I18n := preload("res://src/core/i18n.gd")
 const UiIcons := preload("res://src/ui/ui_icons.gd")
 
 signal node_selected(node_id: String)
+## Phase 313: a right click (press and release, no drag) on a skill's node.
+signal node_page_requested(node_id: String)
 
 const STATE_UNLOCKED := "unlocked"
 const STATE_AVAILABLE := "available"
@@ -21,9 +24,13 @@ const PROF_MASTERED := "profession_mastered"
 
 ## Pixels per grid unit: the rim has this radius in content coordinates.
 const WHEEL_RADIUS := 760.0
-const NODE_SIZE := Vector2(104, 34)
+const NODE_SIZE := Vector2(48, 48)
 const PROFESSION_SIZE := Vector2(136, 44)
 const LINE_WIDTH := 2.0
+## A right press that moves farther than this (pixels) is a pan, not a click.
+const CLICK_SLOP := 4.0
+const PIP_COLOR := Color(1.0, 0.85, 0.35)
+const PIP_EMPTY := Color(0.1, 0.1, 0.12, 0.8)
 const FOCUS_TINT := Color(1.5, 1.2, 0.55)
 const FOCUS_LABEL_SIZE := Vector2(180, 70)
 const LINE_LIT := Color(0.95, 0.8, 0.35)
@@ -48,6 +55,8 @@ var segments: Array = []
 ## Phase 272: { profession_id: share 0..1 } of the recent focus, and the centre label listing the leading skills.
 var focus_shares: Dictionary = {}
 var focus_label: Label = null
+## Phase 313: the right press in progress on a node: { id, start: Vector2, dragged: bool }, empty when none.
+var _right_press: Dictionary = {}
 
 func _init() -> void:
 	super._init()
@@ -56,7 +65,7 @@ func _init() -> void:
 	content.draw.connect(_draw_lines)
 	visibility_changed.connect(_on_visibility_changed)
 
-## `node_rows`: [{ id, name, state, icon, tooltip }]; `profession_rows`: [{ id, name, state, state_text, icon, tooltip }].
+## `node_rows`: [{ id, name, state, icon, tier_index }]; `profession_rows`: [{ id, name, state, state_text, icon, tooltip }].
 ## Buttons are made once and updated in place.
 func set_rows(node_rows: Array, profession_rows: Array, wheel_layout: Dictionary = {}) -> void:
 	layout = wheel_layout if not wheel_layout.is_empty() else SkillWheelLayout.for_fabric()
@@ -73,9 +82,21 @@ func set_rows(node_rows: Array, profession_rows: Array, wheel_layout: Dictionary
 			btn = _make_button(id, NODE_SIZE, node_center(id), 12)
 			nodes[id] = btn
 			btn.pressed.connect(select.bind(id))
-		btn.text = str(row["name"])
+			btn.gui_input.connect(node_input.bind(id))
+			btn.expand_icon = true
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.add_theme_constant_override("icon_max_width", 40)
+			var pips := Control.new()
+			pips.name = "Pips"
+			pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			pips.draw.connect(_draw_pips.bind(pips))
+			btn.add_child(pips)
+		btn.text = ""
 		btn.icon = row.get("icon", null)
-		btn.tooltip_text = str(row.get("tooltip", ""))
+		btn.tooltip_text = str(row.get("name", ""))
+		(btn.get_node("Pips") as Control).set_meta("tier_index", int(row.get("tier_index", 0)))
+		btn.get_node("Pips").queue_redraw()
 		btn.self_modulate = STATE_TINT.get(states[id], Color.WHITE)
 		btn.button_pressed = id == selected
 	for row: Dictionary in profession_rows:
@@ -145,6 +166,28 @@ func fit_all() -> void:
 	if not nodes.is_empty():
 		fit(bounds())
 
+## Phase 313 — a node's mouse input. A right press and release that stays within `CLICK_SLOP` opens the page; a
+## right drag pans the canvas (the node swallows the motion, so it forwards it) and opens nothing.
+func node_input(event: InputEvent, id: String) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+		var mb := event as InputEventMouseButton
+		if mb.pressed:
+			_right_press = {"id": id, "start": mb.global_position, "dragged": false}
+		else:
+			var press := _right_press
+			_right_press = {}
+			if not press.is_empty() and str(press["id"]) == id and not bool(press["dragged"]):
+				node_page_requested.emit(id)
+	elif event is InputEventMouseMotion and not _right_press.is_empty():
+		var mm := event as InputEventMouseMotion
+		if (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT) == 0:
+			_right_press = {}
+			return
+		if not bool(_right_press["dragged"]) and mm.global_position.distance_to(_right_press["start"]) > CLICK_SLOP:
+			_right_press["dragged"] = true
+		if bool(_right_press["dragged"]):
+			pan(mm.relative)
+
 func select(id: String) -> void:
 	selected = id
 	for nid in nodes:
@@ -178,6 +221,16 @@ func _make_button(id: String, size_px: Vector2, centre: Vector2, font: int) -> B
 	content.add_child(btn)
 	return btn
 
+## The tier as pips along the node's foot: one per tier, filled up to the player's.
+func _draw_pips(pips: Control) -> void:
+	var count: int = SkillTiers.TIER_ORDER.size()
+	var have: int = int(pips.get_meta("tier_index", 0)) + 1
+	var step := 7.0
+	var x0 := (pips.size.x - step * float(count - 1)) / 2.0
+	for i in count:
+		var c := Vector2(x0 + step * float(i), pips.size.y - 5.0)
+		pips.draw_circle(c, 2.6, PIP_COLOR if i < have else PIP_EMPTY)
+
 func _draw_lines() -> void:
 	for s: Dictionary in segments:
 		content.draw_line(s["a"], s["b"], LINE_LIT if bool(s["lit"]) else LINE_DIM, LINE_WIDTH, true)
@@ -188,13 +241,9 @@ func _on_visibility_changed() -> void:
 
 # ─── Pure projections ───────────────────────────────────────────────────────
 
-## A node's state from the player's tier in its skill: its tier or below is unlocked, the next is available.
-static func node_state(player_tier: String, node_tier: String, tiers: Array) -> String:
-	var have := tiers.find(player_tier)
-	var want := tiers.find(node_tier)
-	if want <= have:
-		return STATE_UNLOCKED
-	return STATE_AVAILABLE if want == have + 1 else STATE_LOCKED
+## A node's state from the player's tier in its skill: past the first tier is unlocked, the first is available.
+static func skill_state(player_tier: String, tiers: Array) -> String:
+	return STATE_UNLOCKED if tiers.find(player_tier) > 0 else STATE_AVAILABLE
 
 ## A profession's state: mastered when every skill it names is at the last tier, active when unlocked.
 static func profession_state(unlocked: bool, skill_tiers: Array, last_tier: String) -> String:
@@ -214,10 +263,8 @@ static func rows(tiers: Dictionary, unlocked: Dictionary) -> Dictionary:
 		var n: Dictionary = wheel_nodes[id]
 		var skill := str(n["skill"])
 		var have := str(tiers.get(skill, order[0]))
-		node_rows.append({"id": id, "name": I18n.content("skill", skill),
-			"state": node_state(have, str(n["tier"]), order),
-			"icon": UiIcons.load_icon(UiIcons.skill_key(skill)),
-			"tooltip": I18n.content("skill", skill, "desc")})
+		node_rows.append({"id": id, "name": I18n.content("skill", skill), "state": skill_state(have, order),
+			"icon": UiIcons.load_icon(str(n["icon"])), "tier_index": maxi(0, order.find(have))})
 	var res: Resource = GameData.WORLD_SYSTEMS.get("SkillWheel", null)
 	var prof_skills: Dictionary = res.get("professionSkills") if res != null else {}
 	var prof_rows: Array = []

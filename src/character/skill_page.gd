@@ -41,9 +41,10 @@ static func page(skill: String, xp: int, focus_view: Dictionary, wheel: Resource
 	if wheel != null:
 		var nodes: Dictionary = wheel.get("nodes")
 		for t in order.slice(idx + 1):
-			var n: Variant = nodes.get("%s:%s" % [skill, t], null)
-			if n is Dictionary:
-				unlocks.append({"tier": str(t), "kind": str(n["unlock"]["kind"]), "key": str(n["unlock"]["key"])})
+			var n: Variant = nodes.get(skill, null)
+			if n is Dictionary and (n["tiers"] as Dictionary).has(str(t)):
+				var u: Dictionary = n["tiers"][str(t)]
+				unlocks.append({"tier": str(t), "kind": str(u["kind"]), "key": str(u["key"])})
 		var ps: Dictionary = wheel.get("professionSkills")
 		for p in ps:
 			if (ps[p] as Array).has(skill):

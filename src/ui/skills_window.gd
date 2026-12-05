@@ -1,6 +1,6 @@
 extends VBoxContainer
-## Phase 272 — the skills window: the wheel (Phase 271) with the selected skill's page beside it. Selecting a node
-## opens its skill's page; `open_skill` does the same for the toast that announces a newly reached tier.
+## Phase 272 — the skills window: the wheel (Phase 271) with the selected skill's page beside it. A right click on a node
+## (Phase 313; a left click only selects it) opens its skill's page; `open_skill` does the same for the toast that announces a newly reached tier.
 
 const SkillWheelView := preload("res://src/ui/skill_wheel_view.gd")
 const SkillPagePanel := preload("res://src/ui/skill_page_panel.gd")
@@ -29,7 +29,7 @@ func build(title_node: Control, fit_button: Button) -> void:
 	wheel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wheel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	fit_button.pressed.connect(wheel.fit_all)
-	wheel.node_selected.connect(func(id: String) -> void: show_skill_of_node(id))
+	wheel.node_page_requested.connect(func(id: String) -> void: show_skill_of_node(id))
 	row.add_child(wheel)
 	var scroll := ScrollContainer.new()
 	scroll.name = "SkillPageScroll"
@@ -62,8 +62,8 @@ static func xp_hash() -> int:
 
 ## A tier was reached: open its page and pulse its node.
 func announce(skill: String, tier: String) -> void:
-	open_skill(skill, "%s:%s" % [skill, tier])
-	wheel.pulse("%s:%s" % [skill, tier])
+	open_skill(skill, skill)
+	wheel.pulse(skill)
 
 ## The wheel shows where the recent play time went: professions glow by share, the centre lists the leading skills.
 func refresh_focus() -> void:
