@@ -3,12 +3,14 @@ extends "res://src/tests/test_support.gd"
 ## relays them as `combat_hit_detail_synced`, and the readout model turns them into a bar and floating numbers.
 
 const FightReadout := preload("res://src/battle/fight_readout.gd")
+const FightHud := preload("res://src/battle/fight_hud.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
 
 func register() -> void:
 	_run_test("fight readout: the host's combat_hit carries the damage and the HP share; a swing carries none", _test_host_packet)
 	_run_test("fight readout: a client relays the host's numbers, clamped, and -1 for a malformed one", _test_client_relay)
 	_run_test("fight readout: the battle's HP share is what the creature has left", _test_hp_share)
+	_run_test("fight readout: the HUD draws a bar with the creature's name and a number over the impact, and every creature has a name", _test_hud)
 	_run_test("fight readout: the bar shows the synced share, hides after the timeout, and the options hide bar and numbers", _test_readout)
 
 func _test_host_packet() -> void:
@@ -80,3 +82,26 @@ func _test_readout() -> void:
 	for k in ["fight_bars", "fight_numbers"]:
 		assert_true(GameSettings.SPEC.has(k) and bool(GameSettings.SPEC[k]["default"]), "%s is an option, on by default" % k)
 		assert_true(I18nScript.has_key("options." + k), "options.%s is in the catalog" % k)
+
+func _test_hud() -> void:
+	assert_eq(FightHud.bar_text(0.5), "▰▰▰▰▰▱▱▱▱▱", "half a bar")
+	assert_eq(FightHud.bar_text(0.0), "▱▱▱▱▱▱▱▱▱▱", "an empty bar")
+	assert_true(FightHud.bar_color(0.8) != FightHud.bar_color(0.1), "the colour follows the share")
+	var hud := FightHud.new()
+	add_child(hud)
+	var t := [10.0]
+	hud.clock = func() -> float: return t[0]
+	hud.scene_position_fn = func(_k: String) -> Vector3: return Vector3(1.0, 2.0, 3.0)
+	hud.name_fn = func(_k: String) -> String: return "Wolf"
+	hud.on_detail("p:1", "c:w0", "hit", 6.0, 0.6)
+	hud._process(0.0)
+	assert_eq(hud.get_child_count(), 2, "a number and a bar are drawn")
+	var texts: Array = hud.get_children().map(func(c: Node) -> String: return (c as Label3D).text)
+	assert_true(texts.any(func(x: String) -> bool: return x.begins_with("Wolf\n")), "the bar carries the name")
+	t[0] = 10.0 + FightHud.NUMBER_LIFE_SEC + 0.1
+	hud._process(0.0)
+	t[0] = 10.0 + FightReadout.FIGHT_TIMEOUT_SEC + 1.0
+	hud._process(0.0)
+	hud.free()
+	for id in ["ForestBoar", "GraywolfPack", "SteppeBison", "RidgeHawk", "LavaSlug", "CinderGargoyle", "GlimmerFox", "VeilStalker", "VoidSerpent", "RiftWarden"]:
+		assert_true(I18nScript.has_content("creature", id), "%s has a name" % id)

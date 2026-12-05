@@ -19,6 +19,7 @@ const ComboChain       := preload("res://src/battle/combo_chain.gd")
 const GearTiers        := preload("res://src/character/gear_tiers.gd")
 const I18n             := preload("res://src/core/i18n.gd")
 const Diag             := preload("res://src/core/diag.gd")
+const FightHud         := preload("res://src/battle/fight_hud.gd")
 
 func tick(_delta: float) -> void:
 	if root._battle != null:
@@ -37,6 +38,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.combat_hit_resolved, _on_combat_hit_resolved)
 	connect_bus(GameBus.combat_swing_clip_synced, _on_swing_clip_synced)
 	connect_bus(GameBus.combat_hit_synced, _on_combat_hit_synced)
+	connect_bus(GameBus.combat_hit_detail_synced, _on_combat_hit_detail_synced)
 	connect_bus(GameBus.player_damaged, _on_local_player_damaged)
 	connect_bus(GameBus.block_mine_requested, _on_mine_swing)
 	connect_bus(GameBus.player_damaged, on_player_damaged)
@@ -56,6 +58,8 @@ func _connect_all() -> void:
 ## none (#711). A creature's own swing (its AI attacking a body that spawned beside it) is not the boot tail's doing
 ## and depends on where the random world put creatures, so it is not counted.
 var boot_combat_rounds: int = 0
+## Phase 312 — the client's bar and damage numbers, built on the first hit.
+var fight_hud: Node3D = null
 
 func _count_boot_combat_round(attacker_id: String, _defender_id: String) -> void:
 	if is_creature_attacker(attacker_id, root._creature):
@@ -68,6 +72,9 @@ static func is_creature_attacker(attacker_id: String, creature: Node) -> bool:
 
 ## #726: also drop the hooks `_connect_all` set on the slices, so an unwired module leaves no callables behind.
 func unwire() -> void:
+	if fight_hud != null:
+		fight_hud.free()
+		fight_hud = null
 	if root != null and root._battle != null:
 		root._battle.impact_queue = null
 		root._battle.impact_info_fn = Callable()
@@ -541,6 +548,24 @@ func _on_combat_hit_synced(attacker_key: String, defender_key: String, outcome: 
 	if outcome != "miss" and attacker_key.begins_with("p:") and _character_for_key(attacker_key) == root._character.get_player_character() \
 			and root._character.get_player_character() != "":
 		_hit_feel()
+
+## Phase 312 — client: the host's damage and HP share go to the fight HUD (a bar over the creature, floating numbers).
+func _on_combat_hit_detail_synced(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float) -> void:
+	if not root._is_client or root._player == null or root._creature == null:
+		return
+	if fight_hud == null:
+		fight_hud = FightHud.new()
+		fight_hud.name = "FightHud"
+		fight_hud.scene_position_fn = _creature_scene_pos
+		fight_hud.name_fn = func(key: String) -> String: return I18n.content("creature", root._creature.get_instance_creature_id(key.substr(2)))
+		root.add_child(fight_hud)
+	fight_hud.readout.local_key = "p:%d" % root.multiplayer.get_unique_id()
+	fight_hud.on_detail(attacker_key, defender_key, outcome, damage, hp_share)
+
+## The scene position of a creature wire key ("c:<id>"), Vector3.INF when it is gone.
+func _creature_scene_pos(key: String) -> Vector3:
+	var at: Vector3 = root._creature.get_instance_position(key.substr(2))
+	return Vector3.INF if at == Vector3.ZERO else at + root._player._origin.value
 
 ## The player's own mining swing (the tool swing), when the player strikes a block.
 func _on_mine_swing(_position: Vector3, _normal: Vector3, player_id: String, _exact: Dictionary) -> void:

@@ -1,0 +1,93 @@
+extends Node3D
+## Phase 312 — draws what `FightReadout` models: a health bar with the creature's name over each creature the local
+## player is fighting, and floating damage numbers at the point of impact (the player's damage dealt in one colour,
+## damage taken in another, a heavy hit larger). Client side; it reads the host's numbers from the bus and changes
+## no game state. Each label is a billboard `Label3D`; the bar is a row of block characters coloured by the share.
+
+const FightReadout := preload("res://src/battle/fight_readout.gd")
+const I18n := preload("res://src/core/i18n.gd")
+const GameSettings := preload("res://src/core/game_settings.gd")
+
+const BAR_CELLS := 10
+const NUMBER_LIFE_SEC := 1.1
+const NUMBER_RISE_M := 1.6
+const BAR_HEIGHT_M := 2.6
+const COLOR_DEALT := Color(1.0, 0.85, 0.2)
+const COLOR_TAKEN := Color(1.0, 0.3, 0.25)
+
+var readout := FightReadout.new()
+## `(creature_key) -> Vector3` the creature's scene position, or Vector3.INF when it is gone. Set by the wiring.
+var scene_position_fn: Callable = Callable()
+## `(creature_key) -> String` its display name.
+var name_fn: Callable = Callable()
+var clock: Callable = Callable()
+var _bars: Dictionary = {}      # creature key -> Label3D
+var _floating: Array = []       # { label, born, from }
+
+func _now() -> float:
+	return float(clock.call()) if clock.is_valid() else Time.get_ticks_msec() / 1000.0
+
+## The text of a bar of `share`: filled cells then empty ones.
+static func bar_text(share: float) -> String:
+	var full := clampi(ceili(clampf(share, 0.0, 1.0) * BAR_CELLS), 0, BAR_CELLS)
+	return "▰".repeat(full) + "▱".repeat(BAR_CELLS - full)
+
+## The bar's colour: green above half, yellow above a quarter, red below.
+static func bar_color(share: float) -> Color:
+	return Color(0.35, 0.85, 0.3) if share > 0.5 else (Color(0.95, 0.8, 0.2) if share > 0.25 else Color(0.95, 0.3, 0.25))
+
+func on_detail(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float) -> void:
+	readout.show_bars = bool(GameSettings.get_value("fight_bars"))
+	readout.show_numbers = bool(GameSettings.get_value("fight_numbers"))
+	readout.on_detail(attacker_key, defender_key, outcome, damage, hp_share, _now())
+	for n: Dictionary in readout.take_numbers():
+		_spawn_number(n)
+
+func _label() -> Label3D:
+	var l := Label3D.new()
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.outline_size = 8
+	l.pixel_size = 0.01
+	add_child(l)
+	return l
+
+func _spawn_number(n: Dictionary) -> void:
+	var at: Vector3 = scene_position_fn.call(str(n["defender_key"])) if scene_position_fn.is_valid() else Vector3.INF
+	if not at.is_finite():
+		return
+	var l := _label()
+	l.text = str(n["text"])
+	l.modulate = COLOR_DEALT if n["style"] == FightReadout.STYLE_DEALT else COLOR_TAKEN
+	l.font_size = int(32.0 * float(n["scale"]))
+	l.position = at + Vector3(0.0, 1.4, 0.0)
+	_floating.append({ "label": l, "born": _now(), "from": l.position })
+
+func _process(_delta: float) -> void:
+	var now := _now()
+	for f in _floating.duplicate():
+		var age := now - float(f["born"])
+		var l: Label3D = f["label"]
+		if age >= NUMBER_LIFE_SEC:
+			l.queue_free()
+			_floating.erase(f)
+			continue
+		l.position = (f["from"] as Vector3) + Vector3(0.0, NUMBER_RISE_M * age / NUMBER_LIFE_SEC, 0.0)
+		l.modulate.a = 1.0 - age / NUMBER_LIFE_SEC
+	var shown := readout.bars_at(now)
+	for key in _bars.keys():
+		if not shown.has(key):
+			(_bars[key] as Label3D).queue_free()
+			_bars.erase(key)
+	for key in shown:
+		var at: Vector3 = scene_position_fn.call(str(key)) if scene_position_fn.is_valid() else Vector3.INF
+		if not at.is_finite():
+			readout.forget(str(key))
+			continue
+		if not _bars.has(key):
+			_bars[key] = _label()
+		var share := readout.bar_share(str(key), now)
+		var l: Label3D = _bars[key]
+		l.text = "%s\n%s" % [name_fn.call(str(key)) if name_fn.is_valid() else "", bar_text(share)]
+		l.modulate = bar_color(share)
+		l.position = at + Vector3(0.0, BAR_HEIGHT_M, 0.0)
