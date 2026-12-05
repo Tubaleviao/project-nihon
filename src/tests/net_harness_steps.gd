@@ -818,6 +818,11 @@ func client_attack_lands(h: Node) -> void:
 		if attacker_key == own_key and outcome != "swing":   # Phase 287: "swing" is the click's announcement; the hit lands later
 			seen["hit"] = true
 	GameBus.combat_hit_synced.connect(on_synced)
+	# Phase 312: the host's HP share for the creature rides on the hit; it must show the creature's health fell.
+	var on_detail := func(attacker_key: String, _d: String, outcome: String, _dmg: float, share: float) -> void:
+		if attacker_key == own_key and outcome != "swing" and share >= 0.0:
+			seen["share"] = minf(float(seen.get("share", 1.0)), share)
+	GameBus.combat_hit_detail_synced.connect(on_detail)
 	var on_tut := func(kind: String, params: Dictionary) -> void:
 		if kind == "creature_killed" and str(params.get("creature", "")) == "ForestBoar":
 			seen["killed"] = true
@@ -847,6 +852,7 @@ func client_attack_lands(h: Node) -> void:
 			h._root._player._try_attack()
 		return false, h._step_timeout() * 3.0)
 	GameBus.combat_hit_synced.disconnect(on_synced)
+	GameBus.combat_hit_detail_synced.disconnect(on_detail)
 	h._root._creature._fold_log = folds
 	h._report_actual = false
 	h._report_position()
@@ -855,10 +861,11 @@ func client_attack_lands(h: Node) -> void:
 	if got:
 		killed = await h._await_until(func() -> bool: return bool(seen.get("killed", false)), h._step_timeout())
 	GameBus.tutorial_event.disconnect(on_tut)
-	h._report("client_attack_lands", h.verdict(got and killed, true), "host_resolved" if got and killed else (
+	var fell: bool = float(seen.get("share", 1.0)) < 1.0
+	h._report("client_attack_lands", h.verdict(got and killed and fell, true), "host_resolved" if got and killed and fell else (
 		"no_synced_swing-after-%d-target_%s-probe%d-carrying%d-gap_%s" % [int(swung["n"]), str(swung.get("target", "none")),
 		int(h._root._creature._instances.has(ATTACK_PROBE_ID)), int(h._root._player.carrying), str(swung.get("gap", "none"))]
-		if not got else "kill_notice_missing"))
+		if not got else ("kill_notice_missing" if not killed else "hp_share_did_not_fall")))
 
 ## #727 — the client's offset from its own body to its copy of the attack probe, as "<horizontal>h<vertical>v" in
 ## whole decimetres ("none" while it has no copy), so a failed step says whether the probe was out of reach and how.

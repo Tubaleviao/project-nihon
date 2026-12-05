@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,13 +40,12 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 3 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 4 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 5 | 234 | Boats |
-| 6 | 258 | The public wiki and the community channels |
-| 7 | 299 | Many registries: signed entries, gossip and no single owner |
-| 8 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 4 | 234 | Boats |
+| 5 | 258 | The public wiki and the community channels |
+| 6 | 299 | Many registries: signed entries, gossip and no single owner |
+| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -403,7 +402,7 @@ in the priority order.
 | 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done |
 | 310 | Durability in the hotbar, and an item's details on right click | Done |
 | 311 | E interacts with the world, and an E shows what it will touch | Done |
-| 312 | A fight you can read: the creature's HP and the damage dealt and taken | Open |
+| 312 | A fight you can read: the creature's HP and the damage dealt and taken | Done |
 | 313 | One icon per skill: a unique skill wheel, details on right click | Open |
 
 ## Phase 225 — The options window
@@ -825,6 +824,18 @@ the defender and the outcome, but no damage and no HP, and the client only plays
   dealt or taken style; the bar hides after the fight timeout; the options switch hides both.
 - Net harness step: client A hits a creature and sees its HP share fall; client B in range sees the same bar.
 - Playtest `fight` step records the creature's HP share falling to 0.
+
+**Implemented** (`src/battle/fight_readout.gd` the model, `src/battle/fight_hud.gd` the drawing, tests in
+`src/tests/suites/fight_readout_tests.gd`): `send_combat_hit` takes the host's damage (`m`) and, for a creature
+defender, its HP share (`h`, `BattleSlice.hp_share`); a swing and a miss carry no share, and a cancelled hit sends
+nothing (Phase 287). A client relays them as `combat_hit_detail_synced` (clamped, malformed = -1 = unknown), and
+`CombatWiring` feeds `FightHud`: a `Label3D` over each creature the player hit or was hit by in the last 6 s,
+with its name (`creature.<Id>.name` in `content.csv`) and a coloured block bar, and floating numbers at the
+creature (dealt yellow, taken red, a heavy hit larger, `fight.miss` / `fight.blocked` as words, numbers formatted
+with `I18n.number`). Options `fight_bars` and `fight_numbers` (Game tab, both locales) switch each half off. The
+net harness's `client_attack_lands` also requires the HP share to fall on the client; the harness has one client,
+so "client B sees the same bar" is the same AOI broadcast the one client receives. The playtest `fight` step
+reads the share fall and then reach 0.
 
 ## Phase 313 — One icon per skill: a unique skill wheel, details on right click
 

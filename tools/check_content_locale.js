@@ -13,8 +13,8 @@ const ROOT = path.join(__dirname, '..');
 const CATALOG = path.join(ROOT, 'locale', 'content.csv');
 // Phase 274 — `category.<id>.name` names each skill category (skills/shared.js SKILL_CATEGORIES).
 // Phase 295 — `equipment.<category>.name`, `trait.<Trait>.name`, `work.<work>.name`, `grade.<grade>.name` and
-// `damage.<type>.name` name the equipment tables.
-const FIELDS = { item: ['name', 'desc'], recipe: ['name'], tech: ['name', 'desc'], skill: ['name', 'desc'], profession: ['name'], station: ['name'], category: ['name'], title: ['name'], equipment: ['name'], trait: ['name'], work: ['name'], grade: ['name'], damage: ['name'] };
+// `damage.<type>.name` name the equipment tables. Phase 312 — `creature.<Id>.name` names each creature.
+const FIELDS = { item: ['name', 'desc'], recipe: ['name'], tech: ['name', 'desc'], skill: ['name', 'desc'], profession: ['name'], station: ['name'], category: ['name'], title: ['name'], equipment: ['name'], trait: ['name'], work: ['name'], grade: ['name'], damage: ['name'], creature: ['name'] };
 
 // RFC 4180: quoted cells may hold commas, quotes ("") and newlines.
 function parseCsv(text) {
@@ -85,6 +85,7 @@ function fabricRefs() {
   return {
     item: new Set([...tagged('item'), ...tagged('material'), ...named]),
     recipe: recipes,
+    creature: new Set(tagged('creature')),
     tech: new Set(tagged('technology')),
     skill: new Set(tagged('skill')),
     profession: new Set(tagged('profession')),
@@ -114,7 +115,7 @@ function contentLocaleProblems(cat, refs) {
   }
   const named = (key, l) => have.has(key) && have.get(key)[l];
   for (const l of cat.locales) {
-    for (const kind of ['item', 'tech', 'skill', 'profession', 'station', 'category', 'title', 'equipment', 'trait', 'work', 'grade', 'damage']) {
+    for (const kind of ['item', 'tech', 'skill', 'profession', 'station', 'category', 'title', 'equipment', 'trait', 'work', 'grade', 'damage', 'creature']) {
       for (const id of refs[kind]) if (!named(`${kind}.${id}.name`, l)) problems.push(`${kind}.${id}.name: no ${l} name`);
     }
     for (const [id, out] of refs.recipe) {
@@ -142,7 +143,7 @@ if (require.main === module) {
   expect('a missing pt_BR item name fails', (c) => { row(c, 'item.FerritePick.name').cells.pt_BR = ''; }, /item\.FerritePick\.name: (no pt_BR name|empty pt_BR cell)/);
   expect('a missing skill row fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'skill.Tailoring.name'); }, /skill\.Tailoring\.name: no en name/);
   expect('a stale key fails', (c) => { c.rows.push({ key: 'item.RemovedSword.name', cells: { en: 'Removed', pt_BR: 'Removida' } }); }, /item\.RemovedSword\.name: stale key/);
-  expect('an unknown kind fails', (c) => { c.rows.push({ key: 'creature.ForestBoar.name', cells: { en: 'Boar', pt_BR: 'Javali' } }); }, /not <kind>/);
+  expect('an unknown kind fails', (c) => { c.rows.push({ key: 'monster.ForestBoar.name', cells: { en: 'Boar', pt_BR: 'Javali' } }); }, /not <kind>/);
   expect('a duplicate key fails', (c) => { c.rows.push({ ...row(c, 'tech.TechSteel.name') }); }, /tech\.TechSteel\.name: duplicate key/);
   expect('a skill category with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'category.gathering.name'); }, /category\.gathering\.name: no en name/);
   expect('an equipment category with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'equipment.pick.name'); }, /equipment\.pick\.name: no en name/);
@@ -150,6 +151,7 @@ if (require.main === module) {
   expect('a work with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'work.fell.name'); }, /work\.fell\.name: no en name/);
   expect('a trait grade with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'grade.heavy.name'); }, /grade\.heavy\.name: no en name/);
   expect('a damage type with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'damage.piercing.name'); }, /damage\.piercing\.name: no en name/);
+  expect('a creature with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'creature.ForestBoar.name'); }, /creature\.ForestBoar\.name: no en name/);
   expect('a station with no name fails', (c) => { c.rows = c.rows.filter((r) => r.key !== 'station.master_forge.name'); }, /station\.master_forge\.name: no en name/);
   expect('a recipe with neither its own nor its output name fails', (c) => {
     c.rows = c.rows.filter((r) => r.key !== 'recipe.RecipeHealthPotion.name' && r.key !== 'item.AlchemyPotion.name');
