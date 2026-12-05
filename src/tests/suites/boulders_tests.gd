@@ -292,6 +292,11 @@ func _test_laid_mark_waits_for_save() -> void:
 	ChunkRecords.set_record(Vector2i(1, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Ocean", "h": [-5.0, -5.0, -5.0, -5.0], "o": 0 }))
 	v._edit.lay_chunk_boulders(Vector2i(1, 0))
 	assert_eq(written.size(), 2, "nothing laid, nothing to lose: marked at once")
+	# A world reset forgets marks still waiting, so they never stamp the new world's records.
+	v._edit._laid_pending["0,0"] = { "canon": Vector2i(0, 0), "keys": ["0,0"] }
+	assert_true(not v._edit._laid_pending.is_empty(), "a mark is waiting")
+	v.reset_world()
+	assert_true(v._edit._laid_pending.is_empty(), "a world reset drops waiting marks")
 	ChunkRecords.clear()
 	terrain.free()
 	v.free()
