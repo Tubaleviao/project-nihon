@@ -53,6 +53,7 @@ const skillFocus   = require('./gameplay/skill_focus')
 const titles       = require('./gameplay/titles')
 const equipment    = require('./gameplay/equipment')
 const gearTiers    = require('./gameplay/gear_tiers')
+const vehicles     = require('./gameplay/vehicles')
 
 // Phase 125 — the travel cost must name a real item; throwing fails `npm run validate`.
 waystone.validateTravel(waystone.TRAVEL, Object.keys(items))
@@ -92,6 +93,7 @@ stations.validateStations(stations.stationsData(), stations.stationsRefs()) // P
 gearTiers.validateGearTiers(gearTiers.gearTiersData(), gearTiers.gearTiersRefs()) // Phase 229
 sounds.validateSounds(sounds.soundsData(), sounds.soundsRefs()) // Phase 275
 roster.validateCharacterRoster(roster.characterRosterData()) // Phase 226
+vehicles.validateVehicles(vehicles.vehiclesData(), vehicles.vehiclesRefs()) // Phase 234
 
 // Phase 129 — the status-effect table must be well formed and every creature's `onHitEffects` must name a defined effect.
 combat.validateCombat(combat.STATUS_EFFECTS, combat.creatureOnHit(creatures), Object.keys(weather.RULES.states))
@@ -299,6 +301,9 @@ module.exports = defineFabric({
       FerriteIngot:             items.FerriteIngot,
       VeilsteelIngot:           items.VeilsteelIngot,
       ThornwoodPlank:           items.ThornwoodPlank,
+      Raft:                     items.Raft,
+      Boat:                     items.Boat,
+      FerriteNails:             items.FerriteNails,
       Waystone:                 items.Waystone,
       AethermiteDust:           items.AethermiteDust,
       AethermiteShard:          items.AethermiteShard,
@@ -345,6 +350,9 @@ module.exports = defineFabric({
       RecipeVoidRuneTablet:            recipes.RecipeVoidRuneTablet,
       RecipeRefinedVoiditeShard:       recipes.RecipeRefinedVoiditeShard,
       RecipeThornwoodPlank:            recipes.RecipeThornwoodPlank,
+      RecipeRaft:                      recipes.RecipeRaft,
+      RecipeBoat:                      recipes.RecipeBoat,
+      RecipeFerriteNails:              recipes.RecipeFerriteNails,
       RecipeWaystone:                  recipes.RecipeWaystone,
       RecipeCarpenterAxe:              recipes.RecipeCarpenterAxe,
       RecipeDuskfiberCloak:            recipes.RecipeDuskfiberCloak,
@@ -379,6 +387,7 @@ module.exports = defineFabric({
       TechMasterForge:    technology.TechMasterForge,
       TechStoneTools:     technology.TechStoneTools,
       TechBasicCarpentry: technology.TechBasicCarpentry,
+      TechBoatbuilding:   technology.TechBoatbuilding,
       TechTextileWeaving: technology.TechTextileWeaving,
       TechArcaneForging:  technology.TechArcaneForging,
       TechAlchemy:        technology.TechAlchemy,
@@ -423,6 +432,7 @@ module.exports = defineFabric({
       SkillWheel:          skillWheel.SkillWheel,
       SkillFocus:          skillFocus.SkillFocus,
       Titles:              titles.Titles,
+      Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
       StationPlacement:    stations.StationPlacement,

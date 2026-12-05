@@ -17,6 +17,11 @@
       0.34,
       0.34
     ],
+    "boat": [
+      0.52,
+      0.38,
+      1.24
+    ],
     "bow": [
       0.1,
       1.15,
@@ -82,6 +87,11 @@
       1.15,
       0.1
     ],
+    "nails": [
+      0.12,
+      0.17,
+      0.12
+    ],
     "orb": [
       0.25,
       0.3,
@@ -106,6 +116,11 @@
       0.18,
       0.3,
       0.18
+    ],
+    "raft": [
+      0.56,
+      0.14,
+      0.96
     ],
     "rations": [
       0.22,
@@ -274,6 +289,11 @@
       "scale": 1,
       "hash": "8231dd328e5c0303"
     },
+    "Boat": {
+      "archetype": "boat",
+      "scale": 1,
+      "hash": "caf9d88b386787db"
+    },
     "BoneSaw": {
       "archetype": "saw",
       "scale": 1,
@@ -298,6 +318,11 @@
       "archetype": "tablet",
       "scale": 1,
       "hash": "02db3bb482676eed"
+    },
+    "BookTechBoatbuilding": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "ea506956873ee7ee"
     },
     "BookTechConcrete": {
       "archetype": "tablet",
@@ -384,6 +409,11 @@
       "scale": 1,
       "hash": "1d697c38d9381ab1"
     },
+    "FerriteNails": {
+      "archetype": "nails",
+      "scale": 1,
+      "hash": "9b8536452841a5fd"
+    },
     "FerritePick": {
       "archetype": "pick",
       "scale": 1,
@@ -443,6 +473,11 @@
       "archetype": "chestplate",
       "scale": 1,
       "hash": "d8347521a5177c85"
+    },
+    "Raft": {
+      "archetype": "raft",
+      "scale": 1,
+      "hash": "7b91229f1caaf0a0"
     },
     "RefinedVoiditeShard": {
       "archetype": "shard",

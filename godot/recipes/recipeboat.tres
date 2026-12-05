@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/recipes/recipeboat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+domain = 0
+outputCount = 0
+recipe = {"domain":"carpentry","station":"carpentry bench","requiredTier":"novice","inputs":[{"item":"ThornwoodPlank","quantity":12},{"item":"FerriteNails","quantity":8}],"outputs":[{"item":"Boat","quantity":1}],"skillGuards":[{"skill":"Carpentry","tier":"journeyman"}]}
+description = "Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench."
+tags = ["recipe"]

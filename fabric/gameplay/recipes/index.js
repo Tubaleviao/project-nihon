@@ -6,5 +6,6 @@ const carpentry = require('./carpentry')
 const primitive = require('./primitive')
 const stations  = require('./stations')
 const roads     = require('./roads')
+const vehicles  = require('./vehicles')
 
-module.exports = safeMerge('recipe', smithing, alchemy, arcane, carpentry, primitive, stations, roads)
+module.exports = safeMerge('recipe', smithing, alchemy, arcane, carpentry, primitive, stations, roads, vehicles)

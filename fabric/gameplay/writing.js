@@ -14,7 +14,7 @@ const WRITING = {
 // BlueprintPalisade). The item names what it teaches, so a written book is an ordinary pack item that a chest,
 // a trade or a drop carries like any other. The validator checks the list covers every technology, station
 // recipe and project and nothing else.
-const TECHNOLOGIES = ['TechBasicSmithing', 'TechMasterForge', 'TechBasicCarpentry', 'TechTextileWeaving', 'TechArcaneForging', 'TechAlchemy', 'TechVoidMastery', 'TechConcrete', 'TechSteel', 'TechLeyframe']
+const TECHNOLOGIES = ['TechBasicSmithing', 'TechMasterForge', 'TechBasicCarpentry', 'TechBoatbuilding', 'TechTextileWeaving', 'TechArcaneForging', 'TechAlchemy', 'TechVoidMastery', 'TechConcrete', 'TechSteel', 'TechLeyframe']
 const STATION_RECIPES = ['RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeHearth',
   // Phase 268 — every station is an item now, so each station's recipe can be written down too.
   'RecipeWaystone', 'RecipeCarpentryBench', 'RecipeForge', 'RecipeMasonryBench', 'RecipeAlchemyBench',

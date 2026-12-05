@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/technologies/techboatbuilding.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+status = 0
+researchCost = 4
+tier = 0
+tech = {"unlocks":["RecipeBoat"],"requires":["TechBasicCarpentry","TechBasicSmithing"],"researchDuration":30,"researchMaterials":[{"item":"ThornwoodPlank","quantity":6},{"item":"FerriteNails","quantity":10}]}
+state_machine_field = "status"
+initial_state = "locked"
+description = "Planking a hull and driving ferrite nails into it. Unlocks the boat, which carries four and needs deeper water than a raft."
+tags = ["technology"]

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/recipes/recipeferritenails.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+domain = 0
+outputCount = 0
+recipe = {"domain":"smithing","station":"forge","requiredTier":"novice","inputs":[{"item":"FerriteIngot","quantity":1}],"outputs":[{"item":"FerriteNails","quantity":12}],"skillGuards":[{"skill":"Smithing","tier":"novice"}]}
+description = "Draw twelve ferrite nails from one ferrite ingot at a forge."
+tags = ["recipe"]
