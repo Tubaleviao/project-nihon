@@ -1077,4 +1077,5 @@ road.no_item,"You carry nothing to pave with: make packed dirt, gravel or stone 
 road.not_ground,A road can only be laid on open ground (dig up an old road first).,Uma estrada só pode ser assentada em chão aberto (cave a estrada antiga antes).
 road.needs_shovel,You need a shovel to lay a road.,Você precisa de uma pá para assentar uma estrada.
 road.laid,Laid {0}.,Assentado: {0}.
+road.closed_site,"This ground is reserved: no road can be laid here.","Este terreno é reservado: nenhuma estrada pode ser assentada aqui."
 shovel.op.pave,pave,pavimentar

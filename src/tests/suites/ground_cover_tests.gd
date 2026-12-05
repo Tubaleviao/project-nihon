@@ -20,6 +20,7 @@ func register() -> void:
 	_run_test("ground cover: density falls with distance and is gone past the fade", _test_density_distance)
 	_run_test("ground cover: a plant stands on the mesh and grass leans with it, bushes stay upright", _test_on_surface)
 	_run_test("ground cover: a stored plan counts only when its signature matches, and sway uses a shared material", _test_stored_plan)
+	_run_test("ground cover: plan_signature is stable for equal inputs and differs with seed, biome or table", _test_plan_signature)
 	_run_test("ground cover: the node holds one multimesh per kind and band and is absent when off", _test_node)
 
 func _layer(name: String) -> int:
@@ -163,6 +164,19 @@ func _test_on_surface() -> void:
 		var t := GroundCover.transform_of(p)
 		assert_true(absf(t.basis.get_scale().x - float(p["scale"])) < 0.001, "scaled")
 	assert_true(saw_grass and saw_bush, "both kinds placed")
+
+func _test_plan_signature() -> void:
+	var t1 := { "tile": 4.0, "kinds": [] }
+	var t1_copy := { "tile": 4.0, "kinds": [] }
+	var t2 := { "tile": 5.0, "kinds": [] }
+	var s := GroundCover.Rules.plan_signature(3, "TemperateGrassland", t1)
+	assert_eq(GroundCover.Rules.plan_signature(3, "TemperateGrassland", t1), s, "same instance, same signature (cache hit)")
+	assert_eq(GroundCover.Rules.plan_signature(3, "TemperateGrassland", t1_copy), s, "an equal table of another instance gives the same signature")
+	assert_true(GroundCover.Rules.plan_signature(3, "TemperateGrassland", t2) != s, "another table, another signature")
+	assert_eq(GroundCover.Rules.plan_signature(3, "TemperateGrassland", t1), s, "back to the first table after a miss")
+	assert_true(GroundCover.Rules.plan_signature(4, "TemperateGrassland", t1) != s, "another seed, another signature")
+	assert_true(GroundCover.Rules.plan_signature(3, "Desert", t1) != s, "another biome, another signature")
+	assert_true(GroundCover.Rules.table() == GroundCover.Rules.table(), "the fabric table is one memoized value")
 
 func _test_node() -> void:
 	var g := _layer("TerrainGrass")

@@ -603,8 +603,8 @@ static func build_mesh(seed_v: int, w: float, ring_center: Vector2, half_m: floa
 	var cell := half_m * 2.0 / float(GRID)
 	var sea := WorldShape.sea_level()
 	var noise := FastNoiseLite.new()   # this build's own: FastNoiseLite is not shared across threads
-	var painter := _painter(noise, seed_v, w, snap, sea)
 	TerrainSliceScript.configure_noise(noise, seed_v)
+	var painter := _painter(noise, seed_v, w, snap, sea)   # after configure_noise; one painter for the whole ring build (shared biome cache)
 	var heights := PackedFloat32Array()
 	heights.resize((GRID + 1) * (GRID + 1))
 	for j in GRID + 1:
@@ -644,17 +644,17 @@ static func build_mesh(seed_v: int, w: float, ring_center: Vector2, half_m: floa
 			# The window edge crosses this cell: the part outside it is up to four strips, each cut finely
 			# along the window edge (see `_add_strip`) so the ring follows the voxel ground there.
 			if x0 < wl:
-				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, x0, z0, wl, z1, true, true)
+				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, painter, x0, z0, wl, z1, true, true)
 			if x1 > wr:
-				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, wr, z0, x1, z1, true, false)
+				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, painter, wr, z0, x1, z1, true, false)
 			var mx0 := maxf(x0, wl)
 			var mx1 := minf(x1, wr)
 			if z0 < wb:
-				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, mx0, z0, mx1, wb, false, true)
+				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, painter, mx0, z0, mx1, wb, false, true)
 			if z1 > wt:
-				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, mx0, wt, mx1, z1, false, false)
-	_add_skirt(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, window_center, win_half_m)
-	if not _add_polar(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, ring_center, half_m, heights, control):
+				_add_strip(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, painter, mx0, wt, mx1, z1, false, false)
+	_add_skirt(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, painter, window_center, win_half_m)
+	if not _add_polar(vertices, colors, normals, indices, noise, seed_v, w, snap, sea, painter, ring_center, half_m, heights, control):
 		return null
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -685,9 +685,8 @@ static func ring_y(h: float, sea: float) -> float:
 ## every `EDGE_STEP` along that edge: window-side vertices are sampled exactly, far-side ones
 ## interpolate the exact far corners.
 static func _add_strip(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
-		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float,
+		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float, painter: DistantPaint,
 		x0: float, z0: float, x1: float, z1: float, along_z: bool, near_high: bool) -> void:
-	var painter := _painter(noise, seed_v, w, snap, sea)
 	var lo := z0 if along_z else x0
 	var hi := z1 if along_z else x1
 	var n := maxi(int(ceil((hi - lo) / EDGE_STEP)), 1)
@@ -744,9 +743,8 @@ static func _add_quad(vertices: PackedVector3Array, colors: PackedColorArray, no
 ## height down `SKIRT_DEPTH`, so the ring never shows a sliver of sky between itself and the voxel
 ## chunks' outer wall.
 static func _add_skirt(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
-		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float,
+		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float, painter: DistantPaint,
 		window_center: Vector2, win_half_m: float) -> void:
-	var painter := _painter(noise, seed_v, w, snap, sea)
 	var steps := maxi(int(ceil(win_half_m)), 1)   # ~2 m per step along each 2 * window_half_m side
 	var corners := [
 		Vector2(window_center.x - win_half_m, window_center.y - win_half_m),
@@ -792,9 +790,8 @@ static func _add_skirt(vertices: PackedVector3Array, colors: PackedColorArray, n
 ## Vertices are shared between cells (smooth normals): the polar part costs (POLAR_RINGS + 1) × 4 × GRID
 ## vertices. Returns false when the build was aborted.
 static func _add_polar(vertices: PackedVector3Array, colors: PackedColorArray, normals: PackedVector3Array,
-		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float,
+		indices: PackedInt32Array, noise: FastNoiseLite, seed_v: int, w: float, snap: Dictionary, sea: float, painter: DistantPaint,
 		ring_center: Vector2, half_m: float, heights: PackedFloat32Array, control: BuildControl) -> bool:
-	var painter := _painter(noise, seed_v, w, snap, sea)
 	var cell := half_m * 2.0 / float(GRID)
 	var n := 4 * GRID
 	var dirs: Array[Vector2] = []

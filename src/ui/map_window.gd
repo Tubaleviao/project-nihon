@@ -536,14 +536,15 @@ func _cells() -> Array:
 
 ## Where a chunk-space point lands: { pos: px from the centre, visible }. On the net, the nearest copy
 ## of its face; on the globe, `visible` is false on the far side.
-func screen_of_xz(x: float, z: float) -> Dictionary:
+## `cells` (net only) is a precomputed `_cells()`, so a caller projecting many points builds it once.
+func screen_of_xz(x: float, z: float, cells: Array = []) -> Dictionary:
 	if planet:
 		var q := MapMath.globe_project(_frame(), MapMath.dir_of_chunk(Vector2(x, z)))
 		return { "pos": Vector2(q.x, q.y) * _radius_px(), "visible": q.z > 0.0 }
 	var fuv := MapMath.face_uv_xz(x, z)
 	var f: int = fuv[0]
 	var best := Vector2(INF, INF)
-	for cell in _cells():
+	for cell in (cells if not cells.is_empty() else _cells()):
 		if MapMath.face_of(cell[1]) != f:
 			continue
 		var loc := MapMath.local_of_face_uv(cell[1], f, fuv[1], fuv[2])
@@ -855,10 +856,13 @@ func _draw_roads(origin: Vector2, sz: Vector2) -> void:
 	if minimap == null or not minimap.has_method("road_segments"):
 		return
 	var rect := Rect2(Vector2.ZERO, sz).grow(8.0)
+	var cells: Array = [] if planet else _cells()   # built once for every segment, not twice per segment
 	for seg: Array in minimap.road_segments():
-		var a := screen_of_xz((seg[0] as Vector2).x / TerrainSlice.CHUNK_METERS, (seg[0] as Vector2).y / TerrainSlice.CHUNK_METERS)
-		var b := screen_of_xz((seg[1] as Vector2).x / TerrainSlice.CHUNK_METERS, (seg[1] as Vector2).y / TerrainSlice.CHUNK_METERS)
-		if not a["visible"] or not b["visible"] or not rect.has_point(origin + (a["pos"] as Vector2)):
+		var a := screen_of_xz((seg[0] as Vector2).x / TerrainSlice.CHUNK_METERS, (seg[0] as Vector2).y / TerrainSlice.CHUNK_METERS, cells)
+		if not a["visible"] or not rect.has_point(origin + (a["pos"] as Vector2)):
+			continue   # culled before the second endpoint is projected
+		var b := screen_of_xz((seg[1] as Vector2).x / TerrainSlice.CHUNK_METERS, (seg[1] as Vector2).y / TerrainSlice.CHUNK_METERS, cells)
+		if not b["visible"]:
 			continue
 		var pa: Vector2 = origin + (a["pos"] as Vector2)
 		var pb: Vector2 = origin + (b["pos"] as Vector2)

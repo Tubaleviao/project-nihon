@@ -392,6 +392,7 @@ func reset_world() -> void:
 	s._commit_edits({})
 	s._dirty_chunks.clear()
 	s._inflight_chunks.clear()
+	s._edit._laid_pending.clear()   # #774: marks waiting on the old world's saves must not stamp the new records
 	s._partial_chunks.clear()
 	s._heightmaps.clear()
 	s._guess_heightmaps.clear()

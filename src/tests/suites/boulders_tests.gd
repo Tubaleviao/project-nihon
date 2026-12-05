@@ -6,6 +6,8 @@ const RegionStore := preload("res://src/persistence/region_store.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const WorkHost := preload("res://src/core/work_host.gd")
+const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 
 func register() -> void:
 	_run_test("boulders: topsoil thins to zero in a biome's rocky band and only there", _test_rocky_topsoil)
@@ -15,6 +17,10 @@ func register() -> void:
 	_run_test("boulders: a freshly recorded chunk is laid once and a pre-boulder chunk never", _test_chunk_record_flag)
 	_run_test("boulders: a streamed chunk's contents spawn lays its boulders first", _test_streamed_chunk_lays)
 	_run_test("boulders: bare hands cannot take natural rock, a pick can", _test_pick_only)
+	_run_test("boulders: a chunk recorded before the thinning keeps its topsoil", _test_old_chunk_keeps_topsoil)
+	_run_test("boulders: the GDScript topsoil thins by the run's own top like the native path", _test_topsoil_uses_run_top)
+	_run_test("boulders: a dug wall in an old chunk keeps its soil, as its mining does", _test_dug_old_chunk_keeps_soil)
+	_run_test("boulders: the laid mark waits for the boulder edits to be saved", _test_laid_mark_waits_for_save)
 
 func _test_rocky_topsoil() -> void:
 	var row := BouldersRules.row("Alpine")
@@ -147,9 +153,12 @@ func _test_chunk_record_flag() -> void:
 	v.terrain_slice = terrain
 	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "VolcanicBadlands", "h": [2.0, 2.0, 2.0, 2.0], "o": 0 }))
 	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_true(not v._edits.is_empty(), "the dense biome laid boulders as edits")
+	v._dirty_chunks.clear()
+	v._inflight_chunks.clear()   # the save has landed
+	v._edit.release_laid_marks()
 	assert_eq(written.size(), 1, "the record is written back once")
 	assert_eq(int(written[0][1]["o"]), 1, "with o = 1")
-	assert_true(not v._edits.is_empty(), "the dense biome laid boulders as edits")
 	ChunkRecords.set_record(Vector2i(0, 0), written[0][1])
 	v._edit.lay_chunk_boulders(Vector2i(0, 0))
 	assert_eq(written.size(), 1, "a laid chunk is not laid again")
@@ -181,3 +190,113 @@ func _test_streamed_chunk_lays() -> void:
 	rig["terrain"].free()
 	rig["player"].free()
 	spy.free()
+
+## #774: a chunk recorded before worldgen 19 keeps its soil; unrecorded land and v >= 19 thin.
+func _test_old_chunk_keeps_topsoil() -> void:
+	var above := float(BouldersRules.row("Alpine")["rockyAboveMetres"])
+	var xz := Vector2(1.0, 1.0)   # chunk (0, 0)
+	var rec := { "v": 18, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0] }
+	assert_true(BouldersRules.thins_at(xz), "unrecorded land thins")
+	assert_eq(BouldersRules.topsoil_depth_at("Alpine", above + 10.0, 1.5, xz), 0.0, "unrecorded rocky ground has no soil")
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen(rec))
+	assert_true(not BouldersRules.thins_at(xz), "a v18 chunk does not thin")
+	assert_eq(BouldersRules.topsoil_depth_at("Alpine", above + 10.0, 1.5, xz), 1.5, "a v18 chunk keeps its soil in the band")
+	var runs := { "0,0": [{ "top": above + 10.0, "soil_depth": 1.5 }] }
+	BouldersRules.thin_runs(runs, func(_p: Vector2) -> String: return "Alpine")
+	assert_eq(float(runs["0,0"][0]["soil_depth"]), 1.5, "the native-path pass leaves a v18 chunk alone")
+	rec["v"] = TerrainSlice.WORLDGEN_VERSION
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen(rec))
+	assert_true(BouldersRules.thins_at(xz), "a current chunk thins")
+	BouldersRules.thin_runs(runs, func(_p: Vector2) -> String: return "Alpine")
+	assert_eq(float(runs["0,0"][0]["soil_depth"]), 0.0, "and the native-path pass thins it")
+	ChunkRecords.clear()
+
+## #774: `apply_dug` paints the walls of a dug rocky-band tile with the same topsoil rule as the mining yield.
+func _test_dug_old_chunk_keeps_soil() -> void:
+	var t := TerrainWeights.table()
+	var dug := int(t["dug"])
+	var n := VoxelConsts.CHUNK_SIZE
+	var above := float(BouldersRules.row("Alpine")["rockyAboveMetres"])
+	var td := float(BouldersRules.row("Alpine").get("topsoilDepth", 1.0))
+	var top := above + 10.0
+	var heightmap: Array = []
+	heightmap.resize(n * n)
+	heightmap.fill(top)
+	var biomes := {}
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			biomes[TerrainWeights._key(Vector2i(dx, dz))] = "Alpine"
+	var verts := PackedVector3Array([Vector3(5.5 * VoxelConsts.TILE_SIZE, top - td * 0.5, 5.5 * VoxelConsts.TILE_SIZE)])
+	var edits := { "5,5": [{ "op": "remove", "bottom": top - td - 1.0, "top": top }] }
+	var soil_weight := func(rec: Dictionary) -> float:
+		if not rec.is_empty():
+			ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen(rec))
+		var built := { "vertices": verts, "custom0": PackedByteArray(), "custom1": PackedByteArray(), "smooth_vertex_count": 1 }
+		built["custom0"].resize(4)
+		built["custom1"].resize(4)
+		TerrainWeights.pack({ TerrainWeights.biome_layer(t, "Alpine"): 1.0 }, built["custom0"], built["custom1"], 0)
+		TerrainWeights.apply_dug(built, Vector2i.ZERO, heightmap, { "edits": edits, "biomes": biomes })
+		ChunkRecords.clear()
+		return float(TerrainWeights.unpack(built["custom0"], built["custom1"], 0).get(dug, 0.0))
+	assert_true(soil_weight.call({}) < 0.01, "unrecorded rocky ground digs to rock, not soil")
+	var old := { "v": 18, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 0 }
+	assert_true(soil_weight.call(old) > 0.5, "a v18 chunk's dug wall keeps its soil under the topsoil depth")
+	var current := { "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0], "o": 0 }
+	assert_true(soil_weight.call(current) < 0.01, "a current chunk's dug wall is rock in the band")
+
+## #774: `_apply_topsoil` judges the run's own top, as `thin_runs` does, not the column's natural surface.
+func _test_topsoil_uses_run_top() -> void:
+	ChunkRecords.clear()
+	var boulder_biomes: Dictionary = (GameData.WORLD_SYSTEMS["Boulders"] as Resource).get("biomes")
+	var biome := ""
+	for k in boulder_biomes:
+		if boulder_biomes[k].get("rockyAboveMetres") != null and not VoxelSlice.surface_style(str(k)).is_empty():
+			biome = str(k)
+			break
+	assert_true(biome != "", "some biome has both a rocky band and a soil style")
+	var above := float(BouldersRules.row(biome)["rockyAboveMetres"])
+	var entry := { "material": "", "top": above + 0.01, "bottom": 0.0 }
+	VoxelSlice._apply_topsoil(entry, Vector2(1.0, 1.0), { "0,0": biome }, above - 0.01, VoxelSlice._field(0, {}), {})
+	assert_true(entry.has("soil_depth"), "the run got a soil line")
+	assert_eq(float(entry["soil_depth"]), 0.0, "the run's top is in the band although the column surface is just under it")
+
+## #774: the `o` = 1 mark is written only once the boulders' chunks are neither dirty nor being saved; a chunk that lays nothing is marked at once.
+func _test_laid_mark_waits_for_save() -> void:
+	var v := _make_voxel()
+	var written: Array = []
+	v._edit.record_writer = func(c: Vector2i, r: Dictionary) -> void: written.append([c, r])
+	var terrain := TerrainSlice.new()
+	add_child(terrain)
+	terrain.set_world_seed(11)
+	v.terrain_slice = terrain
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "VolcanicBadlands", "h": [2.0, 2.0, 2.0, 2.0], "o": 0 }))
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_true(not v._edits.is_empty(), "boulders were laid")
+	assert_eq(written.size(), 0, "no mark yet: the edits are not saved")
+	var edits_before: int = v._edits.size()
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_eq(v._edits.size(), edits_before, "a chunk laid this session is not laid again while its mark waits")
+	v._edit.release_laid_marks()
+	assert_eq(written.size(), 0, "still dirty: still waiting")
+	v._dirty_chunks.clear()
+	v._inflight_chunks["0,0"] = true
+	v._edit.release_laid_marks()
+	assert_eq(written.size(), 0, "being written: still waiting")
+	v._inflight_chunks.clear()
+	v._edit.release_laid_marks()
+	assert_eq(written.size(), 1, "saved: the mark is written")
+	assert_eq(int(written[0][1]["o"]), 1, "with o = 1")
+	v._edit.release_laid_marks()
+	assert_eq(written.size(), 1, "and only once")
+	# A chunk whose plan lays nothing (an ocean) is marked at once.
+	ChunkRecords.set_record(Vector2i(1, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Ocean", "h": [-5.0, -5.0, -5.0, -5.0], "o": 0 }))
+	v._edit.lay_chunk_boulders(Vector2i(1, 0))
+	assert_eq(written.size(), 2, "nothing laid, nothing to lose: marked at once")
+	# A world reset forgets marks still waiting, so they never stamp the new world's records.
+	v._edit._laid_pending["0,0"] = { "canon": Vector2i(0, 0), "keys": ["0,0"] }
+	assert_true(not v._edit._laid_pending.is_empty(), "a mark is waiting")
+	v.reset_world()
+	assert_true(v._edit._laid_pending.is_empty(), "a world reset drops waiting marks")
+	ChunkRecords.clear()
+	terrain.free()
+	v.free()
