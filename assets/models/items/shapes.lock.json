@@ -274,6 +274,11 @@
       "scale": 1,
       "hash": "8231dd328e5c0303"
     },
+    "Boat": {
+      "archetype": "chest",
+      "scale": 1,
+      "hash": "583576d55d58b66f"
+    },
     "BoneSaw": {
       "archetype": "saw",
       "scale": 1,
@@ -298,6 +303,11 @@
       "archetype": "tablet",
       "scale": 1,
       "hash": "02db3bb482676eed"
+    },
+    "BookTechBoatbuilding": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "ea506956873ee7ee"
     },
     "BookTechConcrete": {
       "archetype": "tablet",
@@ -384,6 +394,11 @@
       "scale": 1,
       "hash": "1d697c38d9381ab1"
     },
+    "FerriteNails": {
+      "archetype": "ingot",
+      "scale": 1,
+      "hash": "4a92e66f72bccf21"
+    },
     "FerritePick": {
       "archetype": "pick",
       "scale": 1,
@@ -443,6 +458,11 @@
       "archetype": "chestplate",
       "scale": 1,
       "hash": "d8347521a5177c85"
+    },
+    "Raft": {
+      "archetype": "bed",
+      "scale": 1,
+      "hash": "5dad01bbb64be7ad"
     },
     "RefinedVoiditeShard": {
       "archetype": "shard",
