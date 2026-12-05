@@ -31,8 +31,7 @@ const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WaystoneSlice := preload("res://src/world/waystone_slice.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
-const Horizon := preload("res://src/terrain/horizon.gd")
-const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
+const Horizon := preload("res://src/terrain/horizon.gd"); const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
 const DistantBands := preload("res://src/terrain/distant_bands.gd")
 const LodTerrain := preload("res://src/terrain/lod_terrain.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
@@ -49,7 +48,7 @@ const ChestWiring := preload("res://src/world/chest_wiring.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const TutorialRules := preload("res://src/tutorial/tutorial_rules.gd")
-const WorkTime := preload("res://src/core/work_time.gd")
+const WorkTime := preload("res://src/core/work_time.gd"); const _Diag := preload("res://src/tests/playtest_diag.gd")
 
 const ARG := "--playtest-bot"
 const OUT_DIR := "res://playtest"
@@ -1444,7 +1443,7 @@ func _unlock(tech_id: String) -> String:
 	var before := _researched.size()
 	GameBus.research_requested.emit(tech_id)
 	if _researched.size() == before or not bool(_researched.back()["success"]):
-		return str(_researched.back()["reason"]) if _researched.size() > before else "no research_resolved"
+		return _Diag.research_detail(_root, t.get_tech_data(tech_id), str(_researched.back()["reason"])) if _researched.size() > before else "no research_resolved"
 	# The research clock runs on wall time: wait for the unlock it ends in.
 	var unlocked: bool = await _until(func(): return t.is_unlocked(tech_id, pid), STEP_TIMEOUT_SECS)
 	return "" if unlocked else "research did not finish"
@@ -1577,7 +1576,8 @@ func _step_create() -> Array:
 	await _until(func(): return false, 0.5)
 	# Phase 307 — a new world starts in the morning: the sun the first screenshot is taken under is above the horizon.
 	var clock: WorldClock = _root._clock
-	var sun_deg: float = WorldClock.sun_elevation_deg(0.0, WorldClock.declination_deg(WorldClock.year_fraction(clock.time_days, clock.year_length_days), clock.axial_tilt), WorldClock.day_phase(clock.time_days))
+	var decl_deg: float = WorldClock.declination_deg(WorldClock.year_fraction(clock.time_days, clock.year_length_days), clock.axial_tilt)
+	var sun_deg: float = WorldClock.sun_elevation_deg(0.0, decl_deg, WorldClock.day_phase(clock.time_days))   # latitude 0: the spawn is on the equator of the test frame
 	await _screenshot("create")
 	var rig := bool(screen.has_rig())
 	# Phase 265 — the rig's hair mesh is the style the screen shows as chosen.
@@ -1649,7 +1649,7 @@ func _step_place() -> Array:
 		placed = await _place_with_keys("forge")
 		if placed > 0:
 			break
-	var built: String = str(_root._work_anim_wiring.last_clip.get(1, "")); return [placed > 0 and built == "build", "placed %s (clip %s)" % [str(_placed.back()[0]), built] if placed > 0 else "forge placement refused"]
+	var built: String = str(_root._work_anim_wiring.last_clip.get(1, "")); return [placed > 0 and built == "build", "placed %s (clip %s)" % [str(_placed.back()[0]), built] if placed > 0 else "forge placement refused (%s)" % _Diag.refusal_detail(_root, "forge", _player_pos())]
 
 ## Fight: a creature set down within reach loses HP to the player's melee round and is drawn as a model.
 func _step_fight() -> Array:

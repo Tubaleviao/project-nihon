@@ -200,7 +200,7 @@ func _natural_yield(tile: Vector2i, span: Dictionary) -> Dictionary:
 		var b: Variant = GameData.BIOMES.get(shown_name, null)
 		var topsoil: Variant = b.get("topsoilDepth") if b != null else null
 		if b != null and topsoil != null:   # Phase 303: rocky mountains have no soil at their surface
-			topsoil = BouldersRules.topsoil_depth(shown_name, float(s._base_top_for_tile(tile)), float(topsoil))
+			topsoil = BouldersRules.topsoil_depth_at(shown_name, float(s._base_top_for_tile(tile)), float(topsoil), xz)
 		if b != null and b.get("soilMaterial") != null \
 				and depth < float(topsoil if topsoil != null else 0.0):
 			return { "material": str(b.get("soilMaterial")), "quantity": 1, "vein": {} }
@@ -383,26 +383,59 @@ func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
 ## Phase 303 — set by the host's root: `(chunk, record)` stores a record (`ChunkManager.update_record`).
 var record_writer: Callable = Callable()
 
+## #774 — chunks whose boulders are laid but whose `o` mark waits for the edits to be saved: record key -> { canon, keys }.
+var _laid_pending: Dictionary = {}
+
 ## Phase 303 — a freshly recorded chunk (record `o` == 0) gets its biome's boulders once, then its record says so.
 ## A chunk recorded before boulders (no `o`) never changes. Host only; `ChunkManager._spawn_chunk_contents` calls it once the chunk is built and recorded, before creatures and trees stand on it.
+## #774 — the `o` = 1 mark is written by `release_laid_marks` once the chunks the boulders touched are saved, never before.
 func lay_chunk_boulders(chunk: Vector2i) -> void:
 	if not record_writer.is_valid() and s.chunk_manager != null and s.chunk_manager.has_method("update_record"):
 		record_writer = s.chunk_manager.update_record   # the record says the boulders are laid
 	if not s.is_authoritative or s.terrain_slice == null or not record_writer.is_valid():
 		return
 	var canon := TerrainSlice.wrap_chunk(chunk)
+	if _laid_pending.has(ChunkRecords.key_of(canon)):
+		return   # laid this session, mark still waiting for the save
 	var rec := ChunkRecords.get_record(canon)
 	if rec.is_empty() or int(rec.get("o", 1)) != 0:
 		return
 	var extent: float = float(s.CHUNK_SIZE) * s.TILE_SIZE
 	var biome := str(rec["b"])
-	lay_boulders(BouldersRules.chunk_plan(int(s.terrain_slice.get_world_seed()), canon, Vector2(chunk) * extent, extent, s.OreField.host_material(biome), BouldersRules.row(biome)))
-	var done := rec.duplicate()
+	var dirty: Dictionary = {}
+	lay_boulders(BouldersRules.chunk_plan(int(s.terrain_slice.get_world_seed()), canon, Vector2(chunk) * extent, extent, s.OreField.host_material(biome), BouldersRules.row(biome)), dirty)
+	if dirty.is_empty():
+		_write_laid_mark(canon)   # nothing was added, so nothing can be lost
+		return
+	_laid_pending[ChunkRecords.key_of(canon)] = { "canon": canon, "keys": dirty.keys() }
+
+## #774 — write the `o` = 1 mark of every laid chunk whose boulder edits are saved (no touched chunk is dirty or being written). Called every frame by `ChunkManager`; empty is a no-op.
+func release_laid_marks() -> void:
+	if _laid_pending.is_empty() or not record_writer.is_valid():
+		return
+	for k in _laid_pending.keys():
+		var p: Dictionary = _laid_pending[k]
+		var settled := true
+		for ck in p["keys"]:
+			if s._dirty_chunks.has(ck) or s._inflight_chunks.has(ck):
+				settled = false
+				break
+		if settled:
+			_write_laid_mark(p["canon"])
+			_laid_pending.erase(k)
+
+## Store `canon`'s CURRENT record (trees may have changed it since) with `o` = 1.
+func _write_laid_mark(canon: Vector2i) -> void:
+	var cur := ChunkRecords.get_record(canon)
+	if cur.is_empty():
+		return
+	var done := cur.duplicate()
 	done["o"] = 1
 	record_writer.call(canon, done)
 
 ## `lay_newcomer_boulders`' placement: the planned boulders as fill edits. Returns the boulders that changed a column.
-func lay_boulders(plan: Array) -> int:
+## `dirty_out` collects the keys of the chunks it dirtied.
+func lay_boulders(plan: Array, dirty_out: Dictionary = {}) -> int:
 	var laid := 0
 	var chunks: Dictionary = {}
 	for b: Dictionary in plan:
@@ -423,6 +456,7 @@ func lay_boulders(plan: Array) -> int:
 				var bottom := _natural_ground(s.get_runs_at_tile(tile))
 				_append_edit(tile, { "op": "add", "bottom": bottom, "top": bottom + steps * s.STEP_HEIGHT, "material": "", "fill": str(b["material"]) })
 				s._mark_dirty(tile)
+				dirty_out[s._chunk_key(s._tile_to_chunk(tile))] = true
 				for chunk: Vector2i in s._touched_chunks(tile):
 					chunks[chunk] = true
 				any = true

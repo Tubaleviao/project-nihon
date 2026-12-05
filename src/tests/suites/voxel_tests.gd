@@ -792,6 +792,10 @@ func _test_voxel_rare_vein_materials() -> void:
 		"the exhaustion rebuilt the chunk mesh")
 	v.free()
 
+## The ground surface and its deposit overlay only: a chunk that holds a lake also carries Water/FreshWater meshes.
+func _ground_meshes(v: Node, chunk: Vector2i) -> Array:
+	return _chunk_mesh_instances(v, chunk).filter(func(m): return not (m.name in ["Water", "FreshWater"]))
+
 ## Phase 42 review — ONE terrain material instance per slice, shared by every mesh it
 ## builds and reused by a rebuild.
 ##
@@ -800,10 +804,6 @@ func _test_voxel_rare_vein_materials() -> void:
 ## or self-heal, so the churn tracked the streamed rebuild count rather than the slice.
 ## Asserted on the BUILT MESHES rather than on the private field, so the test describes the
 ## guarantee (the meshes share one instance) and not the mechanism that happens to hold it.
-## The ground surface and its deposit overlay only: a chunk that holds a lake also carries Water/FreshWater meshes.
-func _ground_meshes(v: Node, chunk: Vector2i) -> Array:
-	return _chunk_mesh_instances(v, chunk).filter(func(m): return not (m.name in ["Water", "FreshWater"]))
-
 func _test_voxel_terrain_material_is_one_instance() -> void:
 	var terrain := TerrainSlice.new()
 	add_child(terrain)

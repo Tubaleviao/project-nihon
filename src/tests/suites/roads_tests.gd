@@ -11,6 +11,7 @@ const WorkHost := preload("res://src/core/work_host.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
+const RoadLaying := preload("res://src/roads/road_laying.gd")
 
 func register() -> void:
 	_run_test("roads: the fabric surfaces, their multipliers and the material lookup", _test_rules)
@@ -21,6 +22,8 @@ func register() -> void:
 	_run_test("roads: the work host times a pave by the surface and binds the claim to the tile and item", _test_work_host)
 	_run_test("roads: the host's cap accepts road speed on a road and corrects it off road", _test_host_cap)
 	_run_test("roads: every road key and the pave op are in both catalog columns", _test_catalog)
+	_run_test("roads: a block placed on a road and mined restores the road tile, one laid into its span does not", _test_road_map_cover)
+	_run_test("roads: the minimap refreshes on an edit revision and re-cuts a truncated set when the player moves", _test_minimap_revision_and_resort)
 
 ## `a` within 0.0001 of `b`.
 func assert_near(a: float, b: float, msg: String) -> void:
@@ -342,3 +345,67 @@ func _test_catalog() -> void:
 	assert_true(I18n.has_key("shovel.op.pave"), "the pave mode is named")
 	for name: String in RoadRules.surfaces():
 		assert_true(I18n.content("item", str(RoadRules.surfaces()[name]["material"]), "name") != "", "%s is named" % name)
+	assert_true(RoadLaying.CLOSED_SITE_KEY != "" and I18n.has_key(RoadLaying.CLOSED_SITE_KEY) and I18n.t(RoadLaying.CLOSED_SITE_KEY) != RoadLaying.CLOSED_SITE_KEY, "the closed-site refusal has text")
+
+func _road_op(kind: String, material: String, bottom: float, top: float) -> Dictionary:
+	return { "op": kind, "material": material, "bottom": bottom, "top": top }
+
+func _test_road_map_cover() -> void:
+	var laid := _road_op("add", "StonePaving", 1.5, 2.0)
+	assert_true(RoadMap.ops_leave_road([laid]), "a laid road is a road")
+	var block := _road_op("add", "Ashite", 2.0, 2.5)
+	assert_false(RoadMap.ops_leave_road([laid, block]), "a block placed on it covers it")
+	assert_true(RoadMap.ops_leave_road([laid, block, _road_op("remove", "", 2.0, 2.5)]), "mining the block shows the road again")
+	assert_false(RoadMap.ops_leave_road([laid, _road_op("remove", "", 1.5, 2.0)]), "digging the road itself ends it")
+	var into := _road_op("add", "Ashite", 1.5, 2.0)
+	assert_false(RoadMap.ops_leave_road([laid, into]), "a block laid into its span replaces it")
+	assert_false(RoadMap.ops_leave_road([laid, into, _road_op("remove", "", 1.5, 2.0)]), "and mining that block leaves no road")
+	assert_true(RoadMap.ops_leave_road([laid, into, laid]), "a road laid again is a road")
+	assert_false(RoadMap.ops_leave_road([laid, block, _road_op("add", "Ashite", 2.5, 3.0), _road_op("remove", "", 2.5, 3.0)]), "one of two covers mined: still covered")
+	assert_false(RoadMap.ops_leave_road([laid, _road_op("add", "Ashite", 2.0, 3.0), _road_op("remove", "", 2.5, 3.0)]), "half a cover mined: still covered")
+
+func _test_minimap_revision_and_resort() -> void:
+	var v := _make_voxel()
+	var laid := _road_op("add", "StonePaving", 1.5, 2.0)
+	for t in [Vector2i(20, 20), Vector2i(21, 20), Vector2i(400, 20), Vector2i(401, 20)]:
+		v._edits[v._tile_key(t)] = [laid.duplicate()]
+		v._bump_edit_rev(v._tile_key(t))
+	var mm := Minimap.new()
+	mm.voxel_slice = v
+	mm.size = Vector2(168, 168)
+	mm.set_player_pos(Vector2(10.25, 10.25))
+	assert_eq(mm.road_segments(true).size(), 2, "two strips of two tiles are two lines")
+	# A block placed on a road keeps the edit count but moves the revision: the cache refreshes without waiting.
+	var key: String = v._tile_key(Vector2i(21, 20))
+	(v._edits[key] as Array).append(_road_op("add", "Ashite", 2.0, 2.5))
+	v._bump_edit_rev(key)
+	mm._road_stamp = -100000
+	var segs: Array = mm.road_segments()
+	assert_eq(segs.size(), 2, "the covered tile leaves its line: a dot and the far line")
+	var dots := 0
+	for s: Array in segs:
+		if s[0] == s[1]:
+			dots += 1
+	assert_eq(dots, 1, "tile 20 is a lone dot")
+	(v._edits[key] as Array).append(_road_op("remove", "", 2.0, 2.5))
+	v._bump_edit_rev(key)
+	mm._road_stamp = -100000
+	segs = mm.road_segments()
+	assert_eq(segs.size(), 2, "mining the block brings the line back")
+	dots = 0
+	for s: Array in segs:
+		if s[0] == s[1]:
+			dots += 1
+	assert_eq(dots, 0, "both strips are lines again")
+	# A truncated set is re-cut for the player's new position.
+	mm.road_max_segments = 1
+	mm._road_stamp = -100000
+	mm.set_player_pos(Vector2(10.25, 10.25))
+	mm.road_segments(true)
+	assert_eq(mm._road_segments.size(), 1, "cut to one segment")
+	assert_true((mm._road_segments[0][0] as Vector2).x < 50.0, "the one kept is the strip near the player")
+	mm.set_player_pos(Vector2(200.25, 10.25))
+	mm._road_stamp = -100000
+	assert_true((mm.road_segments()[0][0] as Vector2).x > 100.0, "after the player walks 190 m the kept segment is the far strip")
+	mm.free()
+	v.free()

@@ -22,6 +22,8 @@ const I18n := preload("res://src/core/i18n.gd")
 
 ## How far (m) the aimed point may sit from the column's top run: a slope inside the tile, never another surface.
 const AIM_TOLERANCE := 2.0
+## The notice key of a pave refused on a closed continent site (Phase 238); the text is in locale/ui.csv.
+const CLOSED_SITE_KEY := "road.closed_site"
 
 var s: Node   # the VoxelSlice
 var e: RefCounted   # its VoxelEdit
@@ -84,6 +86,7 @@ func plan(position: Vector3, normal: Vector3, player_id: String, exact: Dictiona
 		return {}
 	var xz: Vector2 = span["xz"]
 	if TerrainSlice.in_closed_site(xz):
+		_notice(player_id, CLOSED_SITE_KEY)
 		return {}
 	if s.terrain_slice != null and s.terrain_slice.has_method("get_world_seed") \
 			and NewcomerGrounds.in_claim_zone(int(s.terrain_slice.get_world_seed()), xz.x, xz.y):

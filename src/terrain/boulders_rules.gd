@@ -7,6 +7,11 @@ extends RefCounted
 ## host sends and the client renders through I18n).
 
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
+const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
+
+## The first worldgen version whose chunks have no topsoil in the rocky band (#774): a chunk recorded earlier keeps its soil.
+const THINNING_VERSION := 19
 
 static func _res() -> Resource:
 	return GameData.WORLD_SYSTEMS.get("Boulders", null)
@@ -33,6 +38,20 @@ static func is_rocky(biome: String, world_y: float) -> bool:
 static func topsoil_depth(biome: String, world_y: float, own_depth: float) -> float:
 	return 0.0 if is_rocky(biome, world_y) else own_depth
 
+## True when the chunk holding `world_xz` thins its rocky-band soil: unrecorded land, or recorded at THINNING_VERSION or later.
+## A chunk recorded before keeps its old topsoil (#774: the stable-world rule).
+static func thins_at(world_xz: Vector2) -> bool:
+	var extent := float(VoxelConsts.CHUNK_SIZE) * VoxelConsts.TILE_SIZE
+	var chunk := TerrainSliceScript.wrap_chunk(Vector2i(floori(world_xz.x / extent), floori(world_xz.y / extent)))
+	var rec := ChunkRecords.get_record(chunk)
+	return rec.is_empty() or int(rec.get("v", THINNING_VERSION)) >= THINNING_VERSION
+
+## `topsoil_depth` at a world position: thinned only where `thins_at` says so.
+static func topsoil_depth_at(biome: String, world_y: float, own_depth: float, world_xz: Vector2) -> float:
+	if not is_rocky(biome, world_y) or not thins_at(world_xz):
+		return own_depth
+	return 0.0
+
 ## The lowest altitude at which any biome's topsoil thins to zero (INF when none), a cheap gate for the per-run pass.
 static func lowest_rocky() -> float:
 	var r := _res()
@@ -47,7 +66,7 @@ static func lowest_rocky() -> float:
 
 ## Phase 303 — the native `build_runs` knows no altitude rule: thin the soil line of every run that lies in its
 ## shown biome's rocky band. `shown_fn(xz) -> String` names the biome a tile wears; the GDScript build does the same
-## in `_apply_topsoil`, so the two stay equal.
+## in `_apply_topsoil`, both by the run's own top and the same chunk-version gate, so the two stay equal.
 static func thin_runs(runs: Dictionary, shown_fn: Callable) -> void:
 	var low := lowest_rocky()
 	if is_inf(low):
@@ -58,7 +77,7 @@ static func thin_runs(runs: Dictionary, shown_fn: Callable) -> void:
 				continue
 			var parts := str(key).split(",")
 			var xz := (Vector2(float(parts[0]), float(parts[1])) + Vector2(0.5, 0.5)) * VoxelConsts.TILE_SIZE
-			entry["soil_depth"] = topsoil_depth(str(shown_fn.call(xz)), float(entry["top"]), float(entry["soil_depth"]))
+			entry["soil_depth"] = topsoil_depth_at(str(shown_fn.call(xz)), float(entry["top"]), float(entry["soil_depth"]), xz)
 
 ## The newcomer minimum (`newcomer`: minCount, minOreCount, radiusMetres) as a Dictionary.
 static func newcomer() -> Dictionary:

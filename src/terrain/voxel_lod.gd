@@ -32,6 +32,11 @@ const BEDROCK_DEPTH := VoxelConsts.BEDROCK_DEPTH
 const FALLBACK_TERRAIN_COLOR := VoxelConsts.FALLBACK_TERRAIN_COLOR
 ## How far below the ground a ring is drawn, in cells of its own level.
 const DROP_CELLS := 0.25
+## Phase 306 follow-up — `mark_edited`: a tile counts as dug when its edited top lies at least this far below the natural
+## top (half a height step: under the generator's own wobble against the voxel ground nothing is a dig).
+const DUG_MIN_DEPTH := VoxelConsts.STEP_HEIGHT * 0.5
+## The share of a cell's tiles that must be dug for the cell to draw as fully dug ground; below it the dug layer is blended in by share / this.
+const DUG_FULL_SHARE := 0.5
 
 ## The corner of level-`level` chunk `lchunk`, in world metres (x, z).
 static func corner_m(level: int, lchunk: Vector2i) -> Vector2:
@@ -137,34 +142,58 @@ static func build_lod_arrays(level: int, lchunk: Vector2i, seed_v: int, snap: Di
 		gather_biomes_at(at, snap, biomes)
 		TerrainWeights.apply_at(built, corner, biomes, full_detail_slopes(built, corner, seed_v, snap))
 		if not edit_tops.is_empty():
-			mark_edited(built, level, lchunk, edit_tops)
+			mark_edited(built, level, lchunk, edit_tops, seed_v, snap)
 	return built
 
-## Phase 306 — an edited cell (one `edit_tops` raised) is drawn in the dug-ground material at this level
-## as the near chunks draw their edited tiles, so a dug or built place does not turn back to grass in
-## the distance. A vertex takes the layer when the cell it stands in holds an edited tile.
-static func mark_edited(built: Dictionary, level: int, lchunk: Vector2i, edit_tops: Dictionary) -> void:
+## Phase 306 — an edited cell is drawn in the dug-ground material at this level as the near chunks draw their
+## dug tiles, so a dig does not turn back to grass in the distance. Only DUG tiles count (an `edit_tops` top
+## below the natural top by `DUG_MIN_DEPTH`; a placed block or a filled hole stands at or above it), and a cell
+## takes the layer by the share of its tiles dug: `DUG_FULL_SHARE` of them or more is fully dug, fewer blend
+## it in by share, so one dug tile does not paint a whole coarse cell. A vertex reads the cell it stands in.
+static func mark_edited(built: Dictionary, level: int, lchunk: Vector2i, edit_tops: Dictionary, seed_v: int, snap: Dictionary = {}) -> void:
 	var dug := int(TerrainWeights.table()["dug"])
 	if dug < 0 or not built.has("custom0"):
 		return
 	var cell := LodRingPolicy.cell_meters(level)
 	var corner := corner_m(level, lchunk)
-	var cells := {}
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, seed_v)
+	var w := float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS
+	var per_cell := pow(cell / TILE_SIZE, 2.0)
+	var counts := {}
 	for tile in edit_tops:
 		var t: Vector2i = tile
 		var cx := floori(((float(t.x) + 0.5) * TILE_SIZE - corner.x) / cell)
 		var cz := floori(((float(t.y) + 0.5) * TILE_SIZE - corner.y) / cell)
-		if cx >= 0 and cz >= 0 and cx < CELLS and cz < CELLS:
-			cells[cz * CELLS + cx] = true
+		if cx < 0 or cz < 0 or cx >= CELLS or cz >= CELLS:
+			continue
+		var px := (float(t.x) + 0.5) * TILE_SIZE
+		var pz := (float(t.y) + 0.5) * TILE_SIZE
+		# The voxel ground without the Phase 217 lake/river surface: a bed under water is not a dug tile's top.
+		var natural := VoxelConsts.voxel_height(TerrainSlice.polar_ground(seed_v, TerrainSlice.shape_height_in(snap, seed_v, px, pz, w) + TerrainSlice.detail_of(noise, px, pz), px, pz, w))
+		if float(edit_tops[tile]) > natural - DUG_MIN_DEPTH:
+			continue
+		var key := cz * CELLS + cx
+		counts[key] = int(counts.get(key, 0)) + 1
+	if counts.is_empty():
+		return
 	var w0: PackedByteArray = built["custom0"]
 	var w1: PackedByteArray = built["custom1"]
 	var verts: PackedVector3Array = built["vertices"]
 	for i in verts.size():
-		if cells.has(clampi(floori(verts[i].z / cell), 0, CELLS - 1) * CELLS + clampi(floori(verts[i].x / cell), 0, CELLS - 1)):
-			for k in 4:
-				w0[i * 4 + k] = 0
-				w1[i * 4 + k] = 0
-			TerrainWeights.pack({ dug: 1.0 }, w0, w1, i)
+		var key := clampi(floori(verts[i].z / cell), 0, CELLS - 1) * CELLS + clampi(floori(verts[i].x / cell), 0, CELLS - 1)
+		if not counts.has(key):
+			continue
+		var share := minf(float(counts[key]) / per_cell / DUG_FULL_SHARE, 1.0)
+		var cur := TerrainWeights.unpack(w0, w1, i)
+		var mix := {}
+		for layer in cur:
+			mix[layer] = float(cur[layer]) * (1.0 - share)
+		mix[dug] = float(mix.get(dug, 0.0)) + share
+		for k in 4:
+			w0[i * 4 + k] = 0
+			w1[i * 4 + k] = 0
+		TerrainWeights.pack(mix, w0, w1, i)
 	built["custom0"] = w0
 	built["custom1"] = w1
 

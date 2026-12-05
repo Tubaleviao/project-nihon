@@ -720,7 +720,7 @@ static func _apply_topsoil(entry: Dictionary, world_xz: Vector2, biomes: Diction
 	# The biome's tint is snowed over toward the poles, as the rock is (`natural_color`).
 	entry["top_color"] = icy(style["top"], world_xz.y)
 	entry["soil_color"] = icy(style["soil"], world_xz.y)
-	entry["soil_depth"] = BouldersRules.topsoil_depth(shown, surface, float(style["depth"]))   # Phase 303: rocky mountains
+	entry["soil_depth"] = BouldersRules.topsoil_depth_at(shown, float(entry["top"]), float(style["depth"]), world_xz)   # Phase 303: rocky mountains; the run's own top like the native path's `thin_runs` (#774), and not in a chunk recorded before the thinning
 
 ## Phase 49 — the biome whose surface a tile WEARS. Within `BLEND_TILES` of a chunk border, a
 ## tile may show the biome across that border instead of its own: the chance falls from one half
