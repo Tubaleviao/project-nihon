@@ -162,9 +162,7 @@ var _sheet_stats: GridContainer = null
 var _sheet_skills: HBoxContainer = null
 var _sheet_signature: int = 0
 var _doll_signature: int = 0
-var _slot_menu: PopupMenu = null
-var _slot_menu_item: String = ""
-var _slot_menu_actions: Array = []
+var item_details: PopupPanel = null   # Phase 310 — right click on an inventory item (`item_details_panel.gd`)
 var _drag_key: String = ""
 var _drag_moved: bool = false
 ## Resolved icon path -> Texture2D (or null); the path changes when a pack mounts.
@@ -875,22 +873,9 @@ func _on_slot_gui_input(event: InputEvent, item_id: String, actions: Array) -> v
 		return
 	if event.button_index != MOUSE_BUTTON_RIGHT:
 		return
-	if actions.is_empty() or _slot_menu == null:
+	if item_details == null:
 		return
-	_slot_menu.clear()
-	_slot_menu_item = item_id
-	_slot_menu_actions = actions
-	for i in actions.size():
-		_slot_menu.add_item(str(actions[i]["label"]), i)
-	_slot_menu.position = Vector2i(get_viewport().get_mouse_position())
-	_slot_menu.popup()
-
-func _on_slot_menu_pressed(index: int) -> void:
-	if index < 0 or index >= _slot_menu_actions.size():
-		return
-	# No refresh here: a worn-set change emits `character_appearance_changed`, which is what
-	# redraws the window, and an action that changed nothing has nothing to redraw.
-	dispatch_item_action(_slot_menu_item, str(_slot_menu_actions[index]["action"]))
+	item_details.open_for(item_id, actions, Vector2i(get_viewport().get_mouse_position()))
 
 ## Only the local avatar's gear is shown in the Character window; NPC changes are noise.
 func _on_character_appearance_changed(iid: String, _appearance: Dictionary) -> void:

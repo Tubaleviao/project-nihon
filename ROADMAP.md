@@ -403,7 +403,7 @@ in the priority order.
 | 307 | A new world starts in the morning | Done |
 | 308 | Creatures are there when the player arrives, and the first spawn is safe | Done |
 | 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done |
-| 310 | Durability in the hotbar, and an item's details on right click | Open |
+| 310 | Durability in the hotbar, and an item's details on right click | Done |
 | 311 | E interacts with the world, and an E shows what it will touch | Open |
 | 312 | A fight you can read: the creature's HP and the damage dealt and taken | Open |
 | 313 | One icon per skill: a unique skill wheel, details on right click | Open |
@@ -754,6 +754,15 @@ the inventory opens an actions menu (`src/ui/ui_slice.gd` ~870–886) with no de
 - Suite: right click on an inventory item opens the details panel with its name, durability, traits and actions; the
   panel closes on Esc or a click outside.
 - Locale check: every new key is in `en` and `pt_BR`.
+
+**Implemented** (hotbar bar in `src/ui/hotbar.gd`, details popup in `src/ui/item_details_panel.gd`, tests in
+`src/tests/suites/item_details_tests.gd`): each box draws a thin bar (green above half, yellow above a quarter,
+red below, a full red bar and a ✖ when broken) from `Hotbar.durability_provider`, hidden at full and for items
+without durability; it redraws on every `inventory_changed`. Until Phase 309 lands the bar follows the inventory's
+worst instance of the item, which is the one that will be equipped. Right click on an inventory item opens
+`ItemDetailsPanel` (a `PopupPanel`, closed by Esc or a click outside): name, icon, category, traits, damage,
+what it can do, durability as a number and a bar, weight, count, and the action buttons under them. New keys
+`ui.detail_*` in both locales.
 
 ## Phase 311 — E interacts with the world, and an E shows what it will touch
 

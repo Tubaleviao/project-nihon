@@ -709,6 +709,10 @@ func _build_durability_cache() -> void:
 		if d != null and float(d) > 0.0:
 			_item_durability_cache[key] = float(d)
 
+## Weight of one unit of `item_id` in kg (Phase 310: the details panel).
+func item_weight(item_id: String) -> float:
+	return _item_weight(item_id)
+
 func _item_weight(item_id: String) -> float:
 	return float(_item_weight_cache.get(item_id, 0.0))
 
