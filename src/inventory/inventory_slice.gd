@@ -351,8 +351,9 @@ func find_for_work(work: String) -> String:
 	return best
 
 ## Phase 309 — what this pack's owner holds in the hand (`owner_id` -> item id): the selected hotbar item, else the
-## equipped main hand, "" for bare hands. Set by `HeldItemWiring`; unset (an isolated rig) falls back to the pack search.
-static var hand_resolver: Callable = Callable()
+## equipped main hand, "" for bare hands. Set by `HeldItemWiring` on each pack (an instance field, #799); unset (an isolated
+## rig) means bare hands: a test rig gives its pack an explicit resolver (`test_support._rig_hand`).
+var hand_resolver: Callable = Callable()
 
 ## Phase 309 — the item this pack's owner holds in the hand ("" = bare hands, or not in the pack). Only meaningful
 ## when `has_hand()` is true.
@@ -362,15 +363,15 @@ func held_item() -> String:
 	var item := str(hand_resolver.call(owner_id))
 	return item if item != "" and get_item_count(item) > 0 else ""
 
-## Phase 309 — whether a hand resolver is wired (false in an isolated rig, where work falls back to the pack search).
-static func has_hand() -> bool:
+## Phase 309 — whether a hand resolver is wired (false in an isolated rig: bare hands).
+func has_hand() -> bool:
 	return hand_resolver.is_valid()
 
 ## Phase 309 — the item this pack's owner HOLDS when it can do `work` (an `Equipment.workTraits` work), else "" (bare
 ## hands): work reads the hand, never the rest of the pack. A broken held item (durability 0) does not count.
 func held_for_work(work: String) -> String:
 	if not hand_resolver.is_valid():
-		return find_for_work(work)
+		return ""
 	var item := str(hand_resolver.call(owner_id))
 	if item == "" or get_item_count(item) <= 0 or EquipmentRules.work_speed(item, work) <= 0.0:
 		return ""

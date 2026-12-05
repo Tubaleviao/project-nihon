@@ -209,6 +209,7 @@ func _test_dig_wear_and_stones() -> void:
 	v.inventory_slice = inv
 	inv.add_item("StoneShovel", 1)
 	inv.add_item("StonePick", 1)
+	var hand := _rig_hand(inv, "StoneShovel")   # Phase 309: the hand is the tool the block needs (a refused swing swaps it)
 	var x := 16.0
 	var z := 16.0
 	var tile := Vector2i(floori(x / VoxelSlice.TILE_SIZE), floori(z / VoxelSlice.TILE_SIZE))
@@ -220,6 +221,9 @@ func _test_dig_wear_and_stones() -> void:
 		var shovel_before := inv.get_durability("StoneShovel")
 		var pick_before := inv.get_durability("StonePick")
 		var r := v.mine_block(Vector3(x, top, z))
+		if not bool(r.get("success", false)):
+			hand["item"] = "StonePick" if hand["item"] == "StoneShovel" else "StoneShovel"
+			r = v.mine_block(Vector3(x, top, z))
 		if not bool(r.get("success", false)):
 			break
 		var mat := str(r["material"])
@@ -285,6 +289,7 @@ func _test_hammer_to_build() -> void:
 	var inv := InventorySlice.new()
 	add_child(inv)
 	v.inventory_slice = inv
+	var hand := _rig_hand(inv)   # Phase 309: the hammer must be in hand to build
 	inv.add_item("Ashite", 2)
 	var reasons: Array = []
 	var on_res := func(_pid: String, action: String, ok: bool, reason: String) -> void: reasons.append([action, ok, reason])
@@ -294,6 +299,7 @@ func _test_hammer_to_build() -> void:
 	assert_eq(reasons, [["place", false, "build_required"]], "the builder is told why")
 	assert_eq(inv.get_item_count("Ashite"), 2, "nothing was spent")
 	inv.add_item("StoneHammer", 1)
+	hand["item"] = "StoneHammer"
 	var dur := inv.get_durability("StoneHammer")
 	assert_true(v.place_block(Vector3(16.0, 2.0, 16.0), Vector3.UP, "Ashite"), "a hammer in hand: placed")
 	assert_eq(inv.get_item_count("Ashite"), 1, "the block was spent")
@@ -368,6 +374,7 @@ func _test_fast_shovel() -> void:
 	add_child(inv)
 	inv._max_weight = 1.0e9
 	v.inventory_slice = inv
+	var hand := _rig_hand(inv)
 	var host := WorkHost.new()
 	host.voxel_slice = v
 	var top := Vector3(16.25, 2.0, 16.25)
@@ -376,9 +383,11 @@ func _test_fast_shovel() -> void:
 	assert_eq(str(bare.get("action", "")), "dig", "and it is dug")
 	assert_true(absf(float(bare.get("duration", 0.0)) - 0.8 / 0.25) < 0.001, "bare hands dig it in 3.2 s, as before (%.3f)" % float(bare.get("duration", 0.0)))
 	inv.add_item("StonePick", 1)
+	hand["item"] = "StonePick"
 	var pick := host.resolve("", "block", "", top, Vector3.UP, {})
 	assert_true(absf(float(pick.get("duration", 0.0)) - 3.2) < 0.001, "a pick digs soil at bare-hands speed, as before (%.3f)" % float(pick.get("duration", 0.0)))
 	inv.add_item("StoneShovel", 1)
+	hand["item"] = "StoneShovel"
 	var shovel := host.resolve("", "block", "", top, Vector3.UP, {})
 	var secs := float(shovel.get("duration", 0.0))
 	assert_true(secs > 0.0 and secs <= 0.7, "the host digs a soil block with the stone shovel at novice in at most 0.7 s (%.3f)" % secs)

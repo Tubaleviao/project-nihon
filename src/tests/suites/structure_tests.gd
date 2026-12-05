@@ -62,6 +62,7 @@ func _rig() -> Dictionary:
 	for p in ["p1", "p2", "p3", "p4"]:
 		reg.ensure_player(p)
 		reg.get_inventory(p).add_item("StoneHammer", 1)   # Phase 260 — building needs a hammer in hand
+		_rig_hand(reg.get_inventory(p), "StoneHammer")   # Phase 309 — and holds it: work reads the hand
 	var clans := ClanSlice.new()
 	clans.registry = reg
 	add_child(clans)
@@ -630,10 +631,12 @@ func _test_axe_wears() -> void:
 	var inv: Node = r["reg"].get_inventory("p3")
 	assert_true(_place(r, "p1", 40, 40, 2.0, "Soil"), "p1 builds")
 	inv.add_item("CarpenterAxe", 1)
+	var hand := _rig_hand(inv, "CarpenterAxe")   # Phase 309: the axe is in hand
 	var before: float = inv.get_durability("CarpenterAxe")
 	assert_true(bool(_mine(r, "p3", 40, 40, 2.125).get("damaged", false)), "an axe hit damages the block")
 	assert_true(inv.get_durability("CarpenterAxe") < before, "and wears the axe")
 	var mid: float = inv.get_durability("CarpenterAxe")
+	hand["item"] = ""
 	assert_true(bool(_mine(r, "p3", 30, 30, 2.0)["success"]), "digging natural ground with no pick is bare-handed")
 	assert_eq(inv.get_durability("CarpenterAxe"), mid, "and leaves the axe alone")
 	_free_rig(r)

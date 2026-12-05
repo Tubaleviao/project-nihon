@@ -81,19 +81,23 @@ func _test_pick_only() -> void:
 	var inv := InventorySlice.new()
 	add_child(inv)
 	v.inventory_slice = inv
+	var hand := _rig_hand(inv)   # Phase 309: the tool in hand, not in the pack
 	assert_true(v._edit.needs_pick(true, "Ferrite", inv), "bare hands on natural ore need a pick")
 	assert_true(v._edit.needs_pick(true, "Ashite", inv), "bare hands on natural host rock need a pick")
 	assert_true(not v._edit.needs_pick(true, "Soil", inv), "soil needs none")
 	assert_true(not v._edit.needs_pick(false, "Ashite", inv), "a placed block keeps its own rules")
 	assert_true(not v._edit.needs_pick(true, "Concrete", inv), "built stone is not natural rock")
 	inv.add_item("StoneShovel", 1)
+	hand["item"] = "StoneShovel"
 	assert_true(v._edit.needs_pick(true, "Ferrite", inv), "a shovel is not a pick")
 	inv.add_item("StonePick", 1)
+	hand["item"] = "StonePick"
 	assert_true(not v._edit.needs_pick(true, "Ferrite", inv), "a pick takes rock and ore")
 	# A slab of natural rock: lay a boulder, aim at it.
 	var inv2 := InventorySlice.new()
 	add_child(inv2)
 	v.inventory_slice = inv2
+	var hand2 := _rig_hand(inv2)
 	v._edit.lay_boulders([{ "xz": Vector2(8.25, 8.25), "radius": 0.5, "height": 0.6, "material": "Ferrite" }])
 	var tile: Vector2i = v._world_to_tile(Vector2(8.25, 8.25))
 	var top: float = float(v.get_runs_at_tile(tile)[-1]["top"])
@@ -103,6 +107,7 @@ func _test_pick_only() -> void:
 	assert_true(not bool(r.get("success", false)), "bare hands on a boulder remove nothing")
 	assert_eq(v.get_runs_at_tile(tile), before, "and the ground is as it was")
 	inv2.add_item("StonePick", 1)
+	hand2["item"] = "StonePick"
 	r = v.mine_block(aim, Vector3.UP, "")
 	assert_true(bool(r.get("success", false)), "a stone pick takes it")
 	assert_eq(str(r.get("material", "")), "Ferrite", "and yields Ferrite")
@@ -110,6 +115,7 @@ func _test_pick_only() -> void:
 	var inv3 := InventorySlice.new()
 	add_child(inv3)
 	v.inventory_slice = inv3
+	var hand3 := _rig_hand(inv3)
 	v._edit.lay_boulders([{ "xz": Vector2(12.25, 12.25), "radius": 0.5, "height": 0.6, "material": "Ferrite" }])
 	var wh := WorkHost.new()
 	wh.voxel_slice = v
@@ -117,6 +123,7 @@ func _test_pick_only() -> void:
 	var aim2 := Vector3(12.25, float(v.get_runs_at_tile(t2)[-1]["top"]), 12.25)
 	assert_true(wh.resolve("", "block", "", aim2, Vector3.UP, {}).is_empty(), "no hold starts on a boulder with bare hands")
 	inv3.add_item("StonePick", 1)
+	hand3["item"] = "StonePick"
 	assert_true(not wh.resolve("", "block", "", aim2, Vector3.UP, {}).is_empty(), "a pick starts the hold")
 	inv3.free()
 	inv.free()

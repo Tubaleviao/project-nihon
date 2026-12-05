@@ -55,6 +55,7 @@ func _inventory(v: VoxelSlice, items: Dictionary = {}) -> InventorySlice:
 	v.inventory_slice = inv
 	for k in items:
 		inv.add_item(k, int(items[k]))
+	_rig_hand(inv, "StoneShovel" if items.has("StoneShovel") else "")   # Phase 309: the shovel in the pack is the one in hand
 	return inv
 
 func _free(nodes: Array) -> void:
@@ -485,11 +486,13 @@ func _test_shovel_mode() -> void:
 	var inv := InventorySlice.new()
 	add_child(inv)
 	m.inventory = inv
+	var hand := _rig_hand(inv)
 	assert_eq(m.available(), ["dig"], "bare hands only dig")
 	assert_eq(m.cycle(), "dig", "so the mode stays dig")
 	inv.add_item("StonePick", 1)
 	assert_eq(m.available(), ["dig"], "a pick only digs")
 	inv.add_item("StoneShovel", 1)
+	hand["item"] = "StoneShovel"
 	assert_eq(m.available(), ["dig", "fill", "flatten", "smooth", "pave"], "the shovel can do all four, and lay roads (Phase 235)")
 	assert_eq(m.cycle(), "fill", "the key cycles to fill")
 	assert_eq(m.cycle(), "flatten", "then flatten")

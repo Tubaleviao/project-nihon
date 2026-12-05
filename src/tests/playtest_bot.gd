@@ -841,6 +841,7 @@ func _run_step(step: String) -> Dictionary:
 
 func _run_step_body(step: String) -> void:
 	_step_result = await call("_step_" + step)
+	GameBus.held_item_intent.emit("", "")   # Phase 309 — no step hands its tool (shovel, axe, pick) on to the next, `fight` included
 
 ## Poll `pred` once a frame until it holds or `secs` of wall clock pass.
 func _until(pred: Callable, secs: float) -> bool:

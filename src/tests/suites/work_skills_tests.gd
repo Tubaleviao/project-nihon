@@ -24,6 +24,7 @@ func _registry() -> PlayerRegistry:
 	for p in ["p1", "p2", "p3"]:
 		reg.ensure_player(p)
 		reg.get_inventory(p).add_item("StoneHammer", 1)   # Phase 260 — building needs a hammer in hand
+		_rig_hand(reg.get_inventory(p), "StoneHammer")   # Phase 309 — and holds it: work reads the hand
 	return reg
 
 ## Every player's skill XP, as a comparable snapshot.
@@ -151,6 +152,7 @@ func _test_each_kind() -> void:
 	var t := _make_tree_slice()
 	t.player_registry = reg
 	reg.get_inventory("p3").add_item("CarpenterAxe", 1)
+	_rig_hand(reg.get_inventory("p3"), "CarpenterAxe")   # Phase 309: the axe is in hand
 	t.spawn_for_chunk(Vector2i(0, 0))
 	var tid: String = str(t.get_all_trees()[0]["tree_id"])
 	before = _xp(reg)
