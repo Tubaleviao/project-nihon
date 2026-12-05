@@ -119,6 +119,8 @@ func _test_audit_and_labels() -> void:
 		rows[r["action"]] = str(r["keys"])
 	assert_eq(rows.get("interact", ""), InputLabels.action_keys(InputLabels.INTERACT), "the help row reads the action")
 	assert_eq(rows.get("equipment", ""), InputLabels.action_keys(InputLabels.TOGGLE_EQUIPMENT), "the help row for the equipment toggle reads the action")
+	assert_eq(rows.get("chest", ""), "E · Shift+E · Ctrl+E", "the chest help row names the interact key, not U")
+	assert_true(FileAccess.get_file_as_string("res://src/player/interact_input.gd").contains("q.exclude = [skip]"), "the line-of-sight ray skips the player's own body")
 	assert_true(HotbarScript.RESERVED_KEYS.has(KEY_E) and HotbarScript.RESERVED_KEYS.has(KEY_T), "both keys stay reserved for hotbar boxes")
 	for key in ["interact.pick_up", "interact.open"]:
 		assert_true(I18nScript.has_key(key), "%s is in the catalog" % key)

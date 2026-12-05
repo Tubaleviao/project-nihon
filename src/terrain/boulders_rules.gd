@@ -40,15 +40,19 @@ static func topsoil_depth(biome: String, world_y: float, own_depth: float) -> fl
 
 ## True when the chunk holding `world_xz` thins its rocky-band soil: unrecorded land, or recorded at THINNING_VERSION or later.
 ## A chunk recorded before keeps its old topsoil (#774: the stable-world rule).
-static func thins_at(world_xz: Vector2) -> bool:
+static func thins_at(world_xz: Vector2, memo: Dictionary = {}) -> bool:
 	var extent := float(VoxelConsts.CHUNK_SIZE) * VoxelConsts.TILE_SIZE
 	var chunk := TerrainSliceScript.wrap_chunk(Vector2i(floori(world_xz.x / extent), floori(world_xz.y / extent)))
+	if memo.has(chunk):
+		return memo[chunk]
 	var rec := ChunkRecords.get_record(chunk)
-	return rec.is_empty() or int(rec.get("v", THINNING_VERSION)) >= THINNING_VERSION
+	var thins := rec.is_empty() or int(rec.get("v", THINNING_VERSION)) >= THINNING_VERSION
+	memo[chunk] = thins   # #808: `memo` (a caller's per-pass dictionary) spares the mutex-locked lookup per tile
+	return thins
 
-## `topsoil_depth` at a world position: thinned only where `thins_at` says so.
-static func topsoil_depth_at(biome: String, world_y: float, own_depth: float, world_xz: Vector2) -> float:
-	if not is_rocky(biome, world_y) or not thins_at(world_xz):
+## `topsoil_depth` at a world position: thinned only where `thins_at` says so. `memo`: see `thins_at`.
+static func topsoil_depth_at(biome: String, world_y: float, own_depth: float, world_xz: Vector2, memo: Dictionary = {}) -> float:
+	if not is_rocky(biome, world_y) or not thins_at(world_xz, memo):
 		return own_depth
 	return 0.0
 
@@ -71,13 +75,14 @@ static func thin_runs(runs: Dictionary, shown_fn: Callable) -> void:
 	var low := lowest_rocky()
 	if is_inf(low):
 		return
+	var memo := {}
 	for key in runs:
 		for entry in runs[key]:
 			if float(entry.get("soil_depth", 0.0)) <= 0.0 or float(entry["top"]) < low:
 				continue
 			var parts := str(key).split(",")
 			var xz := (Vector2(float(parts[0]), float(parts[1])) + Vector2(0.5, 0.5)) * VoxelConsts.TILE_SIZE
-			entry["soil_depth"] = topsoil_depth_at(str(shown_fn.call(xz)), float(entry["top"]), float(entry["soil_depth"]), xz)
+			entry["soil_depth"] = topsoil_depth_at(str(shown_fn.call(xz)), float(entry["top"]), float(entry["soil_depth"]), xz, memo)
 
 ## The newcomer minimum (`newcomer`: minCount, minOreCount, radiusMetres) as a Dictionary.
 static func newcomer() -> Dictionary:

@@ -22,6 +22,7 @@ func register() -> void:
 	_run_test("newcomer safe start: no hostile spawns round a first spawn, wanderers turn back", _test_safe_start)
 	_run_test("newcomer safe start: the roster choice, the plain host boot and a remote join all reach place_new_player", _test_safe_start_reached_by_every_new_character_path)
 	_run_test("newcomer safe start: the list of first spawn points is capped and merges near repeats", _test_safe_start_is_capped)
+	_run_test("newcomer safe start: a full list evicts the older of the closest pair, not the oldest start", _test_safe_start_evicts_redundant)
 	_run_test("creature visuals: a model never draws at scale 0", _test_drawn_scale_never_zero)
 	_run_test("join: the creatures round a joining peer are spawned before its snapshot, once", _test_prespawn_before_snapshot)
 	_run_test("creature visuals: a model that appears grows from nothing instead of popping in", _test_appear_scale)
@@ -324,7 +325,7 @@ func _test_safe_start_is_capped() -> void:
 	var s := SafeStart.new()
 	var r := float(NewcomerGrounds.rule()["newcomerSafeRadius"])
 	s.note(Vector2(0.0, 0.0))
-	s.note(Vector2(0.0, r * 0.1))
+	s.note(Vector2(0.0, r * 0.04))
 	assert_eq(s.starts.size(), 1, "a start within the merge share of one already noted is merged away")
 	for i in range(1, SafeStart.MAX_STARTS + 40):
 		s.note(Vector2(0.0, float(i) * r * 3.0))
@@ -624,3 +625,19 @@ class OneUnitInventory extends Node:
 			return false
 		taken += quantity
 		return true
+
+func _test_safe_start_evicts_redundant() -> void:
+	var s := SafeStart.new()
+	var r := float(NewcomerGrounds.rule()["newcomerSafeRadius"])
+	for k in SafeStart.MAX_STARTS:
+		s.starts.append(Vector2(0.0, float(k) * r * 10.0))
+	var near := Vector2(0.0, 64.0 * r * 10.0 + r * 0.3)   # beside start 64, past the merge share
+	s.note(near)
+	assert_eq(s.starts.size(), SafeStart.MAX_STARTS, "still at the cap")
+	assert_true(s.starts.has(Vector2(0.0, 0.0)), "the oldest start is kept: it covers ground no other does")
+	assert_true(s.starts.has(near), "the newest is kept")
+	assert_false(s.starts.has(Vector2(0.0, 64.0 * r * 10.0)), "the older of the closest pair went")
+	var m := SafeStart.new()
+	m.note(Vector2.ZERO)
+	m.note(Vector2(0.0, r * 0.3))
+	assert_eq(m.starts.size(), 2, "a point 0.3 radii away is its own start (the merge share is small)")

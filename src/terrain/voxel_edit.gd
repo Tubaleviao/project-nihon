@@ -372,8 +372,9 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 
 ## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: dome-shaped natural-ground fills
 ## (`fill` edits of the host rock, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
-## ground. Idempotent (a column that already holds a fill is left alone) and bounded by the plan's size. Returns the
-## boulders laid.
+## ground. Idempotent (a column that already holds any edit is left alone, so re-laying after a crash is a no-op) and
+## bounded by the plan's size. Columns (tiles) that already hold any edit (dug, built, flattened) are skipped, so near
+## built-up spawn ground the laid count can fall below the newcomer `minCount`. Returns the boulders laid.
 func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
 	if s.terrain_slice == null:
 		return 0
@@ -450,8 +451,8 @@ func lay_boulders(plan: Array, dirty_out: Dictionary = {}) -> int:
 				var d := (Vector2((float(tx) + 0.5) * s.TILE_SIZE, (float(tz) + 0.5) * s.TILE_SIZE) - c).length()
 				if tile == s._world_to_tile(c):
 					d = minf(d, r * 0.5)   # the middle tile always holds rock, however small the boulder
-				if d >= r or not fill_spans_of(tile).is_empty():
-					continue
+				if d >= r or not (s._edits.get(s._tile_key(tile), []) as Array).is_empty():
+					continue   # #808: a tile with any edit (a laid or mined boulder, a dig) is never laid on again, so a re-lay after a crash before the `o` mark is a no-op
 				var steps := maxi(1, roundi(float(b["height"]) * sqrt(1.0 - (d / r) * (d / r)) / s.STEP_HEIGHT))
 				var bottom := _natural_ground(s.get_runs_at_tile(tile))
 				_append_edit(tile, { "op": "add", "bottom": bottom, "top": bottom + steps * s.STEP_HEIGHT, "material": "", "fill": str(b["material"]) })

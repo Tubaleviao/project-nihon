@@ -15,19 +15,20 @@ const WorldShape := preload("res://src/terrain/world_shape.gd")
 const MAX_PER_TILE := 4
 const MIN_UP := 0.2   # a triangle whose normal leans under this (an overhang or wall) carries no cover
 
-static var _table_memo: Dictionary = {}   # fabric data is constant for a run: one instance, so `plan_signature` can cache its hash
-static var _sig_table: Dictionary = {}    # the table whose hash is cached in `_sig_table_hash` (compared by identity)
-static var _sig_table_hash: int = 0
-static var _sig_mutex := Mutex.new()      # `plan_signature` runs on build workers and the main thread
+static var _table_memo: Dictionary = {}   # fabric data is constant for a run: one instance, so `plan_signature` can use its hash
+static var _table_hash: int = 0           # str(_table_memo).hash(), set with it
+static var _sig_mutex := Mutex.new()      # guards `_table_memo` and `_table_hash`: `table()` runs on build workers and the main thread
 
 static func table() -> Dictionary:
-	if not _table_memo.is_empty():
-		return _table_memo
-	var r: Resource = GameData.WORLD_SYSTEMS.get("GroundCover", null)
-	if r == null:
-		return {}
-	_table_memo = { "tile": float(r.get("tileMetres")), "fade": r.get("fade"), "kinds": r.get("kinds") }
-	return _table_memo
+	_sig_mutex.lock()
+	if _table_memo.is_empty():
+		var r: Resource = GameData.WORLD_SYSTEMS.get("GroundCover", null)
+		if r != null:
+			_table_memo = { "tile": float(r.get("tileMetres")), "fade": r.get("fade"), "kinds": r.get("kinds") }
+			_table_hash = str(_table_memo).hash()
+	var t := _table_memo
+	_sig_mutex.unlock()
+	return t
 
 ## Draw distance in metres: the fabric base, or the graphics option `nihon/graphics/ground_cover_distance`,
 ## clamped to the fabric's range. 0 in the option switches ground cover off.
@@ -94,14 +95,13 @@ static func dominant_layer(w0: PackedByteArray, w1: PackedByteArray, i: int) -> 
 
 ## What a plan depends on besides the mesh: a stored plan is used only when this matches (disk-cached builds outlive fabric edits).
 static func plan_signature(seed_v: int, biome: String, t: Dictionary) -> int:
-	# The table is the costly part to stringify and is the same instance on every call: hash it once per instance.
-	# A different table (a test's own dictionary) misses the cache and replaces it.
+	# The fabric table (one constant instance) has its hash made once; any other dictionary is hashed now, so a table changed in place never reads a stale hash.
 	_sig_mutex.lock()
-	if not is_same(t, _sig_table):
-		_sig_table = t
-		_sig_table_hash = str(t).hash()
-	var th := _sig_table_hash
+	var fabric := not _table_memo.is_empty() and is_same(t, _table_memo)
+	var th := _table_hash
 	_sig_mutex.unlock()
+	if not fabric:
+		th = str(t).hash()
 	return [seed_v, biome, th].hash()
 
 ## Plants for one chunk from its built `arrays` (`vertices`, `normals`, `indices`, `custom0/1`, `smooth_vertex_count`,

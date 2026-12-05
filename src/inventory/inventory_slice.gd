@@ -25,8 +25,10 @@ extends Node
 ##   drop_item(item_id, quantity)     -> bool
 ##   drop_item_returning(item_id, quantity) -> { success, removed }
 ##   held_for_work(work)              -> String  (Phase 309: the held item, if it can do the work)
+##   find_for_work(work)              -> String  (tests/inspection only: work reads the held item)
 ##   is_durable(item_id)              -> bool
 ##   get_durability(item_id)          -> float   (worst instance, -1 if none)
+##   get_active_durability(item_id)   -> float   (most-worn usable instance, 0 if all broken, -1 if none)
 ##   get_max_durability(item_id)      -> float
 ##   get_durability_values(item_id)   -> Array   (per-instance copy)
 ##   get_durability_data()            -> Dictionary { item_id: Array }
@@ -335,7 +337,7 @@ func can_add_items(counts: Dictionary) -> bool:
 ## Phase 296 — the held durable item that does `work` (an `Equipment.workTraits` work: "mine", "fell", "dig",
 ## "build", "pickLock", "dissect", "cutBone") fastest, by `EquipmentRules.work_speed`; broken items (durability 0)
 ## are skipped and ties keep the pack's order. Returns the item_id, or "" when nothing held can do it. With a stone
-## pick and a ferrite pick held, the ferrite one wins as soon as it is in the pack.
+## pick and a ferrite pick held, the ferrite one wins as soon as it is in the pack. (tests/inspection only: work reads the held item)
 func find_for_work(work: String) -> String:
 	var best := ""
 	var best_speed := 0.0
@@ -350,8 +352,9 @@ func find_for_work(work: String) -> String:
 	return best
 
 ## Phase 309 — what this pack's owner holds in the hand (`owner_id` -> item id): the selected hotbar item, else the
-## equipped main hand, "" for bare hands. Set by `HeldItemWiring`; unset (an isolated rig) falls back to the pack search.
-static var hand_resolver: Callable = Callable()
+## equipped main hand, "" for bare hands. Set by `HeldItemWiring` on each pack (an instance field, #799); unset (an isolated
+## rig) means bare hands: a test rig gives its pack an explicit resolver (`test_support._rig_hand`).
+var hand_resolver: Callable = Callable()
 
 ## Phase 309 — the item this pack's owner holds in the hand ("" = bare hands, or not in the pack). Only meaningful
 ## when `has_hand()` is true.
@@ -361,15 +364,15 @@ func held_item() -> String:
 	var item := str(hand_resolver.call(owner_id))
 	return item if item != "" and get_item_count(item) > 0 else ""
 
-## Phase 309 — whether a hand resolver is wired (false in an isolated rig, where work falls back to the pack search).
-static func has_hand() -> bool:
+## Phase 309 — whether a hand resolver is wired (false in an isolated rig: bare hands).
+func has_hand() -> bool:
 	return hand_resolver.is_valid()
 
 ## Phase 309 — the item this pack's owner HOLDS when it can do `work` (an `Equipment.workTraits` work), else "" (bare
 ## hands): work reads the hand, never the rest of the pack. A broken held item (durability 0) does not count.
 func held_for_work(work: String) -> String:
 	if not hand_resolver.is_valid():
-		return find_for_work(work)
+		return ""
 	var item := str(hand_resolver.call(owner_id))
 	if item == "" or get_item_count(item) <= 0 or EquipmentRules.work_speed(item, work) <= 0.0:
 		return ""
@@ -398,6 +401,20 @@ func get_durability(item_id: String) -> float:
 ## Maximum durability points for `item_id` from GameData.ITEMS, or -1.0.
 func get_max_durability(item_id: String) -> float:
 	return float(_item_durability_cache.get(item_id, -1.0))
+
+## Durability of the instance work wears now: the most-worn USABLE one (what `use_item` picks), 0.0 when every copy
+## is broken, -1.0 when the item has no durability model or is not held. The hotbar bar and details panel show it.
+func get_active_durability(item_id: String) -> float:
+	if not _item_durability_cache.has(item_id):
+		return -1.0
+	var arr: Array = _durability.get(item_id, [])
+	if arr.is_empty():
+		return -1.0
+	var best := INF
+	for v in arr:
+		if float(v) > 0.0:
+			best = minf(best, float(v))
+	return 0.0 if best == INF else best
 
 ## Return a copy of the per-instance durability values for a held durable item
 ## (one entry per held unit), or an empty array when the item is not durable or

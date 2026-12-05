@@ -84,7 +84,7 @@ static func controls_rows() -> Array:
 		{"action": "mount", "keys": "M", "desc": I18n.t("controls.row19"), "mouse": 0},
 		{"action": "interact", "keys": action_keys(INTERACT), "desc": I18n.t("controls.row20"), "mouse": 0},
 		{"action": "equipment", "keys": action_keys(TOGGLE_EQUIPMENT), "desc": I18n.t("controls.row13"), "mouse": 0},
-		{"action": "chest", "keys": "U · Shift+U · Ctrl+U", "desc": I18n.t("controls.row18"), "mouse": 0},
+		{"action": "chest", "keys": "%s · Shift+%s · Ctrl+%s" % [action_keys(INTERACT), action_keys(INTERACT), action_keys(INTERACT)], "desc": I18n.t("controls.row18"), "mouse": 0},
 		{"action": "windows", "keys": WindowShortcuts.all_labels(), "desc": I18n.t("controls.row14"), "mouse": 0},
 		{"action": "controls", "keys": "?", "desc": I18n.t("controls.row15"), "mouse": 0},
 		{"action": "chat", "keys": "Enter · /", "desc": I18n.t("controls.row16"), "mouse": 0},

@@ -99,6 +99,7 @@ func _test_lookups_by_work() -> void:
 	assert_eq(inv.find_for_work(ChestRules.lock_work()), "Lockpick", "a lock is picked with the lockpick")
 	assert_eq(WorkTime.action_work("chop"), "fell", "chopping is the fell work")
 	assert_eq(WorkTime.speed("chop", "CarpenterAxe"), 1.0, "the carpenter axe chops at 1.0")
+	_rig_hand(inv, "CarpenterAxe")   # Phase 309: the tool is the one in hand
 	assert_eq(WorkTime.held_tool(inv, "chop"), "CarpenterAxe", "and is the one held for it")
 	assert_eq(CarcassRules.tools_of("StoneKnife"), [{ "tool": "knife", "efficiency": 0.5 }], "the stone knife skins at 0.5")
 	assert_eq(CarcassRules.tools_of("StoneAxe"), [], "the stone axe is no bone saw")

@@ -2961,4 +2961,5 @@ func _builder_inventory(v) -> InventorySlice:
 	add_child(inv)
 	v.inventory_slice = inv
 	inv.add_item("StoneHammer", 1)
+	_rig_hand(inv, "StoneHammer")   # Phase 309: and holds it
 	return inv

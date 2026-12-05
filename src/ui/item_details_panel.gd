@@ -18,6 +18,7 @@ var shown: Dictionary = {}
 func setup(slice: Node) -> void:
 	sl = slice
 	name = "ItemDetails"
+	window_input.connect(_on_window_input)
 	_box = VBoxContainer.new()
 	_box.custom_minimum_size = Vector2(260, 0)
 	add_child(_box)
@@ -43,12 +44,18 @@ func open_for(id: String, item_actions: Array, at: Vector2i) -> void:
 func close() -> void:
 	hide()
 
+## Esc closes the popup (the Window's own click-outside closing is native to PopupPanel).
+func _on_window_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		close()
+		set_input_as_handled()
+
 func _rebuild() -> void:
 	for c in _box.get_children():
 		_box.remove_child(c)
 		c.free()
 	var inv = sl.inventory_slice
-	var qty: int = int(sl.bag_contents().get(item_id, 0)) if sl != null else 0
+	var qty: int = int(sl.bag_contents().get(item_id, 0))
 	var head := HBoxContainer.new()
 	var tex: Texture2D = sl._load_item_icon(sl.item_icon_key(item_id))
 	if tex != null:
@@ -75,7 +82,7 @@ func _rebuild() -> void:
 		lines.append(desc)
 	var share := -1.0
 	if inv != null:
-		var cur: float = inv.get_durability(item_id)
+		var cur: float = inv.get_active_durability(item_id)
 		var max_d: float = inv.get_max_durability(item_id)
 		share = HotbarScript.durability_share(cur, max_d) if inv.get_item_count(item_id) > 0 else -1.0
 		if share >= 0.0:

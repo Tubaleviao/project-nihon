@@ -40,6 +40,7 @@ func _rig() -> Dictionary:
 	for p in ["p1", "p2", "p3"]:
 		reg.ensure_player(p)
 		reg.get_inventory(p).add_item("StoneHammer", 1)   # Phase 260 — building needs a hammer in hand
+		_rig_hand(reg.get_inventory(p), "StoneHammer")   # Phase 309 — and holds it: work reads the hand
 	var clans := ClanSlice.new()
 	clans.registry = reg
 	add_child(clans)

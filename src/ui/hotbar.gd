@@ -82,7 +82,7 @@ var tier_provider: Callable = Callable()
 var weapon_provider: Callable = Callable()
 ## `Callable() -> String`: this machine's player id; gear changes of other players are ignored when set.
 var local_player_provider: Callable = Callable()
-## Phase 310 — (item_id) -> [left, max] of the instance the box holds, [] when it has no durability.
+## Phase 310 — (item_id) -> [left, max] of the instance work wears (Phase 309 holds an item, wear lands on its most-worn usable copy), [] when it has no durability.
 var durability_provider: Callable = Callable()
 
 ## Items the player took off the bar by hand: auto-fill leaves them out until they are used up.

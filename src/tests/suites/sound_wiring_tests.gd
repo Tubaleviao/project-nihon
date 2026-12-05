@@ -87,6 +87,7 @@ func _test_dig_strike_pickup() -> void:
 	var bag := InventorySlice.new()
 	add_child(bag)
 	gr._inventory = bag
+	var hand := _rig_hand(bag)   # Phase 309: the pick in the pack is the one in hand
 	gr._audio_wiring.wire(gr)
 	var at := Vector3(10, 4, -6)
 	GameBus.block_changed.emit("place", at, Vector3.UP, "Stone")
@@ -103,6 +104,7 @@ func _test_dig_strike_pickup() -> void:
 	GameBus.block_mine_requested.emit(at, Vector3.UP, "", {})
 	assert_eq(_traced(), [], "bare hands strike with no tool sound")
 	bag.add_item("StonePick", 1)
+	hand["item"] = "StonePick"
 	GameBus.work_started.emit("block:1", 1.0, "mine", "Stone")
 	GameBus.block_mine_requested.emit(at, Vector3.UP, "", {})
 	assert_eq(_traced(), ["item.StonePick.hit"], "the local player's pick strikes")
@@ -365,6 +367,7 @@ func _test_shifted_origin() -> void:
 	var bag := InventorySlice.new()
 	add_child(bag)
 	bag.add_item("StonePick", 1)
+	_rig_hand(bag, "StonePick")   # Phase 309: the pick is in hand
 	var cr := CreatureSlice.new()
 	add_child(cr)
 	var wolf_at := Vector3(5, 2, 7)
@@ -579,6 +582,7 @@ func _test_work_strike() -> void:
 	var bag := InventorySlice.new()
 	add_child(bag)
 	gr._inventory = bag
+	var hand := _rig_hand(bag)   # Phase 309: bare hands until the pick is in hand
 	gr._work_anim_wiring.root = gr   # body_position only reads the root
 	gr._audio_wiring.wire(gr)
 	GameBus.work_strike.emit(1, "mine")
@@ -588,6 +592,7 @@ func _test_work_strike() -> void:
 	assert_eq(Sound.trace[-1]["position"], body, "at the worker's body")
 	Sound.trace.clear()
 	bag.add_item("StonePick", 1)
+	hand["item"] = "StonePick"
 	GameBus.work_strike.emit(1, "mine")
 	assert_eq(_traced(), ["item.StonePick.hit"], "the held pick strikes on the beat")
 	Sound.trace.clear()

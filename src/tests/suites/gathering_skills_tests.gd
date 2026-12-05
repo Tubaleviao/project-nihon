@@ -91,6 +91,7 @@ func _test_chop_forage_skin() -> void:
 	var t := _make_tree_slice()
 	t.player_registry = reg
 	reg.get_inventory("p1").add_item("CarpenterAxe", 1)
+	_rig_hand(reg.get_inventory("p1"), "CarpenterAxe")   # Phase 309: the axe is in hand
 	t.spawn_for_chunk(Vector2i(0, 0))
 	var tid: String = str(t.get_all_trees()[0]["tree_id"])
 	var before := _xp(reg, "p1")
@@ -199,10 +200,12 @@ func _test_wood_block_timed_by_woodcutting() -> void:
 	host.voxel_slice = v
 	var pos := Vector3(6.25, 2.0, 1.25)
 	reg.get_inventory("p1").add_item("StoneHammer", 1)   # Phase 260 — building needs a hammer in hand
+	var hand := _rig_hand(reg.get_inventory("p1"), "StoneHammer")   # Phase 309: and holds it
 	reg.get_inventory("p1").add_item(wood, 1)
 	assert_true(v.place_block(pos, Vector3.UP, wood, "p1"), "p1 places a %s block" % wood)
 	var top := pos + Vector3(0.0, 0.125, 0.0)   # the placed block's top face (blocks are 0.125 tall)
 	reg.get_inventory("p1").add_item("FerritePick", 1)
+	hand["item"] = "FerritePick"
 	var novice := host.resolve("p1", "block", "", top, Vector3.UP, {})
 	assert_false(novice.is_empty(), "the host resolves the wood block")
 	assert_eq(str(novice.get("material", "")), wood, "the work target is the wood block")

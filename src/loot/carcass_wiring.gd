@@ -14,7 +14,6 @@ const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 const I18n := preload("res://src/core/i18n.gd")
-const InventorySlice := preload("res://src/inventory/inventory_slice.gd")
 
 ## How far a harvester may drift from where the action began before it is cancelled.
 const MOVE_CANCEL_M := 0.6
@@ -132,7 +131,7 @@ func level_of(player_id: String) -> int:
 func tool_for(player_id: String, carcass_id: String) -> Dictionary:
 	var inv := _inventory_of(player_id)
 	var candidates: Array = []
-	if inv != null and InventorySlice.has_hand():
+	if inv != null and inv.has_hand():
 		# Phase 309 — the held item only (selected hotbar item, else main hand), never the rest of the pack.
 		var held: String = inv.held_item()
 		if held != "":
@@ -217,7 +216,7 @@ func _needs_category(carcass_id: String, category: String) -> bool:
 
 func _holds(player_id: String, item: String) -> bool:
 	var held_inv := _inventory_of(player_id)
-	if held_inv != null and InventorySlice.has_hand():
+	if held_inv != null and held_inv.has_hand():
 		return held_inv.held_item() == item
 	if str(root._registry.get_equipment(_pid(player_id)).get("MainHand", "")) == item:
 		return true
