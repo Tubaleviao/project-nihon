@@ -767,8 +767,9 @@ func client_attack_lands(h: Node) -> void:
 			h._report("client_attack_lands", "fail", "client_never_ready")
 			return
 		var rounds := { "n": 0 }
-		var on_hit := func(attacker: String, _defender: String, _outcome: String, _dmg: float) -> void:
-			if attacker == pid:
+		# A miss lands no damage, so it does not end the step (the client waits for a hit that hurts the probe).
+		var on_hit := func(attacker: String, _defender: String, outcome: String, _dmg: float) -> void:
+			if attacker == pid and outcome != "miss":
 				rounds["n"] = int(rounds["n"]) + 1
 		GameBus.combat_hit_resolved.connect(on_hit)
 		# What arrived, for a failure's detail: the swings the peer forwarded and the last target it named.
@@ -815,7 +816,7 @@ func client_attack_lands(h: Node) -> void:
 	var own_key := "p:%d" % h._root.multiplayer.get_unique_id()
 	var seen := { "hit": false }
 	var on_synced := func(attacker_key: String, _defender_key: String, outcome: String) -> void:
-		if attacker_key == own_key and outcome != "swing":   # Phase 287: "swing" is the click's announcement; the hit lands later
+		if attacker_key == own_key and outcome != "swing" and outcome != "miss":   # Phase 287: "swing" is the click's announcement; the hit lands later; a miss leaves the creature's HP whole
 			seen["hit"] = true
 	GameBus.combat_hit_synced.connect(on_synced)
 	# Phase 312: the host's HP share for the creature rides on the hit; it must show the creature's health fell.
