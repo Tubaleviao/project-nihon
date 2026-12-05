@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/raft.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 40.0
+rarity = 0
+stackable = false
+shape = {"archetype":"bed","parts":{"frame":"Thornwood","mattress":"Duskfiber"},"scale":1}
+durability = 200
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A log raft lashed with duskfiber. Placed on water deeper than its draft; carries two. Slower than a boat, and it wears as it crosses."
+tags = ["item", "vehicle"]

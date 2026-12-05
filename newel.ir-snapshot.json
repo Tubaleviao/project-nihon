@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:6d6c094c2566bdc5d9af17bf524d8eaa10d64c20bde7fe43047a408f5c3a7b34",
+  "schemaHash": "sha256:70eec1a2dab1c47e6cfe8465f1f262f786a3a860dec9a15a9a4141c3117fe0ae",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -24172,6 +24172,632 @@
         "pii": [],
         "gdpr": {}
       },
+      "Raft": {
+        "name": "Raft",
+        "tags": [
+          "item",
+          "vehicle"
+        ],
+        "description": "A log raft lashed with duskfiber. Placed on water deeper than its draft; carries two. Slower than a boat, and it wears as it crosses.",
+        "goal": "The first way across a lake or river without walking the shore (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per raft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 40
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "False; one raft per slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "bed",
+              "parts": {
+                "frame": "Thornwood",
+                "mattress": "Duskfiber"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 200
+          }
+        },
+        "relations": {
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          },
+          "duskfiber": {
+            "name": "duskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A raft does not wear while carried; it wears only as it crosses water",
+            "rules": [
+              "Normal inventory storage never degrades a raft"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-lash a worn raft at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a raft"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a raft"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a raft"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Boat": {
+        "name": "Boat",
+        "tags": [
+          "item",
+          "vehicle"
+        ],
+        "description": "A planked, nailed boat. Faster than a raft, carries four, and needs deeper water than a raft does. Placed on water from the hotbar; its owner can pick it up again.",
+        "goal": "Cross the big lakes and the sea faster and carry a crew (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per boat",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 120
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "False; one boat per slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "chest",
+              "parts": {
+                "box": "Thornwood",
+                "band": "Ferrite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 800
+          }
+        },
+        "relations": {
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          },
+          "ferrite": {
+            "name": "ferrite",
+            "kind": "hasOne",
+            "target": "Ferrite"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A boat does not wear while carried; it wears only as it crosses water",
+            "rules": [
+              "Normal inventory storage never degrades a boat"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-plank and re-nail a worn boat at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a boat"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a boat"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a boat"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "FerriteNails": {
+        "name": "FerriteNails",
+        "tags": [
+          "item"
+        ],
+        "description": "Short ferrite nails drawn from an ingot. The fastening for planked wooden work such as a boat.",
+        "goal": "A stackable smithing component that lets carpentry fasten planks to a hull (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per nail",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.05
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks up to 100 per slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "ingot",
+              "parts": {
+                "body": "Ferrite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 50
+          }
+        },
+        "relations": {
+          "ferrite": {
+            "name": "ferrite",
+            "kind": "hasOne",
+            "target": "Ferrite"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Nails do not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades nails"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Nails are not repaired; a bent one is replaced",
+            "rules": [
+              "Repair is not offered for nails"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades nails"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades nails"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades nails"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Repair is not offered for nails"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Repair is not offered for nails"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Repair is not offered for nails"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "Waystone": {
         "name": "Waystone",
         "tags": [
@@ -28684,6 +29310,244 @@
             "name": "thornwood",
             "kind": "hasOne",
             "target": "Thornwood"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A book does not wear while carried or read",
+            "rules": [
+              "Reading never consumes or wears it"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-bind a worn book at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "BookTechBoatbuilding": {
+        "name": "BookTechBoatbuilding",
+        "tags": [
+          "item",
+          "writing"
+        ],
+        "description": "A book that teaches the technology TechBoatbuilding. Reading it teaches it and keeps it, so it can be read again or lent.",
+        "goal": "Research shared by writing, never through a clan (ResearchSharedByWriting, Phase 209)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per book",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; copies of one writing stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "writing": {
+            "name": "writing",
+            "type": "string",
+            "description": "The writing rule it follows (GameData.WRITINGS)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Book"
+          },
+          "teaches": {
+            "name": "teaches",
+            "type": "string",
+            "description": "The technology, recipe or project key it teaches",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "TechBoatbuilding"
+          },
+          "teachesKind": {
+            "name": "teachesKind",
+            "type": "string",
+            "description": "technology, station or project",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "technology"
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "tablet",
+              "parts": {
+                "slab": "Duskfiber",
+                "rune": "Soil"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Binding integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "duskfiber": {
+            "name": "duskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "soil": {
+            "name": "soil",
+            "kind": "hasOne",
+            "target": "Soil"
           }
         },
         "behaviors": {
@@ -37316,6 +38180,324 @@
         "pii": [],
         "gdpr": {}
       },
+      "RecipeRaft": {
+        "name": "RecipeRaft",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Lash six thornwood logs and three duskfiber ropes into a raft at a carpentry bench.",
+        "goal": "The first vehicle: a raft crosses a lake before any metal work (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "Thornwood",
+                  "quantity": 6
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 3
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Raft",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputThornwood": {
+            "name": "inputThornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Raft"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Lash logs into a raft with duskfiber at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Requires a carpentry bench structure",
+              "Six thornwood logs and three duskfiber ropes make one raft"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeBoat": {
+        "name": "RecipeBoat",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench.",
+        "goal": "The boat: faster, carries four, needs deeper water; crossed the sea after Boatbuilding (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "ThornwoodPlank",
+                  "quantity": 12
+                },
+                {
+                  "item": "FerriteNails",
+                  "quantity": 8
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Boat",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "journeyman"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputPlank": {
+            "name": "inputPlank",
+            "kind": "hasOne",
+            "target": "ThornwoodPlank"
+          },
+          "inputNails": {
+            "name": "inputNails",
+            "kind": "hasOne",
+            "target": "FerriteNails"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Boat"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Plank the hull and drive the nails at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Journeyman",
+              "Requires a carpentry bench structure",
+              "Requires the Boatbuilding technology (a Book or research)"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeFerriteNails": {
+        "name": "RecipeFerriteNails",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Draw twelve ferrite nails from one ferrite ingot at a forge.",
+        "goal": "The fastening a boat needs, made at the forge the smith already has (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "smithing",
+              "station": "forge",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "FerriteIngot",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "FerriteNails",
+                  "quantity": 12
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Smithing",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputIngot": {
+            "name": "inputIngot",
+            "kind": "hasOne",
+            "target": "FerriteIngot"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "FerriteNails"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Cut and point nails from a ferrite ingot at a forge",
+            "rules": [
+              "Requires Smithing: Novice",
+              "Requires a forge structure",
+              "One ferrite ingot makes twelve nails"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "RecipeWaystone": {
         "name": "RecipeWaystone",
         "tags": [
@@ -40250,7 +41432,8 @@
                 "RecipeBoneSaw",
                 "RecipeLockpick",
                 "RecipeForge",
-                "RecipeFerriteHammer"
+                "RecipeFerriteHammer",
+                "RecipeFerriteNails"
               ],
               "requires": [],
               "researchDuration": 10,
@@ -40303,6 +41486,11 @@
             "name": "unlocksRecipeFerriteHammer",
             "kind": "hasOne",
             "target": "RecipeFerriteHammer"
+          },
+          "unlocksRecipeFerriteNails": {
+            "name": "unlocksRecipeFerriteNails",
+            "kind": "hasOne",
+            "target": "RecipeFerriteNails"
           }
         },
         "behaviors": {
@@ -40802,7 +41990,8 @@
                 "RecipeWaystone",
                 "RecipeBed",
                 "RecipeChest",
-                "RecipeDoor"
+                "RecipeDoor",
+                "RecipeRaft"
               ],
               "requires": [],
               "researchDuration": 10,
@@ -40845,6 +42034,11 @@
             "name": "unlocksRecipeDoor",
             "kind": "hasOne",
             "target": "RecipeDoor"
+          },
+          "unlocksRecipeRaft": {
+            "name": "unlocksRecipeRaft",
+            "kind": "hasOne",
+            "target": "RecipeRaft"
           }
         },
         "behaviors": {
@@ -40900,6 +42094,168 @@
               "trigger": "beginResearch",
               "guards": [
                 "No prerequisites; requires a stockpile of thornwood logs"
+              ],
+              "effects": []
+            },
+            {
+              "from": "researching",
+              "to": "unlocked",
+              "trigger": "completeResearch",
+              "guards": [
+                "Research cost fully paid"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "TechBoatbuilding": {
+        "name": "TechBoatbuilding",
+        "tags": [
+          "technology"
+        ],
+        "description": "Planking a hull and driving ferrite nails into it. Unlocks the boat, which carries four and needs deeper water than a raft.",
+        "goal": "Later-tier water travel: a boat crosses the big lakes and the sea (Phase 234)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "status": {
+            "name": "status",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "locked",
+              "researching",
+              "unlocked"
+            ],
+            "pii": false
+          },
+          "researchCost": {
+            "name": "researchCost",
+            "type": "integer",
+            "description": "Research points spent to begin research (Phase 124); earned by the ResearchPointRule table",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 4
+          },
+          "tier": {
+            "name": "tier",
+            "type": "integer",
+            "description": "Technology tree tier (above both prerequisites)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "tech": {
+            "name": "tech",
+            "type": "json",
+            "description": "Structured technology data: recipe unlocks, prerequisite technologies, research duration (seconds), and material cost consumed to begin research.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "unlocks": [
+                "RecipeBoat"
+              ],
+              "requires": [
+                "TechBasicCarpentry",
+                "TechBasicSmithing"
+              ],
+              "researchDuration": 30,
+              "researchMaterials": [
+                {
+                  "item": "ThornwoodPlank",
+                  "quantity": 6
+                },
+                {
+                  "item": "FerriteNails",
+                  "quantity": 10
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "unlocksRecipeBoat": {
+            "name": "unlocksRecipeBoat",
+            "kind": "hasOne",
+            "target": "RecipeBoat"
+          },
+          "requiresTechBasicCarpentry": {
+            "name": "requiresTechBasicCarpentry",
+            "kind": "hasOne",
+            "target": "TechBasicCarpentry"
+          },
+          "requiresTechBasicSmithing": {
+            "name": "requiresTechBasicSmithing",
+            "kind": "hasOne",
+            "target": "TechBasicSmithing"
+          }
+        },
+        "behaviors": {
+          "beginResearch": {
+            "name": "beginResearch",
+            "description": "Commit planks and nails to boatbuilding research",
+            "rules": [
+              "Requires Basic Carpentry and Basic Smithing unlocked",
+              "Requires planks and ferrite nails in the pack"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "completeResearch": {
+            "name": "completeResearch",
+            "description": "Finish research and unlock the boat recipe",
+            "rules": [
+              "Research cost fully paid"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "locked",
+          "states": {
+            "locked": {
+              "name": "locked",
+              "description": "Prerequisites not yet met; technology is not visible in the research interface",
+              "terminal": false
+            },
+            "researching": {
+              "name": "researching",
+              "description": "Player or guild has committed resources; research progresses over time",
+              "terminal": false
+            },
+            "unlocked": {
+              "name": "unlocked",
+              "description": "Research complete; all associated recipes and abilities are available",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "locked",
+              "to": "researching",
+              "trigger": "beginResearch",
+              "guards": [
+                "Requires Basic Carpentry and Basic Smithing unlocked",
+                "Requires planks and ferrite nails in the pack"
               ],
               "effects": []
             },
@@ -47603,6 +48959,199 @@
         },
         "relations": {},
         "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Vehicles": {
+        "name": "Vehicles",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Boats (Phase 234): a raft (early, two seats, wood and fibre) and a boat (later, four seats, planks and nails). A vehicle is placed on water deeper than its draft, owned by the player who placed it, boarded through the mount flow and driven by the host. Ground shallower than its draft stops it. Speeds are metres per second; swimming is the player's base speed times 0.6, and a vehicle must be faster than that. Picking a vehicle up returns its item with its durability.",
+        "goal": "Cross lakes, rivers and the sea without walking the shore",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "swimSpeed": {
+            "name": "swimSpeed",
+            "type": "decimal",
+            "description": "Swimming speed, m/s: the player's base speed times the swim factor",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 2.7
+          },
+          "boardReachMetres": {
+            "name": "boardReachMetres",
+            "type": "decimal",
+            "description": "How near a player must be to board, metres",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 4
+          },
+          "vehicles": {
+            "name": "vehicles",
+            "type": "json",
+            "description": "{ <id>: { item, recipe, technology, tier, waterSpeed, seats, durability, draftMetres, wearPerKm } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "raft": {
+                "item": "Raft",
+                "recipe": "RecipeRaft",
+                "technology": "TechBasicCarpentry",
+                "tier": "novice",
+                "waterSpeed": 3.6,
+                "seats": 2,
+                "durability": 200,
+                "draftMetres": 0.3,
+                "wearPerKm": 2
+              },
+              "boat": {
+                "item": "Boat",
+                "recipe": "RecipeBoat",
+                "technology": "TechBoatbuilding",
+                "tier": "journeyman",
+                "waterSpeed": 6,
+                "seats": 4,
+                "durability": 800,
+                "draftMetres": 0.8,
+                "wearPerKm": 1
+              }
+            }
+          },
+          "labels": {
+            "name": "labels",
+            "type": "json",
+            "description": "Locale keys for the board, disembark, pick-up, seats and durability labels",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "board": "vehicle.board",
+              "disembark": "vehicle.disembark",
+              "pick_up": "vehicle.pick_up",
+              "seats": "vehicle.seats",
+              "durability": "vehicle.durability"
+            }
+          },
+          "refusals": {
+            "name": "refusals",
+            "type": "json",
+            "description": "Locale keys the host refuses with: too_shallow, on_land, full, out_of_reach, not_owner, occupied",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "too_shallow": "vehicle.refuse.too_shallow",
+              "on_land": "vehicle.refuse.on_land",
+              "full": "vehicle.refuse.full",
+              "out_of_reach": "vehicle.refuse.out_of_reach",
+              "not_owner": "vehicle.refuse.not_owner",
+              "occupied": "vehicle.refuse.occupied"
+            }
+          },
+          "ownership": {
+            "name": "ownership",
+            "type": "string",
+            "description": "Who owns a placed vehicle: \"structure\" (the placer, Phase 205)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "structure"
+          },
+          "input": {
+            "name": "input",
+            "type": "string",
+            "description": "How a player drives it: \"mount\" (the Phase 216 mount flow, host-authoritative)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "mount"
+          },
+          "beach": {
+            "name": "beach",
+            "type": "string",
+            "description": "Shallow ground: \"stop\" (the vehicle stops at the shore)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "stop"
+          },
+          "pickUp": {
+            "name": "pickUp",
+            "type": "string",
+            "description": "Picking it up: \"item\" (returns the item, keeping its durability)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "item"
+          },
+          "persist": {
+            "name": "persist",
+            "type": "json",
+            "description": "What is saved with the world: position, heading, durability, owner",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": [
+              "position",
+              "heading",
+              "durability",
+              "owner"
+            ]
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "board": {
+            "name": "board",
+            "description": "A player boards a seat of a placed vehicle",
+            "rules": [
+              "Refused beyond boardReachMetres (refusals.out_of_reach)",
+              "Refused when every seat is taken (refusals.full) or the seat is the driver's and occupied (refusals.occupied)"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "place": {
+            "name": "place",
+            "description": "Place a vehicle item on water",
+            "rules": [
+              "Refused on land (refusals.on_land)",
+              "Refused on water shallower than the draft (refusals.too_shallow)"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "drive": {
+            "name": "drive",
+            "description": "The host moves a vehicle with its rider's input",
+            "rules": [
+              "The client never reports the vehicle's position; the host moves it and sends the result",
+              "Ground shallower than the draft stops the vehicle (beach)",
+              "A vehicle wears by wearPerKm per kilometre crossed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
         "pii": [],
         "gdpr": {}
       },

@@ -575,6 +575,9 @@ jobs:
       - name: Check the character-roster validation rejects bad tables (Phase 226)
         run: node tools/check_character_roster.js
 
+      - name: Check the vehicle validation rejects bad tables (Phase 234)
+        run: node tools/check_vehicles.js
+
       - name: Check the combo-table validation rejects bad tables
         run: node tools/check_combos.js
 

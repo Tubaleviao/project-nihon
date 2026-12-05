@@ -87,6 +87,12 @@ item.VeilsteelIngot.name,Veilsteel Ingot,Lingote de Aço-véu
 item.VeilsteelIngot.desc,A refined bar alloyed at a master forge.,"Uma barra refinada, ligada na forja mestra."
 item.ThornwoodPlank.name,Thornwood Plank,Tábua de Madeira-espinho
 item.ThornwoodPlank.desc,Rough-cut lumber for building and crafting.,Madeira serrada para construir e fabricar.
+item.Raft.name,Raft,Jangada
+item.Raft.desc,"A log raft lashed with duskfiber. Carries two.","Uma jangada de toras amarrada com fibra-crepúsculo. Leva duas pessoas."
+item.Boat.name,Boat,Barco
+item.Boat.desc,"A planked, nailed boat. Faster than a raft; carries four.","Um barco de tábuas pregadas. Mais rápido que a jangada; leva quatro."
+item.FerriteNails.name,Ferrite Nails,Pregos de ferrita
+item.FerriteNails.desc,Short ferrite nails for fastening planks.,Pregos curtos de ferrita para prender tábuas.
 item.Waystone.name,Waystone,Pedra-guia
 item.Waystone.desc,A carved marker stone. Place it to anchor fast travel.,Uma pedra marcada e entalhada. Coloque-a para ancorar a viagem rápida.
 item.AethermiteDust.name,Aethermite Dust,Pó de Etermita
@@ -121,6 +127,8 @@ tech.TechStoneTools.name,Stone Tools,Ferramentas de Pedra
 tech.TechStoneTools.desc,Lashing a stone to a branch. Learnt by holding both.,Amarrar uma pedra a um galho. Aprendida ao segurar os dois.
 tech.TechBasicCarpentry.name,Basic Carpentry,Carpintaria Básica
 tech.TechBasicCarpentry.desc,"The carpentry bench, planks and wooden parts.","A bancada de carpintaria, as tábuas e as peças de madeira."
+tech.TechBoatbuilding.name,Boatbuilding,Construção naval
+tech.TechBoatbuilding.desc,"Planking a hull and nailing it together: the boat.","Tábuas para o casco e pregos para fechá-lo: o barco."
 tech.TechTextileWeaving.name,Textile Weaving,Tecelagem
 tech.TechTextileWeaving.desc,Weaving duskfiber into cloth and cloaks.,Tecer fibra-crepúsculo em pano e mantos.
 tech.TechArcaneForging.name,Arcane Forging,Forja Arcana
@@ -256,6 +264,8 @@ item.BookTechMasterForge.name,Book: Master Forge,Livro: Forja Mestra
 item.BookTechMasterForge.desc,Read it to learn Master Forge. You keep the book.,Leia-o para aprender Forja Mestra. O livro continua com você.
 item.BookTechBasicCarpentry.name,Book: Basic Carpentry,Livro: Carpintaria Básica
 item.BookTechBasicCarpentry.desc,Read it to learn Basic Carpentry. You keep the book.,Leia-o para aprender Carpintaria Básica. O livro continua com você.
+item.BookTechBoatbuilding.name,Book: Boatbuilding,Livro: Construção naval
+item.BookTechBoatbuilding.desc,Read it to learn Boatbuilding. You keep the book.,Leia-o para aprender Construção naval. O livro continua com você.
 item.BookTechTextileWeaving.name,Book: Textile Weaving,Livro: Tecelagem
 item.BookTechTextileWeaving.desc,Read it to learn Textile Weaving. You keep the book.,Leia-o para aprender Tecelagem. O livro continua com você.
 item.BookTechArcaneForging.name,Book: Arcane Forging,Livro: Forja Arcana

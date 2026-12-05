@@ -64,7 +64,7 @@ module.exports = {
       researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 0 },
       tier:   { type: 'integer', description: 'Technology tree tier (1 = root)' },
       tech: techData({
-        unlocks: ['RecipeFerriteIngot', 'RecipeFerriteShortSword', 'RecipeFerritePick', 'RecipeSkinningKnife', 'RecipeBoneSaw', 'RecipeLockpick', 'RecipeForge', 'RecipeFerriteHammer'],
+        unlocks: ['RecipeFerriteIngot', 'RecipeFerriteShortSword', 'RecipeFerritePick', 'RecipeSkinningKnife', 'RecipeBoneSaw', 'RecipeLockpick', 'RecipeForge', 'RecipeFerriteHammer', 'RecipeFerriteNails'],
         requires: [],
         researchDuration: 10,
         researchMaterials: [{ item: 'Ferrite', quantity: 4 }],
@@ -79,6 +79,7 @@ module.exports = {
       unlocksRecipeBoneSaw:          { name: 'unlocksRecipeBoneSaw',          kind: 'hasOne', target: 'RecipeBoneSaw' },
       unlocksRecipeLockpick:         { name: 'unlocksRecipeLockpick',         kind: 'hasOne', target: 'RecipeLockpick' },
       unlocksRecipeFerriteHammer:    { name: 'unlocksRecipeFerriteHammer',    kind: 'hasOne', target: 'RecipeFerriteHammer' },
+      unlocksRecipeFerriteNails:     { name: 'unlocksRecipeFerriteNails',     kind: 'hasOne', target: 'RecipeFerriteNails' },
     },
     stateMachine: technologyStateMachine(),
     behaviors: {
@@ -207,7 +208,7 @@ module.exports = {
       researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 0 },
       tier:   { type: 'integer', description: 'Technology tree tier (1 = root)' },
       tech: techData({
-        unlocks: ['RecipeThornwoodPlank', 'RecipeCarpenterAxe', 'RecipeWaystone', 'RecipeBed', 'RecipeChest', 'RecipeDoor'],
+        unlocks: ['RecipeThornwoodPlank', 'RecipeCarpenterAxe', 'RecipeWaystone', 'RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeRaft'],
         requires: [],
         researchDuration: 10,
         researchMaterials: [{ item: 'Thornwood', quantity: 4 }],
@@ -220,6 +221,7 @@ module.exports = {
       unlocksRecipeBed:            { name: 'unlocksRecipeBed',            kind: 'hasOne', target: 'RecipeBed' },
       unlocksRecipeChest:          { name: 'unlocksRecipeChest',          kind: 'hasOne', target: 'RecipeChest' },
       unlocksRecipeDoor:           { name: 'unlocksRecipeDoor',           kind: 'hasOne', target: 'RecipeDoor' },
+      unlocksRecipeRaft:           { name: 'unlocksRecipeRaft',           kind: 'hasOne', target: 'RecipeRaft' },
     },
     stateMachine: technologyStateMachine(),
     behaviors: {
@@ -230,6 +232,46 @@ module.exports = {
       },
       completeResearch: {
         description: 'Finish research and unlock carpentry bench blueprint and wood recipes',
+        rules: ['Research cost fully paid'],
+        auth: { roles: ['maintainer'] },
+      },
+    },
+  }),
+
+  // ─── TechBoatbuilding ─────────────────────────────────────────────────────
+  // Phase 234 — the boat: planked and nailed, once carpentry and smithing are both known.
+  TechBoatbuilding: defineEntity({
+    tags: ['technology'],
+    description:
+      'Planking a hull and driving ferrite nails into it. Unlocks the boat, which carries four and needs deeper water ' +
+      'than a raft.',
+    goal: 'Later-tier water travel: a boat crosses the big lakes and the sea (Phase 234)',
+    fields: {
+      id:     { type: 'uuid', primaryKey: true },
+      status: { type: 'enum', values: TECH_STATES },
+      researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 4 },
+      tier:   { type: 'integer', description: 'Technology tree tier (above both prerequisites)' },
+      tech: techData({
+        unlocks: ['RecipeBoat'],
+        requires: ['TechBasicCarpentry', 'TechBasicSmithing'],
+        researchDuration: 30,
+        researchMaterials: [{ item: 'ThornwoodPlank', quantity: 6 }, { item: 'FerriteNails', quantity: 10 }],
+      }),
+    },
+    relations: {
+      unlocksRecipeBoat:               { name: 'unlocksRecipeBoat',               kind: 'hasOne', target: 'RecipeBoat' },
+      requiresTechBasicCarpentry:      { name: 'requiresTechBasicCarpentry',      kind: 'hasOne', target: 'TechBasicCarpentry' },
+      requiresTechBasicSmithing:       { name: 'requiresTechBasicSmithing',       kind: 'hasOne', target: 'TechBasicSmithing' },
+    },
+    stateMachine: technologyStateMachine(),
+    behaviors: {
+      beginResearch: {
+        description: 'Commit planks and nails to boatbuilding research',
+        rules: ['Requires Basic Carpentry and Basic Smithing unlocked', 'Requires planks and ferrite nails in the pack'],
+        auth: { roles: ['maintainer'] },
+      },
+      completeResearch: {
+        description: 'Finish research and unlock the boat recipe',
         rules: ['Research cost fully paid'],
         auth: { roles: ['maintainer'] },
       },

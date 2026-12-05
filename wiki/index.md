@@ -117,11 +117,13 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [BlueprintStorehouse](entities/blueprintstorehouse.md) — A blueprint that teaches the settlement project storehouse
 - [BlueprintWatchtower](entities/blueprintwatchtower.md) — A blueprint that teaches the settlement project watchtower
 - [BlueprintWorkshop](entities/blueprintworkshop.md) — A blueprint that teaches the settlement project workshop
+- [Boat](entities/boat.md) — A planked, nailed boat
 - [BoneSaw](entities/bonesaw.md) — Broad-backed ferrite saw on a thornwood grip
 - [BookTechAlchemy](entities/booktechalchemy.md) — A book that teaches the technology TechAlchemy
 - [BookTechArcaneForging](entities/booktecharcaneforging.md) — A book that teaches the technology TechArcaneForging
 - [BookTechBasicCarpentry](entities/booktechbasiccarpentry.md) — A book that teaches the technology TechBasicCarpentry
 - [BookTechBasicSmithing](entities/booktechbasicsmithing.md) — A book that teaches the technology TechBasicSmithing
+- [BookTechBoatbuilding](entities/booktechboatbuilding.md) — A book that teaches the technology TechBoatbuilding
 - [BookTechConcrete](entities/booktechconcrete.md) — A book that teaches the technology TechConcrete
 - [BookTechLeyframe](entities/booktechleyframe.md) — A book that teaches the technology TechLeyframe
 - [BookTechMasterForge](entities/booktechmasterforge.md) — A book that teaches the technology TechMasterForge
@@ -139,6 +141,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [FerriteHammer](entities/ferritehammer.md) — A ferrite head on a thornwood handle, square-faced for the anvil
 - [FerriteHelmet](entities/ferritehelmet.md) — Simple open-faced helmet shaped from ferrite plate
 - [FerriteIngot](entities/ferriteingot.md) — Smelted ferrite bar ready for smithing
+- [FerriteNails](entities/ferritenails.md) — Short ferrite nails drawn from an ingot
 - [FerritePick](entities/ferritepick.md) — Rough-hewn mining pick forged from ferrite ingots and a thornwood handle
 - [FerriteShield](entities/ferriteshield.md) — Round shield of ferrite-plated hardwood
 - [FerriteShortSword](entities/ferriteshortsword.md) — Standard single-edged blade forged from a refined ferrite ingot
@@ -151,6 +154,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [MasonryBench](entities/masonrybench.md) — A stone slab on a plank frame for cutting blocks and mixing cement
 - [MasterForge](entities/masterforge.md) — A ferrite-clad forge on cut stone that holds the heat veilsteel needs
 - [NoviceTunic](entities/novicetunic.md) — Plain woven tunic with a belted waist, sewn from duskfiber at a carpentry bench
+- [Raft](entities/raft.md) — A log raft lashed with duskfiber
 - [RefinedVoiditeShard](entities/refinedvoiditeshard.md) — Raw voidite stabilised in a forge into a crystalline shard
 - [SkinningKnife](entities/skinningknife.md) — Short ferrite blade on a thornwood grip, ground for pelts and meat
 - [StoneAxe](entities/stoneaxe.md) — A knapped stone lashed into a split branch
@@ -222,6 +226,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeArcaneForge](entities/recipearcaneforge.md) — Forge a ferrite hearth that burns aethermite, at a forge
 - [RecipeAshiteBlock](entities/recipeashiteblock.md) — Cut and shape raw ashite stone into standard building blocks at a masonry bench
 - [RecipeBed](entities/recipebed.md) — Lash six thornwood planks into a bed frame with a straw pallet, by hand
+- [RecipeBoat](entities/recipeboat.md) — Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench
 - [RecipeBoneSaw](entities/recipebonesaw.md) — Craft a bone saw from two ferrite ingots and one thornwood plank
 - [RecipeCarpenterAxe](entities/recipecarpenteraxe.md) — Assemble a carpenter axe from one ferrite ingot, one thornwood plank, and one duskfiber strand
 - [RecipeCarpentryBench](entities/recipecarpentrybench.md) — Lash four branches onto two loose stones into a carpentry bench, by hand
@@ -233,6 +238,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeEnchantedAethermiteShard](entities/recipeenchantedaethermiteshard.md) — Imbue a refined aethermite shard with magical energy at an arcane forge to produce an enchanted catalyst
 - [RecipeFerriteHammer](entities/recipeferritehammer.md) — Forge a ferrite hammer from two ferrite ingots and one thornwood plank
 - [RecipeFerriteIngot](entities/recipeferriteingot.md) — Smelt two raw ferrite ore into one refined ferrite ingot at a forge
+- [RecipeFerriteNails](entities/recipeferritenails.md) — Draw twelve ferrite nails from one ferrite ingot at a forge
 - [RecipeFerritePick](entities/recipeferritepick.md) — Craft a ferrite mining pick from two ferrite ingots and one thornwood plank
 - [RecipeFerriteShortSword](entities/recipeferriteshortsword.md) — Forge a ferrite short sword from one refined ferrite ingot
 - [RecipeForge](entities/recipeforge.md) — Stack eight loose stones into a hearth and fit a plank bellows at a carpentry bench
@@ -246,6 +252,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeMasterForge](entities/recipemasterforge.md) — Clad a cut-stone hearth in six ferrite ingots at a forge
 - [RecipeNoviceTunic](entities/recipenovicetunic.md) — Sew two duskfiber strands into a plain tunic at a carpentry bench
 - [RecipePackedDirt](entities/recipepackeddirt.md) — Tamp two soil into four tiles of packed dirt, by hand
+- [RecipeRaft](entities/reciperaft.md) — Lash six thornwood logs and three duskfiber ropes into a raft at a carpentry bench
 - [RecipeRefinedVoiditeShard](entities/reciperefinedvoiditeshard.md) — Stabilise one raw voidite crystal into a refined voidite shard at a forge
 - [RecipeSkinningKnife](entities/recipeskinningknife.md) — Craft a skinning knife from one ferrite ingot and one thornwood plank
 - [RecipeStaminaPotion](entities/recipestaminapotion.md) — Brew a stamina-restoring potion from aethermite dust and root reagents
@@ -325,6 +332,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [TechArcaneForging](entities/techarcaneforging.md) — Magical metallurgy principles
 - [TechBasicCarpentry](entities/techbasiccarpentry.md) — Foundation woodworking knowledge
 - [TechBasicSmithing](entities/techbasicsmithing.md) — Foundational metalworking knowledge
+- [TechBoatbuilding](entities/techboatbuilding.md) — Planking a hull and driving ferrite nails into it
 - [TechConcrete](entities/techconcrete.md) — Grinding ashite to cement and casting it with soil
 - [TechLeyframe](entities/techleyframe.md) — Binding a steel lattice with aethermite at an arcane forge
 - [TechMasterForge](entities/techmasterforge.md) — Advanced forge construction and temperature-control techniques
@@ -381,6 +389,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [StructureDurability](entities/structuredurability.md) — How a placed block wears and comes apart
 - [Titles](entities/titles.md) — Titles: names shown under a player
 - [TradeSystem](entities/tradesystem.md) — Defines the rules governing player-to-player trade
+- [Vehicles](entities/vehicles.md) — Boats (Phase 234): a raft (early, two seats, wood and fibre) and a boat (later, four seats, planks and nails)
 - [WaystoneTravel](entities/waystonetravel.md) — Fast travel between waystones: a player attunes to a stone by standing at it, then travels between two attuned stones for a cost in items per 1,000 km, once per cooldown
 - [WeatherSystem](entities/weathersystem.md) — Simulates weather across biomes as an emergent world system
 - [WorkClips](entities/workclips.md) — Which rig clip each kind of work plays (loop for a hold, once for a single action), and the fraction of the clip at which the strike lands

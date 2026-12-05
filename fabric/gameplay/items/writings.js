@@ -7,7 +7,7 @@ const { WRITING_ITEMS } = require('../writing')
 // Each writing gets its own rune so every icon is distinct: books are Duskfiber, blueprints Sand.
 const SLAB = { Book: 'Duskfiber', Blueprint: 'Sand' }
 const RUNE = {
-  TechBasicSmithing: 'Ferrite', TechMasterForge: 'Veilsteel', TechBasicCarpentry: 'Thornwood', TechTextileWeaving: 'Grass',
+  TechBasicSmithing: 'Ferrite', TechMasterForge: 'Veilsteel', TechBasicCarpentry: 'Thornwood', TechBoatbuilding: 'Soil', TechTextileWeaving: 'Grass',
   TechArcaneForging: 'Aethermite', TechAlchemy: 'Lumenfite', TechVoidMastery: 'Voidite',
   TechConcrete: 'Concrete', TechSteel: 'Steel', TechLeyframe: 'Leyframe',
   RecipeBed: 'Grass', RecipeChest: 'Ferrite', RecipeDoor: 'Thornwood', RecipeHearth: 'Ashite',
