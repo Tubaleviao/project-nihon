@@ -14,6 +14,7 @@ const GameSettings := preload("res://src/core/game_settings.gd")
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
+const InteractInput := preload("res://src/player/interact_input.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Diag := preload("res://src/core/diag.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
@@ -204,6 +205,8 @@ var voxel_slice: Node = null
 ## Phase 128 — outdoor walking speed follows the weather under the body (null: no weather).
 var weather_slice: Node = null
 var station_slice: Node = null
+var loose_slice: Node = null   # Phase 311: the loose items E can pick up
+var _interact := InteractInput.new()
 ## The local player's inventory; a station whose fabric rule names a placement item pays from it.
 var inventory_slice: Node = null
 
@@ -418,6 +421,7 @@ func _process(delta: float) -> void:
 		_update_flight_camera(delta)
 		_update_camera_clearance()
 		_update_aim()
+		_interact.refresh(self, loose_slice, world_input_allowed())
 		_update_station_ghost()
 		if _work_hold != null: _work_hold.tick(delta, _aimed_tree_id, _block_aim() if _aimed_block_hit else {})
 	_tick_ghosts(delta)
@@ -531,14 +535,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# X key → work the nearest body with the tool in hand; Z key → carry it, or put the carried one down.
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_X or event.keycode == KEY_Z):
 		_try_carcass(event.keycode == KEY_X)
-	# Phase 208 — U uses the nearest chest or door, Shift+U picks its lock, Ctrl+U hits it (the host finds which).
-	# Phase 269 — plain U on a placed crafting station (nearer than any chest or door) opens that station's window.
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_U and _alive:
-		var at_station := interact_station() if not (event.shift_pressed or event.ctrl_pressed) else ""
-		if at_station != "":
-			GameBus.station_window_requested.emit(at_station)
-		else:
-			GameBus.chest_intent.emit("pick" if event.shift_pressed else ("hit" if event.ctrl_pressed else "use"), {}, "")
+	_interact.handle(event, _alive)   # Phase 311: E picks up, opens a station, a chest or a door (InteractInput)
 	if InputLabels.is_bare_action_press(event, InputLabels.TOGGLE_EQUIPMENT):   # Phase 279: T strips/re-dons all gear
 		GameBus.character_equipment_toggle_requested.emit()
 
@@ -1244,6 +1241,7 @@ func _build_hud() -> void:
 	aim_label.visible = false
 	_hud.add_child(aim_label)
 	_aim_label = aim_label
+	_interact.attach(_hud)
 	# Phase 268 — the station item being placed (and why the ghost is refused) shows in the bottom-right corner.
 	_station_label = Label.new()
 	_station_label.name = "StationLabel"

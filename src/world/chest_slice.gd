@@ -635,6 +635,10 @@ func resolve(action: String, args: Dictionary, pid: String) -> String:
 		return "bad_args"
 	var here: Variant = _pos_of(pid)
 	var near := nearest(here) if here is Vector3 else ""
+	# Phase 311: the client names the chest or door E targets; the host takes it only if it exists and is in reach.
+	var want := str(args.get("id", "")).left(64)
+	if want != "" and _locks.has(want) and _within(pid, want):
+		near = want
 	match action:
 		"use":
 			return open(pid, near) if near != "" else "no_lock"

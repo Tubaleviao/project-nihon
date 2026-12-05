@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,15 +40,13 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 3 | 310 | Durability in the hotbar, and an item's details on right click |
-| 4 | 311 | E interacts with the world, and an E shows what it will touch |
-| 5 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
-| 6 | 313 | One icon per skill: a unique skill wheel, details on right click |
-| 7 | 234 | Boats |
-| 8 | 258 | The public wiki and the community channels |
-| 9 | 299 | Many registries: signed entries, gossip and no single owner |
-| 10 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 11 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 312 | A fight you can read: the creature's HP and the damage dealt and taken |
+| 4 | 313 | One icon per skill: a unique skill wheel, details on right click |
+| 5 | 234 | Boats |
+| 6 | 258 | The public wiki and the community channels |
+| 7 | 299 | Many registries: signed entries, gossip and no single owner |
+| 8 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -404,7 +402,7 @@ in the priority order.
 | 308 | Creatures are there when the player arrives, and the first spawn is safe | Done |
 | 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done |
 | 310 | Durability in the hotbar, and an item's details on right click | Done |
-| 311 | E interacts with the world, and an E shows what it will touch | Open |
+| 311 | E interacts with the world, and an E shows what it will touch | Done |
 | 312 | A fight you can read: the creature's HP and the damage dealt and taken | Open |
 | 313 | One icon per skill: a unique skill wheel, details on right click | Open |
 
@@ -790,6 +788,18 @@ Phase 279). U opens the nearest station, or a nearer chest, door or bed; Shift+U
   Alt+E opens the inventory and interacts with nothing.
 - Suite: Shift+E on a locked chest emits the lock-pick intent and Ctrl+E the hit intent.
 - Locale check: every prompt action name is in both locales. Playtest `craft` and `tutorial` steps use the action.
+
+**Implemented** (`src/player/interact_target.gd`, `src/player/interact_input.gd`, tests in
+`src/tests/suites/interact_key_tests.gd`, renamed from `pick_up_key_tests.gd`): the input action is `interact` (E;
+`pick_up` is gone from `project.godot` and `InputLabels`). Each frame `InteractInput.refresh` gathers the loose
+items, crafting stations, chests and doors within 3 m, and the target is the one with the smallest angle from the
+camera's forward ray among those in line of sight (a loose item at the feet needs no ray). An `[E]` prompt with
+"Pick up" or "Open" (`interact.*` keys, both locales) is drawn over the target alone. E acts on the target: loose
+pick, station window, chest or door `use`; Shift+E sends `pick` and Ctrl+E `hit` for a chest or door. The intent
+carries the target's `id`; `ChestSlice.resolve` takes it only when that lock exists and is in reach, else the
+nearest. U is unbound (and free for hotbar boxes); the tutorial, `chest.none` and `chest.refused.locked` text read the
+action's key. The playtest bot presses the `interact` key. Beds have no use action yet, so they are not
+candidates.
 
 ## Phase 312 — A fight you can read: the creature's HP and the damage dealt and taken
 

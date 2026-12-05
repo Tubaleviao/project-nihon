@@ -51,7 +51,7 @@ const TRIGGER_KINDS = {
 // The input actions a card can name, in the order of the `?` controls rows (UiSlice.controls_rows).
 const INPUT_ACTIONS = [
   'move', 'jump', 'look', 'zoom', 'hotbar_use', 'hotbar_expand', 'drag', 'attack', 'mine', 'shovel_mode', 'place',
-  'next_block', 'station', 'tame', 'mount', 'pick_up', 'equipment', 'chest', 'windows', 'controls', 'chat', 'close',
+  'next_block', 'station', 'tame', 'mount', 'interact', 'equipment', 'chest', 'windows', 'controls', 'chat', 'close',
 ]
 
 // UI windows a step may wait for (UiSlice.WINDOW_KEYS; the suite checks every one exists there).
@@ -82,8 +82,8 @@ const STEPS = [
   step('look', 'moving', ['look', 'zoom'], ['move'], { kind: 'camera_turned' }),
   step('controls', 'moving', ['controls'], ['look'], { kind: 'window_opened', window: 'controls' }),
   // Gathering (Phase 262: a new character carries nothing; branches and loose stones lie on the ground)
-  step('pick_branch', 'gathering', ['pick_up'], ['move'], { kind: 'item_gathered', item: 'Branch', count: 1 }),
-  step('pick_stone', 'gathering', ['pick_up'], ['move'], { kind: 'item_gathered', item: 'LooseStone', count: 1 }),
+  step('pick_branch', 'gathering', ['interact'], ['move'], { kind: 'item_gathered', item: 'Branch', count: 1 }),
+  step('pick_stone', 'gathering', ['interact'], ['move'], { kind: 'item_gathered', item: 'LooseStone', count: 1 }),
   step('inventory', 'gathering', [], ['pick_branch'], { kind: 'window_opened', window: 'inventory' }),
   step('hotbar', 'gathering', ['drag', 'hotbar_expand', 'hotbar_use'], ['inventory'], { kind: 'hotbar_bound' }),
   // First tools: stone tools lashed by hand (no station), a tree, soil and rock

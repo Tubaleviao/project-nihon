@@ -418,7 +418,7 @@ func _build_and_boot() -> void:
 	_professions.crafting_slice = _crafting
 	_professions.flag_store     = _taming
 	_professions.player_registry = _registry
-	_player.station_slice = _station
+	_player.station_slice = _station; _player.loose_slice = _loose   # Phase 311
 	_player.inventory_slice = _inventory
 	_technology.inventory_slice = _inventory
 	# Phase 34 — research consumes the RESEARCHER's own materials and moves that

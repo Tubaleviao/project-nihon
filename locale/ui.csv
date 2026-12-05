@@ -509,7 +509,7 @@ tutorial.inventory.body,You start with nothing. Open the inventory to see what y
 tutorial.hotbar.title,The bottom bar,A barra inferior
 tutorial.hotbar.body,"Expand the bottom bar and drag an item onto a box. Press the box's key to use it.","Expanda a barra inferior e arraste um item para uma caixa. Pressione a tecla da caixa para usá-lo."
 tutorial.crafting.title,Crafting,Criação
-tutorial.crafting.body,"Open the crafting window. It lists the recipes you know that need no station, like a stone axe or pick, and what each needs. A station's recipes are in its own window: use the station (U).","Abra a janela de criação. Ela lista as receitas que você conhece e que não precisam de estação, como um machado ou uma picareta de pedra, e o que cada uma exige. As receitas de uma estação ficam na janela dela: use a estação (U)."
+tutorial.crafting.body,"Open the crafting window. It lists the recipes you know that need no station, like a stone axe or pick, and what each needs. A station's recipes are in its own window: use the station ({1}).","Abra a janela de criação. Ela lista as receitas que você conhece e que não precisam de estação, como um machado ou uma picareta de pedra, e o que cada uma exige. As receitas de uma estação ficam na janela dela: use a estação ({1})."
 tutorial.craft_axe.title,A stone axe,Um machado de pedra
 tutorial.craft_axe.body,"Craft a stone axe from a branch and a loose stone, anywhere.","Crie um machado de pedra com um galho e uma pedra solta, em qualquer lugar."
 tutorial.chop.title,Chop a tree,Corte uma árvore
@@ -534,9 +534,9 @@ tutorial.craft_bench.body,"Make a carpentry bench by hand from four branches and
 tutorial.place_bench.title,Place the bench,Coloque a bancada
 tutorial.place_bench.body,Select the carpentry bench in the bottom bar: its outline follows your aim. Use it to place the bench near you.,Selecione a bancada de carpintaria na barra inferior: o contorno dela segue a sua mira. Use-a para colocar a bancada perto de você.
 tutorial.craft_planks.title,Planks,Tábuas
-tutorial.craft_planks.body,"Stand by your bench and use it (U) to open its recipes, then craft planks from logs. Planks build almost everything.","Fique perto da bancada e use-a (U) para abrir as receitas dela; depois crie tábuas a partir de toras. As tábuas constroem quase tudo."
+tutorial.craft_planks.body,"Stand by your bench and use it ({1}) to open its recipes, then craft planks from logs. Planks build almost everything.","Fique perto da bancada e use-a ({1}) para abrir as receitas dela; depois crie tábuas a partir de toras. As tábuas constroem quase tudo."
 tutorial.craft_forge.title,Make a forge,Faça uma forja
-tutorial.craft_forge.body,"Use the carpentry bench (U) to open its recipes and build a forge from loose stones and planks.","Use a bancada de carpintaria (U) para abrir as receitas dela e construa uma forja com pedras soltas e tábuas."
+tutorial.craft_forge.body,"Use the carpentry bench ({1}) to open its recipes and build a forge from loose stones and planks.","Use a bancada de carpintaria ({1}) para abrir as receitas dela e construa uma forja com pedras soltas e tábuas."
 tutorial.place_forge.title,Place the forge,Coloque a forja
 tutorial.place_forge.body,"Select the forge in the bottom bar and place it. Metal picks, axes and weapons are made at a forge.","Selecione a forja na barra inferior e coloque-a. Picaretas, machados e armas de metal são feitos na forja."
 tutorial.research_smithing.title,Learn smithing,Aprenda ferraria
@@ -697,6 +697,8 @@ structure.refused.no_clan,You are in no clan.,Você não está em nenhum clã.
 structure.refused.build_required,You need a hammer in hand to build. A stone hammer is a branch and a stone.,Você precisa de um martelo na mão para construir. Um martelo de pedra é um galho e uma pedra.
 structure.refused.newcomer_ground,Nothing may be built on the heart of a newcomer ground. Build a little further out.,Nada pode ser construído no centro de um terreno de recém-chegados. Construa um pouco mais longe.
 hud.loose.picked,You pick up {0}.,Você pega {0}.
+interact.pick_up,Pick up,Pegar
+interact.open,Open,Abrir
 hud.loose.nothing,Nothing to pick up here.,Nada para pegar aqui.
 hud.loose.refused.no_item,That is not there anymore.,Isso não está mais aí.
 hud.loose.refused.taken,Someone already picked that up.,Alguém já pegou isso.
@@ -729,7 +731,7 @@ bed.refuse_structure,You cannot place a bed on a structure that is not yours.,Vo
 bed.refuse_circle,Only that clan's members may place a bed this close to its buildings.,Só os membros desse clã podem colocar uma cama tão perto das construções dele.
 win.chest,Chest,Baú
 controls.row18,"Use a station, chest or door · pick its lock · hit it","Usar uma estação, baú ou porta · arrombar a fechadura · golpeá-lo"
-chest.none,Nothing is open. Stand at a chest or door and use it (U).,Nada está aberto. Fique junto a um baú ou porta e use-o (U).
+chest.none,Nothing is open. Stand at a chest or door and use it ({0}).,Nada está aberto. Fique junto a um baú ou porta e use-o ({0}).
 chest.status,"{0}, open to {1}. Lock {2}/{3}.","{0}, aberto para {1}. Fechadura {2}/{3}."
 chest.kind.chest,Chest,Baú
 chest.kind.door,Door,Porta
@@ -749,7 +751,7 @@ chest.ok.mode,Access changed.,Acesso alterado.
 chest.ok.place,Placed.,Colocado.
 chest.refused.no_lock,There is no chest or door within reach.,Não há baú nem porta ao seu alcance.
 chest.refused.far,That is too far away.,Isso está longe demais.
-chest.refused.locked,It is locked to you. Shift+U picks the lock; Ctrl+U hits it.,Está trancado para você. Shift+U arromba a fechadura; Ctrl+U golpeia.
+chest.refused.locked,It is locked to you. Shift+{0} picks the lock; Ctrl+{0} hits it.,Está trancado para você. Shift+{0} arromba a fechadura; Ctrl+{0} golpeia.
 chest.refused.not_owner,Only its owner changes who may open it.,Só o dono muda quem pode abrir.
 chest.refused.bad_mode,That is not an access mode.,Esse não é um modo de acesso.
 chest.refused.bad_args,That cannot be done.,Isso não pode ser feito.
@@ -825,7 +827,7 @@ mount.refused.terrain,Your mount cannot stand here.,Sua montaria não consegue f
 mount.ok.mount,You mount up.,Você montou.
 mount.ok.dismount,You get off.,Você desmontou.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
-controls.row20,Pick up the loose stone or branch at your feet,Pegar a pedra solta ou o galho aos seus pés
+controls.row20,Interact with what the E prompt shows: pick up an item or open a station or chest (Shift+E picks a lock; Ctrl+E hits it),Interagir com o que o E mostra: pegar um item ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia)
 controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}

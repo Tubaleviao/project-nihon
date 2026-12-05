@@ -1,0 +1,176 @@
+extends "res://src/tests/test_support.gd"
+## Phase 279/311 — interacting is the `interact` input action (E), the equipment toggle is `toggle_equipment` (T). The
+## handlers read the action, not a keycode, and still ignore Alt+letter window shortcuts and focused text fields.
+
+const InteractTarget := preload("res://src/player/interact_target.gd")
+const InteractInput := preload("res://src/player/interact_input.gd")
+const ChestSlice := preload("res://src/world/chest_slice.gd")
+const InputLabels := preload("res://src/ui/input_labels.gd")
+const HotbarScript := preload("res://src/ui/hotbar.gd")
+
+
+func register() -> void:
+	_run_test("interact key: E with a pickup in reach emits the pick-up intent; T emits the equipment toggle", _test_e_picks_t_toggles)
+	_run_test("interact key: E in a focused text field neither picks up nor toggles equipment", _test_focused_field)
+	_run_test("interact key: Alt+E opens the inventory and does not pick up", _test_alt_e_inventory)
+	_run_test("interact key: no KEY_E / KEY_T / KEY_U literal in the handlers; labels of interact and toggle_equipment are E and T", _test_audit_and_labels)
+	_run_test("interact key: the target is the interactable nearest the screen centre in line of sight; E acts on it alone", _test_target_nearest_the_centre)
+	_run_test("interact key: Shift+E picks a lock, Ctrl+E hits it, E uses it", _test_shift_ctrl_on_lock)
+	_run_test("interact key: the host takes the chest the client names when it is in reach", _test_host_takes_the_named_lock)
+
+func _key(code: int, alt: bool = false) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.pressed = true
+	e.keycode = code
+	e.alt_pressed = alt
+	return e
+
+## Feeds `event` to the player slice; returns [pick intents, equipment toggles, chest intents, station windows].
+func _feed(ps: Node, event: InputEvent) -> Array:
+	var picks: Array = []
+	var toggles: Array = []
+	var chests: Array = []
+	var windows: Array = []
+	var on_pick := func(id: String, _pid: String) -> void: picks.append(id)
+	var on_toggle := func() -> void: toggles.append(1)
+	var on_chest := func(action: String, args: Dictionary, _pid: String) -> void: chests.append([action, args.get("id", "")])
+	var on_window := func(id: String) -> void: windows.append(id)
+	GameBus.loose_pick_requested.connect(on_pick)
+	GameBus.character_equipment_toggle_requested.connect(on_toggle)
+	GameBus.chest_intent.connect(on_chest)
+	GameBus.station_window_requested.connect(on_window)
+	ps._unhandled_input(event)
+	GameBus.loose_pick_requested.disconnect(on_pick)
+	GameBus.character_equipment_toggle_requested.disconnect(on_toggle)
+	GameBus.chest_intent.disconnect(on_chest)
+	GameBus.station_window_requested.disconnect(on_window)
+	return [picks, toggles, chests, windows]
+
+func _player_with(target: Dictionary) -> Node:
+	var ps := PlayerSlice.new()
+	ps._interact.target = target
+	return ps
+
+func _test_e_picks_t_toggles() -> void:
+	var ps := _player_with({ "kind": "loose", "id": "L1", "pos": Vector3.ZERO })
+	var e := _feed(ps, _key(KEY_E))
+	assert_eq(e[0], ["L1"], "E picks up the targeted item")
+	assert_eq(e[1].size(), 0, "and does not toggle the equipment")
+	var echo := _key(KEY_E)
+	echo.echo = true
+	assert_eq(_feed(ps, echo)[0].size(), 0, "a held E (echo) does not pick again")
+	var t := _feed(ps, _key(KEY_T))
+	assert_eq(t[0].size(), 0, "T does not pick up")
+	assert_eq(t[1].size(), 1, "T toggles the equipment")
+	assert_eq(_feed(ps, _key(KEY_U))[3].size() + _feed(ps, _key(KEY_U))[2].size(), 0, "U is free: it opens and uses nothing")
+	ps.free()
+
+func _test_focused_field() -> void:
+	var ps := _player_with({ "kind": "loose", "id": "L1", "pos": Vector3.ZERO })
+	var line := LineEdit.new()
+	add_child(line)
+	line.grab_focus()
+	assert_true(get_viewport().gui_get_focus_owner() == line, "the field holds the keyboard")
+	var e := _feed(ps, _key(KEY_E))
+	assert_eq(e[0].size(), 0, "E typed into a field does not interact")
+	assert_eq(e[1].size(), 0, "and does not toggle the equipment")
+	assert_eq(_feed(ps, _key(KEY_T))[1].size(), 0, "T typed into a field does not toggle the equipment")
+	line.free()
+	ps.free()
+
+func _test_alt_e_inventory() -> void:
+	var ps := _player_with({ "kind": "loose", "id": "L1", "pos": Vector3.ZERO })
+	var ui := _new_hud_ui()
+	ui._input(_key(KEY_E, true))
+	assert_true(ui.is_window_open("inventory"), "Alt+E opens the inventory")
+	var r := _feed(ps, _key(KEY_E, true))
+	assert_eq(r[0].size() + r[2].size() + r[3].size(), 0, "Alt+E interacts with nothing")
+	assert_eq(r[1].size(), 0, "nor toggle the equipment")
+	var at := _feed(ps, _key(KEY_T, true))
+	assert_eq(at[1].size(), 0, "Alt+T (technology window) does not toggle the equipment")
+	ui.free()
+	ps.free()
+
+## The `_unhandled_input` body of a source file (up to the next top-level declaration).
+func _handler_src(path: String) -> String:
+	var src := FileAccess.get_file_as_string(path)
+	var at := src.find("func _unhandled_input(")
+	if at == -1:
+		return ""
+	var re := RegEx.create_from_string("\\n(func |static func |var |const |## |# -)")
+	var m := re.search(src, at + 1)
+	return src.substr(at, (m.get_start() if m != null else src.length()) - at)
+
+func _test_audit_and_labels() -> void:
+	for path in ["res://src/player/interact_input.gd", "res://src/player/interact_target.gd", "res://src/player/player_slice.gd"]:
+		var re := RegEx.create_from_string("\\bKEY_[ETU]\\b")
+		var body := _handler_src(path) if path.ends_with("player_slice.gd") else FileAccess.get_file_as_string(path)
+		assert_true(body != "", "%s has source" % path)
+		assert_true(re.search(body) == null, "%s: no KEY_E / KEY_T / KEY_U literal in the interaction handlers" % path)
+	assert_true(FileAccess.get_file_as_string("res://src/world/loose_item_slice.gd").find("PICK_UP") == -1, "the loose slice no longer reads a pick key")
+	assert_true(FileAccess.get_file_as_string("res://src/player/interact_input.gd").contains("InputLabels.INTERACT"), "the interact handler reads the action")
+	assert_true(_handler_src("res://src/player/player_slice.gd").contains("InputLabels.TOGGLE_EQUIPMENT"), "the toggle reads toggle_equipment")
+	assert_true(InputMap.has_action(InputLabels.INTERACT) and not InputMap.has_action("pick_up"), "interact replaces pick_up in the input map")
+	assert_eq(InputLabels.action_keys(InputLabels.INTERACT), "E", "interact resolves to E")
+	assert_eq(InputLabels.action_keys(InputLabels.TOGGLE_EQUIPMENT), "T", "toggle_equipment resolves to T")
+	assert_eq(InputLabels.action_keycode(InputLabels.INTERACT), KEY_E, "the bot presses E to interact")
+	var rows := {}
+	for r: Dictionary in InputLabels.controls_rows():
+		rows[r["action"]] = str(r["keys"])
+	assert_eq(rows.get("interact", ""), InputLabels.action_keys(InputLabels.INTERACT), "the help row reads the action")
+	assert_eq(rows.get("equipment", ""), InputLabels.action_keys(InputLabels.TOGGLE_EQUIPMENT), "the help row for the equipment toggle reads the action")
+	assert_true(HotbarScript.RESERVED_KEYS.has(KEY_E) and HotbarScript.RESERVED_KEYS.has(KEY_T), "both keys stay reserved for hotbar boxes")
+	for key in ["interact.pick_up", "interact.open"]:
+		assert_true(I18nScript.has_key(key), "%s is in the catalog" % key)
+	assert_true(not FileAccess.get_file_as_string("res://locale/ui.csv").contains("(U)"), "no hint names U any more")
+
+func _test_target_nearest_the_centre() -> void:
+	var stations: Array = [
+		{ "id": "chest1", "type": "chest", "position": Vector3(0.0, 0.0, -2.0) },
+		{ "id": "bench1", "type": "forge", "position": Vector3(2.0, 0.0, -2.0) },
+	]
+	var loose: Array = [{ "id": "L1", "pos": Vector3(-2.0, 0.0, -2.0) }]
+	var cands := InteractTarget.gather(Vector3.ZERO, stations, loose)
+	assert_eq(cands.size(), 3, "a chest, a station and a loose item are in reach")
+	var eye := Vector3(0.0, 0.0, 0.0)
+	assert_eq(InteractTarget.pick(cands, eye, Vector3(0.0, 0.0, -1.0))["id"], "chest1", "looking ahead: the chest")
+	assert_eq(InteractTarget.pick(cands, eye, Vector3(1.0, 0.0, -1.0))["id"], "bench1", "turned right: the station")
+	assert_eq(InteractTarget.pick(cands, eye, Vector3(-1.0, 0.0, -1.0))["id"], "L1", "turned left: the loose item")
+	var no_chest := func(c: Dictionary) -> bool: return c["id"] != "chest1"
+	assert_true(InteractTarget.pick(cands, eye, Vector3(0.0, 0.0, -1.0), no_chest)["id"] != "chest1", "out of line of sight: not a target")
+	assert_eq(InteractTarget.gather(Vector3(50.0, 0.0, 0.0), stations, []).size(), 0, "out of reach: nothing")
+	# Only the target has a prompt text; E acts on it alone.
+	var ps := _player_with(InteractTarget.pick(cands, eye, Vector3(1.0, 0.0, -1.0)))
+	var r := _feed(ps, _key(KEY_E))
+	assert_eq(r[3], ["bench1"], "E opens the targeted station")
+	assert_eq(r[0].size() + r[2].size(), 0, "and acts on nothing else")
+	assert_true(InteractInput.prompt_text(ps._interact.target).begins_with("[E]"), "the prompt names the key")
+	assert_eq(InteractInput.prompt_text({}), "", "no target, no prompt")
+	ps.free()
+
+func _test_shift_ctrl_on_lock() -> void:
+	var ps := _player_with({ "kind": "lock", "id": "chest1", "pos": Vector3.ZERO })
+	var shift := _key(KEY_E)
+	shift.shift_pressed = true
+	var ctrl := _key(KEY_E)
+	ctrl.ctrl_pressed = true
+	assert_eq(_feed(ps, shift)[2], [["pick", "chest1"]], "Shift+E picks the lock of the targeted chest")
+	assert_eq(_feed(ps, ctrl)[2], [["hit", "chest1"]], "Ctrl+E hits it")
+	assert_eq(_feed(ps, _key(KEY_E))[2], [["use", "chest1"]], "E uses it")
+	ps.free()
+
+func _test_host_takes_the_named_lock() -> void:
+	var cs := ChestSlice.new()
+	_own(cs)
+	cs.is_host = true
+	cs.position_of = func(_pid: String) -> Variant: return Vector3.ZERO
+	assert_true(cs.register("a", "chest", Vector3(1.0, 0.0, 0.0), "p1"), "chest a registered")
+	assert_true(cs.register("b", "chest", Vector3(0.0, 0.0, 2.5), "p1"), "chest b registered")
+	assert_eq(cs.resolve("use", {}, "p1"), "", "no id: the nearest opens")
+	assert_eq(cs.open_of("p1"), "a", "the nearest is a")
+	cs.close("p1")
+	assert_eq(cs.resolve("use", { "id": "b" }, "p1"), "", "a named chest in reach opens")
+	assert_eq(cs.open_of("p1"), "b", "the named one, not the nearest")
+	cs.close("p1")
+	assert_eq(cs.resolve("use", { "id": "zzz" }, "p1"), "", "an unknown id falls back to the nearest")
+	assert_eq(cs.open_of("p1"), "a", "a")

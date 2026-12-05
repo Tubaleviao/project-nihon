@@ -1860,7 +1860,7 @@ const BARE_HANDS_RECIPES := ["RecipeStoneAxe", "RecipeStonePick", "RecipeStoneSh
 const DIG_TO_ROCK_BUDGET_S := 5.0
 const ROCK_BUDGET_SLACK := 1.5
 
-## Pick up the nearest loose item of `kind` within LOOSE_SEARCH_M with the key bound to `pick_up` (Phase 279); true once the pack holds one more.
+## Pick up the nearest loose item of `kind` within LOOSE_SEARCH_M with the key bound to `interact` (Phase 279, 311); true once the pack holds one more.
 func _pick_loose(kind: String) -> bool:
 	var loose: Node = _root._loose
 	var at: Vector3 = loose.local_position.call()
@@ -1876,7 +1876,7 @@ func _pick_loose(kind: String) -> bool:
 	_teleport_to(chunk, Vector3(xz.x - float(chunk.x) * m, 0.0, xz.y - float(chunk.y) * m))
 	await _until(func(): return false, 1.0)   # the body settles
 	var before: int = _root._inventory.get_item_count(kind)
-	var pick_key := InputLabels.action_keycode(InputLabels.PICK_UP)
+	var pick_key := InputLabels.action_keycode(InputLabels.INTERACT)
 	_key(pick_key, true)
 	_key(pick_key, false)
 	return await _until(func(): return _root._inventory.get_item_count(kind) > before, 3.0)
