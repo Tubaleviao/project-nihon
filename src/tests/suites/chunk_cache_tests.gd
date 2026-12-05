@@ -230,7 +230,16 @@ func _test_cache_neighbour_edit() -> void:
 		var top := voxel.get_voxel_height_at(at)
 		var rev := voxel.edit_revision(neighbour)
 		if how == "mine":
+			# Phase 309 — work reads the held item only: a bare-handed dig of rock is refused (Phase 303), so the
+			# test holds a pick in the voxel slice's own pack (the one an empty player id resolves to).
+			var pack := InventorySlice.new()
+			add_child(pack)
+			pack.add_item("StonePick", 1)
+			_rig_hand(pack, "StonePick")
+			voxel.inventory_slice = pack
 			assert_true(bool(voxel.mine_block(Vector3(at.x, top - 0.1, at.y))["success"]), "dug the neighbour")
+			voxel.inventory_slice = null
+			pack.free()
 		else:
 			assert_true(voxel.place_block(Vector3(at.x, top + 0.1, at.y), Vector3.UP, "Ferrite"), "built on the neighbour")
 		assert_true(voxel.edit_revision(neighbour) > rev, "%s bumps the neighbour's edit revision" % how)
