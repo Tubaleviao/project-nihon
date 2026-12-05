@@ -25,7 +25,7 @@ const KINDS := [StoneTools.BRANCH, StoneTools.LOOSE_STONE]
 ## #646 — loose items gathered by hand as plants: picking one is foraging (Foraging XP, the tier's yield bonus).
 const FORAGED_KINDS := [StoneTools.BRANCH]
 const WorkSkills := preload("res://src/character/work_skills.gd")
-## Phase 279 — picking up is the `pick_up` input action (E by default; bare, Alt+letter is a window).
+## Phase 279/311 — picking up is the `interact` input action, handled by the player's InteractInput (E by default; bare, Alt+letter is a window).
 const InputLabels := preload("res://src/ui/input_labels.gd")
 ## A remote pick is checked against the peer's last reported position, which trails the body by a report
 ## interval: this much is allowed over the fabric's pick reach.
@@ -426,23 +426,6 @@ func _on_regrown(id: String) -> void:
 	_taken.erase(id)
 	if render_visuals:
 		redraw()
-
-## The interact key: pick up the nearest item in reach.
-func _on_interact() -> void:
-	if not local_position.is_valid():
-		return
-	var p: Vector3 = local_position.call()
-	var it := nearest_pickable(Vector2(p.x, p.z))
-	if it.is_empty():
-		_tell("", "hud.loose.nothing")
-		return
-	GameBus.loose_pick_requested.emit(str(it["id"]), "")
-
-## The `pick_up` action (E) picks up the loose stone or branch at the player's feet (Alt+E is the inventory
-## window, not a pick; a focused text field takes the key).
-func _unhandled_input(event: InputEvent) -> void:
-	if render_visuals and InputLabels.is_bare_action_press(event, InputLabels.PICK_UP):
-		_on_interact()
 
 # ---------------------------------------------------------------------------
 # Join sync

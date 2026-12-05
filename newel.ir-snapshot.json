@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:3288d207583da52041259ca677123a2fc0a706e3ef564a53a295a36854110684",
+  "schemaHash": "sha256:bc25b6b2ee4b1726f245967b31bfd248dce25033c53c4f2c157354b2d83c2dc8",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -59603,7 +59603,7 @@
                 "id": "pick_branch",
                 "chapter": "gathering",
                 "inputs": [
-                  "pick_up"
+                  "interact"
                 ],
                 "requires": [
                   "move"
@@ -59618,7 +59618,7 @@
                 "id": "pick_stone",
                 "chapter": "gathering",
                 "inputs": [
-                  "pick_up"
+                  "interact"
                 ],
                 "requires": [
                   "move"
@@ -60224,7 +60224,7 @@
               "station",
               "tame",
               "mount",
-              "pick_up",
+              "interact",
               "equipment",
               "chest",
               "windows",

@@ -4,6 +4,7 @@ extends VBoxContainer
 ## a `GameBus.chest_intent` and the host decides. All text goes through `I18n`. `source` returns the view the
 ## host last sent (`ChestWiring.view`).
 
+const InputLabels := preload("res://src/ui/input_labels.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const ChestRules := preload("res://src/world/chest_rules.gd")
 const REFRESH_SEC := 0.5
@@ -97,7 +98,7 @@ func refresh() -> void:
 			(c as Button).text = I18n.t(str(pair[1]))
 	var v := view()
 	if v.is_empty():
-		_status.text = I18n.t("chest.none")
+		_status.text = I18n.t("chest.none", [InputLabels.action_keys(InputLabels.INTERACT)])
 		_mode_row.visible = false
 		_item_row.visible = false
 		return

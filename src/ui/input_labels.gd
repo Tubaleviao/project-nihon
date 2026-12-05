@@ -7,7 +7,7 @@ const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 
 ## Phase 279 — the bare-key actions in `project.godot`'s input map (rebindable later from an options window).
-const PICK_UP := "pick_up"
+const INTERACT := "interact"
 const TOGGLE_EQUIPMENT := "toggle_equipment"
 
 ## Gamepad buttons with a catalog row, by button index.
@@ -82,9 +82,9 @@ static func controls_rows() -> Array:
 		{"action": "station", "keys": "R · B", "desc": I18n.t("controls.row11"), "mouse": MOUSE_BUTTON_LEFT},
 		{"action": "tame", "keys": "G", "desc": I18n.t("controls.row12"), "mouse": 0},
 		{"action": "mount", "keys": "M", "desc": I18n.t("controls.row19"), "mouse": 0},
-		{"action": "pick_up", "keys": action_keys(PICK_UP), "desc": I18n.t("controls.row20"), "mouse": 0},
+		{"action": "interact", "keys": action_keys(INTERACT), "desc": I18n.t("controls.row20"), "mouse": 0},
 		{"action": "equipment", "keys": action_keys(TOGGLE_EQUIPMENT), "desc": I18n.t("controls.row13"), "mouse": 0},
-		{"action": "chest", "keys": "U · Shift+U · Ctrl+U", "desc": I18n.t("controls.row18"), "mouse": 0},
+		{"action": "chest", "keys": "%s · Shift+%s · Ctrl+%s" % [action_keys(INTERACT), action_keys(INTERACT), action_keys(INTERACT)], "desc": I18n.t("controls.row18"), "mouse": 0},
 		{"action": "windows", "keys": WindowShortcuts.all_labels(), "desc": I18n.t("controls.row14"), "mouse": 0},
 		{"action": "controls", "keys": "?", "desc": I18n.t("controls.row15"), "mouse": 0},
 		{"action": "chat", "keys": "Enter · /", "desc": I18n.t("controls.row16"), "mouse": 0},

@@ -84,7 +84,7 @@ static func keys_for(step: Dictionary, rows: Array) -> String:
 static func body_text(step: Dictionary) -> String:
 	var kind := "block" if (step.get("inputs", []) as Array).has("mine") else "tree"
 	var hold := I18n.t("tutorial.hold_hint", [InputLabels.work_input(kind)])
-	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold])
+	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold, InputLabels.action_keys(InputLabels.INTERACT)])
 
 ## Redraw for the current step (a completed one keeps its check for CHECK_SECONDS first).
 func refresh() -> void:

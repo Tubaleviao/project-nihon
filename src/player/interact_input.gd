@@ -1,0 +1,92 @@
+extends RefCounted
+## Phase 311 — E is the one interact key. Each frame it finds the target (`InteractTarget`: the interactable in
+## reach nearest the screen centre, in line of sight), draws an "E" prompt over it with the action's name, and a
+## press of the `interact` action acts on that target and nothing else: pick a loose item up, open a station's
+## window, open a chest or door; Shift+E picks a lock, Ctrl+E hits it.
+
+const InteractTarget := preload("res://src/player/interact_target.gd")
+const InputLabels := preload("res://src/ui/input_labels.gd")
+const I18n := preload("res://src/core/i18n.gd")
+const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
+
+## The candidate E acts on now ({} for none).
+var target: Dictionary = {}
+var _prompt: Label = null
+
+func attach(hud: Node) -> void:
+	_prompt = Label.new()
+	_prompt.name = "InteractPrompt"
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_size_override("font_size", 20)
+	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_prompt.add_theme_constant_override("outline_size", 6)
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt.visible = false
+	hud.add_child(_prompt)
+
+## The prompt's text for a candidate: the key's label, then the action's name.
+static func prompt_text(c: Dictionary) -> String:
+	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")))] if not c.is_empty() else ""
+
+## Recompute the target for `player` (a PlayerSlice) and move the prompt over it.
+func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
+	target = {}
+	var cam: Camera3D = player._camera
+	if visible_ok and cam != null and cam.is_inside_tree() and player.station_slice != null:
+		var here: Vector3 = player.get_position()
+		var origin: Vector3 = player._origin.value
+		var loose: Array = []
+		if loose_slice != null and loose_slice.has_method("items_near"):
+			# The host's pick reach is the fabric's (NewcomerGrounds pickReachMetres), so the prompt never offers
+			# an item the host would refuse as too far.
+			var reach := float(NewcomerGrounds.rule()["pickReachMetres"])
+			var ground: Callable = loose_slice.height_fn
+			for it: Dictionary in loose_slice.items_near(Vector2(here.x, here.z), reach):
+				var xz: Vector2 = it["xz"]
+				var h: float = float(ground.call(xz)) if ground.is_valid() else NAN
+				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
+		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose)
+		var eye: Vector3 = cam.global_position - origin
+		var fwd: Vector3 = -cam.global_transform.basis.z
+		var body: RID = player._body.get_rid() if player._body != null else RID()
+		var los := func(c: Dictionary) -> bool: return (c["pos"] as Vector3).distance_to(here) < 1.5 or _clear(cam, origin, c["pos"] as Vector3, body)
+		target = InteractTarget.pick(cands, eye, fwd, los)
+	if _prompt == null:
+		return
+	if target.is_empty() or cam == null or cam.is_position_behind((target["pos"] as Vector3) + player._origin.value):
+		_prompt.visible = false
+		return
+	_prompt.text = prompt_text(target)
+	_prompt.position = cam.unproject_position((target["pos"] as Vector3) + player._origin.value) - Vector2(_prompt.size.x * 0.5, 56.0)
+	_prompt.visible = true
+
+## Whether nothing solid but the target itself lies between the camera and `at` (logical coordinates). The
+## player's own body (`skip`) is not an obstacle: the follow camera sits behind it, so the ray often crosses it.
+static func _clear(cam: Camera3D, origin: Vector3, at: Vector3, skip: RID = RID()) -> bool:
+	var space := cam.get_world_3d().direct_space_state
+	var from := cam.global_position
+	var to := at + origin
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	if skip.is_valid():
+		q.exclude = [skip]
+	var hit := space.intersect_ray(q)
+	return hit.is_empty() or (hit["position"] as Vector3).distance_to(to) < 1.5
+
+## A key event: if it is a bare press of the interact action, act on the target. True when it was handled.
+func handle(event: InputEvent, alive: bool) -> bool:
+	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+		return false
+	act(target, event.shift_pressed, event.ctrl_pressed)
+	return true
+
+## Do `t`'s action: pick up, open, or (Shift / Ctrl on a chest or door) pick its lock or hit it.
+static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
+	match str(t.get("kind", "")):
+		"loose":
+			if not shift and not ctrl:
+				GameBus.loose_pick_requested.emit(str(t["id"]), "")
+		"station":
+			if not shift and not ctrl:
+				GameBus.station_window_requested.emit(str(t["id"]))
+		"lock":
+			GameBus.chest_intent.emit("pick" if shift else ("hit" if ctrl else "use"), { "id": str(t["id"]) }, "")

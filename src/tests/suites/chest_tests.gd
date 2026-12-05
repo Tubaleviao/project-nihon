@@ -403,8 +403,11 @@ func _test_audit_client_values() -> void:
 	assert_eq(c.resolve("use", { "id": "s1" }, "p3"), "locked", "the chest is the one nearest the host's view of the player, not one named")
 	assert_eq(c.resolve("use", {}, ""), "bad_args", "an intent with no player is refused")
 	var src := FileAccess.get_file_as_string("res://src/world/chest_slice.gd")
-	assert_false(src.contains("args.get(\"owner\"") or src.contains("args.get(\"id\"") or src.contains("args.get(\"method\""),
-		"no owner, chest id or method is read from a client message")
+	assert_false(src.contains("args.get(\"owner\"") or src.contains("args.get(\"method\""),
+		"no owner or method is read from a client message")
+	# Phase 311: E names the chest it targets, and the host takes the name only for a lock that exists and is in reach.
+	assert_true(src.contains("_locks.has(want) and _within(pid, want)"), "a named chest id is checked against the host's own locks and reach")
+	assert_eq(c.resolve("use", { "id": "far" }, "p3"), "locked", "a named chest out of reach is ignored: the nearest one answers")
 	_free_rig(r)
 
 func _test_wire() -> void:

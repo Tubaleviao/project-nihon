@@ -1,0 +1,47 @@
+extends RefCounted
+## Phase 311 — the one thing E acts on. Every interactable in reach (a loose item, a crafting station, a chest, a
+## door) is a candidate `{kind, id, pos, name_key}`; the target is the one nearest the centre of the screen: the
+## smallest angle from the camera's forward ray, among those in line of sight. Pure functions, so the suite can
+## aim a camera at a fixture.
+
+const ChestRules := preload("res://src/world/chest_rules.gd")
+const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")
+
+const REACH_M := 3.0
+
+## The candidates within reach of `pos`. `stations` is `StationSlice.get_all_stations()`; `loose` the loose items
+## near the player (`{id, pos: Vector3}`).
+static func gather(pos: Vector3, stations: Array, loose: Array) -> Array:
+	var out: Array = []
+	for s in stations:
+		if not (s is Dictionary) or not ((s as Dictionary).get("position", null) is Vector3):
+			continue
+		var at: Vector3 = s["position"]
+		var type := str(s.get("type", ""))
+		if pos.distance_to(at) > REACH_M:
+			continue
+		if ChestRules.is_lock_type(type):
+			out.append({ "kind": "lock", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
+		elif CraftCatalog.is_crafting_station(type):
+			out.append({ "kind": "station", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
+	for it in loose:
+		out.append({ "kind": "loose", "id": str(it.get("id", "")), "pos": it["pos"], "name_key": "interact.pick_up" })
+	return out
+
+## The angle in radians between `forward` and the direction from `eye` to `at`.
+static func angle_to(eye: Vector3, forward: Vector3, at: Vector3) -> float:
+	var d := at - eye
+	if d.length() < 0.001 or forward.length() < 0.001:
+		return 0.0
+	return forward.normalized().angle_to(d.normalized())
+
+## The candidate with the smallest angle from the forward ray whose `los(candidate) -> bool` is true ({} for none).
+static func pick(cands: Array, eye: Vector3, forward: Vector3, los: Callable = Callable()) -> Dictionary:
+	var best: Dictionary = {}
+	var best_a := INF
+	for c: Dictionary in cands:
+		var a := angle_to(eye, forward, c["pos"] as Vector3)
+		if a < best_a and (not los.is_valid() or bool(los.call(c))):
+			best_a = a
+			best = c
+	return best

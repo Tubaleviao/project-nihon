@@ -13,6 +13,7 @@ const ChestRules := preload("res://src/world/chest_rules.gd")
 const StationSlice := preload("res://src/world/station_slice.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const InputLabels := preload("res://src/ui/input_labels.gd")
 
 ## Metres from the placer a client may put a chest or door (the station reach of a bed).
 const PLACE_REACH := 6.0
@@ -208,7 +209,7 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 		var open: bool = root._chests.open_of(player_id) != ""
 		key = "chest.ok.%s" % action if action != "use" else ("chest.ok.open" if open else "chest.ok.pass")
 	if key != "":
-		GameBus.system_message.emit(key, [], player_id)
+		GameBus.system_message.emit(key, [InputLabels.action_keys(InputLabels.INTERACT)] if key == "chest.refused.locked" else [], player_id)
 	if ok and action == "use":
 		_let_through(player_id)
 	push_view(player_id, ok and action == "use")
