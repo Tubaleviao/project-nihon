@@ -87,7 +87,7 @@ module.exports = {
       condition: { type: 'enum', values: DURABILITY_STATES },
       weight:    { type: 'decimal', description: 'kg per nail', defaultValue: 0.05 },
       rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
-      stackable: { type: 'boolean', description: 'True; stacks up to 100 per slot', defaultValue: true },
+      stackable: { type: 'boolean', description: 'True; stacks per slot', defaultValue: true },
       shape: itemShape({ archetype: 'ingot', parts: { body: 'Ferrite' } }),
       durability: { type: 'integer', description: 'Structural integrity', defaultValue: 50 },
     },

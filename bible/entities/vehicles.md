@@ -31,7 +31,26 @@ A player boards a seat of a placed vehicle
 
 **Rules:**
 - Refused beyond boardReachMetres (refusals.out_of_reach)
-- Refused when every seat is taken (refusals.full) or the seat is the driver's and occupied (refusals.occupied)
+- Refused when every seat is taken (refusals.full)
+
+**Auth:** `maintainer`
+
+### `disembark`
+
+A rider leaves the vehicle
+
+**Rules:**
+- Leaves only onto shore or shallow water next to the vehicle; otherwise the vehicle stays where it is
+
+**Auth:** `maintainer`
+
+### `pickUp`
+
+The owner picks a placed vehicle up and gets its item back with its durability
+
+**Rules:**
+- Refused for a non-owner (refusals.not_owner)
+- Refused while anyone is aboard (refusals.occupied)
 
 **Auth:** `maintainer`
 

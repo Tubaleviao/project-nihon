@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:70eec1a2dab1c47e6cfe8465f1f262f786a3a860dec9a15a9a4141c3117fe0ae",
+  "schemaHash": "sha256:35f87a61e84bbb9b36a753ca1e599f0586a440b28ac95e8eabd5cd7beac85a4b",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -24649,7 +24649,7 @@
           "stackable": {
             "name": "stackable",
             "type": "boolean",
-            "description": "True; stacks up to 100 per slot",
+            "description": "True; stacks per slot",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -38295,7 +38295,7 @@
           "recipe"
         ],
         "description": "Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench.",
-        "goal": "The boat: faster, carries four, needs deeper water; crossed the sea after Boatbuilding (Phase 234)",
+        "goal": "The boat: faster, carries four, needs deeper water. The vessel that crosses the sea once Boatbuilding is researched (Phase 234)",
         "fields": {
           "id": {
             "name": "id",
@@ -49116,7 +49116,32 @@
             "description": "A player boards a seat of a placed vehicle",
             "rules": [
               "Refused beyond boardReachMetres (refusals.out_of_reach)",
-              "Refused when every seat is taken (refusals.full) or the seat is the driver's and occupied (refusals.occupied)"
+              "Refused when every seat is taken (refusals.full)"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "disembark": {
+            "name": "disembark",
+            "description": "A rider leaves the vehicle",
+            "rules": [
+              "Leaves only onto shore or shallow water next to the vehicle; otherwise the vehicle stays where it is"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "pickUp": {
+            "name": "pickUp",
+            "description": "The owner picks a placed vehicle up and gets its item back with its durability",
+            "rules": [
+              "Refused for a non-owner (refusals.not_owner)",
+              "Refused while anyone is aboard (refusals.occupied)"
             ],
             "auth": {
               "roles": [

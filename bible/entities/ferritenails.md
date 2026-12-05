@@ -15,7 +15,7 @@ Short ferrite nails drawn from an ingot. The fastening for planked wooden work s
 | `condition` | enum (`pristine`, `worn`, `damaged`, `broken`) | yes |  |
 | `weight` | decimal | yes | kg per nail |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
-| `stackable` | boolean | yes | True; stacks up to 100 per slot |
+| `stackable` | boolean | yes | True; stacks per slot |
 | `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
 | `durability` | integer | yes | Structural integrity |
 

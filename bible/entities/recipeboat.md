@@ -5,7 +5,7 @@
 
 Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench.
 
-> **Goal:** The boat: faster, carries four, needs deeper water; crossed the sea after Boatbuilding (Phase 234)
+> **Goal:** The boat: faster, carries four, needs deeper water. The vessel that crosses the sea once Boatbuilding is researched (Phase 234)
 
 ## Fields
 

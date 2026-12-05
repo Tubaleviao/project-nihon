@@ -592,6 +592,9 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
   vehicles sharing an item, a vehicle item with no row, a policy other than the runtime's, and a refusal or label
   that is not a locale key or is missing. The `vehicle.*` label and refusal rows are already in `locale/ui.csv`
   (en and pt_BR), and the item, tech and book names are in `locale/content.csv`. CI runs the check.
+  The tier is checked against the recipe's highest skill guard and the durability against the item; heading
+  is persisted. The raft and boat reuse the bed and chest shape archetypes until the runtime PR gives them
+  their own.
 - **Runtime:** a vehicle is a world entity placed on water deeper than its draft, owned by the
   player who placed it (structure ownership rules, Phase 205). Mounting reuses the mount flow
   (Phase 216): interact to board, the vehicle moves with the rider's input, dismount on shore. A
@@ -601,7 +604,7 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
   client never reports the vehicle's position.
 - **Persistence:** a placed vehicle and its durability are saved with the world; picking it up
   returns the item.
-- Labels and refusal reasons (`boat_too_shallow`, `boat_full`, …) are `I18n.t()` keys in `en` and
+- Labels and refusal reasons (`vehicle.refuse.too_shallow`, `vehicle.refuse.full`, …) are `I18n.t()` keys in `en` and
   `pt_BR`.
 
 **Acceptance criteria**
@@ -610,7 +613,7 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
   fabric speed and stops at the shore; placing it on dry land or in water shallower than its draft is
   refused.
 - A suite test: a passenger boards the second seat and moves with the boat; a third player is
-  refused with `boat_full`.
+  refused with `vehicle.refuse.full`.
 - A suite test saves and reloads a world with a placed boat and finds it at the same position with
   the same durability; picking it up returns the item.
 - A suite test asserts every vehicle label and refusal key exists in both `en` and `pt_BR`.

@@ -80,7 +80,7 @@ function vehiclesRefs() {
   const recipes = require('./recipes')
   const technology = require('./technology')
   const itemRefs = {}
-  for (const [k, e] of Object.entries(items)) if (e && e.tags) itemRefs[k] = { tags: e.tags }
+  for (const [k, e] of Object.entries(items)) if (e && e.tags) itemRefs[k] = { tags: e.tags, durability: def(e, 'durability') }
   const recipeRefs = {}
   for (const [k, e] of Object.entries(recipes)) {
     const r = def(e, 'recipe')
@@ -92,6 +92,15 @@ function vehiclesRefs() {
     if (t) techRefs[k] = { unlocks: t.unlocks || [], requires: t.requires || [] }
   }
   return { items: itemRefs, recipes: recipeRefs, techs: techRefs, tiers: SKILL_TIERS.slice() }
+}
+
+// The highest skill-guard tier of a recipe, by the order of the tiers list (undefined when it has no guards).
+function highestGuardTier(recipe, tiers) {
+  let top
+  for (const g of recipe.skillGuards || []) {
+    if (top === undefined || tiers.indexOf(g.tier) > tiers.indexOf(top)) top = g.tier
+  }
+  return top
 }
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -121,10 +130,19 @@ function vehiclesProblems(d, refs) {
     if (!refs.tiers.includes(v.tier)) p.push(`${id}: tier must be one of ${refs.tiers.join(', ')}, got ${v.tier}`)
     const item = refs.items[v.item]
     if (!item) p.push(`${id}: item "${v.item}" is not an item`)
-    else if (!(item.tags || []).includes('vehicle')) p.push(`${id}: item "${v.item}" is not tagged vehicle`)
+    else {
+      if (!(item.tags || []).includes('vehicle')) p.push(`${id}: item "${v.item}" is not tagged vehicle`)
+      if (item.durability !== undefined && v.durability !== item.durability) {
+        p.push(`${id}: durability ${v.durability} does not match item ${v.item} (${item.durability})`)
+      }
+    }
     const recipe = refs.recipes[v.recipe]
     if (!recipe) p.push(`${id}: recipe "${v.recipe}" does not exist`)
-    else if (!(recipe.outputs || []).some((o) => o.item === v.item)) p.push(`${id}: recipe ${v.recipe} does not output ${v.item}`)
+    else {
+      if (!(recipe.outputs || []).some((o) => o.item === v.item)) p.push(`${id}: recipe ${v.recipe} does not output ${v.item}`)
+      const top = highestGuardTier(recipe, refs.tiers)
+      if (top && v.tier !== top) p.push(`${id}: tier ${v.tier} does not match recipe ${v.recipe}'s highest skill guard (${top})`)
+    }
     const tech = refs.techs[v.technology]
     if (!tech) p.push(`${id}: technology "${v.technology}" does not exist`)
     else if (!tech.unlocks.includes(v.recipe)) p.push(`${id}: technology ${v.technology} does not unlock ${v.recipe}`)
@@ -142,7 +160,7 @@ function vehiclesProblems(d, refs) {
   if (d.beach !== 'stop') p.push(`beach must be "stop" (shallow ground stops it), got ${d.beach}`)
   if (d.pickUp !== 'item') p.push(`pickUp must be "item" (picking it up returns the item), got ${d.pickUp}`)
   const persist = Array.isArray(d.persist) ? d.persist : []
-  for (const f of ['position', 'durability', 'owner']) {
+  for (const f of ['position', 'heading', 'durability', 'owner']) {
     if (!persist.includes(f)) p.push(`persist must include ${f}`)
   }
   for (const [k, v] of Object.entries(isObj(d.labels) ? d.labels : {})) {
@@ -193,7 +211,22 @@ const Vehicles = defineEntity({
       description: 'A player boards a seat of a placed vehicle',
       rules: [
         'Refused beyond boardReachMetres (refusals.out_of_reach)',
-        'Refused when every seat is taken (refusals.full) or the seat is the driver\'s and occupied (refusals.occupied)',
+        'Refused when every seat is taken (refusals.full)',
+      ],
+      auth: { roles: ['maintainer'] },
+    },
+    disembark: {
+      description: 'A rider leaves the vehicle',
+      rules: [
+        'Leaves only onto shore or shallow water next to the vehicle; otherwise the vehicle stays where it is',
+      ],
+      auth: { roles: ['maintainer'] },
+    },
+    pickUp: {
+      description: 'The owner picks a placed vehicle up and gets its item back with its durability',
+      rules: [
+        'Refused for a non-owner (refusals.not_owner)',
+        'Refused while anyone is aboard (refusals.occupied)',
       ],
       auth: { roles: ['maintainer'] },
     },

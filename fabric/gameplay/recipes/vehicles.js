@@ -44,7 +44,7 @@ module.exports = {
   RecipeBoat: defineEntity({
     tags: ['recipe'],
     description: 'Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench.',
-    goal: 'The boat: faster, carries four, needs deeper water; crossed the sea after Boatbuilding (Phase 234)',
+    goal: 'The boat: faster, carries four, needs deeper water. The vessel that crosses the sea once Boatbuilding is researched (Phase 234)',
     fields: {
       id:     { type: 'uuid', primaryKey: true },
       domain: { type: 'enum', values: ['smithing', 'alchemy', 'arcane', 'carpentry'], description: 'Crafting station required' },
@@ -52,6 +52,8 @@ module.exports = {
       recipe: recipeData({
         domain: 'carpentry',
         station: 'carpentry bench',
+        // Novice, not journeyman: the gear-tier validator caps requiredTier at the carpentry bench's tier. The journeyman
+        // gate is the Carpentry skill guard below (the boat's vehicle tier matches it).
         requiredTier: 'novice',
         inputs: [{ item: 'ThornwoodPlank', quantity: 12 }, { item: 'FerriteNails', quantity: 8 }],
         outputs: [{ item: 'Boat', quantity: 1 }],
