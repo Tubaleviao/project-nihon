@@ -450,8 +450,8 @@ func lay_boulders(plan: Array, dirty_out: Dictionary = {}) -> int:
 				var d := (Vector2((float(tx) + 0.5) * s.TILE_SIZE, (float(tz) + 0.5) * s.TILE_SIZE) - c).length()
 				if tile == s._world_to_tile(c):
 					d = minf(d, r * 0.5)   # the middle tile always holds rock, however small the boulder
-				if d >= r or not fill_spans_of(tile).is_empty():
-					continue
+				if d >= r or not (s._edits.get(s._tile_key(tile), []) as Array).is_empty():
+					continue   # #808: a tile with any edit (a laid or mined boulder, a dig) is never laid on again, so a re-lay after a crash before the `o` mark is a no-op
 				var steps := maxi(1, roundi(float(b["height"]) * sqrt(1.0 - (d / r) * (d / r)) / s.STEP_HEIGHT))
 				var bottom := _natural_ground(s.get_runs_at_tile(tile))
 				_append_edit(tile, { "op": "add", "bottom": bottom, "top": bottom + steps * s.STEP_HEIGHT, "material": "", "fill": str(b["material"]) })

@@ -8,6 +8,7 @@ const TOOL := "StoneShovel"
 func register() -> void:
 	_run_test("p310: a hotbar box with a damaged item has a durability bar of the share left", _test_hotbar_bar)
 	_run_test("p310: the hotbar bar colours by the share and marks a broken item", _test_bar_colours)
+	_run_test("p310: the hotbar bar shows the instance work wears, not a broken spare", _test_bar_active_instance)
 	_run_test("p310: right click on an inventory item opens the details panel, and Esc or a click outside closes it", _test_details_panel)
 	_run_test("p310: every new key is in both locales", _test_catalog)
 
@@ -82,6 +83,31 @@ func _test_bar_colours() -> void:
 	_free(r)
 
 
+func _test_bar_active_instance() -> void:
+	var r := _rig()
+	var ui: UiSlice = r["ui"]
+	var inv: InventorySlice = r["inv"]
+	inv.add_item(TOOL, 2)
+	ui.refresh_hud()
+	ui.hotbar.assign(2, TOOL)   # a tool is put on the bar by hand
+	var i := _box_of(ui, TOOL)
+	assert_eq(inv.get_active_durability(TOOL), inv.get_max_durability(TOOL), "two fresh copies: the active one is full")
+	var guard := 0
+	while inv.get_durability(TOOL) > 0.0 and guard < 5000:   # wear concentrates on one copy until it breaks
+		inv.use_item(TOOL)
+		guard += 1
+	assert_eq(inv.get_durability(TOOL), 0.0, "the worst copy is broken")
+	assert_eq(inv.get_active_durability(TOOL), inv.get_max_durability(TOOL), "the active copy is the untouched one")
+	ui.refresh_hud()
+	assert_false(ui.hotbar.durability_bar_at(i).visible, "the bar shows the usable copy (full, hidden), not the broken spare")
+	inv.use_item(TOOL)
+	ui.refresh_hud()
+	assert_true(ui.hotbar.durability_bar_at(i).visible, "wear on the usable copy shows")
+	assert_true(inv.get_active_durability(TOOL) < inv.get_max_durability(TOOL), "the active share dropped")
+	assert_eq(inv.get_active_durability("NoSuchItem"), -1.0, "no model, no durability")
+	_free(r)
+
+
 func _test_details_panel() -> void:
 	var r := _rig()
 	var ui: UiSlice = r["ui"]
@@ -99,7 +125,21 @@ func _test_details_panel() -> void:
 	assert_true(text.contains(I18nScript.t("ui.tip_category", [""]).strip_edges().split(":")[0]), "the category (Phase 296) is listed")
 	assert_eq(shown["action_labels"], ["Equip it"], "the actions stay under the details")
 	assert_true(ui.item_details.visible, "the panel is open")
-	ui.item_details.hide()   # Esc and a click outside both end in the popup closing
+	var key_a := InputEventKey.new()   # a key that is not Esc leaves it open
+	key_a.keycode = KEY_A
+	key_a.physical_keycode = KEY_A
+	key_a.pressed = true
+	ui.item_details.window_input.emit(key_a)
+	assert_true(ui.item_details.visible, "another key leaves the panel open")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	ui.item_details.window_input.emit(esc)   # a real Esc key event, as the Window delivers it
+	assert_false(ui.item_details.visible, "Esc closes the panel")
+	ui.item_details.open_for(TOOL, actions, Vector2i(10, 10))
+	assert_true(ui.item_details.visible, "it opens again")
+	ui.item_details.close()   # a click outside is the engine's own popup closing (needs a frame), ends the same way
 	assert_false(ui.item_details.visible, "the panel closes")
 	_free(r)
 

@@ -8,12 +8,12 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 ## At most this many first spawn points are kept (the newest); every hostile spawn and step scans them.
 const MAX_STARTS := 128
 ## A point within this share of the safe radius of one already noted adds almost no cover and is not kept.
-const MERGE_RADIUS_SHARE := 0.25
+const MERGE_RADIUS_SHARE := 0.05
 
 var starts: Array = []
 
 ## Note a new character's first spawn point (a repeat, or a point within MERGE_RADIUS_SHARE of the safe radius
-## of one already noted, is ignored; past MAX_STARTS the oldest is dropped).
+## of one already noted, is ignored; past MAX_STARTS the older of the closest pair is dropped).
 func note(xz: Vector2) -> void:
 	var merge_r := float(NewcomerGrounds.rule().get("newcomerSafeRadius", 0.0)) * MERGE_RADIUS_SHARE
 	for i in starts.size():
@@ -24,7 +24,19 @@ func note(xz: Vector2) -> void:
 			return
 	starts.append(xz)
 	while starts.size() > MAX_STARTS:
-		starts.remove_at(0)
+		starts.remove_at(_most_redundant())
+
+## #808 — the index to evict when the list is full: the older point of the closest pair, so the cover lost is the least (a plain oldest-first drop could lift the protection off a player's spawn that other starts do not reach). Ties pick the lowest index.
+func _most_redundant() -> int:
+	var best := 0
+	var best_d := INF
+	for i in starts.size():
+		for j in range(i + 1, starts.size()):
+			var d := NewcomerGrounds.wrapped_distance(starts[i] as Vector2, starts[j] as Vector2)
+			if d < best_d:
+				best_d = d
+				best = i
+	return best
 
 func to_data() -> Array:
 	var out: Array = []

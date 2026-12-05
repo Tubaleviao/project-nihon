@@ -350,6 +350,7 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 	var own := str(biomes.get(_key(chunk_pos), DEFAULT_BIOME))
 	var topsoil := {}   # tile key -> topsoilDepth of the biome shown there
 	var hosts := {}     # tile key -> host rock layer there
+	var thin_memo := {}  # chunk -> BouldersRules.thins_at, one record lookup per chunk (#808)
 	# Perf (edit-to-visible): this runs on every build of a chunk with an edit, over every vertex, so the tile key
 	# (a formatted string, canonical across the seam) is made once per tile, not once per vertex: many vertices
 	# share a tile, and almost none of them are dug. "" marks a tile that is not.
@@ -382,7 +383,7 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 				var b: String = VoxelSliceScript.blended_biome(xz, biomes, own)
 				var res: Variant = GameData.BIOMES.get(b, null)
 				var td: Variant = res.get("topsoilDepth") if res != null else null
-				topsoil[k] = BouldersRules.topsoil_depth_at(b, float(tops[k]), float(td) if td != null else 0.0, xz)   # Phase 303: rocky ground has no soil; #774: not in a chunk recorded before the thinning
+				topsoil[k] = BouldersRules.topsoil_depth_at(b, float(tops[k]), float(td) if td != null else 0.0, xz, thin_memo)   # Phase 303: rocky ground has no soil; #774: not in a chunk recorded before the thinning
 				hosts[k] = host_layer(t, VoxelSliceScript.biome_of(xz, biomes), rock)
 			var edge := float(topsoil[k])
 			var to_rock := smoothstep(edge - SOIL_BAND * 0.5, edge + SOIL_BAND * 0.5, depth)

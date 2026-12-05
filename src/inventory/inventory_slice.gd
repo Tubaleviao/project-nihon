@@ -27,6 +27,7 @@ extends Node
 ##   held_for_work(work)              -> String  (Phase 309: the held item, if it can do the work)
 ##   is_durable(item_id)              -> bool
 ##   get_durability(item_id)          -> float   (worst instance, -1 if none)
+##   get_active_durability(item_id)   -> float   (most-worn usable instance, 0 if all broken, -1 if none)
 ##   get_max_durability(item_id)      -> float
 ##   get_durability_values(item_id)   -> Array   (per-instance copy)
 ##   get_durability_data()            -> Dictionary { item_id: Array }
@@ -398,6 +399,20 @@ func get_durability(item_id: String) -> float:
 ## Maximum durability points for `item_id` from GameData.ITEMS, or -1.0.
 func get_max_durability(item_id: String) -> float:
 	return float(_item_durability_cache.get(item_id, -1.0))
+
+## Durability of the instance work wears now: the most-worn USABLE one (what `use_item` picks), 0.0 when every copy
+## is broken, -1.0 when the item has no durability model or is not held. The hotbar bar and details panel show it.
+func get_active_durability(item_id: String) -> float:
+	if not _item_durability_cache.has(item_id):
+		return -1.0
+	var arr: Array = _durability.get(item_id, [])
+	if arr.is_empty():
+		return -1.0
+	var best := INF
+	for v in arr:
+		if float(v) > 0.0:
+			best = minf(best, float(v))
+	return 0.0 if best == INF else best
 
 ## Return a copy of the per-instance durability values for a held durable item
 ## (one entry per held unit), or an empty array when the item is not durable or

@@ -21,6 +21,8 @@ func register() -> void:
 	_run_test("boulders: the GDScript topsoil thins by the run's own top like the native path", _test_topsoil_uses_run_top)
 	_run_test("boulders: a dug wall in an old chunk keeps its soil, as its mining does", _test_dug_old_chunk_keeps_soil)
 	_run_test("boulders: the laid mark waits for the boulder edits to be saved", _test_laid_mark_waits_for_save)
+	_run_test("boulders: laying a chunk again after a crash before its mark changes nothing", _test_relay_after_crash_is_noop)
+	_run_test("boulders: thins_at memoises its record lookup per chunk", _test_thins_memo)
 
 func _test_rocky_topsoil() -> void:
 	var row := BouldersRules.row("Alpine")
@@ -300,3 +302,43 @@ func _test_laid_mark_waits_for_save() -> void:
 	ChunkRecords.clear()
 	terrain.free()
 	v.free()
+
+## #808: the edits were saved but the `o` mark never written (a crash): the next load lays the chunk again, and nothing changes.
+func _test_relay_after_crash_is_noop() -> void:
+	var v := _make_voxel()
+	var written: Array = []
+	v._edit.record_writer = func(c: Vector2i, r: Dictionary) -> void: written.append([c, r])
+	var terrain := TerrainSlice.new()
+	add_child(terrain)
+	terrain.set_world_seed(11)
+	v.terrain_slice = terrain
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "VolcanicBadlands", "h": [2.0, 2.0, 2.0, 2.0], "o": 0 }))
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	assert_true(not v._edits.is_empty(), "boulders were laid")
+	var ops_before := 0
+	for k in v._edits:
+		ops_before += (v._edits[k] as Array).size()
+	# the crash: edits saved, mark lost, session over (pending list gone), record still o = 0
+	v._edit._laid_pending.clear()
+	v._dirty_chunks.clear()
+	v._inflight_chunks.clear()
+	written.clear()
+	v._edit.lay_chunk_boulders(Vector2i(0, 0))
+	var ops_after := 0
+	for k in v._edits:
+		ops_after += (v._edits[k] as Array).size()
+	assert_eq(ops_after, ops_before, "a second lay adds no edit")
+	ChunkRecords.clear()
+	terrain.free()
+	v.free()
+
+func _test_thins_memo() -> void:
+	var xz := Vector2(1.0, 1.0)   # chunk (0, 0)
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": 18, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0] }))
+	var memo := {}
+	assert_true(not BouldersRules.thins_at(xz, memo), "a v18 chunk does not thin")
+	assert_eq(memo.size(), 1, "the answer is memoised per chunk")
+	ChunkRecords.set_record(Vector2i(0, 0), RegionStore.normalize_gen({ "v": TerrainSlice.WORLDGEN_VERSION, "f": 1, "b": "Alpine", "h": [1.0, 1.0, 1.0, 1.0] }))
+	assert_true(not BouldersRules.thins_at(xz, memo), "the memo answers without a lookup")
+	assert_true(BouldersRules.thins_at(xz), "no memo: the live record answers")
+	ChunkRecords.clear()
