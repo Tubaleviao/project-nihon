@@ -33,6 +33,9 @@ func on_detail(attacker_key: String, defender_key: String, outcome: String, dama
 	if not dealt and not taken:
 		return
 	var creature := defender_key if dealt else attacker_key
+	for k in _bars.keys():   # drop bars past the timeout so a long session does not keep every creature fought
+		if now - float((_bars[k] as Dictionary)["at"]) > FIGHT_TIMEOUT_SEC:
+			_bars.erase(k)
 	if dealt and hp_share >= 0.0:
 		_bars[creature] = { "share": hp_share, "at": now }
 	elif creature in _bars:
