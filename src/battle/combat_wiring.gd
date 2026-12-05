@@ -403,6 +403,9 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 			# A non-lethal heavy hit goes out as "stagger" so every client plays the stagger clip too.
 			var wire := "stagger" if reaction == "stagger" and (outcome == "hit" or outcome == "critical") else outcome
 			root._networking.send_combat_hit(a_key, d_key, wire, at, "", damage if outcome != "swing" else -1.0, root._battle.hp_share(defender_id) if root._battle != null else -1.0)
+	# The hosting (or offline) player reads the fight too: clients get this on the packet, the host here.
+	_on_combat_hit_detail_synced(a_key, d_key, outcome, damage if outcome != "swing" else -1.0,
+		root._battle.hp_share(defender_id) if root._battle != null else -1.0)
 
 ## Phase 287 — host: a creature a player's landed (non-killing) hit struck is pushed a short way away from the
 ## attacker, the fabric's `knockbackLight` or (for a stagger) `knockbackHeavy` metres, stopping at ground it can
@@ -551,7 +554,7 @@ func _on_combat_hit_synced(attacker_key: String, defender_key: String, outcome: 
 
 ## Phase 312 — client: the host's damage and HP share go to the fight HUD (a bar over the creature, floating numbers).
 func _on_combat_hit_detail_synced(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float) -> void:
-	if not root._is_client or root._player == null or root._creature == null:
+	if root._is_server or root._player == null or root._creature == null:
 		return
 	if fight_hud == null:
 		fight_hud = FightHud.new()
@@ -559,7 +562,7 @@ func _on_combat_hit_detail_synced(attacker_key: String, defender_key: String, ou
 		fight_hud.scene_position_fn = _creature_scene_pos
 		fight_hud.name_fn = func(key: String) -> String: return I18n.content("creature", root._creature.get_instance_creature_id(key.substr(2)))
 		root.add_child(fight_hud)
-	fight_hud.readout.local_key = "p:%d" % root.multiplayer.get_unique_id()
+	fight_hud.readout.local_key = "p:%d" % root.multiplayer.get_unique_id() if root._is_client else "p:1"
 	fight_hud.on_detail(attacker_key, defender_key, outcome, damage, hp_share)
 
 ## The scene position of a creature wire key ("c:<id>"), Vector3.INF when it is gone.
