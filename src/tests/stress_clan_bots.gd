@@ -270,7 +270,7 @@ func run() -> void:
 		var pack: Dictionary = live().get("world", {}).get("inventories", {}).get(smith_pid, {})
 		var put_item := ""
 		for k: Variant in pack.keys():
-			if not str(k).begins_with("_") and int(pack[k]) > 0:
+			if not str(k).begins_with("_") and str(k) != "StonePick" and int(pack[k]) > 0:   # a chest holds stacks, not a durable tool
 				put_item = str(k)
 				break
 		if put_item != "":
