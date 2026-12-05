@@ -53,7 +53,7 @@ func _label() -> Label3D:
 	return l
 
 func _spawn_number(n: Dictionary) -> void:
-	var at: Vector3 = scene_position_fn.call(str(n["defender_key"])) if scene_position_fn.is_valid() else Vector3.INF
+	var at: Vector3 = scene_position_fn.call(str(n["creature_key"])) if scene_position_fn.is_valid() else Vector3.INF
 	if not at.is_finite():
 		return
 	var l := _label()

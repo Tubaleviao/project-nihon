@@ -69,6 +69,7 @@ func _test_readout() -> void:
 	r.on_detail("c:w0", "p:1", "stagger", 3.0, -1.0, 12.0)
 	var taken := r.take_numbers()
 	assert_eq([taken[0]["style"], taken[0]["scale"]], [FightReadout.STYLE_TAKEN, FightReadout.HEAVY_SCALE], "damage taken has its own style and a heavy hit is larger")
+	assert_eq(taken[0]["creature_key"], "c:w0", "a number for damage taken floats at the creature, not the player")
 	assert_eq(r.bar_share("c:w0", 13.0), 0.7, "a creature that hits back keeps its bar up")
 	r.on_detail("p:1", "c:w0", "miss", 0.0, 0.7, 14.0)
 	assert_eq(r.take_numbers()[0]["text"], I18nScript.t("fight.miss"), "a miss is a word")
@@ -98,6 +99,12 @@ func _test_hud() -> void:
 	assert_eq(hud.get_child_count(), 2, "a number and a bar are drawn")
 	var texts: Array = hud.get_children().map(func(c: Node) -> String: return (c as Label3D).text)
 	assert_true(texts.any(func(x: String) -> bool: return x.begins_with("Wolf\n")), "the bar carries the name")
+	var seen: Array = []
+	hud.scene_position_fn = func(k: String) -> Vector3:
+		seen.append(k)
+		return Vector3(1.0, 2.0, 3.0)
+	hud.on_detail("c:w0", "p:1", "hit", 3.0, -1.0)
+	assert_true(seen == ["c:w0"], "damage taken is placed by the creature's key")
 	t[0] = 10.0 + FightHud.NUMBER_LIFE_SEC + 0.1
 	hud._process(0.0)
 	t[0] = 10.0 + FightReadout.FIGHT_TIMEOUT_SEC + 1.0

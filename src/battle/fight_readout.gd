@@ -54,6 +54,7 @@ func on_detail(attacker_key: String, defender_key: String, outcome: String, dama
 		"style": STYLE_DEALT if dealt else STYLE_TAKEN,
 		"scale": HEAVY_SCALE if outcome == "stagger" else 1.0,
 		"defender_key": defender_key,
+		"creature_key": creature,   # where the number floats: the creature, whoever took the hit
 	})
 
 ## The HP share (0..1) of `creature_key`'s bar, or -1.0 when no bar is shown (switched off, never fought, timed out
