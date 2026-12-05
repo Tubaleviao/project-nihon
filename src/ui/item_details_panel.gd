@@ -48,6 +48,7 @@ func close() -> void:
 func _on_window_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		close()
+		set_input_as_handled()
 
 func _rebuild() -> void:
 	for c in _box.get_children():

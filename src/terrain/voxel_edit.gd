@@ -372,8 +372,9 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 
 ## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: dome-shaped natural-ground fills
 ## (`fill` edits of the host rock, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
-## ground. Idempotent (a column that already holds a fill is left alone) and bounded by the plan's size. Returns the
-## boulders laid.
+## ground. Idempotent (a column that already holds any edit is left alone, so re-laying after a crash is a no-op) and
+## bounded by the plan's size. Columns (tiles) that already hold any edit (dug, built, flattened) are skipped, so near
+## built-up spawn ground the laid count can fall below the newcomer `minCount`. Returns the boulders laid.
 func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
 	if s.terrain_slice == null:
 		return 0

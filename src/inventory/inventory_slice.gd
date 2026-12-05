@@ -25,6 +25,7 @@ extends Node
 ##   drop_item(item_id, quantity)     -> bool
 ##   drop_item_returning(item_id, quantity) -> { success, removed }
 ##   held_for_work(work)              -> String  (Phase 309: the held item, if it can do the work)
+##   find_for_work(work)              -> String  (tests/inspection only: work reads the held item)
 ##   is_durable(item_id)              -> bool
 ##   get_durability(item_id)          -> float   (worst instance, -1 if none)
 ##   get_active_durability(item_id)   -> float   (most-worn usable instance, 0 if all broken, -1 if none)
@@ -336,7 +337,7 @@ func can_add_items(counts: Dictionary) -> bool:
 ## Phase 296 — the held durable item that does `work` (an `Equipment.workTraits` work: "mine", "fell", "dig",
 ## "build", "pickLock", "dissect", "cutBone") fastest, by `EquipmentRules.work_speed`; broken items (durability 0)
 ## are skipped and ties keep the pack's order. Returns the item_id, or "" when nothing held can do it. With a stone
-## pick and a ferrite pick held, the ferrite one wins as soon as it is in the pack.
+## pick and a ferrite pick held, the ferrite one wins as soon as it is in the pack. (tests/inspection only: work reads the held item)
 func find_for_work(work: String) -> String:
 	var best := ""
 	var best_speed := 0.0
