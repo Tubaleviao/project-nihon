@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:35f87a61e84bbb9b36a753ca1e599f0586a440b28ac95e8eabd5cd7beac85a4b",
+  "schemaHash": "sha256:b6a861d7057db5f417029338d090093d17f4c278abdb2f1daf161f1d4013489d",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -24242,10 +24242,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "bed",
+              "archetype": "raft",
               "parts": {
-                "frame": "Thornwood",
-                "mattress": "Duskfiber"
+                "deck": "Thornwood",
+                "lashing": "Duskfiber"
               },
               "scale": 1
             }
@@ -24453,10 +24453,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "chest",
+              "archetype": "boat",
               "parts": {
-                "box": "Thornwood",
-                "band": "Ferrite"
+                "hull": "Thornwood",
+                "nails": "Ferrite"
               },
               "scale": 1
             }
@@ -24663,7 +24663,7 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "ingot",
+              "archetype": "nails",
               "parts": {
                 "body": "Ferrite"
               },

@@ -20,7 +20,7 @@ module.exports = {
       weight:    { type: 'decimal', description: 'kg per raft', defaultValue: 40.0 },
       rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
       stackable: { type: 'boolean', description: 'False; one raft per slot', defaultValue: false },
-      shape: itemShape({ archetype: 'bed', parts: { frame: 'Thornwood', mattress: 'Duskfiber' } }),
+      shape: itemShape({ archetype: 'raft', parts: { deck: 'Thornwood', lashing: 'Duskfiber' } }),
       durability: { type: 'integer', description: 'Structural integrity', defaultValue: 200 },
     },
     relations: {
@@ -55,7 +55,7 @@ module.exports = {
       weight:    { type: 'decimal', description: 'kg per boat', defaultValue: 120.0 },
       rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
       stackable: { type: 'boolean', description: 'False; one boat per slot', defaultValue: false },
-      shape: itemShape({ archetype: 'chest', parts: { box: 'Thornwood', band: 'Ferrite' } }),
+      shape: itemShape({ archetype: 'boat', parts: { hull: 'Thornwood', nails: 'Ferrite' } }),
       durability: { type: 'integer', description: 'Structural integrity', defaultValue: 800 },
     },
     relations: {
@@ -88,7 +88,7 @@ module.exports = {
       weight:    { type: 'decimal', description: 'kg per nail', defaultValue: 0.05 },
       rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
       stackable: { type: 'boolean', description: 'True; stacks per slot', defaultValue: true },
-      shape: itemShape({ archetype: 'ingot', parts: { body: 'Ferrite' } }),
+      shape: itemShape({ archetype: 'nails', parts: { body: 'Ferrite' } }),
       durability: { type: 'integer', description: 'Structural integrity', defaultValue: 50 },
     },
     relations: {

@@ -87,6 +87,7 @@ ARCHETYPE_BOUNDS = {
     "hearth": (0.70, 0.30, 0.70), "waystone": (0.50, 1.20, 0.40), "bed": (0.60, 0.40, 1.00),
     "chest": (0.80, 0.60, 0.70), "door": (0.90, 2.00, 0.16), "lockpick": (0.04, 0.22, 0.04),
     "shovel": (0.16, 1.00, 0.06), "stick": (0.05, 0.05, 0.62), "hammer": (0.08, 0.55, 0.20), "pebble": (0.16, 0.10, 0.16),
+    "raft": (0.56, 0.14, 0.96), "boat": (0.52, 0.38, 1.24), "nails": (0.12, 0.17, 0.12),
 }
 
 
@@ -361,6 +362,30 @@ def _chest(rng):
     return {"box": prism(1, 0.0, 0.46, (0, 0), (0.28, 0.38)), "band": band}
 
 
+def _raft(rng):
+    """Phase 234: five logs side by side, lashed across at both ends."""
+    deck = []
+    for i in range(-2, 3):
+        deck += cylinder(2, -0.45, 0.45, (i * 0.1, 0.05), 0.05, n=6)
+    lashing = prism(1, 0.0, 0.11, (-0.3, 0), (0.03, 0.27)) + prism(1, 0.0, 0.11, (0.3, 0), (0.03, 0.27))
+    return {"deck": deck, "lashing": lashing}
+
+
+def _boat(rng):
+    """Phase 234: a planked hull, narrow at the keel, with a nailed gunwale and one thwart."""
+    hull = prism(1, 0.0, 0.32, (0, 0), (0.42, 0.12), (0.6, 0.24))
+    nails = prism(1, 0.32, 0.36, (0, 0), (0.61, 0.25)) + prism(1, 0.24, 0.28, (0, 0), (0.04, 0.23))
+    return {"hull": hull, "nails": nails}
+
+
+def _nails(rng):
+    """Phase 234: a few nails standing on their points, each with a flat head."""
+    body = []
+    for dz, dx in ((-0.03, -0.03), (0.03, -0.02), (0.0, 0.035), (-0.035, 0.03)):
+        body += cylinder(1, 0.0, 0.14, (dz, dx), 0.004, 0.007, n=6) + cylinder(1, 0.14, 0.155, (dz, dx), 0.016, n=6)
+    return {"body": body}
+
+
 def _door(rng):
     hinge = prism(1, 0.3, 0.4, (0, -0.41), (0.05, 0.02)) + prism(1, 1.5, 1.6, (0, -0.41), (0.05, 0.02)) \
         + prism(1, 0.9, 1.0, (0.06, 0.32), (0.02, 0.03))
@@ -398,6 +423,7 @@ ARCHETYPES = {
     "potion": _potion, "rations": _rations, "hearth": _hearth, "waystone": _waystone,
     "bed": _bed, "chest": _chest, "door": _door, "lockpick": _lockpick,
     "shovel": _shovel, "hammer": _hammer, "stick": _stick, "pebble": _pebble,
+    "raft": _raft, "boat": _boat, "nails": _nails,
 }
 
 

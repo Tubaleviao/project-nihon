@@ -593,8 +593,7 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
   that is not a locale key or is missing. The `vehicle.*` label and refusal rows are already in `locale/ui.csv`
   (en and pt_BR), and the item, tech and book names are in `locale/content.csv`. CI runs the check.
   The tier is checked against the recipe's highest skill guard and the durability against the item; heading
-  is persisted. The raft and boat reuse the bed and chest shape archetypes until the runtime PR gives them
-  their own.
+  is persisted. The raft, boat and nails have their own shape archetypes (`raft`, `boat`, `nails`) in `tools/gen_item_assets.py`.
 - **Runtime:** a vehicle is a world entity placed on water deeper than its draft, owned by the
   player who placed it (structure ownership rules, Phase 205). Mounting reuses the mount flow
   (Phase 216): interact to board, the vehicle moves with the rider's input, dismount on shore. A
