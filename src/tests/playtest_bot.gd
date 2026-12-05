@@ -23,6 +23,7 @@ extends Node
 ##   build_report(steps) -> Dictionary        — static: steps + run verdict + hard failures
 ##   report_markdown(report) -> String        — static
 ##   step_names() -> Array                    — static, the fixed step order (filtered by `--playtest-only a,b`)
+const PlaytestFightShare := preload("res://src/tests/playtest_fight_share.gd")
 const WorldClock := preload("res://src/world/world_clock.gd")
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd"); const _DigPit := preload("res://src/tests/playtest_dig_pit.gd")
@@ -1682,8 +1683,7 @@ func _step_fight() -> Array:
 	var body: Dictionary = _root._player.get_world_pos()
 	var at: Dictionary = WorldPos.normalized({"chunk": body["chunk"], "local": (body["local"] as Vector3) + Vector3(FIGHT_RANGE_M, 0.0, 0.0)})
 	_root._creature.set_instance_pos(iid, at)   # stood on the surface there by the slice
-	var rounds := 0
-	var ok := false
+	var rounds := 0; var ok := false
 	var clips: Array = []   # Phase 287: the combo's clips
 	while rounds < 20 and not ok:
 		GameBus.admin_healed.emit()   # healed: a downed body respawns at chunk (0, 0), off the ground
@@ -1696,23 +1696,11 @@ func _step_fight() -> Array:
 	# Phase 143: the screenshot that follows shows the target as a rigged model, not a box.
 	var modelled: bool = ok and await _until(func(): return _root._creature.has_model(iid), STEP_TIMEOUT_SECS)
 	var why := "drawn as a model" if modelled else "no model node (%s)" % _model_diag(iid)
-	# Phase 312: the HP share the wire carries falls with the fight (first the hits above, then a nearly dead target
-	# takes the last blow), and reads 0 at the end.
-	var share_first: float = _root._battle.hp_share(iid)
-	_root._battle._hp_state[iid] = 1.0
-	var kill_rounds := 0
-	while kill_rounds < 6 and _root._battle.hp_share(iid) > 0.0:
-		GameBus.admin_healed.emit()
-		GameBus.combat_round_requested.emit("player", iid)
-		kill_rounds += 1
-		await _until(func(): return false, 0.7)
-	var share_last: float = _root._battle.hp_share(iid)
-	var share_ok: bool = share_first >= 0.0 and share_first < 1.0 and share_last == 0.0
-	var left_hp: float = _root._battle.get_hp(iid)
-	_root._creature.despawn_instance(iid)   # the bot's target must not outlive the step
+	var share: Dictionary = await PlaytestFightShare.fall_to_zero(self, iid)   # Phase 312: the HP share falls to 0
+	var left_hp: float = _root._battle.get_hp(iid); _root._creature.despawn_instance(iid)   # the bot's target must not outlive the step
 	# Phase 161: the kill leaves a body; a knife in hand takes its pelt and meat into the bag.
 	var harvested := await _harvest_after_kill(cid)
-	return [ok and share_ok and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), hp share %.2f to %.2f, %s, player %.1f m from the surface; %s" % [cid, left_hp, rounds, ",".join(clips), share_first, share_last, why, gap, harvested[1]]]
+	return [ok and share["ok"] and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), hp share %.2f to %.2f, %s, player %.1f m from the surface; %s" % [cid, left_hp, rounds, ",".join(clips), share["first"], share["last"], why, gap, harvested[1]]]
 
 ## Kill `creature_key` beside the player through the real death path, harvest the body with a knife and
 ## check the bag holds what came off. Chances are pinned to 1 so the check does not depend on a roll.
