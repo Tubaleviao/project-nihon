@@ -1696,11 +1696,23 @@ func _step_fight() -> Array:
 	# Phase 143: the screenshot that follows shows the target as a rigged model, not a box.
 	var modelled: bool = ok and await _until(func(): return _root._creature.has_model(iid), STEP_TIMEOUT_SECS)
 	var why := "drawn as a model" if modelled else "no model node (%s)" % _model_diag(iid)
+	# Phase 312: the HP share the wire carries falls with the fight (first the hits above, then a nearly dead target
+	# takes the last blow), and reads 0 at the end.
+	var share_first: float = _root._battle.hp_share(iid)
+	_root._battle._hp_state[iid] = 1.0
+	var kill_rounds := 0
+	while kill_rounds < 6 and _root._battle.hp_share(iid) > 0.0:
+		GameBus.admin_healed.emit()
+		GameBus.combat_round_requested.emit("player", iid)
+		kill_rounds += 1
+		await _until(func(): return false, 0.7)
+	var share_last: float = _root._battle.hp_share(iid)
+	var share_ok: bool = share_first >= 0.0 and share_first < 1.0 and share_last == 0.0
 	var left_hp: float = _root._battle.get_hp(iid)
 	_root._creature.despawn_instance(iid)   # the bot's target must not outlive the step
 	# Phase 161: the kill leaves a body; a knife in hand takes its pelt and meat into the bag.
 	var harvested := await _harvest_after_kill(cid)
-	return [ok and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), %s, player %.1f m from the surface; %s" % [cid, left_hp, rounds, ",".join(clips), why, gap, harvested[1]]]
+	return [ok and share_ok and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), hp share %.2f to %.2f, %s, player %.1f m from the surface; %s" % [cid, left_hp, rounds, ",".join(clips), share_first, share_last, why, gap, harvested[1]]]
 
 ## Kill `creature_key` beside the player through the real death path, harvest the body with a knife and
 ## check the bag holds what came off. Chances are pinned to 1 so the check does not depend on a roll.
