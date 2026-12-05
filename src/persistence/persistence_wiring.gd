@@ -138,6 +138,7 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		"creatures":       creatures,
 		"colonization":    root._colonization.to_data(),
 		"clock":           root._clock.to_data(),
+		"safeStarts":      root._creature.safe.to_data() if root._creature != null else [],   # Phase 308
 		"settlements":     root._settlements.to_data() if root._settlements != null else {},
 		# Phase 204 — clans (world format 3). A record without them is from before clans: its settlements migrate.
 		"clans":           root._clans.to_data() if root._clans != null else {},
@@ -517,6 +518,8 @@ func load_world_records() -> void:
 	root._registry.names_from_data(root._loaded_world.get("names", {}))
 	root._colonization.from_data(root._loaded_world.get("colonization", {}))
 	root._clock.from_data(root._loaded_world.get("clock", {}))
+	if root._creature != null:
+		root._creature.safe.from_data(root._loaded_world.get("safeStarts", []))   # Phase 308
 	root._weather.from_data(root._loaded_world.get("weather", []))
 	if root._tree != null:
 		root._tree.pending_spots_from_data(root._loaded_world.get("treeSpots", {}))

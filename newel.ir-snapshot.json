@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:4f0e8dd73b979eb73f3bc45a34b6b3cf13217214a170e56fa91429e4d19a01a5",
+  "schemaHash": "sha256:3288d207583da52041259ca677123a2fc0a706e3ef564a53a295a36854110684",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -48878,6 +48878,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 24
+          },
+          "newcomerSafeRadius": {
+            "name": "newcomerSafeRadius",
+            "type": "decimal",
+            "description": "Phase 308: no hostile creature spawns within this of a new character's first spawn point, and wanderers turn back at its edge, m",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 150
+          },
+          "newcomerSafeDensity": {
+            "name": "newcomerSafeDensity",
+            "type": "decimal",
+            "description": "Phase 308: share of the usual creature density kept inside the safe radius, 0 to 1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.4
           },
           "resourceRadiusMetres": {
             "name": "resourceRadiusMetres",

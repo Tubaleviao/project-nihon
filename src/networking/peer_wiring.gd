@@ -82,6 +82,8 @@ func _on_player_joined(peer_id: int, player_id: String, reconnected: bool) -> vo
 	TickProbe.begin("window_moves")
 	root._chunk_manager.set_peer_center(peer_id, peer_window_chunk(peer_id), true)
 	root._chunk_manager.refresh(false)
+	# Phase 308 — the creatures round the player exist before the snapshot, so it carries them.
+	root._chunk_manager.prespawn_contents_around(peer_window_chunk(peer_id), PRESPAWN_RING_CHUNKS)
 	TickProbe.end()
 	TickProbe.begin("snapshots")
 	root._snapshot_wiring.send_snapshot(peer_id, root._snapshot_wiring.build_snapshot(peer_id))
@@ -101,6 +103,9 @@ func first_boot_spawn() -> Variant:
 			if not str(placed.get("message", "")).is_empty():
 				print("[Spawn] %s" % placed["message"])  # a catalog key, shown to remote peers in their locale
 	return root._local_spawn
+
+## Phase 308 — chunks round a joining peer whose contents spawn before its snapshot (96 m AOI = 3 chunks).
+const PRESPAWN_RING_CHUNKS := 3
 
 ## Phase 53 — where a NEW player lands: beside the friend whose handle they gave, else on habitable
 ## land far from every colonized region. Returns { position, source, message } (empty when the
@@ -128,6 +133,8 @@ func place_new_player(player_id: String, friend_code: String) -> Dictionary:
 		return {}
 	root._colonization.note_home(Vector2i(floori(found.x / TerrainSlice.CHUNK_METERS), floori(found.z / TerrainSlice.CHUNK_METERS)))
 	GameBus.newcomer_boulders_requested.emit(Vector2(found.x, found.z), player_id)   # Phase 303: rock at hand
+	if root._creature != null:
+		root._creature.safe.note(Vector2(found.x, found.z))   # Phase 308: a safe start round a first spawn only
 	return { "position": found, "source": source, "message": message }
 
 ## The live position of the player behind `handle`: the local player's body, else the registry.

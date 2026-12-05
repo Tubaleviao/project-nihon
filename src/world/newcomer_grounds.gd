@@ -15,6 +15,7 @@ const FALLBACK := {
 	"allowedCreatures": ["ForestBoar"], "allowedAggression": ["passive", "neutral"], "maxCreatureTier": 1,
 	"looseDensityInside": 0.35, "looseDensityOutside": 0.02, "looseRegrowSeconds": 180.0,
 	"pickReachMetres": 3.0, "claimRadiusMetres": 24.0, "resourceRadiusMetres": 120.0, "spawnRadiusMetres": 300.0,
+	"newcomerSafeRadius": 150.0, "newcomerSafeDensity": 0.4,
 }
 
 ## seed -> Array of Vector2 centres (world X/Z). Filled by `centres`.

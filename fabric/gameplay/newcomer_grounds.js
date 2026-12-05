@@ -17,6 +17,8 @@ const GROUNDS = {
   looseRegrowSeconds: 180,                       // a picked item is back after this long
   pickReachMetres: 3,                            // how close a player stands to pick one up
   claimRadiusMetres: 24,                         // no structure within this of a ground's centre
+  newcomerSafeRadius: 150,                       // Phase 308: around a new character's FIRST spawn point (not a bed respawn): no hostile creature spawns, density reduced, wanderers turn back at the edge, m
+  newcomerSafeDensity: 0.4,                      // Phase 308: the share of the usual creature density inside that radius
   resourceRadiusMetres: 120,                     // within this of each spawn point: trees, rock, soil, items, creatures
   spawnRadiusMetres: 300,                        // a spawn lies within this of a ground's centre
 }
@@ -46,6 +48,8 @@ function newcomerGroundsProblems(d, refs) {
   if (!(d.resourceRadiusMetres >= 40)) p.push('resourceRadiusMetres must be at least 40')
   if (!(d.resourceRadiusMetres <= d.radiusMetres)) p.push('resourceRadiusMetres must fit inside radiusMetres')
   if (!(d.spawnRadiusMetres > 0 && d.spawnRadiusMetres <= d.radiusMetres)) p.push('spawnRadiusMetres must be in (0, radiusMetres]')
+  if (!(d.newcomerSafeRadius > 0 && d.newcomerSafeRadius <= d.spawnRadiusMetres)) p.push('newcomerSafeRadius must be in (0, spawnRadiusMetres]')
+  if (!(d.newcomerSafeDensity >= 0 && d.newcomerSafeDensity <= 1)) p.push('newcomerSafeDensity must be in 0..1')
   if (!(d.claimRadiusMetres > 0 && d.claimRadiusMetres < d.spawnRadiusMetres)) p.push('claimRadiusMetres must be in (0, spawnRadiusMetres)')
   for (const b of d.biomes || []) if (!refs.biomes.includes(b)) p.push(`biome ${b} is not a biome`)
   if (!(d.biomes || []).length) p.push('biomes is empty')
@@ -88,6 +92,8 @@ const NewcomerGrounds = defineEntity({
     looseRegrowSeconds:   { type: 'decimal', description: 'Seconds until a picked loose item is back', defaultValue: GROUNDS.looseRegrowSeconds },
     pickReachMetres:      { type: 'decimal', description: 'Reach for picking a loose item up, m', defaultValue: GROUNDS.pickReachMetres },
     claimRadiusMetres:    { type: 'decimal', description: 'No structure within this of a ground centre, m', defaultValue: GROUNDS.claimRadiusMetres },
+    newcomerSafeRadius:   { type: 'decimal', description: 'Phase 308: no hostile creature spawns within this of a new character\'s first spawn point, and wanderers turn back at its edge, m', defaultValue: GROUNDS.newcomerSafeRadius },
+    newcomerSafeDensity:  { type: 'decimal', description: 'Phase 308: share of the usual creature density kept inside the safe radius, 0 to 1', defaultValue: GROUNDS.newcomerSafeDensity },
     resourceRadiusMetres: { type: 'decimal', description: 'Resource guarantee radius around each spawn point, m', defaultValue: GROUNDS.resourceRadiusMetres },
     spawnRadiusMetres:    { type: 'decimal', description: 'A spawn lies within this of a ground centre, m', defaultValue: GROUNDS.spawnRadiusMetres },
   },

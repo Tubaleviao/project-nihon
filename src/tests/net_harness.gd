@@ -155,7 +155,7 @@ var _work_dur: float = 0.0
 static func steps() -> Array:
 	return [
 		{ "name": "handshake",         "compare": true },
-		{ "name": "snapshot_complete", "compare": true },
+		{ "name": "snapshot_complete", "compare": true }, { "name": "join_creatures", "compare": true },
 		{ "name": "lan_discovery",     "compare": true },
 		{ "name": "chop_in_reach",     "compare": true },
 		{ "name": "chop_out_of_reach", "compare": false },
@@ -417,7 +417,7 @@ func run(root: Node, role: String) -> void:
 			_finish()
 			return
 	await _step_handshake()
-	await _step_snapshot_complete(); await LateSteps.new().lan_discovery(self)   # Phase 297
+	await _step_snapshot_complete(); await LateSteps.new().lan_discovery(self); await LateSteps.new().join_creatures(self)   # Phases 297, 308
 	await _capture_spare_target()
 	await _step_chop_in_reach()
 	await _step_chop_out_of_reach()

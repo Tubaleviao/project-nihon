@@ -37,6 +37,9 @@ const CORPSE_SECONDS := 8.0
 ## Seconds after death a corpse model keeps offering itself to `corpse_handoff` (a client's carcass record can
 ## arrive a little after the death state).
 const HANDOFF_SECONDS := 3.0
+## Phase 308 — a model that appears in view grows from nothing over this long, so a creature never pops in.
+const APPEAR_SECONDS := 0.5
+
 ## Phase 157 — seconds the body takes to travel from where it was struck to its landing, and the arc's height.
 const FALL_SECONDS := 0.35
 const FALL_ARC_M := 0.25
@@ -328,7 +331,7 @@ func attach(iid: String, inst: Dictionary) -> bool:
 	node.transform = Transform3D(Basis(), pos)
 	models[iid] = {"node": node, "tree": tree, "speed": 0.0, "last_pos": pos, "last_exact": inst.get("pos", {}), "yaw": 0.0,
 		"loco": -1, "dead_at": -1.0, "fall_t": 1.0, "fall_from": pos_of_scene(pos), "corpse_s": corpse_seconds(cid), "state": str(inst["state"]), "swing_left": 0.0, "swing": 0, "swing_seen": 0,
-		"give": CreatureBody.squash_of(cid), "squash": Vector2.ZERO, "squash_dir": Vector3.ZERO}
+		"give": CreatureBody.squash_of(cid), "squash": Vector2.ZERO, "squash_dir": Vector3.ZERO, "appear": 0.0}
 	model_attached.emit(iid)
 	return true
 
@@ -440,7 +443,10 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		m["fall_t"] = float(m["fall_t"]) + delta
 		var u := clampf(float(m["fall_t"]) / FALL_SECONDS, 0.0, 1.0)
 		draw_pos = fall_start(m).lerp(pos, u) + Vector3(0.0, DeathPush.arc_height(u, FALL_ARC_M), 0.0)
-	node.transform = Transform3D(_squash_of(iid, m, state, delta) * Basis(Vector3.UP, float(m["yaw"])), draw_pos)
+	var grown := appear_scale(float(m["appear"]))
+	if grown < 1.0:
+		m["appear"] = float(m["appear"]) + delta
+	node.transform = Transform3D((_squash_of(iid, m, state, delta) * Basis(Vector3.UP, float(m["yaw"]))).scaled(Vector3.ONE * grown), draw_pos)
 	if state == "dead":
 		if float(m["dead_at"]) < 0.0:
 			m["dead_at"] = 0.0
@@ -474,6 +480,10 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		RigTree.travel_once(tree, tree.get(RigTree.PLAYBACK_PARAM), RigTree.node_for_state(s))
 	RigTree.apply_motion(tree, float(m["speed"]), blend_for_speed(float(m["speed"])))
 
+
+## Phase 308 — the size, 0 to 1, of a body `age` seconds after it appeared (a smooth ease).
+static func appear_scale(age: float) -> float:
+	return smoothstep(0.0, 1.0, clampf(age / APPEAR_SECONDS, 0.0, 1.0))
 
 ## Phase 192 — this frame's squash basis for a model: a spring pulls the squash toward the contact's depth
 ## times the type's give, so a bump presses in, overshoots into a little stretch when released and

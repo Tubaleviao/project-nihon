@@ -460,6 +460,7 @@ func move_instance(instance_id: String, delta: Vector3) -> void:
 ## a step from outside to inside is refused (one already inside may leave). A tamed creature is not wild.
 func _turned_back_at_ground(instance_id: String, cur: Dictionary, delta: Vector3) -> bool:
 	var seed_v := _world_seed()
+	if str(_instances[instance_id].get("tamed_by", "")) == "" and safe.turns_back(creature_table.get(str(_instances[instance_id].get("creature_id", "")), null), cur, delta): return true   # Phase 308: hostile wanderers turn back
 	if not NewcomerGrounds.has_grounds(seed_v):
 		return false
 	var inst: Dictionary = _instances[instance_id]
@@ -652,6 +653,8 @@ func spawn_for_chunk(chunk_pos: Vector2i) -> void:
 			_warn_missing_spawn_fields(creature_id, chance, amp)
 			pack = SpawnRoll.pack_size(_world_seed(), chunk_pos, creature_id, pack,
 					1.0 if chance == null else float(chance) * season_mult, 0.0 if amp == null else float(amp))
+		if safe.contains_local(chunk_pos, Vector2(half_chunk, half_chunk)):
+			pack = int(ceil(float(pack) * safe.density()))   # Phase 308: a reduced (never emptied) density round a first spawn
 		pack = mini(pack, MAX_PACK_MEMBERS)
 		var to_spawn: int = pack - int(surviving_by_species.get(creature_id, 0))
 		if to_spawn <= 0:
@@ -692,12 +695,14 @@ func _spawn_members(creature_id: String, chunk_pos: Vector2i, count: int) -> int
 				blocked += 1
 			elif _outside_ground_list(creature_id, chunk_pos, spot):
 				pass   # Phase 261: a member whose spot falls inside a ground it is not allowed in is never spawned
+			elif safe.blocks(creature_table.get(creature_id, null), chunk_pos, spot): pass   # Phase 308: no hostile spawns in a safe radius
 			else:
 				_spawn(creature_id, chunk_pos, idx)
 			spawned += 1
 		idx += 1
 	return blocked
 
+const SafeStart := preload("res://src/creature/safe_start.gd"); var safe := SafeStart.new()   # Phase 308: first spawn points' safe radius
 ## Phase 206 — `(world_xz: Vector2) -> bool`: true where no creature may spawn (inside a structure's circle).
 ## Set on the host by the structure wiring; unset, nothing is blocked. A creature that walks in is not removed.
 var spawn_blocked: Callable = Callable()

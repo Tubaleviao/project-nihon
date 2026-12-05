@@ -24,6 +24,9 @@ expect('aggressive in allowedAggression fails', (d) => { d.allowedAggression.pus
 expect('a radius below the tutorial needs fails', (d) => { d.radiusMetres = 300; d.spawnRadiusMetres = 200; d.resourceRadiusMetres = 100; }, /radiusMetres 300 is below/);
 expect('a resource radius outside the ground fails', (d) => { d.resourceRadiusMetres = 2000; }, /resourceRadiusMetres must fit/);
 expect('a resource radius too small fails', (d) => { d.resourceRadiusMetres = 10; }, /resourceRadiusMetres must be at least/);
+expect('a zero safe radius fails', (d) => { d.newcomerSafeRadius = 0; }, /newcomerSafeRadius/);
+expect('a safe radius beyond the spawn radius fails', (d) => { d.newcomerSafeRadius = 5000; }, /newcomerSafeRadius/);
+expect('a safe density above 1 fails', (d) => { d.newcomerSafeDensity = 2; }, /newcomerSafeDensity/);
 expect('no grounds fails', (d) => { d.count = 0; }, /count must be/);
 expect('an unknown biome fails', (d) => { d.biomes.push('Nowhere'); }, /Nowhere is not a biome/);
 expect('outside density above inside fails', (d) => { d.looseDensityOutside = 0.9; }, /looseDensityOutside/);

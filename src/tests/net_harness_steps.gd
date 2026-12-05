@@ -243,6 +243,12 @@ static func join_host(h: Node) -> Error:
 		return ERR_INVALID_PARAMETER
 	return h._root._networking.join(str(a["host"]), int(a["port"]))
 
+## Phase 308 — a client that joined sees at least one creature within a second of the snapshot: the host spawned
+## the contents round the spawn before the snapshot was built, so the creatures rode it.
+func join_creatures(h: Node) -> void:
+	var ok: bool = await h._await_until(func() -> bool: return h._root._creature.get_all_instances().size() > 0, 1.0)
+	h._report("join_creatures", h.verdict(ok, true), "creatures_on_join" if ok else "no_creature_within_1s")
+
 func lan_discovery(h: Node) -> void:
 	if h._role == "host":
 		var answered: bool = await h._await_until(func() -> bool:
@@ -634,11 +640,18 @@ func predicted_edit(h: Node) -> void:
 		if a[0] == seq:
 			ack_usec = int(a[2])
 	var own: Array = remesh.samples.slice(n0).filter(func(s: Dictionary) -> bool: return bool(s["primary"]))
+	if own.is_empty():
+		# A slow runner can still be building on a worker when the answer lands: give it a bounded wait to attach.
+		await h._await_until(func() -> bool: return remesh.samples.slice(n0).any(func(s: Dictionary) -> bool: return bool(s["primary"])), h._step_timeout() * 2.0)
+		own = remesh.samples.slice(n0).filter(func(s: Dictionary) -> bool: return bool(s["primary"]))
 	var visible_usec: int = int(own[0]["at_usec"]) if not own.is_empty() else 0
 	var visible_first: bool = visible_usec > 0 and ack_usec > 0 and visible_usec <= ack_usec
 	# On loopback the answer can beat any build; without the native mesher the build waits for a worker.
 	var profile := str(net.net_profile)
-	var must_lead: bool = NativeBuilderScript.is_native() and NetProfilesScript.rtt_ms(profile) > 0.0
+	# Only a main-thread (synchronous or prebuilt) rebuild must lead the answer: a worker build races the round trip
+	# against a shared runner's scheduler (main CI: lead0 under wan_br), so it is reported and must still attach.
+	var must_lead: bool = NativeBuilderScript.is_native() and NetProfilesScript.rtt_ms(profile) > 0.0 \
+		and not own.is_empty() and bool(own[0]["sync"])
 	var kept: bool = confirmed and not pred.is_pending(seq) and voxel.get_voxel_height_at(xz) < top
 	print("[Harness] predicted_edit profile=%s network %.1f ms, visible %.1f ms after the completion (%s frames, %s), %s the confirmation" % [
 		profile if profile != "" else "loopback", float(ack_usec - t0) / 1000.0, float(visible_usec - t0) / 1000.0 if visible_usec > 0 else -1.0,
@@ -658,7 +671,7 @@ func predicted_edit(h: Node) -> void:
 	GameBus.block_edit_acked.disconnect(on_ack)
 	GameBus.block_edit_rolled_back.disconnect(on_rolled)
 	await h._await_settle(1.0 * h._time_scale)
-	var ok: bool = predicted and kept and (visible_first or not must_lead) and predicted2 and back and restored and pred.pending_count() == 0
+	var ok: bool = predicted and kept and not own.is_empty() and (visible_first or not must_lead) and predicted2 and back and restored and pred.pending_count() == 0
 	h._report("predicted_edit", h.verdict(ok, true), "predicted-confirmed-refused-rolled-back" if ok
 		else "predicted%d-kept%d-lead%d-predicted2_%d-back%d-restored%d" % [int(predicted), int(kept), int(visible_first or not must_lead),
 			int(predicted2), int(back), int(restored)])
