@@ -67,3 +67,18 @@ static func water_depth(level: float, natural: float, ground_top: float) -> floa
 	if natural >= level:
 		return 0.0
 	return maxf(0.0, level - ground_top)
+
+## Water depth (metres) under a body at `p` (scene frame of `terrain`): `ground_top` is `(xz, natural) -> float`, the
+## ground as it stands now. 0 with no terrain (a rig).
+static func depth_under(terrain: Object, p: Vector3, ground_top: Callable) -> float:
+	if terrain == null or not terrain.has_method("get_height_at"):
+		return 0.0
+	var xz := Vector2(p.x, p.z)
+	var natural := float(terrain.get_height_at(xz))
+	var level := float(preload("res://src/terrain/hydrology.gd").level_for(terrain, p.x, p.z))
+	return water_depth(level, natural, float(ground_top.call(xz, natural)))
+
+## Horizontal speed of a body aboard a vehicle: the vehicle's water speed when there is water under it, `on_foot` (its
+## own walking or swimming speed) otherwise, so a beached rider walks at the speed the host caps on foot. Pure.
+static func aboard_speed(on_foot: float, vehicle_speed: float, over_water: bool) -> float:
+	return vehicle_speed if over_water and vehicle_speed > 0.0 else on_foot

@@ -432,7 +432,7 @@ func _test_vehicle_next_id() -> void:
 	_drop(b)
 
 func _test_vehicle_aboard_speed() -> void:
-	assert_eq(PlayerSlice.aboard_speed(4.5, 3.6, true), 3.6, "afloat a wading rider moves at the raft's speed, not faster")
-	assert_eq(PlayerSlice.aboard_speed(2.7 * 1.3, 3.6, true), 3.6, "a speed bonus does not carry the rider past the boat")
-	assert_eq(PlayerSlice.aboard_speed(4.5, 3.6, false), 4.5, "a beached rider walks at their own speed")
-	assert_eq(PlayerSlice.aboard_speed(4.5, 0.0, true), 4.5, "on foot in water the body's own speed stands")
+	assert_eq(VehicleRules.aboard_speed(4.5, 3.6, true), 3.6, "afloat a wading rider moves at the raft's speed, not faster")
+	assert_eq(VehicleRules.aboard_speed(2.7 * 1.3, 3.6, true), 3.6, "a speed bonus does not carry the rider past the boat")
+	assert_eq(VehicleRules.aboard_speed(4.5, 3.6, false), 4.5, "a beached rider walks at their own speed")
+	assert_eq(VehicleRules.aboard_speed(4.5, 0.0, true), 4.5, "on foot in water the body's own speed stands")
