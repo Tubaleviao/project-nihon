@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–257, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,10 +41,9 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 4 | 234 | Boats |
-| 5 | 258 | The public wiki and the community channels |
-| 6 | 299 | Many registries: signed entries, gossip and no single owner |
-| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 5 | 299 | Many registries: signed entries, gossip and no single owner |
+| 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -79,7 +78,6 @@ Why this order:
   floating objects, far ground), since every later screenshot shows them; 305 comes after 247 because it reuses
   247's drawn-surface sampling. Then the first minutes (morning start, creatures on arrival), then the hand and the
   hotbar (309 before 310 and 311, which read the held item), then combat feedback and the skill wheel.
-- **258 late.** A public wiki and Discussions matter once there are players to read them.
 - **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs parked Phase
   227 (design-only) first.
 - **251 last.** A standing checkpoint, never closed. Each session's findings become new phases placed
@@ -258,7 +256,7 @@ says decisions are proposed publicly.
 | 255 | The first release: `v0.1.0` from the release workflow | Done ([phases-255.md](docs/roadmap-history/phases-255.md)) |
 | 256 | A binary wire format for the hot packets | Done ([phases-256.md](docs/roadmap-history/phases-256.md)) |
 | 257 | Split files named by what they do | Done ([phases-257.md](docs/roadmap-history/phases-257.md)) |
-| 258 | The public wiki and the community channels | Open |
+| 258 | The public wiki and the community channels | Done ([phases-258.md](docs/roadmap-history/phases-258.md)) |
 
 ### Next: the first hour, from nothing (Phases 259–266)
 
@@ -919,27 +917,6 @@ findings come back as new phases.
   creature HP or damage shown in a fight; stations on U and no prompt for what is interactive; a new world starting
   at night; creatures appearing late and out of nothing; work using any tool in the pack instead of the held one;
   no durability in the hotbar or details on right click; the same skill shown several times in the skill window.
-
-## Phase 258 — The public wiki and the community channels
-
-`npm run generate` writes `wiki/` from the fabric on every merge and nobody can read it without a
-clone; "Public wiki deployment" has been in the Deferred list since Phase 9. The constitution's
-`CommunityOwnsTheFuture` says decisions are proposed publicly and ratified by contributor consensus,
-and the repository has no Discussions and no place a proposal could be made. This phase comes after
-Phases 252 and 255 because a wiki and a forum for a project nobody may legally fork or download
-would be empty.
-
-- A GitHub Pages workflow (`pages.yml`) builds `wiki/` with VitePress (or the static generator
-  Newel's wiki generator targets) on every push to `main` and deploys it; the bible is linked from it.
-- The README links the wiki and the Discussions, and `CONTRIBUTING.md` says where proposals go.
-- Enabling Discussions and Pages are repository settings: filed as a GitHub issue for the owner, the
-  number recorded here.
-
-**Acceptance criteria**
-- `pages.yml` builds the site in CI on pull requests touching `wiki/`, `fabric/` or the workflow,
-  and fails on a broken internal link (the generator's link check, or `lychee` over the output).
-- A GitHub issue asks the owner to enable Pages and Discussions; this phase records its number.
-- After the issue closes, the README's wiki link returns 200 from a CI step on `main`.
 
 ## Phase 271 — The skill wheel: professions around the edge, shared skills in the centre
 
@@ -1993,7 +1970,7 @@ metres, which a whole planet cannot afford (about 250 TB at 2 m).
 - **Physics ragdolls** — Phase 157 animates deaths with a host-chosen landing spot and authored
   clips, so the headless server stays deterministic. A client-only ragdoll blend on top is later
   polish.
-- **Public wiki deployment** — now Phase 258 (filed 2026-11-12; deferred from Phase 9 until then).
+- **Public wiki deployment** — done in Phase 258 (filed 2026-11-12; deferred from Phase 9 until then).
 - **Voxel techniques from GDVoxelPlayground** — <https://github.com/JorisAR/GDVoxelPlayground>
   (MIT) was evaluated and not adopted wholesale: it ray-marches a fixed 128³ GPU grid, which does
   not fit an unbounded streamed world with a headless server. Worth borrowing later, CPU-side and

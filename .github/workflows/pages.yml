@@ -1,0 +1,94 @@
+name: Pages
+
+# Builds the generated wiki/ and bible/ markdown into a static site (site/build.mjs) and deploys it to
+# GitHub Pages. The build fails on any broken internal link, so a pull request that breaks one is red.
+#
+# Deployment is gated on the PAGES_ENABLED repository variable. Until the owner enables Pages and
+# Discussions (issue #817), the deploy job is skipped, so main stays green. Once Pages is enabled and
+# the variable is set to `true`, every push to main that touches these paths deploys the site, and the
+# verify step checks that the wiki link in the README answers 200.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wiki/**'
+      - 'bible/**'
+      - 'fabric/**'
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'wiki/**'
+      - 'bible/**'
+      - 'fabric/**'
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install site dependencies
+        working-directory: site
+        run: npm ci
+
+      # Exits 1 and names each broken internal link.
+      - name: Build (fails on a broken internal link)
+        working-directory: site
+        run: node build.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          # The build writes to <repo>/site-dist (site/build.mjs resolves it from its own folder).
+          path: site-dist
+
+  deploy:
+    # Only deploys queue on the pages group, so a PR build never replaces a pending main deploy.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    name: Deploy to GitHub Pages
+    needs: build
+    # Skipped until the owner enables Pages and sets the PAGES_ENABLED variable (issue #817).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PAGES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/deploy-pages@v4
+        id: deployment
+
+      # Pages can take a while to go live after a deploy, so retry for up to five minutes.
+      - name: verify
+        env:
+          WIKI_URL: https://tubaleviao.github.io/project-nihon/
+        run: |
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$WIKI_URL")
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            [ "$i" -lt 10 ] && sleep 30
+          done
+          echo "::error::$WIKI_URL did not return 200 after 10 attempts"
+          exit 1

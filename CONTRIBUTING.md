@@ -47,8 +47,10 @@ playing the game becomes a GitHub issue rather than a criterion.
 - **Credit what you borrow.** Code, textures or other material from another source gets a row in
   [THIRD_PARTY.md](THIRD_PARTY.md) in the same pull request, and a compatible licence.
 
-## Design decisions
+## Proposals and decisions
 
-Major design decisions follow the `CommunityOwnsTheFuture` principle: propose them publicly, and
-they are ratified by contributor consensus. Open an issue describing the change before writing a
-large fabric or gameplay pull request.
+Design and process decisions are proposed in [GitHub Discussions](https://github.com/Tubaleviao/project-nihon/discussions),
+in the Proposals category (Ideas until Proposals exists), and are ratified by contributor consensus
+(`CommunityOwnsTheFuture`). Bugs and concrete work go in Issues; roadmap phases stay in
+[ROADMAP.md](ROADMAP.md). Open an issue describing a change before writing a large fabric or gameplay
+pull request.

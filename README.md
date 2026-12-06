@@ -6,6 +6,10 @@ An open-source sandbox MMORPG where players build a civilization. The world is p
 
 Licensed under the [MIT licence](LICENSE). Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md). The private `assets-prod/` art submodule is not covered by this licence.
 
+Wiki (the design bible, generated from the fabric): [tubaleviao.github.io/project-nihon](https://tubaleviao.github.io/project-nihon/)
+
+Discussions (proposals and decisions): [github.com/Tubaleviao/project-nihon/discussions](https://github.com/Tubaleviao/project-nihon/discussions)
+
 The entire game design bible — materials, skills, creatures, items, world systems — is authored as a [Newel](https://github.com/Tubaleviao/newel) fabric and generated into documentation, runtime assets, and Godot resources.
 
 ---
