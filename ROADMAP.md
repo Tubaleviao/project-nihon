@@ -613,9 +613,15 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
   rider's speed cap aboard is the vehicle's speed × 1.25; no client packet carries a vehicle position (a
   forged `vehicle_moved` falls through `_route_c2h`). Vehicles are saved under the world's `"vehicles"` key
   (no format bump: a missing key is no vehicles) with position, heading, durability and owner; picking up
-  returns the item with its durability. Tests: `vehicle_tests.gd`, `vehicle_net_tests.gd`; harness step
-  `vehicle_crossing` (the host grants the raft and lays a fixture lake beside the rendezvous, since the
-  harness world has no pinned lake there). Not built: sinking at durability 0, repair, a placement ghost.
+  returns the item with its durability. Positions are WorldPos records (exact far from the origin). Only the
+  owner or their clan boards; when the driver leaves, the next rider takes the helm; a downed rider is taken
+  off; a rider cannot mount a creature while aboard (`mount.refused.aboard`); the vehicle speed cap holds only
+  over water. A packed vehicle weighs nothing in the pack (its hull carries it), so the 120 kg boat can be
+  crafted and picked up. Tests: `vehicle_tests.gd`, `vehicle_net_tests.gd`; harness step `vehicle_crossing`
+  (the client crafts the raft at a bench, places, boards and crosses a fixture lake the host lays beside the
+  rendezvous, since the harness world has no pinned lake there; both peers report the same final position to
+  0.1 m, and a forged mid-crossing `vehicle_moved` never makes the host's raft jump). Not built: sinking at
+  durability 0, repair, a placement ghost.
 - Labels and refusal reasons (`vehicle.refuse.too_shallow`, `vehicle.refuse.full`, …) are `I18n.t()` keys in `en` and
   `pt_BR`.
 
