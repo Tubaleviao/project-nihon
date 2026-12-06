@@ -27,6 +27,7 @@ func register() -> void:
 	_run_test("mount: #593 the real _in_water reads a wired CreatureSlice", _test_mount_593_real_in_water)
 	_run_test("mount: #593 a ford-wide stream is not water for a ground mount", _test_mount_593_ford_water)
 	_run_test("mount: #565 rider offset, combined speed caps and Ctrl+M", _test_mount_565_offset_caps_keys)
+	_run_test("mount: Phase 234 a rider aboard a vehicle cannot mount, and gets off first", _test_mount_aboard_vehicle)
 
 func _rig() -> Node:
 	_changes = []
@@ -338,4 +339,16 @@ func _test_mount_565_offset_caps_keys() -> void:
 	plain.pressed = true
 	m._unhandled_input(plain)
 	assert_eq(_resolved.back(), ["p1", "mount", true, ""], "plain M mounts the nearest companion")
+	_drop(m)
+
+func _test_mount_aboard_vehicle() -> void:
+	var m := _rig()
+	m.is_aboard_vehicle = func(pid: String) -> bool: return pid == "p1"
+	assert_eq(m.mount("p1", "w1"), "aboard", "a rider aboard a vehicle is refused")
+	assert_false(m.is_mounted("p1"), "the refused rider is not on the creature")
+	assert_eq(m.rider_of("w1"), "", "the creature stays free")
+	assert_true(I18n.has_key("mount.refused.aboard"), "the aboard refusal has a catalog key")
+	assert_eq(m.mount("p1", "w1"), "aboard", "and it stays refused")
+	m.is_aboard_vehicle = func(_pid: String) -> bool: return false
+	assert_eq(m.mount("p1", "w1"), "", "off the vehicle the mount succeeds")
 	_drop(m)

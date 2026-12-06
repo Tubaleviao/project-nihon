@@ -597,6 +597,21 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 					if (v is String or v is int or v is float) and kept_st.size() < 6:
 						kept_st[str(k).left(16)] = str(v).left(64) if v is String else v
 			GameBus.station_intent.emit(str(payload.get("action", "")).left(16), kept_st, placer)
+		"vehicle_intent":
+			# Phase 234 — who places, boards or leaves is the connection's player; the host binds the id and
+			# VehicleSlice checks each intent. A client never sends a vehicle position (no branch for one).
+			var rider = sl._actor_id(sender)
+			if rider == "":
+				sl._refuse_unhandshaked(sender, "vehicle_intent")
+				return
+			var vh_args: Variant = payload.get("args", {})
+			var kept_vh := {}
+			if vh_args is Dictionary:
+				for k: Variant in (vh_args as Dictionary).keys():
+					var v: Variant = vh_args[k]
+					if (v is String or v is int or v is float) and kept_vh.size() < 6:
+						kept_vh[str(k).left(16)] = str(v).left(64) if v is String else v
+			GameBus.vehicle_intent.emit(str(payload.get("action", "")).left(16), kept_vh, rider)
 		"writing_intent":
 			# Phase 209 — who writes or reads is the connection's player, never a name in the payload; the item
 			# is a short string WritingSlice checks against the fabric's writing items and that player's pack.

@@ -603,6 +603,19 @@ water is now the main obstacle on foot, and ground mounts (Phase 216) refuse it.
   client never reports the vehicle's position.
 - **Persistence:** a placed vehicle and its durability are saved with the world; picking it up
   returns the item.
+  **Done** (the runtime PR): `src/world/vehicle_rules.gd` (reads the `Vehicles` table, water depth),
+  `src/world/vehicle_slice.gd` (host-authoritative vehicles: place, board, seats, drive, beach, pick up,
+  save data), `src/world/vehicle_wiring.gd` (bus, packets, tick, speed caps, save/load) and
+  `src/player/vehicle_input.gd` (a hotbar vehicle item is placed with a left click; E boards or gets off,
+  Shift+E picks up). The host drives a vehicle toward its driver's host-known position at no more than the
+  fabric water speed and refuses any step onto water shallower than the draft, so it beaches at the shore;
+  a rider further than the boarding reach from their seat (walking off on the shore) is taken off. The
+  rider's speed cap aboard is the vehicle's speed × 1.25; no client packet carries a vehicle position (a
+  forged `vehicle_moved` falls through `_route_c2h`). Vehicles are saved under the world's `"vehicles"` key
+  (no format bump: a missing key is no vehicles) with position, heading, durability and owner; picking up
+  returns the item with its durability. Tests: `vehicle_tests.gd`, `vehicle_net_tests.gd`; harness step
+  `vehicle_crossing` (the host grants the raft and lays a fixture lake beside the rendezvous, since the
+  harness world has no pinned lake there). Not built: sinking at durability 0, repair, a placement ghost.
 - Labels and refusal reasons (`vehicle.refuse.too_shallow`, `vehicle.refuse.full`, …) are `I18n.t()` keys in `en` and
   `pt_BR`.
 

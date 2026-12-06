@@ -445,6 +445,13 @@ func _route_h2c(payload: Dictionary) -> void:
 				GameBus.station_synced.emit("add", entry)
 		"station_gone":
 			GameBus.station_synced.emit("remove", { "id": str(payload.get("id", "")).left(32) })
+		"vehicle_added", "vehicle_moved":
+			# Phase 234 — the host's vehicle entry (position, seats); VehicleSlice.apply_entry validates it.
+			var vehicle: Variant = payload.get("vehicle", {})
+			if vehicle is Dictionary:
+				GameBus.vehicle_synced.emit("add" if payload.get("type", "") == "vehicle_added" else "move", vehicle)
+		"vehicle_gone":
+			GameBus.vehicle_synced.emit("remove", { "id": str(payload.get("id", "")).left(32) })
 		"tree_cleared":
 			GameBus.tree_cleared.emit(str(payload.get("tree_id", "")))
 		"chat_message":

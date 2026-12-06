@@ -27,6 +27,7 @@ const GearTiers := preload("res://src/character/gear_tiers.gd")
 ## Phase 229 — a skill box whose ability the equipped weapon (or the skill) cannot reach is drawn dimmed.
 const DIMMED := Color(0.5, 0.5, 0.5, 0.8)
 const StationRules := preload("res://src/world/station_rules.gd")
+const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 
 signal slot_selected(index: int, item_id: String)
 ## A drag began from a box; the UI slice uses it to empty the box if it is dropped in the world.
@@ -42,6 +43,7 @@ const KIND_BLOCK := "block"
 const KIND_GEAR := "gear"
 const KIND_SKILL := "skill"
 const KIND_STATION := "station"   # Phase 268 — a station item: selecting it arms the placement ghost
+const KIND_VEHICLE := "vehicle"   # Phase 234 — a raft or boat: selecting it arms the boat placement click
 const KIND_NONE := ""
 const SKILL_PREFIX := "skill:"
 const MAX_ENTRY_LEN := 64
@@ -189,6 +191,8 @@ static func kind_of(entry: String, materials: Dictionary, equip_slot: String) ->
 		return KIND_BLOCK
 	if equip_slot != "":
 		return KIND_GEAR
+	if VehicleRules.is_vehicle_item(entry):
+		return KIND_VEHICLE
 	if StationRules.is_station_item(entry):
 		return KIND_STATION
 	return KIND_NONE
@@ -386,6 +390,7 @@ func select_slot(index: int) -> void:
 func _announce_selection() -> void:
 	slot_selected.emit(selected, selected_item())
 	GameBus.hotbar_station_selected.emit(selected_item() if kind_at(selected) == KIND_STATION else "")
+	GameBus.hotbar_vehicle_selected.emit(selected_item() if kind_at(selected) == KIND_VEHICLE else "")
 	# Phase 280 — the selected item is the held item (a skill box holds nothing).
 	GameBus.held_item_intent.emit("" if kind_at(selected) in [KIND_SKILL, KIND_NONE] else selected_item(), "")
 

@@ -10,8 +10,9 @@ const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")
 const REACH_M := 3.0
 
 ## The candidates within reach of `pos`. `stations` is `StationSlice.get_all_stations()`; `loose` the loose items
-## near the player (`{id, pos: Vector3}`).
-static func gather(pos: Vector3, stations: Array, loose: Array) -> Array:
+## near the player (`{id, pos: Vector3}`); `vehicles` the boats and rafts (`{id, pos: Vector3, aboard: bool}`, `pos`
+## in the same scene frame as `pos`). A vehicle offers to board, or to disembark when the player is aboard it.
+static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array = []) -> Array:
 	var out: Array = []
 	for s in stations:
 		if not (s is Dictionary) or not ((s as Dictionary).get("position", null) is Vector3):
@@ -26,6 +27,13 @@ static func gather(pos: Vector3, stations: Array, loose: Array) -> Array:
 			out.append({ "kind": "station", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
 	for it in loose:
 		out.append({ "kind": "loose", "id": str(it.get("id", "")), "pos": it["pos"], "name_key": "interact.pick_up" })
+	for v: Dictionary in vehicles:
+		var at: Vector3 = v["pos"]
+		if pos.distance_to(at) > REACH_M:
+			continue
+		var aboard := bool(v.get("aboard", false))
+		out.append({ "kind": "vehicle", "id": str(v.get("id", "")), "pos": at, "aboard": aboard,
+			"name_key": "vehicle.disembark" if aboard else "vehicle.board" })
 	return out
 
 ## The angle in radians between `forward` and the direction from `eye` to `at`.

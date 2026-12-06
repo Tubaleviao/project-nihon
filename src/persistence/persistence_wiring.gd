@@ -146,6 +146,8 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		"structures":      root._structures.to_data() if root._structures != null else {},
 		# Phase 208 — chests and doors (world format 5). A record without them turns stockpiles into clan chests.
 		"chests":          root._chest_wiring.to_data(),
+		# Phase 234 — boats and rafts afloat, with their seats left empty (the riders are not saved).
+		"vehicles":        root._vehicle_wiring.to_data(),
 		# Phase 161 — the bodies kills left, with the time each has left.
 		"carcasses":       root._carcass.to_data() if root._carcass != null else {},
 		"weather":         root._weather.to_data() if root._weather != null else [],
@@ -565,6 +567,7 @@ func load_world_records() -> void:
 		if root._structures != null:
 			root._structures.from_data(root._loaded_world.get("structures", {}))
 		root._chest_wiring.load_record(root._loaded_world)
+		root._vehicle_wiring.load_record(root._loaded_world)   # Phase 234
 		if root._carcass != null:
 			root._carcass.from_data(root._loaded_world.get("carcasses", {}))
 		if root._waystones != null:

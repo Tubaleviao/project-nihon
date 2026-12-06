@@ -47,6 +47,8 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/hydrology_tests.gd",
 	"res://src/tests/suites/bed_tests.gd",
 	"res://src/tests/suites/mount_tests.gd",
+	"res://src/tests/suites/vehicle_tests.gd",   # Phase 234
+	"res://src/tests/suites/vehicle_net_tests.gd",
 	"res://src/tests/suites/jump_input_tests.gd",
 	"res://src/tests/suites/structure_tests.gd",
 	"res://src/tests/suites/structure_limits_tests.gd",

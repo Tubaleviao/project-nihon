@@ -824,6 +824,7 @@ mount.refused.not_mounted,You are not mounted.,Você não está montado.
 mount.refused.downed,You cannot mount while down.,Você não pode montar caído.
 mount.refused.tired,Your mount is tired. Let it rest.,Sua montaria está cansada. Deixe-a descansar.
 mount.refused.terrain,Your mount cannot stand here.,Sua montaria não consegue ficar aqui.
+mount.refused.aboard,Get off the vessel first.,Desembarque da embarcação primeiro.
 mount.ok.mount,You mount up.,Você montou.
 mount.ok.dismount,You get off.,Você desmontou.
 vehicle.board,Board,Embarcar

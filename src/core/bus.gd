@@ -992,6 +992,17 @@ signal mount_resolved(player_id: String, action: String, ok: bool, reason: Strin
 ## `instance_id` is the creature the player now rides, or "" once they are on foot.
 signal mount_changed(player_id: String, instance_id: String)
 
+## Phase 234 — boats. action "place" {item, ox, oz, heading} | "board" {id} | "disembark" {} | "pick_up" {id}; client emits with "", host re-emits with the bound id.
+signal vehicle_intent(action: String, args: Dictionary, player_id: String)
+## Host's answer; reason "" or a VehicleSlice code.
+signal vehicle_resolved(player_id: String, action: String, ok: bool, reason: String)
+## Host: a vehicle was placed/moved/seats changed (entry = VehicleSlice.entry) or removed (entry {}).
+signal vehicle_changed(vehicle_id: String, entry: Dictionary)
+## Client: host said "add" | "move" | "remove" ({id}).
+signal vehicle_synced(action: String, entry: Dictionary)
+## Local: the hotbar selected a vehicle item ("" disarms).
+signal hotbar_vehicle_selected(item_id: String)
+
 # ---------------------------------------------------------------------------
 # Chat and admin commands (Phase 85)
 # ---------------------------------------------------------------------------

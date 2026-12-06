@@ -11,6 +11,9 @@ const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 
 ## The candidate E acts on now ({} for none).
 var target: Dictionary = {}
+## `(here: Vector3) -> Array` of the boats and rafts near the player (`{id, pos, aboard}`, scene frame); wired by
+## VehicleWiring (Phase 234). Unset, no vehicle is offered.
+var vehicles_near: Callable = Callable()
 var _prompt: Label = null
 
 func attach(hud: Node) -> void:
@@ -45,7 +48,8 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 				var xz: Vector2 = it["xz"]
 				var h: float = float(ground.call(xz)) if ground.is_valid() else NAN
 				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
-		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose)
+		var vehicles: Array = vehicles_near.call(here) if vehicles_near.is_valid() else []
+		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles)
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()
@@ -90,3 +94,11 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 				GameBus.station_window_requested.emit(str(t["id"]))
 		"lock":
 			GameBus.chest_intent.emit("pick" if shift else ("hit" if ctrl else "use"), { "id": str(t["id"]) }, "")
+		"vehicle":
+			# Phase 234 — Shift picks the boat up; E boards it, or disembarks when aboard.
+			if shift:
+				GameBus.vehicle_intent.emit("pick_up", { "id": str(t["id"]) }, "")
+			elif bool(t.get("aboard", false)):
+				GameBus.vehicle_intent.emit("disembark", {}, "")
+			else:
+				GameBus.vehicle_intent.emit("board", { "id": str(t["id"]) }, "")
