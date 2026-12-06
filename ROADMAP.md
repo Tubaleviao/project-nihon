@@ -28,7 +28,7 @@ introductions of the arcs they belonged to, are archived in
 
 ### Priority order
 
-Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29
+Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
 (first set on 2026-11-10, revised on 2026-11-12 after the
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
@@ -998,6 +998,9 @@ Jump is polled (~371, fly ~1034), the wheel zoom is in `_unhandled_input` (~493)
 - Suite: after clicking the world (or closing the window), Space jumps and the wheel zooms again.
 - Suite: a source audit: every world-input read in `player_slice.gd` and `interact_input.gd` is behind
   `world_input_allowed()`.
+- Suite: opening a window or clicking inside it sets it as the focused window and clicking the world clears it; the
+  focused window's title bar carries the highlight style flag (the look itself is checked by the `craft` step's
+  screenshot, not by a human).
 - Playtest `craft` step crafts with Space in the focused window.
 
 ## Phase 318 — Loose stones and branches by biome, at new spots each time
@@ -1013,6 +1016,8 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
   (a new tree species with its placeholder model) and no stones or branches except branches beside dry trees. Bare
   rock biomes favour stones; forests favour branches. The newcomer grounds stay a multiplier, so the tutorial still
   finds both near the spawn.
+- Every new player-facing name (the dry tree, any new loose kind) goes through `I18n.content` / `I18n.t` with keys in
+  both `en` and `pt_BR` (Phase 267 catalog); the locale check covers them.
 - Runtime: the item for a tile reads the biome table and the nearby trees. A taken item regrows at a new spot: the
   regrowth draws a fresh position (and kind) from a per-tile counter kept in the save, so no spot repeats; positions
   are host-chosen and synced as today.
@@ -1020,8 +1025,8 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
   are not chunk-recorded terrain, so recorded chunks keep their ground).
 
 **Acceptance criteria**
-- `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` proves the validator rejects a biome with no
-  loose-item table and a branch weight in a biome with no trees.
+- `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the
+  validator rejects a biome with no loose-item table and a branch weight in a biome with no tree species.
 - Suite: over a sample of desert tiles away from dry trees there are no stones or branches; beside a dry tree there are
   branches; in a forest branches outnumber stones and every branch is within the radius of a tree.
 - Suite: take an item, let it regrow 20 times: no two regrowths share a spot; the counter survives a save/load.
