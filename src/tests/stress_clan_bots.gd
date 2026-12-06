@@ -270,7 +270,7 @@ func run() -> void:
 		var pack: Dictionary = live().get("world", {}).get("inventories", {}).get(smith_pid, {})
 		var put_item := ""
 		for k: Variant in pack.keys():
-			if not str(k).begins_with("_") and int(pack[k]) > 0:
+			if not str(k).begins_with("_") and str(k) != "StonePick" and int(pack[k]) > 0:   # a chest holds stacks, not a durable tool
 				put_item = str(k)
 				break
 		if put_item != "":
@@ -350,6 +350,7 @@ func _dig_ferrite(i: int) -> void:
 	(bots[i] as Dictionary)["hold"] = true
 	await _pick_loose(i, { "Branch": 1, "LooseStone": 2 }, "loose_home")
 	await _craft(i, "RecipeStonePick", "StonePick")
+	await _hold_item(i, "StonePick")   # Phase 309: work reads the held item only
 	await _until(func(): return not (live().get("world", {}).get("ferrite", []) as Array).is_empty(), 20.0)
 	var f: Array = live().get("world", {}).get("ferrite", [])
 	print("[Clan] digger: StonePick %d, Ferrite aim %s" % [_count(pid, "StonePick"), str(f)])

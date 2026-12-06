@@ -202,7 +202,7 @@ func world_record() -> Dictionary:
 		var inv: Node = _root._registry.get_inventory(str(pid))
 		inventories[str(pid)] = (inv._contents as Dictionary).duplicate() if inv != null and "_contents" in inv else {}
 		if inv != null:
-			for held: String in ["Chest", "FerriteIngot", "CarpentryBench", "Forge"]:
+			for held: String in ["Chest", "FerriteIngot", "CarpentryBench", "Forge", "StonePick"]:
 				if inv.get_item_count(held) > 0:
 					inventories[str(pid)][held] = inv.get_item_count(held)
 	var techs := {}
