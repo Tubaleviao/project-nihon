@@ -35,6 +35,9 @@ const ARCHETYPES = {
   hammer:     ['head', 'handle'],
   stick:      ['body'],
   pebble:     ['body'],
+  raft:       ['deck', 'lashing'],    // Phase 234
+  boat:       ['hull', 'nails'],
+  nails:      ['body'],
 }
 
 // Materials an item's `hasOne` relations name but its shape deliberately does not draw (e.g. an

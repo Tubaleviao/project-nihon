@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/vehicles.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+swimSpeed = 2.7
+boardReachMetres = 4.0
+vehicles = {"raft":{"item":"Raft","recipe":"RecipeRaft","technology":"TechBasicCarpentry","tier":"novice","waterSpeed":3.6,"seats":2,"durability":200,"draftMetres":0.3,"wearPerKm":2},"boat":{"item":"Boat","recipe":"RecipeBoat","technology":"TechBoatbuilding","tier":"journeyman","waterSpeed":6,"seats":4,"durability":800,"draftMetres":0.8,"wearPerKm":1}}
+labels = {"board":"vehicle.board","disembark":"vehicle.disembark","pick_up":"vehicle.pick_up","seats":"vehicle.seats","durability":"vehicle.durability"}
+refusals = {"too_shallow":"vehicle.refuse.too_shallow","on_land":"vehicle.refuse.on_land","full":"vehicle.refuse.full","out_of_reach":"vehicle.refuse.out_of_reach","not_owner":"vehicle.refuse.not_owner","occupied":"vehicle.refuse.occupied"}
+ownership = "structure"
+input = "mount"
+beach = "stop"
+pickUp = "item"
+persist = ["position","heading","durability","owner"]
+description = "Boats (Phase 234): a raft (early, two seats, wood and fibre) and a boat (later, four seats, planks and nails). A vehicle is placed on water deeper than its draft, owned by the player who placed it, boarded through the mount flow and driven by the host. Ground shallower than its draft stops it. Speeds are metres per second; swimming is the player's base speed times 0.6, and a vehicle must be faster than that. Picking a vehicle up returns its item with its durability."
+tags = ["world-system"]

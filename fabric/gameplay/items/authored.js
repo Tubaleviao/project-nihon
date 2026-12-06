@@ -10,5 +10,6 @@ const magical    = require('./magical')
 const furniture  = require('./furniture')
 const writings   = require('./writings')
 const primitive  = require('./primitive')
+const vehicles   = require('./vehicles')
 
-module.exports = safeMerge('item', tools, weapons, armor, food, components, magical, furniture, writings, primitive)
+module.exports = safeMerge('item', tools, weapons, armor, food, components, magical, furniture, writings, primitive, vehicles)
