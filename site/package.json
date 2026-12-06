@@ -1,0 +1,13 @@
+{
+  "name": "project-nihon-site",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Static site for the generated wiki and bible (GitHub Pages)",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "marked": "15.0.12"
+  }
+}

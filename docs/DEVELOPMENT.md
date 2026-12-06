@@ -187,6 +187,19 @@ are there), and on a pull request labelled `perf`. Label a PR that touches the h
 (`src/networking`, `src/terrain`, `src/persistence`, `src/world`, `src/core`, the stress or playtest
 tooling) so a regression fails the PR and not `main` after the merge.
 
+## Wiki site
+
+The generated `wiki/` and `bible/` markdown is rendered to a static site (no framework) by `site/build.mjs`:
+
+```bash
+cd site && npm ci && node build.mjs   # output in site-dist/ at the repo root
+```
+
+The build exits 1 and names the file and the broken link when an internal link is broken. `pages.yml` runs the
+same build on pull requests that touch `wiki/`, `bible/`, `fabric/` or `site/`. It deploys to GitHub
+Pages on pushes to `main` only once the `PAGES_ENABLED` repository variable is `true` (enabling Pages
+and Discussions is tracked in issue #817).
+
 ## Git hooks
 
 Run `tools/install_hooks.sh` once per clone (it sets `core.hooksPath` to `.githooks`, which worktrees
