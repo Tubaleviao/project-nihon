@@ -58,13 +58,6 @@ static func refusal_key(code: String) -> String:
 static func label_key(name: String) -> String:
 	return str(_dict("labels").get(name, ""))
 
-## How much faster than swimming a vehicle of `kind` moves: waterSpeed / swimSpeed (0 when unknown).
-static func speed_factor(kind: String) -> float:
-	var swim := swim_speed()
-	if swim <= 0.0 or spec(kind).is_empty():
-		return 0.0
-	return float(spec(kind).get("waterSpeed", 0.0)) / swim
-
 ## Depth of water (metres) over a point: `level` is the water surface, `natural` the natural ground, `ground_top`
 ## the ground as it stands now (a dug pit lowers it). Water only lies where the natural ground is below the level;
 ## anything NaN, or dry, is 0.

@@ -148,6 +148,7 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		"chests":          root._chest_wiring.to_data(),
 		# Phase 234 — boats and rafts afloat, with their seats left empty (the riders are not saved).
 		"vehicles":        root._vehicle_wiring.to_data(),
+		"vehicle_next_id": root._vehicle_wiring.next_id(),
 		# Phase 161 — the bodies kills left, with the time each has left.
 		"carcasses":       root._carcass.to_data() if root._carcass != null else {},
 		"weather":         root._weather.to_data() if root._weather != null else [],

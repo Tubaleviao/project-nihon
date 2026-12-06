@@ -16,10 +16,13 @@ const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 
 const REASONS := ["on_land", "too_shallow", "full", "out_of_reach", "not_owner", "occupied"]
-const SILENT := ["bad_args", "no_item", "rate", "cap", "not_aboard", "pack_full", "downed"]
+const SILENT := ["bad_args", "no_item", "rate", "cap", "not_aboard", "pack_full", "downed", "already_aboard"]
 ## Seconds between two intents of one player.
 const INTENT_GAP_SEC := 0.25
 const MAX_VEHICLES := 1024
+## Metres within which a vehicle holds still under its driver: no twitch toward tiny offsets of the reported position
+## (a float32 scene position far from the origin is rounded by up to about 0.125 m an axis).
+const DRIVE_DEADBAND := 0.25
 const MAX_PER_PLAYER := 8
 ## Metres between two seats along the hull.
 const SEAT_SPACING_M := 1.0
@@ -242,7 +245,7 @@ func board(pid: String, vid: String) -> String:
 	if not _vehicles.has(vid):
 		return "bad_args"
 	if _aboard.has(pid):
-		return "occupied"
+		return "already_aboard"   # not "occupied", whose message says someone else is aboard
 	if _is_downed(pid):
 		return "downed"
 	var v: Dictionary = _vehicles[vid]
@@ -309,9 +312,11 @@ func pick_up(pid: String, vid: String) -> String:
 	var item := str(VehicleRules.spec(str(v["kind"])).get("item", ""))
 	if item == "" or not inv.can_add_items({ item: 1 }):
 		return "pack_full"
+	# The item goes into the pack first: a refused add keeps the vehicle afloat instead of losing it.
+	if not bool(inv.add_item(item, 1, [float(v["durability"])])):
+		return "pack_full"
 	_vehicles.erase(vid)
 	_unmesh(vid)
-	inv.add_item(item, 1, [float(v["durability"])])
 	GameBus.vehicle_changed.emit(vid, {})
 	return ""
 
@@ -330,7 +335,11 @@ func drive(vid: String, target: Vector3, dt: float) -> bool:
 	var rec: Dictionary = v["pos"]
 	var hx := abs_x(rec)
 	var hz := abs_z(rec)
+	if float(v["durability"]) <= 0.0:
+		return false   # worn out: it still floats and can be picked up, but no longer sails
 	var to := Vector2(target.x - hx, target.z - hz)
+	if to.length() < DRIVE_DEADBAND:
+		return false
 	var step := minf(to.length(), float(sp.get("waterSpeed", 0.0)) * dt)
 	if step <= 0.0:
 		return false
@@ -515,6 +524,13 @@ func all_vehicles() -> Array:
 	return out
 
 ## Save form: one Dictionary per vehicle, sorted by id.
+## The id the next placed vehicle takes, saved with the world so an id is never reused after a reload.
+func next_id() -> int:
+	return _next_id
+
+func restore_next_id(n: int) -> void:
+	_next_id = maxi(_next_id, n)
+
 func to_data() -> Array:
 	var out: Array = []
 	for vid: String in all_vehicles():

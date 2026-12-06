@@ -37,6 +37,10 @@ func register() -> void:
 	_run_test("vehicle input: a vehicle item is a hotbar vehicle kind", _test_vehicle_hotbar_kind)
 	_run_test("vehicle input: E offers board/disembark and acts with vehicle_intent", _test_vehicle_interact)
 	_run_test("vehicle input: a click request carries the item and a flat offset", _test_vehicle_click_request)
+	_run_test("vehicle: a driver within the deadband holds the boat still; a worn-out boat no longer sails", _test_vehicle_deadband_and_wear)
+	_run_test("vehicle: a rider already aboard boarding another is refused silently, not as occupied", _test_vehicle_already_aboard)
+	_run_test("vehicle: the next id survives a reload, so a picked-up vehicle's id is not reused", _test_vehicle_next_id)
+	_run_test("vehicle: afloat a rider moves at exactly the water speed, on land at their own speed", _test_vehicle_aboard_speed)
 
 ## Lake: deep water on x in [0, 30], a shallow shelf (0.2 m) on (30, 32], a 0.5 m patch on [40, 42], dry land elsewhere.
 func _depth(x: float, _z: float) -> float:
@@ -339,6 +343,7 @@ func _test_vehicle_catalog() -> void:
 		keys.append(VehicleRules.label_key(name))
 	for code: String in VehicleSlice.REASONS:
 		keys.append(VehicleRules.refusal_key(code))
+	keys.append("vehicle.refuse.cap")   # the wiring words the owned-vehicle cap itself
 	for key: String in keys:
 		assert_true(key != "", "%s is named by the fabric" % key)
 		assert_true((cols["en"] as Dictionary).has(key), "%s has an English line" % key)
@@ -387,3 +392,47 @@ func _test_vehicle_click_request() -> void:
 	assert_true(absf(float(r["ox"]) - VehicleInput.PLACE_AHEAD_M) < 0.001 and absf(float(r["oz"])) < 0.001, "facing +X the offset is along +X")
 	assert_true(absf(float(r["heading"]) + PI * 0.5) < 0.001, "facing +X the bow heading is -PI/2 (seat offsets agree)")
 	assert_true(absf(float(VehicleInput.request("Boat", Vector3.UP)["oz"]) + VehicleInput.PLACE_AHEAD_M) < 0.001, "a straight-up camera falls back to -Z")
+
+func _test_vehicle_deadband_and_wear() -> void:
+	var v := _rig()
+	var vid: String = v.place("p1", "raft", Vector3(2, 0, 0), 0.0)
+	var start := _at(v.world_record(vid))
+	assert_false(v.drive(vid, start + Vector3(VehicleSlice.DRIVE_DEADBAND * 0.5, 0, 0), 0.1), "a target inside the deadband does not move the raft")
+	assert_true(_at(v.world_record(vid)) == start, "and the raft has not moved")
+	assert_true(v.drive(vid, Vector3(20, 0, 0), 0.1), "a target further off moves it")
+	v.get_vehicle(vid)["durability"] = 0.0
+	var worn := _at(v.world_record(vid))
+	assert_false(v.drive(vid, Vector3(20, 0, 0), 0.1), "a worn-out raft does not sail")
+	assert_true(_at(v.world_record(vid)) == worn, "and stays where it is")
+	_drop(v)
+
+func _test_vehicle_already_aboard() -> void:
+	var v := _rig()
+	var a: String = v.place("p1", "raft", Vector3(2, 0, 0), 0.0)
+	var b: String = v.place("p1", "raft", Vector3(3, 0, 0), 0.0)
+	_players["p1"] = Vector3(2, 0, 0)
+	assert_eq(v.board("p1", a), "", "the owner boards the first raft")
+	assert_eq(v.board("p1", b), "already_aboard", "boarding a second raft while aboard is its own code")
+	assert_true("already_aboard" in VehicleSlice.SILENT, "and it is silent, not 'someone is aboard'")
+	assert_eq(v.seat_of("p1"), 0, "the rider keeps the helm of the first raft")
+	_drop(v)
+
+func _test_vehicle_next_id() -> void:
+	var a := _rig()
+	var first: String = a.place("p1", "raft", Vector3(2, 0, 0), 0.0)
+	var second: String = a.place("p1", "raft", Vector3(3, 0, 0), 0.0)
+	var saved: Array = a.to_data().filter(func(e: Dictionary) -> bool: return str(e["id"]) == first)
+	var next: int = a.next_id()
+	_drop(a)
+	var b := _rig()
+	b.from_data(saved)
+	b.restore_next_id(next)
+	var third: String = b.place("p1", "raft", Vector3(4, 0, 0), 0.0)
+	assert_true(third != second and third != first, "a new vehicle after the reload takes a fresh id (%s)" % third)
+	_drop(b)
+
+func _test_vehicle_aboard_speed() -> void:
+	assert_eq(PlayerSlice.aboard_speed(4.5, 3.6, true), 3.6, "afloat a wading rider moves at the raft's speed, not faster")
+	assert_eq(PlayerSlice.aboard_speed(2.7 * 1.3, 3.6, true), 3.6, "a speed bonus does not carry the rider past the boat")
+	assert_eq(PlayerSlice.aboard_speed(4.5, 3.6, false), 4.5, "a beached rider walks at their own speed")
+	assert_eq(PlayerSlice.aboard_speed(4.5, 0.0, true), 4.5, "on foot in water the body's own speed stands")

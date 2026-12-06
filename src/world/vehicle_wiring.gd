@@ -143,6 +143,8 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 			key = "placing.refused.no_item"
 		elif reason == "pack_full":
 			key = "placing.refused.full"
+		elif reason == "cap":
+			key = "vehicle.refuse.cap"
 	if not root._is_client and key != "":
 		GameBus.system_message.emit(key, [], player_id)
 	if root._is_client:
@@ -171,14 +173,18 @@ func apply_own_view(data: Dictionary) -> void:
 func _kind_of(vid: String) -> String:
 	return str(slice.get_vehicle(vid).get("kind", "")) if vid != "" and slice != null else ""
 
-## The local rider's vehicle state: the body moves at the boat's water speed while aboard, and a passenger is
+## The local rider's vehicle state: the body moves at the boat's water speed while afloat (on land it walks), and a passenger is
 ## held in their seat (`_hold_local_passenger`).
 func _set_local(vid: String, kind: String, seat: int) -> void:
+	# A passenger handed the helm steps forward to it, so the boat does not turn round and back up to their old seat.
+	var promoted := vid != "" and vid == _local_vid and _local_seat > 0 and seat == 0
 	_local_vid = vid
 	_local_kind = kind if vid != "" else ""
 	_local_seat = seat if vid != "" else -1
 	if root._player != null:
-		root._player.mount_speed_factor = VehicleRules.speed_factor(_local_kind) if vid != "" else 1.0
+		root._player.vehicle_speed = float(VehicleRules.spec(_local_kind).get("waterSpeed", 0.0)) if vid != "" else 0.0
+		if promoted and slice != null and not slice.get_vehicle(vid).is_empty():
+			root._player.place_at_world_pos(slice.get_vehicle(vid)["pos"])
 
 # ---------------------------------------------------------------------------
 # Entries: the host tells everyone, a client applies
@@ -292,6 +298,10 @@ func peer_speed_cap(peer: int) -> float:
 func to_data() -> Array:
 	return slice.to_data() if slice != null else []
 
+func next_id() -> int:
+	return slice.next_id() if slice != null else 1
+
 func load_record(world: Dictionary) -> void:
 	if slice != null:
 		slice.from_data(world.get("vehicles", []))
+		slice.restore_next_id(int(world.get("vehicle_next_id", 0)))

@@ -198,6 +198,9 @@ var carcass_slice: Node = null
 var carrying: bool = false
 var carry_speed_factor: float = 1.0
 var mount_speed_factor: float = 1.0   # Phase 216: the riding factor while mounted (MountSlice)
+## Phase 234 — the water speed (m/s) of the vehicle the local body is aboard, 0 on foot. Afloat, the body moves at
+## exactly this speed (the host's cap for a rider afloat), never a factor on walking or swimming speed.
+var vehicle_speed: float = 0.0
 var mounted: bool = false   # Phase 235: riding (MountSlice sets it with `mount_speed_factor`), so a road's mount multiplier applies
 var admin_speed_factor: float = 1.0   # Phase 182: the admin moves the host set (`/speed`, `/fly`); see `set_admin_moves`
 var flying: bool = false
@@ -947,6 +950,21 @@ func _swimming_now() -> bool:
 		return false
 	return is_swimming(_ground_top_at(xz, natural), sea)
 
+## Phase 234 — horizontal speed of a body aboard a vehicle: the vehicle's water speed when there is water under it,
+## `on_foot` (its own walking or swimming speed) otherwise, so a beached rider walks at the speed the host caps on foot.
+static func aboard_speed(on_foot: float, vehicle_speed: float, over_water: bool) -> float:
+	return vehicle_speed if over_water and vehicle_speed > 0.0 else on_foot
+
+## Whether any water lies over the ground under the body (the host's `is_afloat` test: depth above 0).
+func _over_water_now() -> bool:
+	if terrain_slice == null or not terrain_slice.has_method("get_height_at"):
+		return false
+	var p := get_position()
+	var xz := Vector2(p.x, p.z)
+	var natural := float(terrain_slice.get_height_at(xz))
+	var sea := TerrainSlice.Hydrology.level_for(terrain_slice, p.x, p.z)
+	return natural < sea and _ground_top_at(xz, natural) < sea
+
 ## The ground a body at `xz` stands over: the top of the voxel column (player edits included —
 ## ground built up out of the sea), or `natural` (the generated height) in a rig with no voxel
 ## slice wired.
@@ -985,6 +1003,7 @@ func _move(delta: float) -> void:
 	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted, get_position().y))
 	speed = held_speed(speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0)
 	speed *= stat("moveSpeedFactor") * admin_speed_factor * mount_speed_factor
+	speed = aboard_speed(speed, vehicle_speed, vehicle_speed > 0.0 and _over_water_now())
 	_vel.x = dir.x * speed
 	_vel.z = dir.z * speed
 
