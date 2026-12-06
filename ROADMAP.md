@@ -28,7 +28,7 @@ introductions of the arcs they belonged to, are archived in
 
 ### Priority order
 
-Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29
+Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
 (first set on 2026-11-10, revised on 2026-11-12 after the
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
@@ -40,11 +40,16 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 4 | 234 | Boats |
-| 5 | 258 | The public wiki and the community channels |
-| 6 | 299 | Many registries: signed entries, gossip and no single owner |
-| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 234 | Boats |
+| 2 | 258 | The public wiki and the community channels |
+| 3 | 314 | The selected hotbar item is the hand on both sides |
+| 4 | 315 | Tools go in the hand slot |
+| 5 | 316 | The crafting window opens with Alt+C |
+| 6 | 317 | A focused window owns the input |
+| 7 | 318 | Loose stones and branches by biome, at new spots each time |
+| 8 | 299 | Many registries: signed entries, gossip and no single owner |
+| 9 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 10 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -79,11 +84,14 @@ Why this order:
   floating objects, far ground), since every later screenshot shows them; 305 comes after 247 because it reuses
   247's drawn-surface sampling. Then the first minutes (morning start, creatures on arrival), then the hand and the
   hotbar (309 before 310 and 311, which read the held item), then combat feedback and the skill wheel.
+- **314–318 after 234 and 258 (2026-12-06).** The sixth playtest set. 234 and 258 are already in progress.
+  The hand bugs (314, 315) come first because they block the tutorial's chop and mine steps; 315 needs 314's single
+  hand state.
 - **258 late.** A public wiki and Discussions matter once there are players to read them.
 - **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs parked Phase
   227 (design-only) first.
 - **251 last.** A standing checkpoint, never closed. Each session's findings become new phases placed
-  where the owner says (past sets: 219–224, 259–276, 278–290, 291–296, 304–313).
+  where the owner says (past sets: 219–224, 259–276, 278–290, 291–296, 304–313, 314–318).
 
 ### Next: playtest fixes and the game's front door (Phases 219–226)
 
@@ -403,6 +411,23 @@ in the priority order.
 | 311 | E interacts with the world, and an E shows what it will touch | Done |
 | 312 | A fight you can read: the creature's HP and the damage dealt and taken | Done |
 | 313 | One icon per skill: a unique skill wheel, details on right click | Done |
+
+### Next: the sixth playtest set (Phases 314–318)
+
+Filed by the owner on 2026-12-06 after playing `main` (Phase 251). What was found: with an axe selected in the
+hotbar, the tutorial's chop step still says the tree is cut with bare hands; with a pick selected, mining rock says
+a pick is needed in the hand, and dragging the pick onto the hand slot of the Character window does nothing; the
+crafting window opens with Alt+H instead of Alt+C; with a window open, Space still jumps, the wheel zooms the camera
+and E interacts with the world, and Space does not craft; loose stones and branches come back at the same spots and
+lie the same way in every biome, the desert included. The two hand bugs come first: they block the tutorial.
+
+| Phase | Title | Status |
+|---|---|---|
+| 314 | The selected hotbar item is the hand on both sides: chop and mine with the tool you hold | Open |
+| 315 | Tools go in the hand slot: dragging a pick or an axe onto the hand equips it | Open |
+| 316 | The crafting window opens with Alt+C | Open |
+| 317 | A focused window owns the input: no jumping, zooming or interacting behind it, and Space acts in it | Open |
+| 318 | Loose stones and branches by biome, at new spots each time | Open |
 
 ## Phase 225 — The options window
 
@@ -878,6 +903,135 @@ right mouse drag pans the canvas (`src/ui/zoom_canvas.gd` ~104).
 - Suite: the wheel view builds exactly one button per skill, each with that skill's icon and no text label.
 - Suite: every skill has an icon placeholder at its key, and the keys are unique.
 - Suite: a right click without drag on a skill opens its page; a right drag pans and opens nothing.
+
+## Phase 314 — The selected hotbar item is the hand on both sides
+
+Owner's playtest, 2026-12-06: in the tutorial's chop step, with a stone axe placed in the hotbar and selected, the
+work bar still says the tree is cut with bare hands. With a pick selected, mining rock says "Precisa de uma picareta
+na mão para minerar rocha" (`hold.needs_pick`). Phase 309 made the selected hotbar item the held item, but the hand
+is read from two sources:
+
+- The work bar's label (`src/player/work_hold.gd` ~383, fallback `work.tool.hands`) and the pick check
+  (`src/terrain/voxel_edit.gd` `needs_pick` → `_held_pick`, and `src/core/work_host.gd` ~74) go through
+  `inventory.held_for_work`, whose `hand_resolver` is `HeldItemWiring._hand_of_owner`
+  (`src/character/held_item_wiring.gd` ~70). On the host it reads `_held[pid]`; on a client it reads the avatar
+  (`GearTiers.wielded`), which changes only when the host echoes a `held` packet. If that echo does not reach the
+  selecting peer itself, the client keeps bare hands.
+- The host refuses a `held_item_intent` for an item not yet in the pack and clears the hand, and nothing holds it again
+  when the item arrives later (`_recheck` only clears). Placing the axe in the box and then crafting or picking it up,
+  or a rate-limited intent, leaves the box selected and the hand empty.
+
+What changes:
+
+- One source for the hand: the host's held state. The host syncs the holder's own held item to its own peer (not only
+  to the AOI of others), and the client's `hand_resolver` reads that synced value, never the avatar's mesh.
+- A selected box whose item enters the pack later is held at that moment (on the host, from the pack change); a
+  deferred intent is applied on the next tick and synced.
+- The work bar names the held tool the host will use for that action; the tutorial's chop and mine checks read the
+  same resolver.
+
+**Acceptance criteria**
+- Suite: select a box holding a stone axe on a client: after the host's sync, `held_for_work("fell")` on the client
+  and on the host both return the axe, and the work bar label is the axe's name, not `work.tool.hands`.
+- Suite: select an empty box, then add a stone pick to it: the host holds the pick without a new intent, and
+  `needs_pick` is false on both sides.
+- Suite: a rate-limited selection is applied on the next host tick.
+- Harness: a client selects a pick box and mines rock; the host accepts the hold, and no `hold.needs_pick` reaches the
+  client. Playtest `tutorial` and `mine` steps stay green.
+
+## Phase 315 — Tools go in the hand slot
+
+Owner's playtest, 2026-12-06: dragging a pick onto the hand slot of the Character window does not equip it. The drop
+check (`src/ui/ui_sheet_hud.gd` `slot_accepts_drop` ~321) requires `EquipmentRules.slot_of(id) == slot`, which reads
+the item's `equipmentSlot`; since Phase 295 only `veilsteellongsword` has one (`MainHand`), so picks, axes, shovels and
+every other hand item are refused. A drag from the hotbar (`kind == "hotbar"`) is always refused.
+
+- The fabric derives each item's slot from its `equipmentCategory` (hand categories — tools, weapons — go to
+  `MainHand`, shields to `OffHand`, …), so no hand item lacks a slot; the validator rejects an equipment category with
+  no slot. Fabric PR first, then the runtime PR.
+- The hand slot accepts a drop from the bag and from the hotbar. Equipping through the hand slot and selecting the item
+  in the hotbar are the same act: the item becomes the held item (Phase 314's host state), and the hotbar selection
+  moves to its box if it has one.
+- A refused drop shows why (`equip.refused.<reason>`, both locales) instead of doing nothing.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `tools/check_equipment.js` (or the existing equipment checker) proves the
+  validator rejects a hand category with no slot.
+- Suite: every item with a hand `equipmentCategory` has `slot_of == "MainHand"`.
+- Suite: dropping a stone pick from the bag and from the hotbar onto the hand slot equips it, and
+  `held_for_work("mine")` returns it on host and client.
+- Suite: dropping a chest armour on the hand slot is refused with a localized reason; locale check passes.
+
+## Phase 316 — The crafting window opens with Alt+C
+
+Owner's playtest, 2026-12-06: crafting opens with Alt+H; C is what a player looks for. Alt+C is free
+(`window_shortcut_tests.gd` lists C as unused).
+
+- `src/ui/window_shortcuts.gd` `TABLE`: crafting moves from `KEY_H` to `KEY_C`; H is freed.
+- Every hint, tooltip and tutorial line that names the crafting shortcut reads it from the table (no literal "H").
+
+**Acceptance criteria**
+- Suite: Alt+C opens and closes the crafting window; Alt+H opens nothing; the shortcut table has no duplicate key.
+- Suite: a source audit finds no hard-coded `Alt+H`/`KEY_H` for crafting; the tutorial's crafting hint shows Alt+C in
+  both locales.
+
+## Phase 317 — A focused window owns the input
+
+Owner's playtest, 2026-12-06: with a window open, Space still jumps, the mouse wheel zooms the camera, E interacts with
+the world, and so on. The only gate on world input is `PlayerSlice.world_input_allowed()` (`src/player/player_slice.gd`
+~345: frozen, creation, pause, `TextFocus.is_typing()`); `UiSlice.any_window_open()` is read only by Esc and close-all.
+Jump is polled (~371, fly ~1034), the wheel zoom is in `_unhandled_input` (~493), E at ~538.
+
+- A window focus model: opening a window or clicking inside one focuses it; clicking the world, right-click look or
+  closing the window returns focus to the world. The focused window is drawn as such (title bar highlight).
+- While a window has focus, world input is off: movement, jump, fly, wheel zoom, E/interact, hotbar digits, attack and
+  work. `world_input_allowed()` gains the window-focus check, and every world input (polled or event) goes through
+  it. Esc and the Alt+letter window shortcuts still work.
+- Space is the window's primary action: a window may declare one (crafting: craft the selected recipe through
+  `craft_selected()`; others later); Space with no primary action does nothing. Buttons that keep focus must not make
+  Space press them twice (the craft button gets `FOCUS_NONE` or the primary action consumes the event).
+- The wheel scrolls the focused window's list if it has one, and never zooms the camera.
+
+**Acceptance criteria**
+- Suite: with the crafting window focused, Space crafts the selected recipe once and the player does not jump; wheel
+  does not change the camera distance; E emits no interact intent; WASD does not move.
+- Suite: after clicking the world (or closing the window), Space jumps and the wheel zooms again.
+- Suite: a source audit: every world-input read in `player_slice.gd` and `interact_input.gd` is behind
+  `world_input_allowed()`.
+- Suite: opening a window or clicking inside it sets it as the focused window and clicking the world clears it; the
+  focused window's title bar carries the highlight style flag (the look itself is checked by the `craft` step's
+  screenshot, not by a human).
+- Playtest `craft` step crafts with Space in the focused window.
+
+## Phase 318 — Loose stones and branches by biome, at new spots each time
+
+Owner's playtest, 2026-12-06: stones and branches lie at the same places very often, and the same in every biome.
+`LooseItemSlice.item_at(seed, tx, tz)` (`src/world/loose_item_slice.gd` ~180) is a pure hash of the world seed and a
+4 m tile: kind, spot and regrowth are fixed, so a taken item comes back at exactly the same spot. Density reads only
+the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never the biome. The desert has no trees
+(`TREES_BY_BIOME` has no Desert entry, `desert.tres` `treeDensity = 0`).
+
+- Fabric (its own PR first): each biome gets a loose-item table — density per kind (stone, branch, later others) — and
+  branches lie only within a radius of a tree (a branch falls from a tree). The desert gets a sparse dry desert tree
+  (a new tree species with its placeholder model) and no stones or branches except branches beside dry trees. Bare
+  rock biomes favour stones; forests favour branches. The newcomer grounds stay a multiplier, so the tutorial still
+  finds both near the spawn.
+- Every new player-facing name (the dry tree, any new loose kind) goes through `I18n.content` / `I18n.t` with keys in
+  both `en` and `pt_BR` (Phase 267 catalog); the locale check covers them.
+- Runtime: the item for a tile reads the biome table and the nearby trees. A taken item regrows at a new spot: the
+  regrowth draws a fresh position (and kind) from a per-tile counter kept in the save, so no spot repeats; positions
+  are host-chosen and synced as today.
+- If initial placement changes world-gen output, bump `TerrainSlice.WORLDGEN_VERSION` and its golden values (loose items
+  are not chunk-recorded terrain, so recorded chunks keep their ground).
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the
+  validator rejects a biome with no loose-item table and a branch weight in a biome with no tree species.
+- Suite: over a sample of desert tiles away from dry trees there are no stones or branches; beside a dry tree there are
+  branches; in a forest branches outnumber stones and every branch is within the radius of a tree.
+- Suite: take an item, let it regrow 20 times: no two regrowths share a spot; the counter survives a save/load.
+- Suite: the newcomer grounds still yield at least one stone and one branch within the tutorial's reach of spawn.
+  Playtest `gather` and `tutorial` steps stay green.
 
 ## Phase 251 — A human playtest: what would make the game fun
 
