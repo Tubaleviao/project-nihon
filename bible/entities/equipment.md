@@ -14,7 +14,7 @@ Equipment categories and traits (Phase 295): every held item is equipment of a c
 | `id` | uuid | yes |  |
 | `damageTypes` | json | yes | The combat damage types a trait deals |
 | `traits` | json | yes | { <Trait>: { damageType, damage } \| { damageType, grades: { <grade>: { damage } } } }, grades weakest first |
-| `categories` | json | yes | { <category>: { hands, clipFamily, combatMultiplier, defaultTraits } } |
+| `categories` | json | yes | { <category>: { hands, slot, clipFamily, combatMultiplier, defaultTraits } }; slot (Phase 315) is the hand slot the category is equipped in; its items take their slot from it |
 | `materialTraits` | json | yes | { <material>: { raise: { <Trait>: +strength }, add: { <Trait>: { strength, grade? } } } } for the working part |
 | `workTraits` | json | yes | { <work>: { bareHands, ways: [{ category?, traits: { <Trait>: { grade? } }, minStrength?, speed }] } } |
 | `combatScale` | decimal | yes | Phase 296: a player's hit deals the held item's combatDamage times this |
