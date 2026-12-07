@@ -6,9 +6,12 @@ const WorkTime := preload("res://src/core/work_time.gd")
 const RigTree := preload("res://src/character/rig_tree.gd")
 const Hotbar := preload("res://src/ui/hotbar.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
+const WorkHold := preload("res://src/player/work_hold.gd")
+const I18n := preload("res://src/core/i18n.gd")
 
 const MAIN := "VeilsteelLongsword"
 const TOOL := "StonePick"
+const AXE := "StoneAxe"
 
 
 func register() -> void:
@@ -22,12 +25,17 @@ func register() -> void:
 	_run_test("held item: a refused box clears the hand, a rate-limited change lands later", _test_refused_clears_and_defers)
 	_run_test("held item: using up the held item syncs empty", _test_pack_empties)
 	_run_test("held item: the hotbar selection is the held item and a skill box holds nothing", _test_hotbar_emits)
+	_run_test("hotbar (314): a (re)join re-sends the selected box's item as the held intent", _test_identity_resends_selected)
 	_run_test("held item: a station is carried at the chest, shrunk to its carried size", _test_station_carried)
 	_run_test("held item (309): work reads the held item, never the rest of the pack", _test_work_reads_hand)
 	_run_test("held item (309): a pack with no hand resolver is bare hands, and resolvers are per pack", _test_unbound_pack_is_bare)
 	_run_test("held item (309): durability is taken from the held item only", _test_wear_from_held)
 	_run_test("held item (309): no work path searches the pack for a tool", _test_no_pack_search_in_work_paths)
 	_run_test("held item (309): every equipment category's model attaches under socket_weapon_r", _test_every_category_attaches)
+	_run_test("held item (314): a client's hand is the host's, synced straight to it; work and the work bar read it", _test_client_hand_is_host_synced)
+	_run_test("held item (314): a selected item that enters the pack later is held with no new intent; no pick is needed on either side", _test_item_entering_pack_is_held)
+	_run_test("held item (314): a rate-limited selection is held on the first host tick after the window, and synced", _test_deferred_lands_next_tick)
+	_run_test("held item (314): the hand is read from one source, never the avatar", _test_one_source_for_the_hand)
 
 
 func _char_fixture() -> Dictionary:
@@ -154,7 +162,9 @@ func _test_host_refusals() -> void:
 	var seen: Array = f["seen"]
 	GameBus.held_item_intent.emit(TOOL, "p1")
 	assert_true(seen.is_empty(), "an item the player does not have is refused and syncs nothing")
+	GameBus.held_item_intent.emit("", "p1")   # Phase 314: an empty box, so the item entering the pack below is not taken up
 	f["inv"].add_item(TOOL, 1)
+	assert_true(seen.is_empty(), "an item entering the pack while no box names it is not held")
 	GameBus.held_item_intent.emit("NoSuchItemAtAll", "p1")
 	assert_true(seen.is_empty(), "an unknown id is refused")
 	GameBus.held_item_intent.emit("skill:Mining", "p1")
@@ -226,6 +236,21 @@ func _test_hotbar_emits() -> void:
 	hb.select_slot(2)
 	GameBus.held_item_intent.disconnect(cb)
 	assert_eq(seen, ["Thornwood", "", ""], "a block is held, a skill box and an empty box hold nothing")
+	hb.free()
+
+
+## Phase 314: a (re)join starts with empty hands on both sides; the selected box's item is sent again on identity.
+func _test_identity_resends_selected() -> void:
+	var seen: Array = []
+	var cb := func(item: String, _pid: String) -> void: seen.append(item)
+	var hb := Hotbar.new()
+	hb.build()
+	hb.slots[0] = "Thornwood"   # build() sized `slots` to its boxes; keep that size
+	hb.select_slot(0)
+	GameBus.held_item_intent.connect(cb)
+	GameBus.player_identity_assigned.emit("p1")
+	GameBus.held_item_intent.disconnect(cb)
+	assert_eq(seen, ["Thornwood"], "the identity re-sends the selected box's item as the held intent")
 	hb.free()
 
 
@@ -367,3 +392,163 @@ func _test_every_category_attaches() -> void:
 		if node != null:
 			assert_eq(str(node.get_meta("socket", "")), "socket_weapon_r", "%s: under socket_weapon_r" % cat)
 	ch.free()
+
+
+## Phase 314 — a host (NetworkingSlice over a MemoryTransport, peer 4 bound to a player) and that player's client (its
+## own pack, wiring and router) in one process: the host's wiring ignores client-only signals and the client's ignores
+## host-only ones. The client's router stays out of the tree: it only turns host packets into bus signals.
+func _net_rig() -> Dictionary:
+	var reg := PlayerRegistry.new()
+	reg.is_authoritative = true
+	add_child(reg)
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.player_registry = reg
+	var wire := MemoryTransport.new([4])
+	n.set_transport(wire)
+	var pid := reg.resolve_identity(4, "")
+	n.set_player_id(4, pid)
+	var host: Node = (load("res://src/core/game_root.gd") as GDScript).new()
+	host._registry = reg
+	host._networking = n
+	host._is_client = false
+	host._held_item_wiring.wire(host)
+	var cinv := InventorySlice.new()
+	add_child(cinv)
+	var client: Node = (load("res://src/core/game_root.gd") as GDScript).new()
+	client._is_client = true
+	client._inventory = cinv
+	client._held_item_wiring.wire(client)
+	var cn := NetworkingSlice.new()
+	cn._role = NetworkingSlice.Role.CLIENT
+	return {"reg": reg, "n": n, "wire": wire, "pid": pid, "host": host, "client": client, "cinv": cinv, "cn": cn}
+
+
+## The `held_own` packets the host sent to peer 4, in order.
+func _own_held_packets(r: Dictionary) -> Array:
+	var wire: MemoryTransport = r["wire"]
+	return wire.outbox.filter(func(o: Dictionary) -> bool:
+		return int(o["peer_id"]) == 4 and str((o["payload"] as Dictionary).get("type", "")) == "held_own")
+
+
+func _free_net_rig(r: Dictionary) -> void:
+	r["client"]._held_item_wiring.unwire()
+	r["host"]._held_item_wiring.unwire()
+	r["cn"].free()
+	r["cinv"].free()
+	r["client"].free()
+	r["host"].free()
+	r["n"].free()
+	r["reg"].free()
+
+
+## Phase 314 — select a box holding a stone axe on a client: after the host's sync, `held_for_work("fell")` on the client
+## and on the host both return the axe, and the work bar names the axe, not bare hands. The host has no position for
+## the holder, so the AOI echo would not reach it: the `held_own` packet does.
+func _test_client_hand_is_host_synced() -> void:
+	var r := _net_rig()
+	var pid: String = r["pid"]
+	var cinv: InventorySlice = r["cinv"]
+	r["reg"].get_inventory(pid).add_item(AXE, 1)
+	cinv.add_item(AXE, 1)   # the client's copy of its pack
+	assert_eq(cinv.held_for_work("fell"), "", "before the host says so the client's hand is empty")
+	r["n"]._route_c2h(4, { "type": "held_intent", "i": AXE })   # the client selected the axe's box
+	assert_eq(r["reg"].get_inventory(pid).held_for_work("fell"), AXE, "the host fells with the axe")
+	var own := _own_held_packets(r)
+	assert_eq(own.size(), 1, "the holder's own client is told, though the host has no position for it yet")
+	r["cn"]._route_h2c((own[0]["payload"] as Dictionary).duplicate())
+	assert_eq(cinv.held_for_work("fell"), AXE, "the client fells with the axe the host synced")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child(vp)
+	var wh: Control = WorkHold.new()
+	vp.add_child(wh)
+	wh.held_provider = func(action: String) -> String: return WorkTime.held_tool(cinv, action)
+	wh.show_work("chop", "Thornwood", 4.0, 1.0, "tree")
+	var label := str(wh._label.text)
+	assert_true(label.contains(I18n.content("item", AXE)), "the work bar names the axe: %s" % label)
+	assert_false(label.contains(I18n.t("work.tool.hands")), "not bare hands")
+	vp.free()
+	r["cn"]._route_h2c({ "type": "held_own", "i": "x".repeat(HeldItem.MAX_ID_CHARS + 1) })
+	assert_eq(cinv.held_for_work("fell"), AXE, "an oversize id from the wire is dropped")
+	r["n"]._route_c2h(4, { "type": "held_intent", "i": "" })
+	own = _own_held_packets(r)
+	assert_eq(str((own[-1]["payload"] as Dictionary).get("i", "?")), "", "an empty box syncs empty hands to the holder")
+	r["cn"]._route_h2c((own[-1]["payload"] as Dictionary).duplicate())
+	assert_eq(cinv.held_for_work("fell"), "", "and the client's hand empties")
+	_free_net_rig(r)
+
+
+## Phase 314 — the selected box names a stone pick the pack does not hold yet; the pick then enters the pack (crafted or
+## picked up): the host holds it from the pack change with no new intent, and `needs_pick` is false on both sides.
+func _test_item_entering_pack_is_held() -> void:
+	var r := _net_rig()
+	var pid: String = r["pid"]
+	var host_pack: Node = r["reg"].get_inventory(pid)
+	var w = r["host"]._held_item_wiring
+	var v := _make_voxel()
+	var intents := [0]
+	var count_intent := func(_i: String, _p: String) -> void: intents[0] += 1
+	GameBus.held_item_intent.connect(count_intent)
+	r["n"]._route_c2h(4, { "type": "held_intent", "i": TOOL })
+	assert_eq(w.held_of(pid), "", "nothing to hold yet")
+	assert_eq(_own_held_packets(r).size(), 0, "and nothing to sync")
+	assert_true(v._edit.needs_pick(true, "Ferrite", host_pack), "with nothing in hand the host would ask for a pick")
+	host_pack.add_item(TOOL, 1)
+	r["cinv"].add_item(TOOL, 1)   # the client's copy of the pack
+	GameBus.held_item_intent.disconnect(count_intent)
+	assert_eq(intents[0], 1, "no new intent was sent")
+	assert_eq(w.held_of(pid), TOOL, "the host holds the pick from the pack change")
+	var own := _own_held_packets(r)
+	assert_eq(own.size(), 1, "and tells the holder's own client")
+	r["cn"]._route_h2c((own[-1]["payload"] as Dictionary).duplicate())
+	assert_false(v._edit.needs_pick(true, "Ferrite", host_pack), "the host's mine check sees the pick in hand")
+	assert_false(v._edit.needs_pick(true, "Ferrite", r["cinv"]), "so does the client's")
+	v.free()
+	_free_net_rig(r)
+
+
+## Phase 314 — a selection over the rate limit waits; a pack change does not jump the limit; the first host tick after
+## the window holds it and syncs it to the holder's own client.
+func _test_deferred_lands_next_tick() -> void:
+	var r := _net_rig()
+	var pid: String = r["pid"]
+	var w = r["host"]._held_item_wiring
+	r["reg"].get_inventory(pid).add_item(TOOL, 1)
+	var now := Time.get_ticks_msec()
+	var full: Array = []
+	for i in HeldItem.RATE_LIMIT:
+		full.append(now)
+	w._stamps[pid] = full
+	r["n"]._route_c2h(4, { "type": "held_intent", "i": TOOL })
+	assert_eq(w.held_of(pid), "", "over the rate limit the selection is not held at once")
+	assert_eq(str(w._deferred.get(pid, "")), TOOL, "it waits")
+	r["reg"].get_inventory(pid).add_item("Thornwood", 1)
+	assert_eq(w.held_of(pid), "", "a pack change does not jump the limit")
+	w.tick(0.0)
+	assert_eq(w.held_of(pid), "", "a tick inside the window holds nothing yet")
+	var aged: Array = []
+	for i in HeldItem.RATE_LIMIT:
+		aged.append(now - HeldItem.RATE_WINDOW_MS - 1)
+	w._stamps[pid] = aged
+	w.tick(0.0)
+	assert_eq(w.held_of(pid), TOOL, "the next host tick holds it")
+	assert_false(w._deferred.has(pid), "the wait is cleared")
+	var own := _own_held_packets(r)
+	assert_true(not own.is_empty() and str((own[-1]["payload"] as Dictionary).get("i", "")) == TOOL, "and syncs it to the holder")
+	r["cn"]._route_h2c((own[-1]["payload"] as Dictionary).duplicate())
+	r["cinv"].add_item(TOOL, 1)
+	assert_eq(r["cinv"].held_for_work("mine"), TOOL, "the client mines with it")
+	_free_net_rig(r)
+
+
+## Phase 314 — the hand work reads is the host's record (synced to the holder), never a body's mesh: the resolver, the
+## work bar, the work host, the pick check and the tutorial never read the avatar.
+func _test_one_source_for_the_hand() -> void:
+	for path in ["res://src/character/held_item_wiring.gd", "res://src/player/work_hold.gd", "res://src/core/work_host.gd",
+			"res://src/core/work_time.gd", "res://src/terrain/voxel_edit.gd", "res://src/tutorial/tutorial_wiring.gd",
+			"res://src/tutorial/tutorial_slice.gd", "res://src/tutorial/tutorial_rules.gd"]:
+		var text := FileAccess.get_file_as_string(path)
+		assert_true(text != "", "%s is readable" % path)
+		assert_false(text.contains("wielded(") or text.contains("held_item_of("), "%s reads the hand through held_for_work, not the avatar" % path)

@@ -112,6 +112,7 @@ func build() -> void:
 	# Phase 229 — the skill boxes dim by the wielded weapon: redraw when the held item or the worn set changes.
 	GameBus.held_item_synced.connect(_on_gear_changed)
 	GameBus.equipment_changed.connect(_on_gear_changed)
+	GameBus.player_identity_assigned.connect(_on_identity_assigned)
 	# Row 1 (keys 1-9) is created first so `_buttons[i]` is box i; it is always visible and the
 	# optional second row sits below it. The arrow's column is mirrored by a spacer so the rows align.
 	_row1 = _make_row(0, COLUMNS)
@@ -392,6 +393,10 @@ func _announce_selection() -> void:
 	GameBus.hotbar_station_selected.emit(selected_item() if kind_at(selected) == KIND_STATION else "")
 	GameBus.hotbar_vehicle_selected.emit(selected_item() if kind_at(selected) == KIND_VEHICLE else "")
 	# Phase 280 — the selected item is the held item (a skill box holds nothing).
+	GameBus.held_item_intent.emit("" if kind_at(selected) in [KIND_SKILL, KIND_NONE] else selected_item(), "")
+
+## Phase 314 — a (re)join starts with empty hands on both sides: the selected box is held again without a re-select.
+func _on_identity_assigned(_player_id: String) -> void:
 	GameBus.held_item_intent.emit("" if kind_at(selected) in [KIND_SKILL, KIND_NONE] else selected_item(), "")
 
 ## Select the box holding `item_id`, without re-announcing when it already is selected.

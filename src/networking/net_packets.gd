@@ -250,6 +250,14 @@ func send_held_item(subject_peer: int, item_id: String, position: Vector3) -> vo
 		return
 	sl._broadcast_aoi({ "type": "held", "peer_id": subject_peer, "i": item_id }, position)
 
+## Phase 314 — host → the holder's own client: the item the host says its player holds ("" for empty hands). Sent
+## straight to that peer, never through the AOI (the host may not have the holder's position yet), so the client's
+## work checks read the host's hand.
+func send_own_held(peer_id: int, item_id: String) -> void:
+	if sl._role != sl.Role.HOST or not sl._connected() or peer_id <= 1:
+		return
+	sl._deliver(peer_id, { "type": "held_own", "i": item_id })
+
 ## Phase 280 — client: forward the selected hotbar item; the host binds it to the connection's player.
 func _on_held_item_intent(item_id: String, _player_id: String) -> void:
 	if sl._role == sl.Role.CLIENT:
