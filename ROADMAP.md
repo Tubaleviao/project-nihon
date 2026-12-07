@@ -1041,6 +1041,9 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
   are host-chosen and synced as today.
 - If initial placement changes world-gen output, bump `TerrainSlice.WORLDGEN_VERSION` and its golden values (loose items
   are not chunk-recorded terrain, so recorded chunks keep their ground).
+- Related open issues, folded in when this phase touches the same code: #634 (the taken/regrow state is not saved, so
+  every picked item returns at once after a host restart, which this phase's saved per-tile counter replaces; a
+  refused pick gives no reason) and the `loose_item_slice.gd` read-budget and redraw items in #801, #789 and #786.
 
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the
@@ -1072,6 +1075,9 @@ findings come back as new phases.
 - Revised 2026-11-13: this phase is a standing checkpoint and is never closed. Each session's issue
   is closed when its findings are filed; the phase itself stays in the priority order, where the
   owner places it.
+
+Open human checks to cover in a session: #133 (frame times and seams on a 20-chunk walk), #134 (walk, mine and build
+10,000 km from the origin) and #674 (does the chibi placeholder rig look good).
 
 **Sessions**
 - 2026-11-06: four bugs and three menus, filed as Phases 219–226.
@@ -2108,6 +2114,9 @@ only to a player who has crafted scissors (style) or dye (colour).
 - A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
 - A net harness step: a client changes its hair colour and a second client sees the new colour on
   that body.
+
+Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
+regions a dye changes.
 
 ## Phase 246 — The regional bake: 2 m erosion detail in 4 km regions
 
