@@ -128,8 +128,8 @@ func _depth_at(x: float, z: float) -> float:
 func _level_at(x: float, z: float) -> float:
 	return float(TerrainSlice.Hydrology.level_for(root._terrain, x, z)) if root._terrain != null else 0.0
 
-## A rider's exact position in world metres (the slice's frame), or null when unknown. The local body reads its
-## own exact position; a remote rider reads the last exact report the host has from their peer.
+## A rider's exact `{chunk, local}` record (the slice's frame), or null when unknown. The local body reads its own
+## exact record; a remote rider reads the host's last exact report from their peer.
 func _rider_position(pid: String) -> Variant:
 	var exact: Dictionary = {}
 	if pid == _local_id():

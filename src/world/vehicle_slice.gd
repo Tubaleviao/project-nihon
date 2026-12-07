@@ -102,14 +102,21 @@ func _gate(player_id: String) -> bool:
 	_last_intent[player_id] = now
 	return true
 
-## A rider position as an exact record: a `{chunk, local}` Dictionary is taken as is, a Vector3 (tests, legacy) is
-## converted. {} when neither.
+## A rider position as an exact record: a `{chunk: Vector2i, local: Vector3}` Dictionary is taken as is, a Vector3
+## (tests, legacy) is converted. Either must have finite components: the value can come from a peer's position report,
+## so anything else is no position. {} when neither.
 static func rider_record(me: Variant) -> Dictionary:
-	if me is Dictionary and (me as Dictionary).has("chunk") and (me as Dictionary).has("local"):
-		return me
-	if me is Vector3:
+	if me is Dictionary:
+		var d: Dictionary = me
+		if d.get("chunk") is Vector2i and d.get("local") is Vector3 and _is_finite_vec(d["local"]):
+			return d
+		return {}
+	if me is Vector3 and _is_finite_vec(me):
 		return WorldPos.from_world((me as Vector3).x, (me as Vector3).y, (me as Vector3).z)
 	return {}
+
+static func _is_finite_vec(v: Vector3) -> bool:
+	return is_finite(v.x) and is_finite(v.y) and is_finite(v.z)
 
 ## Whether the rider (an exact `{chunk, local}` record, or a Vector3 converted by `rider_record`) is within reach of the
 ## record `at`. The offset is taken exactly (`WorldPos.offset_between`), so the answer holds however far from the origin.
@@ -174,10 +181,14 @@ func _owned_count(owner: String) -> int:
 ## Why a vehicle of `kind` cannot be put at `at` ("" when it can): on land (no water), or water shallower than
 ## the kind's draft.
 func place_refusal(kind: String, at: Vector3) -> String:
+	return refusal_at(kind, at.x, at.z)
+
+## `place_refusal` at absolute x and z in metres, as 64-bit floats (exact far from the origin).
+func refusal_at(kind: String, x: float, z: float) -> String:
 	var sp := VehicleRules.spec(kind)
 	if sp.is_empty():
 		return "bad_args"
-	var d := _depth(at.x, at.z)
+	var d := _depth(x, z)
 	if is_nan(d) or d <= 0.0:
 		return "on_land"
 	if d < float(sp.get("draftMetres", 0.0)):
@@ -185,14 +196,24 @@ func place_refusal(kind: String, at: Vector3) -> String:
 	return ""
 
 ## Put a vehicle of `kind` owned by `owner` at `at` (y follows the water level). Returns its id, or "" when refused
-## (water, caps). `durability` < 0 means a new vehicle.
+## (water, caps). `durability` < 0 means a new vehicle. `at` is split into a record first: it is a float32 Vector3, so
+## a far position should come in as an exact record through `place_record`.
 func place(owner: String, kind: String, at: Vector3, heading: float, durability := -1.0) -> String:
+	if not is_finite(at.x) or not is_finite(at.z) or not is_finite(heading):
+		return ""
+	return place_record(owner, kind, WorldPos.from_world(at.x, 0.0, at.z), heading, durability)
+
+## Put a vehicle of `kind` owned by `owner` at the exact `{chunk, local}` record `rec` (y follows the water level).
+## Returns its id, or "" when refused (bad kind or record, water, caps). `durability` < 0 means a new vehicle.
+func place_record(owner: String, kind: String, rec: Dictionary, heading: float, durability := -1.0) -> String:
 	var sp := VehicleRules.spec(kind)
-	if sp.is_empty() or not is_finite(at.x) or not is_finite(at.z) or not is_finite(heading):
+	if sp.is_empty() or rider_record(rec).is_empty() or not is_finite(heading):
 		return ""
 	if _vehicles.size() >= MAX_VEHICLES or _owned_count(owner) >= MAX_PER_PLAYER:
 		return ""
-	if place_refusal(kind, at) != "":
+	var x := abs_x(rec)
+	var z := abs_z(rec)
+	if refusal_at(kind, x, z) != "":
 		return ""
 	var max_dur := float(sp.get("durability", 0.0))
 	var dur := max_dur if durability < 0.0 else clampf(durability, 0.0, max_dur)
@@ -201,9 +222,10 @@ func place(owner: String, kind: String, at: Vector3, heading: float, durability 
 	seats.fill("")
 	var id := "vehicle_%d" % _next_id
 	_next_id += 1
+	var local: Vector3 = rec["local"]
 	_vehicles[id] = {
 		"id": id, "kind": kind, "owner": owner,
-		"pos": WorldPos.from_world(at.x, _level(at.x, at.z), at.z),
+		"pos": WorldPos.normalized({ "chunk": rec["chunk"], "local": Vector3(local.x, _level(x, z), local.z) }),
 		"heading": heading, "durability": dur, "seats": seats,
 	}
 	_sync_mesh(id)
@@ -229,8 +251,8 @@ func place_from(pid: String, item_id: String, offset: Vector3, heading: float) -
 	var mrec := rider_record(_player_pos(pid))
 	if mrec.is_empty():
 		return "bad_args"
-	var at := Vector3(abs_x(mrec), (mrec["local"] as Vector3).y, abs_z(mrec)) + flat
-	var refused := place_refusal(kind, at)
+	var at_rec := WorldPos.normalized({ "chunk": mrec["chunk"], "local": (mrec["local"] as Vector3) + flat })
+	var refused := refusal_at(kind, abs_x(at_rec), abs_z(at_rec))
 	if refused != "":
 		return refused
 	var taken: Dictionary = inv.consume_items_with_durability({ item_id: 1 })
@@ -239,7 +261,7 @@ func place_from(pid: String, item_id: String, offset: Vector3, heading: float) -
 	var removed: Dictionary = taken.get("removed", {})
 	var durs: Array = removed.get(item_id, [])
 	var dur := float(durs[0]) if not durs.is_empty() else -1.0
-	place(pid, kind, at, heading, dur)
+	place_record(pid, kind, at_rec, heading, dur)
 	return ""
 
 # ---------------------------------------------------------------------------
@@ -397,7 +419,7 @@ func step(dt: float) -> void:
 		if driver == "":
 			continue
 		var me: Variant = _player_pos(driver)
-		if me != null:
+		if not rider_record(me).is_empty():
 			drive(vid, me, dt)
 
 ## Host: take off every passenger whose position is gone or further than the board reach from their seat.
