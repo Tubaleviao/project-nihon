@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,15 +40,14 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 234 | Boats |
-| 2 | 314 | The selected hotbar item is the hand on both sides |
-| 3 | 315 | Tools go in the hand slot |
-| 4 | 316 | The crafting window opens with Alt+C |
-| 5 | 317 | A focused window owns the input |
-| 6 | 318 | Loose stones and branches by biome, at new spots each time |
-| 7 | 299 | Many registries: signed entries, gossip and no single owner |
-| 8 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 314 | The selected hotbar item is the hand on both sides |
+| 2 | 315 | Tools go in the hand slot |
+| 3 | 316 | The crafting window opens with Alt+C |
+| 4 | 317 | A focused window owns the input |
+| 5 | 318 | Loose stones and branches by biome, at new spots each time |
+| 6 | 299 | Many registries: signed entries, gossip and no single owner |
+| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -160,7 +159,7 @@ deferred fast-travel item names. Phase 236 is the hair and dye screen the owner 
 |---|---|---|
 | 232 | Water that holds up: lake shores, the river seam and mounts at fords | Done |
 | 233 | Flowing water: a bounded cellular automaton on edited chunks | Parked |
-| 234 | Boats: crossing lakes, rivers and the sea | Open |
+| 234 | Boats: crossing lakes, rivers and the sea | Done |
 | 235 | Roads: built paths that speed travel on foot and on a mount | Done ([phases-235.md](docs/roadmap-history/phases-235.md)) |
 | 236 | Changing hair style and colour: scissors and dye | Parked |
 
@@ -1041,6 +1040,9 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
   are host-chosen and synced as today.
 - If initial placement changes world-gen output, bump `TerrainSlice.WORLDGEN_VERSION` and its golden values (loose items
   are not chunk-recorded terrain, so recorded chunks keep their ground).
+- Related open issues, folded in when this phase touches the same code: #634 (the taken/regrow state is not saved, so
+  every picked item returns at once after a host restart, which this phase's saved per-tile counter replaces; a
+  refused pick gives no reason) and the `loose_item_slice.gd` read-budget and redraw items in #801, #789 and #786.
 
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the
@@ -1072,6 +1074,9 @@ findings come back as new phases.
 - Revised 2026-11-13: this phase is a standing checkpoint and is never closed. Each session's issue
   is closed when its findings are filed; the phase itself stays in the priority order, where the
   owner places it.
+
+Open human checks to cover in a session: #133 (frame times and seams on a 20-chunk walk), #134 (walk, mine and build
+10,000 km from the origin) and #674 (does the chibi placeholder rig look good).
 
 **Sessions**
 - 2026-11-06: four bugs and three menus, filed as Phases 219–226.
@@ -2108,6 +2113,9 @@ only to a player who has crafted scissors (style) or dye (colour).
 - A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
 - A net harness step: a client changes its hair colour and a second client sees the new colour on
   that body.
+
+Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
+regions a dye changes.
 
 ## Phase 246 — The regional bake: 2 m erosion detail in 4 km regions
 
