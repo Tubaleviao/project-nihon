@@ -62,6 +62,8 @@ var _aboard: Dictionary = {}
 var _last_intent: Dictionary = {}
 var _next_id := 1
 var _offset := Vector3.ZERO
+## The scene's origin chunk (`shift_scene_to_origin`): meshes are placed from it exactly, never via an absolute float32.
+var _origin_chunk := Vector2i.ZERO
 var _meshes: Dictionary = {}
 
 func _ready() -> void:
@@ -597,7 +599,7 @@ func _sync_mesh(vid: String) -> void:
 		mi.mesh = box
 		add_child(mi)
 		_meshes[vid] = mi
-	mi.position = WorldPos.to_scene(v["pos"], Vector2i.ZERO) + _offset
+	mi.position = WorldPos.to_scene(v["pos"], _origin_chunk) + _offset
 	mi.rotation.y = float(v["heading"])
 
 func _unmesh(vid: String) -> void:
@@ -610,3 +612,11 @@ func shift_scene(shift: Vector3) -> void:
 	_offset += shift
 	for vid: String in _meshes:
 		(_meshes[vid] as Node3D).position += shift
+
+## The floating origin moved to `origin`: every mesh is placed again from its record relative to the new origin chunk,
+## so a hull far from the world origin is not rounded through an absolute float32 (`RebaseDriver` prefers this).
+func shift_scene_to_origin(_shift: Vector3, origin: Vector2i) -> void:
+	_origin_chunk = origin
+	_offset = Vector3.ZERO
+	for vid: String in _meshes:
+		_sync_mesh(vid)

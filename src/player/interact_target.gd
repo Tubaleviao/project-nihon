@@ -29,9 +29,10 @@ static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array 
 		out.append({ "kind": "loose", "id": str(it.get("id", "")), "pos": it["pos"], "name_key": "interact.pick_up" })
 	for v: Dictionary in vehicles:
 		var at: Vector3 = v["pos"]
-		if pos.distance_to(at) > REACH_M:
-			continue
 		var aboard := bool(v.get("aboard", false))
+		# The boat a rider is aboard is always offered: its back seat sits a full reach behind the helm.
+		if not aboard and pos.distance_to(at) > REACH_M:
+			continue
 		out.append({ "kind": "vehicle", "id": str(v.get("id", "")), "pos": at, "aboard": aboard,
 			"name_key": "vehicle.disembark" if aboard else "vehicle.board" })
 	return out

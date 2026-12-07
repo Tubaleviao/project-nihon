@@ -38,9 +38,7 @@ func make_slice(ctx: GameRoot) -> Node:
 	v.same_clan = func(a: String, b: String) -> bool: return root._clans != null and root._clans.same_clan(a, b)
 	v.inventory_of = func(pid: String) -> Variant: return root._registry.get_inventory(pid) if root._registry != null else null
 	v.local_player_id = func() -> String: return _local_id()
-	v.before_board = func(pid: String) -> void:
-		if root._mount_wiring.slice != null:
-			root._mount_wiring.slice.force_dismount(pid)
+	v.before_board = func(pid: String) -> void: root._mount_wiring.force_dismount(pid)
 	return v
 
 ## Whether `pid` is down. The local rider is read off the live body; a remote rider's HP is the host's registry value
@@ -88,6 +86,25 @@ func _connect_all() -> void:
 	connect_bus(GameBus.vehicle_intent, _forward_intent)
 	connect_bus(GameBus.vehicle_synced, _on_synced)
 	connect_bus(GameBus.player_joined, _on_player_joined)
+	connect_bus(GameBus.player_teleport, _on_teleport)
+	if root._is_client and root.is_inside_tree():
+		connect_bus(root.multiplayer.server_disconnected, _on_host_lost)
+
+## This machine's player was teleported (admin move, waystone): they leave the boat, or the passenger hold would pull
+## them straight back to their seat. The host disembarks its own player at once; a client lets go of the seat, and
+## the host's `validate_riders` disembarks them when their next report is out of reach.
+func _on_teleport(_pos: Dictionary) -> void:
+	if _local_vid == "":
+		return
+	if not root._is_client and slice != null:
+		slice.force_disembark(_local_id())
+	_set_local("", "", -1)
+
+## Client: the host is gone. Its boats and this player's seat went with it.
+func _on_host_lost() -> void:
+	if slice != null:
+		slice.from_data([])
+	_set_local("", "", -1)
 
 func _local_id() -> String:
 	return str(root._registry.local_player_id) if root._registry != null else ""
@@ -140,7 +157,7 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 	if not ok:
 		key = VehicleRules.refusal_key(reason)
 		if reason == "no_item":
-			key = "placing.refused.no_item"
+			key = "vehicle.refuse.no_item"
 		elif reason == "pack_full":
 			key = "placing.refused.full"
 		elif reason == "cap":

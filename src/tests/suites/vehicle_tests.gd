@@ -41,6 +41,8 @@ func register() -> void:
 	_run_test("vehicle: a rider already aboard boarding another is refused silently, not as occupied", _test_vehicle_already_aboard)
 	_run_test("vehicle: the next id survives a reload, so a picked-up vehicle's id is not reused", _test_vehicle_next_id)
 	_run_test("vehicle: afloat a rider moves at exactly the water speed, on land at their own speed", _test_vehicle_aboard_speed)
+	_run_test("vehicle: a rooted or carrying rider afloat does not move at the boat's full speed", _test_vehicle_aboard_speed_held)
+	_run_test("vehicle: a rebase places each hull from its record relative to the new origin chunk", _test_vehicle_mesh_origin)
 
 ## Lake: deep water on x in [0, 30], a shallow shelf (0.2 m) on (30, 32], a 0.5 m patch on [40, 42], dry land elsewhere.
 func _depth(x: float, _z: float) -> float:
@@ -344,6 +346,7 @@ func _test_vehicle_catalog() -> void:
 	for code: String in VehicleSlice.REASONS:
 		keys.append(VehicleRules.refusal_key(code))
 	keys.append("vehicle.refuse.cap")   # the wiring words the owned-vehicle cap itself
+	keys.append("vehicle.refuse.no_item")   # and a placement with no vessel in the pack
 	for key: String in keys:
 		assert_true(key != "", "%s is named by the fabric" % key)
 		assert_true((cols["en"] as Dictionary).has(key), "%s has an English line" % key)
@@ -370,7 +373,12 @@ func _test_vehicle_interact() -> void:
 	assert_eq(c[0]["name_key"], "vehicle.board", "on foot E offers to board")
 	vs[0]["aboard"] = true
 	assert_eq(InteractTarget.gather(Vector3.ZERO, [], [], vs)[0]["name_key"], "vehicle.disembark", "aboard E offers to disembark")
+	var last_seat := VehicleSlice.seat_offset(0.3, 3)   # the boat's back seat, a full reach aft of the helm
+	assert_eq(InteractTarget.gather(Vector3(1.0, 0.0, 0.0) + last_seat + Vector3(0.0, 0.01, 0.0), [], [], vs).size(), 1,
+		"a rider in the last seat is always offered to disembark, however the reach rounds")
+	vs[0]["aboard"] = false
 	assert_eq(InteractTarget.gather(Vector3(10.0, 0.0, 0.0), [], [], vs).size(), 0, "a boat out of reach is no candidate")
+	vs[0]["aboard"] = true
 	var sent: Array = []
 	var rec := func(action: String, args: Dictionary, pid: String) -> void: sent.append([action, args, pid])
 	GameBus.vehicle_intent.connect(rec)
@@ -436,3 +444,28 @@ func _test_vehicle_aboard_speed() -> void:
 	assert_eq(VehicleRules.aboard_speed(2.7 * 1.3, 3.6, true), 3.6, "a speed bonus does not carry the rider past the boat")
 	assert_eq(VehicleRules.aboard_speed(4.5, 3.6, false), 4.5, "a beached rider walks at their own speed")
 	assert_eq(VehicleRules.aboard_speed(4.5, 0.0, true), 4.5, "on foot in water the body's own speed stands")
+
+## The player's `_move` passes the boat speed through `held_speed` and the carry factor before `aboard_speed`.
+func _test_vehicle_aboard_speed_held() -> void:
+	var PlayerSlice := preload("res://src/player/player_slice.gd")
+	assert_eq(VehicleRules.aboard_speed(PlayerSlice.held_speed(4.5, true), PlayerSlice.held_speed(3.6, true), true), 0.0,
+		"an immobilized rider afloat stays still")
+	assert_eq(VehicleRules.aboard_speed(4.5 * 0.5, PlayerSlice.held_speed(3.6, false) * 0.5, true), 1.8,
+		"a rider carrying a load afloat moves at the boat's speed times the carry factor")
+
+func _test_vehicle_mesh_origin() -> void:
+	var v: Node = _rig()
+	v.render_visuals = true
+	_players["p1"] = Vector3(0.0, 0.0, 0.0)
+	var far := Vector2i(40000, -40000)
+	v.from_data([{ "id": "vehicle_1", "kind": "raft", "owner": "p1", "pos": { "chunk": [far.x, far.y], "local": [1.25, 0.5, 2.75] },
+		"heading": 0.0, "durability": 100.0, "seats": [""] }])
+	v.shift_scene_to_origin(Vector3.ZERO, far)
+	var mi: Node3D = null
+	for c in v.get_children():
+		if c is MeshInstance3D:
+			mi = c
+	assert_true(mi != null, "a placed hull has a mesh")
+	if mi != null:
+		assert_eq(mi.position, Vector3(1.25, 0.5, 2.75), "the hull sits at its exact local offset from the new origin chunk")
+	_drop(v)

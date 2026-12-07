@@ -102,6 +102,11 @@ func _on_changed(player_id: String, instance_id: String) -> void:
 	root._networking._broadcast({ "type": "mount_changed", "player": root._networking.redact_for_client(player_id), "instance_id": instance_id })
 
 ## Host: a late joiner learns who already rides what (the broadcast only reaches peers connected at the time).
+## Host: put `player_id` on foot and tell them (a rider boarding a boat, Phase 234).
+func force_dismount(player_id: String) -> void:
+	if slice != null:
+		slice.force_dismount(player_id)
+
 func _on_player_joined(peer_id: int, _player_id: String, _reconnected: bool) -> void:
 	if root._is_client or slice == null or root._networking == null:
 		return

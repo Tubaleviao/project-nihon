@@ -986,7 +986,7 @@ func _move(delta: float) -> void:
 	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted, get_position().y))
 	speed = held_speed(speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0)
 	speed *= stat("moveSpeedFactor") * admin_speed_factor * mount_speed_factor
-	speed = VehicleRules.aboard_speed(speed, vehicle_speed, vehicle_speed > 0.0 and VehicleRules.depth_under(terrain_slice, get_position(), _ground_top_at) > 0.0)   # Phase 234
+	speed = VehicleRules.aboard_speed(speed, held_speed(vehicle_speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0), vehicle_speed > 0.0 and VehicleRules.depth_under(terrain_slice, get_position(), _ground_top_at) > 0.0)   # Phase 234
 	_vel.x = dir.x * speed
 	_vel.z = dir.z * speed
 

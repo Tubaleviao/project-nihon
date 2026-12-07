@@ -839,6 +839,7 @@ vehicle.refuse.out_of_reach,Too far away to board.,Longe demais para embarcar.
 vehicle.refuse.not_owner,This vessel is not yours.,Esta embarcação não é sua.
 vehicle.refuse.occupied,Someone is aboard.,Há alguém a bordo.
 vehicle.refuse.cap,You have placed too many vessels. Pick one up first.,Você colocou embarcações demais. Recolha uma primeiro.
+vehicle.refuse.no_item,You have no raft or boat in your pack.,Você não tem jangada nem barco na mochila.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
 controls.row20,Interact with what the E prompt shows: pick up an item or open a station or chest (Shift+E picks a lock; Ctrl+E hits it),Interagir com o que o E mostra: pegar um item ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia)
 controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
