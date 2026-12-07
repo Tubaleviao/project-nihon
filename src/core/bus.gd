@@ -969,6 +969,10 @@ signal held_item_synced(player_id: String, item_id: String)
 ## Phase 280 — client: the host says peer `peer_id` (this machine's own id included) holds `item_id` ("" none).
 signal peer_held_item_synced(peer_id: int, item_id: String)
 
+## Phase 314 — client: the host says THIS machine's own player holds `item_id` ("" none). Sent to the holder's own
+## connection only (never through the AOI); the client's `hand_resolver` reads it, never the avatar's mesh.
+signal own_held_item_synced(item_id: String)
+
 ## Phase 196 — client: the host's restRegen healed our own resting body by `amount` HP.
 signal player_rest_healed(amount: float)
 

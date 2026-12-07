@@ -1728,3 +1728,73 @@ func waystone_travel(h: Node) -> void:
 	h._report("waystone_travel", h.verdict(got and near, true), "travelled-to-second-stone" if (got and near) else "no_travel-got%d-near%d" % [int(got), int(near)])
 	GameBus.player_teleport.emit(home)
 	await h._await_settle(1.0)
+
+## Phase 314 — the selected hotbar item is the hand on both sides. The host lays a rock boulder beside RENDEZVOUS (where
+## the client reports standing) and gives the client a stone pick without holding it for it; the client selects it
+## (the hotbar's intent), waits for its OWN hand to come back from the host (`held_own`, read through
+## `held_for_work`), and starts a mine on the boulder. The host accepts the hold, and no `hold.needs_pick` notice is
+## sent to or reaches the client. The client cancels the hold once it starts: nothing is mined away.
+const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
+const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
+const PICK_ITEM := "StonePick"
+const PICK_ROCK_XZ := Vector2(10.25, 10.25)   # beside RENDEZVOUS (16, 16), clear of the digs at body + 1.5 m
+const PICK_ROCK_HOVER_M := 2.0   # the aim's height above the ground: on no run's top, so the host takes the column's surface
+
+func pick_mines_rock(h: Node) -> void:
+	var notices := [0]
+	var on_note := func(key: String, _args: Array, target: String) -> void:
+		if key == BouldersRules.needs_pick_key() and (h._role != "host" or target == h._live_bound_id()):
+			notices[0] += 1
+	GameBus.system_message.connect(on_note)
+	var voxel: Node = h._root._voxel
+	if h._role == "host":
+		var bound: String = h._live_bound_id()
+		if bound == "":
+			GameBus.system_message.disconnect(on_note)
+			h._report("pick_mines_rock", "fail", "no_bound_peer")
+			return
+		voxel._edit.lay_boulders([{ "xz": PICK_ROCK_XZ, "radius": 1.0, "height": 0.6, "material": "Ferrite" }])
+		var aim := Vector3(PICK_ROCK_XZ.x, voxel.get_voxel_height_at(PICK_ROCK_XZ) + PICK_ROCK_HOVER_M, PICK_ROCK_XZ.y)
+		var tgt: Dictionary = voxel.work_target(aim, Vector3.UP, {})
+		var rock: bool = bool(tgt.get("natural", false)) and TutorialMarker.is_rock(str(tgt.get("material", "")))
+		var accepted := [false]
+		var peer: int = h._peer_id()
+		var on_anim := func(p: int, kind: String) -> void:
+			if p == peer and kind == "mine":
+				accepted[0] = true
+		GameBus.work_anim_changed.connect(on_anim)
+		var pack: Node = h._root._registry.get_inventory(bound)
+		pack.add_item(PICK_ITEM, 1)   # the client selects it itself: the host sends no held intent here
+		h._root._chest_wiring._push_inventory(bound)
+		var got: bool = await h._await_until(func() -> bool: return bool(accepted[0]), h._step_timeout() * 4.0)
+		var held: bool = h._root._held_item_wiring.held_of(bound) == PICK_ITEM
+		await h._await_settle(2.0 * h._time_scale)   # the client reports while this side still answers
+		GameBus.work_anim_changed.disconnect(on_anim)
+		GameBus.system_message.disconnect(on_note)
+		var ok: bool = rock and got and held and notices[0] == 0
+		h._report("pick_mines_rock", h.verdict(ok, true), "pick-held-mine-accepted" if ok
+			else "rock%d-accepted%d-held%d-notices%d" % [int(rock), int(got), int(held), notices[0]])
+		return
+	var inv: Node = h._root._inventory
+	var started := [false]
+	var on_started := func(_key: String, _dur: float, action: String, _material: String) -> void:
+		if action == "mine":
+			started[0] = true
+	GameBus.work_started.connect(on_started)
+	var has_pick: bool = await h._await_until(func() -> bool: return inv.get_item_count(PICK_ITEM) >= 1, h._step_timeout() * 2.0)
+	var hand := false
+	if has_pick:
+		GameBus.held_item_intent.emit(PICK_ITEM, "")   # what the hotbar sends when the pick's box is selected
+		hand = await h._await_until(func() -> bool: return str(inv.held_for_work("mine")) == PICK_ITEM, h._step_timeout() * 2.0)
+	var no_pick_needed: bool = hand and not voxel._edit.needs_pick(true, "Ferrite", inv)
+	if hand:
+		var aim := Vector3(PICK_ROCK_XZ.x, voxel.get_voxel_height_at(PICK_ROCK_XZ) + PICK_ROCK_HOVER_M, PICK_ROCK_XZ.y)
+		GameBus.work_start_requested.emit("block", "", aim, Vector3.UP, {}, "")
+		await h._await_until(func() -> bool: return bool(started[0]), h._step_timeout() * 2.0)
+		GameBus.work_cancel_requested.emit("")   # the hold is what is checked; nothing is mined away
+	await h._await_settle(1.0 * h._time_scale)   # a late notice would still be counted
+	GameBus.work_started.disconnect(on_started)
+	GameBus.system_message.disconnect(on_note)
+	var ok: bool = hand and no_pick_needed and bool(started[0]) and notices[0] == 0
+	h._report("pick_mines_rock", h.verdict(ok, true), "pick-held-mine-accepted" if ok
+		else "pick%d-hand%d-nopick%d-started%d-notices%d" % [int(has_pick), int(hand), int(no_pick_needed), int(started[0]), notices[0]])

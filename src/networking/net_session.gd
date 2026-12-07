@@ -550,6 +550,11 @@ func _route_h2c(payload: Dictionary) -> void:
 			var held_item: Variant = payload.get("i", "")
 			if sl._role == sl.Role.CLIENT and held_item is String and (held_item as String).length() <= HeldItem.MAX_ID_CHARS:
 				GameBus.peer_held_item_synced.emit(int(payload.get("peer_id", 0)), held_item)
+		"held_own":
+			# Phase 314 — the host's record of this machine's own hand ("" = empty); the client's work checks read it.
+			var own_item: Variant = payload.get("i", "")
+			if sl._role == sl.Role.CLIENT and own_item is String and (own_item as String).length() <= HeldItem.MAX_ID_CHARS:
+				GameBus.own_held_item_synced.emit(own_item)
 		"carcass":
 			# Phase 161 — a body in our AOI; the slice keeps a view of it.
 			var cpos: Variant = payload.get("pos", [])

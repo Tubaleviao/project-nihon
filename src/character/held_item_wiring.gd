@@ -6,9 +6,13 @@ extends "res://src/core/wiring.gd"
 ## avatar and sent to the peers whose AOI holds the player (`held_item_synced`). The host re-checks on every
 ## inventory change: a held item that left the pack is cleared and synced empty. Client: `peer_held_item_synced`
 ## shows the item on the avatar it names (this machine's own body included); one for an avatar not built yet waits.
+##
+## Phase 314 — one source for the hand: the host's `_held`. The host also sends each holder's own client its hand
+## straight (`held_own` -> `own_held_item_synced`; the AOI fan-out needs a position the host may not have yet), and a
+## client's `hand_resolver` reads that synced value, never its avatar. The host remembers the item each player's
+## selected box names (`_wanted`): when that item enters the pack later it is held then, with no new intent.
 
 const HeldItem := preload("res://src/character/held_item.gd")
-const GearTiers := preload("res://src/character/gear_tiers.gd")
 const InventorySlice := preload("res://src/inventory/inventory_slice.gd")
 
 ## Player id -> item id held (host). Absent = empty hands.
@@ -17,6 +21,11 @@ var _held: Dictionary = {}
 var _stamps: Dictionary = {}
 ## Player id -> the latest item a rate-limited change asked for (host); retried on tick once the window frees.
 var _deferred: Dictionary = {}
+## Phase 314 — player id -> the item the player's selected hotbar box names (host), kept while it is not in the
+## pack so it is held the moment it enters. Absent = an empty or skill box.
+var _wanted: Dictionary = {}
+## Phase 314 — client: the item the host last said this machine's own player holds ("" = empty hands).
+var _own_held: String = ""
 ## Peer id -> item id still to show on that peer's avatar (client, and a listen host's view of its clients).
 var _pending: Dictionary = {}
 ## Peer id -> "instance|item" already on the avatar.
@@ -26,6 +35,8 @@ func _connect_all() -> void:
 	_bind_hand(root._inventory)
 	connect_bus(GameBus.held_item_intent, _on_intent)
 	connect_bus(GameBus.peer_held_item_synced, _on_peer_synced)
+	connect_bus(GameBus.own_held_item_synced, _on_own_synced)
+	connect_bus(GameBus.player_identity_assigned, _on_identity_assigned)
 	connect_bus(GameBus.inventory_synced, _on_inventory_synced)
 	connect_bus(GameBus.inventory_changed, _on_local_inventory_changed)
 	connect_bus(GameBus.player_joined, _on_player_joined)
@@ -67,14 +78,25 @@ func _bind_peer_pack(pid: String) -> void:
 ## main hand. The host reads its own record of each player; a client reads its own body's view.
 ## A client reads its own body's held item, which only changes when the host syncs it (never ahead of the host's `_held`;
 ## the host never trusts a client's claim of what it wields).
+## Phase 314: a client reads the hand the host synced to it (`_own_held`), never its body's mesh, so work checks, the
+## work bar and the host agree.
 func _hand_of_owner(owner_id: String) -> String:
 	if root._is_client:
-		return GearTiers.wielded(root._character)
+		return _own_hand()
 	var held := held_of(owner_id)
 	if held != "":
 		return held
 	var pid := _local_id() if _is_local(owner_id) else owner_id
 	return str(root._registry.get_equipment(pid).get("MainHand", ""))
+
+## Phase 314 — a client's own hand: the item the host last synced (`held_own`), else the main hand it wears.
+func _own_hand() -> String:
+	if _own_held != "":
+		return _own_held
+	if root._character == null:
+		return ""
+	var cid := str(root._character.get_player_character())
+	return str(root._character.get_equipment_set(cid).get("MainHand", "")) if cid != "" else ""
 
 func _local_id() -> String:
 	return root._registry.local_player_id if not root._registry.local_player_id.is_empty() else "player"
@@ -102,12 +124,13 @@ func _on_intent(item_id: String, player_id: String) -> void:
 	var pid := _local_id() if _is_local(player_id) else player_id
 	_bind_peer_pack(pid)
 	_deferred.erase(pid)   # the newest selection supersedes any rate-limited wish, an empty box included
-	if item_id == "":
-		_hold(pid, "")   # empty hands need no evidence
+	if item_id == "" or not HeldItem.holdable(item_id, GameData.ITEMS, GameData.MATERIALS):
+		_wanted.erase(pid)
+		_hold(pid, "")   # empty hands need no evidence; a box holding nothing usable must not keep the old item
 		return
-	if not HeldItem.holdable(item_id, GameData.ITEMS, GameData.MATERIALS) \
-			or int(_contents_of(pid).get(item_id, 0)) < 1:
-		_hold(pid, "")   # the box selected now holds nothing usable: the old item must not stay in the hand
+	_wanted[pid] = item_id   # Phase 314: kept, so the item is held when it enters the pack later
+	if int(_contents_of(pid).get(item_id, 0)) < 1:
+		_hold(pid, "")   # not in the pack yet: the old item must not stay in the hand
 		return
 	var kept := HeldItem.admit(_stamps.get(pid, []), Time.get_ticks_msec())
 	if kept.is_empty():
@@ -130,6 +153,8 @@ func _hold(pid: String, item_id: String) -> void:
 	_show(peer, item_id)
 	var net: Variant = root._networking
 	if net != null and net.is_host():
+		if peer != 1:
+			net._m2.send_own_held(peer, item_id)   # Phase 314: the holder's own client always learns its hand
 		var at: Variant = _position_of(pid)
 		if at != null:
 			net._m2.send_held_item(peer, item_id, at)
@@ -142,11 +167,23 @@ func _position_of(player_id: String) -> Variant:
 		return root._networking.get_last_known_state(peer)
 	return null
 
-## A pack changed: a held item that is no longer in it is cleared and synced empty.
+## A pack changed: a held item that is no longer in it is cleared and synced empty; Phase 314: the selected box's
+## item that is now in it is held.
 func _recheck(pid: String) -> void:
+	var contents := _contents_of(pid)
 	var item := str(_held.get(pid, ""))
-	if item != "" and int(_contents_of(pid).get(item, 0)) < 1:
+	if item != "" and int(contents.get(item, 0)) < 1:
 		_hold(pid, "")
+	_take_up(pid, contents)
+
+## Phase 314 — the item the selected box names entered the pack: it is held now, with no new intent. A rate-limited
+## wish waits for the tick instead (a pack change never jumps the limit).
+func _take_up(pid: String, contents: Dictionary) -> void:
+	var want := str(_wanted.get(pid, ""))
+	if want == "" or _deferred.has(pid) or str(_held.get(pid, "")) == want:
+		return
+	if int(contents.get(want, 0)) >= 1:
+		_hold(pid, want)
 
 ## The item a player holds on the host ("" for empty hands); the id is the registry id ("player" = local).
 func held_of(player_id: String) -> String:
@@ -159,10 +196,19 @@ func _on_inventory_synced(owner_id: String, contents: Dictionary, _durabilities:
 	var item := str(_held.get(pid, ""))
 	if item != "" and int(contents.get(item, 0)) < 1:
 		_hold(pid, "")
+	_take_up(pid, contents)
 
 func _on_local_inventory_changed() -> void:
-	if not root._is_client:
-		_recheck(_local_id())
+	if root._is_client:
+		return
+	var local := _local_id()
+	_recheck(local)
+	# Phase 314 — `inventory_changed` names no pack: a peer whose selected item is not in its hand yet is checked too
+	# (only those, so a busy host does not walk every player on each change).
+	for pid in _wanted.keys():
+		var id := str(pid)
+		if id != local and str(_held.get(id, "")) != str(_wanted[pid]):
+			_recheck(id)
 
 ## Phase 293 (follow-up #719) — host: a holder new to a viewer's AOI. The viewer is told what is in the holder's
 ## hand now, not only at its next change.
@@ -191,6 +237,7 @@ func _on_player_joined(peer_id: int, player_id: String, _reconnected: bool) -> v
 
 func _on_player_left(player_id: String) -> void:
 	_deferred.erase(player_id)
+	_wanted.erase(player_id)
 	_held.erase(player_id)
 	_stamps.erase(player_id)
 	_bound.erase(player_id)
@@ -204,6 +251,23 @@ func _on_peer_synced(peer_id: int, item_id: String) -> void:
 		return
 	_show(peer_id, item_id)
 
+## Phase 314 — client: the host's record of this machine's own hand. Work checks read it (`_hand_of_owner`), and the
+## own body shows it even when the AOI echo has not come.
+func _on_own_synced(item_id: String) -> void:
+	if not root._is_client:
+		return
+	_own_held = item_id
+	_show(_own_peer(), item_id)
+
+## Phase 314 — a (re)join starts with empty hands: the host forgot this player's hand when its connection dropped.
+func _on_identity_assigned(_player_id: String) -> void:
+	if root._is_client:
+		_own_held = ""
+
+## This machine's own peer id: 1 on a host, the unique id on a client (0 out of the tree, as in the suite).
+func _own_peer() -> int:
+	return 1 if not root._is_client else (root.multiplayer.get_unique_id() if root.is_inside_tree() else 0)
+
 ## Show `item_id` on peer `peer_id`'s avatar; the host's own body is peer 1 and a client's own body its unique id.
 func _show(peer_id: int, item_id: String) -> void:
 	if root._character == null:
@@ -212,8 +276,7 @@ func _show(peer_id: int, item_id: String) -> void:
 	_apply_pending()
 
 func _avatar_of(peer_id: int) -> String:
-	var own: int = 1 if not root._is_client else (root.multiplayer.get_unique_id() if root.is_inside_tree() else 0)
-	if peer_id == own:
+	if peer_id == _own_peer():
 		return root._character.get_player_character()
 	return root._character.get_peer_character(peer_id)
 
