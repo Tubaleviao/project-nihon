@@ -182,8 +182,14 @@ func _take_up(pid: String, contents: Dictionary) -> void:
 	var want := str(_wanted.get(pid, ""))
 	if want == "" or _deferred.has(pid) or str(_held.get(pid, "")) == want:
 		return
-	if int(contents.get(want, 0)) >= 1:
-		_hold(pid, want)
+	if int(contents.get(want, 0)) < 1:
+		return
+	var kept := HeldItem.admit(_stamps.get(pid, []), Time.get_ticks_msec())
+	if kept.is_empty():
+		_deferred[pid] = want   # a take-up counts against the rate limit too; the tick holds it once the window frees
+		return
+	_stamps[pid] = kept
+	_hold(pid, want)
 
 ## The item a player holds on the host ("" for empty hands); the id is the registry id ("player" = local).
 func held_of(player_id: String) -> String:
@@ -257,7 +263,9 @@ func _on_own_synced(item_id: String) -> void:
 	if not root._is_client:
 		return
 	_own_held = item_id
-	_show(_own_peer(), item_id)
+	var me := _own_peer()
+	if me != 0:
+		_show(me, item_id)   # out of the tree (suite) there is no own body to show it on
 
 ## Phase 314 — a (re)join starts with empty hands: the host forgot this player's hand when its connection dropped.
 func _on_identity_assigned(_player_id: String) -> void:

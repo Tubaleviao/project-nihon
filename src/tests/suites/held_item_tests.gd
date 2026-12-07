@@ -25,6 +25,7 @@ func register() -> void:
 	_run_test("held item: a refused box clears the hand, a rate-limited change lands later", _test_refused_clears_and_defers)
 	_run_test("held item: using up the held item syncs empty", _test_pack_empties)
 	_run_test("held item: the hotbar selection is the held item and a skill box holds nothing", _test_hotbar_emits)
+	_run_test("hotbar (314): a (re)join re-sends the selected box's item as the held intent", _test_identity_resends_selected)
 	_run_test("held item: a station is carried at the chest, shrunk to its carried size", _test_station_carried)
 	_run_test("held item (309): work reads the held item, never the rest of the pack", _test_work_reads_hand)
 	_run_test("held item (309): a pack with no hand resolver is bare hands, and resolvers are per pack", _test_unbound_pack_is_bare)
@@ -235,6 +236,21 @@ func _test_hotbar_emits() -> void:
 	hb.select_slot(2)
 	GameBus.held_item_intent.disconnect(cb)
 	assert_eq(seen, ["Thornwood", "", ""], "a block is held, a skill box and an empty box hold nothing")
+	hb.free()
+
+
+## Phase 314: a (re)join starts with empty hands on both sides; the selected box's item is sent again on identity.
+func _test_identity_resends_selected() -> void:
+	var seen: Array = []
+	var cb := func(item: String, _pid: String) -> void: seen.append(item)
+	var hb := Hotbar.new()
+	hb.build()
+	hb.slots[0] = "Thornwood"   # build() sized `slots` to its boxes; keep that size
+	hb.select_slot(0)
+	GameBus.held_item_intent.connect(cb)
+	GameBus.player_identity_assigned.emit("p1")
+	GameBus.held_item_intent.disconnect(cb)
+	assert_eq(seen, ["Thornwood"], "the identity re-sends the selected box's item as the held intent")
 	hb.free()
 
 
