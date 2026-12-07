@@ -40,6 +40,7 @@ extends Node
 const Diag := preload("res://src/core/diag.gd")
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
+const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 
 ## Inventory capacity comes from the Inventory entity in the fabric
 ## (GameData.PLAYERS["Inventory"].maxSlots / maxWeightKg), loaded in _ready().
@@ -86,6 +87,9 @@ const RAW_DROP_WEIGHTS: Dictionary = {
 
 ## Built at _ready() from GameData.MATERIALS (density) and GameData.ITEMS (weight).
 var _item_weight_cache: Dictionary = {}
+## Phase 234: the vehicle items (a raft, a boat). A packed vehicle takes a slot, but its weight rides on its own hull,
+## so it never counts toward the pack's carried weight.
+var _pack_free_items: Dictionary = {}
 
 ## Durability model: item_id -> Array of per-instance durability points.
 ## For a DURABLE item the array IS the durable stack — its `.size()` is the held
@@ -707,6 +711,11 @@ func _build_weight_cache() -> void:
 		var res: Resource = GameData.ITEMS[key]
 		if res != null:
 			_item_weight_cache[key] = float(res.get("weight"))
+	_pack_free_items.clear()
+	for kind: String in VehicleRules.kinds():
+		var vehicle_item := str(VehicleRules.spec(kind).get("item", ""))
+		if vehicle_item != "":
+			_pack_free_items[vehicle_item] = true
 
 ## Build the durability cache from GameData.ITEMS: only non-stackable items
 ## that declare a `durability` field (tools, weapons, armour, shields, unique
@@ -726,11 +735,16 @@ func _build_durability_cache() -> void:
 		if d != null and float(d) > 0.0:
 			_item_durability_cache[key] = float(d)
 
-## Weight of one unit of `item_id` in kg (Phase 310: the details panel).
+## Weight of one unit of `item_id` in kg (Phase 310: the details panel). A boat reads its own 120 kg here; the pack
+## does not carry it (see `_item_weight`).
 func item_weight(item_id: String) -> float:
-	return _item_weight(item_id)
+	return float(_item_weight_cache.get(item_id, 0.0))
 
+## The weight one unit of `item_id` adds to the pack (kg). Every weight sum (add, craft pre-flight, pick-up, the trade)
+## goes through here, so they agree. A vehicle item weighs nothing in the pack (Phase 234): its weight is its hull's.
 func _item_weight(item_id: String) -> float:
+	if _pack_free_items.has(item_id):
+		return 0.0
 	return float(_item_weight_cache.get(item_id, 0.0))
 
 ## Resolve the per-instance durability array for a durable `item_id` held at

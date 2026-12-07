@@ -22,7 +22,7 @@ const I18n := preload("res://src/core/i18n.gd")
 const UiIcons := preload("res://src/ui/ui_icons.gd")
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const CarcassHover := preload("res://src/player/carcass_hover.gd")
-const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd"); const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 const StatusEffects := preload("res://src/battle/status_effects.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 
@@ -198,6 +198,7 @@ var carcass_slice: Node = null
 var carrying: bool = false
 var carry_speed_factor: float = 1.0
 var mount_speed_factor: float = 1.0   # Phase 216: the riding factor while mounted (MountSlice)
+var vehicle_speed: float = 0.0   # Phase 234: the water speed of the boat the body is aboard, 0 on foot (VehicleRules.aboard_speed)
 var mounted: bool = false   # Phase 235: riding (MountSlice sets it with `mount_speed_factor`), so a road's mount multiplier applies
 var admin_speed_factor: float = 1.0   # Phase 182: the admin moves the host set (`/speed`, `/fly`); see `set_admin_moves`
 var flying: bool = false
@@ -985,6 +986,7 @@ func _move(delta: float) -> void:
 	var speed := walking_speed(swimming, _weather_factor_now(), preload("res://src/roads/road_rules.gd").road_factor_at(voxel_slice, Vector2(get_position().x, get_position().z), mounted, get_position().y))
 	speed = held_speed(speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0)
 	speed *= stat("moveSpeedFactor") * admin_speed_factor * mount_speed_factor
+	speed = VehicleRules.aboard_speed(speed, held_speed(vehicle_speed, is_immobilized()) * clampf(carry_speed_factor, 0.0, 1.0), vehicle_speed > 0.0 and VehicleRules.depth_under(terrain_slice, get_position(), _ground_top_at) > 0.0)   # Phase 234
 	_vel.x = dir.x * speed
 	_vel.z = dir.z * speed
 

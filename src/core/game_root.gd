@@ -27,7 +27,7 @@ const LootSlice        := preload("res://src/loot/loot_slice.gd")
 const CarcassSlice     := preload("res://src/loot/carcass_slice.gd")
 const CarcassWiring    := preload("res://src/loot/carcass_wiring.gd")
 const LootWiring       := preload("res://src/loot/loot_wiring.gd")
-const MountWiring      := preload("res://src/creature/mount_wiring.gd")
+const MountWiring      := preload("res://src/creature/mount_wiring.gd"); const VehicleWiring := preload("res://src/world/vehicle_wiring.gd")
 const RoadWiring       := preload("res://src/roads/road_wiring.gd")
 const InventorySlice   := preload("res://src/inventory/inventory_slice.gd")
 const CharacterSlice   := preload("res://src/character/character_slice.gd")
@@ -102,7 +102,7 @@ var _character_wiring := CharacterWiring.new()
 var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWiring.new()   # Phase 280 held item
 var _creation_wiring := CreationWiring.new(); var _title_wiring := TitleWiring.new(); var _roster_wiring := RosterWiring.new()   # Phase 226
 var _carcass_wiring := CarcassWiring.new(); var _loot_wiring := LootWiring.new()
-var _mount_wiring := MountWiring.new()
+var _mount_wiring := MountWiring.new(); var _vehicle_wiring := VehicleWiring.new()   # Phase 234 boats
 var _road_wiring := RoadWiring.new()   # Phase 235
 var _peer_wiring := PeerWiring.new()
 var _snapshot_wiring := SnapshotWiring.new()
@@ -273,7 +273,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
@@ -388,10 +388,10 @@ func _build_and_boot() -> void:
 
 	# The UI (Phase 14) is presentation only, so a headless dedicated server (Phase 27) keeps it out of the
 	# tree — its _ready() would otherwise build windows nothing can render or click.
-	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _weather, _structures, _chests, _writing]
+	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _writing]
 	if not _is_server:
 		slices.append(_ui)
-		_rebase = RebaseDriver.new([_voxel, _tree, _creature, _station, _player, _loot, _carcass, _character, _loose])
+		_rebase = RebaseDriver.new([_voxel, _tree, _creature, _station, _player, _loot, _carcass, _character, _loose, _vehicle_wiring.slice])
 	for s in slices:
 		s.name = s.get_script().resource_path.get_file().get_basename()
 		add_child(s)
@@ -467,7 +467,7 @@ func _build_and_boot() -> void:
 	_chat.networking       = _networking
 	_chat.weather_slice    = _weather
 	_player.weather_slice  = _weather
-	_bed_wiring.attach(); _station_wiring.attach()   # Phase 185 the bed binds to its placer; Phase 268 hotbar stations
+	_bed_wiring.attach(); _station_wiring.attach(); _vehicle_wiring.attach()   # Phase 185 bed; 268 hotbar stations; 234 boats
 	_tutorial_wiring.attach()   # Phase 186 — the card and its slice (not on a dedicated server)
 	_waystone_wiring.attach()   # Phase 125 — waystone travel reuses the exact admin teleport door
 	if not _is_server:

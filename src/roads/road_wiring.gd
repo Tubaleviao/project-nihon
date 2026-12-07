@@ -32,7 +32,7 @@ func foot_speed_cap(peer: int) -> float:
 	if root == null or root._is_client or root._networking == null or root._registry == null:
 		return 0.0
 	var pid: String = root._networking.get_player_id(peer)
-	if pid == "" or (root._mount_wiring.slice != null and root._mount_wiring.slice.is_mounted(pid)):
+	if pid == "" or (root._mount_wiring.slice != null and root._mount_wiring.slice.is_mounted(pid)) or root._vehicle_wiring.is_afloat(pid):
 		return 0.0
 	var admin := { "speed": 1.0, "fly": false }
 	if root._chat != null:

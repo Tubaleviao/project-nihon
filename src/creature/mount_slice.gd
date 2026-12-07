@@ -16,7 +16,7 @@ extends Node
 ## outside its `terrain` list dismounts; a tired mount can be ridden again after resting as long as it was ridden.
 
 const REASONS := ["unknown_instance", "not_mountable", "not_yours", "dead", "too_far", "occupied", "already_mounted",
-	"unknown_player", "rate_limited", "not_mounted", "downed", "tired", "terrain"]
+	"unknown_player", "rate_limited", "not_mounted", "downed", "tired", "terrain", "aboard"]
 ## Metres from the creature at which a player may mount it.
 const MOUNT_RANGE := 4.0
 ## The most the rider and the creature may differ in height (metres) and still be within reach.
@@ -33,6 +33,8 @@ var owner_of: Callable = Callable()
 var alive: Callable = Callable()
 ## `(player_id) -> bool`: whether the player's body is downed (the host's record of a remote rider's health).
 var rider_downed: Callable = Callable()
+## `(player_id) -> bool`: whether the player is aboard a vehicle (Phase 234): a rider on a boat cannot mount.
+var is_aboard_vehicle: Callable = Callable()
 ## `(instance_id) -> Variant`: the creature's Vector3 position, or null.
 var position_of: Callable = Callable()
 ## `(instance_id) -> bool`: whether the creature stands in water (the sea, a lake or a river).
@@ -202,6 +204,8 @@ func mount(player_id: String, instance_id: String) -> String:
 		return "already_mounted"
 	if rider_downed.is_valid() and bool(rider_downed.call(player_id)):
 		return "downed"
+	if is_aboard_vehicle.is_valid() and bool(is_aboard_vehicle.call(player_id)):
+		return "aboard"
 	var cid: String = str(creature_of.call(instance_id)) if creature_of.is_valid() else ""
 	if cid == "":
 		return "unknown_instance"

@@ -26,6 +26,7 @@ func make_slice(ctx: GameRoot) -> Node:
 	m.owner_of = func(iid: String) -> String: return root._creature.get_tamed_by(iid)
 	m.alive = func(iid: String) -> bool: return not root._taming._instance_is_dead(iid)
 	m.rider_downed = _rider_downed
+	m.is_aboard_vehicle = func(pid: String) -> bool: return root._vehicle_wiring.is_aboard(pid)   # Phase 234
 	m.in_water = _in_water
 	m.position_of = func(iid: String) -> Variant: return root._creature.get_instance_position(iid)
 	m.player_pos = _player_position
@@ -101,6 +102,11 @@ func _on_changed(player_id: String, instance_id: String) -> void:
 	root._networking._broadcast({ "type": "mount_changed", "player": root._networking.redact_for_client(player_id), "instance_id": instance_id })
 
 ## Host: a late joiner learns who already rides what (the broadcast only reaches peers connected at the time).
+## Host: put `player_id` on foot and tell them (a rider boarding a boat, Phase 234).
+func force_dismount(player_id: String) -> void:
+	if slice != null:
+		slice.force_dismount(player_id)
+
 func _on_player_joined(peer_id: int, _player_id: String, _reconnected: bool) -> void:
 	if root._is_client or slice == null or root._networking == null:
 		return
@@ -124,7 +130,7 @@ func mounted_speed_cap(peer: int) -> float:
 
 ## The host's speed cap for `peer`: the lower of the mount's and the carried body's (0 = that cap does not apply).
 func peer_speed_cap(peer: int) -> float:
-	return combine_caps(mounted_speed_cap(peer), root._carcass_wiring.peer_speed_cap(peer))
+	return combine_caps(combine_caps(mounted_speed_cap(peer), root._carcass_wiring.peer_speed_cap(peer)), root._vehicle_wiring.peer_speed_cap(peer))   # Phase 234 — a boat's water speed
 
 ## Two speed caps where 0 means "none": the lower of the ones that apply, 0 when neither does.
 static func combine_caps(a: float, b: float) -> float:
