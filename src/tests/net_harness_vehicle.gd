@@ -119,15 +119,16 @@ func _host(h: Node) -> void:
 			root._station.remove_station(bench)
 	GameBus.craft_resolved.disconnect(on_craft)
 	h.get_tree().process_frame.disconnect(keep_clear)
-	var rider: Variant = root._vehicle_wiring._rider_position(bound) if crafted else null
-	if crafted and rider is Vector3:
-		var ax: float = (rider as Vector3).x
+	# The rider's exact record (#822): x is read as a 64-bit absolute, the water's surface from its local height.
+	var rider: Dictionary = VehicleSlice.rider_record(root._vehicle_wiring._rider_position(bound)) if crafted else {}
+	if crafted and not rider.is_empty():
+		var ax: float = VehicleSlice.abs_x(rider)
 		# Only the water under the vehicle is faked: the rest of the world (the client's ground) is untouched.
 		var lake := func(x: float, _z: float) -> float:
 			return 1.0 if x >= ax + LAKE_FROM_M and x <= ax + LAKE_TO_M else 0.0
 		slice.depth_at = lake
 		# The water's surface is the client's height, so the raft is within a boarding step of the body.
-		var surface: float = (rider as Vector3).y
+		var surface: float = (rider["local"] as Vector3).y
 		slice.level_at = func(_x: float, _z: float) -> float: return surface
 		var boarded: bool = await h._await_until(func() -> bool: return slice.is_aboard(bound), h._step_timeout() * 4.0)
 		vid = slice.vehicle_of(bound)

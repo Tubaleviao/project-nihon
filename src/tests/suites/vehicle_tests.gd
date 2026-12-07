@@ -43,6 +43,13 @@ func register() -> void:
 	_run_test("vehicle: afloat a rider moves at exactly the water speed, on land at their own speed", _test_vehicle_aboard_speed)
 	_run_test("vehicle: a rooted or carrying rider afloat does not move at the boat's full speed", _test_vehicle_aboard_speed_held)
 	_run_test("vehicle: a rebase places each hull from its record relative to the new origin chunk", _test_vehicle_mesh_origin)
+	_run_test("vehicle: an exact rider record 5,000,000 m out inside the deadband holds the raft still; one a metre off moves it", _test_vehicle_exact_rider_far)
+	_run_test("vehicle: a driver doubling back turns the hull at the turn rate; an aft seat moves no more than the turn allows", _test_vehicle_turn_rate)
+	_run_test("vehicle: a downed owner cannot place or pick up (silently)", _test_vehicle_downed_place_pick)
+	_run_test("vehicle input: a hotbar selection made before attach arms the click", _test_vehicle_input_preselected)
+	_run_test("vehicle: placing from an exact rider record 5,000,000 m out puts the hull exactly its offset away", _test_vehicle_place_exact_far)
+	_run_test("vehicle: a malformed rider record is no position", _test_vehicle_malformed_rider)
+	_run_test("vehicle: is_afloat reads an exact record far from the origin", _test_vehicle_afloat_exact_far)
 
 ## Lake: deep water on x in [0, 30], a shallow shelf (0.2 m) on (30, 32], a 0.5 m patch on [40, 42], dry land elsewhere.
 func _depth(x: float, _z: float) -> float:
@@ -469,3 +476,131 @@ func _test_vehicle_mesh_origin() -> void:
 	if mi != null:
 		assert_eq(mi.position, Vector3(1.25, 0.5, 2.75), "the hull sits at its exact local offset from the new origin chunk")
 	_drop(v)
+
+func _test_vehicle_exact_rider_far() -> void:
+	var v := _rig()
+	v.depth_at = func(_x: float, _z: float) -> float: return 2.0
+	var far := 5000000.0
+	var vid: String = v.place("p1", "raft", Vector3(far + 1.0, 0.0, 0.0), 0.0)
+	assert_false(vid == "", "a raft is placed 5,000,000 m out")
+	_players["p1"] = WorldPos.from_world(far + 1.0, 0.0, 0.0)
+	assert_eq(v.board("p1", vid), "", "the owner boards there")
+	var rec: Dictionary = v.world_record(vid)
+	_players["p1"] = WorldPos.from_world(VehicleSlice.abs_x(rec) + 0.1, 0.0, VehicleSlice.abs_z(rec))
+	var before: Dictionary = v.world_record(vid)
+	assert_false(v.drive(vid, _players["p1"], 0.1), "a rider 0.1 m off, inside the deadband, holds the raft still")
+	assert_true(WorldPos.offset_between(before, v.world_record(vid)).length() == 0.0, "and the record has not moved")
+	_players["p1"] = WorldPos.from_world(VehicleSlice.abs_x(rec) + 1.0, 0.0, VehicleSlice.abs_z(rec))
+	assert_true(v.drive(vid, _players["p1"], 0.1), "a rider a metre off moves it")
+	var moved := WorldPos.offset_between(before, v.world_record(vid))
+	assert_true(Vector2(moved.x, moved.z).length() > 0.0, "and the record moved (%f m)" % Vector2(moved.x, moved.z).length())
+	_drop(v)
+
+## Placing from an exact rider record far out: the hull sits exactly the offset away (a float32 Vector3 would round it).
+func _test_vehicle_place_exact_far() -> void:
+	var v := _rig()
+	v.depth_at = func(_x: float, _z: float) -> float: return 2.0
+	var inv := InventorySlice.new()
+	add_child(inv)
+	inv.add_item("Raft", 1)
+	v.inventory_of = func(pid: String) -> Variant: return inv if pid == "p1" else null
+	var rider := WorldPos.from_world(5000000.25, 0.0, 0.0)
+	_players["p1"] = rider
+	assert_eq(v.place_from("p1", "Raft", Vector3(1.5, 0, 0), 0.0), "", "the owner places a raft beside them out there")
+	assert_eq(v.all_vehicles().size(), 1, "and the raft is on the water")
+	var rec: Dictionary = v.world_record(v.all_vehicles()[0])
+	var off := WorldPos.offset_between(rider, rec)
+	assert_true(absf(off.x - 1.5) < 1e-3, "the hull is 1.5 m east of the rider (got %f)" % off.x)
+	assert_true(absf(off.z) < 1e-3, "and not north or south of them (got %f)" % off.z)
+	inv.free()
+	_drop(v)
+
+## A rider position that is not a well-formed finite record is no position at all (it can come from a peer).
+func _test_vehicle_malformed_rider() -> void:
+	var v := _rig()
+	v.depth_at = func(_x: float, _z: float) -> float: return 2.0
+	for bad: Variant in [{ "chunk": "x", "local": Vector3.ZERO }, { "chunk": Vector2i.ZERO, "local": [1, 2, 3] },
+			{ "chunk": Vector2i.ZERO, "local": Vector3(NAN, 0, 0) }, null, "abc"]:
+		assert_true(VehicleSlice.rider_record(bad).is_empty(), "a malformed rider record (%s) is no position" % str(bad))
+	var good := { "chunk": Vector2i.ZERO, "local": Vector3(2, 0, 0) }
+	assert_eq(VehicleSlice.rider_record(good), good, "a good record is its own position")
+	_players["p1"] = good
+	var vid: String = v.place("p1", "raft", Vector3(2, 0, 0), 0.0)
+	assert_eq(v.board("p1", vid), "", "the owner boards with a good record")
+	assert_true(v.is_afloat("p1"), "afloat on a good record")
+	_players["p1"] = { "chunk": Vector2i.ZERO, "local": Vector3(NAN, 0, 0) }
+	assert_false(v.is_afloat("p1"), "an aboard rider with a malformed record is not afloat")
+	_players["p2"] = { "chunk": "x", "local": Vector3(2, 0, 0) }
+	assert_eq(v.board("p2", vid), "out_of_reach", "a malformed record cannot board")
+	_drop(v)
+
+## A rider's exact record far out decides whether the water is under them (a float32 position would round it).
+func _test_vehicle_afloat_exact_far() -> void:
+	var v := _rig()
+	v.depth_at = func(x: float, _z: float) -> float: return 2.0 if x > 4999999.0 else 0.0
+	var vid: String = v.place("p1", "raft", Vector3(5000001.0, 0.0, 0.0), 0.0)
+	assert_false(vid == "", "a raft is placed 5,000,001 m out")
+	_players["p1"] = WorldPos.from_world(5000001.0, 0.0, 0.0)
+	assert_eq(v.board("p1", vid), "", "the owner boards there")
+	assert_true(v.is_afloat("p1"), "the water is under the exact record")
+	_drop(v)
+
+func _test_vehicle_turn_rate() -> void:
+	var v := _rig()
+	_players["p1"] = Vector3(10, 0, 0)
+	_players["p2"] = Vector3(10, 0, 0)
+	_clan_members = ["p1", "p2"]
+	var vid: String = v.place("p1", "raft", Vector3(10, 0, 0), 0.0)
+	assert_eq(v.board("p1", vid), "", "the owner takes the helm")
+	assert_eq(v.board("p2", vid), "", "a passenger boards the second seat")
+	# Run ahead along +X, then the driver doubles back to -X.
+	_players["p1"] = Vector3(20, 0, 0)
+	for i in 3:
+		v.step(0.1)
+	_players["p1"] = Vector3(5, 0, 0)
+	var h_before := float(v.get_vehicle(vid)["heading"])
+	var aft_before := _seat(v, "p2")
+	v.step(0.1)
+	var h_after := float(v.get_vehicle(vid)["heading"])
+	var aft_after := _seat(v, "p2")
+	assert_true(absf(angle_difference(h_before, h_after)) <= VehicleSlice.TURN_RATE * 0.1 + 1e-5, "the hull turns no faster than the turn rate (%f rad)" % absf(angle_difference(h_before, h_after)))
+	assert_true((aft_after - aft_before).length() < 1.0, "the aft seat moves less than a metre (%f m)" % (aft_after - aft_before).length())
+	assert_true(v.accepted_speed("p2") > v.accepted_speed("p1"), "the aft seat is allowed a little more speed for the turn")
+	assert_eq(v.accepted_speed("p3"), 0.0, "a player not aboard is allowed no boat speed")
+	_drop(v)
+
+func _test_vehicle_downed_place_pick() -> void:
+	var v := _rig()
+	var down := { }
+	v.rider_downed = func(pid: String) -> bool: return down.has(pid)
+	var inv := InventorySlice.new()
+	add_child(inv)
+	inv.add_item("Raft", 1)
+	v.inventory_of = func(pid: String) -> Variant: return inv if pid == "p1" else null
+	_players["p1"] = Vector3(2, 0, 0)
+	down["p1"] = true
+	_resolved = []
+	assert_eq(v.place_from("p1", "Raft", Vector3(1, 0, 0), 0.0), "downed", "a downed owner places nothing")
+	assert_eq(inv.get_item_count("Raft"), 1, "and the raft stays in the pack")
+	down.erase("p1")
+	assert_eq(v.place_from("p1", "Raft", Vector3(1, 0, 0), 0.0), "", "back up, the owner places the raft")
+	assert_eq(inv.get_item_count("Raft"), 0, "placing paid the item")
+	var vid: String = v.all_vehicles()[0]
+	down["p1"] = true
+	assert_eq(v.pick_up("p1", vid), "downed", "a downed owner cannot pick the raft up")
+	assert_true("downed" in VehicleSlice.SILENT, "and the refusal is silent")
+	inv.free()
+	_drop(v)
+
+
+func _test_vehicle_input_preselected() -> void:
+	var c := VehicleInput.new()
+	c.selected_item = func() -> String: return "Raft"
+	add_child(c)
+	assert_eq(c.item, "Raft", "a raft selected before attach arms the click")
+	c.free()
+	var s := VehicleInput.new()
+	s.selected_item = func() -> String: return "StoneAxe"
+	add_child(s)
+	assert_eq(s.item, "", "a non-vehicle selection leaves the click disarmed")
+	s.free()

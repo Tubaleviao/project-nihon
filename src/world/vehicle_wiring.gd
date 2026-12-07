@@ -59,6 +59,7 @@ func attach() -> void:
 	click.name = "VehicleInput"
 	click.body = root._player
 	click.input_allowed = root._player.world_input_allowed
+	click.selected_item = func() -> String: return root._ui.hotbar.selected_item() if root._ui != null and root._ui.hotbar != null else ""
 	slice.add_child(click)
 	root._player._interact.vehicles_near = _vehicles_near
 
@@ -127,8 +128,8 @@ func _depth_at(x: float, z: float) -> float:
 func _level_at(x: float, z: float) -> float:
 	return float(TerrainSlice.Hydrology.level_for(root._terrain, x, z)) if root._terrain != null else 0.0
 
-## A rider's exact position in world metres (the slice's frame), or null when unknown. The local body reads its
-## own exact position; a remote rider reads the last exact report the host has from their peer.
+## A rider's exact `{chunk, local}` record (the slice's frame), or null when unknown. The local body reads its own
+## exact record; a remote rider reads the host's last exact report from their peer.
 func _rider_position(pid: String) -> Variant:
 	var exact: Dictionary = {}
 	if pid == _local_id():
@@ -138,7 +139,7 @@ func _rider_position(pid: String) -> Variant:
 		exact = root._networking.get_last_known_exact(peer) if peer != 0 and root._networking != null else {}
 	if exact.is_empty():
 		return null
-	return WorldPos.to_scene(exact, Vector2i.ZERO)
+	return exact
 
 # ---------------------------------------------------------------------------
 # Intents and answers
