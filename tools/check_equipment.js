@@ -4,6 +4,8 @@
 // pick-level combat multiplier, a former tool that lost its job, and armour without a number per damage type.
 // Then checks the shipped data: every former axe fells, every former pick mines, every former knife dissects, and
 // picks have the lowest combat multiplier of all categories.
+// Phase 315: every category names its hand slot (a hand item always has one), and an item that names an equipmentSlot
+// names its category's.
 //   node tools/check_equipment.js
 'use strict';
 const eq = require('../fabric/gameplay/equipment');
@@ -41,6 +43,9 @@ expect('an unknown unarmed damage type fails', (d) => { d.unarmed = { fire: 3 };
 expect('a harvest tool naming no work fails', (d) => { d.harvestWorks.knife = 'skin'; }, /harvestWorks\.knife: "skin" is not a work/);
 expect('a pick with no peer of its material fails', (d, r) => { r.items.VeilsteelPick.material = 'Lumenfite'; }, /VeilsteelPick: no other equipment of its material/);
 expect('an unknown category fails', (d, r) => { r.items.CarpenterAxe.category = 'spoon'; }, /CarpenterAxe: equipmentCategory "spoon" is not in the category table/);
+expect('a category with no slot fails', (d) => { delete d.categories.pick.slot; }, /category pick: has no slot/);
+expect('a category slot that is not a hand fails', (d) => { d.categories.axe.slot = 'Chest'; }, /category axe: slot "Chest" is not a hand slot/);
+expect('an item slot that disagrees with its category fails', (d, r) => { r.items.StonePick.slot = 'OffHand'; }, /StonePick: equipmentSlot "OffHand", but every pick goes in MainHand/);
 expect('an unknown item trait fails', (d, r) => { r.items.SkinningKnife.traits.Glowing = { strength: 1 }; }, /SkinningKnife\.traits: trait "Glowing" is not in the trait table/);
 expect('a work rule naming an unknown trait fails', (d) => { d.workTraits.mine.ways[0].traits.Hard = {}; }, /work mine\.ways\[0\]\.traits: trait "Hard" is not in the trait table/);
 expect('a work rule naming an unknown category fails', (d) => { d.workTraits.dissect.ways[0].category = 'cleaver'; }, /work dissect\.ways\[0\]: category "cleaver"/);
@@ -94,6 +99,18 @@ for (const [k, jobs] of Object.entries(d.formerJobs)) {
   report('picks have the lowest combat multiplier of all categories', weaker.length === 0, weaker);
   const dmg = eq.combatDamage(refs.items.FerritePick, d);
   report('a pick deals blunt and piercing damage', dmg.blunt > 0 && dmg.piercing > 0 && !dmg.slashing, dmg);
+}
+
+// Phase 315: every item of a category is equipped in the category's slot; hand categories go to MainHand, shields to OffHand.
+{
+  const withCat = Object.entries(refs.items).filter(([, s]) => s.category !== undefined);
+  // An item's slot is its own equipmentSlot when it names one, else its category's (the runtime's EquipmentRules).
+  const slotOf = (s) => (s.slot !== undefined ? s.slot : (eq.CATEGORIES[s.category] || {}).slot);
+  const wrong = withCat.filter(([, s]) => !eq.CATEGORIES[s.category] || slotOf(s) !== eq.CATEGORIES[s.category].slot).map(([k, s]) => `${k}: ${slotOf(s)}`);
+  report(`every equipment item (${withCat.length}) is in its category's slot`, withCat.length > 0 && wrong.length === 0, wrong);
+  const nonShield = Object.entries(eq.CATEGORIES).filter(([c]) => c !== 'shield').filter(([, cat]) => cat.slot !== 'MainHand').map(([c]) => c);
+  report('every non-shield category is held in MainHand', nonShield.length === 0, nonShield);
+  report('the shield category is held in OffHand', eq.CATEGORIES.shield.slot === 'OffHand', eq.CATEGORIES.shield.slot);
 }
 
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }

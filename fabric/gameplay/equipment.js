@@ -7,7 +7,10 @@ const { defineEntity } = require('@newel/core')
 // TRAITS          { <Trait>: { damageType, damage, grades? } }. `damage` is the combat damage one unit of strength
 //                 adds, of `damageType`. A trait with `grades` (ordered, weakest first) takes a grade on every item
 //                 that has it, and each grade sets its own damage (Blunt: light or heavy).
-// CATEGORIES      { <category>: { hands, clipFamily, combatMultiplier, defaultTraits } }. `clipFamily` is the attack
+// CATEGORIES      { <category>: { hands, slot, clipFamily, combatMultiplier, defaultTraits } }. `slot` (Phase 315) is the
+//                 hand slot every item of the category is equipped in (`HELD_SLOTS`): the runtime derives an item's slot
+//                 from its category (EquipmentRules), and an item that also names an `equipmentSlot` must name this one.
+//                 `clipFamily` is the attack
 //                 chain of Phase 287 (CombatCombos.chains). `defaultTraits` are the traits every item of the category
 //                 has at least (with at least that grade), so "every axe fells" holds by construction.
 //                 `combatMultiplier` scales the item's trait damage; picks have the lowest of all.
@@ -40,21 +43,21 @@ const TRAITS = {
 }
 
 const CATEGORIES = {
-  knife:      { hands: 1, clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Sharp: {}, Piercing: {} } },
-  sword:      { hands: 1, clipFamily: 'one_hand', combatMultiplier: 1.0, defaultTraits: { Sharp: {}, Piercing: {} } },
-  greatsword: { hands: 2, clipFamily: 'two_hand', combatMultiplier: 1.2, defaultTraits: { Sharp: {}, Piercing: {} } },
-  axe:        { hands: 1, clipFamily: 'tool',     combatMultiplier: 1.0, defaultTraits: { Sharp: {}, Blunt: { grade: 'heavy' } } },
-  hammer:     { hands: 1, clipFamily: 'tool',     combatMultiplier: 0.8, defaultTraits: { Blunt: { grade: 'heavy' } } },
-  mace:       { hands: 1, clipFamily: 'one_hand', combatMultiplier: 1.1, defaultTraits: { Blunt: { grade: 'heavy' } } },
-  spear:      { hands: 2, clipFamily: 'two_hand', combatMultiplier: 1.0, defaultTraits: { Piercing: {} } },
-  pick:       { hands: 1, clipFamily: 'tool',     combatMultiplier: 0.5, defaultTraits: { Piercing: {}, Blunt: { grade: 'light' } } },
-  shovel:     { hands: 1, clipFamily: 'tool',     combatMultiplier: 0.6, defaultTraits: { Broad: {}, Blunt: { grade: 'light' } } },
-  saw:        { hands: 1, clipFamily: 'one_hand', combatMultiplier: 0.7, defaultTraits: { Sharp: {} } },
-  lockpick:   { hands: 1, clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Piercing: {} } },
+  knife:      { hands: 1, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Sharp: {}, Piercing: {} } },
+  sword:      { hands: 1, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 1.0, defaultTraits: { Sharp: {}, Piercing: {} } },
+  greatsword: { hands: 2, slot: 'MainHand', clipFamily: 'two_hand', combatMultiplier: 1.2, defaultTraits: { Sharp: {}, Piercing: {} } },
+  axe:        { hands: 1, slot: 'MainHand', clipFamily: 'tool',     combatMultiplier: 1.0, defaultTraits: { Sharp: {}, Blunt: { grade: 'heavy' } } },
+  hammer:     { hands: 1, slot: 'MainHand', clipFamily: 'tool',     combatMultiplier: 0.8, defaultTraits: { Blunt: { grade: 'heavy' } } },
+  mace:       { hands: 1, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 1.1, defaultTraits: { Blunt: { grade: 'heavy' } } },
+  spear:      { hands: 2, slot: 'MainHand', clipFamily: 'two_hand', combatMultiplier: 1.0, defaultTraits: { Piercing: {} } },
+  pick:       { hands: 1, slot: 'MainHand', clipFamily: 'tool',     combatMultiplier: 0.5, defaultTraits: { Piercing: {}, Blunt: { grade: 'light' } } },
+  shovel:     { hands: 1, slot: 'MainHand', clipFamily: 'tool',     combatMultiplier: 0.6, defaultTraits: { Broad: {}, Blunt: { grade: 'light' } } },
+  saw:        { hands: 1, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 0.7, defaultTraits: { Sharp: {} } },
+  lockpick:   { hands: 1, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Piercing: {} } },
   // A bow has no melee chain of its own yet; struck with, it swings one-handed (ranged fire is its own system).
-  bow:        { hands: 2, clipFamily: 'one_hand', combatMultiplier: 0.6, defaultTraits: { Piercing: {} } },
+  bow:        { hands: 2, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 0.6, defaultTraits: { Piercing: {} } },
   // Held in the off hand; struck with, a shield bashes.
-  shield:     { hands: 1, clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Blunt: { grade: 'heavy' } } },
+  shield:     { hands: 1, slot: 'OffHand', clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Blunt: { grade: 'heavy' } } },
 }
 
 const MATERIAL_TRAITS = {
@@ -259,6 +262,9 @@ function equipmentProblems(d, refs) {
   for (const [c, cat] of Object.entries(d.categories)) {
     if (!/^[a-z][a-z_]*$/.test(c)) p.push(`category "${c}" must be lower snake_case`)
     if (![1, 2].includes(cat.hands)) p.push(`category ${c}: hands must be 1 or 2, got ${cat.hands}`)
+    // Phase 315: every category names the hand it is equipped in, so no hand item lacks a slot.
+    if (cat.slot === undefined) p.push(`category ${c}: has no slot, so its items could not be equipped`)
+    else if (!HELD_SLOTS.includes(cat.slot)) p.push(`category ${c}: slot "${cat.slot}" is not a hand slot (${HELD_SLOTS.join(', ')})`)
     if (!refs.clipFamilies.includes(cat.clipFamily)) p.push(`category ${c}: clip family "${cat.clipFamily}" is not a CombatCombos chain`)
     // A two-handed chain needs both hands; a one-handed category never swings it (a bow is two-handed but has no
     // melee chain of its own, so it may swing one-handed).
@@ -309,6 +315,7 @@ function equipmentProblems(d, refs) {
     if (s.category === undefined && s.traits === undefined) continue
     const cat = d.categories[s.category]
     if (!cat) { p.push(`${k}: equipmentCategory "${s.category}" is not in the category table`); continue }
+    if (s.slot !== undefined && s.slot !== cat.slot) p.push(`${k}: equipmentSlot "${s.slot}", but every ${s.category} goes in ${cat.slot}`)
     if (!isObj(s.traits) || !Object.keys(s.traits).length) { p.push(`${k}: equipment needs its traits`); continue }
     for (const [t, v] of Object.entries(s.traits)) traitOk(`${k}.traits`, t, v, true)
     for (const [t, need] of Object.entries(cat.defaultTraits)) {
@@ -443,7 +450,7 @@ const Equipment = defineEntity({
     id:             { type: 'uuid', primaryKey: true },
     damageTypes:    { type: 'json', description: 'The combat damage types a trait deals', defaultValue: DAMAGE_TYPES },
     traits:         { type: 'json', description: '{ <Trait>: { damageType, damage } | { damageType, grades: { <grade>: { damage } } } }, grades weakest first', defaultValue: TRAITS },
-    categories:     { type: 'json', description: '{ <category>: { hands, clipFamily, combatMultiplier, defaultTraits } }', defaultValue: CATEGORIES },
+    categories:     { type: 'json', description: '{ <category>: { hands, slot, clipFamily, combatMultiplier, defaultTraits } }; slot (Phase 315) is the hand slot the category is equipped in; its items take their slot from it', defaultValue: CATEGORIES },
     materialTraits: { type: 'json', description: '{ <material>: { raise: { <Trait>: +strength }, add: { <Trait>: { strength, grade? } } } } for the working part', defaultValue: MATERIAL_TRAITS },
     workTraits:     { type: 'json', description: '{ <work>: { bareHands, ways: [{ category?, traits: { <Trait>: { grade? } }, minStrength?, speed }] } }', defaultValue: WORK_TRAITS },
     combatScale:    { type: 'decimal', description: 'Phase 296: a player\'s hit deals the held item\'s combatDamage times this', defaultValue: COMBAT_SCALE },
