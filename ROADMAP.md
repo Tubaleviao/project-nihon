@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,15 +40,14 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 234 | Boats |
-| 2 | 314 | The selected hotbar item is the hand on both sides |
-| 3 | 315 | Tools go in the hand slot |
-| 4 | 316 | The crafting window opens with Alt+C |
-| 5 | 317 | A focused window owns the input |
-| 6 | 318 | Loose stones and branches by biome, at new spots each time |
-| 7 | 299 | Many registries: signed entries, gossip and no single owner |
-| 8 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 314 | The selected hotbar item is the hand on both sides |
+| 2 | 315 | Tools go in the hand slot |
+| 3 | 316 | The crafting window opens with Alt+C |
+| 4 | 317 | A focused window owns the input |
+| 5 | 318 | Loose stones and branches by biome, at new spots each time |
+| 6 | 299 | Many registries: signed entries, gossip and no single owner |
+| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -160,7 +159,7 @@ deferred fast-travel item names. Phase 236 is the hair and dye screen the owner 
 |---|---|---|
 | 232 | Water that holds up: lake shores, the river seam and mounts at fords | Done |
 | 233 | Flowing water: a bounded cellular automaton on edited chunks | Parked |
-| 234 | Boats: crossing lakes, rivers and the sea | Open |
+| 234 | Boats: crossing lakes, rivers and the sea | Done |
 | 235 | Roads: built paths that speed travel on foot and on a mount | Done ([phases-235.md](docs/roadmap-history/phases-235.md)) |
 | 236 | Changing hair style and colour: scissors and dye | Parked |
 
