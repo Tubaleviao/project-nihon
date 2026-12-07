@@ -59,6 +59,7 @@ func attach() -> void:
 	click.name = "VehicleInput"
 	click.body = root._player
 	click.input_allowed = root._player.world_input_allowed
+	click.selected_item = func() -> String: return root._ui.hotbar.selected_item() if root._ui != null and root._ui.hotbar != null else ""
 	slice.add_child(click)
 	root._player._interact.vehicles_near = _vehicles_near
 
@@ -138,7 +139,7 @@ func _rider_position(pid: String) -> Variant:
 		exact = root._networking.get_last_known_exact(peer) if peer != 0 and root._networking != null else {}
 	if exact.is_empty():
 		return null
-	return WorldPos.to_scene(exact, Vector2i.ZERO)
+	return exact
 
 # ---------------------------------------------------------------------------
 # Intents and answers

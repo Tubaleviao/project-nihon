@@ -15,9 +15,14 @@ var item := ""
 var input_allowed: Callable = Callable()
 ## The local player slice (its `_camera` gives the flat forward for the click).
 var body: Node = null
+## `() -> String`: the hotbar's selected item now, read once when the node enters the tree (a selection made before
+## attach). Wired by VehicleWiring.
+var selected_item: Callable = Callable()
 
 func _ready() -> void:
 	GameBus.hotbar_vehicle_selected.connect(_on_selected)
+	if selected_item.is_valid():
+		_on_selected(str(selected_item.call()))
 
 func _exit_tree() -> void:
 	if GameBus.hotbar_vehicle_selected.is_connected(_on_selected):

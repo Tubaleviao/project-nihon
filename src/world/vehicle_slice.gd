@@ -28,6 +28,9 @@ const MAX_PER_PLAYER := 8
 const SEAT_SPACING_M := 1.0
 ## The most a rider may differ in height from their seat (metres) and still be in reach.
 const MAX_STEP_M := 8.0
+## How fast (radians per second) a hull turns toward its travel: a driver who doubles back swings the boat round instead of
+## flipping it, so an aft seat never jumps.
+const TURN_RATE := 1.0
 const MESH_SIZE := { "raft": Vector3(2.0, 0.3, 3.0), "boat": Vector3(2.5, 0.6, 5.0) }
 
 var is_host := true
@@ -99,10 +102,22 @@ func _gate(player_id: String) -> bool:
 	_last_intent[player_id] = now
 	return true
 
-## Whether the rider (an absolute scene-free Vector3 from the wiring) is within reach of the record `at`. The offset is
-## taken exactly (`WorldPos.offset_between`), so the answer holds however far from the origin.
-static func _in_reach(rider: Vector3, at: Dictionary) -> bool:
-	var off := WorldPos.offset_between(WorldPos.from_world(rider.x, rider.y, rider.z), at)
+## A rider position as an exact record: a `{chunk, local}` Dictionary is taken as is, a Vector3 (tests, legacy) is
+## converted. {} when neither.
+static func rider_record(me: Variant) -> Dictionary:
+	if me is Dictionary and (me as Dictionary).has("chunk") and (me as Dictionary).has("local"):
+		return me
+	if me is Vector3:
+		return WorldPos.from_world((me as Vector3).x, (me as Vector3).y, (me as Vector3).z)
+	return {}
+
+## Whether the rider (an exact `{chunk, local}` record, or a Vector3 converted by `rider_record`) is within reach of the
+## record `at`. The offset is taken exactly (`WorldPos.offset_between`), so the answer holds however far from the origin.
+static func _in_reach(rider: Variant, at: Dictionary) -> bool:
+	var rec := rider_record(rider)
+	if rec.is_empty():
+		return false
+	var off := WorldPos.offset_between(rec, at)
 	return Vector2(off.x, off.z).length() <= VehicleRules.board_reach() and absf(off.y) <= MAX_STEP_M
 
 ## A record's absolute x and z in metres as 64-bit floats (a Vector2 is float32 and loses 0.25 m at 3e6 m).
@@ -204,15 +219,17 @@ func place_from(pid: String, item_id: String, offset: Vector3, heading: float) -
 	var flat := Vector3(offset.x, 0.0, offset.z)
 	if flat.length() > VehicleRules.board_reach():
 		return "out_of_reach"
+	if _is_downed(pid):
+		return "downed"
 	var inv: Variant = _inventory(pid)
 	if inv == null or int(inv.get_item_count(item_id)) < 1:
 		return "no_item"
 	if _vehicles.size() >= MAX_VEHICLES or _owned_count(pid) >= MAX_PER_PLAYER:
 		return "cap"
-	var me: Variant = _player_pos(pid)
-	if not (me is Vector3):
+	var mrec := rider_record(_player_pos(pid))
+	if mrec.is_empty():
 		return "bad_args"
-	var at: Vector3 = (me as Vector3) + flat
+	var at := Vector3(abs_x(mrec), (mrec["local"] as Vector3).y, abs_z(mrec)) + flat
 	var refused := place_refusal(kind, at)
 	if refused != "":
 		return refused
@@ -252,7 +269,7 @@ func board(pid: String, vid: String) -> String:
 		return "downed"
 	var v: Dictionary = _vehicles[vid]
 	var me: Variant = _player_pos(pid)
-	if not (me is Vector3) or not _in_reach(me, v["pos"]):
+	if rider_record(me).is_empty() or not _in_reach(me, v["pos"]):
 		return "out_of_reach"
 	var owner := str(v.get("owner", ""))
 	if pid != owner and not _same_clan(pid, owner):
@@ -300,13 +317,15 @@ func force_disembark(pid: String) -> void:
 func pick_up(pid: String, vid: String) -> String:
 	if not _vehicles.has(vid):
 		return "bad_args"
+	if _is_downed(pid):
+		return "downed"
 	var v: Dictionary = _vehicles[vid]
 	if str(v.get("owner", "")) != pid:
 		return "not_owner"
 	if _occupied_count(v) > 0:
 		return "occupied"
 	var me: Variant = _player_pos(pid)
-	if not (me is Vector3) or not _in_reach(me, v["pos"]):
+	if rider_record(me).is_empty() or not _in_reach(me, v["pos"]):
 		return "out_of_reach"
 	var inv: Variant = _inventory(pid)
 	if inv == null:
@@ -326,11 +345,15 @@ func pick_up(pid: String, vid: String) -> String:
 # Driving (host)
 # ---------------------------------------------------------------------------
 
-## Move `vid` toward `target` by at most its water speed times `dt` metres, never onto water shallower than its
-## draft. Returns whether it moved. Moving costs durability at `wearPerKm`. A move is not announced here: the
-## wiring sends moved positions on its own throttle (`VehicleWiring._send_moves`).
-func drive(vid: String, target: Vector3, dt: float) -> bool:
+## Move `vid` toward `target` (an exact record, or a Vector3 converted by `rider_record`) by at most its water speed
+## times `dt` metres, never onto water shallower than its draft. The hull turns toward its travel at `TURN_RATE`.
+## Returns whether it moved. Moving costs durability at `wearPerKm`. A move is not announced here: the wiring sends
+## moved positions on its own throttle (`VehicleWiring._send_moves`).
+func drive(vid: String, target: Variant, dt: float) -> bool:
 	if not _vehicles.has(vid):
+		return false
+	var trec := rider_record(target)
+	if trec.is_empty():
 		return false
 	var v: Dictionary = _vehicles[vid]
 	var sp := VehicleRules.spec(str(v["kind"]))
@@ -339,7 +362,8 @@ func drive(vid: String, target: Vector3, dt: float) -> bool:
 	var hz := abs_z(rec)
 	if float(v["durability"]) <= 0.0:
 		return false   # worn out: it still floats and can be picked up, but no longer sails
-	var to := Vector2(target.x - hx, target.z - hz)
+	var off := WorldPos.offset_between(rec, trec)
+	var to := Vector2(off.x, off.z)
 	if to.length() < DRIVE_DEADBAND:
 		return false
 	var step := minf(to.length(), float(sp.get("waterSpeed", 0.0)) * dt)
@@ -355,7 +379,10 @@ func drive(vid: String, target: Vector3, dt: float) -> bool:
 	# The step is added to the local offset and renormalised, so the record keeps its precision at any distance.
 	var local: Vector3 = rec["local"]
 	v["pos"] = WorldPos.normalized({ "chunk": rec["chunk"], "local": Vector3(local.x + dx, _level(nx, nz), local.z + dz) })
-	v["heading"] = atan2(-dir.x, -dir.y)
+	var want := atan2(-dir.x, -dir.y)
+	var cur := float(v["heading"])
+	var turn := clampf(angle_difference(cur, want), -TURN_RATE * dt, TURN_RATE * dt)
+	v["heading"] = wrapf(cur + turn, -PI, PI)
 	v["durability"] = maxf(0.0, float(v["durability"]) - float(sp.get("wearPerKm", 0.0)) * step / 1000.0)
 	_sync_mesh(vid)
 	return true
@@ -370,7 +397,7 @@ func step(dt: float) -> void:
 		if driver == "":
 			continue
 		var me: Variant = _player_pos(driver)
-		if me is Vector3:
+		if me != null:
 			drive(vid, me, dt)
 
 ## Host: take off every passenger whose position is gone or further than the board reach from their seat.
@@ -380,7 +407,7 @@ func validate_riders() -> void:
 	for pid: String in _aboard.keys():
 		var me: Variant = _player_pos(pid)
 		var seat: Dictionary = seat_record(pid)
-		if _is_downed(pid) or not (me is Vector3) or seat.is_empty() or not _in_reach(me, seat):
+		if _is_downed(pid) or rider_record(me).is_empty() or seat.is_empty() or not _in_reach(me, seat):
 			force_disembark(pid)
 
 ## Where `pid`'s seat is, as a position record: seat 0 at the vehicle, each later seat a metre further back along the
@@ -402,13 +429,17 @@ func seat_record(pid: String) -> Dictionary:
 func is_afloat(pid: String) -> bool:
 	if not _aboard.has(pid):
 		return false
-	var me: Variant = _player_pos(pid)
-	return me is Vector3 and _depth((me as Vector3).x, (me as Vector3).z) > 0.0
+	var rec := rider_record(_player_pos(pid))
+	return not rec.is_empty() and _depth(abs_x(rec), abs_z(rec)) > 0.0
 
-## The speed (metres per second) the host accepts from a player aboard: the vehicle's water speed, 0 on foot.
+## The speed (metres per second) the host accepts from a player aboard: the vehicle's water speed plus the turn the
+## seat's distance aft allows (a seat swings wider on a turning hull), 0 when not aboard (on foot).
 func accepted_speed(pid: String) -> float:
 	var vid := vehicle_of(pid)
-	return float(VehicleRules.spec(str(_vehicles[vid]["kind"])).get("waterSpeed", 0.0)) if vid != "" else 0.0
+	if vid == "":
+		return 0.0
+	var water := float(VehicleRules.spec(str(_vehicles[vid]["kind"])).get("waterSpeed", 0.0))
+	return water + TURN_RATE * SEAT_SPACING_M * float(maxi(0, seat_of(pid)))
 
 func _on_player_left(pid: String) -> void:
 	if not is_host:
