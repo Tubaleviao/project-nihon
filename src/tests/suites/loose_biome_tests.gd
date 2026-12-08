@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("loose biome: in a forest branches outnumber stones and each lies within the radius of a tree", _test_forest)
 	_run_test("loose biome: twenty regrowths of a tile never share a spot, and the generation survives save and load", _test_regrow)
 	_run_test("loose biome: a regrown tile moves to a new generation that holds an item, and a client adopts it", _test_tick_gen)
+	_run_test("loose biome: a full generation table evicts the oldest tile, not the newest", _test_gens_full)
 	_run_test("loose biome: a stone keeps its kind and spot whether or not a tree stands near", _test_kind_stable)
 	_run_test("loose biome: the newcomer grounds still yield a stone and a branch within reach of the centre", _test_newcomer)
 
@@ -161,3 +162,15 @@ func _test_tick_gen() -> void:
 	assert_eq(c.gens_data().size(), 1, "malformed generation messages are ignored")
 	l.free()
 	c.free()
+
+func _test_gens_full() -> void:
+	var l := LooseItemSlice.new()
+	for i in range(LooseItemSlice.MAX_GENS):
+		l._set_gen("%d:0" % i, 1)
+	assert_eq(l.gens_data().size(), LooseItemSlice.MAX_GENS, "the table is full")
+	l._set_gen("-5:-5", 2)
+	var d := l.gens_data()
+	assert_eq(d.size(), LooseItemSlice.MAX_GENS, "the table stays at the cap")
+	assert_eq(int(d.get("-5:-5", 0)), 2, "the newest tile keeps its generation")
+	assert_false(d.has("0:0"), "the oldest tile was evicted")
+	l.free()
