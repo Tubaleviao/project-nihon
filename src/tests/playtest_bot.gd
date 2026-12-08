@@ -837,6 +837,9 @@ func _run_step(step: String) -> Dictionary:
 	if step != "create" and step != "tower" and step != "mine":   # Phase 181: create shoots the screen itself, before it closes; tower its two views; mine mid-hold (289)
 		await _screenshot(step)
 	if step == "craft": _root._ui.close_window(_root._ui.WINDOW_STATION)   # Phase 288 — opened for the screenshot
+	# Phase 317 — a window a step leaves open (the sheet's two, shot above) keeps the focus, and a focused window owns
+	# the keys: the next step's W would not walk. The player clicks the world to take the focus back; so does the bot.
+	_root._ui.clear_window_focus()
 	print("[Playtest] %s %s %s" % [step, "ok" if bool(rec["ok"]) else "FAIL", rec["detail"]])
 	return rec
 
