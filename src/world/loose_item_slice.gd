@@ -80,6 +80,9 @@ var _taken: Dictionary = {}
 var _gens: Dictionary = {}
 var tree_slice: Node = null
 var _trees_seen := -1
+var _since_trees := 0.0
+## The tree set is re-hashed this often (s), not every frame.
+const TREES_CHECK_S := 0.5
 # Density can be 0.003 in a sparse biome, so the search is long; each try is one hash, run once per regrowth on the host.
 const MAX_REDRAWS := 4096
 const MAX_GENS := 8192
@@ -163,7 +166,9 @@ func _trees_signature() -> int:
 func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
-	if tree_slice != null and "_trees" in tree_slice:
+	_since_trees += delta
+	if _since_trees >= TREES_CHECK_S and tree_slice != null and "_trees" in tree_slice:
+		_since_trees = 0.0
 		var sig := _trees_signature()
 		if sig != _trees_seen:
 			# Phase 318: trees streamed in or out, so which branch spots lie beside one changed.
