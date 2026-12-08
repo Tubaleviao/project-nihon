@@ -509,7 +509,7 @@ tutorial.inventory.body,You start with nothing. Open the inventory to see what y
 tutorial.hotbar.title,The bottom bar,A barra inferior
 tutorial.hotbar.body,"Expand the bottom bar and drag an item onto a box. Press the box's key to use it.","Expanda a barra inferior e arraste um item para uma caixa. Pressione a tecla da caixa para usá-lo."
 tutorial.crafting.title,Crafting,Criação
-tutorial.crafting.body,"Open the crafting window. It lists the recipes you know that need no station, like a stone axe or pick, and what each needs. A station's recipes are in its own window: use the station ({1}).","Abra a janela de criação. Ela lista as receitas que você conhece e que não precisam de estação, como um machado ou uma picareta de pedra, e o que cada uma exige. As receitas de uma estação ficam na janela dela: use a estação ({1})."
+tutorial.crafting.body,"Open the crafting window ({2}). It lists the recipes you know that need no station, like a stone axe or pick, and what each needs. A station's recipes are in its own window: use the station ({1}).","Abra a janela de criação ({2}). Ela lista as receitas que você conhece e que não precisam de estação, como um machado ou uma picareta de pedra, e o que cada uma exige. As receitas de uma estação ficam na janela dela: use a estação ({1})."
 tutorial.craft_axe.title,A stone axe,Um machado de pedra
 tutorial.craft_axe.body,"Craft a stone axe from a branch and a loose stone, anywhere.","Crie um machado de pedra com um galho e uma pedra solta, em qualquer lugar."
 tutorial.chop.title,Chop a tree,Corte uma árvore

@@ -17,7 +17,7 @@ const TABLE: Array = [
 	{"window": "inventory", "keycode": KEY_E},
 	{"window": "equipment", "keycode": KEY_Q},
 	{"window": "clan", "keycode": KEY_G},
-	{"window": "crafting", "keycode": KEY_H},
+	{"window": "crafting", "keycode": KEY_C},
 	{"window": "technology", "keycode": KEY_T},
 	{"window": "trade", "keycode": KEY_Y},
 	{"window": "market", "keycode": KEY_P},
