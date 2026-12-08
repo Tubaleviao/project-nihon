@@ -26,10 +26,21 @@ exe="$1" steps="$2" log="$3"
 dir="$(cd "$(dirname "$exe")" && pwd)"
 cd "$dir" || exit 1
 
-timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
-  "./$(basename "$exe")" --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget --playtest-only "$steps" \
-  2>&1 | tee "$log"
-status=${PIPESTATUS[0]}
+# A runner can stall the export for its whole timeout (seen on main: the release flight job sat 25 minutes,
+# and the killed export's buffered log, with its `[Native]` line, was lost). A report-only run is short, so
+# it gets two attempts of 600 s; the gated runs keep one attempt of 1500 s.
+attempts=1 limit=1500
+if [ "$report_only" = true ]; then attempts=2 limit=600; fi
+status=1
+for attempt in $(seq 1 "$attempts"); do
+  rm -rf playtest
+  timeout "$limit" xvfb-run -a -s "-screen 0 1280x720x24" \
+    "./$(basename "$exe")" --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget --playtest-only "$steps" \
+    2>&1 | tee "$log"
+  status=${PIPESTATUS[0]}
+  [ "$status" -ne 124 ] && break
+  echo "::warning::the export playtest timed out after ${limit}s (attempt $attempt of $attempts)"
+done
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f playtest/report.md ] && [ "$report_only" = false ]; then
   cat playtest/report.md >> "$GITHUB_STEP_SUMMARY"

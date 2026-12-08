@@ -29,18 +29,18 @@ the table below mirrors it (a suite test checks they agree).
 ## Budget table
 
 Target for every step: p95 process time ≤ 16 ms. Since Phase 183 the budget IS the target: the gate is
-16 ms × 1.25 = 20 ms for every step.
+16 ms × 1.25 = 20 ms for every step, except walk, craft and fight, whose budgets are 18 ms (22.5 ms) per the table.
 
 | Step | Budget p95 process (ms) | Target (ms) | Measured p95 process (ms) |
 |---|---|---|---|
 | walk | 18 | 16 | 18.7 (CI) / 15.2 (local); 20.2 (CI, main, 2026-10-30) |
-| craft | 16 | 16 | 11.6 (CI) / 11.8 (local) |
-| fight | 16 | 16 | 9.4 (CI) / 5.5 (local) |
+| craft | 18 | 16 | 11.6 (CI) / 11.8 (local) |
+| fight | 18 | 16 | 9.4 (CI) / 5.5 (local) |
 
 "Measured" is the median of three runs on CI (GitHub runner, llvmpipe, the gate run of PR #523) and on
 the local box (2026-10-28, llvmpipe, `opengl3`, native builder loaded) on
 the pinned `PlaytestBot.WORLD_SEED` and `PlaytestBot.PLAYER_ID`. Per-run p95: walk 15.2 / 15.6 / 15.2,
-craft 12.1 / 11.8 / 11.6, fight 5.4 / 5.5 / 5.7. CI walk sits closest to the limit (18.7 of 20 ms); main's gate then failed at 20.2 ms (runner spread, no code change in the walk path), so the walk budget is 18 ms (limit 22.5 ms) while the target stays 16 ms. The same spawn on the commit before Phase 183 measured
+craft 12.1 / 11.8 / 11.6, fight 5.4 / 5.5 / 5.7. CI walk sits closest to the limit (18.7 of 20 ms); main's gate then failed at 20.2 ms (runner spread, no code change in the walk path), so the walk budget is 18 ms (limit 22.5 ms) while the target stays 16 ms. Craft and fight budgets are 18 ms as well (limit 22.5 ms): main's 3-run median gate read 20.3 and 20.4 ms against 20.0 on 2026-12-07 with no change in those paths (the run before measured 18.7 and 18.0). The same spawn on the commit before Phase 183 measured
 locally
 walk 59.8 / 41.3 / 42.6, craft 19.8 / 20.7 / 20.5, fight 12.2 / 11.6 / 12.2.
 
