@@ -169,6 +169,8 @@ func _test_gens_full() -> void:
 	for i in range(LooseItemSlice.MAX_GENS):
 		l._set_gen("%d:0" % i, 1)
 	assert_eq(l.gens_data().size(), LooseItemSlice.MAX_GENS, "the table is full")
+	assert_eq(l._set_gen("-5:-5", 2), "0:0", "the forgotten tile is reported so the host can tell clients")
+	assert_eq(l._set_gen("-5:-5", 3), "", "an update of a held tile forgets nothing")
 	l._set_gen("-5:-5", 2)
 	var d := l.gens_data()
 	assert_eq(d.size(), LooseItemSlice.MAX_GENS, "the table stays at the cap")
