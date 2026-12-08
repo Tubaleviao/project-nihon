@@ -946,6 +946,10 @@ What changes:
 - The work bar names the held tool the host will use for that action; the tutorial's chop and mine checks read the
   same resolver.
 
+**Done (PR #823).** The host syncs each holder's own hand to its peer (`held_own`); a client's `hand_resolver` reads it
+(`HeldItemWiring._own_hand`); a selected item entering the pack later is held at that moment, and a rate-limited
+intent is applied on the next tick. Tests: `held_item_tests.gd`, `networking_tests.gd`, harness step `pick_mines_rock`.
+
 **Acceptance criteria**
 - Suite: select a box holding a stone axe on a client: after the host's sync, `held_for_work("fell")` on the client
   and on the host both return the axe, and the work bar label is the axe's name, not `work.tool.hands`.
