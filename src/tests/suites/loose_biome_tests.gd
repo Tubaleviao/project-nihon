@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("loose biome: in a forest branches outnumber stones and each lies within the radius of a tree", _test_forest)
 	_run_test("loose biome: twenty regrowths of a tile never share a spot, and the generation survives save and load", _test_regrow)
 	_run_test("loose biome: a regrown tile moves to a new generation that holds an item, and a client adopts it", _test_tick_gen)
+	_run_test("loose biome: a stone keeps its kind and spot whether or not a tree stands near", _test_kind_stable)
 	_run_test("loose biome: the newcomer grounds still yield a stone and a branch within reach of the centre", _test_newcomer)
 
 func _ground_tiles() -> Array:
@@ -94,6 +95,24 @@ func _test_regrow() -> void:
 	assert_eq(l2.gens_data(), {}, "malformed or non-positive entries are dropped")
 	l.free()
 	l2.free()
+
+func _test_kind_stable() -> void:
+	var all := func(_xz: Vector2) -> bool: return true
+	var none := func(_xz: Vector2) -> bool: return false
+	var t := _ground_tiles()
+	var stones := 0
+	for dx in range(-60, 60):
+		for dz in range(-60, 60):
+			var a := LooseItemSlice.placed_item(SEED, t[0] + dx, t[1] + dz, 0, "TemperateForest", all)
+			var b := LooseItemSlice.placed_item(SEED, t[0] + dx, t[1] + dz, 0, "TemperateForest", none)
+			if a.is_empty():
+				assert_true(b.is_empty(), "no item with trees means none without")
+			elif a["kind"] == StoneTools.LOOSE_STONE:
+				stones += 1
+				assert_eq(b, a, "a stone does not depend on trees")
+			else:
+				assert_true(b.is_empty(), "a branch with no tree beside it is no item, not a stone")
+	assert_true(stones > 0, "the sample holds stones")
 
 func _test_newcomer() -> void:
 	var h := func(_p: Vector2) -> float: return 100.0

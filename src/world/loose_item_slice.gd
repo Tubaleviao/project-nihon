@@ -230,13 +230,15 @@ static func placed_item(seed_v: int, tx: int, tz: int, gen: int, biome: String, 
 	var xz := Vector2(float(tx) * TILE + jx, float(tz) * TILE + jz)
 	var w_stone := maxf(0.0, float(row["stone"]))
 	var w_branch := maxf(0.0, float(row["branch"]))
-	if w_branch > 0.0 and not (tree_near.is_valid() and bool(tree_near.call(xz))):
-		w_branch = 0.0
 	var total := w_stone + w_branch
 	if total <= 0.0:
 		return {}
+	# The kind is rolled against the full table, so it never depends on which trees are streamed in; a branch with no
+	# tree beside it is then no item (the tile is empty until a tree is in reach), never a stone in its place.
 	var roll := float(posmod(hash([seed_v, tx, tz, "loose3_kind", gen]), 10000)) / 10000.0 * total
 	var kind: String = StoneTools.LOOSE_STONE if roll < w_stone else StoneTools.BRANCH
+	if kind == StoneTools.BRANCH and not (tree_near.is_valid() and bool(tree_near.call(xz))):
+		return {}
 	return { "id": tile_id(tx, tz), "kind": kind, "xz": xz, "tile": Vector2i(tx, tz), "jitter": Vector2(jx, jz), "gen": gen }
 
 ## Whether a tree stands within the branch radius of `xz` (the wired tree slice's chunk records; true with no tree
@@ -268,7 +270,8 @@ func _next_gen(id: String) -> int:
 	var biome := _biome_at(centre)
 	for i in MAX_REDRAWS:
 		g += 1
-		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, _tree_near).is_empty():
+		# Trees may not be streamed in around a far tile, so the next generation is judged as if one stood beside it.
+		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, func(_xz: Vector2) -> bool: return true).is_empty():
 			break
 	return g
 
