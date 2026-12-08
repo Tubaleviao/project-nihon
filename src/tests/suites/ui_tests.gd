@@ -85,6 +85,9 @@ func register() -> void:
 	_run_test("p179: the sheet projection lists every slot, attribute and derived stat with the synced numbers", _test_p179_sheet_rows)
 	_run_test("p179: every attribute has an icon at its key", _test_p179_attribute_icons)
 	_run_test("p179: dropping a bag item on a slot equips like the context menu", _test_p179_slot_drop)
+	_run_test("p315: every hand category item has the MainHand slot, a shield the OffHand", _test_p315_category_slots)
+	_run_test("p315: a pick dropped on the hand slot from the bag or the hotbar is equipped and held", _test_p315_hand_drop)
+	_run_test("p315: a refused drop says why in both locales", _test_p315_refusal)
 	_run_test("p179: the sheet renders in both locales and the window builds a doll", _test_p179_locales_and_window)
 	_run_test("p148: every reason code has a catalog key",             _test_p148_reason_codes_have_keys)
 	_run_test("ui: worn gear shows only in the Character window, not the Inventory grid", _test_ui_worn_hidden_from_bag)
@@ -2566,6 +2569,81 @@ func _test_p179_slot_drop() -> void:
 	assert_false(ui.slot_accepts_drop("Head", { "kind": "skill", "id": "Archery" }), "a skill is not an item")
 	assert_true(ui.drop_on_slot("Head", payload), "the drop equips")
 	assert_eq(f["ch"].get_equipment_set(f["ch"].get_player_character()).get("Head", ""), "FerriteHelmet", "the same result as the context menu")
+	_p179_free(f)
+
+func _test_p315_category_slots() -> void:
+	var cats: Dictionary = EquipmentRules.equipment_table().get("categories", {})
+	var checked := 0
+	for id in GameData.ITEMS:
+		var cat := EquipmentRules.category_of(str(id))
+		if cat == "":
+			continue
+		checked += 1
+		var want := "OffHand" if cat == "shield" else "MainHand"
+		assert_true(cats.has(cat), "%s: category %s is in the table" % [id, cat])
+		assert_eq(EquipmentRules.slot_of(str(id), GameData.ITEMS), want, "%s (%s) has its category's hand slot" % [id, cat])
+	assert_true(checked > 10, "the fabric has hand items")
+	assert_eq(EquipmentRules.slot_of("StonePick", GameData.ITEMS), "MainHand", "a stone pick goes in the hand")
+	assert_eq(EquipmentRules.slot_of("NoSuchItem", GameData.ITEMS), "", "an unknown key has none")
+	assert_eq(EquipmentRules.slot_of("FerriteHelmet", GameData.ITEMS), "Head", "armour keeps its own slot")
+
+func _test_p315_hand_drop() -> void:
+	var f := _p179_fixture()
+	var ui: UiSlice = f["ui"]
+	var bar := _HotbarScript.new()
+	bar.slots = ["", "", "StonePick", "", "", "", "", "", "", ""]
+	bar.held_provider = func() -> Dictionary: return { "StonePick": 1 }
+	ui.hotbar = bar
+	var held := {"item": ""}
+	var cb := func(item: String, _pid: String) -> void: held["item"] = item
+	GameBus.held_item_intent.connect(cb)
+	var pack: InventorySlice = f["bag"]
+	pack.hand_resolver = func(_owner: String) -> String: return str(held["item"])
+	pack.add_item("StonePick", 1)
+	var ch: CharacterSlice = f["ch"]
+	var cid: String = ch.get_player_character()
+	assert_eq(pack.held_for_work("mine"), "", "bare hands before the drop")
+	for payload in [{ "kind": "item", "id": "StonePick", "quantity": 1 }, { "kind": "hotbar", "from": 2, "id": "StonePick" }]:
+		held["item"] = ""
+		bar.selected = 0
+		ch.clear_equipment(cid, "MainHand")
+		assert_true(ui.slot_accepts_drop("MainHand", payload), "%s: the hand slot takes it" % payload["kind"])
+		assert_true(ui.drop_on_slot("MainHand", payload), "%s: the drop equips" % payload["kind"])
+		assert_eq(ch.get_equipment_set(cid).get("MainHand", ""), "StonePick", "%s: the pick is in the hand slot" % payload["kind"])
+		assert_eq(pack.held_for_work("mine"), "StonePick", "%s: it is the held item the work reads" % payload["kind"])
+		assert_eq(bar.selected, 2, "%s: the hotbar selection moves to its box" % payload["kind"])
+	# A shield goes to the off hand and must not replace the tool being held.
+	held["item"] = "StonePick"
+	pack.add_item("FerriteShield", 1)
+	assert_true(ui.drop_on_slot("OffHand", { "kind": "item", "id": "FerriteShield", "quantity": 1 }), "the shield equips off hand")
+	assert_eq(held["item"], "StonePick", "equipping a shield does not change the held item")
+	GameBus.held_item_intent.disconnect(cb)
+	ui.hotbar = null
+	bar.free()
+	_p179_free(f)
+
+func _test_p315_refusal() -> void:
+	var f := _p179_fixture()
+	var ui: UiSlice = f["ui"]
+	var pack: InventorySlice = f["bag"]
+	pack.add_item("FerriteChestplate" if GameData.ITEMS.has("FerriteChestplate") else "FerriteHelmet", 1)
+	var armour: String = "FerriteChestplate" if GameData.ITEMS.has("FerriteChestplate") else "FerriteHelmet"
+	var armour_slot := EquipmentRules.slot_of(armour, GameData.ITEMS)
+	assert_true(armour_slot != "" and armour_slot != "MainHand", "the armour has a body slot")
+	var payload := { "kind": "item", "id": armour, "quantity": 1 }
+	assert_false(ui.slot_accepts_drop("MainHand", payload), "armour does not fit the hand")
+	assert_eq(ui.drop_refusal("MainHand", payload), "wrong_slot", "the reason is the wrong slot")
+	assert_false(ui.drop_on_slot("MainHand", payload), "the drop is refused")
+	assert_eq(ui.drop_refusal("MainHand", { "kind": "item", "id": "Thornwood", "quantity": 1 }), "not_equipment", "a plain item is not equipment")
+	assert_eq(ui.drop_refusal("MainHand", { "kind": "item", "id": "StonePick", "quantity": 1 }), "not_in_bag", "a pick not in the bag")
+	assert_eq(ui.drop_refusal("MainHand", { "kind": "skill", "id": "skill:Mining" }), "not_item", "a skill is no item")
+	var old := TranslationServer.get_locale()
+	for reason in ["not_item", "not_equipment", "wrong_slot", "not_in_bag", "no_character"]:
+		var key: String = "equip.refused." + reason
+		for loc in ["en", "pt_BR"]:
+			TranslationServer.set_locale(loc)
+			assert_true(I18n.t(key, ["X", "Y"]) != key, "%s is translated in %s" % [key, loc])
+	TranslationServer.set_locale(old)
 	_p179_free(f)
 
 func _test_p179_locales_and_window() -> void:

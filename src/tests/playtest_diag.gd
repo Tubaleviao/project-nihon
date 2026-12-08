@@ -10,7 +10,7 @@ static func refusal_detail(root: Node, station_type: String, pos: Vector3) -> St
 	var station = root._station
 	var item := StationRules.placement_item(station_type)
 	var why: String = station.placement_blocker(station_type, station.snap_to_grid(root._player._station_target()), str(root._registry.local_player_id))
-	return "blocker %s; placer item '%s', held '%s', pack %d; at %s" % [why if why != "" else "none (aim or item)", item, root._player._station_placer.item, int(root._inventory.get_item_count(item)), str(pos.snapped(Vector3.ONE * 0.1))]
+	return "blocker %s; placer item '%s', held '%s', pack %d; at %s; input allowed %s, focused window '%s'" % [why if why != "" else "none (aim or item)", item, root._player._station_placer.item, int(root._inventory.get_item_count(item)), str(pos.snapped(Vector3.ONE * 0.1)), str(root._player.world_input_allowed()), str(root._ui.focused_window)]
 
 ## `reason` with, for "missing_materials", each research material short in the pack and the pack's weight.
 static func research_detail(root: Node, tech: Dictionary, reason: String) -> String:

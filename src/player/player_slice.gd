@@ -332,10 +332,10 @@ func set_world_input_frozen(frozen: bool) -> void:
 func is_world_input_frozen() -> bool:
 	return _world_input_frozen
 
-## Phase 181 — set while the character creation screen is up: the body takes no keys (typing a name must not
-## walk it) and no world action resolves.
+## Phase 181 — set while the character creation screen is up: the body takes no keys and no world action resolves.
 var creation_hold: bool = false
 var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hold as the creation screen's
+var window_focus_hold: bool = false   ## Phase 317 — a window has focus (UiSlice sets it); off after a world click or the close
 
 ## The ONE predicate a world action consults before it resolves: the world input freeze must be off
 ## (the loading screen blocks it until the ground the body stands on exists) and no text field may
@@ -344,13 +344,13 @@ var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hol
 ## by that control before it reaches `_unhandled_input`, which is what keeps a menu click out of the
 ## world. Public so the freeze is assertable without a display server.
 func world_input_allowed() -> bool:
-	if _world_input_frozen or creation_hold or pause_hold:
+	if _world_input_frozen or creation_hold or pause_hold or window_focus_hold:
 		return false
 	return not TextFocus.is_typing()
 
 ## Phase 219 — polled keys ignore GUI focus: the body reads them only with no creation screen and no focused field.
 func keys_live() -> bool:
-	return not creation_hold and not pause_hold and not TextFocus.is_typing()
+	return not creation_hold and not pause_hold and not window_focus_hold and not TextFocus.is_typing()
 
 ## W/A/S/D as a wish direction (x right, z back, before the yaw turn), zero while the keys are not live. Keys held
 ## then are marked consumed, so they stay quiet until released once (no walking off when the field closes).

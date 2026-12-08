@@ -89,7 +89,7 @@ static func category(recipe_id: String) -> String:
 		return "materials"
 	var shape: Variant = GameDataReader.json_field(it, "shape", {})
 	var archetype := str((shape as Dictionary).get("archetype", "")) if shape is Dictionary else ""
-	var slot := GameDataReader.str_field(it, "equipmentSlot", "")
+	var slot := EquipmentRules.slot_of(item, GameData.ITEMS)
 	# Phase 296 — equipment that does some work (fells, mines, digs, builds, picks a lock, harvests) is work gear.
 	if not EquipmentRules.works_of(item).is_empty():
 		return "work_gear"
