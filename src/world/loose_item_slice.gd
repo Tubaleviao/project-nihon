@@ -86,6 +86,10 @@ const TREES_CHECK_S := 0.5
 # Density can be 0.003 in a sparse biome, so the search is long; each try is one hash, run once per regrowth on the host.
 const MAX_REDRAWS := 4096
 const MAX_GENS := 8192
+## Highest generation either side keeps (host search, client apply and load all clamp to it).
+const MAX_GEN := 1000000
+## Regrowths computed per tick: a host that wakes with thousands expired spreads the searches over frames.
+const MAX_REGROW_PER_TICK := 16
 ## actor -> unix seconds of their last accepted pick (the host's rate limit).
 var _last_pick: Dictionary = {}
 var _root: Node3D = null
@@ -167,7 +171,7 @@ func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
 	_since_trees += delta
-	if _since_trees >= TREES_CHECK_S and tree_slice != null and "_trees" in tree_slice:
+	if _since_trees >= TREES_CHECK_S and render_visuals and tree_slice != null and "_trees" in tree_slice:
 		_since_trees = 0.0
 		var sig := _trees_signature()
 		if sig != _trees_seen:
@@ -203,26 +207,6 @@ static func parse_id(id: String) -> Variant:
 	if absi(tx) > MAX_TILE or absi(tz) > MAX_TILE:
 		return null
 	return Vector2i(tx, tz)
-
-## The item on tile (tx, tz): { id, kind, xz } or an empty dictionary. A pure function of the seed and the tile
-## (and, for the density, of whether the tile lies inside a ground — itself a pure function of the seed).
-static func item_at(seed_v: int, tx: int, tz: int) -> Dictionary:
-	var cx := (float(tx) + 0.5) * TILE
-	var cz := (float(tz) + 0.5) * TILE
-	var r := NewcomerGrounds.rule()
-	var density := float(r["looseDensityInside"]) if NewcomerGrounds.inside(seed_v, cx, cz) else float(r["looseDensityOutside"])
-	if density <= 0.0:
-		return {}
-	var h := hash([seed_v, tx, tz, "loose"])
-	if float(posmod(h, 10000)) / 10000.0 >= density:
-		return {}
-	var kind: String = KINDS[posmod(h >> 16, KINDS.size())]
-	# hash() is 32 bits: the offset in the tile comes from a second hash (one 16-bit half per axis).
-	var j := hash([seed_v, tx, tz, "loose_xz"])
-	var jx := 0.5 + float(posmod(j & 0xFFFF, 300)) / 100.0
-	var jz := 0.5 + float(posmod((j >> 16) & 0xFFFF, 300)) / 100.0
-	return { "id": tile_id(tx, tz), "kind": kind, "xz": Vector2(float(tx) * TILE + jx, float(tz) * TILE + jz),
-		"tile": Vector2i(tx, tz), "jitter": Vector2(jx, jz) }
 
 ## Phase 318 — the item on tile (tx, tz) at regrowth generation `gen`, drawn from the biome's loose-item table. A branch
 ## lies only where `tree_near.call(xz)` says a tree stands within the table's radius. Generation 0 is the world's first
@@ -284,6 +268,8 @@ func _next_gen(id: String) -> int:
 	var centre := Vector2((float((t as Vector2i).x) + 0.5) * TILE, (float((t as Vector2i).y) + 0.5) * TILE)
 	var biome := _biome_at(centre)
 	for i in MAX_REDRAWS:
+		if g >= MAX_GEN:
+			break
 		g += 1
 		# Trees may not be streamed in around a far tile, so the next generation is judged as if one stood beside it.
 		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, func(_xz: Vector2) -> bool: return true).is_empty():
@@ -452,11 +438,18 @@ func tick() -> void:
 	if _taken.is_empty():
 		return
 	var now := _now()
+	var done := 0
 	for id in _taken.keys():
 		if now >= float(_taken[id]):
+			if done >= MAX_REGROW_PER_TICK:
+				break
+			done += 1
 			_taken.erase(id)
 			var g := _next_gen(id)
-			_set_gen(id, g)
+			var forgotten := _set_gen(id, g)
+			if forgotten != "":
+				# The oldest tile went back to generation 0: tell the clients so they draw it where the host does.
+				_broadcast_state({ "type": "loose_gen", "id": forgotten, "gen": 0 })
 			GameBus.loose_regrown.emit(id)
 			_broadcast_state({ "type": "loose_regrown", "id": id, "gen": g })
 			if render_visuals:
@@ -519,7 +512,9 @@ func _on_picked(id: String, regrow_at: float) -> void:
 	if render_visuals:
 		redraw()
 
-func _set_gen(id: String, g: int) -> void:
+## Returns the id of a tile whose generation was forgotten to make room ("" when none).
+func _set_gen(id: String, g: int) -> String:
+	var forgotten := ""
 	if g <= 0:
 		_gens.erase(id)
 	else:
@@ -528,14 +523,16 @@ func _set_gen(id: String, g: int) -> void:
 			var oldest: Variant = _gens.keys()[0]
 			_gens.erase(oldest)
 			_tile_cache.erase(parse_id(str(oldest)))
+			forgotten = str(oldest)
 		_gens[id] = g
 	_tile_cache.erase(parse_id(id))
+	return forgotten
 
 ## Client: the host's regrowth generation of a tile (from a `loose_regrown` message), before the regrown signal.
 func apply_gen(id: String, g: Variant) -> void:
 	if is_authoritative or parse_id(id) == null or not (g is int or g is float):
 		return
-	_set_gen(id, clampi(int(g), 0, 1000000))
+	_set_gen(id, clampi(int(g), 0, MAX_GEN))
 
 func _on_regrown(id: String) -> void:
 	if is_authoritative:
@@ -572,7 +569,7 @@ func load_gens(data: Variant) -> void:
 			break
 		var g: Variant = data[id]
 		if id is String and parse_id(id) != null and (g is int or g is float) and int(g) > 0:
-			_gens[id] = clampi(int(g), 1, 1000000)
+			_gens[id] = clampi(int(g), 1, MAX_GEN)
 
 ## Client: adopt the host's taken items from a join snapshot (malformed entries are dropped).
 func apply_taken(data: Variant) -> void:

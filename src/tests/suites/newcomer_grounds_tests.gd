@@ -106,6 +106,7 @@ func _test_resources_in_reach() -> void:
 	l.free()
 
 func _test_loose_pure() -> void:
+	var all_trees := func(_xz: Vector2) -> bool: return true
 	var w := _world()
 	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
 	var inside_n := 0
@@ -114,11 +115,11 @@ func _test_loose_pure() -> void:
 	var ctz := floori(c.y / LooseItemSlice.TILE)
 	for dx in range(-60, 60):
 		for dz in range(-60, 60):
-			var a := LooseItemSlice.item_at(SEED, ctx + dx, ctz + dz)
-			assert_eq(a, LooseItemSlice.item_at(SEED, ctx + dx, ctz + dz), "the same tile gives the same item")
+			var a := LooseItemSlice.placed_item(SEED, ctx + dx, ctz + dz, 0, "", all_trees)
+			assert_eq(a, LooseItemSlice.placed_item(SEED, ctx + dx, ctz + dz, 0, "", all_trees), "the same tile gives the same item")
 			if not a.is_empty():
 				inside_n += 1
-			var b := LooseItemSlice.item_at(SEED, ctx + 5000 + dx, ctz + 5000 + dz)
+			var b := LooseItemSlice.placed_item(SEED, ctx + 5000 + dx, ctz + 5000 + dz, 0, "", all_trees)
 			if not b.is_empty():
 				out_n += 1
 	assert_true(inside_n > out_n * 3, "denser inside a ground (%d vs %d)" % [inside_n, out_n])
@@ -415,13 +416,7 @@ func _test_spawn_skips_structures() -> void:
 	assert_true(NewcomerGrounds.in_claim_zone(SEED, c.x, c.z), "on the protected centre, which no structure may hold")
 
 func _test_loose_jitter() -> void:
-	var xs := {}
-	var zs := {}
-	for tx in 200:
-		var j := hash([SEED, tx, 0, "loose_xz"])
-		xs[posmod(j & 0xFFFF, 300)] = true
-		zs[posmod((j >> 16) & 0xFFFF, 300)] = true
-	assert_true(xs.size() > 50 and zs.size() > 50, "both offsets vary across tiles (%d, %d)" % [xs.size(), zs.size()])
+	var all_trees := func(_xz: Vector2) -> bool: return true
 	var w := _world()
 	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
 	var lo := INF
@@ -430,12 +425,21 @@ func _test_loose_jitter() -> void:
 	var ctz := floori(c.y / LooseItemSlice.TILE)
 	for dx in 40:
 		for dz in 40:
-			var it := LooseItemSlice.item_at(SEED, ctx + dx, ctz + dz)
+			var it := LooseItemSlice.placed_item(SEED, ctx + dx, ctz + dz, 0, "", all_trees)
 			if not it.is_empty():
 				var jz: float = (it["jitter"] as Vector2).y
 				lo = minf(lo, jz)
 				hi = maxf(hi, jz)
 	assert_true(hi - lo > 1.5, "items spread across the tile in z, not one row (%.2f..%.2f)" % [lo, hi])
+	var xs := {}
+	var zs := {}
+	for dx in 40:
+		for dz in 40:
+			var q := LooseItemSlice.placed_item(SEED, ctx + dx, ctz + dz, 0, "", all_trees)
+			if not q.is_empty():
+				xs[snappedf((q["jitter"] as Vector2).x, 0.5)] = true
+				zs[snappedf((q["jitter"] as Vector2).y, 0.5)] = true
+	assert_true(xs.size() >= 4 and zs.size() >= 4, "both offsets vary across tiles (%d, %d)" % [xs.size(), zs.size()])
 	assert_true(w != null, "world built")
 
 func _test_pick_rate_and_join() -> void:
