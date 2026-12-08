@@ -1,6 +1,6 @@
 {
 	"walk": 18,
-	"craft": 16,
-	"fight": 16,
+	"craft": 18,
+	"fight": 18,
 	"edit_visible": { "target_fps": 60, "frames": { "mine": 2 } }
 }

@@ -1427,7 +1427,7 @@ func _test_hud_skills_rows_and_window_keys() -> void:
 	var rows := UiSlice.skills_rows({"Archery": "novice", "Smithing": "master", "Alchemy": "expert"})
 	assert_eq(rows.map(func(r): return r["id"]), ["Smithing", "Alchemy", "Archery"], "skills list best tier first")
 	var ui := _new_hud_ui()
-	for pair in [[KEY_A, "attributes"], [KEY_S, "skills"], [KEY_H, "crafting"], [KEY_P, "market"], [KEY_E, "inventory"]]:
+	for pair in [[KEY_A, "attributes"], [KEY_S, "skills"], [KEY_C, "crafting"], [KEY_P, "market"], [KEY_E, "inventory"]]:
 		var e := InputEventKey.new()
 		e.pressed = true
 		e.alt_pressed = true
@@ -1445,7 +1445,7 @@ func _test_hud_window_dock() -> void:
 		assert_true(UiSlice.WINDOW_KEYS.has(e["key"]), "dock window exists: %s" % e["key"])
 	assert_true(seen.has("Alt+M"), "Alt+M is the map window")
 	assert_true(seen.has("Alt+S"), "Alt+S is Skills")
-	assert_true(seen.has("Alt+A") and seen.has("Alt+H"), "Alt+A is Attributes, Alt+H is Crafting")
+	assert_true(seen.has("Alt+A") and seen.has("Alt+C") and not seen.has("Alt+H"), "Alt+A is Attributes, Alt+C is Crafting, Alt+H is free")
 	var ui := _new_hud_ui()
 	var toggled: Array = []
 	ui.window_dock.window_toggled.connect(func(k: String) -> void: toggled.append(k))

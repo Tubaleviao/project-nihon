@@ -3,6 +3,7 @@ extends "res://src/tests/test_support.gd"
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const _Dock := preload("res://src/ui/window_dock.gd")
+const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 
 func register() -> void:
 	_run_test("shortcuts: every table row opens its window from Alt+key and a second press closes it; bare keys open nothing", _test_rows_toggle)
@@ -13,6 +14,7 @@ func register() -> void:
 	_run_test("shortcuts: no window letter outside the table; dock and controls rows come from it; one row per window", _test_audit)
 	_run_test("shortcuts: a wheel rebind ignores an Alt+letter", _test_wheel_rebind_modified)
 	_run_test("shortcuts: a hotbar box takes a freed letter and refuses an Alt+letter", _test_hotbar)
+	_run_test("shortcuts: Alt+C opens and closes crafting, Alt+H opens nothing, the tutorial hint names Alt+C", _test_crafting_alt_c)
 	_run_test("shortcuts: Attributes lists every attribute and derived stat, Equipment every slot", _test_split_windows)
 
 func _key(code: int, alt: bool, ctrl: bool = false, unicode: int = 0) -> InputEventKey:
@@ -125,6 +127,41 @@ func _test_audit() -> void:
 			var re := RegEx.create_from_string("\\b%s\\s*:" % name)
 			assert_true(re.search(src) == null, "%s: no `match` arm on %s outside the table" % [path, name])
 		assert_true(src.find("\"letter\"") == -1, "%s: no hard-coded dock letter" % path)
+
+## Phase 316 — crafting is Alt+C; H is free; nothing hard-codes the old letter.
+func _test_crafting_alt_c() -> void:
+	var ui := _new_hud_ui()
+	ui._input(_key(KEY_H, true))
+	assert_false(ui.is_window_open("crafting"), "Alt+H opens no crafting window")
+	for w in UiSlice.WINDOW_KEYS:
+		assert_false(ui.is_window_open(w), "Alt+H opens nothing (%s)" % w)
+	ui._input(_key(KEY_C, true))
+	assert_true(ui.is_window_open("crafting"), "Alt+C opens crafting")
+	ui._input(_key(KEY_C, true))
+	assert_false(ui.is_window_open("crafting"), "a second Alt+C closes it")
+	ui.free()
+	assert_eq(WindowShortcuts.keycode_of("crafting"), KEY_C, "the table row is C")
+	var seen := {}
+	for row: Dictionary in WindowShortcuts.TABLE:
+		assert_false(seen.has(row["keycode"]), "no duplicate key in the table")
+		seen[row["keycode"]] = true
+	assert_false(seen.has(KEY_H), "H is freed")
+	# Source audit: no `KEY_H` and no literal Alt+H in the UI and tutorial code (the hotbar's free-key list is a test).
+	for path in ["res://src/ui/window_shortcuts.gd", "res://src/ui/window_dock.gd", "res://src/ui/ui_slice.gd", "res://src/ui/ui_windows.gd",
+			"res://src/ui/ui_sheet_hud.gd", "res://src/tutorial/tutorial_card.gd", "res://src/ui/hotbar.gd"]:
+		var src := FileAccess.get_file_as_string(path)
+		assert_true(src.find("KEY_H") == -1, "%s: no KEY_H" % path)
+		assert_true(src.find("Alt+H") == -1, "%s: no literal Alt+H" % path)
+	var csv := FileAccess.get_file_as_string("res://locale/ui.csv")
+	assert_true(csv.find("Alt+H") == -1, "no catalog line names Alt+H")
+	# The tutorial's crafting step shows the table's shortcut in both locales.
+	var old := TranslationServer.get_locale()
+	for loc in ["en", "pt_BR"]:
+		TranslationServer.set_locale(loc)
+		var text: String = TutorialCard.body_text({ "id": "crafting", "inputs": [] })
+		assert_true(text.find(WindowShortcuts.label_of("crafting")) >= 0, "%s: the crafting hint names %s" % [loc, WindowShortcuts.label_of("crafting")])
+		assert_true(text.ends_with("+C") == false and text.find("+C") >= 0, "%s: and it is the C key" % loc)
+	TranslationServer.set_locale(old)
 
 func _test_hotbar() -> void:
 	var HB := preload("res://src/ui/hotbar.gd")
