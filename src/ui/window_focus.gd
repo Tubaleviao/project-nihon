@@ -27,3 +27,15 @@ static func primary_action(sl: Node, key: String) -> bool:
 		return false
 	w.craft_selected()
 	return true
+
+## Focus `key` when its window is open (the slice's `focus_window` forwards here).
+static func focus(sl: Node, key: String) -> void:
+	if sl._panels.has(key) and sl.is_window_open(key):
+		sl.focused_window = key
+		apply(sl)
+
+## Return the focus to the world.
+static func clear(sl: Node) -> void:
+	if sl.focused_window != "":
+		sl.focused_window = ""
+		apply(sl)

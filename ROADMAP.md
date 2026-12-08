@@ -43,9 +43,13 @@ work in order.
 | 1 | 314 | The selected hotbar item is the hand on both sides |
 | 2 | 317 | A focused window owns the input |
 | 3 | 318 | Loose stones and branches by biome, at new spots each time |
-| 4 | 299 | Many registries: signed entries, gossip and no single owner |
-| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 4 | 319 | Terrain cleanup sweep: ground cover, the planet bake, the drawn-ground probe and the chunk cache |
+| 5 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
+| 6 | 299 | Many registries: signed entries, gossip and no single owner |
+| 7 | 321 | The creature you aim at shows its health, and the fight readout tells the truth |
+| 8 | 322 | Fishing: a rod, open water and a catch |
+| 9 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 10 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -84,6 +88,10 @@ Why this order:
   The hand bugs (314, 315) come first because they block the tutorial's chop and mine steps; 315 needs 314's single
   hand state.
 - **258 done.** The public wiki site and the community channels.
+- **319–322 (autopilot, 2026-12-08).** Filed when every other open phase was claimed or waiting. 319 is a sweep that
+  brings the open `autopilot-followup` issues under the debt cap (13 open), so it comes before any new feature; 320
+  turns the nightly Perf run green, since a red nightly hides regressions. 321 finishes Phase 312's readout, and 322
+  is the first deferred gathering system (Fishing) built on the equipment categories of 295–296 and the hand of 314–315.
 - **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs parked Phase
   227 (design-only) first.
 - **251 last.** A standing checkpoint, never closed. Each session's findings become new phases placed
@@ -1073,6 +1081,143 @@ criteria below.
 - Suite: take an item, let it regrow 20 times: no two regrowths share a spot; the counter survives a save/load.
 - Suite: the newcomer grounds still yield at least one stone and one branch within the tutorial's reach of spawn.
   Playtest `gather` and `tutorial` steps stay green.
+
+## Phase 319 — Terrain cleanup sweep: ground cover, the planet bake, the drawn-ground probe and the chunk cache
+
+Filed by autopilot on 2026-12-08 to bring the open `autopilot-followup` issues back under the debt cap of 10 (13 open
+on that day). Four terrain review leftovers, every item resolved (fixed, or closed with a test or a comment that
+records why it stays):
+
+- **#779 (ground cover, Phase 247):** plan ground cover on the build worker or skip chunks beyond the fade
+  (`voxel_build.gd` `build_chunk`); one cached `ShaderMaterial` per kind instead of per-instance sway uniforms; a fade
+  margin on the cover bands; `game_settings.gd` derives the `ground_cover` choices from `GROUND_COVER` and reads the
+  fade base from the fabric; implement or remove the unused `cellTiles` and the stale "pool" wording; the material
+  filter reads every layer weight at the tuft, not the nearest vertex's dominant one.
+- **#761 (planet bake, Phase 245):** `TerrainSlice.set_world_seed` bakes off the main thread behind the Phase 302
+  progress screen; the baked river surface takes its macro height from the bake; `PlanetBake._fill`, `_steepest` and
+  `erode` wrap in x like the rest of the planet. Changing bake output bumps `WORLDGEN_VERSION` (history line, golden
+  values) and is gated by the chunk record version (stable-world rule).
+- **#787 (drawn-ground probe, Phase 305):** `DrawnGround.surface_at` indexes surfaces by chunk key instead of walking
+  the `drawn_ground` group per query; far LOD `ChunkSurface`s drop their vertex grid (or build it only near the
+  player); `CameraClearance.arm_length` keeps its tile-run cache across frames while the camera stays in one tile.
+- **#759 (terrain, disk cache, combat, line cap):** the meshing, chunk disk cache (encode and `gen.write` in the
+  worker, an in-memory key index for `probe`, no main-thread `_scan`, a digest of the mesher scripts and material
+  table in `key_of` instead of the hand-bumped `MESHER_VERSION`) and coarse-seam items; the crowded-fight
+  `combat_hit` rate check; the `chunk_manager.gd` one-line cleanup; `playtest_bot.gd` and `net_harness.gd` each lose a
+  step to its own file and their `;`-joined statements are unpacked.
+
+**Closes:** #779, #761, #787, #759
+
+**Acceptance criteria**
+- #779: suite tests that a chunk beyond the cover fade plans no ground cover on the main thread, that cover of one kind
+  shares one material, and that a tuft is not placed where the dug or edge layer weight exceeds its filter;
+  `npm run validate` / `check-drift` pass with `cellTiles` removed or read.
+- #761: suite tests that `set_world_seed` returns before the bake finishes and the world waits on it, that a river cell
+  beside the x seam continues across it, and that the baked river surface sits within its tolerance of the baked
+  ground; `_test_worldgen_golden` updated with the bump.
+- #787: suite test that `surface_at` returns the same surface as the group walk on a sample of points, and that a far
+  LOD surface holds no vertex grid.
+- #759: suite tests that `DiskChunkCache.key_of` changes when a mesher script digest changes, that `probe` answers from
+  the key index without the region lock, and that a crowd of 8 attackers stays inside the `combat_hit` rate limit;
+  `playtest_bot.gd` and `net_harness.gd` are under 2,800 lines and no line in them joins statements with `;`
+  (an audit test enforces both).
+- The headless suite is green on both boot paths, `tools/net_harness.sh` passes and the playtest `walk`, `flight` and
+  `revisit` steps stay inside their budgets.
+
+## Phase 320 — The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop
+
+Filed by autopilot on 2026-12-08. The scheduled `perf.yml` run on `main` failed on 5 of its last 6 nights
+(2026-12-03 to 2026-12-08): the two-client harness under `wan_bad` (`admin_teleport` reports `no_landing`), the
+playtest timing gates (walk, craft and fight p95, flight, mount), once the `wan_br` harness with the native builder,
+and once the clan loop (the chest chain `chest_clan` / `chest_move` / `outsider_chest` beats). The PR #800 review
+(#801) traced them to main, not to one PR. A red nightly run hides real regressions, so this phase makes it green and
+keeps it green; it does not loosen a gate to get there without recording why.
+
+- `admin_teleport` under `wan_bad`: the host gives the client 25 s × the profile scale to report a landing, while the
+  client first waits for its home chunk, the teleport packet and the destination chunk. Measure each wait under the
+  profile, then make the host's deadline start when the destination chunk is sent (or wait on the client's report
+  of each stage), so a slow link is not read as a failed teleport.
+- Playtest timing: run the three-run median locally and on the runner with `--playtest-profile`, find the phase
+  that grew past budget for each failing step, and fix it, or re-baseline `docs/perf/playtest-budget.json` with a
+  line in `docs/perf/playtest-baseline.md` naming the commit that raised it and why.
+- Clan loop: find why the smith ends without a chest (no Branch in the pack in the failed runs: likely the loose-item
+  changes of Phases 261 and 318) and make the bot's gathering not depend on one loose-item spot.
+- `gate-health.yml` (or `perf.yml`) reports which job failed on each nightly run in the job summary, so the next
+  regression names itself.
+
+Related: the perf items of #801 (its loose-item items belong to Phase 318, which folds that issue in).
+
+**Acceptance criteria**
+- Net harness: an `admin_teleport` test under an emulated `wan_bad` link in the suite or `tools/net_harness.sh`
+  lands within 1 m; a suite test pins the host deadline to the destination-chunk send.
+- `perf.yml` run by `workflow_dispatch` on this phase's head passes every job three times in a row; the PR links the runs.
+- `tools/stress_clan.sh` reaches the `chest_clan`, `chest_move` and `outsider_chest` beats in three runs in a row.
+- Every changed budget in `docs/perf/playtest-budget.json` has a line in `playtest-baseline.md`; `check_playtest_budget.py`
+  passes.
+- The headless suite is green.
+
+## Phase 321 — The creature you aim at shows its health, and the fight readout tells the truth
+
+Phase 312 shows a bar only over a creature the player has hit or been hit by: its spec also asked for the creature
+the player is *aiming at*, which needs the host to say a creature's HP share without a hit. Its review (#813) found
+the rest of the readout's loose ends. This phase finishes both.
+
+- Aiming: the client sends a rate-limited `aim_target` intent (the creature under the crosshair, at most a few per
+  second, only on change); the host checks range and line of sight like an attack, and replies to that peer only
+  with the creature's HP share and its updates while the aim holds. Nothing is broadcast; an out-of-range or unknown
+  target gets no reply. The bar shows without a fight timeout while aimed, and the fight timeout applies after.
+- The #813 items: erase `_hp_state` / `_max_hp_state` on despawn; drop a killed creature's bar at once; never snap a
+  positive hit to 0.0 (it reads as Blocked); snap on the host before its local call so host and client show the same
+  figure; `local_key` from `_wire_key`; a creature's damage to a player goes only to the involved peer; guard
+  `fight_hud.free()`; skip a frame when a creature's position cannot be resolved instead of forgetting its bar; a bar
+  glyph the default font covers; the playtest `fight` step reads the share after the first hit through a setter.
+- Any new player-facing string goes through `I18n.t()` with keys in both locales.
+
+**Closes:** #813
+
+**Acceptance criteria**
+- Suite (host): an `aim_target` intent for a creature in range answers the asking peer only with its share; one out of
+  range, behind a wall or unknown answers nothing; more than the rate limit per second is dropped (trust boundary).
+- Suite: the aimed creature's bar shows its share with no hit, and hides after the fight timeout once the aim moves off.
+- Suite: one test per #813 item that is code (despawn erases state; kill drops the bar; a 0.04 hit is sent as > 0;
+  host and client figures equal; creature-to-player damage reaches only the involved peer; an unresolved frame keeps
+  the bar; the glyph is in the default font).
+- Net harness step: the client aims at a creature without attacking and receives its HP share.
+- Playtest `fight` step green; the headless suite green.
+
+## Phase 322 — Fishing: a rod, open water and a catch
+
+Deferred since 2026-11-14 ("Fishing and Farming join with their systems"): the gathering category of Phase 274 has no
+Fishing skill because nothing in the world can be fished. Rivers and lakes exist (Phases 217, 232, 245), and Phase
+295's equipment categories give a natural home for a rod. Two PRs, like Phase 318: the fabric first, then the runtime.
+
+- Fabric: a `rod` equipment category (one hand, the hand slot of Phase 315) and a `fish` work in `WORK_TRAITS` (rod
+  only, no bare hands); a wooden rod recipe from branches and fibre at the early tier; fish items (a few species by
+  water kind: river, lake, sea; edible, cookable through the existing food rules); a `Fishing` gathering skill with
+  its XP curve and tier bonus (`yield`) in `work.js`; fishing work times and a sound event. A validator rule and a
+  `tools/check_fishing.js` (with its CI step) prove it rejects a fish with no water kind and a fishing way without a rod.
+- Runtime: with a rod in the hand, E on water within reach casts (host-validated: the target is water per
+  `Hydrology`, within reach, the rod is held); after a host-chosen wait a catch is rolled from the water kind's table
+  and the Fishing tier, added to the pack and granted Fishing XP through `WorkSkills.grant`. Rate-limited like every
+  work intent. The hand item and its clips follow Phase 314's single hand state.
+- The equipment hand-slot leftovers of PR #828 (#830), since the rod is a new hand-slot category: the
+  `EquipmentRules.slots()` and `_category_slots` caches keyed on table readiness and the explicit item table; a
+  distinct toast key for an apply failure; the wrong-slot toast names the localized slot; the slot drag uses
+  `slot_accepts_drop`; equipping the main hand with no hotbar box does not let the hotbar override the hand.
+- The tutorial gains no step; names and toasts are in both locales (`I18n.content` / `I18n.t`).
+
+**Closes:** #830
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_fishing.js` passes in CI.
+- Suite (host): a cast with a rod at water in reach yields a fish of that water kind and Fishing XP; a cast without a
+  rod, at dry ground, out of reach or over the rate limit yields nothing and the asking peer gets a reason key.
+- Suite: Fishing's yield bonus raises the expected catch at a higher tier (seeded rolls); `WorkSkills.UNWIRED` stays
+  empty (the grant-site audit covers `fish`).
+- Suite: one test per #830 item (cache rebuilt after the table loads; the two toast keys; the drop cursor on a refused
+  item; the hand kept after equipping with no hotbar box).
+- Net harness step: the client casts at water and receives the catch in its pack.
+- The headless suite is green on both boot paths.
 
 ## Phase 251 — A human playtest: what would make the game fun
 
