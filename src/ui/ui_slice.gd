@@ -433,15 +433,8 @@ func any_window_open() -> bool:
 ## focuses it; clicking the world (PlayerSlice) or closing it returns the focus to the world.
 var focused_window: String = ""
 
-func focus_window(key: String) -> void:
-	if _panels.has(key) and is_window_open(key):
-		focused_window = key
-		WindowFocus.apply(self)
-
-func clear_window_focus() -> void:
-	if focused_window != "":
-		focused_window = ""
-		WindowFocus.apply(self)
+func focus_window(key: String) -> void: WindowFocus.focus(self, key)
+func clear_window_focus() -> void: WindowFocus.clear(self)
 
 ## Phase 317 — a click no control took is a click on the world: it takes the focus back (the wheel does not).
 func _unhandled_input(event: InputEvent) -> void:
