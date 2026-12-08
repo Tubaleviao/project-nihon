@@ -436,6 +436,9 @@ func _route_h2c(payload: Dictionary) -> void:
 			if (regrow is float or regrow is int) and is_finite(float(regrow)):
 				GameBus.loose_picked.emit(str(payload.get("id", "")), float(regrow))
 		"loose_regrown":
+			var lg: Variant = payload.get("gen", 0)
+			if lg is int or lg is float:
+				GameBus.loose_gen_synced.emit(str(payload.get("id", "")), int(lg))
 			GameBus.loose_regrown.emit(str(payload.get("id", "")))
 		"tree_respawned":
 			GameBus.tree_respawned.emit(str(payload.get("tree_id", "")))

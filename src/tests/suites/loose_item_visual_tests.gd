@@ -85,7 +85,7 @@ func _test_tile_cache() -> void:
 	var expect: Array = []
 	for it in first:
 		var t: Vector2i = it["tile"]
-		expect.append(LooseItemSlice.item_at(SEED, t.x, t.y))
+		expect.append(LooseItemSlice.placed_item(SEED, t.x, t.y, 0, "", l._tree_near))
 	assert_eq(first, expect, "each cached item is the generator's item for its tile, with no extra fields")
 	assert_eq(l.items_near(c, 40.0), first, "a second ask from the cache gives the same items")
 	l._taken[str(first[0]["id"])] = 1.0
