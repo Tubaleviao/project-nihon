@@ -304,8 +304,15 @@ func _input(event: InputEvent) -> void:
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
 			return
+		# Phase 317 — Space is the focused window's primary action; with none it does nothing (and the body does not jump).
+		if focused_window != "" and not is_typing() and event.is_action("jump"):
+			if not event.echo:
+				window_primary_action(focused_window)
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
+			return
 		# The hotbar first: 1-9 and the player's own box shortcuts, or a key being chosen for a box.
-		if hotbar != null and hotbar.handle_key(event):
+		if hotbar != null and (focused_window == "" or hotbar.is_binding()) and hotbar.handle_key(event):   # Phase 317: a focused window owns the digits
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
 			return
@@ -422,6 +429,49 @@ func any_window_open() -> bool:
 			return true
 	return false
 
+## Phase 317 — the window that owns the input ("" = the world does). Opening a window or clicking inside it
+## focuses it; clicking the world (PlayerSlice) or closing it returns the focus to the world.
+var focused_window: String = ""
+
+func focus_window(key: String) -> void:
+	if not _panels.has(key) or not is_window_open(key):
+		return
+	focused_window = key
+	_apply_focus()
+
+func clear_window_focus() -> void:
+	if focused_window == "":
+		return
+	focused_window = ""
+	_apply_focus()
+
+func _apply_focus() -> void:
+	if player_slice != null:
+		player_slice.window_focus_hold = focused_window != ""
+		player_slice.window_focus_clear = clear_window_focus
+	for k in _panels:
+		var panel: Control = _panels[k]
+		var bar: Control = panel.get_meta("title_bar", null)
+		if bar == null:
+			continue
+		var on: bool = k == focused_window
+		bar.set_meta("focused", on)   # the title bar's highlight style flag
+		var label := bar.get_child(0) as Label
+		if label != null:
+			if on: label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
+			else: label.remove_theme_color_override("font_color")
+
+## A window's primary action (Space while it has focus): crafting and station windows craft the selected recipe.
+## Returns true when the window has one.
+func window_primary_action(key: String) -> bool:
+	var w: Node = null
+	if key == WINDOW_CRAFTING: w = hand_window
+	elif key == WINDOW_STATION: w = station_window
+	if w == null or not w.has_method("craft_selected"):
+		return false
+	w.craft_selected()
+	return true
+
 func open_window(panel: String) -> void:
 	var p: Control = _panels.get(panel, null)
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
@@ -433,6 +483,7 @@ func open_window(panel: String) -> void:
 	p.visible = true
 	_open_order.erase(panel)
 	_open_order.append(panel)
+	focus_window(panel)   # Phase 317
 	refresh_all()
 	_m1.place_on_open(panel, p)   # Phase 222 — kept on screen; some wholly
 	GameBus.tutorial_event.emit("window_opened", { "window": panel })   # Phase 186
@@ -445,6 +496,7 @@ func close_window(panel: String) -> void:
 	p.visible = false
 	_open_order.erase(panel)
 	_drag_key = ""
+	if panel == focused_window: clear_window_focus()   # Phase 317
 	if panel == WINDOW_STATION: station_id = ""
 	refresh_hud()
 
@@ -458,6 +510,7 @@ func _close_all_windows() -> void:
 		_panels[panel].visible = false
 	_open_order.clear()
 	_drag_key = ""
+	clear_window_focus()   # Phase 317
 	refresh_hud()
 
 ## Phase 224 — the Esc menu and Esc's order (field, top window, menu): see `ui_windows.gd`.
@@ -1313,6 +1366,7 @@ func _viewport_size() -> Vector2:
 ## ONE handler for every window's title bar: press grabs, motion moves, release
 ## stores the position.
 func _on_title_gui_input(event: InputEvent, key: String) -> void:
+	if event is InputEventMouseButton and event.pressed: focus_window(key)   # Phase 317
 	var panel: Control = _panels.get(key, null)
 	if panel == null:
 		return

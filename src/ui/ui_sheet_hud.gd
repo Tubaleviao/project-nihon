@@ -476,6 +476,9 @@ func _build_window(key: String, title: String, content: Control, position: Vecto
 	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	bar.gui_input.connect(sl._on_title_gui_input.bind(key))
 	vbox.add_child(bar)
+	panel.set_meta("title_bar", bar)   # Phase 317 — the focus highlight lands on it
+	panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed: sl.focus_window(key))   # a click inside the window focuses it
 
 	var title_label = Label.new()
 	sl._set_tr(title_label, "text", title, title_args)

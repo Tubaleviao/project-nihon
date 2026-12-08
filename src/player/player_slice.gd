@@ -335,6 +335,8 @@ func is_world_input_frozen() -> bool:
 ## Phase 181 — set while the character creation screen is up: the body takes no keys (typing a name must not
 ## walk it) and no world action resolves.
 var creation_hold: bool = false
+var window_focus_hold: bool = false   ## Phase 317 — a window has focus (set by UiSlice): world input is off until the world is clicked or the window closes
+var window_focus_clear: Callable = Callable()   ## Phase 317 — UiSlice's way to hand the focus back to the world
 var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hold as the creation screen's
 
 ## The ONE predicate a world action consults before it resolves: the world input freeze must be off
@@ -344,13 +346,13 @@ var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hol
 ## by that control before it reaches `_unhandled_input`, which is what keeps a menu click out of the
 ## world. Public so the freeze is assertable without a display server.
 func world_input_allowed() -> bool:
-	if _world_input_frozen or creation_hold or pause_hold:
+	if _world_input_frozen or creation_hold or pause_hold or window_focus_hold:
 		return false
 	return not TextFocus.is_typing()
 
 ## Phase 219 — polled keys ignore GUI focus: the body reads them only with no creation screen and no focused field.
 func keys_live() -> bool:
-	return not creation_hold and not pause_hold and not TextFocus.is_typing()
+	return not creation_hold and not pause_hold and not window_focus_hold and not TextFocus.is_typing()
 
 ## W/A/S/D as a wish direction (x right, z back, before the yaw turn), zero while the keys are not live. Keys held
 ## then are marked consumed, so they stay quiet until released once (no walking off when the field closes).
@@ -483,6 +485,8 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Only input no control consumed reaches here: a click on a window, the chat box or the minimap
 	# never becomes a world action.
+	if window_focus_hold and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] and window_focus_clear.is_valid():
+		window_focus_clear.call()   # Phase 317 — a click the world got is a click on the world: it takes the focus back
 	if not world_input_allowed():
 		return
 	# Right button held → orbit the camera (Phase 85); the cursor is hidden for the duration.

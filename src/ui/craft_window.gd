@@ -369,6 +369,7 @@ func _refresh_detail() -> void:
 	craft_button = Button.new()
 	craft_button.text = I18n.t("ui.craft")
 	craft_button.disabled = not bool(card["can_craft"])
+	craft_button.focus_mode = Control.FOCUS_NONE   # Phase 317 — Space is the window's primary action, not a press of the focused button
 	craft_button.pressed.connect(func() -> void: craft_selected())
 	row.add_child(craft_button)
 	detail.add_child(row)

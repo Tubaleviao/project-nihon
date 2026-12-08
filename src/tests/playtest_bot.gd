@@ -1551,9 +1551,15 @@ func _step_craft() -> Array:
 		return [false, "the bench is out of reach of the body"]
 	var before := _crafted.size()
 	var planks: int = _root._inventory.get_item_count("ThornwoodPlank")
-	GameBus.craft_requested.emit("RecipeThornwoodPlank")
+	# Phase 317 — the bench's window has focus, and Space is its primary action: it crafts the selected recipe.
+	var win: Node = _root._ui
+	if not win.open_station_window(str(_placed.back()[0])) or win.focused_window != win.WINDOW_STATION:
+		return [false, "the bench's window did not take the focus"]
+	win.station_window.select("RecipeThornwoodPlank")
+	_tap(KEY_SPACE)
 	var ok: bool = await _until(func(): return _crafted.size() > before, STEP_TIMEOUT_SECS)
-	if not ok: return [false, "no craft_resolved"]
+	win.close_window(win.WINDOW_STATION)
+	if not ok: return [false, "Space in the focused window made no craft_resolved"]
 	var got: int = _root._inventory.get_item_count("ThornwoodPlank") - planks
 	var detail := "crafted %d planks (%s)" % [got, str(_crafted.back()["reason"])]
 	# Phase 153: a held weapon is drawn from its model; no recipe yields one, so the bot puts one in hand (screenshotted) and checks the socket.
