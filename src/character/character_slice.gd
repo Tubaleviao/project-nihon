@@ -902,7 +902,7 @@ func _equipment_def(item_id: String) -> Dictionary:
 	var res: Resource = GameData.ITEMS.get(item_id, null)
 	if res == null:
 		return {}
-	var slot := GameDataReader.str_field(res, "equipmentSlot", "")
+	var slot := EquipmentRules.slot_of(item_id, GameData.ITEMS)
 	if slot == "":
 		return {}
 	return {

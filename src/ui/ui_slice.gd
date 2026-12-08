@@ -644,7 +644,15 @@ func _dispatch_equipment(kind: String, item_id: String) -> bool:
 		# wearing it here first would leave this client showing gear the host disowns.
 		if inventory_slice == null or int(inventory_slice.get_item_count(item_id)) <= 0:
 			return false
-		return bool(character_slice.apply_equipment(char_id, slot, item_id))
+		if not bool(character_slice.apply_equipment(char_id, slot, item_id)):
+			return false
+		# Phase 315 — equipping in a hand slot and selecting the item are the same act: it becomes the held item
+		# (Phase 314's host state) and the hotbar selection moves to its box, if it has one.
+		if EquipmentRules.HAND_SLOTS.has(slot):
+			if hotbar != null:
+				hotbar.select_item(item_id)
+			GameBus.held_item_intent.emit(item_id, "")
+		return true
 	return bool(character_slice.clear_equipment(char_id, slot))
 
 ## Phase 47 — one row per fabric `equipmentSlot` (sorted): { slot, item, icon_key,
@@ -653,6 +661,7 @@ func character_rows() -> Array: return _m2.character_rows()
 func character_sheet_rows() -> Array: return _m1.character_sheet_rows()
 func slot_accepts_drop(slot: String, data: Variant) -> bool: return _m1.slot_accepts_drop(slot, data)
 func drop_on_slot(slot: String, data: Variant) -> bool: return _m1.drop_on_slot(slot, data)
+func drop_refusal(slot: String, data: Variant) -> String: return _m1.drop_refusal(slot, data)
 func _slot_drag(at: Vector2, item_id: String, source: Control) -> Variant: return _m1.slot_drag(at, item_id, source)
 ## The Character window's totals line, summed from fabric values only.
 func character_stats_text() -> String:

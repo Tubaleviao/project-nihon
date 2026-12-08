@@ -171,7 +171,7 @@ func refresh_character() -> void:
 		slot.gui_input.connect(sl._on_slot_gui_input.bind(str(row["item"]), row["actions"]))
 		var slot_name := str(row["slot"])
 		slot.set_drag_forwarding(sl._slot_drag.bind(str(row["item"]), slot),
-				func(_at: Vector2, data: Variant) -> bool: return sl.slot_accepts_drop(slot_name, data),
+				func(_at: Vector2, data: Variant) -> bool: return sl._m1.slot_receives(data),
 				func(_at: Vector2, data: Variant) -> void: sl.drop_on_slot(slot_name, data))
 		match sl.CharacterSheet.column_of(str(row["slot"])):
 			"left":
@@ -318,12 +318,39 @@ func _local_growth() -> Dictionary:
 	return sl.AttributeRules.sanitize_growth(sl.player_slice.get("attribute_growth")) if sl.player_slice != null and sl.player_slice.get("attribute_growth") != null else sl.AttributeRules.empty_growth()
 
 ## Phase 179 — dropping a bag item on a slot equips it through the same path as the context menu.
+## Phase 315 — a hotbar box drops there too (a tool in a box goes to the hand slot).
 func slot_accepts_drop(slot: String, data: Variant) -> bool:
-	return data is Dictionary and str((data as Dictionary).get("kind", "")) == "item" \
-			and sl.EquipmentRules.slot_of(str((data as Dictionary).get("id", "")), GameData.ITEMS) == slot
+	return slot_receives(data) and sl.EquipmentRules.slot_of(str((data as Dictionary).get("id", "")), GameData.ITEMS) == slot
+
+## True for a payload a slot is asked about at all: a bag item or a hotbar box that names something. The slot
+## takes the drop so `drop_on_slot` can say why it refuses one that does not fit, instead of the drag just failing.
+func slot_receives(data: Variant) -> bool:
+	return data is Dictionary and ["item", "hotbar"].has(str((data as Dictionary).get("kind", ""))) \
+			and str((data as Dictionary).get("id", "")) != ""
+
+## Phase 315 — why `data` cannot be equipped in `slot`: the `equip.refused.<reason>` suffix, "" when it can.
+func drop_refusal(slot: String, data: Variant) -> String:
+	if not slot_receives(data):
+		return "not_item"
+	var id := str((data as Dictionary).get("id", ""))
+	var own: String = sl.EquipmentRules.slot_of(id, GameData.ITEMS)
+	if own == "":
+		return "not_equipment"
+	if own != slot:
+		return "wrong_slot"
+	if sl.character_slice == null:
+		return "no_character"
+	if sl.inventory_slice == null or int(sl.inventory_slice.get_item_count(id)) <= 0:
+		return "not_in_bag"
+	return ""
 
 func drop_on_slot(slot: String, data: Variant) -> bool:
-	return slot_accepts_drop(slot, data) and sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip")
+	var reason := drop_refusal(slot, data)
+	if reason != "":
+		var id := str((data as Dictionary).get("id", "")) if data is Dictionary else ""
+		sl.push_toast(sl.I18n.t("equip.refused." + reason, [sl.I18n.content("item", id) if id != "" else "", slot]))
+		return false
+	return sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip")
 
 func slot_drag(_at: Vector2, item_id: String, source: Control) -> Variant:
 	if item_id == "":
