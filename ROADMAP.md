@@ -1001,7 +1001,9 @@ Owner's playtest, 2026-12-06: crafting opens with Alt+H; C is what a player look
 - Suite: a source audit finds no hard-coded `Alt+H`/`KEY_H` for crafting; the tutorial's crafting hint shows Alt+C in
   both locales.
 
-## Phase 317 — A focused window owns the input
+## Phase 317 — A focused window owns the input (done)
+
+Built: `UiSlice.focused_window` / `focus_window` / `clear_window_focus`, `PlayerSlice.window_focus_hold` (read by `world_input_allowed()` and `keys_live()`), `UiSlice.window_primary_action`, the title bar's `focused` meta and gold title, `src/tests/suites/window_focus_tests.gd`, and the `craft` playtest step crafting with Space.
 
 Owner's playtest, 2026-12-06: with a window open, Space still jumps, the mouse wheel zooms the camera, E interacts with
 the world, and so on. The only gate on world input is `PlayerSlice.world_input_allowed()` (`src/player/player_slice.gd`
