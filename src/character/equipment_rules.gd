@@ -45,8 +45,6 @@ static func category_slot(category: String) -> String:
 	return str(_category_slots.get(category, ""))
 
 
-## The slots a held item sits in: where a tool or weapon goes, so equipping there is holding.
-const HAND_SLOTS: Array = ["MainHand", "OffHand"]
 
 
 ## Every distinct `equipmentSlot` the fabric defines, in a stable (sorted) order.

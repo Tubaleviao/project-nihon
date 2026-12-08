@@ -333,6 +333,8 @@ func drop_refusal(slot: String, data: Variant) -> String:
 	if not slot_receives(data):
 		return "not_item"
 	var id := str((data as Dictionary).get("id", ""))
+	if id.begins_with("skill:"):
+		return "not_item"
 	var own: String = sl.EquipmentRules.slot_of(id, GameData.ITEMS)
 	if own == "":
 		return "not_equipment"
@@ -350,7 +352,10 @@ func drop_on_slot(slot: String, data: Variant) -> bool:
 		var id := str((data as Dictionary).get("id", "")) if data is Dictionary else ""
 		sl.push_toast(sl.I18n.t("equip.refused." + reason, [sl.I18n.content("item", id) if id != "" else "", slot]))
 		return false
-	return sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip")
+	if sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip"):
+		return true
+	sl.push_toast(sl.I18n.t("equip.refused.not_item"))
+	return false
 
 func slot_drag(_at: Vector2, item_id: String, source: Control) -> Variant:
 	if item_id == "":
