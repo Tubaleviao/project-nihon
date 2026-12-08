@@ -837,6 +837,9 @@ func _run_step(step: String) -> Dictionary:
 	if step != "create" and step != "tower" and step != "mine":   # Phase 181: create shoots the screen itself, before it closes; tower its two views; mine mid-hold (289)
 		await _screenshot(step)
 	if step == "craft": _root._ui.close_window(_root._ui.WINDOW_STATION)   # Phase 288 — opened for the screenshot
+	if step == "character_sheet":   # Phase 317 — the sheet's windows were open for the screenshot; left up they sit under the next steps' clicks
+		_root._ui.close_window(_root._ui.WINDOW_ATTRIBUTES)
+		_root._ui.close_window(_root._ui.WINDOW_EQUIPMENT)
 	# Phase 317 — a window a step leaves open (the sheet's two, shot above) keeps the focus, and a focused window owns
 	# the keys: the next step's W would not walk. The player clicks the world to take the focus back; so does the bot.
 	_root._ui.clear_window_focus()
@@ -1490,6 +1493,7 @@ func _place_with_keys(station_type: String) -> int:
 		if (player._station_target() - player.get_position()).length() <= ChestWiring.PLACE_REACH - 0.5:
 			break
 	var before := _placed.size()
+	_root._ui.clear_window_focus()   # Phase 317 — a window focused since the aim loop would hold the body's input
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
