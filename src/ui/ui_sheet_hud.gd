@@ -171,7 +171,7 @@ func refresh_character() -> void:
 		slot.gui_input.connect(sl._on_slot_gui_input.bind(str(row["item"]), row["actions"]))
 		var slot_name := str(row["slot"])
 		slot.set_drag_forwarding(sl._slot_drag.bind(str(row["item"]), slot),
-				func(_at: Vector2, data: Variant) -> bool: return sl.slot_accepts_drop(slot_name, data),
+				func(_at: Vector2, data: Variant) -> bool: return sl._m1.slot_receives(data),
 				func(_at: Vector2, data: Variant) -> void: sl.drop_on_slot(slot_name, data))
 		match sl.CharacterSheet.column_of(str(row["slot"])):
 			"left":
@@ -318,12 +318,44 @@ func _local_growth() -> Dictionary:
 	return sl.AttributeRules.sanitize_growth(sl.player_slice.get("attribute_growth")) if sl.player_slice != null and sl.player_slice.get("attribute_growth") != null else sl.AttributeRules.empty_growth()
 
 ## Phase 179 — dropping a bag item on a slot equips it through the same path as the context menu.
+## Phase 315 — a hotbar box drops there too (a tool in a box goes to the hand slot).
 func slot_accepts_drop(slot: String, data: Variant) -> bool:
-	return data is Dictionary and str((data as Dictionary).get("kind", "")) == "item" \
-			and sl.EquipmentRules.slot_of(str((data as Dictionary).get("id", "")), GameData.ITEMS) == slot
+	return slot_receives(data) and sl.EquipmentRules.slot_of(str((data as Dictionary).get("id", "")), GameData.ITEMS) == slot
+
+## True for a payload a slot is asked about at all: a bag item or a hotbar box that names something. The slot
+## takes the drop so `drop_on_slot` can say why it refuses one that does not fit, instead of the drag just failing.
+func slot_receives(data: Variant) -> bool:
+	return data is Dictionary and ["item", "hotbar"].has(str((data as Dictionary).get("kind", ""))) \
+			and str((data as Dictionary).get("id", "")) != ""
+
+## Phase 315 — why `data` cannot be equipped in `slot`: the `equip.refused.<reason>` suffix, "" when it can.
+func drop_refusal(slot: String, data: Variant) -> String:
+	if not slot_receives(data):
+		return "not_item"
+	var id := str((data as Dictionary).get("id", ""))
+	if id.begins_with("skill:"):
+		return "not_item"
+	var own: String = sl.EquipmentRules.slot_of(id, GameData.ITEMS)
+	if own == "":
+		return "not_equipment"
+	if own != slot:
+		return "wrong_slot"
+	if sl.character_slice == null:
+		return "no_character"
+	if sl.inventory_slice == null or int(sl.inventory_slice.get_item_count(id)) <= 0:
+		return "not_in_bag"
+	return ""
 
 func drop_on_slot(slot: String, data: Variant) -> bool:
-	return slot_accepts_drop(slot, data) and sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip")
+	var reason := drop_refusal(slot, data)
+	if reason != "":
+		var id := str((data as Dictionary).get("id", "")) if data is Dictionary else ""
+		sl.push_toast(sl.I18n.t("equip.refused." + reason, [sl.I18n.content("item", id) if id != "" else "", slot]))
+		return false
+	if sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip"):
+		return true
+	sl.push_toast(sl.I18n.t("equip.refused.not_item"))
+	return false
 
 func slot_drag(_at: Vector2, item_id: String, source: Control) -> Variant:
 	if item_id == "":
@@ -452,6 +484,31 @@ func _build_ui() -> void:
 	if sl.is_inside_tree() and not sl.get_viewport().size_changed.is_connected(sl._apply_layout):
 		sl.get_viewport().size_changed.connect(sl._apply_layout)
 
+## ONE handler for every window's title bar: press grabs, motion moves, release
+## stores the position.
+func on_title_gui_input(event: InputEvent, key: String) -> void:
+	var panel: Control = sl._panels.get(key, null)
+	if panel == null:
+		return
+	if event is InputEventMouseButton and event.pressed: sl.focus_window(key)   # Phase 317
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			sl._drag_key = key
+			sl._drag_moved = false
+			sl._drag_grab = panel.get_global_mouse_position() - panel.position
+		elif sl._drag_key == key:
+			sl._drag_key = ""
+			if sl._drag_moved:
+				sl._layout[key] = panel.position
+				sl._save_layout()
+	elif event is InputEventMouseMotion and sl._drag_key == key:
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			sl._drag_key = ""
+			return
+		sl._drag_moved = true
+		panel.position = sl.clamp_window_position(
+			panel.get_global_mouse_position() - sl._drag_grab, panel.size, sl._viewport_size())
+
 ## `title` is a catalog key.
 func _build_window(key: String, title: String, content: Control, position: Vector2, title_args: Callable = Callable()) -> PanelContainer:
 	var panel = PanelContainer.new()
@@ -474,8 +531,11 @@ func _build_window(key: String, title: String, content: Control, position: Vecto
 	var bar = HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	bar.gui_input.connect(sl._on_title_gui_input.bind(key))
+	bar.gui_input.connect(on_title_gui_input.bind(key))
 	vbox.add_child(bar)
+	panel.set_meta("title_bar", bar)   # Phase 317 — the focus highlight lands on it
+	panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed: sl.focus_window(key))   # a click inside the window focuses it
 
 	var title_label = Label.new()
 	sl._set_tr(title_label, "text", title, title_args)

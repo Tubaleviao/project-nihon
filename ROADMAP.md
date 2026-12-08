@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 316 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 315, 316 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,12 +41,11 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 314 | The selected hotbar item is the hand on both sides |
-| 2 | 315 | Tools go in the hand slot |
-| 3 | 317 | A focused window owns the input |
-| 4 | 318 | Loose stones and branches by biome, at new spots each time |
-| 5 | 299 | Many registries: signed entries, gossip and no single owner |
-| 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 317 | A focused window owns the input |
+| 3 | 318 | Loose stones and branches by biome, at new spots each time |
+| 4 | 299 | Many registries: signed entries, gossip and no single owner |
+| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -421,7 +420,7 @@ lie the same way in every biome, the desert included. The two hand bugs come fir
 | Phase | Title | Status |
 |---|---|---|
 | 314 | The selected hotbar item is the hand on both sides: chop and mine with the tool you hold | Open |
-| 315 | Tools go in the hand slot: dragging a pick or an axe onto the hand equips it | Open |
+| 315 | Tools go in the hand slot: dragging a pick or an axe onto the hand equips it | Done |
 | 316 | The crafting window opens with Alt+C | Done |
 | 317 | A focused window owns the input: no jumping, zooming or interacting behind it, and Space acts in it | Open |
 | 318 | Loose stones and branches by biome, at new spots each time | Open |
@@ -974,6 +973,13 @@ every other hand item are refused. A drag from the hotbar (`kind == "hotbar"`) i
   moves to its box if it has one.
 - A refused drop shows why (`equip.refused.<reason>`, both locales) instead of doing nothing.
 
+**Done (fabric: PR #825; runtime: this PR).** `EquipmentRules.slot_of` falls back to the item's category slot
+(`Equipment.categories[..].slot`), `CharacterSlice._equipment_def` reads it, so every hand item equips in `MainHand`
+(shields `OffHand`). The hand slot takes a drop from the bag and from the hotbar (`UiSheetHud.slot_receives`);
+a drop that does not fit is refused with `equip.refused.<not_item|not_equipment|wrong_slot|not_in_bag|no_character>`
+(toast, both locales). Equipping into a hand slot emits `held_item_intent` and moves the hotbar selection to the
+item's box, so it is the same act as selecting it. Tests: `p315:` in `ui_tests.gd`.
+
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; `tools/check_equipment.js` (or the existing equipment checker) proves the
   validator rejects a hand category with no slot.
@@ -999,7 +1005,9 @@ Owner's playtest, 2026-12-06: crafting opens with Alt+H; C is what a player look
 - Suite: a source audit finds no hard-coded `Alt+H`/`KEY_H` for crafting; the tutorial's crafting hint shows Alt+C in
   both locales.
 
-## Phase 317 — A focused window owns the input
+## Phase 317 — A focused window owns the input (done)
+
+Built: `UiSlice.focused_window` / `focus_window` / `clear_window_focus`, `PlayerSlice.window_focus_hold` (read by `world_input_allowed()` and `keys_live()`), `UiSlice.window_primary_action`, the title bar's `focused` meta and gold title, `src/tests/suites/window_focus_tests.gd`, and the `craft` playtest step crafting with Space.
 
 Owner's playtest, 2026-12-06: with a window open, Space still jumps, the mouse wheel zooms the camera, E interacts with
 the world, and so on. The only gate on world input is `PlayerSlice.world_input_allowed()` (`src/player/player_slice.gd`

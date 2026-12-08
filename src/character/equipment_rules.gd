@@ -16,11 +16,35 @@ const SUMMED_FIELDS: Array = ["defense"]
 ## The slot an item equips into, or "" when the key is unknown / not equippable.
 ## `items` is the item table to read; pass `GameData.ITEMS` explicitly (an empty table
 ## is an empty fabric, not a request for the default).
+## Phase 315: an item without its own `equipmentSlot` goes where its equipmentCategory goes
+## (`Equipment.categories[..].slot`: hand items MainHand, shields OffHand), so no hand item lacks a slot.
 static func slot_of(item_key: String, items: Dictionary) -> String:
 	var res: Resource = items.get(item_key, null)
 	if res == null:
 		return ""
-	return GameDataReader.str_field(res, "equipmentSlot", "")
+	var own := GameDataReader.str_field(res, "equipmentSlot", "")
+	if own != "":
+		return own
+	var cat := GameDataReader.str_field(res, "equipmentCategory", "")
+	return category_slot(cat) if cat != "" else ""
+
+
+static var _category_slots: Dictionary = {}
+static var _category_slots_ready := false
+
+## The slot a category's items equip in ("" for an unknown category). Read once from the Equipment table.
+static func category_slot(category: String) -> String:
+	if not _category_slots_ready:
+		var cats: Dictionary = _table_dict(equipment_table(), "categories")
+		if cats.is_empty():
+			return ""   # no table yet: ask again later instead of caching an empty answer
+		for k in cats:
+			var c: Variant = cats[k]
+			_category_slots[str(k)] = str((c as Dictionary).get("slot", "")) if c is Dictionary else ""
+		_category_slots_ready = true
+	return str(_category_slots.get(category, ""))
+
+
 
 
 ## Every distinct `equipmentSlot` the fabric defines, in a stable (sorted) order.

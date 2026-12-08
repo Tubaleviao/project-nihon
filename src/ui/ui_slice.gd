@@ -72,6 +72,7 @@ const CharacterSheet := preload("res://src/ui/character_sheet.gd")
 const CreationScreen := preload("res://src/ui/creation_screen.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
+const WindowFocus := preload("res://src/ui/window_focus.gd")   # Phase 317
 const CraftWindowScript := preload("res://src/ui/craft_window.gd")   # Phase 269
 
 ## Pixels of a window that must stay reachable on every edge when dragged.
@@ -304,8 +305,14 @@ func _input(event: InputEvent) -> void:
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
 			return
+		# Phase 317 — Space is the focused window's primary action; with none it does nothing (and the body does not jump).
+		if focused_window != "" and not is_typing() and event.is_action("jump"):
+			if not event.echo: window_primary_action(focused_window)
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
+			return
 		# The hotbar first: 1-9 and the player's own box shortcuts, or a key being chosen for a box.
-		if hotbar != null and hotbar.handle_key(event):
+		if hotbar != null and (focused_window == "" or hotbar.is_binding()) and hotbar.handle_key(event):   # Phase 317: a focused window owns the digits
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
 			return
@@ -422,6 +429,27 @@ func any_window_open() -> bool:
 			return true
 	return false
 
+## Phase 317 — the window that owns the input ("" = the world does). Opening a window or clicking inside it
+## focuses it; clicking the world (PlayerSlice) or closing it returns the focus to the world.
+var focused_window: String = ""
+
+func focus_window(key: String) -> void:
+	if _panels.has(key) and is_window_open(key):
+		focused_window = key
+		WindowFocus.apply(self)
+
+func clear_window_focus() -> void:
+	if focused_window != "":
+		focused_window = ""
+		WindowFocus.apply(self)
+
+## Phase 317 — a click no control took is a click on the world: it takes the focus back (the wheel does not).
+func _unhandled_input(event: InputEvent) -> void:
+	if focused_window != "" and event is InputEventMouseButton and event.pressed and event.button_index <= MOUSE_BUTTON_MIDDLE:
+		clear_window_focus()
+
+func window_primary_action(key: String) -> bool: return WindowFocus.primary_action(self, key)
+
 func open_window(panel: String) -> void:
 	var p: Control = _panels.get(panel, null)
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
@@ -433,6 +461,7 @@ func open_window(panel: String) -> void:
 	p.visible = true
 	_open_order.erase(panel)
 	_open_order.append(panel)
+	focus_window(panel)   # Phase 317
 	refresh_all()
 	_m1.place_on_open(panel, p)   # Phase 222 — kept on screen; some wholly
 	GameBus.tutorial_event.emit("window_opened", { "window": panel })   # Phase 186
@@ -445,6 +474,7 @@ func close_window(panel: String) -> void:
 	p.visible = false
 	_open_order.erase(panel)
 	_drag_key = ""
+	if panel == focused_window: clear_window_focus()   # Phase 317
 	if panel == WINDOW_STATION: station_id = ""
 	refresh_hud()
 
@@ -458,6 +488,7 @@ func _close_all_windows() -> void:
 		_panels[panel].visible = false
 	_open_order.clear()
 	_drag_key = ""
+	clear_window_focus()   # Phase 317
 	refresh_hud()
 
 ## Phase 224 — the Esc menu and Esc's order (field, top window, menu): see `ui_windows.gd`.
@@ -644,7 +675,17 @@ func _dispatch_equipment(kind: String, item_id: String) -> bool:
 		# wearing it here first would leave this client showing gear the host disowns.
 		if inventory_slice == null or int(inventory_slice.get_item_count(item_id)) <= 0:
 			return false
-		return bool(character_slice.apply_equipment(char_id, slot, item_id))
+		if not bool(character_slice.apply_equipment(char_id, slot, item_id)):
+			return false
+		# Phase 315 — equipping in a hand slot and selecting the item are the same act: it becomes the held item
+		# (Phase 314's host state) and the hotbar selection moves to its box, if it has one.
+		# Only the main hand: a shield in the off hand must not replace the tool being held.
+		if slot == "MainHand":
+			var was_selected: bool = hotbar != null and hotbar.selected_item() == item_id
+			# Moving the selection announces the new hand itself; announce only when it did not move.
+			if hotbar == null or was_selected or not hotbar.select_item(item_id):
+				GameBus.held_item_intent.emit(item_id, "")
+		return true
 	return bool(character_slice.clear_equipment(char_id, slot))
 
 ## Phase 47 — one row per fabric `equipmentSlot` (sorted): { slot, item, icon_key,
@@ -653,6 +694,7 @@ func character_rows() -> Array: return _m2.character_rows()
 func character_sheet_rows() -> Array: return _m1.character_sheet_rows()
 func slot_accepts_drop(slot: String, data: Variant) -> bool: return _m1.slot_accepts_drop(slot, data)
 func drop_on_slot(slot: String, data: Variant) -> bool: return _m1.drop_on_slot(slot, data)
+func drop_refusal(slot: String, data: Variant) -> String: return _m1.drop_refusal(slot, data)
 func _slot_drag(at: Vector2, item_id: String, source: Control) -> Variant: return _m1.slot_drag(at, item_id, source)
 ## The Character window's totals line, summed from fabric values only.
 func character_stats_text() -> String:
@@ -1309,30 +1351,6 @@ func _viewport_size() -> Vector2:
 	if is_inside_tree():
 		return get_viewport().get_visible_rect().size
 	return Vector2(1280, 720)
-
-## ONE handler for every window's title bar: press grabs, motion moves, release
-## stores the position.
-func _on_title_gui_input(event: InputEvent, key: String) -> void:
-	var panel: Control = _panels.get(key, null)
-	if panel == null:
-		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_drag_key = key
-			_drag_moved = false
-			_drag_grab = panel.get_global_mouse_position() - panel.position
-		elif _drag_key == key:
-			_drag_key = ""
-			if _drag_moved:
-				_layout[key] = panel.position
-				_save_layout()
-	elif event is InputEventMouseMotion and _drag_key == key:
-		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			_drag_key = ""
-			return
-		_drag_moved = true
-		panel.position = clamp_window_position(
-			panel.get_global_mouse_position() - _drag_grab, panel.size, _viewport_size())
 
 func _load_layout() -> void:
 	_layout = {}
