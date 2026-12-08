@@ -1066,12 +1066,12 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
   every picked item returns at once after a host restart, which this phase's saved per-tile counter replaces; a
   refused pick gives no reason) and the `loose_item_slice.gd` read-budget and redraw items in #801, #789 and #786.
 
-**Fabric half done (this PR).** `fabric/gameplay/loose_items.js` (`LooseItems`: per-biome density and stone/branch weights, branch
+**Fabric half done.** `fabric/gameplay/loose_items.js` (`LooseItems`: per-biome density and stone/branch weights, branch
 radius), validated at load, `tools/check_loose_items.js` with its CI step; the Desert gets `treeDensity` 1 for the sparse dry
 tree.
 
 **Runtime half done.** `LooseItemSlice.placed_item` draws a tile's item from the biome table (`src/world/loose_table.gd`) and
-a regrowth generation; a branch needs a tree within the table radius (`TreeSlice.tree_within`). A taken item regrows at a new
+a regrowth generation; a branch needs a tree within the table radius (`TreeProximity.within`). A taken item regrows at a new
 generation (new hash for kind and spot), kept in the save (`looseGen`) and synced (`loose_gen_synced`, join snapshot). The
 Desert grows the sparse dry `Scrubwood` (placeholder models `Scrubwood{,_v1}`, wood Thornwood, so it adds no new player-facing
 name). Loose items are not terrain: `WORLDGEN_VERSION` is unchanged, recorded chunks keep their ground. Tests:
