@@ -31,6 +31,7 @@ VARIANTS = ("", "_v1")
 SPECIES = {
     "Thornwood": ((115, 82, 51), (77, 140, 64)),
     "Duskwood": ((107, 77, 133), (89, 71, 140)),
+    "Scrubwood": ((140, 110, 70), (160, 150, 90)),   # Phase 318 — the sparse dry desert tree
 }
 
 

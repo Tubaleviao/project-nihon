@@ -55,6 +55,7 @@ const TREES_BY_BIOME: Dictionary = {
 	"TwilightGrove":      { "species": "Duskwood",  "wood": "Duskfiber", "per_chunk": 8 },
 	"Taiga":              { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 5 },
 	"Savanna":            { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 1 },
+	"Desert":             { "species": "Scrubwood", "wood": "Thornwood", "per_chunk": 1 },   # Phase 318: a sparse dry tree
 }
 
 ## Biome assumed when no terrain slice is wired (isolated unit tests), mirroring
@@ -566,6 +567,25 @@ func get_all_trees() -> Array:
 	for tid in _trees:
 		out.append(get_tree_record(str(tid)))
 	return out
+
+## Phase 318 — whether a standing or stumped tree of a loaded chunk lies within `radius` metres of `xz` (world XZ).
+func tree_within(xz: Vector2, radius: float) -> bool:
+	var c0 := Vector2i(floori((xz.x - radius) / TerrainSlice.CHUNK_METERS), floori((xz.y - radius) / TerrainSlice.CHUNK_METERS))
+	var c1 := Vector2i(floori((xz.x + radius) / TerrainSlice.CHUNK_METERS), floori((xz.y + radius) / TerrainSlice.CHUNK_METERS))
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			for tid in _by_chunk.get(Vector2i(cx, cz), []):
+				var tree: Variant = _trees.get(tid, null)
+				if tree == null:
+					continue
+				var p: Vector3 = (tree as Dictionary)["position"]
+				if Vector2(p.x, p.z).distance_to(xz) <= radius:
+					return true
+	return false
+
+## Number of trees held (a change tells the loose items their branch spots may have changed).
+func tree_total() -> int:
+	return _trees.size()
 
 ## Ids of the trees in one chunk.
 func trees_in_chunk(chunk_pos: Vector2i) -> Array:

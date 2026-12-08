@@ -12,6 +12,7 @@ extends Node
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
+const LooseTable := preload("res://src/world/loose_table.gd")
 const Diag := preload("res://src/core/diag.gd")
 const DrawnGround := preload("res://src/terrain/drawn_ground.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
@@ -73,6 +74,12 @@ var clock: Callable = Callable()
 
 ## id -> regrow_at (unix seconds) of every item picked and not yet regrown.
 var _taken: Dictionary = {}
+## Phase 318: tile id -> regrowth generation (absent = 0), kept in the save and synced, so a regrown item lies at a new spot.
+var _gens: Dictionary = {}
+var tree_slice: Node = null
+var _trees_seen := -1
+const MAX_REDRAWS := 8
+const MAX_GENS := 8192
 ## actor -> unix seconds of their last accepted pick (the host's rate limit).
 var _last_pick: Dictionary = {}
 var _root: Node3D = null
@@ -89,11 +96,13 @@ func _ready() -> void:
 	GameBus.loose_pick_requested.connect(_on_pick_requested)
 	GameBus.loose_picked.connect(_on_picked)
 	GameBus.loose_regrown.connect(_on_regrown)
+	GameBus.loose_gen_synced.connect(apply_gen)
 	GameBus.loose_pick_intent.connect(_on_pick_intent)
 
 ## Wire the slice to the running game (`root` is the GameRoot): the world, the pack, the registry, the network.
 func attach(root: Node) -> void:
 	terrain_slice = root._terrain
+	tree_slice = root._tree
 	height_fn = root._terrain.get_height_at   # logical: existence, reach and grounds never depend on what is drawn
 	origin_fn = func() -> Vector3: return root._voxel._origin.value
 	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
@@ -144,6 +153,11 @@ var scene_position: Callable = Callable()
 func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
+	if tree_slice != null and tree_slice.has_method("tree_total") and int(tree_slice.tree_total()) != _trees_seen:
+		# Phase 318: trees streamed in or out, so which branch spots lie beside one changed.
+		_trees_seen = int(tree_slice.tree_total())
+		_tile_cache.clear()
+		_ground_stale = true
 	if render_visuals and local_position.is_valid():
 		_since_redraw += delta
 		_since_continue += delta
@@ -193,6 +207,69 @@ static func item_at(seed_v: int, tx: int, tz: int) -> Dictionary:
 	return { "id": tile_id(tx, tz), "kind": kind, "xz": Vector2(float(tx) * TILE + jx, float(tz) * TILE + jz),
 		"tile": Vector2i(tx, tz), "jitter": Vector2(jx, jz) }
 
+## Phase 318 — the item on tile (tx, tz) at regrowth generation `gen`, drawn from the biome's loose-item table. A branch
+## lies only where `tree_near.call(xz)` says a tree stands within the table's radius. Generation 0 is the world's first
+## item; each regrowth draws a fresh hash (position and kind), so no spot repeats. Pure given its arguments.
+static func placed_item(seed_v: int, tx: int, tz: int, gen: int, biome: String, tree_near: Callable) -> Dictionary:
+	var cx := (float(tx) + 0.5) * TILE
+	var cz := (float(tz) + 0.5) * TILE
+	var r := NewcomerGrounds.rule()
+	var grounds := float(r["looseDensityInside"]) if NewcomerGrounds.inside(seed_v, cx, cz) else float(r["looseDensityOutside"])
+	var row := LooseTable.row(biome)
+	var density := grounds * float(row["density"])
+	if density <= 0.0:
+		return {}
+	var h := hash([seed_v, tx, tz, "loose3", gen])
+	if float(posmod(h, 10000)) / 10000.0 >= density:
+		return {}
+	var j := hash([seed_v, tx, tz, "loose3_xz", gen])
+	var jx := 0.5 + float(posmod(j & 0xFFFF, 300)) / 100.0
+	var jz := 0.5 + float(posmod((j >> 16) & 0xFFFF, 300)) / 100.0
+	var xz := Vector2(float(tx) * TILE + jx, float(tz) * TILE + jz)
+	var w_stone := maxf(0.0, float(row["stone"]))
+	var w_branch := maxf(0.0, float(row["branch"]))
+	if w_branch > 0.0 and not (tree_near.is_valid() and bool(tree_near.call(xz))):
+		w_branch = 0.0
+	var total := w_stone + w_branch
+	if total <= 0.0:
+		return {}
+	var roll := float(posmod(hash([seed_v, tx, tz, "loose3_kind", gen]), 10000)) / 10000.0 * total
+	var kind: String = StoneTools.LOOSE_STONE if roll < w_stone else StoneTools.BRANCH
+	return { "id": tile_id(tx, tz), "kind": kind, "xz": xz, "tile": Vector2i(tx, tz), "jitter": Vector2(jx, jz), "gen": gen }
+
+## Whether a tree stands within the branch radius of `xz` (the wired tree slice's chunk records; true with no tree
+## slice wired, a rig with no trees at all, so a branch is not refused for want of a tree it could never have).
+func _tree_near(xz: Vector2) -> bool:
+	if tree_slice == null or not tree_slice.has_method("tree_within"):
+		return true
+	return bool(tree_slice.tree_within(xz, LooseTable.branch_radius()))
+
+func _biome_at(xz: Vector2) -> String:
+	if terrain_slice != null and terrain_slice.has_method("get_biome_at"):
+		return str(terrain_slice.get_biome_at(xz))
+	return ""
+
+## The item now on a tile for this world: its current generation, its biome and the trees around it.
+func _item_now(seed_v: int, tx: int, tz: int) -> Dictionary:
+	var id := tile_id(tx, tz)
+	var centre := Vector2((float(tx) + 0.5) * TILE, (float(tz) + 0.5) * TILE)
+	return placed_item(seed_v, tx, tz, int(_gens.get(id, 0)), _biome_at(centre), _tree_near)
+
+## Host: the generation a regrowing tile moves to: the next one that holds an item (at most MAX_REDRAWS tries).
+func _next_gen(id: String) -> int:
+	var t: Variant = parse_id(id)
+	var g := int(_gens.get(id, 0))
+	if t == null:
+		return g
+	var seed_v := _seed()
+	var centre := Vector2((float((t as Vector2i).x) + 0.5) * TILE, (float((t as Vector2i).y) + 0.5) * TILE)
+	var biome := _biome_at(centre)
+	for i in MAX_REDRAWS:
+		g += 1
+		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, _tree_near).is_empty():
+			break
+	return g
+
 ## The world seed in force; the grounds' centres for it are found once (cached) before any placement is asked.
 func _seed() -> int:
 	var sd := world_seed
@@ -211,7 +288,7 @@ func record_of(id: String) -> Dictionary:
 	var t: Variant = parse_id(id)
 	if t == null:
 		return {}
-	var it := item_at(_seed(), (t as Vector2i).x, (t as Vector2i).y)
+	var it := _item_now(_seed(), (t as Vector2i).x, (t as Vector2i).y)
 	if it.is_empty() or not _dry(it["xz"]):
 		return {}
 	return it
@@ -250,7 +327,7 @@ func _tile_entry(seed_v: int, tx: int, tz: int) -> Dictionary:
 	var hit: Variant = _tile_cache.get(key, null)
 	if hit != null:
 		return hit
-	var it := item_at(seed_v, tx, tz)
+	var it := _item_now(seed_v, tx, tz)
 	var e: Dictionary = {}
 	if not it.is_empty():
 		var h := float(height_fn.call(it["xz"])) if height_fn.is_valid() else NAN
@@ -358,8 +435,10 @@ func tick() -> void:
 	for id in _taken.keys():
 		if now >= float(_taken[id]):
 			_taken.erase(id)
+			var g := _next_gen(id)
+			_set_gen(id, g)
 			GameBus.loose_regrown.emit(id)
-			_broadcast_state({ "type": "loose_regrown", "id": id })
+			_broadcast_state({ "type": "loose_regrown", "id": id, "gen": g })
 			if render_visuals:
 				redraw()
 
@@ -420,6 +499,19 @@ func _on_picked(id: String, regrow_at: float) -> void:
 	if render_visuals:
 		redraw()
 
+func _set_gen(id: String, g: int) -> void:
+	if g <= 0:
+		_gens.erase(id)
+	elif _gens.has(id) or _gens.size() < MAX_GENS:
+		_gens[id] = g
+	_tile_cache.erase(parse_id(id))
+
+## Client: the host's regrowth generation of a tile (from a `loose_regrown` message), before the regrown signal.
+func apply_gen(id: String, g: Variant) -> void:
+	if is_authoritative or parse_id(id) == null or not (g is int or g is float):
+		return
+	_set_gen(id, clampi(int(g), 0, 1000000))
+
 func _on_regrown(id: String) -> void:
 	if is_authoritative:
 		return
@@ -441,6 +533,23 @@ func taken_data() -> Dictionary:
 	return out
 
 ## Client: adopt the host's taken items from a join snapshot (malformed entries are dropped).
+## Host: the generation per tile, for a join snapshot and the save (at most MAX_GENS).
+func gens_data() -> Dictionary:
+	return _gens.duplicate()
+
+## Adopt a saved or synced generation table (malformed entries are dropped); on a client only before the taken list.
+func load_gens(data: Variant) -> void:
+	_gens.clear()
+	_tile_cache.clear()
+	if not (data is Dictionary):
+		return
+	for id in data:
+		if _gens.size() >= MAX_GENS:
+			break
+		var g: Variant = data[id]
+		if id is String and parse_id(id) != null and (g is int or g is float) and int(g) > 0:
+			_gens[id] = clampi(int(g), 1, 1000000)
+
 func apply_taken(data: Variant) -> void:
 	if is_authoritative or not (data is Dictionary):
 		return

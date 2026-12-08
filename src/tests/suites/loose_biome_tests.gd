@@ -1,0 +1,144 @@
+extends "res://src/tests/test_support.gd"
+## Phase 318 — loose stones and branches by biome, near trees, at new spots each regrowth.
+
+const LooseItemSlice := preload("res://src/world/loose_item_slice.gd")
+const LooseTable := preload("res://src/world/loose_table.gd")
+const StoneTools := preload("res://src/world/stone_tools.gd")
+const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
+
+const SEED := 7
+
+func register() -> void:
+	_run_test("loose biome: a desert has no stones, and branches only beside a tree", _test_desert)
+	_run_test("loose biome: in a forest branches outnumber stones and each lies within the radius of a tree", _test_forest)
+	_run_test("loose biome: twenty regrowths of a tile never share a spot, and the generation survives save and load", _test_regrow)
+	_run_test("loose biome: a regrown tile moves to a new generation that holds an item, and a client adopts it", _test_tick_gen)
+	_run_test("loose biome: the newcomer grounds still yield a stone and a branch within reach of the centre", _test_newcomer)
+
+func _ground_tiles() -> Array:
+	var h := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, h)
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	return [floori(c.x / LooseItemSlice.TILE), floori(c.y / LooseItemSlice.TILE)]
+
+func _items(biome: String, near: Callable, n: int) -> Array:
+	var t := _ground_tiles()
+	var out: Array = []
+	for dx in range(-n, n):
+		for dz in range(-n, n):
+			var it := LooseItemSlice.placed_item(SEED, t[0] + dx, t[1] + dz, 0, biome, near)
+			if not it.is_empty():
+				out.append(it)
+	return out
+
+func _test_desert() -> void:
+	var none := func(_xz: Vector2) -> bool: return false
+	var all := func(_xz: Vector2) -> bool: return true
+	assert_eq(_items("Desert", none, 80).size(), 0, "no stones or branches away from a dry tree")
+	var near := _items("Desert", all, 80)
+	assert_true(near.size() > 0, "branches lie beside a dry tree")
+	for it in near:
+		assert_eq(it["kind"], StoneTools.BRANCH, "only branches in the desert")
+
+func _test_forest() -> void:
+	var tree_at := Vector2(0, 0)
+	var radius := LooseTable.branch_radius()
+	var near := func(xz: Vector2) -> bool: return xz.distance_to(tree_at) <= radius
+	var t := _ground_tiles()
+	var all := func(_xz: Vector2) -> bool: return true
+	var branches := 0
+	var stones := 0
+	for it in _items("TemperateForest", all, 80):
+		if it["kind"] == StoneTools.BRANCH:
+			branches += 1
+		else:
+			stones += 1
+	assert_true(branches > stones, "branches outnumber stones in a forest (%d vs %d)" % [branches, stones])
+	# with one tree only, every branch drawn lies within the radius of it
+	var centre := Vector2((t[0] + 0.5) * LooseItemSlice.TILE, (t[1] + 0.5) * LooseItemSlice.TILE)
+	tree_at = centre
+	for it in _items("TemperateForest", near, 80):
+		if it["kind"] == StoneTools.BRANCH:
+			assert_true((it["xz"] as Vector2).distance_to(tree_at) <= radius, "a branch lies within the tree radius")
+
+func _test_regrow() -> void:
+	var all := func(_xz: Vector2) -> bool: return true
+	var t := _ground_tiles()
+	var found := Vector2i(-1, -1)
+	for dx in range(-60, 60):
+		for dz in range(-60, 60):
+			if not LooseItemSlice.placed_item(SEED, t[0] + dx, t[1] + dz, 0, "TemperateForest", all).is_empty():
+				found = Vector2i(t[0] + dx, t[1] + dz)
+				break
+		if found.x != -1:
+			break
+	assert_true(found.x != -1, "a tile holds an item")
+	var seen := {}
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	var id := LooseItemSlice.tile_id(found.x, found.y)
+	for i in 21:
+		var it := LooseItemSlice.placed_item(SEED, found.x, found.y, i, "TemperateForest", all)
+		if it.is_empty():
+			continue
+		var key := str(it["jitter"])
+		assert_false(seen.has(key), "generation %d reuses no spot" % i)
+		seen[key] = true
+	assert_true(seen.size() >= 3, "some generations hold an item (%d)" % seen.size())
+	l._gens[id] = 5
+	var saved := l.gens_data()
+	var l2 := LooseItemSlice.new()
+	l2.load_gens(saved)
+	assert_eq(l2.gens_data(), { id: 5 }, "the generation survives a save and load")
+	l2.load_gens({ "bad": 3, id: -1 })
+	assert_eq(l2.gens_data(), {}, "malformed or non-positive entries are dropped")
+	l.free()
+	l2.free()
+
+func _test_newcomer() -> void:
+	var h := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, h)
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	var reach := float(NewcomerGrounds.rule()["spawnRadiusMetres"])
+	var all := func(_xz: Vector2) -> bool: return true
+	var kinds := {}
+	var n := int(reach / LooseItemSlice.TILE)
+	var tx0 := floori(c.x / LooseItemSlice.TILE)
+	var tz0 := floori(c.y / LooseItemSlice.TILE)
+	for dx in range(-n, n):
+		for dz in range(-n, n):
+			var it := LooseItemSlice.placed_item(SEED, tx0 + dx, tz0 + dz, 0, "TemperateForest", all)
+			if not it.is_empty() and (it["xz"] as Vector2).distance_to(c) <= reach:
+				kinds[it["kind"]] = true
+	assert_true(kinds.has(StoneTools.LOOSE_STONE) and kinds.has(StoneTools.BRANCH), "both kinds lie near a newcomer centre")
+
+func _test_tick_gen() -> void:
+	var t := _ground_tiles()
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	var id := ""
+	for dx in range(-60, 60):
+		if id != "":
+			break
+		for dz in range(-60, 60):
+			var it := l._item_now(SEED, t[0] + dx, t[1] + dz)
+			if not it.is_empty():
+				id = str(it["id"])
+				break
+	assert_true(id != "", "a tile holds an item")
+	l._taken[id] = -1.0
+	l.tick()
+	assert_false(l.is_taken(id), "the item regrew")
+	var g := int(l.gens_data().get(id, 0))
+	assert_true(g > 0, "the tile moved to a later generation (%d)" % g)
+	var tile: Vector2i = LooseItemSlice.parse_id(id)
+	assert_false(l._item_now(SEED, tile.x, tile.y).is_empty(), "the new generation holds an item")
+	var c := LooseItemSlice.new()
+	c.is_authoritative = false
+	c.apply_gen(id, g)
+	assert_eq(c.gens_data(), l.gens_data(), "a client adopts the host's generation")
+	c.apply_gen("bad", 3)
+	c.apply_gen(id, "x")
+	assert_eq(c.gens_data().size(), 1, "malformed generation messages are ignored")
+	l.free()
+	c.free()

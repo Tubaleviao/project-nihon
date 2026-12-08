@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 316 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 316, 318 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -43,7 +43,6 @@ work in order.
 | 1 | 314 | The selected hotbar item is the hand on both sides |
 | 2 | 315 | Tools go in the hand slot |
 | 3 | 317 | A focused window owns the input |
-| 4 | 318 | Loose stones and branches by biome, at new spots each time |
 | 5 | 299 | Many registries: signed entries, gossip and no single owner |
 | 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
 | 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
@@ -424,7 +423,7 @@ lie the same way in every biome, the desert included. The two hand bugs come fir
 | 315 | Tools go in the hand slot: dragging a pick or an axe onto the hand equips it | Open |
 | 316 | The crafting window opens with Alt+C | Done |
 | 317 | A focused window owns the input: no jumping, zooming or interacting behind it, and Space acts in it | Open |
-| 318 | Loose stones and branches by biome, at new spots each time | Open |
+| 318 | Loose stones and branches by biome, at new spots each time | Done |
 
 ## Phase 225 — The options window
 
@@ -1053,9 +1052,14 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
 
 **Fabric half done (this PR).** `fabric/gameplay/loose_items.js` (`LooseItems`: per-biome density and stone/branch weights, branch
 radius), validated at load, `tools/check_loose_items.js` with its CI step; the Desert gets `treeDensity` 1 for the sparse dry
-tree. Pending (runtime PR): the dry tree species and placeholder model with its `I18n.content` name, the runtime reading the
-table and nearby trees, regrowth with a saved per-tile counter, the `WORLDGEN_VERSION` bump if placement changes, and the suite
-criteria below.
+tree.
+
+**Runtime half done.** `LooseItemSlice.placed_item` draws a tile's item from the biome table (`src/world/loose_table.gd`) and
+a regrowth generation; a branch needs a tree within the table radius (`TreeSlice.tree_within`). A taken item regrows at a new
+generation (new hash for kind and spot), kept in the save (`looseGen`) and synced (`loose_gen_synced`, join snapshot). The
+Desert grows the sparse dry `Scrubwood` (placeholder models `Scrubwood{,_v1}`, wood Thornwood, so it adds no new player-facing
+name). Loose items are not terrain: `WORLDGEN_VERSION` is unchanged, recorded chunks keep their ground. Tests:
+`src/tests/suites/loose_biome_tests.gd`.
 
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the
