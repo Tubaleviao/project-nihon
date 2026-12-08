@@ -6,6 +6,7 @@ extends PanelContainer
 const I18n := preload("res://src/core/i18n.gd")
 const Rules := preload("res://src/tutorial/tutorial_rules.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
+const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 
 var slice: Node = null
 ## The slice the `?` panel's controls drive (set by `bind`).
@@ -80,11 +81,12 @@ static func keys_for(step: Dictionary, rows: Array) -> String:
 
 ## Phase 289 — a step's body. Bodies of timed-work steps (chop, dig, mine) carry `{0}`, the shared
 ## `tutorial.hold_hint` naming the input to hold (Shift + click for a step that mines, a click otherwise); other
-## bodies have no placeholder and read unchanged.
+## bodies have no placeholder and read unchanged. `{1}` is the interact key, `{2}` (Phase 316) the crafting
+## window's shortcut, read from the shortcut table.
 static func body_text(step: Dictionary) -> String:
 	var kind := "block" if (step.get("inputs", []) as Array).has("mine") else "tree"
 	var hold := I18n.t("tutorial.hold_hint", [InputLabels.work_input(kind)])
-	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold, InputLabels.action_keys(InputLabels.INTERACT)])
+	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold, InputLabels.action_keys(InputLabels.INTERACT), WindowShortcuts.label_of("crafting")])
 
 ## Redraw for the current step (a completed one keeps its check for CHECK_SECONDS first).
 func refresh() -> void:
