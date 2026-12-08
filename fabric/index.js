@@ -42,6 +42,7 @@ const combos       = require('./gameplay/combos')
 const workClips    = require('./gameplay/work_clips')
 const stoneTools   = require('./gameplay/stone_tools')
 const newcomer     = require('./gameplay/newcomer_grounds')
+const looseItems   = require('./gameplay/loose_items')
 const clan         = require('./gameplay/clan')
 const structure    = require('./gameplay/structure')
 const chests       = require('./gameplay/chests')
@@ -89,6 +90,7 @@ skillFocus.validateSkillFocus(skillFocus.skillFocusData()) // Phase 272
 titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
 newcomer.validateNewcomerGrounds(newcomer.newcomerGroundsData(), newcomer.newcomerGroundsRefs()) // Phase 261
+looseItems.validateLooseItems(looseItems.looseItemsData(), looseItems.looseItemsRefs()) // Phase 318
 stations.validateStations(stations.stationsData(), stations.stationsRefs()) // Phase 268
 gearTiers.validateGearTiers(gearTiers.gearTiersData(), gearTiers.gearTiersRefs()) // Phase 229
 sounds.validateSounds(sounds.soundsData(), sounds.soundsRefs()) // Phase 275
@@ -435,6 +437,7 @@ module.exports = defineFabric({
       Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
+      LooseItems:          looseItems.LooseItems,
       StationPlacement:    stations.StationPlacement,
       SoundEvents:         sounds.SoundEvents,
     },

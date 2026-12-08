@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/looseitems.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+branchRadiusMetres = 12.0
+biomes = {"TemperateForest":{"density":1,"stone":0.3,"branch":0.7},"TemperateGrassland":{"density":1,"stone":0.5,"branch":0.5},"VolcanicBadlands":{"density":0.6,"stone":1,"branch":0},"TwilightGrove":{"density":1,"stone":0.3,"branch":0.7},"VoidRift":{"density":0.1,"stone":1,"branch":0},"Ocean":{"density":0,"stone":0,"branch":0},"Beach":{"density":0.3,"stone":1,"branch":0},"Desert":{"density":0.15,"stone":0,"branch":1},"Tundra":{"density":0.3,"stone":1,"branch":0},"Alpine":{"density":0.8,"stone":1,"branch":0},"Taiga":{"density":1,"stone":0.4,"branch":0.6},"Savanna":{"density":0.7,"stone":0.5,"branch":0.5}}
+description = "Loose stones and branches on the ground by biome: a weight per kind, a density factor, and branches only near trees."
+tags = ["world-system"]

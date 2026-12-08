@@ -1051,6 +1051,12 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
   every picked item returns at once after a host restart, which this phase's saved per-tile counter replaces; a
   refused pick gives no reason) and the `loose_item_slice.gd` read-budget and redraw items in #801, #789 and #786.
 
+**Fabric half done (this PR).** `fabric/gameplay/loose_items.js` (`LooseItems`: per-biome density and stone/branch weights, branch
+radius), validated at load, `tools/check_loose_items.js` with its CI step; the Desert gets `treeDensity` 1 for the sparse dry
+tree. Pending (runtime PR): the dry tree species and placeholder model with its `I18n.content` name, the runtime reading the
+table and nearby trees, regrowth with a saved per-tile counter, the `WORLDGEN_VERSION` bump if placement changes, and the suite
+criteria below.
+
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the
   validator rejects a biome with no loose-item table and a branch weight in a biome with no tree species.
