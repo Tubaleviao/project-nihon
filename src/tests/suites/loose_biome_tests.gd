@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("loose biome: in a forest branches outnumber stones and each lies within the radius of a tree", _test_forest)
 	_run_test("loose biome: twenty regrowths of a tile never share a spot, and the generation survives save and load", _test_regrow)
 	_run_test("loose biome: a regrown tile moves to a new generation that holds an item, and a client adopts it", _test_tick_gen)
+	_run_test("loose biome: a sparse biome's tile still regrows to a generation that holds an item", _test_sparse_regrow)
 	_run_test("loose biome: a full generation table evicts the oldest tile, not the newest", _test_gens_full)
 	_run_test("loose biome: a stone keeps its kind and spot whether or not a tree stands near", _test_kind_stable)
 	_run_test("loose biome: the newcomer grounds still yield a stone and a branch within reach of the centre", _test_newcomer)
@@ -173,4 +174,22 @@ func _test_gens_full() -> void:
 	assert_eq(d.size(), LooseItemSlice.MAX_GENS, "the table stays at the cap")
 	assert_eq(int(d.get("-5:-5", 0)), 2, "the newest tile keeps its generation")
 	assert_false(d.has("0:0"), "the oldest tile was evicted")
+	l.free()
+
+func _test_sparse_regrow() -> void:
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	var all := func(_xz: Vector2) -> bool: return true
+	# Far from the grounds the density is the low outside value; the next generation must still hold an item.
+	var found := 0
+	for tx in range(5000, 5600):
+		if LooseItemSlice.placed_item(SEED, tx, 5000, 0, "", all).is_empty():
+			continue
+		var g := l._next_gen(LooseItemSlice.tile_id(tx, 5000))
+		assert_true(g > 0, "the generation advanced")
+		assert_false(LooseItemSlice.placed_item(SEED, tx, 5000, g, "", all).is_empty(), "the next generation holds an item")
+		found += 1
+		if found >= 5:
+			break
+	assert_true(found > 0, "sampled some tiles")
 	l.free()

@@ -80,7 +80,8 @@ var _taken: Dictionary = {}
 var _gens: Dictionary = {}
 var tree_slice: Node = null
 var _trees_seen := -1
-const MAX_REDRAWS := 8
+# Density can be 0.003 in a sparse biome, so the search is long; each try is one hash, run once per regrowth on the host.
+const MAX_REDRAWS := 4096
 const MAX_GENS := 8192
 ## actor -> unix seconds of their last accepted pick (the host's rate limit).
 var _last_pick: Dictionary = {}
@@ -162,11 +163,13 @@ func _trees_signature() -> int:
 func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
-	if tree_slice != null and "_trees" in tree_slice and _trees_signature() != _trees_seen:
-		# Phase 318: trees streamed in or out, so which branch spots lie beside one changed.
-		_trees_seen = _trees_signature()
-		_tile_cache.clear()
-		_ground_stale = true
+	if tree_slice != null and "_trees" in tree_slice:
+		var sig := _trees_signature()
+		if sig != _trees_seen:
+			# Phase 318: trees streamed in or out, so which branch spots lie beside one changed.
+			_trees_seen = sig
+			_tile_cache.clear()
+			_ground_stale = true
 	if render_visuals and local_position.is_valid():
 		_since_redraw += delta
 		_since_continue += delta
@@ -517,7 +520,9 @@ func _set_gen(id: String, g: int) -> void:
 	else:
 		if not _gens.has(id) and _gens.size() >= MAX_GENS:
 			# Full: forget the oldest tile (its item returns to generation 0) rather than refuse the newest.
-			_gens.erase(_gens.keys()[0])
+			var oldest: Variant = _gens.keys()[0]
+			_gens.erase(oldest)
+			_tile_cache.erase(parse_id(str(oldest)))
 		_gens[id] = g
 	_tile_cache.erase(parse_id(id))
 
