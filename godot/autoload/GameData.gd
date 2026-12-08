@@ -364,6 +364,7 @@ const WORLD_SYSTEMS: Dictionary = {
 		"GearTiers": preload("res://godot/world_systems/geartiers.tres"),
 		"GovernanceSystem": preload("res://godot/world_systems/governancesystem.tres"),
 		"GroundCover": preload("res://godot/world_systems/groundcover.tres"),
+		"LooseItems": preload("res://godot/world_systems/looseitems.tres"),
 		"MarketSystem": preload("res://godot/world_systems/marketsystem.tres"),
 		"NewcomerGrounds": preload("res://godot/world_systems/newcomergrounds.tres"),
 		"PersistenceSystem": preload("res://godot/world_systems/persistencesystem.tres"),

@@ -953,6 +953,10 @@ What changes:
 - The work bar names the held tool the host will use for that action; the tutorial's chop and mine checks read the
   same resolver.
 
+**Done (PR #823).** The host syncs each holder's own hand to its peer (`held_own`); a client's `hand_resolver` reads it
+(`HeldItemWiring._own_hand`); a selected item entering the pack later is held at that moment, and a rate-limited
+intent is applied on the next tick. Tests: `held_item_tests.gd`, `networking_tests.gd`, harness step `pick_mines_rock`.
+
 **Acceptance criteria**
 - Suite: select a box holding a stone axe on a client: after the host's sync, `held_for_work("fell")` on the client
   and on the host both return the axe, and the work bar label is the axe's name, not `work.tool.hands`.
@@ -1062,6 +1066,12 @@ the newcomer grounds (`newcomergrounds.tres`: 0.35 inside, 0.02 outside), never 
 - Related open issues, folded in when this phase touches the same code: #634 (the taken/regrow state is not saved, so
   every picked item returns at once after a host restart, which this phase's saved per-tile counter replaces; a
   refused pick gives no reason) and the `loose_item_slice.gd` read-budget and redraw items in #801, #789 and #786.
+
+**Fabric half done (this PR).** `fabric/gameplay/loose_items.js` (`LooseItems`: per-biome density and stone/branch weights, branch
+radius), validated at load, `tools/check_loose_items.js` with its CI step; the Desert gets `treeDensity` 1 for the sparse dry
+tree. Pending (runtime PR): the dry tree species and placeholder model with its `I18n.content` name, the runtime reading the
+table and nearby trees, regrowth with a saved per-tile counter, the `WORLDGEN_VERSION` bump if placement changes, and the suite
+criteria below.
 
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; a `tools/check_loose_items.js` (with its CI step in `.github/workflows/ci.yml`) proves the

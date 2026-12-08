@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:45dab04d209a314d4efcac36e429ee3e4d32ef824765beb0fabfc120ae85fb43",
+  "schemaHash": "sha256:47150c2675be339cc38c8f7e2eed5695d0263b4943eeba1219db82dc33141502",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -7078,7 +7078,7 @@
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0
+            "defaultValue": 1
           },
           "surfaceMaterial": {
             "name": "surfaceMaterial",
@@ -7215,7 +7215,7 @@
             "name": "evaluateSpawn",
             "description": "Determine which materials, trees and creatures spawn in a generated tile of this biome",
             "rules": [
-              "No trees grow in a desert",
+              "Only sparse dry desert trees grow in a desert (Phase 318); branches lie only beside them, stones not at all",
               "Ferrite veins outcrop at weight 0.5 on bare rock"
             ],
             "auth": {
@@ -49410,6 +49410,106 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 300
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "LooseItems": {
+        "name": "LooseItems",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Loose stones and branches on the ground by biome: a weight per kind, a density factor, and branches only near trees.",
+        "goal": "Stones and branches lie where the land would drop them, differ by biome and never return to the same spot (Phase 318)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "branchRadiusMetres": {
+            "name": "branchRadiusMetres",
+            "type": "decimal",
+            "description": "A branch lies within this of a tree, m",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 12
+          },
+          "biomes": {
+            "name": "biomes",
+            "type": "json",
+            "description": "Per biome: density factor and weight per loose kind",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "TemperateForest": {
+                "density": 1,
+                "stone": 0.3,
+                "branch": 0.7
+              },
+              "TemperateGrassland": {
+                "density": 1,
+                "stone": 0.5,
+                "branch": 0.5
+              },
+              "VolcanicBadlands": {
+                "density": 0.6,
+                "stone": 1,
+                "branch": 0
+              },
+              "TwilightGrove": {
+                "density": 1,
+                "stone": 0.3,
+                "branch": 0.7
+              },
+              "VoidRift": {
+                "density": 0.1,
+                "stone": 1,
+                "branch": 0
+              },
+              "Ocean": {
+                "density": 0,
+                "stone": 0,
+                "branch": 0
+              },
+              "Beach": {
+                "density": 0.3,
+                "stone": 1,
+                "branch": 0
+              },
+              "Desert": {
+                "density": 0.15,
+                "stone": 0,
+                "branch": 1
+              },
+              "Tundra": {
+                "density": 0.3,
+                "stone": 1,
+                "branch": 0
+              },
+              "Alpine": {
+                "density": 0.8,
+                "stone": 1,
+                "branch": 0
+              },
+              "Taiga": {
+                "density": 1,
+                "stone": 0.4,
+                "branch": 0.6
+              },
+              "Savanna": {
+                "density": 0.7,
+                "stone": 0.5,
+                "branch": 0.5
+              }
+            }
           }
         },
         "relations": {},

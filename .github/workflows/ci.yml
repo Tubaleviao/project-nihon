@@ -598,6 +598,8 @@ jobs:
 
       - name: Check the newcomer-grounds validation rejects bad tables
         run: node tools/check_newcomer_grounds.js
+      - name: Check the loose-items validation rejects bad tables
+        run: node tools/check_loose_items.js
 
       - name: Check the terrain material validation rejects bad tables
         run: node tools/check_terrain_materials.js

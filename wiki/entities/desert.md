@@ -45,7 +45,7 @@ Hot, dry sand and rock: the dry half of the tropics.
 Determine which materials, trees and creatures spawn in a generated tile of this biome
 
 **Conditions:**
-- No trees grow in a desert
+- Only sparse dry desert trees grow in a desert (Phase 318); branches lie only beside them, stones not at all
 - Ferrite veins outcrop at weight 0.5 on bare rock
 
 

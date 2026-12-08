@@ -370,6 +370,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [GearTiers](entities/geartiers.md) — Skills capped by the gear (Phase 229): a combat ability needs an equipped weapon of its tier, and a recipe needs a tool and a crafting station of its tier
 - [GovernanceSystem](entities/governancesystem.md) — Defines the rules of in-game community governance
 - [GroundCover](entities/groundcover.md) — Grass tufts and bushes on natural ground: per kind the terrain materials, biome densities, slope and altitude bands, scale range, surface alignment, level of detail and wind sway; plus the placement tile and the draw fade distances
+- [LooseItems](entities/looseitems.md) — Loose stones and branches on the ground by biome: a weight per kind, a density factor, and branches only near trees
 - [MarketSystem](entities/marketsystem.md) — Defines the rules of the persistent player-run market
 - [NewcomerGrounds](entities/newcomergrounds.md) — Where a new character starts: a few large, gentle grounds on the open continent with trees, rock and soil in reach, only weak creatures, loose stones and branches on the ground, and a protected centre
 - [PersistenceSystem](entities/persistencesystem.md) — Defines the authoritative save lifecycle: which directory the world and per-player records live in, how often the server autosaves, how a headless server is asked to shut down cleanly, and how a record is written so a kill mid-write cannot truncate it

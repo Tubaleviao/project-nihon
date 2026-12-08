@@ -83,10 +83,10 @@ module.exports = {
   Desert: earthBiome({ key: 'Desert',
     description: 'Hot, dry sand and rock: the dry half of the tropics.',
     goal: 'A sparse, hostile low-latitude biome that rewards travel with exposed ore',
-    treeDensity: 0, surfaceMaterial: 'Sand', surfaceTint: '#d8b768', soilTint: '#a8844a', topsoilDepth: 2,
+    treeDensity: 1, surfaceMaterial: 'Sand', surfaceTint: '#d8b768', soilTint: '#a8844a', topsoilDepth: 2,
     temperature: { min: 0.65, max: 1 }, moisture: { min: 0, max: 0.25 }, altitude: LAND,
     avgTemperature: 34, avgRainfall: 80, soilFertility: 0.05, surfaceVeinChance: 0.3,
-    rules: ['No trees grow in a desert', 'Ferrite veins outcrop at weight 0.5 on bare rock'],
+    rules: ['Only sparse dry desert trees grow in a desert (Phase 318); branches lie only beside them, stones not at all', 'Ferrite veins outcrop at weight 0.5 on bare rock'],
   }),
 
   Tundra: earthBiome({ key: 'Tundra',
