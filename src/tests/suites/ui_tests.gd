@@ -1424,7 +1424,7 @@ func _test_hud_skills_rows_and_window_keys() -> void:
 	var rows := UiSlice.skills_rows({"Archery": "novice", "Smithing": "master", "Alchemy": "expert"})
 	assert_eq(rows.map(func(r): return r["id"]), ["Smithing", "Alchemy", "Archery"], "skills list best tier first")
 	var ui := _new_hud_ui()
-	for pair in [[KEY_A, "attributes"], [KEY_S, "skills"], [KEY_H, "crafting"], [KEY_P, "market"], [KEY_E, "inventory"]]:
+	for pair in [[KEY_A, "attributes"], [KEY_S, "skills"], [KEY_C, "crafting"], [KEY_P, "market"], [KEY_E, "inventory"]]:
 		var e := InputEventKey.new()
 		e.pressed = true
 		e.alt_pressed = true
