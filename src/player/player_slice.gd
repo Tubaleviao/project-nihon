@@ -332,12 +332,10 @@ func set_world_input_frozen(frozen: bool) -> void:
 func is_world_input_frozen() -> bool:
 	return _world_input_frozen
 
-## Phase 181 — set while the character creation screen is up: the body takes no keys (typing a name must not
-## walk it) and no world action resolves.
+## Phase 181 — set while the character creation screen is up: the body takes no keys and no world action resolves.
 var creation_hold: bool = false
-var window_focus_hold: bool = false   ## Phase 317 — a window has focus (set by UiSlice): world input is off until the world is clicked or the window closes
-var window_focus_clear: Callable = Callable()   ## Phase 317 — UiSlice's way to hand the focus back to the world
 var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hold as the creation screen's
+var window_focus_hold: bool = false   ## Phase 317 — a window has focus (UiSlice sets it); off after a world click or the close
 
 ## The ONE predicate a world action consults before it resolves: the world input freeze must be off
 ## (the loading screen blocks it until the ground the body stands on exists) and no text field may
@@ -485,8 +483,6 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Only input no control consumed reaches here: a click on a window, the chat box or the minimap
 	# never becomes a world action.
-	if window_focus_hold and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] and window_focus_clear.is_valid():
-		window_focus_clear.call()   # Phase 317 — a click the world got is a click on the world: it takes the focus back
 	if not world_input_allowed():
 		return
 	# Right button held → orbit the camera (Phase 85); the cursor is hidden for the duration.

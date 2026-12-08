@@ -69,7 +69,7 @@ func _test_focus_model() -> void:
 	var click := _mouse(MOUSE_BUTTON_LEFT)
 	ui._panels[UiSlice.WINDOW_CRAFTING].gui_input.emit(click)   # a click inside the window
 	assert_eq(ui.focused_window, UiSlice.WINDOW_CRAFTING, "clicking inside focuses it")
-	player._unhandled_input(_mouse(MOUSE_BUTTON_LEFT))   # a click nothing consumed: the world's
+	ui._unhandled_input(_mouse(MOUSE_BUTTON_LEFT))   # a click nothing consumed: the world's
 	assert_eq(ui.focused_window, "", "clicking the world clears the focus")
 	assert_false(bool(bar_of.call(UiSlice.WINDOW_CRAFTING).get_meta("focused")), "the highlight goes")
 	assert_false(player.window_focus_hold, "the body is free")
@@ -129,7 +129,7 @@ func _test_world_returns() -> void:
 	assert_true(player.keys_live(), "polled keys are live (Space jumps)")
 	var before: float = player._cam_distance
 	ui.open_window(UiSlice.WINDOW_CRAFTING)
-	player._unhandled_input(_mouse(MOUSE_BUTTON_RIGHT))   # right-click look
+	ui._unhandled_input(_mouse(MOUSE_BUTTON_RIGHT))   # right-click look
 	assert_eq(ui.focused_window, "", "a right click on the world returns the focus")
 	player._end_look()
 	player._unhandled_input(_mouse(MOUSE_BUTTON_WHEEL_DOWN))

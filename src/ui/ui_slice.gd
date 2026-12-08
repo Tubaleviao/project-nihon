@@ -72,6 +72,7 @@ const CharacterSheet := preload("res://src/ui/character_sheet.gd")
 const CreationScreen := preload("res://src/ui/creation_screen.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
+const WindowFocus := preload("res://src/ui/window_focus.gd")   # Phase 317
 const CraftWindowScript := preload("res://src/ui/craft_window.gd")   # Phase 269
 
 ## Pixels of a window that must stay reachable on every edge when dragged.
@@ -306,8 +307,7 @@ func _input(event: InputEvent) -> void:
 			return
 		# Phase 317 — Space is the focused window's primary action; with none it does nothing (and the body does not jump).
 		if focused_window != "" and not is_typing() and event.is_action("jump"):
-			if not event.echo:
-				window_primary_action(focused_window)
+			if not event.echo: window_primary_action(focused_window)
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
 			return
@@ -434,43 +434,21 @@ func any_window_open() -> bool:
 var focused_window: String = ""
 
 func focus_window(key: String) -> void:
-	if not _panels.has(key) or not is_window_open(key):
-		return
-	focused_window = key
-	_apply_focus()
+	if _panels.has(key) and is_window_open(key):
+		focused_window = key
+		WindowFocus.apply(self)
 
 func clear_window_focus() -> void:
-	if focused_window == "":
-		return
-	focused_window = ""
-	_apply_focus()
+	if focused_window != "":
+		focused_window = ""
+		WindowFocus.apply(self)
 
-func _apply_focus() -> void:
-	if player_slice != null:
-		player_slice.window_focus_hold = focused_window != ""
-		player_slice.window_focus_clear = clear_window_focus
-	for k in _panels:
-		var panel: Control = _panels[k]
-		var bar: Control = panel.get_meta("title_bar", null)
-		if bar == null:
-			continue
-		var on: bool = k == focused_window
-		bar.set_meta("focused", on)   # the title bar's highlight style flag
-		var label := bar.get_child(0) as Label
-		if label != null:
-			if on: label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
-			else: label.remove_theme_color_override("font_color")
+## Phase 317 — a click no control took is a click on the world: it takes the focus back (the wheel does not).
+func _unhandled_input(event: InputEvent) -> void:
+	if focused_window != "" and event is InputEventMouseButton and event.pressed and event.button_index <= MOUSE_BUTTON_MIDDLE:
+		clear_window_focus()
 
-## A window's primary action (Space while it has focus): crafting and station windows craft the selected recipe.
-## Returns true when the window has one.
-func window_primary_action(key: String) -> bool:
-	var w: Node = null
-	if key == WINDOW_CRAFTING: w = hand_window
-	elif key == WINDOW_STATION: w = station_window
-	if w == null or not w.has_method("craft_selected"):
-		return false
-	w.craft_selected()
-	return true
+func window_primary_action(key: String) -> bool: return WindowFocus.primary_action(self, key)
 
 func open_window(panel: String) -> void:
 	var p: Control = _panels.get(panel, null)
@@ -1362,31 +1340,6 @@ func _viewport_size() -> Vector2:
 	if is_inside_tree():
 		return get_viewport().get_visible_rect().size
 	return Vector2(1280, 720)
-
-## ONE handler for every window's title bar: press grabs, motion moves, release
-## stores the position.
-func _on_title_gui_input(event: InputEvent, key: String) -> void:
-	if event is InputEventMouseButton and event.pressed: focus_window(key)   # Phase 317
-	var panel: Control = _panels.get(key, null)
-	if panel == null:
-		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_drag_key = key
-			_drag_moved = false
-			_drag_grab = panel.get_global_mouse_position() - panel.position
-		elif _drag_key == key:
-			_drag_key = ""
-			if _drag_moved:
-				_layout[key] = panel.position
-				_save_layout()
-	elif event is InputEventMouseMotion and _drag_key == key:
-		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			_drag_key = ""
-			return
-		_drag_moved = true
-		panel.position = clamp_window_position(
-			panel.get_global_mouse_position() - _drag_grab, panel.size, _viewport_size())
 
 func _load_layout() -> void:
 	_layout = {}

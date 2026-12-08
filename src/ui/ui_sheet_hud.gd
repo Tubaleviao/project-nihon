@@ -452,6 +452,31 @@ func _build_ui() -> void:
 	if sl.is_inside_tree() and not sl.get_viewport().size_changed.is_connected(sl._apply_layout):
 		sl.get_viewport().size_changed.connect(sl._apply_layout)
 
+## ONE handler for every window's title bar: press grabs, motion moves, release
+## stores the position.
+func on_title_gui_input(event: InputEvent, key: String) -> void:
+	var panel: Control = sl._panels.get(key, null)
+	if panel == null:
+		return
+	if event is InputEventMouseButton and event.pressed: sl.focus_window(key)   # Phase 317
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			sl._drag_key = key
+			sl._drag_moved = false
+			sl._drag_grab = panel.get_global_mouse_position() - panel.position
+		elif sl._drag_key == key:
+			sl._drag_key = ""
+			if sl._drag_moved:
+				sl._layout[key] = panel.position
+				sl._save_layout()
+	elif event is InputEventMouseMotion and sl._drag_key == key:
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			sl._drag_key = ""
+			return
+		sl._drag_moved = true
+		panel.position = sl.clamp_window_position(
+			panel.get_global_mouse_position() - sl._drag_grab, panel.size, sl._viewport_size())
+
 ## `title` is a catalog key.
 func _build_window(key: String, title: String, content: Control, position: Vector2, title_args: Callable = Callable()) -> PanelContainer:
 	var panel = PanelContainer.new()
@@ -474,7 +499,7 @@ func _build_window(key: String, title: String, content: Control, position: Vecto
 	var bar = HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	bar.gui_input.connect(sl._on_title_gui_input.bind(key))
+	bar.gui_input.connect(on_title_gui_input.bind(key))
 	vbox.add_child(bar)
 	panel.set_meta("title_bar", bar)   # Phase 317 — the focus highlight lands on it
 	panel.gui_input.connect(func(ev: InputEvent) -> void:
