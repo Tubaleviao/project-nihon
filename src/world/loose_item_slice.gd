@@ -12,6 +12,8 @@ extends Node
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
+const TreeProximity := preload("res://src/world/tree_proximity.gd")
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const LooseTable := preload("res://src/world/loose_table.gd")
 const Diag := preload("res://src/core/diag.gd")
 const DrawnGround := preload("res://src/terrain/drawn_ground.gd")
@@ -153,9 +155,9 @@ var scene_position: Callable = Callable()
 func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
-	if tree_slice != null and tree_slice.has_method("tree_total") and int(tree_slice.tree_total()) != _trees_seen:
+	if tree_slice != null and "_trees" in tree_slice and tree_slice._trees.size() != _trees_seen:
 		# Phase 318: trees streamed in or out, so which branch spots lie beside one changed.
-		_trees_seen = int(tree_slice.tree_total())
+		_trees_seen = tree_slice._trees.size()
 		_tile_cache.clear()
 		_ground_stale = true
 	if render_visuals and local_position.is_valid():
@@ -240,9 +242,9 @@ static func placed_item(seed_v: int, tx: int, tz: int, gen: int, biome: String, 
 ## Whether a tree stands within the branch radius of `xz` (the wired tree slice's chunk records; true with no tree
 ## slice wired, a rig with no trees at all, so a branch is not refused for want of a tree it could never have).
 func _tree_near(xz: Vector2) -> bool:
-	if tree_slice == null or not tree_slice.has_method("tree_within"):
+	if tree_slice == null or not ("_by_chunk" in tree_slice):
 		return true
-	return bool(tree_slice.tree_within(xz, LooseTable.branch_radius()))
+	return TreeProximity.within(tree_slice._trees, tree_slice._by_chunk, TerrainSlice.CHUNK_METERS, xz, LooseTable.branch_radius())
 
 func _biome_at(xz: Vector2) -> String:
 	if terrain_slice != null and terrain_slice.has_method("get_biome_at"):

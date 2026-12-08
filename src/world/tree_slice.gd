@@ -568,25 +568,6 @@ func get_all_trees() -> Array:
 		out.append(get_tree_record(str(tid)))
 	return out
 
-## Phase 318 — whether a standing or stumped tree of a loaded chunk lies within `radius` metres of `xz` (world XZ).
-func tree_within(xz: Vector2, radius: float) -> bool:
-	var c0 := Vector2i(floori((xz.x - radius) / TerrainSlice.CHUNK_METERS), floori((xz.y - radius) / TerrainSlice.CHUNK_METERS))
-	var c1 := Vector2i(floori((xz.x + radius) / TerrainSlice.CHUNK_METERS), floori((xz.y + radius) / TerrainSlice.CHUNK_METERS))
-	for cx in range(c0.x, c1.x + 1):
-		for cz in range(c0.y, c1.y + 1):
-			for tid in _by_chunk.get(Vector2i(cx, cz), []):
-				var tree: Variant = _trees.get(tid, null)
-				if tree == null:
-					continue
-				var p: Vector3 = (tree as Dictionary)["position"]
-				if Vector2(p.x, p.z).distance_to(xz) <= radius:
-					return true
-	return false
-
-## Number of trees held (a change tells the loose items their branch spots may have changed).
-func tree_total() -> int:
-	return _trees.size()
-
 ## Ids of the trees in one chunk.
 func trees_in_chunk(chunk_pos: Vector2i) -> Array:
 	var out: Array = []
@@ -704,17 +685,16 @@ func apply_chop_state(tree_id: String, respawn_at: float, fall_yaw: float = NO_F
 
 ## Tiles (Chebyshev) around a built-on tile within which trees are cleared: `WorldSystem.clearRadiusTiles`.
 static func clear_radius_tiles() -> int:
-	var ws: Variant = GameData.WORLD_SYSTEMS.get("WorldSystem", null)
-	if ws != null and ws.get("clearRadiusTiles") != null:
-		return maxi(int(ws.get("clearRadiusTiles")), 0)
-	return FALLBACK_CLEAR_RADIUS_TILES
+	var v: Variant = _world_system_field("clearRadiusTiles")
+	return maxi(int(v), 0) if v != null else FALLBACK_CLEAR_RADIUS_TILES
 
 ## Metres around a placed station within which trees are cleared: `WorldSystem.clearRadiusMetres`.
 static func clear_radius_m() -> float:
-	var ws: Variant = GameData.WORLD_SYSTEMS.get("WorldSystem", null)
-	if ws != null and ws.get("clearRadiusMetres") != null:
-		return maxf(float(ws.get("clearRadiusMetres")), 0.0)
-	return FALLBACK_CLEAR_RADIUS_M
+	var v: Variant = _world_system_field("clearRadiusMetres")
+	return maxf(float(v), 0.0) if v != null else FALLBACK_CLEAR_RADIUS_M
+
+static func _world_system_field(field: String) -> Variant:
+	return GameData.WORLD_SYSTEMS["WorldSystem"].get(field) if GameData.WORLD_SYSTEMS.has("WorldSystem") else null
 
 ## Phase 126 — true when an edit at `edit_y` is deep enough below a tree rooted at `root_y` to leave it
 ## alone. The one `CLEAR_DEPTH_M` rule, shared by `clear_trees_near_tile` and `_on_edited_ground`.
