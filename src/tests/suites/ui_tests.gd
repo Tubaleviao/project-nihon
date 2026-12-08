@@ -2612,6 +2612,11 @@ func _test_p315_hand_drop() -> void:
 		assert_eq(ch.get_equipment_set(cid).get("MainHand", ""), "StonePick", "%s: the pick is in the hand slot" % payload["kind"])
 		assert_eq(pack.held_for_work("mine"), "StonePick", "%s: it is the held item the work reads" % payload["kind"])
 		assert_eq(bar.selected, 2, "%s: the hotbar selection moves to its box" % payload["kind"])
+	# A shield goes to the off hand and must not replace the tool being held.
+	held["item"] = "StonePick"
+	pack.add_item("FerriteShield", 1)
+	assert_true(ui.drop_on_slot("OffHand", { "kind": "item", "id": "FerriteShield", "quantity": 1 }), "the shield equips off hand")
+	assert_eq(held["item"], "StonePick", "equipping a shield does not change the held item")
 	GameBus.held_item_intent.disconnect(cb)
 	ui.hotbar = null
 	bar.free()

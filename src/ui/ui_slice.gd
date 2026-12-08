@@ -648,10 +648,12 @@ func _dispatch_equipment(kind: String, item_id: String) -> bool:
 			return false
 		# Phase 315 — equipping in a hand slot and selecting the item are the same act: it becomes the held item
 		# (Phase 314's host state) and the hotbar selection moves to its box, if it has one.
-		if EquipmentRules.HAND_SLOTS.has(slot):
-			if hotbar != null:
-				hotbar.select_item(item_id)
-			GameBus.held_item_intent.emit(item_id, "")
+		# Only the main hand: a shield in the off hand must not replace the tool being held.
+		if slot == "MainHand":
+			var was_selected: bool = hotbar != null and hotbar.selected_item() == item_id
+			# Moving the selection announces the new hand itself; announce only when it did not move.
+			if hotbar == null or was_selected or not hotbar.select_item(item_id):
+				GameBus.held_item_intent.emit(item_id, "")
 		return true
 	return bool(character_slice.clear_equipment(char_id, slot))
 
