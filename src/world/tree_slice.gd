@@ -55,6 +55,7 @@ const TREES_BY_BIOME: Dictionary = {
 	"TwilightGrove":      { "species": "Duskwood",  "wood": "Duskfiber", "per_chunk": 8 },
 	"Taiga":              { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 5 },
 	"Savanna":            { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 1 },
+	"Desert":             { "species": "Scrubwood", "wood": "Thornwood", "per_chunk": 1 },   # Phase 318: a sparse dry tree
 }
 
 ## Biome assumed when no terrain slice is wired (isolated unit tests), mirroring
@@ -684,17 +685,16 @@ func apply_chop_state(tree_id: String, respawn_at: float, fall_yaw: float = NO_F
 
 ## Tiles (Chebyshev) around a built-on tile within which trees are cleared: `WorldSystem.clearRadiusTiles`.
 static func clear_radius_tiles() -> int:
-	var ws: Variant = GameData.WORLD_SYSTEMS.get("WorldSystem", null)
-	if ws != null and ws.get("clearRadiusTiles") != null:
-		return maxi(int(ws.get("clearRadiusTiles")), 0)
-	return FALLBACK_CLEAR_RADIUS_TILES
+	var v: Variant = _world_system_field("clearRadiusTiles")
+	return maxi(int(v), 0) if v != null else FALLBACK_CLEAR_RADIUS_TILES
 
 ## Metres around a placed station within which trees are cleared: `WorldSystem.clearRadiusMetres`.
 static func clear_radius_m() -> float:
-	var ws: Variant = GameData.WORLD_SYSTEMS.get("WorldSystem", null)
-	if ws != null and ws.get("clearRadiusMetres") != null:
-		return maxf(float(ws.get("clearRadiusMetres")), 0.0)
-	return FALLBACK_CLEAR_RADIUS_M
+	var v: Variant = _world_system_field("clearRadiusMetres")
+	return maxf(float(v), 0.0) if v != null else FALLBACK_CLEAR_RADIUS_M
+
+static func _world_system_field(field: String) -> Variant:
+	return GameData.WORLD_SYSTEMS["WorldSystem"].get(field) if GameData.WORLD_SYSTEMS.has("WorldSystem") else null
 
 ## Phase 126 — true when an edit at `edit_y` is deep enough below a tree rooted at `root_y` to leave it
 ## alone. The one `CLEAR_DEPTH_M` rule, shared by `clear_trees_near_tile` and `_on_edited_ground`.

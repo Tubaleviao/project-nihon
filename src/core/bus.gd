@@ -722,6 +722,8 @@ signal tree_respawned(tree_id: String)
 ## `loose_regrown`, so every peer sees it gone and back.
 signal loose_pick_requested(id: String, player_id: String)
 signal loose_picked(id: String, regrow_at: float)
+## Phase 318: the host's regrowth generation of a loose-item tile (sent before `loose_regrown`).
+signal loose_gen_synced(id: String, gen: int)
 signal loose_regrown(id: String)
 
 ## Phase 261 — host: a client's pick-up intent arrived from `peer` (the loose-item slice checks reach and binds the actor).
