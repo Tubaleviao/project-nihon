@@ -424,10 +424,10 @@ func enable_disk() -> void:
 	if disk_cache != null or gen_cache != null or sl.voxel_slice == null or "--run-tests" in args or "--net-harness" in args:
 		return
 	if sl.keeps_render():
-		disk_cache = DiskChunkCache.new(mesh_cache_dir(args))
+		disk_cache = DiskChunkCache.new(mesh_cache_dir(args), DiskChunkCache.DEFAULT_MAX_BYTES, true)
 	var store = sl.record_store
 	if bool(sl.voxel_slice.get("is_authoritative")) and store != null:
-		gen_cache = DiskChunkCache.new(gen_cache_dir(store.dir), 256 * 1024 * 1024)
+		gen_cache = DiskChunkCache.new(gen_cache_dir(store.dir), 256 * 1024 * 1024, true)
 
 static func mesh_cache_dir(args: PackedStringArray) -> String:
 	return "user://playtest/cache/chunks/" if "--playtest-bot" in args else "user://cache/chunks/"

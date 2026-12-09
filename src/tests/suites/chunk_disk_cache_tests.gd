@@ -21,6 +21,8 @@ func register() -> void:
 	_run_test("disk cache: the world seed is part of the mesh key", _test_mesh_key_has_seed)
 	_run_test("disk cache: a build is stored under the key of the state it was dispatched from (#679)", _test_key_at_dispatch)
 	_run_test("disk cache: a later session reads the generator's heightmap instead of generating", _test_gen_layer)
+	_run_test("disk cache: a changed mesher script digest changes the mesh key, not the gen key (#759)", _test_mesher_digest)
+	_run_test("disk cache: probe answers from the key index without reading a region file (#759)", _test_probe_index)
 	_run_test("disk cache: the playtest and each save get their own cache folders", _test_cache_dirs)
 
 func _dir() -> String:
@@ -308,4 +310,40 @@ func _test_key_at_dispatch() -> void:
 	assert_eq(cm._m1.disk_cache.entry_count(), count, "a build with no dispatch key, or back at another level, is not stored")
 	assert_false(cm._m1.disk_cache.probe(layer, chunk, after), "so the new key stays a miss")
 	_free_rig(rig)
+	_rm(d)
+
+## #759 — the mesh key follows the mesher's files, not a number someone must remember to bump.
+func _test_mesher_digest() -> void:
+	var real := DiskChunkCache.mesher_digest()
+	assert_true(real != "" and real == DiskChunkCache.mesher_digest(), "the digest is computed once and is stable")
+	for path in DiskChunkCache.MESHER_SOURCES:
+		assert_true(FileAccess.file_exists(path), "%s is a real mesher source" % path)
+	var key := DiskChunkCache.key_of([1])
+	var gen := DiskChunkCache.gen_key_of([1])
+	DiskChunkCache._digest = "another digest, as after an edit to voxel_smooth.gd"
+	assert_true(DiskChunkCache.key_of([1]) != key, "a different mesher digest is a different mesh key")
+	assert_eq(DiskChunkCache.gen_key_of([1]), gen, "the generator's heightmap key does not follow the mesher")
+	DiskChunkCache._digest = ""
+	assert_eq(DiskChunkCache.key_of([1]), key, "the digest comes back from the files")
+
+## #759 — a probe the cache can answer from what it wrote, or from its scanned entry table, never opens a region file.
+func _test_probe_index() -> void:
+	var d := _dir()
+	var c := DiskChunkCache.new(d)
+	c.write("mesh", Vector2i(3, 4), 77, _random_bytes(300))
+	assert_true(c.probe("mesh", Vector2i(3, 4), 77), "a written key hits")
+	assert_false(c.probe("mesh", Vector2i(3, 4), 78), "another key misses")
+	assert_false(c.probe("mesh", Vector2i(9, 9), 1), "a chunk with no entry misses once the scan is done")
+	assert_eq(c.region_probes, 0, "none of those read a region file")
+	c.flush()
+	var again := DiskChunkCache.new(d)   # an earlier session's entry: its key is not in the index yet
+	assert_true(again.probe("mesh", Vector2i(3, 4), 77), "an entry of an earlier session hits")
+	assert_eq(again.region_probes, 1, "it read the entry's head once")
+	assert_true(again.probe("mesh", Vector2i(3, 4), 77), "and again")
+	assert_eq(again.region_probes, 1, "the confirmed key is remembered")
+	assert_false(again.probe("mesh", Vector2i(9, 9), 1), "no entry, no read")
+	assert_eq(again.region_probes, 1, "still one read")
+	var worker := DiskChunkCache.new(d, DiskChunkCache.DEFAULT_MAX_BYTES, true)   # scanned on a worker
+	worker.flush()
+	assert_eq(worker.entry_count(), 1, "the worker's scan counted the file's entry")
 	_rm(d)
