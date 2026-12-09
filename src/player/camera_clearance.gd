@@ -78,7 +78,7 @@ static func target_length(arm: Node3D, distance: float, voxel_slice: Object, shi
 	if key != k.get("key", []) or now - int(k.get("at", -KEEP_MS - 1)) > KEEP_MS:
 		k["key"] = key
 		k["at"] = now
-		k["len"] = minf(cast_length(arm, from, basis, distance, ground_clearance, k), voxel_length(voxel_slice, from, basis, distance, shift))
+		k["len"] = minf(cast_length(arm, from, basis, distance, ground_clearance, k), voxel_length(voxel_slice, from, basis, distance, shift, k))
 	return float(k["len"])
 
 ## How long a kept arm length stands for a still arm (a player crafting or fighting in place): an edit or a chunk's
@@ -108,11 +108,25 @@ static func cast_length(arm: Node3D, from: Vector3, basis: Basis, distance: floa
 ## The voxel-field arm length for an arm at scene position `from` with `basis` (+Z the way back), or `distance` when
 ## there is no voxel slice. `shift` is the scene origin offset: the walk runs in logical positions (`from - shift`),
 ## which is what `get_column_runs_at` takes, so the columns are not shifted a second time.
-static func voxel_length(voxel_slice: Object, from: Vector3, basis: Basis, distance: float, shift: Vector3) -> float:
+## Phase 319 (#787): `reuse` (the caller's dictionary) keeps each tile's runs across frames while the camera stays among the
+## same tiles, for `KEEP_MS` (an edit or a chunk arriving shows within that), so a camera moving inside one tile does not
+## resolve its column again every frame.
+static func voxel_length(voxel_slice: Object, from: Vector3, basis: Basis, distance: float, shift: Vector3, reuse: Variant = null) -> float:
 	if voxel_slice == null or not voxel_slice.has_method("get_column_runs_at"):
 		return distance
-	# The walk's probe points land in the same few tiles; resolve each tile's runs once per call.
+	# The walk's probe points land in the same few tiles; resolve each tile's runs once.
 	var cache := {}
+	if reuse is Dictionary:
+		var now := Time.get_ticks_msec()
+		var held: Dictionary = reuse.get("tile_runs", {})
+		if now - int(reuse.get("tile_runs_at", now)) > KEEP_MS or reuse.get("tile_runs_slice") != voxel_slice:
+			held = {}
+			reuse["tile_runs_at"] = now
+			reuse["tile_runs_slice"] = voxel_slice
+		elif not reuse.has("tile_runs_at"):
+			reuse["tile_runs_at"] = now
+		reuse["tile_runs"] = held
+		cache = held
 	var runs_at := func(xz: Vector2) -> Array:
 		var key := Vector2i(floori(xz.x / VoxelConsts.TILE_SIZE), floori(xz.y / VoxelConsts.TILE_SIZE))
 		if not cache.has(key):

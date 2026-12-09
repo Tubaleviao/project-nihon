@@ -17,6 +17,9 @@ var _indices := PackedInt32Array()
 var _grid: Dictionary = {}
 var serial := 0
 static var _next_serial := 0
+## Phase 319 (#787): bumped whenever a surface in the `drawn_ground` group appears, is indexed, moves or leaves, so
+## `DrawnGround`'s cell index knows when it is stale.
+static var generation := 0
 ## The extent and the triangle grid are built on a worker thread when the game runs (the suite builds them on
 ## first use instead, so its reads need no frames): reading them for every surface on the main thread cost ~100 ms a frame.
 var _rect := Rect2()
@@ -93,6 +96,7 @@ func setup(arrays: Dictionary, material: Material, probe: bool = true) -> bool:
 	_next_serial += 1
 	serial = _next_serial
 	add_to_group("drawn_ground")
+	generation += 1
 	if not OS.get_cmdline_user_args().has("--run-tests"):
 		_reap_orphans()
 		_job = IndexJob.new(_verts, _indices, get_instance_id())
@@ -139,6 +143,7 @@ func index_pending() -> bool:
 ## Take the finished job's extent and grid (the task is complete: waiting on it only releases it).
 func _adopt() -> void:
 	WorkerThreadPool.wait_for_task_completion(_index_task)
+	generation += 1
 	_rect = _job.rect
 	_grid = _job.grid
 	_job = null
@@ -161,6 +166,7 @@ func _ensure_index() -> void:
 	if _job != null:
 		_adopt()
 		return
+	generation += 1
 	_rect = IndexJob.rect_of(_verts)
 	_grid = SurfaceProbe.build_grid(_verts, _indices)
 	_indexed = true
@@ -180,11 +186,15 @@ func _enter() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_ENTER_TREE:
+			generation += 1
 			_enter()
 		NOTIFICATION_EXIT_TREE:
+			generation += 1
 			if _instance.is_valid():
 				RenderingServer.instance_set_scenario(_instance, RID())
 		NOTIFICATION_TRANSFORM_CHANGED:
+			if _verts.size() > 0:
+				generation += 1
 			if _instance.is_valid() and is_inside_tree():
 				RenderingServer.instance_set_transform(_instance, global_transform)
 		NOTIFICATION_VISIBILITY_CHANGED:
