@@ -325,7 +325,7 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 		var host_hash := str(data.get("planetBakeHash", ""))
 		# Phase 302: a host that sends no macro flag (worldgen 14) keeps the noise macro height under its baked rivers.
 		root._terrain.set_world_seed(int(data["seed"]), bool(data.get("planetBake", false)), bool(data.get("planetBakeMacro", false)), TerrainSlice.sanitize_world_version(data.get("worldgenVersion", null)), true)
-		if root._terrain.bake_pending:   # Phase 319 (#761): the bake runs on a worker; nothing is built from this seed until it lands
+		while root._terrain.bake_pending:   # Phase 319 (#761): the bake runs on a worker; nothing is built from this seed until it lands
 			await root._terrain.bake_adopted
 		if host_hash != "" and root._terrain.planet_bake_hash() != host_hash:
 			Diag.warn("Snapshot: this client's planet bake (%s) differs from the host's (%s): rivers may differ" % [

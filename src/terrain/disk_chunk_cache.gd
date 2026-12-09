@@ -83,10 +83,27 @@ static func mesher_digest() -> String:
 		for path in paths:
 			var h := FileAccess.get_sha256(path)
 			parts.append([path, h if h != "" else "unreadable"])
+		# An export may remap or compile the sources (unreadable above) and the native builder is not a script:
+		# the game version and the extension binary keep a release from reusing the last release's meshes.
+		parts.append(str(ProjectSettings.get_setting("application/config/version", "")))
+		parts.append(_native_digest())
 		_digest = str(parts).sha256_text()
 	var out := _digest
 	_digest_mutex.unlock()
 	return out
+
+static func _native_digest() -> String:
+	var out: Array = []
+	for g in ["res://native/", "res://bin/"]:
+		var d := DirAccess.open(g)
+		if d == null:
+			continue
+		var names := Array(d.get_files())
+		names.sort()
+		for n in names:
+			if str(n).get_extension() in ["so", "dll", "dylib", "wasm"]:
+				out.append([n, FileAccess.get_sha256(g + str(n))])
+	return str(out)
 
 ## A key for a layer that does not depend on the mesher.
 static func gen_key_of(parts: Array) -> int:
@@ -125,7 +142,8 @@ func _scan() -> void:
 		var f := RegionLayerFile.new(root + fname)
 		var es := f.entries()   # reads the file's header: outside the cache's lock
 		_mutex.lock()
-		_files[n] = f
+		if not _files.has(n):   # a write or probe may have opened it already: one instance per file
+			_files[n] = f
 		for idx in es:
 			var lk := "%s#%d" % [n, idx]
 			if _lru.has(lk):

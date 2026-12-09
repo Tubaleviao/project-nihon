@@ -303,8 +303,8 @@ func _adopt_planet_bake(seed_v: int, with_bake: bool = true, bake_macro: bool = 
 		return
 	_bake_plan = plan
 	if async_bake and not FileAccess.file_exists(str(plan.path)):
-		begin_bake_async(plan, bake_macro)
-		return
+		if begin_bake_async(plan, bake_macro):
+			return
 	_install_bake(plan, seed_v, circ, bake_macro)
 
 ## Phase 302 — the host's boot has usually baked this file off the main thread already (`BakeBoot`): a read.
@@ -367,6 +367,7 @@ func _abandon_bake_job() -> void:
 	_orphan_jobs.append(_bake_job)
 	_bake_job = null
 	bake_pending = false
+	bake_adopted.emit.call_deferred()   # a waiter must not hang on a job nobody will finish; it re-checks `bake_pending`
 
 ## Abandoned jobs, joined by `_process` once done (a Thread must be waited on) and at exit.
 var _orphan_jobs: Array = []

@@ -484,10 +484,11 @@ func disk_note(chunk: Vector2i, lod: int, arrays: Dictionary, heightmap: Array, 
 	var key := int(at_dispatch)
 	var disk := disk_cache
 	var layer := mesh_layer(lod)
-	var snapshot := arrays.duplicate()   # shallow: the packed arrays are copy-on-write, so the worker reads what attach reads
+	var snapshot := arrays.duplicate()   # shallow: the packed arrays are copy-on-write, so the worker reads what attach reads; shapes are ref-counted, kept alive by this copy
+	var hm := heightmap.duplicate()   # the caller may replace or edit its Array while the worker encodes
 	# Phase 319 (#759): the encode runs on the cache worker with the write, not on the main thread at every fresh attach.
 	disk.run_async(func() -> void:
-		var raw := DiskChunkCache.encode(snapshot, heightmap)
+		var raw := DiskChunkCache.encode(snapshot, hm)
 		if not raw.is_empty():
 			disk.write(layer, chunk, key, raw))
 

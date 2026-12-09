@@ -23,7 +23,7 @@ static func run_gesture_synced(h: Node) -> void:
 		h._root._gesture_wiring.seat_probe = func(_iid: String) -> float: return h.HARNESS_SEAT_LIFT
 		GameBus.gesture_intent.emit("Sit", pid)
 		var peer_seated: bool = h._root._gesture.held_id(pid) == "Sit"   # decided on the spot, by the host
-		# Phase 196 — a pose now ends on a vertical move too, and the client keeps reporting from h.RENDEZVOUS'
+		# Phase 196 — a pose now ends on a vertical move too, and the client keeps reporting from RENDEZVOUS'
 		# height (out of the creatures' reach): anchor the pose there, not on the floor the check stood it on.
 		if peer_seated:
 			h._root._gesture._held[pid]["origin"] = seen
