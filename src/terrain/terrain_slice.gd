@@ -285,20 +285,29 @@ func set_world_seed(seed_v: int, with_bake: bool = true, bake_macro: bool = true
 ## Phase 302: with `bake_macro` (a world recorded at `MACRO_BAKE_WORLDGEN_VERSION` or later) the macro height is
 ## the bake's too.
 func _adopt_planet_bake(seed_v: int, with_bake: bool = true, bake_macro: bool = true, world_version: int = -1, async_bake: bool = false) -> void:
-	_abandon_bake_job()
+	var running := _bake_job   # a re-sent snapshot for the same bake keeps its worker (two writers on one file would tear it)
+	_bake_job = null
 	Hydrology.clear_all_bakes()   # no bake of another seed or circumference outlives this call
 	_bake_hash = ""
 	_bake_dict = {}
 	_bake_plan = {}
-	if not with_bake:   # the caller keeps the local river trace (an old world, a host without a bake): no bake to pay for
-		return
-	if "--run-tests" in OS.get_cmdline_user_args():
+	if not with_bake or "--run-tests" in OS.get_cmdline_user_args():   # the caller keeps the local river trace
+		_bake_job = running
+		_abandon_bake_job()
 		return
 	var circ := float(circumference_chunks()) * CHUNK_METERS
 	# Phase 302 — the bake runs the algorithm of the world's worldgen version: a world recorded at 14 (whose
 	# macro height stays the noise shape, `bake_macro` false) keeps the Phase 245 bake and file, so its baked
 	# rivers never move beside its recorded chunks; a newer world (macro from the bake) gets the newest.
 	var plan := plan_for_world(seed_v, bake_macro, world_version)
+	if async_bake and running != null and not plan.is_empty() and str(running.plan.get("path", "")) == str(plan.path) and not running.is_done():
+		_bake_job = running
+		_bake_plan = plan
+		_bake_macro = bake_macro
+		bake_pending = true
+		return
+	_bake_job = running
+	_abandon_bake_job()
 	if plan.is_empty():   # an older, larger planet keeps the local river trace
 		return
 	_bake_plan = plan

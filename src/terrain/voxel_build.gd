@@ -132,7 +132,7 @@ func build_chunk(chunk_pos: Vector2i, heightmap: Array, arrays: Dictionary = {},
 			root.add_child(mesh_inst)
 
 		# Phase 247: grass and bushes on the drawn natural ground; part of the chunk root, so a rebuild or unload takes them.
-		var cover: Node3D = GroundCover.ground_cover_for(built, chunk_pos, int(s._world_seed()), s._biome_at(s._chunk_center_xz(chunk_pos)), s._near.ring_from_player(chunk_pos) if s.get("_near") != null else -1)
+		var cover: Node3D = GroundCover.ground_cover_for(built, chunk_pos, int(s._world_seed()), s._biome_at(s._chunk_center_xz(chunk_pos)), s.chunk_manager._near.ring_from_player(chunk_pos) if s.chunk_manager != null and s.chunk_manager.get("_near") != null else -1)
 		if cover != null:
 			root.add_child(cover)
 

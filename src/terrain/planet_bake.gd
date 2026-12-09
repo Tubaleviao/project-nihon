@@ -462,11 +462,14 @@ static func biome_field(b: Dictionary, seed_v: int, circumference_m: float, keys
 ## Write the bake and its hash (`<path>` and `<path>.sha256`); false on an I/O error.
 static func save(b: Dictionary, path: String) -> bool:
 	var bytes := to_bytes(b)
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var tmp := path + ".tmp"   # written whole, then renamed: a reader or a second writer never sees a torn file
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_buffer(bytes)
 	f.close()
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		return false
 	var hf := FileAccess.open(path + ".sha256", FileAccess.WRITE)
 	if hf == null:
 		return false
