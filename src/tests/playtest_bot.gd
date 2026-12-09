@@ -1869,6 +1869,8 @@ func _jump_state() -> Dictionary:
 ## Phase 262 — the loose items the tutorial's tool steps need (a branch and a loose stone), picked with the T key
 ## the player presses, the body set down beside each first.
 const LOOSE_SEARCH_M := 48.0
+## Presses of the interact key a loose-item pick may take (other items within reach can be aimed at first).
+const LOOSE_PICK_PRESSES := 12
 ## The stone tools the tutorial's first-tools and first-hunt chapters craft, by recipe.
 const BARE_HANDS_RECIPES := ["RecipeStoneAxe", "RecipeStonePick", "RecipeStoneShovel", "RecipeStoneKnife"]
 ## Phase 290 — holding budgets from the new speeds: soil down to the marked rock, and the rock's stone-pick time + slack.
@@ -1892,9 +1894,14 @@ func _pick_loose(kind: String) -> bool:
 	await _until(func(): return false, 1.0)   # the body settles
 	var before: int = _root._inventory.get_item_count(kind)
 	var pick_key := InputLabels.action_keycode(InputLabels.INTERACT)
-	_key(pick_key, true)
-	_key(pick_key, false)
-	return await _until(func(): return _root._inventory.get_item_count(kind) > before, 3.0)
+	# E acts on the candidate nearest the screen's centre (Phase 311), which on a spot with several items within reach
+	# need not be `kind`: press again (each press takes one item, so the next-nearest is aimed at) until one lands.
+	for _press in LOOSE_PICK_PRESSES:
+		_key(pick_key, true)
+		_key(pick_key, false)
+		if await _until(func(): return _root._inventory.get_item_count(kind) > before, 0.8):
+			return true
+	return false
 
 func _bare_hands_tools() -> String:
 	var picked := {}

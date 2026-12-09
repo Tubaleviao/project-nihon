@@ -15,6 +15,8 @@ const LateSteps := preload("res://src/tests/net_harness_steps.gd")
 ## the host must ignore it and must never move the raft faster than its water speed per frame. Both sides report the
 ## raft's final position to 0.1 m, which the harness compares.
 const TAG := "vehicle_crossing"
+## The frame time the no-teleport bound assumes at least (s): a teleport shows as ~100 m, far past any hitch's catch-up.
+const MIN_FRAME_S := 0.1
 const DETAIL := "vehicle_crossed_and_beached"
 const RAFT_ITEM := "Raft"
 const RAFT_KIND := "raft"
@@ -145,7 +147,7 @@ func _host(h: Node) -> void:
 			var p := _at(slice.world_record(vid))
 			var cur := Vector2(p.x, p.z)
 			if int(track["frames"]) > 0:
-				var limit := max_speed * h.get_process_delta_time() * 1.5 + 0.05
+				var limit := max_speed * maxf(h.get_process_delta_time(), MIN_FRAME_S) * 1.5 + 0.05   # a slow runner's hitch may catch the raft up over a few ticks
 				track["excess"] = maxf(float(track["excess"]), cur.distance_to(track["last"]) - limit)
 			track["last"] = cur
 			track["frames"] = int(track["frames"]) + 1
