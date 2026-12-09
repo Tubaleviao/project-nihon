@@ -11,6 +11,7 @@ func register() -> void:
 	_run_test("runner: every suite file is listed and under the line cap", _test_runner_suite_files_listed_and_capped)
 	_run_test("runner: no source file under src/ is over the line cap", _test_runner_source_size_audit)
 	_run_test("runner: no source file is named by number or sits at the cap without a planned split", _test_runner_source_name_audit)
+	_run_test("runner: the playtest bot and the net harness are under 2,800 lines and join no statements with `;`", _test_runner_harness_files_slim)
 	_run_test("playtest: report percentiles and hitch counts", _test_playtest_report_percentiles_and_hitches)
 	_run_test("playtest: p95 process budget gate", _test_playtest_budget_gate)
 	_run_test("playtest: step failure, hard frame and missing step fail the run", _test_playtest_report_verdicts)
@@ -89,6 +90,48 @@ func _test_runner_source_size_audit() -> void:
 	assert_eq(Runner.oversized_source_files(dir, Runner.MAX_SOURCE_LINES, []), [], "a file of exactly the cap passes")
 	DirAccess.remove_absolute(dir.path_join("big.gd"))
 	DirAccess.remove_absolute(dir)
+
+## Phase 319 (#759) — `playtest_bot.gd` and `net_harness.gd` each lose steps to their own files before they reach the
+## cap, and neither joins statements on one line with `;` (a `;` inside a string, a comment or brackets is not a join).
+const HARNESS_FILE_LINE_MAX := 2800
+
+func _test_runner_harness_files_slim() -> void:
+	for path in ["res://src/tests/playtest_bot.gd", "res://src/tests/net_harness.gd"]:
+		var f := FileAccess.open(path, FileAccess.READ)
+		assert_true(f != null, "%s opens" % path)
+		if f == null:
+			continue
+		var lines := f.get_as_text().split("\n")
+		f.close()
+		assert_true(lines.size() <= HARNESS_FILE_LINE_MAX, "%s is %d lines (cap %d)" % [path, lines.size(), HARNESS_FILE_LINE_MAX])
+		var joined: Array = []
+		for i in lines.size():
+			if joins_statements(lines[i]):
+				joined.append(i + 1)
+		assert_eq(joined, [], "%s joins no statements with `;`" % path)
+	assert_true(joins_statements("\tvar a := 1; var b := 2"), "two statements on a line are a join")
+	assert_true(joins_statements("\tf.connect(func(): a = 1; b = 2)"), "a one-line lambda with two statements is a join")
+	assert_false(joins_statements("\tvar s := \"a; b\"  # c; d"), "a `;` in a string or a comment is not")
+
+## True when `line` has a `;` outside a string and a comment.
+static func joins_statements(line: String) -> bool:
+	var quote := ""
+	var i := 0
+	while i < line.length():
+		var c := line[i]
+		if quote != "":
+			if c == "\\":
+				i += 1
+			elif c == quote:
+				quote = ""
+		elif c == "\"" or c == "'":
+			quote = c
+		elif c == "#":
+			return false
+		elif c == ";":
+			return true
+		i += 1
+	return false
 
 # Phase 257 — no source file is named by number, and a file near the cap names its planned split.
 func _test_runner_source_name_audit() -> void:

@@ -49,6 +49,8 @@ extends Node
 ## `run()` audits its OWN source for a bare `_await_…` call before it boots either peer
 ## (see `unawaited_waits`): that mistake compiles, runs, and turns this scenario's waits
 ## into no-ops, and the synchronous suite cannot see it because it cannot host a pump.
+const NetHarnessDamage := preload("res://src/tests/net_harness_damage.gd")
+const NetHarnessGesture := preload("res://src/tests/net_harness_gesture.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
 const LateSteps := preload("res://src/tests/net_harness_steps.gd")
 const VehicleSteps := preload("res://src/tests/net_harness_vehicle.gd")   # Phase 234
@@ -418,7 +420,9 @@ func run(root: Node, role: String) -> void:
 			_finish()
 			return
 	await _step_handshake()
-	await _step_snapshot_complete(); await LateSteps.new().lan_discovery(self); await LateSteps.new().join_creatures(self)   # Phases 297, 308
+	await _step_snapshot_complete()
+	await LateSteps.new().lan_discovery(self)
+	await LateSteps.new().join_creatures(self)   # Phases 297, 308
 	await _capture_spare_target()
 	await _step_chop_in_reach()
 	await _step_chop_out_of_reach()
@@ -431,7 +435,8 @@ func run(root: Node, role: String) -> void:
 	await _step_status_effect()
 	await _step_paralysis_holds()
 	await _step_station_needs_item()
-	await _step_inventory_owner(); await LateSteps.new().held_item_synced(self)
+	await _step_inventory_owner()
+	await LateSteps.new().held_item_synced(self)
 	await _step_research_points_owner()
 	await _step_chat_relayed()
 	await _step_join_line_localized()
@@ -457,21 +462,39 @@ func run(root: Node, role: String) -> void:
 	await _step_peer_attack_animated()
 	await LateSteps.new().work_anim_synced(self)
 	await _step_death_landing_synced()
-	await _step_gesture_synced()
-	await _step_carcass_synced()
+	await NetHarnessGesture.run_gesture_synced(self)
+	await NetHarnessDamage.run_carcass_synced(self)
 	await _step_admin_moves_synced()
 	await _step_attributes_synced()
 	await LateSteps.new().creation_skip_button(self)
-	await _step_create_character(); await LateSteps.new().remote_player_body(self); await LateSteps.new().remote_walk_smooth(self)
+	await _step_create_character()
+	await LateSteps.new().remote_player_body(self)
+	await LateSteps.new().remote_walk_smooth(self)
 	await LateSteps.new().title_choice(self)
 	await LateSteps.new().creation_button_synced(self)
 	await _step_world_regen_synced()
-	await _step_structure_damage()
+	await NetHarnessDamage.run_structure_damage(self)
 	await LateSteps.new().chest_take_refused(self)
 	await LateSteps.new().book_teaches_client(self)
 	await LateSteps.new().mount_dismount(self)
 	await _step_self_respawn()
-	await LateSteps.new().loose_pick_synced(self); await LateSteps.new().station_from_hotbar(self); await LateSteps.new().station_craft(self); await VehicleSteps.new().vehicle_crossing(self); await LateSteps.new().predicted_edit(self); await LateSteps.new().dig_brush_synced(self); await LateSteps.new().ground_flatten_synced(self); await LateSteps.new().ground_flatten_host(self); await LateSteps.new().road_walk_synced(self); await LateSteps.new().client_attack_lands(self); await LateSteps.new().client_loot_synced(self); await LateSteps.new().pick_mines_rock(self); await LateSteps.new().market_names_seller(self); await LateSteps.new().character_roster(self); await LateSteps.new().planet_bake_fetch(self); await LateSteps.new().menu_join(self); await LateSteps.new().version_refused(self)
+	await LateSteps.new().loose_pick_synced(self)
+	await LateSteps.new().station_from_hotbar(self)
+	await LateSteps.new().station_craft(self)
+	await VehicleSteps.new().vehicle_crossing(self)
+	await LateSteps.new().predicted_edit(self)
+	await LateSteps.new().dig_brush_synced(self)
+	await LateSteps.new().ground_flatten_synced(self)
+	await LateSteps.new().ground_flatten_host(self)
+	await LateSteps.new().road_walk_synced(self)
+	await LateSteps.new().client_attack_lands(self)
+	await LateSteps.new().client_loot_synced(self)
+	await LateSteps.new().pick_mines_rock(self)
+	await LateSteps.new().market_names_seller(self)
+	await LateSteps.new().character_roster(self)
+	await LateSteps.new().planet_bake_fetch(self)
+	await LateSteps.new().menu_join(self)
+	await LateSteps.new().version_refused(self)
 	_finish()
 
 ## End this process, with the run's own verdict carried in the exit code.
@@ -1756,7 +1779,8 @@ func _step_sand_settles() -> void:
 	var base: float = voxel.get_voxel_height_at(centre)
 	if _role == "host":
 		_root._inventory.add_item("Sand", 1)
-		_root._inventory.add_item("StoneHammer", 1); GameBus.held_item_intent.emit("StoneHammer", "")   # Phase 260/309: building needs a hammer in hand
+		_root._inventory.add_item("StoneHammer", 1)
+		GameBus.held_item_intent.emit("StoneHammer", "")   # Phase 260/309: building needs a hammer in hand
 		var placed: bool = voxel.place_block(Vector3(centre.x, base, centre.y), Vector3.UP, "Sand")
 		var mined: Dictionary = LateSteps.slab_mine(voxel, Vector3((SAND_TILE.x + 1) * VoxelSlice.TILE_SIZE, base - VoxelSlice.STEP_HEIGHT * 0.5, centre.y), Vector3(1, 0, 0))
 		if not placed or not bool(mined.get("success", false)):
@@ -2083,7 +2107,8 @@ func _step_peer_attack_animated() -> void:
 			return
 		# Let the client read its baseline before the swing lands.
 		await _await_settle(1.0)
-		_root._combat_wiring._on_swing_started(pid, "harness_dummy"); GameBus.combat_hit_resolved.emit(pid, "harness_dummy", "hit", 0.0)   # Phase 287: the swing is announced at the click
+		_root._combat_wiring._on_swing_started(pid, "harness_dummy")
+		GameBus.combat_hit_resolved.emit(pid, "harness_dummy", "hit", 0.0)   # Phase 287: the swing is announced at the click
 		await _await_settle(1.0)
 		_report("peer_attack_animated", verdict(true, true), "synced")
 		return
@@ -2106,141 +2131,6 @@ func _step_peer_attack_animated() -> void:
 const HARNESS_SEAT_LIFT := 0.4
 ## The prefix of the id a client's harvest intent carries to tell the host it reached a step (`_announce_ready`).
 const READY_ID_PREFIX := "harness_ready:"
-
-func _step_gesture_synced() -> void:
-	if _role == "host":
-		var peers: PackedInt32Array = _root.multiplayer.get_peers()
-		var pid: String = _root._networking.get_player_id(peers[0]) if peers.size() > 0 else ""
-		if pid == "":
-			_report("gesture_synced", "fail", "no_connected_peer")
-			return
-		# A client that reaches this step after the rest heal has already topped the peer up sees no heal.
-		if not await _await_client_ready("gesture", pid):
-			_report("gesture_synced", "fail", "client_never_arrived")
-			return
-		await _await_settle(1.0)
-		# The host checks `requiresGround` against the terrain under the peer's last report; the harness
-		# client reports from a fixed height, so stand its recorded position on the ground first.
-		var seen: Vector3 = _root._networking.get_last_known_state(peers[0])
-		var floor_y: float = _root._voxel.get_voxel_height_at(Vector2(seen.x, seen.z))
-		_root._networking._last_known_states[peers[0]] = Vector3(seen.x, floor_y, seen.z)
-		_root._registry.record_simulated_hp(pid, _root._registry.max_hp_of(pid) * 0.5)   # the client starts hurt too
-		_root._gesture_wiring.seat_probe = func(_iid: String) -> float: return HARNESS_SEAT_LIFT
-		GameBus.gesture_intent.emit("Sit", pid)
-		var peer_seated: bool = _root._gesture.held_id(pid) == "Sit"   # decided on the spot, by the host
-		# Phase 196 — a pose now ends on a vertical move too, and the client keeps reporting from RENDEZVOUS'
-		# height (out of the creatures' reach): anchor the pose there, not on the floor the check stood it on.
-		if peer_seated:
-			_root._gesture._held[pid]["origin"] = seen
-		await _await_settle(2.0)
-		# The listen host's own avatar of the peer wears the same lift (when this host draws one).
-		var view: String = _root._character.get_peer_character(peers[0])
-		var host_lift: float = float(_root._character._instances.get(view, {}).get("seat_lift", HARNESS_SEAT_LIFT))
-		var lift_ok: bool = absf(host_lift - HARNESS_SEAT_LIFT) < 0.001
-		# The host sits too, then the client "joins afterwards": the join handler hands it the host's pose.
-		# The host's body has no floor under it in the harness, so its own ground check cannot be the subject here.
-		_root._gesture.request(_root._gesture_wiring._local_id(), "SitGround", true, true, _root._player.get_position())
-		await _await_settle(0.5)
-		_root._gesture_wiring._on_player_joined(peers[0], pid, true)
-		await _await_settle(6.0)   # the client reads both poses before this process (the last step) exits
-		_report("gesture_synced", verdict(peer_seated and lift_ok, true),
-			"seated" if peer_seated and lift_ok else ("host_refused" if not peer_seated else "host_view_lift_%.2f" % host_lift))
-		return
-	var ch: Node = _root._character
-	var iid: String = ch.get_player_character()
-	if iid == "":
-		_report("gesture_synced", "fail", "client_has_no_avatar")
-		return
-	_root._player.set_hp(_root._player.max_hp * 0.5)   # hurt, so the host's rest heal has room
-	var hp0: float = _root._player.get_hp()
-	var loco = ch._instances[iid]["locomotion"]
-	var announced := {}
-	var own: bool = await _await_until(func():
-		_announce_ready("gesture", announced)   # the host seats this peer only after this
-		return loco.is_gesture_held() and loco.gesture_clip == "sit", _step_timeout() * 4.0)
-	var lift: float = float(ch._instances[iid].get("seat_lift", -1.0))
-	var same_lift: bool = absf(lift - HARNESS_SEAT_LIFT) < 0.001
-	var healed: bool = await _await_until(func(): return _root._player.get_hp() > hp0, _step_timeout() * 4.0)   # the rest heal ticks on the host; a slow wan_bad runner needs the same slack as the seat wait
-	var late: bool = await _await_until(func(): return _root._gesture_wiring._remote_poses.get(1, "") == "SitGround", _step_timeout())
-	var ok := own and same_lift and healed and late
-	_report("gesture_synced", verdict(ok, true), "seated" if ok else ("own_missing" if not own else (
-		"lift_%.2f" % lift if not same_lift else ("not_healed" if not healed else "late_join_missing"))))
-
-## Phase 161 — a carcass the host works loses those entries on the client, and a carcass the peer carries
-## follows it. The host plants a body beside the peer, takes its knife entries, then hands it to the peer
-## to carry and walks the peer's reported position; the client reads both through the carcass view.
-func _step_carcass_synced() -> void:
-	if _role == "host":
-		var peer := _peer_id()
-		if peer == 0 or not _root._networking.has_last_known_state(peer):
-			_report("carcass_synced", "fail", "no_peer_position")
-			return
-		var pid: String = _root._networking.get_player_id(peer)
-		# Under wan_bad the client ran this step 25 s behind the host: the whole carry was over before it looked.
-		if not await _await_client_ready("carcass", pid):
-			_report("carcass_synced", "fail", "client_never_arrived")
-			return
-		var at: Vector3 = _root._networking.get_last_known_state(peer) + Vector3(2.0, 0.0, 0.0)
-		var cid: String = _root._carcass.create_for_death("ForestBoar", at, "harness")
-		await _await_settle(2.0)
-		var pool: Array = _root._carcass.workable_entries(cid, "knife")
-		var rolls := RandomNumberGenerator.new()
-		_root._carcass.resolve_harvest(cid, "knife", 1.0, 10, rolls)
-		await _await_settle(2.0)
-		# Read the carry at once: the intent resolves synchronously, and a client that has already seen the
-		# follow may finish and disconnect (which drops the body) during any wait after this.
-		GameBus.carry_intent.emit(cid, pid)
-		var carried: bool = _root._carcass.carried_by(pid) == cid
-		# The peer walks 6 m; the body follows it on the host (the wiring tick reads the reported position).
-		var walked: Vector3 = _root._networking.get_last_known_state(peer) + Vector3(6.0, 0.0, 0.0)
-		_root._carcass_wiring.position_probe = func(who: String) -> Vector3: return walked if who == pid else Vector3.ZERO
-		# Read the follow as soon as it lands: the client, once it has seen it, finishes and disconnects, and a
-		# disconnect drops the body where the host has it at that moment (possibly short of `walked`).
-		var followed: bool = carried and await _await_until(func() -> bool:
-			return _root._carcass.has_carcass(cid) and _root._carcass.position_of(cid).distance_to(walked) < 0.5, 4.0)
-		# The peer stays "walked" while the client watches the body arrive. Scaled with the link like every
-		# other wait: once the probe resets, the carrier is back past the leash and lets go of the body, so a
-		# fixed 4 s was the client's whole window to see it carried, too short under a lossy link.
-		await _await_settle(6.0 * _time_scale)
-		_root._carcass_wiring.position_probe = Callable()
-		_report("carcass_synced", verdict(carried and followed and not pool.is_empty(), true), "worked-and-carried" if carried and followed else ("carry_refused" if not carried else "did_not_follow"))
-		return
-	var slice: Node = _root._carcass
-	# Every position seen per body (a new one when it moved 0.25 m), not only the first: under a lossy link
-	# the first sighting can arrive mid-carry, and the walk then leaves it short of the bar from there.
-	var seen_at := {}
-	var note := func(id: String) -> void:
-		var at: Vector3 = slice.get_carcass(id)["position"]
-		var list: Array = seen_at.get(id, [])
-		if (list.is_empty() or (list[-1] as Vector3).distance_to(at) > 0.25) and list.size() < 64:
-			list.append(at)
-		seen_at[id] = list
-	var announced := {}
-	var saw_worked: bool = await _await_until(func():
-		_announce_ready("carcass", announced)   # until the worked body shows: the host plants it only after this
-		for id in slice.ids():
-			note.call(id)
-			var left: Array = slice.get_carcass(id)["entries"]
-			if not left.is_empty() and left.all(func(e): return e["tool"] != "knife"):
-				return true
-		return false, _step_timeout())
-	# The host planted the body 2 m beside this peer (+x), so a carry pulls it 2 m back onto the peer and the
-	# host's 6 m walk leaves it 4 m past where it first appeared. Measured from any position this client saw it
-	# at (`seen_at`), so a late first sighting still counts the whole walk; this client's own
-	# position need not match the host's last report of it. The bar is the host's own (within 0.5 m of the
-	# walk's end): finishing earlier disconnects this peer while the body is still on its way, and the host
-	# then drops it short of where its check looks.
-	var saw_follow: bool = saw_worked and await _await_until(func():
-		for id in slice.ids():
-			note.call(id)
-			var c: Dictionary = slice.get_carcass(id)
-			if str(c["carrier"]) == "":
-				continue
-			for at: Vector3 in seen_at.get(id, []):
-				if (c["position"] as Vector3).distance_to(at) > 3.5:
-					return true
-		return false, _step_timeout())
-	_report("carcass_synced", verdict(saw_worked and saw_follow, true), "worked-and-carried" if saw_worked and saw_follow else ("entries_not_synced" if not saw_worked else "carry_not_followed"))
 
 ## Phase 157 — a creature the host kills lands where the HOST decided, and the client sees the same spot.
 ## The host announces the death with its own landing (the value `BattleSlice` computes in play); the client
@@ -2269,9 +2159,11 @@ func _step_death_landing_synced() -> void:
 		_report("death_landing_synced", verdict(landed, true), "host-landed" if landed else "host_not_moved")
 		return
 	# The client saw the probe standing at `stood`, then dead exactly one push away from it.
-	var seen := {}; var ann := {}
+	var seen := {}
+	var ann := {}
 	var got: bool = await _await_until(func():
-		_announce_ready("death_landing", ann); var inst: Dictionary = _root._creature._instances.get(DEATH_PROBE_ID, {})
+		_announce_ready("death_landing", ann)
+		var inst: Dictionary = _root._creature._instances.get(DEATH_PROBE_ID, {})
 		if inst.is_empty():
 			return false
 		if str(inst["state"]) != "dead":
@@ -2765,81 +2657,6 @@ func _ground_dist(a: Dictionary, b: Dictionary) -> float:
 	var d: Vector3 = Vector3((a["chunk"] as Vector2i).x - (b["chunk"] as Vector2i).x, 0.0, (a["chunk"] as Vector2i).y - (b["chunk"] as Vector2i).y) * WorldPos.CHUNK_METERS \
 		+ ((a["local"] as Vector3) - (b["local"] as Vector3))
 	return Vector2(d.x, d.z).length()
-
-func _step_structure_damage() -> void:
-	var st: Node = _root._structures
-	var voxel: VoxelSlice = _root._voxel
-	_structure_places.clear()
-	GameBus.block_changed.connect(_on_structure_edit)
-	await _await_settle(2.0 * _time_scale)
-	if _role == "host":
-		GameBus.block_place_requested.connect(_on_structure_place_requested)
-		var peer := _peer_id()
-		var bound := _live_bound_id()
-		_structure_actor = bound
-		var got_pos: bool = await _await_until(func(): return not _root._networking.get_last_known_exact(peer).is_empty(), _step_timeout())
-		_structure_home = _root._networking.get_last_known_exact(peer)
-		var xz: Vector2 = _root._settlements.xz_of_exact(_root._networking.get_last_known_exact(peer)) if got_pos else Vector2.ZERO
-		var target := Vector2(xz.x + 1.0, xz.y)
-		var tile := Vector2i(floori(target.x / VoxelSlice.TILE_SIZE), floori(target.y / VoxelSlice.TILE_SIZE))
-		var loaded := false
-		if got_pos:
-			loaded = await _await_until(func(): return voxel.get_heightmaps().has(VoxelSlice._chunk_key(VoxelSlice._tile_to_chunk(tile))), _step_timeout())
-		if not loaded:
-			GameBus.block_place_requested.disconnect(_on_structure_place_requested)
-			GameBus.block_changed.disconnect(_on_structure_edit)
-			_report("structure_damage", "fail", "no_client_position" if not got_pos else "chunk_not_loaded")
-			return
-		_root._registry.get_inventory(bound).add_item(STRUCTURE_TRY_MAT, 1)
-		GameBus.inventory_synced.emit(bound, _root._registry.get_inventory(bound).get_contents(), _root._registry.get_inventory(bound).get_durability_data())
-		_root._inventory.add_item(STRUCTURE_MAT, 1)
-		if _root._inventory.get_item_count("StoneHammer") < 1:
-			_root._inventory.add_item("StoneHammer", 1)
-		GameBus.held_item_intent.emit("StoneHammer", "")   # Phase 309: building reads the held item
-		var ground: float = voxel.get_voxel_height_at(target)
-		var placed: bool = voxel.place_block(Vector3(target.x, ground, target.y), Vector3.UP, STRUCTURE_MAT)
-		var sid: int = st.structure_at(tile, ground + 0.0625)
-		var damaged := false
-		if placed and sid != 0:
-			damaged = await _await_until(func(): return int(st.damage_seen) > 0, _step_timeout())
-		var tried: bool = await _await_until(func(): return _structure_place_requests > 0, _step_timeout())
-		await _await_settle(1.0 * _time_scale)
-		var standing: bool = st.structure_at(tile, ground + 0.0625) == sid
-		var left: Dictionary = st.block_durability(tile, ground + 0.0625)
-		var worn: bool = not left.is_empty() and float(left["fraction"]) < 1.0
-		var refused: bool = tried and st.structure_at(tile, ground + 0.1875) == 0 and _root._registry.get_inventory(bound).get_item_count(STRUCTURE_TRY_MAT) == 1
-		await _await_settle(1.5 * _time_scale)
-		GameBus.block_place_requested.disconnect(_on_structure_place_requested)
-		GameBus.block_changed.disconnect(_on_structure_edit)
-		var ok: bool = placed and damaged and standing and worn and refused
-		_report("structure_damage", verdict(ok, true), "damage-seen-place-refused" if ok else "placed%d-damaged%d-standing%d-worn%d-tried%d-refused%d" % [int(placed), int(damaged), int(standing), int(worn), int(tried), int(refused)])
-		return
-	_teleports_before_wall = _teleports_seen.size()
-	var built: bool = await _await_until(func():
-		for e: Array in _structure_places:
-			if str(e[1]) == STRUCTURE_MAT:
-				return true
-		return false, _step_timeout())
-	var has_try: bool = await _await_until(func(): return _root._inventory.get_item_count(STRUCTURE_TRY_MAT) >= 1, _step_timeout())
-	var hit_seen := false
-	var refused := false
-	if built:
-		var at: Vector3 = Vector3.ZERO
-		for e: Array in _structure_places:
-			if str(e[1]) == STRUCTURE_MAT:
-				at = e[0]
-		var top := at + Vector3(0.0, VoxelSlice.STEP_HEIGHT, 0.0)
-		GameBus.block_mine_requested.emit(top, Vector3.UP, "", {})
-		hit_seen = await _await_until(func(): return int(_root._structures.damage_seen) > 0, _step_timeout())
-		await _await_settle(0.6)   # past the edit rate limit
-		var before := _structure_places.size()
-		if has_try:
-			GameBus.block_place_requested.emit(top, Vector3.UP, "", STRUCTURE_TRY_MAT, {})
-		await _await_settle(2.0 * _time_scale)
-		refused = has_try and _structure_places.size() == before
-	GameBus.block_changed.disconnect(_on_structure_edit)
-	var ok: bool = built and hit_seen and refused
-	_report("structure_damage", verdict(ok, true), "damage-seen-place-refused" if ok else "built%d-try%d-hit%d-refused%d" % [int(built), int(has_try), int(hit_seen), int(refused)])
 
 ## Phase 205 — the host sends the client 24 m east of where it stood; the host walls that spot in with its own
 ## structure (a ring of Ashite columns two tiles out). The client sends `/respawn`: it dies by its own hand and
