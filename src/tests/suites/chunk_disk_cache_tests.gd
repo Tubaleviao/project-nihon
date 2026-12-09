@@ -23,6 +23,7 @@ func register() -> void:
 	_run_test("disk cache: a later session reads the generator's heightmap instead of generating", _test_gen_layer)
 	_run_test("disk cache: a changed mesher script digest changes the mesh key, not the gen key (#759)", _test_mesher_digest)
 	_run_test("disk cache: probe answers from the key index without reading a region file (#759)", _test_probe_index)
+	_run_test("disk cache: a generated heightmap is written by a cache worker after the build, once (#759)", _test_gen_write_deferred)
 	_run_test("disk cache: the playtest and each save get their own cache folders", _test_cache_dirs)
 
 func _dir() -> String:
@@ -346,4 +347,24 @@ func _test_probe_index() -> void:
 	var worker := DiskChunkCache.new(d, DiskChunkCache.DEFAULT_MAX_BYTES, true)   # scanned on a worker
 	worker.flush()
 	assert_eq(worker.entry_count(), 1, "the worker's scan counted the file's entry")
+	_rm(d)
+
+## #759 — the build job no longer writes its generated map; the finished result carries it and `flush_gen_write` files it once.
+func _test_gen_write_deferred() -> void:
+	var d := _dir()
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	var gen := DiskChunkCache.new(d)
+	cm._m1.gen_cache = gen
+	var chunk := Vector2i(2, 3)
+	var key := DiskChunkCache.gen_key_of([chunk])
+	var hm: Array = [1.5, 2.5]
+	var entry := { "result": [null, hm, 0, [gen, chunk, key, hm]] }
+	assert_false(gen.probe("gen", chunk, key), "nothing is stored before the result is taken")
+	assert_true(cm._m1.flush_gen_write(entry), "the carried map is queued")
+	gen.flush()
+	assert_true(gen.probe("gen", chunk, key), "and written by the worker")
+	assert_false(cm._m1.flush_gen_write(entry), "a second look queues nothing")
+	assert_false(cm._m1.flush_gen_write({ "result": [null, hm, 0] }), "a result with no carried map queues nothing")
+	_free_rig(rig)
 	_rm(d)

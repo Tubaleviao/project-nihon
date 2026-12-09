@@ -466,7 +466,7 @@ func edit_digest(chunk: Vector2i) -> int:
 static func mesh_layer(lod: int) -> String:
 	return "mesh%d" % lod
 
-## Called by every attach: a fresh build is kept on disk (encoded here, written on a worker); one that came
+## Called by every attach: a fresh build is kept on disk (encoded and written on a worker); one that came
 ## from a cache is not written again, and a disk one is counted.
 func disk_note(chunk: Vector2i, lod: int, arrays: Dictionary, heightmap: Array, entry: Dictionary) -> void:
 	if disk_cache == null:
@@ -481,12 +481,15 @@ func disk_note(chunk: Vector2i, lod: int, arrays: Dictionary, heightmap: Array, 
 	var at_dispatch: Variant = entry.get("disk_key", null)
 	if at_dispatch == null or int(entry.get("disk_lod", lod)) != lod:
 		return   # no key from dispatch (no disk cache then) or the build came back at another level: not stored
-	var raw := DiskChunkCache.encode(arrays, heightmap)
-	if raw.is_empty():
-		return
 	var key := int(at_dispatch)
 	var disk := disk_cache
-	disk.run_async(func() -> void: disk.write(mesh_layer(lod), chunk, key, raw))
+	var layer := mesh_layer(lod)
+	var snapshot := arrays.duplicate()   # shallow: the packed arrays are copy-on-write, so the worker reads what attach reads
+	# Phase 319 (#759): the encode runs on the cache worker with the write, not on the main thread at every fresh attach.
+	disk.run_async(func() -> void:
+		var raw := DiskChunkCache.encode(snapshot, heightmap)
+		if not raw.is_empty():
+			disk.write(layer, chunk, key, raw))
 
 ## #679 — the disk key of `chunk` at `lod` for the state a build dispatched now reads (null without a disk cache).
 ## `disk_note` stores the finished mesh under it, never under the state found at attach.
@@ -655,13 +658,14 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 		cover_biome = str(voxel._biome_at(voxel._chunk_center_xz(chunk_pos)))
 	var job := func() -> void:
 		var t0 := Time.get_ticks_usec()
+		var fresh_hm: Array = []
 		var hm: Array = cached
 		if hm.is_empty():
 			hm = _gen_read(gen, chunk_pos, gen_key)
 		if hm.is_empty():
 			hm = TerrainSliceScript.heightmap_for(chunk_pos, seed_v, noise)
 			if gen != null:
-				gen.write("gen", chunk_pos, gen_key, var_to_bytes(hm))
+				fresh_hm = hm   # Phase 319 (#759): written by a worker task once the result is taken (`flush_gen_write`), not inside this job
 		result[1] = hm
 		if not geometry:
 			result[0] = VoxelBuilder.no_geometry_arrays()
@@ -685,6 +689,9 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 			(result[0] as Dictionary)["cover_plan"] = GroundCoverRules.plan(result[0], chunk_pos, seed_v, cover_biome, cover_table)
 			(result[0] as Dictionary)["cover_sig"] = GroundCoverRules.plan_signature(seed_v, cover_biome, cover_table)
 		result[2] = Time.get_ticks_usec() - t0
+		if not fresh_hm.is_empty():
+			result.resize(4)
+			result[3] = [gen, chunk_pos, gen_key, fresh_hm]   # the finished build carries what to store: see `flush_gen_write`
 	return { "job": job, "result": result, "revision": revision, "input": gathered, "known": cached, "lod": lod }
 
 ## Phase 217 follow-up — on the worker: the chunk's lake and river surface arrays ride with its build
@@ -752,9 +759,27 @@ func apply_finished_builds() -> void:
 		sl._apply_build_entry(task_id)
 		applied += 1
 
+## Phase 319 (#759) — a generated heightmap the build job carried back (`result[3]`) is encoded and written on a cache
+## worker, once: the job no longer spends its own time on zstd and file IO. Taken from the result so a second look does nothing.
+func flush_gen_write(entry: Dictionary) -> bool:
+	var result: Array = entry.get("result", [])
+	if result.size() < 4 or not (result[3] is Array):
+		return false
+	var w: Array = result[3]
+	result[3] = null
+	var gen: DiskChunkCache = w[0]
+	var chunk: Vector2i = w[1]
+	var key: int = w[2]
+	var hm: Array = w[3]
+	gen.run_async(func() -> void: gen.write("gen", chunk, key, var_to_bytes(hm)))
+	return true
+
 ## Phase 263 review — a finished full-detail build's job time bounds the chunk's next main-thread build.
 func _note_cost(entry: Dictionary) -> void:
-	if entry.is_empty() or bool(entry.get("superseded", false)):
+	if entry.is_empty():
+		return
+	flush_gen_write(entry)
+	if bool(entry.get("superseded", false)):
 		return
 	var result: Array = entry["result"]
 	if result.size() > 2 and result[0] is Dictionary and int((result[0] as Dictionary).get("lod", VoxelCoarse.FULL)) == VoxelCoarse.FULL:
