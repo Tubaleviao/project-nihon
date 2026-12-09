@@ -28,6 +28,7 @@ func register() -> void:
 	_run_test("bake (302): the baked macro height is interpolated continuously across its cells", _test_bake_macro_interpolated)
 	_run_test("bake (302): the generator reads the baked macro height when a bake is loaded, native and GDScript alike", _test_bake_macro_used, true)
 	_run_test("bake (232): the grid wraps east-west, so a river crosses the X seam in one cell step, and the native twin matches", _test_bake_wraps_seam, true)
+	_run_test("bake (319): an async bake returns at once, the world waits on it, and the rivers are the baked ones when it lands", _test_bake_async, true)
 	_run_test("bake (302): along 50 baked rivers the runtime ground lies below the water and no bank step exceeds 0.5 m", _test_bake_runtime_carve, true)
 
 ## A hill-and-sea grid: a ridge with noise-free integer bumps, sea on the east side.
@@ -679,3 +680,38 @@ func _test_bake_wraps_seam() -> void:
 				bad += 1
 		assert_eq(bad, 0, "native wrapped erosion equals the reference")
 		assert_true(bool(pf.wrap), "the newest profile wraps")
+
+## #761 — `begin_bake_async` returns before the bake finishes (`bake_pending`, no bake installed, no `bake_adopted`), the
+## worker's file is read when it is done, and `bake_adopted` fires with the baked rivers installed.
+func _test_bake_async() -> void:
+	var dir := "user://bake_async_%d" % Time.get_ticks_usec()
+	var seed_v := 424242
+	var circ := 200.0 * Bake.CELL_M
+	var plan := BakeJob.plan_for(seed_v, circ, Bake.BAKE_VERSION, dir)
+	assert_false(plan.is_empty(), "a 200 x 100 grid plans")
+	var slice := TerrainSlice.new()
+	add_child(slice)
+	slice.set_world_seed(seed_v, false)   # the suite takes no bake of its own
+	var adopted := [0]
+	slice.bake_adopted.connect(func() -> void: adopted[0] += 1)
+	assert_true(slice.begin_bake_async(plan, true), "the job starts")
+	assert_true(slice.bake_pending, "it is pending when the call returns")
+	assert_eq(adopted[0], 0, "nothing is adopted yet")
+	assert_false(Hydrology.has_bake(seed_v), "the world still has the local river trace")
+	assert_true(slice.bake_progress() < 1.0 or slice._bake_job != null, "a loading screen can ask for progress")
+	var waited := 0
+	while slice.bake_pending and waited < 120000:
+		slice._process(0.0)
+		OS.delay_msec(20)
+		waited += 20
+	assert_false(slice.bake_pending, "the bake landed")
+	assert_eq(adopted[0], 1, "bake_adopted fired once")
+	assert_true(Hydrology.has_bake(seed_v), "the rivers are the baked ones now")
+	assert_true(slice.planet_bake_hash() != "", "and the bake's hash is known")
+	slice.free()
+	Hydrology.clear_all_bakes()
+	var d := DirAccess.open(dir)
+	if d != null:
+		for f in d.get_files():
+			DirAccess.remove_absolute(dir + "/" + f)
+		DirAccess.remove_absolute(dir)
