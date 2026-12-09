@@ -443,18 +443,18 @@ func _pick_loose(i: int, want: Dictionary, listing: String = "loose") -> void:
 	(bots[i] as Dictionary)["hold"] = true
 	var pid := str(_slice(i).claimed_player_id)
 	await _until(func(): return not (live().get("world", {}).get(listing, []) as Array).is_empty(), 10.0)
-	var tried := {}
-	for _round in range(3):
+	var tried := {}   # items taken; one that was not (gone, out of reach) is tried again next round, so one loose-item spot never decides the beat
+	for _round in range(5):
 		for row: Variant in (live().get("world", {}).get(listing, []) as Array):
 			var it: Array = row
 			var kind := str(it[1])
 			if tried.has(str(it[0])) or _count(pid, kind) >= int(want.get(kind, 0)):
 				continue
-			tried[str(it[0])] = true
 			await _walk(i, Vector2(float(it[2]), float(it[3])))
 			var before := _count(pid, kind)
 			_slice(i).send_raw({ "type": "loose_pick_intent", "id": str(it[0]) })
-			await _until(func(): return _count(pid, kind) > before, 3.0)
+			if await _until(func(): return _count(pid, kind) > before, 3.0):
+				tried[str(it[0])] = true
 		var done := true
 		for kind: String in want:
 			done = done and _count(pid, kind) >= int(want[kind])

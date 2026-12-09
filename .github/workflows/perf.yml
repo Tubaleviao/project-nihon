@@ -512,3 +512,25 @@ jobs:
           name: playtest-release
           path: build/release/playtest/
           if-no-files-found: warn
+
+  # Phase 320: name each job's verdict in the run summary, so a red nightly run says which gate failed
+  # without opening every job.
+  summary:
+    name: Job verdicts
+    if: always()
+    needs: [native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the verdict of every job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo "### Perf job verdicts"
+            echo
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "$NEEDS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          failed=$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")')
+          if [ -n "$failed" ]; then echo "::error title=Perf failed::failed jobs: $failed"; fi
