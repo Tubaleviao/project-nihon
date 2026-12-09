@@ -36,7 +36,9 @@ func on_detail(attacker_key: String, defender_key: String, outcome: String, dama
 	for k in _bars.keys():   # drop bars past the timeout so a long session does not keep every creature fought
 		if now - float((_bars[k] as Dictionary)["at"]) > FIGHT_TIMEOUT_SEC:
 			_bars.erase(k)
-	if dealt and hp_share >= 0.0:
+	if dealt and outcome == "kill":
+		_bars.erase(creature)   # a dead creature's bar goes at once, not after the timeout
+	elif dealt and hp_share >= 0.0:
 		_bars[creature] = { "share": hp_share, "at": now }
 	elif creature in _bars:
 		(_bars[creature] as Dictionary)["at"] = now   # a creature that hits back keeps its bar up

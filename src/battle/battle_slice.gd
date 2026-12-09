@@ -254,6 +254,22 @@ func reset_hp(entity_id: String) -> void:
 	_hp_state.erase(entity_id)
 	_max_hp_state.erase(entity_id)
 
+## Set a creature's tracked HP (the playtest's fight step lands its blows on a known HP).
+func set_hp(entity_id: String, hp: float) -> void:
+	_hp_state[entity_id] = hp
+
+## Drop the HP of every tracked creature whose instance is gone (despawned, not just dead: a dead one keeps its record
+## until it respawns). No-op when nothing is tracked.
+func prune_despawned() -> void:
+	if creature_slice == null or _hp_state.is_empty():
+		return
+	var live := {}
+	for inst in creature_slice.get_all_instances():
+		live[str(inst["instance_id"])] = true
+	for id in _hp_state.keys():
+		if not live.has(id):
+			reset_hp(str(id))
+
 # ---------------------------------------------------------------------------
 # Private
 # ---------------------------------------------------------------------------

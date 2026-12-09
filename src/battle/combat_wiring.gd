@@ -20,10 +20,12 @@ const GearTiers        := preload("res://src/character/gear_tiers.gd")
 const I18n             := preload("res://src/core/i18n.gd")
 const Diag             := preload("res://src/core/diag.gd")
 const FightHud         := preload("res://src/battle/fight_hud.gd")
+const NetPackets      := preload("res://src/networking/net_packets.gd")
 
 func tick(_delta: float) -> void:
 	if root._battle != null:
 		root._battle.tick_impacts()   # Phase 287: the hits whose impact time has come
+		root._battle.prune_despawned()   # a despawned creature's HP goes with it
 
 func _connect_all() -> void:
 	if root._battle != null and not root._is_client:
@@ -72,7 +74,7 @@ static func is_creature_attacker(attacker_id: String, creature: Node) -> bool:
 
 ## #726: also drop the hooks `_connect_all` set on the slices, so an unwired module leaves no callables behind.
 func unwire() -> void:
-	if fight_hud != null:
+	if fight_hud != null and is_instance_valid(fight_hud):
 		fight_hud.free()
 		fight_hud = null
 	if root != null and root._battle != null:
@@ -402,13 +404,16 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 		share = root._battle.hp_share(defender_id)
 	# A non-lethal heavy hit goes out as "stagger" so every client plays the stagger clip too (and draws it larger).
 	var wire := "stagger" if reaction == "stagger" and (outcome == "hit" or outcome == "critical") else outcome
+	# The figures as the wire carries them, so the host's own readout matches what the clients read.
+	var wire_dmg := NetPackets.wire_damage(damage) if outcome != "swing" else -1.0
+	var wire_share := NetPackets.wire_share(share) if share >= 0.0 else -1.0
 	# Only a hosting machine has clients to tell; offline, the send would just warn on every swing.
 	if root._networking != null and root._networking.is_host():
 		var at: Variant = _event_position(a_key, d_key)
 		if at != null:   # no resolvable position: an AOI broadcast around the origin would be wrong
-			root._networking.send_combat_hit(a_key, d_key, wire, at, "", damage if outcome != "swing" else -1.0, share)
+			root._networking.send_combat_hit(a_key, d_key, wire, at, "", wire_dmg, wire_share)
 	# The hosting (or offline) player reads the fight too: clients get this on the packet, the host here.
-	_on_combat_hit_detail_synced(a_key, d_key, wire, damage if outcome != "swing" else -1.0, share)
+	_on_combat_hit_detail_synced(a_key, d_key, wire, wire_dmg, wire_share)
 
 ## Phase 287 — host: a creature a player's landed (non-killing) hit struck is pushed a short way away from the
 ## attacker, the fabric's `knockbackLight` or (for a stagger) `knockbackHeavy` metres, stopping at ground it can
@@ -565,7 +570,7 @@ func _on_combat_hit_detail_synced(attacker_key: String, defender_key: String, ou
 		fight_hud.scene_position_fn = _creature_scene_pos
 		fight_hud.name_fn = func(key: String) -> String: return I18n.content("creature", root._creature.get_instance_creature_id(key.substr(2)))
 		root.add_child(fight_hud)
-	fight_hud.readout.local_key = "p:%d" % root.multiplayer.get_unique_id() if root._is_client else "p:1"
+	fight_hud.readout.local_key = _wire_key("player")
 	fight_hud.on_detail(attacker_key, defender_key, outcome, damage, hp_share)
 
 ## The scene position of a creature wire key ("c:<id>"), Vector3.INF when it is gone.
@@ -585,7 +590,7 @@ func _on_mine_swing(_position: Vector3, _normal: Vector3, player_id: String, _ex
 ## "p:<peer id>" for a player body (the host's own is peer 1), "c:<id>" for a creature.
 func _wire_key(id: String) -> String:
 	if id == "player" or id == root._registry.local_player_id:
-		return "p:1"
+		return "p:%d" % (root.multiplayer.get_unique_id() if root._is_client and root.is_inside_tree() else 1)
 	if BattleSlice.is_player_target(id):
 		return "p:%d" % root._registry.get_peer_id(id)
 	return "c:" + id

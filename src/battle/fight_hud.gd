@@ -30,7 +30,7 @@ func _now() -> float:
 ## The text of a bar of `share`: filled cells then empty ones.
 static func bar_text(share: float) -> String:
 	var full := clampi(ceili(clampf(share, 0.0, 1.0) * BAR_CELLS), 0, BAR_CELLS)
-	return "▰".repeat(full) + "▱".repeat(BAR_CELLS - full)
+	return "█".repeat(full) + "░".repeat(BAR_CELLS - full)
 
 ## The bar's colour: green above half, yellow above a quarter, red below.
 static func bar_color(share: float) -> Color:
@@ -82,8 +82,7 @@ func _process(_delta: float) -> void:
 	for key in shown:
 		var at: Vector3 = scene_position_fn.call(str(key)) if scene_position_fn.is_valid() else Vector3.INF
 		if not at.is_finite():
-			readout.forget(str(key))
-			continue
+			continue   # no position this frame: skip it, the bar comes back when the position does
 		if not _bars.has(key):
 			_bars[key] = _label()
 		var share := readout.bar_share(str(key), now)

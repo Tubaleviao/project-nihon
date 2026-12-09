@@ -41,22 +41,9 @@ const TreeMaterial  := preload("res://src/world/tree_material.gd")
 ## target a trunk without hitting terrain (layer 2) or loot pickups (layer 3).
 const TREE_COLLISION_LAYER := 8
 
-## Tree species per biome, transcribed from the fabric biome prose
-## (fabric/world/biomes/*.js): the temperate forest prose calls Thornwood "the
-## dominant wood source at weight 0.8", the grassland "rare; only isolated copses
-## at weight 0.1", and the twilight grove has "Duskwood trees dominate the
-## canopy". A biome absent from this table grows no trees — the volcanic
-## badlands prose grants no conventional wood. `per_chunk` is the FALLBACK density
-## (dominant → 8 trees, isolated copses → 2) used only when no fabric is wired; the
-## live density is the biome entity's `treeDensity` (Phase 44), read via `density_for`.
-const TREES_BY_BIOME: Dictionary = {
-	"TemperateForest":    { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 8 },
-	"TemperateGrassland": { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 2 },
-	"TwilightGrove":      { "species": "Duskwood",  "wood": "Duskfiber", "per_chunk": 8 },
-	"Taiga":              { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 5 },
-	"Savanna":            { "species": "Thornwood", "wood": "Thornwood", "per_chunk": 1 },
-	"Desert":             { "species": "Scrubwood", "wood": "Thornwood", "per_chunk": 1 },   # Phase 318: a sparse dry tree
-}
+const TreeSpecies := preload("res://src/world/tree_species.gd")
+const TreeChanges := preload("res://src/world/tree_changes.gd")
+const TREES_BY_BIOME := TreeSpecies.BY_BIOME   # see tree_species.gd
 
 ## Biome assumed when no terrain slice is wired (isolated unit tests), mirroring
 ## CreatureSlice's "no terrain → spawn anyway" test path.
@@ -123,6 +110,9 @@ const RESPAWN_SECONDS := 120.0
 ## mi, body }. `mi` is an opaque MultiMesh instance index and `body` the trunk's
 ## StaticBody3D (null headless, or while chopped) — never a rendered Node3D tree.
 var _trees: Dictionary = {}
+
+## #836 — `changes.version` moves on every change to `_trees`; `changes` records which chunks moved (tree_changes.gd).
+var changes := TreeChanges.new()
 
 ## Phase 49 — chunk -> Array of tree ids, so spawn / despawn / `trees_in_chunk` touch one
 ## chunk's trees instead of scanning every live tree on each chunk crossing. Kept in step
@@ -383,6 +373,7 @@ func _chunk_has_edits(chunk_pos: Vector2i) -> bool:
 ## Phase 182 — `/regen world`: forget every clear, held spot and remembered stump, so the trees grow
 ## back as the generator places them. The chunks were unloaded first (their trees despawned with them).
 func reset_world() -> void:
+	changes.touch_all()
 	_cleared_local.clear()
 	_cleared_total = 0
 	_pending_spots.clear()
@@ -418,6 +409,7 @@ func despawn_for_chunk(chunk_pos: Vector2i) -> void:
 ## `ChunkManager.restream()` and `place_after_fold()` after the scene rebase.
 func fold_contents(turned: bool, pole_sign: int) -> void:
 	var span := float(_chunk_size()) * _tile_size()
+	changes.touch_all()
 	_by_chunk.clear()
 	_spawned_chunks.clear()
 	_spawn_buckets.clear()
@@ -467,6 +459,8 @@ func prune_carried(covered: Callable) -> int:
 			dropped += 1
 		_by_chunk.erase(chunk)
 		_carried_chunks.erase(chunk)
+	if dropped > 0:
+		changes.touch_all()
 	fold_pruned += dropped
 	return dropped
 
@@ -498,6 +492,7 @@ func _remove_tree(tree_id: String, remember: bool) -> void:
 	_fall.forget_growth(tree_id)
 	_stumps.erase(tree_id)
 	_trees.erase(tree_id)
+	changes.touch(tree["chunk"])
 
 ## True when `_by_chunk`, `_trees` and `_stumps` agree: every indexed id is a live record
 ## filed under its own chunk, every record is indexed once, every stump is tracked.
@@ -1309,6 +1304,7 @@ func _spawn(species: String, wood: String, chunk_pos: Vector2i, spawn_index: int
 		"pool_key":   vis["pool_key"],
 		"body":       body,
 	}
+	changes.touch(chunk_pos)
 	if not _by_chunk.has(chunk_pos):
 		_by_chunk[chunk_pos] = []
 	(_by_chunk[chunk_pos] as Array).append(tree_id)

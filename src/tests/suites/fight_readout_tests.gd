@@ -12,6 +12,8 @@ func register() -> void:
 	_run_test("fight readout: the battle's HP share is what the creature has left", _test_hp_share)
 	_run_test("fight readout: the HUD draws a bar with the creature's name and a number over the impact, and every creature has a name", _test_hud)
 	_run_test("fight readout: the bar shows the synced share, hides after the timeout, and the options hide bar and numbers", _test_readout)
+	_run_test("fight readout: a kill drops the creature's bar at once, and the local key's hit shows a bar", _test_kill_and_local_key)
+	_run_test("fight readout: a creature's hit on a player sends the damage figure to that player's peer only", _test_figure_peer)
 
 func _test_host_packet() -> void:
 	var n := NetworkingSlice.new()
@@ -28,7 +30,35 @@ func _test_host_packet() -> void:
 	n.send_combat_hit("p:1", "c:w0", "swing", Vector3.ZERO, "attack")
 	var swing: Dictionary = n.memory_transport().outbox[0]["payload"]
 	assert_false(swing.has("m") or swing.has("h"), "a swing (a cancelled hit sends only this) carries no numbers")
+	n.memory_transport().outbox.clear()
+	n.send_combat_hit("p:1", "c:w0", "hit", Vector3.ZERO, "", 0.04)
+	var tiny: Dictionary = n.memory_transport().outbox[0]["payload"]
+	assert_true(float(tiny["m"]) > 0.0, "a positive hit below one step never encodes as 0 (the clients read 0 as blocked)")
 	n.free()
+
+func _test_figure_peer() -> void:
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.set_transport(MemoryTransport.new([4, 5]))
+	n.remember_player_state(4, Vector3.ZERO)
+	n.remember_player_state(5, Vector3.ZERO)
+	n.send_combat_hit("c:w0", "p:4", "hit", Vector3.ZERO, "", 3.0)
+	var sent: Array = n.memory_transport().outbox.filter(func(o): return o["payload"].get("type") == "combat_hit")
+	var figures: Array = sent.filter(func(o): return o["payload"].has("m"))
+	assert_eq(sent.size(), 2, "both peers in range get the hit")
+	assert_eq(figures.size(), 1, "exactly one of them carries the damage figure")
+	assert_eq(figures[0]["peer_id"], 4, "and it is the player who was hit")
+	n.free()
+
+func _test_kill_and_local_key() -> void:
+	var r := FightReadout.new()
+	r.local_key = "p:7"
+	r.on_detail("p:7", "c:w0", "hit", 6.0, 0.6, 10.0)
+	assert_eq(r.bar_share("c:w0", 10.5), 0.6, "a hit the local key dealt shows its bar")
+	r.on_detail("p:7", "c:w0", "kill", 9.0, 0.0, 11.0)
+	assert_eq(r.bar_share("c:w0", 11.5), -1.0, "a kill drops the bar at once, not after the timeout")
+	assert_eq(r.take_numbers().size(), 2, "the kill still spawns its numbers")
 
 func _test_client_relay() -> void:
 	var n := NetworkingSlice.new()
@@ -90,8 +120,8 @@ func _test_readout() -> void:
 		assert_true(I18nScript.has_key("options." + k), "options.%s is in the catalog" % k)
 
 func _test_hud() -> void:
-	assert_eq(FightHud.bar_text(0.5), "▰▰▰▰▰▱▱▱▱▱", "half a bar")
-	assert_eq(FightHud.bar_text(0.0), "▱▱▱▱▱▱▱▱▱▱", "an empty bar")
+	assert_eq(FightHud.bar_text(0.5), "█████░░░░░", "half a bar")
+	assert_eq(FightHud.bar_text(0.0), "░░░░░░░░░░", "an empty bar")
 	assert_true(FightHud.bar_color(0.8) != FightHud.bar_color(0.1), "the colour follows the share")
 	var hud := FightHud.new()
 	add_child(hud)

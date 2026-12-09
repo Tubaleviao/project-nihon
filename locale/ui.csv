@@ -1006,6 +1006,15 @@ equip.refused.not_equipment,{0} is not equipment.,{0} não é um equipamento.
 equip.refused.wrong_slot,{0} does not go in {1}.,{0} não vai em {1}.
 equip.refused.not_in_bag,You do not have {0} in your bag.,Você não tem {0} na mochila.
 equip.refused.no_character,There is no character to equip yet.,Ainda não há personagem para equipar.
+equip.refused.apply_failed,Could not equip {0}.,Não foi possível equipar {0}.
+ui.slot.Head,Head,Cabeça
+ui.slot.Chest,Chest,Peito
+ui.slot.Cape,Cape,Capa
+ui.slot.Legs,Legs,Pernas
+ui.slot.Feet,Feet,Pés
+ui.slot.Hands,Hands,Mãos
+ui.slot.MainHand,Main hand,Mão principal
+ui.slot.OffHand,Off hand,Mão secundária
 ui.skills_fit,Show whole wheel,Ver a roda toda
 ui.profession_locked,Locked,Bloqueada
 ui.profession_active,Active,Ativa

@@ -207,11 +207,34 @@ func send_combat_hit(attacker_key: String, defender_key: String, outcome: String
 	if clip != "":
 		msg["c"] = clip   # #726: the combo clip of a "swing", so viewers play the host's step
 	# Phase 312: the host's damage and the creature's HP share after the hit, for the viewers' bar and numbers.
-	if damage >= 0.0:
-		msg["m"] = snappedf(damage, 0.1)
 	if hp_share >= 0.0:
-		msg["h"] = snappedf(clampf(hp_share, 0.0, 1.0), 0.01)
+		msg["h"] = wire_share(hp_share)
+	# A creature's hit on a player: the damage figure is the player's health, so only that peer gets it (the host reads its own).
+	var figure_peer := int(defender_key.substr(2)) if attacker_key.begins_with("c:") and defender_key.begins_with("p:") else 0
+	if damage >= 0.0:
+		if figure_peer > 0:
+			_send_hit_figure(msg, position, figure_peer, wire_damage(damage))
+			return
+		msg["m"] = wire_damage(damage)
 	sl._broadcast_aoi(msg, position)
+
+## The combat_hit to the AOI with `figure_peer` (a player who was hit) holding the damage figure `m`, which no one else in range gets.
+func _send_hit_figure(msg: Dictionary, position: Vector3, figure_peer: int, m: float) -> void:
+	var mine := msg.duplicate(true)
+	mine["m"] = m
+	var near: Array = sl.aoi_recipients(position, sl._ensure_transport().peer_set())
+	for pid in near:
+		sl._deliver(int(pid), mine if int(pid) == figure_peer else msg.duplicate(true))
+	if figure_peer > 1 and not near.has(figure_peer):
+		sl._deliver(figure_peer, mine)
+
+## The damage as it rides the wire: 0.1 steps, a positive hit never below the smallest step (0.0 reads as blocked), 0 when blocked.
+static func wire_damage(damage: float) -> float:
+	return 0.0 if damage <= 0.0 else maxf(snappedf(damage, 0.1), 0.1)
+
+## A creature's HP share as it rides the wire: 0.01 steps within 0..1.
+static func wire_share(hp_share: float) -> float:
+	return snappedf(clampf(hp_share, 0.0, 1.0), 0.01)
 
 ## Phase 281 — host → clients in range of `position`: peer `subject_peer` (the host's own body is peer 1) started
 ## working (`kind` is a work kind) or stopped (""). Animation only.
