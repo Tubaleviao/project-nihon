@@ -1127,7 +1127,9 @@ func remote_walk_smooth(h: Node) -> void:
 			GameBus.player_state_sync_requested.emit({ "position": at, "world_pos": WorldPos.from_world(at.x, at.y, at.z),
 				"hp": float(PlayerSlice.MAX_HP), "max_hp": float(PlayerSlice.MAX_HP) })
 			await h._await_settle(interval)
-		await h._await_settle(3.0)
+		# The wait scales with the link profile: the client must see the last state and stand still half a second
+		# before the body is put back, or a slow link reads the put-back as a retreat of the walk (Phase 320).
+		await h._await_settle(3.0 * maxf(1.0, h._time_scale))
 		# Back where the body stands, so later steps see the host where it is.
 		GameBus.player_state_sync_requested.emit({ "position": here, "world_pos": WorldPos.from_world(here.x, here.y, here.z),
 			"hp": float(PlayerSlice.MAX_HP), "max_hp": float(PlayerSlice.MAX_HP) })
