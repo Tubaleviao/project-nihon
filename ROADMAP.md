@@ -1144,6 +1144,11 @@ keeps it green; it does not loosen a gate to get there without recording why.
 - `gate-health.yml` (or `perf.yml`) reports which job failed on each nightly run in the job summary, so the next
   regression names itself.
 
+**Progress (autopilot, 2026-12-09, branch `autopilot/1209-bced1e-next`).** `perf.yml` has a `summary` job naming each job's
+result; the clan bots retry loose items they failed to pick. On main without PR #842 the clan digger finds no Branch (`loose_home`
+lists 1 stone, radius 120 m): #842's 240 m / 16-per-kind listing is the fix. Open: the `admin_teleport` deadline, the timing
+budgets, the three-run proofs.
+
 Related: the perf items of #801 (its loose-item items belong to Phase 318, which folds that issue in).
 
 **Acceptance criteria**
