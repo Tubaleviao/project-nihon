@@ -25,6 +25,7 @@ const MESHER_SOURCES := [
 	"res://src/terrain/voxel_coarse.gd", "res://src/terrain/voxel_lod.gd", "res://src/terrain/voxel_consts.gd",
 	"res://src/terrain/voxel_shape.gd", "res://src/terrain/voxel_runs.gd", "res://src/terrain/terrain_weights.gd",
 	"res://src/terrain/terrain_blend.gd", "res://src/terrain/seam_wrap.gd", "res://src/terrain/native_builder.gd",
+	"res://src/terrain/ground_cover_rules.gd",   # the cached `cover_plan` is planned by these rules
 ]
 const TERRAIN_MATERIAL_DIR := "res://godot/terrain_materials/"
 const DEFAULT_MAX_BYTES := 512 * 1024 * 1024
@@ -147,7 +148,7 @@ func _scan() -> void:
 		for idx in es:
 			var lk := "%s#%d" % [n, idx]
 			if _lru.has(lk):
-				_bytes -= int(_lru[lk])   # written while the scan ran: counted once
+				continue   # written while the scan ran: that entry is fresher than the header the scan read
 			_lru[lk] = int(es[idx])
 			_bytes += int(es[idx])
 		_mutex.unlock()

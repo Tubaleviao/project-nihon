@@ -28,6 +28,7 @@ func register() -> void:
 	_run_test("bake (302): the baked macro height is interpolated continuously across its cells", _test_bake_macro_interpolated)
 	_run_test("bake (302): the generator reads the baked macro height when a bake is loaded, native and GDScript alike", _test_bake_macro_used, true)
 	_run_test("bake (232): the grid wraps east-west, so a river crosses the X seam in one cell step, and the native twin matches", _test_bake_wraps_seam, true)
+	_run_test("bake (319): save writes through a temp file and leaves none", _test_bake_save_leaves_no_temp)
 	_run_test("bake (319): an async bake returns at once, the world waits on it, and the rivers are the baked ones when it lands", _test_bake_async, true)
 	_run_test("bake (302): along 50 baked rivers the runtime ground lies below the water and no bank step exceeds 0.5 m", _test_bake_runtime_carve, true)
 
@@ -683,6 +684,19 @@ func _test_bake_wraps_seam() -> void:
 
 ## #761 — `begin_bake_async` returns before the bake finishes (`bake_pending`, no bake installed, no `bake_adopted`), the
 ## worker's file is read when it is done, and `bake_adopted` fires with the baked rivers installed.
+func _test_bake_save_leaves_no_temp() -> void:
+	var dir := "user://bake_save_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var b := Bake.bake(_grid(), W, H, SEA, 12)
+	var path := dir + "/b.bin"
+	assert_true(Bake.save(b, path), "saved")
+	assert_true(FileAccess.file_exists(path) and FileAccess.file_exists(path + ".sha256"), "file and hash written")
+	assert_false(FileAccess.file_exists(path + ".tmp"), "the temp file is renamed away")
+	assert_true(FileAccess.get_file_as_bytes(path) == Bake.to_bytes(b), "bytes intact")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".sha256")
+	DirAccess.remove_absolute(dir)
+
 func _test_bake_async() -> void:
 	var dir := "user://bake_async_%d" % Time.get_ticks_usec()
 	var seed_v := 424242
