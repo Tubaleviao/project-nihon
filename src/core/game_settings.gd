@@ -24,12 +24,16 @@ const VOLUME_BUSES := {
 	"volume_ambience": BUS_AMBIENCE, "volume_ui": BUS_UI,
 }
 
+const GroundCoverRulesScript := preload("res://src/terrain/ground_cover_rules.gd")
 const WINDOW_MODES := ["windowed", "fullscreen", "borderless"]
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
 const SCALE_MODES := ["native", "bilinear", "fsr2"]
 const TERRAIN_QUALITIES := ["auto", "low", "high"]
 ## Phase 247 — ground cover draw distance in metres by choice (0 = off); the fabric range clamps it. Chunks read it as they build, so it is a WORLD_KEY: a live world keeps one look.
-const GROUND_COVER := { "off": 0.0, "near": 30.0, "normal": 60.0, "far": 120.0 }
+## Phase 319: "normal" (-1) is the fabric's `fade.baseMetres` (`ground_cover_metres`), so the table holds no second copy of it; the SPEC choices are these keys.
+## The choices in the order the options screen lists them; a suite test holds them equal to the keys of `GROUND_COVER` (a const cannot call `keys()`).
+const GROUND_COVER_CHOICES := ["off", "near", "normal", "far"]
+const GROUND_COVER := { "off": 0.0, "near": 30.0, "normal": -1.0, "far": 120.0 }
 const GROUND_COVER_SETTING := "nihon/graphics/ground_cover_distance"
 
 ## Read once when a world's terrain is built: changed in a live world they are saved but applied only to
@@ -51,7 +55,7 @@ const SPEC := {
 	"render_scale": { "tab": "graphics", "type": "float", "default": 1.0, "min": 0.5, "max": 1.0 },
 	"scale_mode": { "tab": "graphics", "type": "choice", "default": "native", "values": SCALE_MODES },
 	"terrain_quality": { "tab": "graphics", "type": "choice", "default": "auto", "values": TERRAIN_QUALITIES },
-	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": ["off", "near", "normal", "far"] },
+	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": GROUND_COVER_CHOICES },
 	"tutorial": { "tab": "game", "type": "bool", "default": true },
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },
@@ -197,9 +201,14 @@ static func apply(key: String, viewport: Viewport = null) -> void:
 			# Phase 283: tree sway is off on the low graphics path
 			ProjectSettings.set_setting(TreeMaterialScript.SWAY_SETTING, str(v) != "low")
 		"ground_cover":
-			ProjectSettings.set_setting(GROUND_COVER_SETTING, float(GROUND_COVER.get(str(v), 60.0)))
+			ProjectSettings.set_setting(GROUND_COVER_SETTING, ground_cover_metres(str(v)))
 		_:
 			pass   # tutorial: saved in the tutorial state; sensitivity and invert are read where used
+
+## The draw distance in metres of a ground cover choice: the table's, or the fabric base for "normal" and an unknown one.
+static func ground_cover_metres(choice: String) -> float:
+	var m := float(GROUND_COVER.get(choice, -1.0))
+	return GroundCoverRulesScript.fade_base() if m < 0.0 else m
 
 ## Godot's WINDOW_MODE_FULLSCREEN is already a borderless window over the screen; "fullscreen" here is
 ## the exclusive one.

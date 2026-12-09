@@ -649,7 +649,8 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 	# (on the main thread it cost ~50 ms per chunk attach). Table, switch and biome are read here, on the main thread.
 	var cover_table: Dictionary = {}
 	var cover_biome := ""
-	if keep_render and geometry and GroundCoverRules.fade_metres() > 0.0:
+	var cover_fade := GroundCoverRules.fade_metres()
+	if keep_render and geometry and cover_fade > 0.0 and (sl.get("_near") == null or GroundCoverRules.ring_in_range(sl._near.ring_from_player(chunk_pos), cover_fade)):   # Phase 319: no plan for a chunk past the fade
 		cover_table = GroundCoverRules.table()
 		cover_biome = str(voxel._biome_at(voxel._chunk_center_xz(chunk_pos)))
 	var job := func() -> void:

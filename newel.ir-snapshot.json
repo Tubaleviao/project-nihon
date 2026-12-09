@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:47150c2675be339cc38c8f7e2eed5695d0263b4943eeba1219db82dc33141502",
+  "schemaHash": "sha256:aca150a99eac17738ca7e1fcee5aed1d92a2c26bc715542790def612037f3f8c",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -47297,15 +47297,6 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 2
-          },
-          "cellTiles": {
-            "name": "cellTiles",
-            "type": "integer",
-            "description": "Tiles per streamed cell edge",
-            "nullable": false,
-            "primaryKey": false,
-            "pii": false,
-            "defaultValue": 8
           },
           "densityMax": {
             "name": "densityMax",

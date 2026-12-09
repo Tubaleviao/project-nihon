@@ -74,6 +74,10 @@ func set_enabled(on: bool) -> void:
 static func ring_distance(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(SeamWrap.delta(b.x, a.x, TerrainSlice.circumference_chunks())), absi(b.y - a.y))
 
+## Phase 319 — `chunk`'s ring distance from the local body (the window's centre as of the last refresh).
+func ring_from_player(chunk: Vector2i) -> int:
+	return ring_distance(cm._last_centers[0] if not cm._last_centers.is_empty() else cm.player_chunk(), chunk)
+
 ## The bodies collision is kept near, as [chunk, radius]: the local player first (radius 0 while it flies
 ## fast, else `COLLISION_RADIUS`), then each peer window's centre at `NEAR_RADIUS`.
 func bodies() -> Array:

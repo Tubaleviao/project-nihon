@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = ""
 tileMetres = 2.0
-cellTiles = 8
 densityMax = 400.0
 fade = {"baseMetres":60,"minMetres":20,"maxMetres":160,"falloff":0.5}
 kinds = {"GrassTuft":{"slopeMin":0,"slopeMax":30,"altitudeMin":0,"altitudeMax":700,"scaleMin":0.6,"scaleMax":1.2,"alignToNormal":true,"detail":"full","windSway":0.08,"materials":["TerrainGrass","TerrainMoss"],"meshKey":"tuft","biomes":{"TemperateForest":14,"TemperateGrassland":22,"Taiga":8,"Savanna":12,"TwilightGrove":10}},"Bush":{"slopeMin":0,"slopeMax":35,"altitudeMin":0,"altitudeMax":800,"scaleMin":0.8,"scaleMax":1.8,"alignToNormal":false,"detail":"coarse","windSway":0.03,"materials":["TerrainGrass","TerrainMoss"],"meshKey":"bush","biomes":{"TemperateForest":3,"TemperateGrassland":1,"Taiga":2,"Savanna":2,"TwilightGrove":4}}}

@@ -5,7 +5,6 @@ extends Resource
 
 @export var id: String
 @export var tileMetres: float
-@export var cellTiles: int
 @export var densityMax: float
 @export var fade: Dictionary
 @export var kinds: Dictionary

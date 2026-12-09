@@ -9,13 +9,15 @@ const Rules := preload("res://src/terrain/ground_cover_rules.gd")
 const SHADER := preload("res://src/terrain/ground_cover.gdshader")
 
 static var _meshes: Dictionary = {}
-static var _materials: Dictionary = {}   # sway amount -> shared material (instance uniforms exhaust the GPU's per-instance slots). Keyed by sway only; fabric data is read once per run and there is no fabric reload path, so it cannot grow past the few sway values in use (#781 item closed: no reload path exists).
+static var _materials: Dictionary = {}   # kind name -> the one shared material of that kind (a plain uniform: instance uniforms exhaust the GPU's per-instance slots). Fabric data is read once per run and has no reload path, so it holds one entry per kind.
 
 ## The node for a chunk's built `arrays`, or null when nothing grows there (or ground cover is off).
-static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: String) -> Node3D:
+## `ring` is the chunk's Chebyshev distance from the player's chunk (-1 unknown): a chunk past the fade distance plans and
+## draws nothing (Phase 319, #779), so the main thread never plans cover for far or coarse chunks.
+static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: String, ring: int = -1) -> Node3D:
 	var t := Rules.table()
 	var fade := Rules.fade_metres(t)
-	if fade <= 0.0:
+	if fade <= 0.0 or (ring >= 0 and not Rules.ring_in_range(ring, fade)):
 		return null
 	# The worker brings the plan with the build (`cover_plan`); a synchronous build plans here.
 	# A stored plan (it may come from the disk cache) counts only when its signature matches seed, biome and table.
@@ -48,9 +50,11 @@ static func ground_cover_for(arrays: Dictionary, chunk_pos: Vector2i, seed_v: in
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm
 		var kind_def: Dictionary = (t["kinds"] as Dictionary)[parts[0]]
-		inst.material_override = material(float(kind_def.get("windSway", 0.0)))
+		inst.material_override = material(str(parts[0]), float(kind_def.get("windSway", 0.0)))
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inst.visibility_range_end = Rules.band_range_end(int(parts[1]), fade)
+		inst.visibility_range_end_margin = Rules.band_margin(fade)
+		inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		node.add_child(inst)
 	return node
 
@@ -65,14 +69,14 @@ static func transform_of(p: Dictionary) -> Transform3D:
 	basis = basis.scaled(Vector3.ONE * float(p["scale"]))
 	return Transform3D(basis, p["pos"])
 
-## Shared sway material per sway amount: the wind moves the top of each plant (vertex height above its root).
-static func material(sway: float = 0.06) -> ShaderMaterial:
-	if not _materials.has(sway):
+## The one shared sway material of a kind: the wind moves the top of each plant (vertex height above its root).
+static func material(kind: String, sway: float = 0.06) -> ShaderMaterial:
+	if not _materials.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
 		m.set_shader_parameter("sway_amount", sway)
-		_materials[sway] = m
-	return _materials[sway]
+		_materials[kind] = m
+	return _materials[kind]
 
 ## The placeholder meshes, generated in code: crossed quads for a tuft, a squat low-poly sphere for a bush.
 static func mesh_for(key: String) -> Mesh:

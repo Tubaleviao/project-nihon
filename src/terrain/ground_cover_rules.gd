@@ -12,7 +12,11 @@ const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
 
+## Plans started so far (a counter the suite reads to see that a far chunk is not planned; workers add to it too, so only a delta on one thread means anything).
+static var plans_made := 0
 const MAX_PER_TILE := 4
+## A tuft grows only where the allowed layers carry at least this share of the blended surface weight under it.
+const MIN_LAYER_SHARE := 0.6
 const MIN_UP := 0.2   # a triangle whose normal leans under this (an overhang or wall) carries no cover
 
 static var _table_memo: Dictionary = {}   # fabric data is constant for a run: one instance, so `plan_signature` can use its hash
@@ -30,6 +34,10 @@ static func table() -> Dictionary:
 	_sig_mutex.unlock()
 	return t
 
+## The fabric's base draw distance (`fade.baseMetres`), the "normal" graphics choice.
+static func fade_base(t: Dictionary = {}) -> float:
+	return float((t if not t.is_empty() else table()).get("fade", {}).get("baseMetres", 60.0))
+
 ## Draw distance in metres: the fabric base, or the graphics option `nihon/graphics/ground_cover_distance`,
 ## clamped to the fabric's range. 0 in the option switches ground cover off.
 static func fade_metres(t: Dictionary = {}) -> float:
@@ -41,7 +49,7 @@ static func fade_metres(t: Dictionary = {}) -> float:
 	return clampf(v, float(f.get("minMetres", 20.0)), float(f.get("maxMetres", 160.0)))
 
 ## Share of candidate plants that survive at `distance` from the camera for draw distance `fade`: 1 in the near
-## third, easing down to `falloff` at the fade edge, 0 beyond it. Three steps, because the pool draws three
+## third, easing down to `falloff` at the fade edge, 0 beyond it. Three steps, because the cover is drawn in three
 ## distance bands (`band_range_end`).
 static func density_at(distance: float, fade: float, falloff: float) -> float:
 	if fade <= 0.0 or distance > fade:
@@ -60,6 +68,15 @@ static func band_of(rank: float, falloff: float) -> int:
 	if rank < (1.0 + falloff) * 0.5:
 		return 1
 	return 2
+
+## Fade margin (metres) of a band's visibility range: the cover dithers out over it instead of popping with its chunk.
+static func band_margin(fade: float) -> float:
+	return clampf(fade * 0.15, 2.0, 12.0)
+
+## Phase 319 — true when a chunk `ring` chunks from the player (Chebyshev) can show cover at draw distance `fade`: the
+## nearest edge of a chunk that far is `(ring - 1)` chunks out. Cover of a chunk past it is never planned.
+static func ring_in_range(ring: int, fade: float) -> bool:
+	return float(maxi(ring - 1, 0)) * float(VoxelConsts.CHUNK_SIZE) * VoxelConsts.TILE_SIZE <= fade + band_margin(fade)
 
 ## Visibility range end (metres) of band `band` for draw distance `fade`.
 static func band_range_end(band: int, fade: float) -> float:
@@ -93,6 +110,21 @@ static func dominant_layer(w0: PackedByteArray, w1: PackedByteArray, i: int) -> 
 			best = int(layer)
 	return best
 
+## Phase 319 (#779) — the share (0..1) of the surface weight under the point that belongs to `layers`: the three corner
+## weights blended by the barycentric `bary`, so a tuft is not placed where a dug-ground or neighbouring layer carries more
+## than `1 - MIN_LAYER_SHARE` of the blend, whatever the nearest corner's dominant layer says.
+static func layer_share(w0: PackedByteArray, w1: PackedByteArray, corners: Array, bary: Vector3, layers: Dictionary) -> float:
+	var share := 0.0
+	var total := 0.0
+	for i in 3:
+		var b := bary[i]
+		var w := TerrainWeights.unpack(w0, w1, int(corners[i]))
+		for layer in w:
+			total += float(w[layer]) * b
+			if layers.has(int(layer)):
+				share += float(w[layer]) * b
+	return share / total if total > 0.0 else 0.0
+
 ## What a plan depends on besides the mesh: a stored plan is used only when this matches (disk-cached builds outlive fabric edits).
 static func plan_signature(seed_v: int, biome: String, t: Dictionary) -> int:
 	# The fabric table (one constant instance) has its hash made once; any other dictionary is hashed now, so a table changed in place never reads a stale hash.
@@ -112,6 +144,7 @@ static func plan(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: St
 	var tab := t if not t.is_empty() else table()
 	if tab.is_empty():
 		return out
+	plans_made += 1
 	var verts: PackedVector3Array = arrays.get("vertices", PackedVector3Array())
 	var idx: PackedInt32Array = arrays.get("indices", PackedInt32Array())
 	var w0: PackedByteArray = arrays.get("custom0", PackedByteArray())
@@ -203,7 +236,7 @@ static func plan(arrays: Dictionary, chunk_pos: Vector2i, seed_v: int, biome: St
 					var alt := y - sea
 					if alt < float(k["altitudeMin"]) or alt > float(k["altitudeMax"]):
 						continue
-					if not layers.has(dominant_layer(w0, w1, int(hit["vertex"]))):
+					if layer_share(w0, w1, hit["corners"], hit["bary"], layers) < MIN_LAYER_SHARE:
 						continue
 					var f := hash01(seed_v, wx, wz, salt + 2)
 					out.append({
@@ -237,5 +270,5 @@ static func _surface_at(verts: PackedVector3Array, tris: Array, x: float, z: flo
 				v = tri[1]
 			elif l3 >= l1 and l3 >= l2:
 				v = tri[2]
-			best = { "y": y, "normal": tri[3], "vertex": v }
+			best = { "y": y, "normal": tri[3], "vertex": v, "corners": [tri[0], tri[1], tri[2]], "bary": Vector3(l1, l2, l3) }
 	return best
