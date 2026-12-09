@@ -9,6 +9,9 @@ const I18n := preload("res://src/core/i18n.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
 
 const BAR_CELLS := 10
+## Phase 321: plain ASCII, which every font covers (the block glyphs were missing from the default one).
+const BAR_FULL := "#"
+const BAR_EMPTY := "-"
 const NUMBER_LIFE_SEC := 1.1
 const NUMBER_RISE_M := 1.6
 const BAR_HEIGHT_M := 2.6
@@ -30,7 +33,7 @@ func _now() -> float:
 ## The text of a bar of `share`: filled cells then empty ones.
 static func bar_text(share: float) -> String:
 	var full := clampi(ceili(clampf(share, 0.0, 1.0) * BAR_CELLS), 0, BAR_CELLS)
-	return "▰".repeat(full) + "▱".repeat(BAR_CELLS - full)
+	return "[" + BAR_FULL.repeat(full) + BAR_EMPTY.repeat(BAR_CELLS - full) + "]"
 
 ## The bar's colour: green above half, yellow above a quarter, red below.
 static func bar_color(share: float) -> Color:
@@ -42,6 +45,14 @@ func on_detail(attacker_key: String, defender_key: String, outcome: String, dama
 	readout.on_detail(attacker_key, defender_key, outcome, damage, hp_share, _now())
 	for n: Dictionary in readout.take_numbers():
 		_spawn_number(n)
+
+## Phase 321 — the host's answer to the aim: the aimed creature's share ("" = the aim is on nothing).
+func on_aim(creature_key: String, share: float) -> void:
+	if creature_key == "":
+		readout.clear_aim(_now())
+	else:
+		readout.show_bars = bool(GameSettings.get_value("fight_bars"))
+		readout.on_aim(creature_key, share, _now())
 
 func _label() -> Label3D:
 	var l := Label3D.new()
@@ -82,12 +93,14 @@ func _process(_delta: float) -> void:
 	for key in shown:
 		var at: Vector3 = scene_position_fn.call(str(key)) if scene_position_fn.is_valid() else Vector3.INF
 		if not at.is_finite():
-			readout.forget(str(key))
+			if _bars.has(key):
+				(_bars[key] as Label3D).visible = false   # skip the frame: a position that cannot be read now may be later
 			continue
 		if not _bars.has(key):
 			_bars[key] = _label()
 		var share := readout.bar_share(str(key), now)
 		var l: Label3D = _bars[key]
+		l.visible = true
 		l.text = "%s\n%s" % [name_fn.call(str(key)) if name_fn.is_valid() else "", bar_text(share)]
 		l.modulate = bar_color(share)
 		l.position = at + Vector3(0.0, BAR_HEIGHT_M, 0.0)

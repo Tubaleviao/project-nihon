@@ -329,6 +329,7 @@ func _ready() -> void:
 	# Phase 35 — taming is per-player as well (the flag and companion live on the tamer's record), so it travels the same way.
 	GameBus.tame_intent.connect(_on_tame_intent); GameBus.attack_intent.connect(_m2.forward_attack_intent)
 	GameBus.ability_intent.connect(_m2.forward_ability_intent)   # Phase 229
+	GameBus.aim_target_intent.connect(_m2.forward_aim_intent)    # Phase 321
 	# Phase 85 — chat lines travel client → host as an intent; the host's posts (chat, announcements,
 	# command replies) travel back.
 	GameBus.chat_intent.connect(_on_chat_intent)
@@ -1059,6 +1060,12 @@ func _on_carry_intent(carcass_id: String, _player_id: String) -> void:
 func _on_carcass_drop_intent(_player_id: String) -> void:
 	if _role == Role.CLIENT:
 		_broadcast({ "type": "carcass_drop_intent" })
+
+func send_combat_damage(peer_id: int, attacker_key: String, defender_key: String, outcome: String, damage: float) -> void:
+	_m2.send_combat_damage(peer_id, attacker_key, defender_key, outcome, damage)
+
+func send_aim_share(peer_id: int, creature_key: String, share: float) -> void:
+	_m2.send_aim_share(peer_id, creature_key, share)
 
 func send_combat_hit(attacker_key: String, defender_key: String, outcome: String, position: Vector3, clip: String = "", damage: float = -1.0, hp_share: float = -1.0) -> void:
 	_m2.send_combat_hit(attacker_key, defender_key, outcome, position, clip, damage, hp_share)

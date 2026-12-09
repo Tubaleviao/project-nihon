@@ -7,7 +7,7 @@ extends RefCounted
 static func fall_to_zero(bot: Node, iid: String) -> Dictionary:
 	var battle: Node = bot._root._battle
 	var first: float = battle.hp_share(iid)
-	battle._hp_state[iid] = 1.0
+	battle.set_hp(iid, 1.0)   # a setter, not a poke at the record
 	var rounds := 0
 	while rounds < 6 and battle.hp_share(iid) > 0.0:
 		GameBus.admin_healed.emit()

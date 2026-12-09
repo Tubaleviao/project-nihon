@@ -801,6 +801,7 @@ func despawn_for_chunk(chunk_pos: Vector2i) -> void:
 		if _visuals != null:
 			_visuals.detach_silently(iid)
 		_instances.erase(iid)
+		GameBus.creature_despawned.emit(iid)
 		_last_broadcast.erase(iid)
 		_spatial.remove(iid)
 	if kept.is_empty():
@@ -933,6 +934,7 @@ func _release_instance(iid: String) -> void:
 	if _visuals != null:
 		_visuals.detach_silently(iid)
 	_instances.erase(iid)
+	GameBus.creature_despawned.emit(iid)
 	_last_broadcast.erase(iid)
 	_spatial.remove(iid)
 
