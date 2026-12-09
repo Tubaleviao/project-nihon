@@ -785,7 +785,7 @@ func client_aim_share(h: Node) -> void:
 		await h._await_settle(2.0 * h._time_scale)   # the answer reaches the client before the probe goes
 		h._root._creature.despawn_instance(AIM_PROBE_ID)
 		var ok := int(aimed["n"]) > 0
-		h._report("client_aim_share", h.verdict(ok, true), "host_answered" if ok else "aim_never_reached_host")
+		h._report("client_aim_share", h.verdict(ok, true), "aim_answered" if ok else "aim_never_reached_host")
 		return
 	var seen := { "share": -1.0 }
 	var on_share := func(key: String, share: float) -> void:
@@ -814,7 +814,7 @@ func client_aim_share(h: Node) -> void:
 	h._report_actual = false
 	h._report_position()
 	var full: bool = float(seen["share"]) == 1.0
-	h._report("client_aim_share", h.verdict(got and full, true), "share_received" if got and full else (
+	h._report("client_aim_share", h.verdict(got and full, true), "aim_answered" if got and full else (
 		"no_share_received" if not got else "share_not_full-%s" % str(seen["share"])))
 
 func client_attack_lands(h: Node) -> void:

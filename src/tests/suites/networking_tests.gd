@@ -2092,6 +2092,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "market_names_seller", "after each side's market naming the other seller (Phase 292)")
 	assert_eq(str(steps.pop_back().get("name", "")), "pick_mines_rock", "after a client mining rock with the pick it selected, held by the host with no needs-pick notice (Phase 314)")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_loot_synced", "after ground loot taken and dropped by a client")
+	assert_eq(str(steps.pop_back().get("name", "")), "client_aim_share", "after a client's aim at a creature answered with its HP share, to that client only (Phase 321)")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_attack_lands", "after a client's own swing reaching the host and coming back as the synced hit")
 	assert_eq(str(steps.pop_back().get("name", "")), "road_walk_synced", "after a client walking a host-laid road at road speed, corrected off it (Phase 235)")
 	assert_eq(str(steps.pop_back().get("name", "")), "ground_flatten_host", "after the host's own flatten mirrored by the client that did not act (Phase 301 review)")
