@@ -129,13 +129,18 @@ func _test_review_fixes() -> void:
 	var inv: Node = rig["inv"]
 	var before := float(inv.get_active_durability("WoodenRod"))
 	assert_eq(s.cast("p1", 0.0, -(FishingRules.reach() + 0.01)), "", "float noise past the reach is accepted")
-	assert_true(float(inv.get_active_durability("WoodenRod")) < before, "a cast wears the rod")
+	assert_eq(float(inv.get_active_durability("WoodenRod")), before, "a cast in flight has not worn the rod")
 	s.position_of = func(_pid: String) -> Variant: return Vector3(0, 4, 0)
 	s.tick(0.1)
 	assert_true(s.casting("p1"), "a jump does not cancel the cast")
 	rig["clock"]["t"] += 5.0
 	s.cancel("p1", "moved")
 	assert_eq(s.cast("p1", 0.0, -(FishingRules.reach() + 1.0)), "far", "well past the reach is refused")
+	s.position_of = func(_pid: String) -> Variant: return Vector3(0, 0, 0)
+	rig["clock"]["t"] += 5.0
+	assert_eq(s.cast("p1", 0.0, -5.0), "", "a cast starts")
+	s.tick(1000.0)
+	assert_true(float(inv.get_active_durability("WoodenRod")) < before, "a landed cast wears the rod")
 	_free(rig)
 
 func _test_yield_bonus() -> void:

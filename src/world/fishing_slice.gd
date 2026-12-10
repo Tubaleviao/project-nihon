@@ -71,8 +71,6 @@ func cast(pid: String, dx: Variant, dz: Variant) -> String:
 	var kind := _kind_along(p, Vector2(float(dx), float(dz)))
 	if kind == "" or FishingRules.water(kind).is_empty():
 		return "no_water"
-	if inv.has_method("use_item") and not inv.use_item(rod, "fish"):   # each cast wears the rod one point
-		return "no_rod"
 	_casts[pid] = { "kind": kind, "remaining": FishingRules.wait_seconds(kind, _roll()), "origin": p, "rod": rod }
 	GameBus.fish_cast_started.emit(pid, kind, float(_casts[pid]["remaining"]))
 	return ""
@@ -118,6 +116,11 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 	var skill := WorkSkills.bonus_skill(FishingRules.rod_work(), "yield")
 	var tier := str(registry.get_skill_tier(pid, skill)) if skill != "" and registry.has_method("get_skill_tier") else ""
 	var factor := WorkSkills.bonus_factor(skill, tier) if skill != "" else 1.0
+	var rod := str(c.get("rod", ""))
+	# Each cast wears the rod one point when it lands (worn at the cast, a last-point rod broke and cancelled its own cast).
+	if rod != "" and inv.has_method("use_item") and not inv.use_item(rod, "fish"):
+		GameBus.fish_resolved.emit(pid, "", 0, "no_rod")
+		return
 	var got := FishingRules.catch_of(str(c["kind"]), factor, _roll(), _roll())
 	if got.is_empty():
 		GameBus.fish_resolved.emit(pid, "", 0, "no_water")
