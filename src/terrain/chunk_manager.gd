@@ -17,10 +17,8 @@ extends Node
 ## `add_task` + `wait_for_task_completion` in the same frame, which is the
 ## synchronous build again with extra ceremony.
 ##
-## Phase 42 review pass 9 — the resolve is on the worker too. Until then the main thread paid it
-## per dispatch: ~43 ms of per-tile work (measured, see the split probe) against a 16.7 ms frame,
-## i.e. the stall the phase exists to remove was still being paid on the main thread, once per
-## frame. What the main thread keeps is the noise generation and a handful of copies.
+## Phase 42 review pass 9 — the resolve is on the worker too: the main thread had paid ~43 ms of per-tile work
+## per dispatch (measured, see the split probe) against a 16.7 ms frame. It keeps the noise generation and a few copies.
 ##
 ## The phase also gates the BOOT on the first ring: `build_first_ring(center)` marks
 ## the 9 chunks at Chebyshev 0..1 and queues them ahead of the rest, and
@@ -1121,7 +1119,8 @@ func _exit_tree() -> void:
 	for task_id in _builds.keys():
 		if task_id >= 0:
 			WorkerThreadPool.wait_for_task_completion(task_id)
-	_builds.clear(); _m1.flush_disk()   # Phase 244: queued cache writes finish before exit
+	_builds.clear()
+	_m1.flush_disk()   # Phase 244: queued cache writes finish before exit
 	if _reads_async():
 		region_streamer.flush_reads()   # an unawaited worker task aborts the pool at exit
 	# Phase 114 — records created this session reach the disk before the process goes (a blocked or
@@ -1221,6 +1220,7 @@ func _apply_build_entry(task_id: int) -> bool:
 	var key: String = str(entry["key"])
 	var result: Array = entry["result"]
 	worker_usec += int(result[2]) if result.size() > 2 else 0   # Phase 190: the work was done, attached or not
+	_m1.flush_gen_write(entry)   # Phase 319: a heightmap this build generated is stored on a cache worker
 	if bool(entry.get("superseded", false)):
 		return false   # a later dispatch for this chunk owns the mesh
 	if not _loaded.has(key):

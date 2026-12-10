@@ -16,7 +16,21 @@ const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
 
 ## Bump when the mesh builders' output changes shape (a stale mesh is a miss).
-const MESHER_VERSION := 3   # 2: walls beside air reach bedrock (#612), coarse floors at bedrock (#614); 3: rocky-band soil thinning gated on the record version (#774)
+## Phase 319 (#759) — the mesher is keyed by a digest of the files that decide a built mesh, not by a hand-bumped number a
+## change can forget: any edit to one of these scripts, or to a terrain material (`TERRAIN_MATERIAL_DIR`), gives every
+## chunk a new key and the old entries age out. A file that cannot be read stands in as its path, so a build without
+## the sources still keys by something stable.
+const MESHER_SOURCES := [
+	"res://src/terrain/voxel_build.gd", "res://src/terrain/voxel_mesh.gd", "res://src/terrain/voxel_smooth.gd",
+	"res://src/terrain/voxel_coarse.gd", "res://src/terrain/voxel_lod.gd", "res://src/terrain/voxel_consts.gd",
+	"res://src/terrain/voxel_shape.gd", "res://src/terrain/voxel_runs.gd", "res://src/terrain/terrain_weights.gd",
+	"res://src/terrain/terrain_blend.gd", "res://src/terrain/seam_wrap.gd", "res://src/terrain/native_builder.gd",
+	"res://src/terrain/fresh_water_mesh.gd", "res://src/terrain/biome_blend.gd", "res://src/terrain/boulders_rules.gd",
+	"res://src/terrain/ore_field.gd", "res://src/terrain/world_shape.gd", "res://src/terrain/hydrology.gd",
+	"res://src/terrain/edit_remesh.gd", "res://src/core/mesh_util.gd", "res://src/terrain/voxel_slice.gd",
+	"res://src/terrain/ground_cover_rules.gd",   # the cached `cover_plan` is planned by these rules
+]
+const TERRAIN_MATERIAL_DIR := "res://godot/terrain_materials/"
 const DEFAULT_MAX_BYTES := 512 * 1024 * 1024
 
 var root: String
@@ -29,13 +43,21 @@ var _files: Dictionary = {}   # "layer/rx.rz" -> RegionLayerFile
 var _lru: Dictionary = {}     # "layer/rx.rz#idx" -> bytes; insertion order is recency, oldest first
 var _keys: Dictionary = {}    # "layer/rx.rz#idx" -> the key this cache last wrote there (absent after a scan)
 var _bytes: int = 0
+## Phase 319: false until the files on disk are counted (`_scan`, on a worker when `async_scan`); a probe of a chunk
+## no counted entry covers is a miss without touching its region file once the scan is done.
+var _scanned := false
+## Probes that had to read a region file (the key index could not answer): what the suite watches.
+var region_probes: int = 0
 var _tasks: Array = []
 
-func _init(dir: String, cap: int = DEFAULT_MAX_BYTES) -> void:
+func _init(dir: String, cap: int = DEFAULT_MAX_BYTES, async_scan: bool = false) -> void:
 	root = dir if dir.ends_with("/") else dir + "/"
 	max_bytes = cap
 	DirAccess.make_dir_recursive_absolute(root)
-	_scan()
+	if async_scan:
+		run_async(_scan)
+	else:
+		_scan()
 
 func bytes() -> int:
 	return _bytes
@@ -45,8 +67,47 @@ func entry_count() -> int:
 
 ## The key a build's inputs make: the generator's versions, the mesher's, and the build's own signature.
 static func key_of(parts: Array) -> int:
-	var h := str([TerrainSliceScript.WORLDGEN_VERSION, TerrainSliceScript.worldgen_fingerprint(), MESHER_VERSION, parts]).sha256_text()
+	var h := str([TerrainSliceScript.WORLDGEN_VERSION, TerrainSliceScript.worldgen_fingerprint(), mesher_digest(), parts]).sha256_text()
 	return h.substr(0, 15).hex_to_int()
+
+static var _digest := ""
+static var _digest_mutex := Mutex.new()
+## The digest of the mesher scripts and the terrain material table, computed once (the suite sets `_digest` to test a change).
+static func mesher_digest() -> String:
+	_digest_mutex.lock()
+	if _digest == "":
+		var parts: Array = []
+		var paths: Array = MESHER_SOURCES.duplicate()
+		var d := DirAccess.open(TERRAIN_MATERIAL_DIR)
+		if d != null:
+			var names := Array(d.get_files())
+			names.sort()
+			for n in names:
+				paths.append(TERRAIN_MATERIAL_DIR + str(n))
+		for path in paths:
+			var h := FileAccess.get_sha256(path)
+			parts.append([path, h if h != "" else "unreadable"])
+		# An export may remap or compile the sources (unreadable above) and the native builder is not a script:
+		# the game version and the extension binary keep a release from reusing the last release's meshes.
+		parts.append(str(ProjectSettings.get_setting("application/config/version", "")))
+		parts.append(_native_digest())
+		_digest = str(parts).sha256_text()
+	var out := _digest
+	_digest_mutex.unlock()
+	return out
+
+static func _native_digest() -> String:
+	var out: Array = []
+	for g in ["res://native/", "res://bin/"]:
+		var d := DirAccess.open(g)
+		if d == null:
+			continue
+		var names := Array(d.get_files())
+		names.sort()
+		for n in names:
+			if str(n).get_extension() in ["so", "dll", "dylib", "wasm"]:
+				out.append([n, FileAccess.get_sha256(g + str(n))])
+	return str(out)
 
 ## A key for a layer that does not depend on the mesher.
 static func gen_key_of(parts: Array) -> int:
@@ -83,18 +144,45 @@ func _scan() -> void:
 		var fname: String = pair[1]
 		var n := fname.trim_suffix(".bin")
 		var f := RegionLayerFile.new(root + fname)
-		_files[n] = f
-		var es := f.entries()
+		var es := f.entries()   # reads the file's header: outside the cache's lock
+		_mutex.lock()
+		if not _files.has(n):   # a write or probe may have opened it already: one instance per file
+			_files[n] = f
 		for idx in es:
-			_lru["%s#%d" % [n, idx]] = int(es[idx])
+			var lk := "%s#%d" % [n, idx]
+			if _lru.has(lk):
+				continue   # written while the scan ran: that entry is fresher than the header the scan read
+			_lru[lk] = int(es[idx])
 			_bytes += int(es[idx])
+		_mutex.unlock()
+	_mutex.lock()
+	_scanned = true
+	_mutex.unlock()
 
 ## True when the entry for `chunk` carries `key`.
+## Phase 319: answered from the key index (what this cache wrote, or has already confirmed) and, once the scan is done,
+## from the entry table (no entry there is a miss) without a region file read; only an entry of an earlier session
+## whose key is not known yet reads its 16-byte head, and remembers the answer.
 func probe(layer: String, chunk: Vector2i, key: int) -> bool:
 	_mutex.lock()
+	var k := _lru_key(layer, chunk)
+	if _keys.has(k):
+		var known: bool = int(_keys[k]) == key
+		_mutex.unlock()
+		return known
+	if _scanned and not _lru.has(k):
+		_mutex.unlock()
+		return false
 	var f := _file(layer, chunk)
+	region_probes += 1
 	_mutex.unlock()
-	return f.has(RegionLayerFile.index_of(chunk), key)
+	var ok := f.has(RegionLayerFile.index_of(chunk), key)
+	if ok:
+		_mutex.lock()
+		if _lru.has(k):
+			_keys[k] = key
+		_mutex.unlock()
+	return ok
 
 ## The raw bytes stored for `chunk`, or empty. A hit makes the entry the most recently used.
 func read(layer: String, chunk: Vector2i, key: int) -> PackedByteArray:
@@ -220,10 +308,13 @@ static func encode(arrays: Dictionary, heightmap: Array) -> PackedByteArray:
 		if k == "shape":
 			continue
 		if k == "shape_parts":
-			for s in (v as Array):
-				if not s is ConcavePolygonShape3D:
+			for s in (v as Array):   # shapes (main-thread callers) or their faces already read (a worker's snapshot)
+				if s is ConcavePolygonShape3D:
+					parts.append((s as ConcavePolygonShape3D).get_faces())
+				elif s is PackedVector3Array:
+					parts.append(s)
+				else:
 					return PackedByteArray()
-				parts.append((s as ConcavePolygonShape3D).get_faces())
 			continue
 		if v is Object:
 			return PackedByteArray()

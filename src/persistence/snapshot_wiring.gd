@@ -338,7 +338,16 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 		# Phase 245: a host without a bake draws its rivers from the local trace, so this client skips the bake.
 		var host_hash := str(data.get("planetBakeHash", ""))
 		# Phase 302: a host that sends no macro flag (worldgen 14) keeps the noise macro height under its baked rivers.
-		root._terrain.set_world_seed(int(data["seed"]), bool(data.get("planetBake", false)), bool(data.get("planetBakeMacro", false)), TerrainSlice.sanitize_world_version(data.get("worldgenVersion", null)))
+		root._terrain.set_world_seed(int(data["seed"]), bool(data.get("planetBake", false)), bool(data.get("planetBakeMacro", false)), TerrainSlice.sanitize_world_version(data.get("worldgenVersion", null)), true)
+		_snapshot_serial += 1
+		var serial := _snapshot_serial
+		while root._terrain != null and root._terrain.bake_pending:   # Phase 319 (#761): the bake runs on a worker; nothing is built from this seed until it lands
+			await root._terrain.bake_adopted
+		# The bake wait may outlast the connection or the terrain (as in `_on_planet_bake_fetched`).
+		if not root._is_client or root._terrain == null or root._networking == null:
+			return
+		if serial != _snapshot_serial:
+			return   # a newer snapshot arrived while this one waited; it applies the whole state, this stale call must not run over it
 		if host_hash != "" and root._terrain.planet_bake_hash() != host_hash:
 			Diag.warn("Snapshot: this client's planet bake (%s) differs from the host's (%s): rivers may differ" % [
 				root._terrain.planet_bake_hash().substr(0, 12), host_hash.substr(0, 12)])

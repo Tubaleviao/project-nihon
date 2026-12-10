@@ -6,6 +6,7 @@ const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 
 func register() -> void:
 	_run_test("voxel: a chunk-local build keeps far-from-origin vertices small and exact", _test_voxel_local_build_far_chunk)
+	_run_test("voxel: an empty or short stored heightmap answers from the sampler, never an out-of-range read", _test_short_heightmap_guard)
 	_run_test("chunk: deplete-only edits request no neighbour rebuild", _test_seam_deplete_only)
 	_run_test("chunk: a border height edit rebuilds only that neighbour", _test_seam_east_border_edit)
 	_run_test("chunk: late edits rebuild the neighbour across the border", _test_seam_late_edits)
@@ -2963,3 +2964,16 @@ func _builder_inventory(v) -> InventorySlice:
 	inv.add_item("StoneHammer", 1)
 	_rig_hand(inv, "StoneHammer")   # Phase 309: and holds it
 	return inv
+
+
+func _test_short_heightmap_guard() -> void:
+	var v := VoxelSlice.new()
+	add_child(v)
+	v._heightmaps["0,0"] = []
+	assert_true(v._base_top_for_tile(Vector2i(24, 31)) == v.BEDROCK_DEPTH, "an empty map with no terrain slice reads bedrock, no error")
+	var short: Array = []
+	short.resize(100)
+	short.fill(3.0)
+	v._heightmaps["0,0"] = short
+	assert_true(v._base_top_for_tile(Vector2i(63, 63)) == v.BEDROCK_DEPTH, "a short map is not indexed past its end")
+	v.free()

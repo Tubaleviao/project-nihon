@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 321 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,12 +40,11 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 319 | Terrain cleanup sweep: ground cover, the planet bake, the drawn-ground probe and the chunk cache |
-| 2 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
-| 3 | 299 | Many registries: signed entries, gossip and no single owner |
-| 4 | 322 | Fishing: a rod, open water and a catch |
-| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
+| 2 | 299 | Many registries: signed entries, gossip and no single owner |
+| 3 | 322 | Fishing: a rod, open water and a catch |
+| 4 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 5 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -1078,7 +1077,26 @@ criteria below.
 - Suite: the newcomer grounds still yield at least one stone and one branch within the tutorial's reach of spawn.
   Playtest `gather` and `tutorial` steps stay green.
 
-## Phase 319 — Terrain cleanup sweep: ground cover, the planet bake, the drawn-ground probe and the chunk cache
+## Phase 319 — Terrain cleanup sweep: ground cover, the planet bake, the drawn-ground probe and the chunk cache (done)
+
+**Built.** #779: `GroundCover.ground_cover_for` takes the chunk's ring distance and plans nothing past the fade
+(`GroundCoverRules.ring_in_range`, also on the build worker), one shared material per kind, a fade margin and
+`VISIBILITY_RANGE_FADE_SELF` on each band, `GroundCoverRules.layer_share` (barycentric blend of every layer weight, at
+least `MIN_LAYER_SHARE`), `GameSettings.ground_cover_metres` ("normal" is the fabric base, choices from the table),
+`cellTiles` removed from the fabric. #761: `TerrainSlice.set_world_seed(..., async_bake)` / `begin_bake_async` run the
+bake on a `BakeJob` worker and fire `bake_adopted` (the client's snapshot handler awaits it); the x-seam wrap
+(`_test_bake_wraps_seam`, bake version 18) and the baked river surface against the baked ground
+(`_test_bake_runtime_carve`, `_test_bake_hydrology`) were already built with Phases 232 and 302 and keep their tests.
+#787: `DrawnGround.surface_at` reads a 128 m cell index rebuilt on `ChunkSurface.generation`, far LOD surfaces hold no
+vertex grid (`probe` false, tested), `CameraClearance.voxel_length` keeps its tile runs for `KEEP_MS`. #759: the mesh
+key folds a digest of the mesher scripts and terrain materials (`DiskChunkCache.mesher_digest`, no `MESHER_VERSION`),
+`probe` answers from the key index and the scanned entry table (`region_probes`), `_scan` runs on a worker
+(`async_scan`), `encode` and `gen.write` run on cache workers (`flush_gen_write`), the crowd `combat_hit` rate is
+tested, `chunk_manager.gd` lost its joined line, and `playtest_bot.gd` / `net_harness.gd` gave steps to
+`playtest_mount.gd`, `playtest_harvest.gd`, `net_harness_damage.gd` and `net_harness_gesture.gd` and lost their `;`
+joins (audit test). Left as is, with reasons: `_has_placed` scans runs only on a build that already walks them (worker),
+the region file's `remove` rewrites a tail only at the byte cap, the coarse seam strips and the shared gather helper
+stay as they are (worker-side cost, no measured budget breach), and the mesh key still omits a guessed neighbour map.
 
 Filed by autopilot on 2026-12-08 to bring the open `autopilot-followup` issues back under the debt cap of 10 (13 open
 on that day). Four terrain review leftovers, every item resolved (fixed, or closed with a test or a comment that

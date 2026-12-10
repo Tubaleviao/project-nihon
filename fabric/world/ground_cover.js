@@ -14,9 +14,8 @@ const { defineEntity } = require('@newel/core')
 // - `alignToNormal`: grass leans with the surface, bushes stay upright.
 // - `detail`: the finest mesh levels of detail the kind grows on; 'full' = full-detail chunks only, 'coarse' = coarse too.
 // - `windSway`: amplitude (metres at the tip) of the vertex-shader sway.
-// - `meshKey`: the placeholder mesh the pool draws, generated in code (no art needed).
+// - `meshKey`: the placeholder mesh the cover draws, generated in code (no art needed).
 const TILE_METRES = 2        // placement tile: one candidate plant per kind per tile, thinned by density
-const CELL_TILES = 8         // tiles per streamed cell edge (cells are what the pool fills around the camera)
 const DENSITY_MAX = 400      // tufts per 100 m2: a typo guard (one candidate per 2 m tile caps real density at 25)
 const FADE = { baseMetres: 60, minMetres: 20, maxMetres: 160, falloff: 0.5 } // density multiplier at the fade edge = falloff
 
@@ -37,7 +36,7 @@ const KINDS = {
 }
 
 function groundCoverData() {
-  return JSON.parse(JSON.stringify({ tileMetres: TILE_METRES, cellTiles: CELL_TILES, densityMax: DENSITY_MAX, fade: FADE, kinds: KINDS }))
+  return JSON.parse(JSON.stringify({ tileMetres: TILE_METRES, densityMax: DENSITY_MAX, fade: FADE, kinds: KINDS }))
 }
 
 // refs: { biomes: [names], terrainMaterials: { name: { dugGround } }, seaLevel, maxHeight }
@@ -57,7 +56,6 @@ function groundCoverProblems(d, refs) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v)
   if (!d || typeof d !== 'object') return ['groundCover must be an object']
   if (!(num(d.tileMetres) && d.tileMetres > 0)) p.push('tileMetres must be a number > 0')
-  if (!(Number.isInteger(d.cellTiles) && d.cellTiles >= 1)) p.push('cellTiles must be an integer >= 1')
   if (!(num(d.densityMax) && d.densityMax > 0)) p.push('densityMax must be a number > 0')
   const f = d.fade || {}
   if (!(num(f.minMetres) && num(f.maxMetres) && num(f.baseMetres) && f.minMetres > 0 && f.minMetres <= f.baseMetres && f.baseMetres <= f.maxMetres)) p.push('fade needs 0 < minMetres <= baseMetres <= maxMetres')
@@ -105,7 +103,6 @@ const GroundCover = defineEntity({
   fields: {
     id:         { type: 'uuid', primaryKey: true },
     tileMetres: { type: 'decimal', description: 'Edge of a placement tile in metres', defaultValue: TILE_METRES },
-    cellTiles:  { type: 'integer', description: 'Tiles per streamed cell edge', defaultValue: CELL_TILES },
     densityMax: { type: 'decimal', description: 'Largest tufts per 100 m2 any biome may have', defaultValue: DENSITY_MAX },
     fade:       { type: 'json', description: '{ baseMetres, minMetres, maxMetres, falloff }: draw distance (scaled by the graphics option) and the density share left at its edge', defaultValue: FADE },
     kinds:      { type: 'json', description: '{ <kind>: { materials, biomes {biome: per 100 m2}, slopeMin/Max, altitudeMin/Max, scaleMin/Max, alignToNormal, detail, windSway, meshKey } }', defaultValue: KINDS },

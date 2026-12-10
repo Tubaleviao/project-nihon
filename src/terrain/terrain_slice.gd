@@ -265,14 +265,18 @@ static func adopt_record_circumference(rec: Dictionary) -> void:
 ## off the world record (authoritative boot) or out of the host's join snapshot
 ## (client) BEFORE any chunk is requested, so every height in the session comes
 ## from the same noise field.
-func set_world_seed(seed_v: int, with_bake: bool = true, bake_macro: bool = true, world_version: int = -1) -> void:
+## Phase 319 (#761): with `async_bake` a bake that is not already on disk runs on a worker (`BakeJob`) and the call
+## returns at once with `bake_pending` true; `bake_adopted` fires once the rivers are the baked ones. A caller that
+## builds terrain from this seed awaits it (the client's snapshot handler does), so no chunk is built from the
+## local river trace while the bake runs.
+func set_world_seed(seed_v: int, with_bake: bool = true, bake_macro: bool = true, world_version: int = -1, async_bake: bool = false) -> void:
 	_world_seed = seed_v
 	seed_adopted = true
 	_corner_mutex.lock()
 	_corner_caches.clear()
 	_corner_mutex.unlock()
 	_noise.seed = seed_v
-	_adopt_planet_bake(seed_v, with_bake, bake_macro, world_version)
+	_adopt_planet_bake(seed_v, with_bake, bake_macro, world_version, async_bake)
 
 ## Phase 245 — the planet bake for this seed: read from `user://bake/` when its hash checks out, else baked
 ## now (about 6 s natively) and saved, then handed to `Hydrology` so the rivers are the baked ones. A client
@@ -280,29 +284,110 @@ func set_world_seed(seed_v: int, with_bake: bool = true, bake_macro: bool = true
 ## file is baked again. Off under `--run-tests`, whose many seeds would each pay for a bake.
 ## Phase 302: with `bake_macro` (a world recorded at `MACRO_BAKE_WORLDGEN_VERSION` or later) the macro height is
 ## the bake's too.
-func _adopt_planet_bake(seed_v: int, with_bake: bool = true, bake_macro: bool = true, world_version: int = -1) -> void:
+func _adopt_planet_bake(seed_v: int, with_bake: bool = true, bake_macro: bool = true, world_version: int = -1, async_bake: bool = false) -> void:
+	var running := _bake_job   # a re-sent snapshot for the same bake keeps its worker (two writers on one file would tear it)
+	_bake_job = null
 	Hydrology.clear_all_bakes()   # no bake of another seed or circumference outlives this call
 	_bake_hash = ""
 	_bake_dict = {}
 	_bake_plan = {}
-	if not with_bake:   # the caller keeps the local river trace (an old world, a host without a bake): no bake to pay for
-		return
-	if "--run-tests" in OS.get_cmdline_user_args():
+	if not with_bake or "--run-tests" in OS.get_cmdline_user_args():   # the caller keeps the local river trace
+		_bake_job = running
+		_abandon_bake_job()
 		return
 	var circ := float(circumference_chunks()) * CHUNK_METERS
 	# Phase 302 — the bake runs the algorithm of the world's worldgen version: a world recorded at 14 (whose
 	# macro height stays the noise shape, `bake_macro` false) keeps the Phase 245 bake and file, so its baked
 	# rivers never move beside its recorded chunks; a newer world (macro from the bake) gets the newest.
 	var plan := plan_for_world(seed_v, bake_macro, world_version)
+	if async_bake and running != null and not plan.is_empty() and str(running.plan.get("path", "")) == str(plan.path) and not running.is_done():
+		_bake_job = running
+		_bake_plan = plan
+		_bake_macro = bake_macro
+		bake_pending = true
+		return
+	if not async_bake and running != null and not plan.is_empty() and str(running.plan.get("path", "")) == str(plan.path) and not running.is_done():
+		running.finish()   # a synchronous adoption of the file a worker is still writing waits for it: one writer, then a read
+	_bake_job = running
+	_abandon_bake_job()
 	if plan.is_empty():   # an older, larger planet keeps the local river trace
 		return
 	_bake_plan = plan
-	# Phase 302 — the host's boot has usually baked this file off the main thread already (`BakeBoot`): a read.
+	if async_bake and not FileAccess.file_exists(str(plan.path)):
+		if begin_bake_async(plan, bake_macro):
+			return
+	_install_bake(plan, seed_v, circ, bake_macro)
+
+## Phase 302 — the host's boot has usually baked this file off the main thread already (`BakeBoot`): a read.
+func _install_bake(plan: Dictionary, seed_v: int, circ: float, bake_macro: bool) -> void:
 	var r := PlanetBake.ensure(str(plan.path), seed_v, int(plan.w), int(plan.h), circ, PlanetBake.RIVER_FLOW, "", Callable(), int(plan.version))
 	Hydrology.use_bake(seed_v, r.bake, circ, bake_macro)
 	_bake_hash = str(r.hash)
 	_bake_dict = r.bake
 	print("[World] planet bake %s (%s)" % [str(r.hash).substr(0, 12), "read" if r.loaded else "baked"])
+
+## Phase 319 (#761) — a bake running on a worker; the main thread keeps the local trace until it lands.
+signal bake_adopted
+var bake_pending := false
+var _bake_job: BakeJob = null
+var _bake_macro := true
+
+## Start `plan` (see `plan_for_world`) on a worker thread; `bake_pending` is true until `bake_adopted`. False (nothing
+## started) when the plan is empty.
+func begin_bake_async(plan: Dictionary, bake_macro: bool) -> bool:
+	_abandon_bake_job()
+	var job := BakeJob.new()
+	job.plan = plan
+	if not job.start():
+		return false
+	_bake_job = job
+	_bake_plan = plan
+	_bake_macro = bake_macro
+	bake_pending = true
+	return true
+
+## The bake's own progress (0..1) for a loading screen, 1 when nothing is pending.
+func bake_progress() -> float:
+	return float(_bake_job.snapshot().overall) if _bake_job != null else 1.0
+
+func _process(_delta: float) -> void:
+	if _bake_job != null and _bake_job.is_done():
+		_finish_bake_job()
+	var i := _orphan_jobs.size() - 1
+	while i >= 0:
+		if (_orphan_jobs[i] as BakeJob).is_done():
+			(_orphan_jobs[i] as BakeJob).finish()
+			_orphan_jobs.remove_at(i)
+		i -= 1
+
+## The finished job's file is read in a blink and installed; then `bake_adopted` fires.
+func _finish_bake_job() -> void:
+	var job := _bake_job
+	_bake_job = null
+	job.finish()
+	bake_pending = false
+	var plan := _bake_plan
+	_install_bake(plan, int(plan.seed), float(plan.circ), _bake_macro)
+	bake_adopted.emit()
+
+## A new seed while a bake runs: its job's result is not wanted (the worker finishes and saves its file, which a later
+## adoption of the same seed reads). It is kept in `_orphan_jobs` and joined once done, so no thread outlives its node.
+func _abandon_bake_job() -> void:
+	if _bake_job == null:
+		return
+	_orphan_jobs.append(_bake_job)
+	_bake_job = null
+	bake_pending = false
+	bake_adopted.emit.call_deferred()   # a waiter must not hang on a job nobody will finish; it re-checks `bake_pending`
+
+## Abandoned jobs, joined by `_process` once done (a Thread must be waited on) and at exit.
+var _orphan_jobs: Array = []
+
+func _exit_tree() -> void:
+	_abandon_bake_job()
+	for job in _orphan_jobs:
+		(job as BakeJob).finish()
+	_orphan_jobs.clear()
 
 ## Hex hash of the bake in use ("" without one); the host sends it so a client can tell its own bake differs.
 var _bake_hash := ""

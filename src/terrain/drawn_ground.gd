@@ -7,8 +7,57 @@ extends RefCounted
 ## Extent (m) a rect cache is trusted at; the rect of each surface is cached in its meta.
 const RECT_META := "ground_rect"
 
+const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
+
+## Phase 319 (#787): the indexed surfaces by the 128 m cell their extent covers (scene space), rebuilt when a surface
+## appears, is indexed, moves or leaves (`ChunkSurface.generation`), so a query reads the few surfaces over its cell
+## instead of walking the whole group.
+const CELL_M := 128.0
+static var _cells: Dictionary = {}
+static var _cells_generation := -1
+## Rebuilds of the cell index so far (the suite reads it).
+static var index_rebuilds := 0
+
+static func _cell_of(xz: Vector2) -> Vector2i:
+	return Vector2i(floori(xz.x / CELL_M), floori(xz.y / CELL_M))
+
+static var _pending: Array = []
+
+static func _ensure_cells(tree: SceneTree) -> void:
+	# A surface skipped for its worker index still running: asking adopts a finished one, which bumps the generation.
+	for s in _pending:
+		if is_instance_valid(s):
+			s.call("index_pending")
+	if _cells_generation == ChunkSurface.generation:
+		return
+	_cells = {}
+	_pending = []
+	_cells_generation = ChunkSurface.generation
+	index_rebuilds += 1
+	for n in tree.get_nodes_in_group("drawn_ground"):
+		var s := n as Node3D
+		if s == null or not s.is_inside_tree():
+			continue
+		if s.call("index_pending"):
+			_pending.append(s)
+			continue
+		var r := surface_rect(s)
+		var lo := _cell_of(r.position)
+		var hi := _cell_of(r.end)
+		for cx in range(lo.x, hi.x + 1):
+			for cz in range(lo.y, hi.y + 1):
+				var k := Vector2i(cx, cz)
+				if not _cells.has(k):
+					_cells[k] = []
+				(_cells[k] as Array).append(s)
+
 ## The surface a surface's local rect and position cover `scene_xz` with, newest first. `null` when none does.
 static func surface_at(tree: SceneTree, scene_xz: Vector2) -> Node:
+	_ensure_cells(tree)
+	return surface_in(_cells.get(_cell_of(scene_xz), []), scene_xz)
+
+## The same walk over the whole group (what `surface_at` answered before the cell index; the suite compares them).
+static func surface_at_walk(tree: SceneTree, scene_xz: Vector2) -> Node:
 	return surface_in(tree.get_nodes_in_group("drawn_ground"), scene_xz)
 
 ## `surface_at` over a list of surfaces (a snapshot from `surfaces_near`, or the whole group).

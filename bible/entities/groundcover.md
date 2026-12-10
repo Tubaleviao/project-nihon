@@ -13,7 +13,6 @@ Grass tufts and bushes on natural ground: per kind the terrain materials, biome 
 | ---- | ---- | -------- | ----------- |
 | `id` | uuid | yes |  |
 | `tileMetres` | decimal | yes | Edge of a placement tile in metres |
-| `cellTiles` | integer | yes | Tiles per streamed cell edge |
 | `densityMax` | decimal | yes | Largest tufts per 100 m2 any biome may have |
 | `fade` | json | yes | { baseMetres, minMetres, maxMetres, falloff }: draw distance (scaled by the graphics option) and the density share left at its edge |
 | `kinds` | json | yes | { <kind>: { materials, biomes {biome: per 100 m2}, slopeMin/Max, altitudeMin/Max, scaleMin/Max, alignToNormal, detail, windSway, meshKey } } |

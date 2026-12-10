@@ -21,6 +21,10 @@ func register() -> void:
 	_run_test("ground cover: a plant stands on the mesh and grass leans with it, bushes stay upright", _test_on_surface)
 	_run_test("ground cover: a stored plan counts only when its signature matches, and sway uses a shared material", _test_stored_plan)
 	_run_test("ground cover: plan_signature is stable for equal inputs and differs with seed, biome or table", _test_plan_signature)
+	_run_test("ground cover: a chunk beyond the fade plans nothing on the main thread (#779)", _test_beyond_fade)
+	_run_test("ground cover: bands fade over a margin and one kind shares one material (#779)", _test_fade_margin_and_material)
+	_run_test("ground cover: a tuft is not placed where a dug or edge layer weight passes the filter (#779)", _test_layer_share)
+	_run_test("ground cover: the graphics choices come from the table and \"normal\" from the fabric base (#779)", _test_settings_from_table)
 	_run_test("ground cover: the node holds one multimesh per kind and band and is absent when off", _test_node)
 
 func _layer(name: String) -> int:
@@ -222,6 +226,74 @@ func _test_stored_plan() -> void:
 	assert_true(node != null, "a stale stored plan is replanned")
 	if node != null:
 		node.free()
-	assert_true(GroundCover.material(0.1) == GroundCover.material(0.1), "one material per sway amount")
-	assert_true(GroundCover.material(0.1) != GroundCover.material(0.2), "another sway, another material")
+	assert_true(GroundCover.material("GrassTuft", 0.1) == GroundCover.material("GrassTuft", 0.2), "one material per kind")
+	assert_true(GroundCover.material("GrassTuft") != GroundCover.material("Bush"), "another kind, another material")
 	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)
+
+## #779 — a chunk past the fade (by ring distance) returns no node and plans nothing, even with no stored plan.
+func _test_beyond_fade() -> void:
+	var g := _layer("TerrainGrass")
+	var old: Variant = ProjectSettings.get_setting("nihon/graphics/ground_cover_distance", null)
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", 60.0)
+	assert_true(Rules.ring_in_range(0, 60.0) and Rules.ring_in_range(2, 60.0), "the player's chunk and its neighbours are in range")
+	assert_false(Rules.ring_in_range(6, 60.0), "six chunks out (160 m) is past a 60 m fade")
+	var far := GroundCover.ground_cover_for(_flat(g), Vector2i(0, 0), 3, "TemperateGrassland", 6)
+	assert_true(far == null, "a far chunk has no cover")
+	var plans_before := Rules.plans_made
+	GroundCover.ground_cover_for(_flat(g), Vector2i(0, 0), 3, "TemperateGrassland", 6)
+	assert_eq(Rules.plans_made, plans_before, "and was not planned")
+	var near := GroundCover.ground_cover_for(_flat(g), Vector2i(0, 0), 3, "TemperateGrassland", 1)
+	assert_true(near != null, "a near chunk grows cover")
+	assert_true(Rules.plans_made > plans_before, "and was planned")
+	if near != null:
+		near.free()
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)
+
+func _test_fade_margin_and_material() -> void:
+	var g := _layer("TerrainGrass")
+	var old: Variant = ProjectSettings.get_setting("nihon/graphics/ground_cover_distance", null)
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", 60.0)
+	var node := GroundCover.ground_cover_for(_flat(g), Vector2i(0, 0), 3, "TemperateGrassland")
+	assert_true(node != null, "a node")
+	if node != null:
+		var by_kind := {}
+		for c in node.get_children():
+			var inst := c as MultiMeshInstance3D
+			assert_true(inst.visibility_range_end_margin > 0.0, "a fade margin on the band")
+			assert_eq(inst.visibility_range_fade_mode, GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF, "it dithers out")
+			var mats: Array = by_kind.get(inst.multimesh.mesh, [])
+			mats.append(inst.material_override)
+			by_kind[inst.multimesh.mesh] = mats
+		for mesh in by_kind:
+			var mats: Array = by_kind[mesh]
+			for m in mats:
+				assert_true(m == mats[0], "every band of one kind shares one material")
+		node.free()
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)
+
+## #779 — the filter reads every layer's weight at the tuft: grass 0.5 / dug 0.5 at each corner is dominated by neither, yet fails.
+func _test_layer_share() -> void:
+	var grass := _layer("TerrainGrass")
+	var dug := -1
+	for l in (TerrainWeights.table()["layers"] as Array):
+		if str((l as Dictionary)["name"]) == "TerrainRock":
+			dug = int((l as Dictionary)["layer"])
+	var w0 := PackedByteArray()
+	var w1 := PackedByteArray()
+	w0.resize(3 * 4)
+	w1.resize(3 * 4)
+	var layers := { grass: true }
+	TerrainWeights.pack({ grass: 1.0 }, w0, w1, 0)
+	TerrainWeights.pack({ grass: 1.0 }, w0, w1, 1)
+	TerrainWeights.pack({ dug: 1.0 }, w0, w1, 2)
+	var corners := [0, 1, 2]
+	assert_true(Rules.layer_share(w0, w1, corners, Vector3(0.5, 0.5, 0.0), layers) > 0.99, "on the grass edge of the triangle the share is whole")
+	assert_true(Rules.layer_share(w0, w1, corners, Vector3(0.1, 0.1, 0.8), layers) < Rules.MIN_LAYER_SHARE, "near the rock corner the grass share is under the filter")
+	assert_true(Rules.layer_share(w0, w1, corners, Vector3(0.4, 0.4, 0.2), layers) >= Rules.MIN_LAYER_SHARE, "a little rock in the blend still grows")
+
+func _test_settings_from_table() -> void:
+	var GameSettingsScript := preload("res://src/core/game_settings.gd")
+	assert_eq(GameSettingsScript.SPEC["ground_cover"]["values"], GameSettingsScript.GROUND_COVER.keys(), "the choices are the table's keys, in order")
+	assert_eq(GameSettingsScript.ground_cover_metres("normal"), Rules.fade_base(), "normal is the fabric base")
+	assert_eq(GameSettingsScript.ground_cover_metres("off"), 0.0, "off is zero")
+	assert_eq(GameSettingsScript.ground_cover_metres("nonsense"), Rules.fade_base(), "an unknown choice falls back to the fabric base")

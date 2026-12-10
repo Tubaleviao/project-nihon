@@ -11,6 +11,7 @@ func register() -> void:
 	_run_test("camera clearance: on flat open ground the camera distance is unchanged", _test_open_ground)
 	_run_test("camera clearance: the arm moves in at once and eases back out", _test_smooth)
 	_run_test("camera clearance: the voxel fallback reads logical columns after a scene origin shift", _test_shifted_origin)
+	_run_test("camera clearance: tile runs are kept across frames for KEEP_MS (#787)", _test_tile_runs_kept)
 	_run_test("camera clearance: a still arm keeps its length for KEEP_MS, a moved or expired one reads again", _test_kept_arm)
 
 func _pit() -> VoxelSlice:
@@ -87,6 +88,24 @@ func _test_shifted_origin() -> void:
 	assert_true(unshifted < 24.0, "the pit pulls the arm in (%.2f m)" % unshifted)
 	assert_eq(shifted, unshifted, "the same pit under a shifted origin gives the same arm")
 	assert_eq(CameraClearance.voxel_length(null, logical, b, 24.0, Vector3.ZERO), 24.0, "no voxel slice: the zoom distance")
+	v.free()
+
+## #787 — a second read among the same tiles resolves no column again while the kept runs stand.
+func _test_tile_runs_kept() -> void:
+	var v := _pit()
+	var top := _top(v)
+	var logical := Vector3(AIM.x, top + 2.0, AIM.z)
+	var b := _basis(0.0, 60.0)
+	var reuse := {}
+	var first := CameraClearance.voxel_length(v, logical, b, 24.0, Vector3.ZERO, reuse)
+	var tiles: Dictionary = reuse["tile_runs"]
+	assert_false(tiles.is_empty(), "the tiles the walk read are kept")
+	var moved := CameraClearance.voxel_length(v, logical + Vector3(0.05, 0.0, 0.0), b, 24.0, Vector3.ZERO, reuse)
+	assert_true(absf(moved - first) < 0.5, "a nudge inside the tiles gives about the same arm")
+	assert_true(reuse["tile_runs"] == tiles, "and the same table stands")
+	reuse["tile_runs_at"] = Time.get_ticks_msec() - CameraClearance.KEEP_MS - 5
+	CameraClearance.voxel_length(v, logical, b, 24.0, Vector3.ZERO, reuse)
+	assert_true(Time.get_ticks_msec() - int(reuse["tile_runs_at"]) < CameraClearance.KEEP_MS, "an expired table is read again and stamped anew")
 	v.free()
 
 ## The cast and the voxel walk are kept while the arm holds still (a player crafting or fighting in place); the

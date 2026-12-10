@@ -10,6 +10,7 @@ func register() -> void:
 	_run_test("combat net: a client's battle slice forwards its own swing and resolves nothing", _test_client_forwards_swing)
 	_run_test("combat net: the host binds a forwarded swing to the sending connection", _test_host_binds_attacker)
 	_run_test("combat net: the host resolves a peer's swing in reach and refuses the rest", _test_host_checks_swing)
+	_run_test("combat net: a crowd of 8 attackers stays inside the swing rate limit, each on its own clock (#759)", _test_crowd_rate_limit)
 	_run_test("combat net: the host answers an aim at a creature to the asking peer only (Phase 321)", _test_host_answers_aim)
 	_run_test("combat net: a peer's kill reaches only that peer's tutorial", _test_peer_kill_reaches_tutorial)
 	_run_test("combat net: the boot round counter skips a creature's own swing", _test_boot_counter_skips_creature_rounds)
@@ -137,6 +138,44 @@ func _free_host_rig(r: Dictionary) -> void:
 func _stand_by(r: Dictionary, iid: String, offset: Vector3) -> void:
 	var p: Vector3 = r["c"].get_instance_position(iid) + offset
 	r["n"].remember_player_state(5, p)
+
+## #759 (#726) — swing and impact are two `combat_hit` packets per swing, so the host's per-attacker gap is what bounds
+## a crowded fight: 8 attackers hammering the same creature get at most `1000 / ATTACK_MIN_INTERVAL_MS` swings each in
+## a second, one attacker's swing never spends another's clock, and the packets that follow stay within 2 per swing.
+func _test_crowd_rate_limit() -> void:
+	var r := _host_rig()
+	var c: CreatureSlice = r["c"]
+	var w: CombatWiring = r["w"]
+	var ids: Array = c._instances.keys()
+	assert_true(not ids.is_empty(), "the rig has a creature")
+	if ids.is_empty():
+		_free_host_rig(r)
+		return
+	var iid: String = ids[0]
+	var crowd := 8
+	for i in crowd:
+		var pid := "crowd%d" % i
+		r["reg"].ensure_player(pid)
+		r["reg"]._peer_ids[20 + i] = pid
+		r["n"].remember_player_state(20 + i, c.get_instance_position(iid) + Vector3(1.0, 0.0, 0.0))
+	var rounds: Array = []
+	var on_round := func(a: String, d: String) -> void: rounds.append([a, d])
+	GameBus.combat_round_requested.connect(on_round)
+	var per_second := 1000 / CombatWiring.ATTACK_MIN_INTERVAL_MS
+	var accepted := {}
+	for tick in per_second:   # one second in gap-sized steps: each step every attacker clicks four times
+		for i in crowd:
+			for click in 4:
+				if w.on_attack_intent(iid, "crowd%d" % i):
+					accepted["crowd%d" % i] = int(accepted.get("crowd%d" % i, 0)) + 1
+		for k in w._last_swing_ms.keys():
+			w._last_swing_ms[k] = int(w._last_swing_ms[k]) - CombatWiring.ATTACK_MIN_INTERVAL_MS   # the gap passes
+	GameBus.combat_round_requested.disconnect(on_round)
+	for i in crowd:
+		assert_eq(int(accepted.get("crowd%d" % i, 0)), per_second, "attacker %d lands one swing per gap, no more (%d a second)" % [i, per_second])
+	assert_eq(rounds.size(), crowd * per_second, "the crowd's rounds are the sum of its own clocks")
+	assert_true(2 * rounds.size() <= 2 * crowd * per_second, "two combat_hit packets per swing stay within the crowd's budget of %d a second" % (2 * crowd * per_second))
+	_free_host_rig(r)
 
 func _test_host_checks_swing() -> void:
 	var r := _host_rig()

@@ -8,6 +8,8 @@ func register() -> void:
 	_run_test("surface probe: a tree stands on the drawn mesh, follows a newer level and a dug surface, its logical position unchanged", _test_tree_on_drawn_ground)
 	_run_test("surface probe: the drawn height matches the mesh at each level of detail and undoes the scene offset", _test_lod_levels_probe)
 	_run_test("surface probe: a snapshot of nearby surfaces reads the same height as the whole group", _test_snapshot_matches_group)
+	_run_test("surface probe: the cell index answers as the group walk and rebuilds only on a change (#787)", _test_cell_index)
+	_run_test("surface probe: a far LOD surface holds no vertex grid and stays out of the drawn ground (#787)", _test_far_lod_no_grid)
 	_run_test("surface probe: a point off the mesh reads nothing, the highest of stacked surfaces wins", _test_off_and_stacked)
 
 func _test_interpolates() -> void:
@@ -102,4 +104,42 @@ func _test_snapshot_matches_group() -> void:
 	assert_eq(DrawnGround.height_in(snap, origin, xz), DrawnGround.height_at(get_tree(), origin, xz), "same height as the group walk")
 	assert_true(DrawnGround.surfaces_near(get_tree(), origin, xz + Vector2(5000.0, 0.0), 16.0).is_empty(), "a far point has no surfaces")
 	assert_true(is_nan(DrawnGround.height_in([], origin, xz)), "an empty snapshot reads nothing")
+	surface.free()
+
+## #787 — `surface_at` reads the cell index and returns what the walk over the group returns, on a sample of points
+## (inside, on an edge, between two surfaces, over one stacked on another, far off).
+func _test_cell_index() -> void:
+	var a := _flat_surface(100.0, 2.0, Vector2(0, 0))
+	var b := _flat_surface(100.0, 3.0, Vector2(100, 0))
+	var stacked := _flat_surface(40.0, 9.0, Vector2(30, 30))
+	var far := _flat_surface(60.0, 1.0, Vector2(900, -700))
+	var points := [Vector2(10, 10), Vector2(99.9, 50), Vector2(100.1, 50), Vector2(50, 50), Vector2(100, 100), Vector2(-5, 5), Vector2(930, -670), Vector2(500, 500), Vector2(35, 35)]
+	for p in points:
+		assert_true(DrawnGround.surface_at(get_tree(), p) == DrawnGround.surface_at_walk(get_tree(), p), "same surface as the group walk at %s" % str(p))
+	assert_true(DrawnGround.surface_at(get_tree(), Vector2(35, 35)) == stacked, "the newest surface over a point wins")
+	assert_true(DrawnGround.surface_at(get_tree(), Vector2(500, 500)) == null, "a point over nothing reads nothing")
+	var rebuilds := DrawnGround.index_rebuilds
+	for p in points:
+		DrawnGround.surface_at(get_tree(), p)
+	assert_eq(DrawnGround.index_rebuilds, rebuilds, "queries alone do not rebuild the index")
+	a.position = Vector3(500, 0, 500)   # a surface that moves
+	ChunkSurface.generation += 1   # the transform notification that does this is queued, and no frame elapses in the suite
+	assert_true(DrawnGround.surface_at(get_tree(), Vector2(510, 510)) == a, "a moved surface is found at its new place")
+	assert_true(DrawnGround.surface_at(get_tree(), Vector2(10, 10)) == null, "and no longer at the old one")
+	a.free()
+	assert_true(DrawnGround.surface_at(get_tree(), Vector2(510, 510)) == null, "a freed surface is gone")
+	for n in [b, stacked, far]:
+		n.free()
+
+## #787 — an LOD ring's surface (`probe` false) keeps no triangles and no grid, and the drawn ground never sees it.
+func _test_far_lod_no_grid() -> void:
+	var lchunk := Vector2i(2, -1)
+	var built := VoxelLod.build_lod_arrays(2, lchunk, 12345)
+	var surface := ChunkSurface.new()
+	assert_true(surface.setup(built, null, false), "built without a probe")
+	add_child(surface)
+	assert_true(surface.vertex_count() > 0, "it draws")
+	assert_true(surface._verts.is_empty() and surface._grid.is_empty(), "it holds no vertex grid")
+	assert_false(surface.is_in_group("drawn_ground"), "and is not in the drawn ground")
+	assert_true(surface.ground_at(Vector2(10, 10)).is_empty(), "it answers no height")
 	surface.free()

@@ -21,6 +21,10 @@ func register() -> void:
 	_run_test("disk cache: the world seed is part of the mesh key", _test_mesh_key_has_seed)
 	_run_test("disk cache: a build is stored under the key of the state it was dispatched from (#679)", _test_key_at_dispatch)
 	_run_test("disk cache: a later session reads the generator's heightmap instead of generating", _test_gen_layer)
+	_run_test("disk cache: a changed mesher script digest changes the mesh key, not the gen key (#759)", _test_mesher_digest)
+	_run_test("disk cache: probe answers from the key index without reading a region file (#759)", _test_probe_index)
+	_run_test("disk cache: a generated heightmap is written by a cache worker after the build, once (#759)", _test_gen_write_deferred)
+	_run_test("disk cache: a short heightmap is never stored (the native builders read it unchecked)", _test_short_heightmap_not_stored)
 	_run_test("disk cache: the playtest and each save get their own cache folders", _test_cache_dirs)
 
 func _dir() -> String:
@@ -307,5 +311,84 @@ func _test_key_at_dispatch() -> void:
 	cm._m1.disk_cache.flush()
 	assert_eq(cm._m1.disk_cache.entry_count(), count, "a build with no dispatch key, or back at another level, is not stored")
 	assert_false(cm._m1.disk_cache.probe(layer, chunk, after), "so the new key stays a miss")
+	_free_rig(rig)
+	_rm(d)
+
+## A heightmap that is not a full chunk's is never filed (a revisit would hand it to the native builders, which read it unchecked).
+func _test_short_heightmap_not_stored() -> void:
+	var d := _dir()
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	cm._m1.disk_cache = DiskChunkCache.new(d)
+	var chunk := Vector2i(0, 0)
+	cm.load_chunk(chunk)
+	var lod := int(cm._builds.values()[0].get("disk_lod", 1))
+	_wait_for_builds(cm)
+	cm._m1.disk_cache.flush()
+	var fresh: Dictionary = cm.chunk_cache()._entries[cm._chunk_key(chunk)]
+	var other := Vector2i(7, 7)
+	var key := 12345
+	cm._m1.disk_note(other, lod, fresh["arrays"], [1.0, 2.0], { "disk_key": key, "disk_lod": lod })
+	cm._m1.disk_cache.flush()
+	assert_false(cm._m1.disk_cache.probe(cm._m1.mesh_layer(lod), other, key), "a two-tile heightmap is not stored")
+	cm._m1.disk_note(other, lod, fresh["arrays"], fresh["heightmap"], { "disk_key": key, "disk_lod": lod })
+	cm._m1.disk_cache.flush()
+	assert_true(cm._m1.disk_cache.probe(cm._m1.mesh_layer(lod), other, key), "a full one is")
+	_free_rig(rig)
+	_rm(d)
+
+## #759 — the mesh key follows the mesher's files, not a number someone must remember to bump.
+func _test_mesher_digest() -> void:
+	var real := DiskChunkCache.mesher_digest()
+	assert_true(real != "" and real == DiskChunkCache.mesher_digest(), "the digest is computed once and is stable")
+	for path in DiskChunkCache.MESHER_SOURCES:
+		assert_true(FileAccess.file_exists(path), "%s is a real mesher source" % path)
+	var key := DiskChunkCache.key_of([1])
+	var gen := DiskChunkCache.gen_key_of([1])
+	DiskChunkCache._digest = "another digest, as after an edit to voxel_smooth.gd"
+	assert_true(DiskChunkCache.key_of([1]) != key, "a different mesher digest is a different mesh key")
+	assert_eq(DiskChunkCache.gen_key_of([1]), gen, "the generator's heightmap key does not follow the mesher")
+	DiskChunkCache._digest = ""
+	assert_eq(DiskChunkCache.key_of([1]), key, "the digest comes back from the files")
+
+## #759 — a probe the cache can answer from what it wrote, or from its scanned entry table, never opens a region file.
+func _test_probe_index() -> void:
+	var d := _dir()
+	var c := DiskChunkCache.new(d)
+	c.write("mesh", Vector2i(3, 4), 77, _random_bytes(300))
+	assert_true(c.probe("mesh", Vector2i(3, 4), 77), "a written key hits")
+	assert_false(c.probe("mesh", Vector2i(3, 4), 78), "another key misses")
+	assert_false(c.probe("mesh", Vector2i(9, 9), 1), "a chunk with no entry misses once the scan is done")
+	assert_eq(c.region_probes, 0, "none of those read a region file")
+	c.flush()
+	var again := DiskChunkCache.new(d)   # an earlier session's entry: its key is not in the index yet
+	assert_true(again.probe("mesh", Vector2i(3, 4), 77), "an entry of an earlier session hits")
+	assert_eq(again.region_probes, 1, "it read the entry's head once")
+	assert_true(again.probe("mesh", Vector2i(3, 4), 77), "and again")
+	assert_eq(again.region_probes, 1, "the confirmed key is remembered")
+	assert_false(again.probe("mesh", Vector2i(9, 9), 1), "no entry, no read")
+	assert_eq(again.region_probes, 1, "still one read")
+	var worker := DiskChunkCache.new(d, DiskChunkCache.DEFAULT_MAX_BYTES, true)   # scanned on a worker
+	worker.flush()
+	assert_eq(worker.entry_count(), 1, "the worker's scan counted the file's entry")
+	_rm(d)
+
+## #759 — the build job no longer writes its generated map; the finished result carries it and `flush_gen_write` files it once.
+func _test_gen_write_deferred() -> void:
+	var d := _dir()
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	var gen := DiskChunkCache.new(d)
+	cm._m1.gen_cache = gen
+	var chunk := Vector2i(2, 3)
+	var key := DiskChunkCache.gen_key_of([chunk])
+	var hm: Array = [1.5, 2.5]
+	var entry := { "result": [null, hm, 0, [gen, chunk, key, hm]] }
+	assert_false(gen.probe("gen", chunk, key), "nothing is stored before the result is taken")
+	assert_true(cm._m1.flush_gen_write(entry), "the carried map is queued")
+	gen.flush()
+	assert_true(gen.probe("gen", chunk, key), "and written by the worker")
+	assert_false(cm._m1.flush_gen_write(entry), "a second look queues nothing")
+	assert_false(cm._m1.flush_gen_write({ "result": [null, hm, 0] }), "a result with no carried map queues nothing")
 	_free_rig(rig)
 	_rm(d)

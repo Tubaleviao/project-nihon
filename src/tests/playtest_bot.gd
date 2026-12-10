@@ -26,14 +26,17 @@ extends Node
 const PlaytestFightShare := preload("res://src/tests/playtest_fight_share.gd")
 const WorldClock := preload("res://src/world/world_clock.gd")
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
-const WorldPos := preload("res://src/terrain/world_pos.gd"); const _DigPit := preload("res://src/tests/playtest_dig_pit.gd")
+const WorldPos := preload("res://src/terrain/world_pos.gd")
+const _DigPit := preload("res://src/tests/playtest_dig_pit.gd")
 const _Tower := preload("res://src/tests/playtest_tower.gd")
-const StoneTools := preload("res://src/world/stone_tools.gd"); const WorkAnim := preload("res://src/character/work_anim.gd")
+const StoneTools := preload("res://src/world/stone_tools.gd")
+const WorkAnim := preload("res://src/character/work_anim.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WaystoneSlice := preload("res://src/world/waystone_slice.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
-const Horizon := preload("res://src/terrain/horizon.gd"); const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
+const Horizon := preload("res://src/terrain/horizon.gd")
+const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
 const DistantBands := preload("res://src/terrain/distant_bands.gd")
 const LodTerrain := preload("res://src/terrain/lod_terrain.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
@@ -50,7 +53,8 @@ const ChestWiring := preload("res://src/world/chest_wiring.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const TutorialRules := preload("res://src/tutorial/tutorial_rules.gd")
-const WorkTime := preload("res://src/core/work_time.gd"); const _Diag := preload("res://src/tests/playtest_diag.gd")
+const WorkTime := preload("res://src/core/work_time.gd")
+const _Diag := preload("res://src/tests/playtest_diag.gd")
 
 const ARG := "--playtest-bot"
 const OUT_DIR := "res://playtest"
@@ -620,7 +624,9 @@ static func skyline_spread(rows: Array) -> int:
 func _ready() -> void:
 	GameBus.block_mined.connect(func(material: String, quantity: int, _p: Vector3): _mined.append([material, quantity]))
 	GameBus.tree_chopped.connect(func(id: String, wood: String, state: String, _r: float, _y: float): _chopped.append([id, wood, state]))
-	GameBus.work_started.connect(func(_k: String, duration: float, a: String, m: String): _work_secs = duration; _work_last = [a, m])
+	GameBus.work_started.connect(func(_k: String, duration: float, a: String, m: String):
+		_work_secs = duration
+		_work_last = [a, m])
 	GameBus.craft_resolved.connect(func(result: Dictionary): _crafted.append(result))
 	GameBus.research_resolved.connect(func(result: Dictionary): _researched.append(result))
 	GameBus.station_placed.connect(func(id: String, type: String, _p: Vector3): _placed.append([id, type]))
@@ -1303,13 +1309,17 @@ static func build_breakdown(parts_usec: Dictionary, chunks: int, window_radius: 
 	return rec
 
 ## Mine the ground block under the body through the player's own intent.
-var _work_clip := ""; var _work_secs := 0.0; var _work_last: Array = []; var _work_bar_note := ""   # 259: the host's answer to the last work start; 289: its [action, material], and "" or why the mid-hold bar was not in view
+var _work_clip := ""
+var _work_secs := 0.0
+var _work_last: Array = []
+var _work_bar_note := ""   # 259: the host's answer to the last work start; 289: its [action, material], and "" or why the mid-hold bar was not in view
 
 func _step_mine() -> Array:
 	var p := _player_pos()
 	var pack0: Dictionary = _root._inventory.get_contents().duplicate()   # Phase 300: the pit's yield is handed back after it
 	if _root._inventory.get_item_count("StoneShovel") < 1: _root._inventory.add_item("StoneShovel", 1)   # Phase 300: the pit is dug with a stone shovel
-	_DigPit.hold(self, "StoneShovel"); var c := Vector2(floorf((p.x + 2.0) / 0.5) * 0.5 + 0.25, floorf(p.z / 0.5) * 0.5 + 0.25)   # a tile centre two metres ahead, so the body never stands over the pit
+	_DigPit.hold(self, "StoneShovel")
+	var c := Vector2(floorf((p.x + 2.0) / 0.5) * 0.5 + 0.25, floorf(p.z / 0.5) * 0.5 + 0.25)   # a tile centre two metres ahead, so the body never stands over the pit
 	var y0: float = _root._voxel.get_voxel_height_at(c)
 	var before := _mined.size()
 	var spot := Vector3(c.x, y0 - 0.1, c.y)
@@ -1318,7 +1328,8 @@ func _step_mine() -> Array:
 	var held: float = await _hold_work("block", "", spot, true)
 	GameBus.block_mine_requested.emit(spot, Vector3.UP, "", {})
 	var ok: bool = await _until(func(): return _mined.size() > before, STEP_TIMEOUT_SECS)
-	var wk: String = str(_work_last[0]) if not _work_last.is_empty() else ""; if not ok or _work_bar_note != "" or not wk in ["dig", "mine"] or _work_clip != WorkAnim.clip_of(wk): return [false, (_work_bar_note if _work_bar_note != "" else "the '%s' hold played '%s', not '%s'" % [wk, _work_clip, WorkAnim.clip_of(wk)]) if ok else "no block_mined (work held %.1f s)" % held]   # 281: the clip
+	var wk: String = str(_work_last[0]) if not _work_last.is_empty() else ""
+	if not ok or _work_bar_note != "" or not wk in ["dig", "mine"] or _work_clip != WorkAnim.clip_of(wk): return [false, (_work_bar_note if _work_bar_note != "" else "the '%s' hold played '%s', not '%s'" % [wk, _work_clip, WorkAnim.clip_of(wk)]) if ok else "no block_mined (work held %.1f s)" % held]   # 281: the clip
 	# Phase 300 — the pit: up to 5 more holds (each held for its work time first, as a player digs: the dug chunk is
 	# built while the work runs, `EditPrebuild`) until it is 1 m deep and 1.5 m across. Phase 263: each edit is timed from its completion to its chunk's mesh attached.
 	var pit: Dictionary = await _DigPit.run(self, c, y0, 1)
@@ -1337,11 +1348,13 @@ func _hold_work(kind: String, tree_id: String, pos: Vector3, shoot := false, exa
 	# A hit cancels the work (and the spawn's wolf pack downed the body during a hold on CI): heal and clear first.
 	GameBus.admin_healed.emit()
 	_clear_creatures_near_body()
-	_work_secs = 0.0; _work_clip = ""   # 281: a hold the host never answered leaves no clip from the last one
+	_work_secs = 0.0
+	_work_clip = ""   # 281: a hold the host never answered leaves no clip from the last one
 	GameBus.work_start_requested.emit(kind, tree_id, pos, Vector3.UP, exact, "")
 	if not await _until(func(): return _work_secs > 0.0, STEP_TIMEOUT_SECS):
 		return -1.0
-	_work_clip = str(_root._work_anim_wiring.last_clip.get(1, "")); var t0 := Time.get_ticks_msec()   # Phase 281: the clip the hold played
+	_work_clip = str(_root._work_anim_wiring.last_clip.get(1, ""))
+	var t0 := Time.get_ticks_msec()   # Phase 281: the clip the hold played
 	await _until(func(): return false, _work_secs * (0.5 if shoot else 1.0))   # Phase 289: shoot = the bar drawn and shot mid-hold, checked inside the viewport
 	if shoot: _work_bar_note = await load("res://src/tests/playtest_work_bar.gd").shoot(self, _root._player._work_hold, _work_last, _work_secs, kind, t0)
 	return float(Time.get_ticks_msec() - t0) * 0.001
@@ -1424,7 +1437,8 @@ func _step_gather() -> Array:
 		return [false, "no standing tree in the loaded window (%d forest chunks found near %s, %d visited)" % [forest.size(), str(here["chunk"]), tried]]
 	if not _root._inventory.add_item("CarpenterAxe", 1):
 		return [false, "axe does not fit the pack (weight %.1f of %.1f)" % [_root._inventory.get_current_weight(), _root._inventory.get_max_weight()]]
-	_DigPit.hold(self, "CarpenterAxe"); var before := _chopped.size()
+	_DigPit.hold(self, "CarpenterAxe")
+	var before := _chopped.size()
 	var target := _nearest_tree(standing)
 	# The pool grows past its first block once enough chunks have streamed in; a grow must not wipe the
 	# trees already drawn (a zero transform draws nothing). Only a real renderer keeps the transforms.
@@ -1657,7 +1671,8 @@ func _step_character_sheet() -> Array:
 
 ## Place a forge from the hotbar (Phase 268), a few metres from the bench so the two do not overlap.
 func _step_place() -> Array:
-	var placed := 0; _root._work_anim_wiring.last_clip.erase(1)   # 281: only this step's placement counts
+	var placed := 0
+	_root._work_anim_wiring.last_clip.erase(1)   # 281: only this step's placement counts
 	for attempt in range(3):
 		_key(KEY_W, true)
 		await _until(func(): return false, 1.0)
@@ -1665,7 +1680,8 @@ func _step_place() -> Array:
 		placed = await _place_with_keys("forge")
 		if placed > 0:
 			break
-	var built: String = str(_root._work_anim_wiring.last_clip.get(1, "")); return [placed > 0 and built == "build", "placed %s (clip %s)" % [str(_placed.back()[0]), built] if placed > 0 else "forge placement refused (%s)" % _Diag.refusal_detail(_root, "forge", _player_pos())]
+	var built: String = str(_root._work_anim_wiring.last_clip.get(1, ""))
+	return [placed > 0 and built == "build", "placed %s (clip %s)" % [str(_placed.back()[0]), built] if placed > 0 else "forge placement refused (%s)" % _Diag.refusal_detail(_root, "forge", _player_pos())]
 
 ## Fight: a creature set down within reach loses HP to the player's melee round and is drawn as a model.
 func _step_fight() -> Array:
@@ -1698,7 +1714,8 @@ func _step_fight() -> Array:
 	var body: Dictionary = _root._player.get_world_pos()
 	var at: Dictionary = WorldPos.normalized({"chunk": body["chunk"], "local": (body["local"] as Vector3) + Vector3(FIGHT_RANGE_M, 0.0, 0.0)})
 	_root._creature.set_instance_pos(iid, at)   # stood on the surface there by the slice
-	var rounds := 0; var ok := false
+	var rounds := 0
+	var ok := false
 	var clips: Array = []   # Phase 287: the combo's clips
 	while rounds < 20 and not ok:
 		GameBus.admin_healed.emit()   # healed: a downed body respawns at chunk (0, 0), off the ground
@@ -1712,78 +1729,11 @@ func _step_fight() -> Array:
 	var modelled: bool = ok and await _until(func(): return _root._creature.has_model(iid), STEP_TIMEOUT_SECS)
 	var why := "drawn as a model" if modelled else "no model node (%s)" % _model_diag(iid)
 	var share: Dictionary = await PlaytestFightShare.fall_to_zero(self, iid)   # Phase 312: the HP share falls to 0
-	var left_hp: float = _root._battle.get_hp(iid); _root._creature.despawn_instance(iid)   # the bot's target must not outlive the step
+	var left_hp: float = _root._battle.get_hp(iid)
+	_root._creature.despawn_instance(iid)   # the bot's target must not outlive the step
 	# Phase 161: the kill leaves a body; a knife in hand takes its pelt and meat into the bag.
-	var harvested := await _harvest_after_kill(cid)
+	var harvested := await PlaytestHarvest.run(self, cid)
 	return [ok and share["ok"] and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), hp share %.2f to %.2f, %s, player %.1f m from the surface; %s" % [cid, left_hp, rounds, ",".join(clips), share["first"], share["last"], why, gap, harvested[1]]]
-
-## Kill `creature_key` beside the player through the real death path, harvest the body with a knife and
-## check the bag holds what came off. Chances are pinned to 1 so the check does not depend on a roll.
-func _harvest_after_kill(creature_key: String) -> Array:
-	var slice: Node = _root._carcass
-	# #487: the host refuses a harvest by a downed body ("unavailable"), and the fight can down it. Let a
-	# downed body respawn first (the kill below lands where it stands), then heal it through the admin door.
-	var player = _root._player
-	if not player.is_alive():
-		await _until(func(): return player.is_alive(), PlayerSlice.RESPAWN_DELAY + STEP_TIMEOUT_SECS)
-		_skip_until_ms = Time.get_ticks_msec() + TELEPORT_SETTLE_MS
-		await _hold_still(3.0)
-	GameBus.admin_healed.emit()
-	# Phase 195 — the body is laid where the player stands at the kill, and the host range-checks the harvest
-	# against it. The bot no longer rewrites the carcass's position (#493): it lets the body come to rest
-	# (a fall after the fight step's teleport, a rebase) before the kill instead.
-	await _hold_still(3.0)
-	var before: int = slice.count()
-	GameBus.creature_died.emit(creature_key, _root._player.get_position(), "player", Vector3.ZERO)
-	if slice.count() != before + 1:
-		return [false, "a kill left no carcass"]
-	var cid: String = slice.ids().back()
-	slice.pin_entry_chances(cid, 1.0)
-	_root._inventory.add_item("SkinningKnife", 1)
-	_clear_creatures_near_body()
-	var held_before := {}
-	for e: Dictionary in slice.workable_entries(cid, "knife"):
-		held_before[str(e["item"])] = _root._inventory.get_item_count(str(e["item"]))
-	# Wait for the host's verdict, not a fixed time: the action counts game-tick seconds, which a slow
-	# rendered frame stretches past the wall clock.
-	var verdict := []
-	var on_resolved := func(_pid: String, _cid: String, reason: String, _items: Array) -> void: verdict.append(reason)
-	# A hit cancels the work ("damaged"); the world's own creatures can land one mid-harvest, so a
-	# cancelled try is retried and the attackers are named in the note.
-	var attackers := []
-	var on_damaged := func(_dmg: float, attacker_id: String, _target_id: String) -> void: attackers.append(attacker_id)
-	GameBus.harvest_resolved.connect(on_resolved)
-	GameBus.player_damaged.connect(on_damaged)
-	var secs: float = float(GameData.HARVESTS["HarvestRules"].get("harvestSeconds"))
-	var got: Array = []
-	# One deadline across every try (#444): HARVEST_TRIES full waits would outrun the step's own timeout.
-	var deadline_ms := Time.get_ticks_msec() + int(maxf(secs * 6.0, STEP_TIMEOUT_SECS) * 1000.0)
-	for _try in HARVEST_TRIES:
-		var left := float(deadline_ms - Time.get_ticks_msec()) / 1000.0
-		if left <= 0.0:
-			break
-		# #472 root cause of "moved": the host cancels work when the body drifts 0.6 m from where it started, and the
-		# bot's body can still be settling (falling after the fight step's teleport, or a rebase) at that instant.
-		# Start only once it has held still, so the origin the host records is the resting position.
-		await _hold_still(minf(left, 3.0))
-		var seen := verdict.size()
-		GameBus.harvest_intent.emit(cid, "")
-		await _until(func(): return verdict.size() > seen, left)
-		for item in held_before:
-			if _root._inventory.get_item_count(str(item)) > int(held_before[item]):
-				got.append(item)
-		# A cancelled try is retried, and so is "out_of_range" (#531): the body can still be settling when the
-		# first try is judged, and the next try starts only after `_hold_still`. A refusal that repeats on every
-		# try is still a failure the step reports.
-		if not got.is_empty() or verdict.size() <= seen or not ["damaged", "moved", "out_of_range"].has(str(verdict.back())):
-			break
-	GameBus.harvest_resolved.disconnect(on_resolved)
-	GameBus.player_damaged.disconnect(on_damaged)
-	var why := str(verdict) if not verdict.is_empty() else "no verdict"
-	if not attackers.is_empty():
-		why += ", hit by %s" % str(attackers)
-	why += ", player hp %.0f%s" % [player.get_hp(), "" if player.is_alive() else " (down)"]
-	return [not got.is_empty(), "harvested %s" % str(got) if not got.is_empty() else "the bag gained nothing from the body (%s)" % why]
 
 ## Wait (bounded by `max_secs`) until the player's position has moved less than 0.1 m over 0.3 s.
 func _hold_still(max_secs: float) -> void:
@@ -1936,17 +1886,20 @@ func _bare_hands_tools() -> String:
 	await _until(func(): return _root._tutorial_wiring.marker != null, 20.0)   # the marker search runs a few microseconds a frame
 	var spot: Dictionary = TutorialMarker.spot_for("mine_stone", _root._tutorial_wiring.marker, TutorialMarker.tile_of(_root._player.get_world_pos()), _root._voxel, TutorialRules.steps())
 	if spot.is_empty(): return "no mine_stone marker within reach of %s (marker %s, step %s, search %s)" % [str(_root._player.get_world_pos()), str(_root._tutorial_wiring.marker), str(_root._tutorial_wiring._marker_step), str(_root._tutorial_wiring._search)]
-	var tile: Vector2i = spot["tile"]; var stand: Dictionary = TutorialMarker.tile_world_pos(tile, 0.0)
+	var tile: Vector2i = spot["tile"]
+	var stand: Dictionary = TutorialMarker.tile_world_pos(tile, 0.0)
 	_teleport_to(stand["chunk"], stand["local"])
 	await _until(func(): return _root._chunk_manager.is_chunk_built(stand["chunk"]), STEP_TIMEOUT_SECS)   # `_hold_work` heals
 	var runs: Array = _root._voxel.get_runs_at_tile(tile)
 	var here := TutorialMarker.tile_world_pos(tile, float((runs[-1] as Dictionary)["top"]))   # the marked boulder or surface rock: one stone-pick hold
-	_DigPit.hold(self, "StonePick"); var n := _mined.size()
+	_DigPit.hold(self, "StonePick")
+	var n := _mined.size()
 	var held: float = await _hold_work("block", "", TutorialMarker.to_vector(here), false, here)
 	GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
 	await _until(func(): return _mined.size() > n, 4.0)
 	# 303: the pick's brush takes a metre of ground round the rock, so the rock goes first and the soil `dig` wants (one Soil, from the surface, with the shovel) after, on what is left of the ground.
-	_DigPit.hold(self, "StoneShovel"); var soil_secs: float = await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))
+	_DigPit.hold(self, "StoneShovel")
+	var soil_secs: float = await _DigPit.surface_soil(self, tile + Vector2i(8, 0), int(had[0]))
 	var rocks: Array = _mined.slice(n).filter(func(m: Array) -> bool: return TutorialMarker.is_rock(str(m[0])))
 	var rock_budget := WorkTime.seconds(str(rocks[0][0]) if not rocks.is_empty() else "Ferrite", "mine", "StonePick") + ROCK_BUDGET_SLACK
 	if rocks.is_empty() or held < 0.0 or held > rock_budget or soil_secs >= DIG_TO_ROCK_BUDGET_S or _root._inventory.get_item_count("Soil") <= int(had[0]):
@@ -2148,97 +2101,13 @@ const MOUNT_RIDE_M := 200.0
 ## 150 s since the CI run on PR #800: 173 m of 200 in 90 s at 8.8 m/s with no throw (37 legs of 0.5 s = 18.5 s of physics in 90 s
 ## of wall clock, a starved runner; the same code passed on the previous head). Speed and the full 200 m are still judged.
 const MOUNT_RIDE_SECS := 150.0
+const PlaytestHarvest := preload("res://src/tests/playtest_harvest.gd")
+const PlaytestMount := preload("res://src/tests/playtest_mount.gd")
 const MOUNT_SPEED_SLACK := 0.9
+
+## Phase 216 — the mount step (the ride is in `playtest_mount.gd`; the step runner finds it by name).
 func _step_mount() -> Array:
-	var me: String = str(_root._registry.local_player_id)
-	var chunk: Vector2i = _root._player.get_world_pos()["chunk"]
-	var iid: String = _root._creature._spawn("GraywolfPack", chunk, 98)
-	if iid == "" or not _root._creature.mark_tamed(iid, me):
-		return [false, "no wolf to tame"]
-	_root._creature.set_instance_position(iid, _player_pos())
-	var factor: float = float(_root._mount_wiring.slice.spec_of_creature("GraywolfPack").get("speedFactor", 0.0))
-	GameBus.mount_intent.emit(iid, "")
-	if not await _until(func(): return _root._mount_wiring.slice.is_mounted(me), STEP_TIMEOUT_SECS * 0.25):
-		return [false, "the host did not mount the wolf"]
-	await _until(func(): return false, 1.0)   # the body settles after the mount; the start is read after it
-	_key(KEY_W, true)
-	await _until(func(): return false, 0.5)   # up to speed before the clock starts
-	var start: Dictionary = _root._player.get_world_pos()
-	var t0 := Time.get_ticks_msec()
-	# Cruising speed: the median of the speeds over 0.5 s legs that moved (a tree or a ledge on the line stalls a leg,
-	# and the ride is judged on how fast the mount goes, not on the terrain between the two points).
-	var legs: Array = []
-	# Legs are timed on the physics clock: under the software-rendered fallback the frame rate drops and physics
-	# runs slower than the wall clock, which would read as a slow mount.
-	var tps := float(Engine.physics_ticks_per_second)
-	var last := [_root._player.get_world_pos(), Engine.get_physics_frames()]
-	var throws := [0]   # an Array: a lambda captures an int by value, so += 1 inside it was never seen here
-	# Path ridden on the mounted legs, the same way. The ride is judged on it, not on the straight line from the
-	# start: each stall on a tree turns the wolf 0.9 rad, and on PR #563's CI run the straight-line distance
-	# reached 173 m in 45 s while the wolf cruised at 9.3 m/s.
-	var ridden := [0.0]
-	# Who threw the rider, for the report: a landed hit on the wolf ends the ride (Phase 216 spec).
-	var hitters := {}
-	var on_hit := func(attacker: String, defender: String, outcome: String, damage: float) -> void:
-		if defender == iid and outcome != "miss" and damage > 0.0:
-			hitters[attacker] = int(hitters.get(attacker, 0)) + 1
-	GameBus.combat_hit_resolved.connect(on_hit)
-	# Why the host put the rider on foot or refused a remount, for the report.
-	var answers := {}
-	var on_resolved := func(pid: String, action: String, ok: bool, reason: String) -> void:
-		if pid == me:
-			var k := "%s:%s" % [action, "ok" if ok else reason]
-			answers[k] = int(answers.get(k, 0)) + 1
-	GameBus.mount_resolved.connect(on_resolved)
-	var was_on := [true]
-	# Where the wolf last stood mounted: a ride into water puts the rider on foot (the wolf's terrain is
-	# ground only) and every remount there is refused as terrain, so a throw stands the rider back here,
-	# turned around (Phase 261's newcomer grounds put the pinned spawn beside water).
-	var dry := [start]
-	var rode: bool = await _until(func():
-		_root._player.set_hp(PlayerSlice.MAX_HP)
-		var now_ms := Engine.get_physics_frames()
-		if not _root._mount_wiring.slice.is_mounted(me):
-			# A creature hit the wolf and threw the rider (Phase 216 spec): get back on, and drop the leg that
-			# was on foot so the cruising speed is judged on the mounted legs only.
-			if bool(was_on[0]):
-				throws[0] = int(throws[0]) + 1
-				_teleport_to((dry[0] as Dictionary)["chunk"], (dry[0] as Dictionary)["local"])
-				_root._player._pivot.rotate_y(PI)
-			was_on[0] = false
-			# The wolf may have been knocked or wandered off while the rider was on foot: stand it beside
-			# them again, or the remount is refused as too_far.
-			_root._creature.set_instance_position(iid, _player_pos())
-			GameBus.mount_intent.emit(iid, "")
-			last[0] = _root._player.get_world_pos()
-			last[1] = now_ms
-		elif not bool(was_on[0]):
-			was_on[0] = true
-			last[0] = _root._player.get_world_pos()
-			last[1] = now_ms
-		elif float(now_ms - int(last[1])) / tps >= 0.5:
-			var here: Dictionary = _root._player.get_world_pos()
-			var leg: float = WaystoneSlice.distance_m(here, last[0]) / (float(now_ms - int(last[1])) / tps)
-			legs.append(leg)
-			ridden[0] = float(ridden[0]) + WaystoneSlice.distance_m(here, last[0])
-			dry[0] = last[0]   # the start of a leg that ended mounted: the wolf stood there on ground
-			if leg < 1.0:
-				_root._player._pivot.rotate_y(0.9)   # stalled on a tree or a ledge: turn and go on
-			last[0] = here
-			last[1] = now_ms
-		return float(ridden[0]) >= MOUNT_RIDE_M, MOUNT_RIDE_SECS)
-	_key(KEY_W, false)
-	GameBus.combat_hit_resolved.disconnect(on_hit)
-	GameBus.mount_resolved.disconnect(on_resolved)
-	var metres: float = WaystoneSlice.distance_m(_root._player.get_world_pos(), start)
-	var moving: Array = legs.filter(func(v: float) -> bool: return v >= 1.0)
-	moving.sort()
-	var avg: float = float(moving[moving.size() / 2]) if not moving.is_empty() else 0.0
-	GameBus.dismount_intent.emit("")
-	var off: bool = await _until(func(): return not _root._mount_wiring.slice.is_mounted(me), STEP_TIMEOUT_SECS * 0.25)
-	var need := factor * PlayerSlice.SPEED * MOUNT_SPEED_SLACK
-	var ok: bool = rode and off and factor > 1.0 and avg >= need and float(ridden[0]) < MOUNT_RIDE_M * 2.0
-	return [ok, "rode %.0f m (%.0f m from the start), cruising at %.1f m/s (need %.1f, median of %d moving legs of %d), dismounted %s, thrown %d times by %s, host answers %s" % [float(ridden[0]), metres, avg, need, moving.size(), legs.size(), str(off), int(throws[0]), str(hitters), str(answers)]]
+	return await PlaytestMount.run(self)
 
 ## Phase 164 — the horizon: find the nearest coast with open sea across four headings, stand there and
 ## look out at the shallowest pitch. Each heading's frame is drawn with the camera seeing only the
