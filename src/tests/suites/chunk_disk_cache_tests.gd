@@ -24,6 +24,7 @@ func register() -> void:
 	_run_test("disk cache: a changed mesher script digest changes the mesh key, not the gen key (#759)", _test_mesher_digest)
 	_run_test("disk cache: probe answers from the key index without reading a region file (#759)", _test_probe_index)
 	_run_test("disk cache: a generated heightmap is written by a cache worker after the build, once (#759)", _test_gen_write_deferred)
+	_run_test("disk cache: a short heightmap is never stored (the native builders read it unchecked)", _test_short_heightmap_not_stored)
 	_run_test("disk cache: the playtest and each save get their own cache folders", _test_cache_dirs)
 
 func _dir() -> String:
@@ -310,6 +311,29 @@ func _test_key_at_dispatch() -> void:
 	cm._m1.disk_cache.flush()
 	assert_eq(cm._m1.disk_cache.entry_count(), count, "a build with no dispatch key, or back at another level, is not stored")
 	assert_false(cm._m1.disk_cache.probe(layer, chunk, after), "so the new key stays a miss")
+	_free_rig(rig)
+	_rm(d)
+
+## A heightmap that is not a full chunk's is never filed (a revisit would hand it to the native builders, which read it unchecked).
+func _test_short_heightmap_not_stored() -> void:
+	var d := _dir()
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	cm._m1.disk_cache = DiskChunkCache.new(d)
+	var chunk := Vector2i(0, 0)
+	cm.load_chunk(chunk)
+	var lod := int(cm._builds.values()[0].get("disk_lod", 1))
+	_wait_for_builds(cm)
+	cm._m1.disk_cache.flush()
+	var fresh: Dictionary = cm.chunk_cache()._entries[cm._chunk_key(chunk)]
+	var other := Vector2i(7, 7)
+	var key := 12345
+	cm._m1.disk_note(other, lod, fresh["arrays"], [1.0, 2.0], { "disk_key": key, "disk_lod": lod })
+	cm._m1.disk_cache.flush()
+	assert_false(cm._m1.disk_cache.probe(cm._m1.mesh_layer(lod), other, key), "a two-tile heightmap is not stored")
+	cm._m1.disk_note(other, lod, fresh["arrays"], fresh["heightmap"], { "disk_key": key, "disk_lod": lod })
+	cm._m1.disk_cache.flush()
+	assert_true(cm._m1.disk_cache.probe(cm._m1.mesh_layer(lod), other, key), "a full one is")
 	_free_rig(rig)
 	_rm(d)
 

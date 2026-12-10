@@ -481,6 +481,8 @@ func disk_note(chunk: Vector2i, lod: int, arrays: Dictionary, heightmap: Array, 
 	var at_dispatch: Variant = entry.get("disk_key", null)
 	if at_dispatch == null or int(entry.get("disk_lod", lod)) != lod:
 		return   # no key from dispatch (no disk cache then) or the build came back at another level: not stored
+	if heightmap.size() != TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE:
+		return   # never store a map the next visit would have to distrust
 	var key := int(at_dispatch)
 	var disk := disk_cache
 	var layer := mesh_layer(lod)
@@ -528,7 +530,8 @@ func take_disk_hit(chunk_pos: Vector2i, key: String, lod: int) -> bool:
 	var job := func() -> void:
 		var t0 := Time.get_ticks_usec()
 		var d: Dictionary = disk.decode(disk.read(layer, chunk_pos, dkey))
-		if d.is_empty():
+		# A stored heightmap that is not a full chunk's would reach the builders (native ones read it unchecked): damaged.
+		if d.is_empty() or (d["heightmap"] as Array).size() != TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE:
 			disk.invalidate(layer, chunk_pos, dkey)   # unreadable: the retry builds it
 		else:
 			result[0] = d["arrays"]
@@ -676,6 +679,8 @@ func noise_build_job(chunk_pos: Vector2i, known: Array = []) -> Dictionary:   # 
 		var t0 := Time.get_ticks_usec()
 		var fresh_hm: Array = []
 		var hm: Array = cached
+		if hm.size() != TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE:   # a short map would be read out of range by the native builders
+			hm = []
 		if hm.is_empty():
 			hm = _gen_read(gen, chunk_pos, gen_key)
 		if hm.is_empty():
