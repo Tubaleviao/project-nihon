@@ -484,7 +484,13 @@ func disk_note(chunk: Vector2i, lod: int, arrays: Dictionary, heightmap: Array, 
 	var key := int(at_dispatch)
 	var disk := disk_cache
 	var layer := mesh_layer(lod)
-	var snapshot := arrays.duplicate()   # shallow: the packed arrays are copy-on-write, so the worker reads what attach reads; shapes are ref-counted, kept alive by this copy
+	var snapshot := arrays.duplicate(true)   # deep over the containers (the packed arrays stay copy-on-write), so the worker never reads an Array or Dictionary the main thread may still edit
+	# A physics shape is read on the main thread only (its server is not safe to query from a worker): its faces go in as plain data.
+	if snapshot.has("shape_parts"):
+		var faces: Array = []
+		for s in (arrays["shape_parts"] as Array):
+			faces.append((s as ConcavePolygonShape3D).get_faces() if s is ConcavePolygonShape3D else null)
+		snapshot["shape_parts"] = faces
 	var hm := heightmap.duplicate()   # the caller may replace or edit its Array while the worker encodes
 	# Phase 319 (#759): the encode runs on the cache worker with the write, not on the main thread at every fresh attach.
 	disk.run_async(func() -> void:
@@ -776,7 +782,7 @@ func flush_gen_write(entry: Dictionary) -> bool:
 	var gen: DiskChunkCache = w[0]
 	var chunk: Vector2i = w[1]
 	var key: int = w[2]
-	var hm: Array = w[3]
+	var hm: Array = (w[3] as Array).duplicate()   # the chunk's own heightmap may be edited while the worker encodes
 	gen.run_async(func() -> void: gen.write("gen", chunk, key, var_to_bytes(hm)))
 	return true
 

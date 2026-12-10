@@ -308,10 +308,13 @@ static func encode(arrays: Dictionary, heightmap: Array) -> PackedByteArray:
 		if k == "shape":
 			continue
 		if k == "shape_parts":
-			for s in (v as Array):
-				if not s is ConcavePolygonShape3D:
+			for s in (v as Array):   # shapes (main-thread callers) or their faces already read (a worker's snapshot)
+				if s is ConcavePolygonShape3D:
+					parts.append((s as ConcavePolygonShape3D).get_faces())
+				elif s is PackedVector3Array:
+					parts.append(s)
+				else:
 					return PackedByteArray()
-				parts.append((s as ConcavePolygonShape3D).get_faces())
 			continue
 		if v is Object:
 			return PackedByteArray()
