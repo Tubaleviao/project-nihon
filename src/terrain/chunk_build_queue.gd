@@ -491,6 +491,10 @@ func disk_note(chunk: Vector2i, lod: int, arrays: Dictionary, heightmap: Array, 
 		for s in (arrays["shape_parts"] as Array):
 			faces.append((s as ConcavePolygonShape3D).get_faces() if s is ConcavePolygonShape3D else null)
 		snapshot["shape_parts"] = faces
+	# The snapshot must hold no Object: the worker drops the last reference, and freeing a physics shape frees its RID on the
+	# physics server from a worker thread (a native-builder crash in the playtest's flight step). `encode` only checks the key.
+	if snapshot.has("shape"):
+		snapshot["shape"] = true
 	var hm := heightmap.duplicate()   # the caller may replace or edit its Array while the worker encodes
 	# Phase 319 (#759): the encode runs on the cache worker with the write, not on the main thread at every fresh attach.
 	disk.run_async(func() -> void:
