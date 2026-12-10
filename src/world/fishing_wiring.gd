@@ -37,6 +37,7 @@ func tick(delta: float) -> void:
 
 func _on_started(player_id: String, _kind: String, _seconds: float) -> void:
 	if not root._is_client:
+		root._chest_wiring._push_inventory(player_id)   # the cast wore the rod: the angler's own pack follows
 		GameBus.system_message.emit("fish.cast", [], player_id)
 
 func _on_resolved(player_id: String, item: String, qty: int, reason: String) -> void:
@@ -47,4 +48,5 @@ func _on_resolved(player_id: String, item: String, qty: int, reason: String) -> 
 	if reason != "":
 		GameBus.system_message.emit("fish.refused." + reason if reason != "moved" else "fish.lost", [], player_id)
 		return
+	root._chest_wiring._push_inventory(player_id)   # the catch is in the host's pack for a client: send it
 	GameBus.system_message.emit("fish.caught", [qty, I18n.ref("item", item)], player_id)
