@@ -25,6 +25,9 @@ const MESHER_SOURCES := [
 	"res://src/terrain/voxel_coarse.gd", "res://src/terrain/voxel_lod.gd", "res://src/terrain/voxel_consts.gd",
 	"res://src/terrain/voxel_shape.gd", "res://src/terrain/voxel_runs.gd", "res://src/terrain/terrain_weights.gd",
 	"res://src/terrain/terrain_blend.gd", "res://src/terrain/seam_wrap.gd", "res://src/terrain/native_builder.gd",
+	"res://src/terrain/fresh_water_mesh.gd", "res://src/terrain/biome_blend.gd", "res://src/terrain/boulders_rules.gd",
+	"res://src/terrain/ore_field.gd", "res://src/terrain/world_shape.gd", "res://src/terrain/hydrology.gd",
+	"res://src/terrain/edit_remesh.gd", "res://src/core/mesh_util.gd", "res://src/terrain/voxel_slice.gd",
 	"res://src/terrain/ground_cover_rules.gd",   # the cached `cover_plan` is planned by these rules
 ]
 const TERRAIN_MATERIAL_DIR := "res://godot/terrain_materials/"

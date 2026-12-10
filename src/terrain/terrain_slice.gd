@@ -306,6 +306,8 @@ func _adopt_planet_bake(seed_v: int, with_bake: bool = true, bake_macro: bool = 
 		_bake_macro = bake_macro
 		bake_pending = true
 		return
+	if not async_bake and running != null and not plan.is_empty() and str(running.plan.get("path", "")) == str(plan.path) and not running.is_done():
+		running.finish()   # a synchronous adoption of the file a worker is still writing waits for it: one writer, then a read
 	_bake_job = running
 	_abandon_bake_job()
 	if plan.is_empty():   # an older, larger planet keeps the local river trace
