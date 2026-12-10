@@ -2100,6 +2100,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_brush_synced", "after a client's shovel dig applied as one brush op, host and client holding the same runs (Phase 300)")
 	assert_eq(str(steps.pop_back().get("name", "")), "predicted_edit", "after a client's predicted dig kept and a refused one rolled back (Phase 263)")
 	assert_eq(str(steps.pop_back().get("name", "")), "vehicle_crossing", "after a client's raft placed, boarded and carried across a lake, beached and left by the host (Phase 234)")
+	assert_eq(str(steps.pop_back().get("name", "")), "fish_catch_synced", "after a client casting a rod at water and receiving the catch (Phase 322)")
 	assert_eq(str(steps.pop_back().get("name", "")), "station_craft", "after a client crafting at a station and refused away from it (Phase 269)")
 	assert_eq(str(steps.pop_back().get("name", "")), "station_from_hotbar", "after a station crafted, placed from the hotbar and refused without its item (Phase 268)")
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "loose_pick_synced",

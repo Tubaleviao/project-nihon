@@ -1876,13 +1876,17 @@ func fish_catch_synced(h: Node) -> void:
 		var slice: Node = h._root._fishing_wiring.slice
 		var was: Callable = slice.water_kind_of
 		slice.water_kind_of = func(_x: float, _z: float) -> String: return "river"
+		var reasons: Array = []
+		var on_fish := func(pid: String, _item: String, _qty: int, reason: String) -> void: reasons.append("%s:%s" % [pid.left(4), reason])
+		GameBus.fish_resolved.connect(on_fish)
 		pack.add_item("WoodenRod", 1)
 		h._root._held_item_wiring._held[bound] = "WoodenRod"
 		GameBus.inventory_synced.emit(bound, pack.get_contents(), pack.get_durability_data())
 		var caught: bool = await h._await_until(func() -> bool: return pack.get_item_count("RiverTrout") > 0, h._step_timeout() * 6.0)
 		slice.water_kind_of = was
+		GameBus.fish_resolved.disconnect(on_fish)
 		h._root._held_item_wiring._held.erase(bound)
-		h._report("fish_catch_synced", h.verdict(caught, true), "caught" if caught else "never_caught")
+		h._report("fish_catch_synced", h.verdict(caught, true), "caught" if caught else "never_caught-" + ",".join(reasons.slice(0, 3)))
 		return
 	var inv: Node = h._root._inventory
 	if not await h._await_until(func() -> bool: return inv.get_item_count("WoodenRod") >= 1, h._step_timeout()):
