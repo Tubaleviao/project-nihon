@@ -225,9 +225,11 @@ func run() -> void:
 	# An axe breaks after two chops (4 Thornwood): the smith chops two trees, two clan mates chop two more each
 	# and hand their wood over through the trade window.
 	await _chop(smith, trees, 0, 2)
+	_trace(smith, "smith chopped")
 	for k in range(2):
 		var mate := k
 		await _chop(mate, trees, 2 + 2 * k, 2)
+		_trace(mate, "mate chopped")
 		var sp := WorldPos.to_scene((bots[smith] as Dictionary)["anchor"], Vector2i.ZERO)
 		await _walk(mate, Vector2(sp.x + 2.0, sp.z))
 		await _gift(mate, smith, "Thornwood", 4)
@@ -236,7 +238,9 @@ func run() -> void:
 	# Phase 268 — a station is an item made and placed from the pack: the smith picks up loose branches and stones
 	# (holding both discovers the stone-tools tech, which teaches the bench), makes the bench by hand and places it,
 	# mills planks, makes the forge at the bench and places it, then smelts the ingot and makes the chest.
+	_trace(smith, "carpentry research done")
 	await _pick_loose(smith, { "Branch": 4, "LooseStone": 10 })
+	_trace(smith, "loose items picked")
 	await _craft(smith, "RecipeCarpentryBench", "CarpentryBench")
 	await _place_station(smith, "CarpentryBench", Vector3(2.0, 0.0, 0.0))
 	for rid in ["RecipeThornwoodPlank", "RecipeThornwoodPlank", "RecipeThornwoodPlank", "RecipeThornwoodPlank"]:
@@ -422,6 +426,13 @@ func _build_with_dug(i: int) -> void:
 func _hold_item(i: int, item: String) -> void:
 	_slice(i).send_raw({ "type": "held_intent", "i": item })
 	await get_tree().create_timer(0.3).timeout
+
+## Chest-chain trace for the CI log: where a stalled run stopped, the bot's pack and its carpentry state.
+func _trace(i: int, what: String) -> void:
+	var pid := str(_slice(i).claimed_player_id)
+	var inv: Dictionary = (live().get("world", {}).get("inventories", {}) as Dictionary).get(pid, {})
+	var carp := str(((live().get("world", {}).get("techs", {}) as Dictionary).get(pid, {}) as Dictionary).get("TechBasicCarpentry", "?"))
+	print("[Clan] trace bot %d: %s; pack %s; carpentry %s" % [i, what, JSON.stringify(inv), carp])
 
 ## Bot `i` walks to and chops `count` trees from `trees[first]` on.
 func _chop(i: int, trees: Array, first: int, count: int) -> void:
