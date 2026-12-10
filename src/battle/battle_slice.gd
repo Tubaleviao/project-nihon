@@ -263,11 +263,8 @@ func set_hp(entity_id: String, hp: float) -> void:
 func prune_despawned() -> void:
 	if creature_slice == null or _hp_state.is_empty():
 		return
-	var live := {}
-	for inst in creature_slice.get_all_instances():
-		live[str(inst["instance_id"])] = true
 	for id in _hp_state.keys():
-		if not live.has(id):
+		if creature_slice.get_instance_creature_id(str(id)) == "":
 			reset_hp(str(id))
 
 # ---------------------------------------------------------------------------

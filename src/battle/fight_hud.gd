@@ -82,9 +82,12 @@ func _process(_delta: float) -> void:
 	for key in shown:
 		var at: Vector3 = scene_position_fn.call(str(key)) if scene_position_fn.is_valid() else Vector3.INF
 		if not at.is_finite():
-			continue   # no position this frame: skip it, the bar comes back when the position does
+			if _bars.has(key):
+				(_bars[key] as Label3D).visible = false   # no position this frame: hide the bar, it comes back with the position
+			continue
 		if not _bars.has(key):
 			_bars[key] = _label()
+		(_bars[key] as Label3D).visible = true
 		var share := readout.bar_share(str(key), now)
 		var l: Label3D = _bars[key]
 		l.text = "%s\n%s" % [name_fn.call(str(key)) if name_fn.is_valid() else "", bar_text(share)]
