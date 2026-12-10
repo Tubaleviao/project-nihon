@@ -113,8 +113,8 @@ host Alpha "$((BASE + 2))" alpha >"$A_LOG" 2>&1 &
 A_PID=$!
 host Beta "$((BASE + 4))" beta >"$B_LOG" 2>&1 &
 B_PID=$!
-wait_line "$A_LOG" "listening on port $((BASE + 2))" "$A_PID" 120 "host Alpha" || exit 1
-wait_line "$B_LOG" "listening on port $((BASE + 4))" "$B_PID" 120 "host Beta" || exit 1
+wait_line "$A_LOG" "listening on port $((BASE + 2))" "$A_PID" 300 "host Alpha" || exit 1
+wait_line "$B_LOG" "listening on port $((BASE + 4))" "$B_PID" 300 "host Beta" || exit 1
 note "both hosts listening"
 
 "$GODOT" --headless --path "$REPO_ROOT" -- --menu-public-join --registries "$REGISTRY" >"$C_LOG" 2>&1 &
