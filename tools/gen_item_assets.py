@@ -88,6 +88,7 @@ ARCHETYPE_BOUNDS = {
     "chest": (0.80, 0.60, 0.70), "door": (0.90, 2.00, 0.16), "lockpick": (0.04, 0.22, 0.04),
     "shovel": (0.16, 1.00, 0.06), "stick": (0.05, 0.05, 0.62), "hammer": (0.08, 0.55, 0.20), "pebble": (0.16, 0.10, 0.16),
     "raft": (0.56, 0.14, 0.96), "boat": (0.52, 0.38, 1.24), "nails": (0.12, 0.17, 0.12),
+    "rod": (0.05, 0.05, 1.04), "fish": (0.20, 0.12, 0.20),
 }
 
 
@@ -415,6 +416,15 @@ def _pebble(rng):
     return {"body": sphere((0, 0.04, 0), 0.07, 4, 7, 0.6)}
 
 
+def _rod(rng):
+    return {"limb": cylinder(2, -0.5, 0.5, (0, 0.02), 0.02, 0.008, n=6),
+            "line": cylinder(2, 0.5, 0.52, (0, 0.02), 0.004, 0.004, n=4)}
+
+
+def _fish(rng):
+    return {"body": sphere((0, 0.05, 0), 0.1, 4, 7, 0.6)}
+
+
 ARCHETYPES = {
     "pick": _pick, "axe": _axe, "sword": _blade_weapon(0.58), "longsword": _blade_weapon(0.9),
     "knife": _knife, "saw": _saw, "bow": _bow,
@@ -423,7 +433,7 @@ ARCHETYPES = {
     "potion": _potion, "rations": _rations, "hearth": _hearth, "waystone": _waystone,
     "bed": _bed, "chest": _chest, "door": _door, "lockpick": _lockpick,
     "shovel": _shovel, "hammer": _hammer, "stick": _stick, "pebble": _pebble,
-    "raft": _raft, "boat": _boat, "nails": _nails,
+    "raft": _raft, "boat": _boat, "nails": _nails, "rod": _rod, "fish": _fish,
 }
 
 

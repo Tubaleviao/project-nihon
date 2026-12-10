@@ -52,6 +52,11 @@
       0.14,
       0.3
     ],
+    "fish": [
+      0.2,
+      0.12,
+      0.2
+    ],
     "hammer": [
       0.08,
       0.55,
@@ -126,6 +131,11 @@
       0.22,
       0.12,
       0.18
+    ],
+    "rod": [
+      0.05,
+      0.05,
+      1.04
     ],
     "saw": [
       0.1,
@@ -444,6 +454,11 @@
       "scale": 1,
       "hash": "ff6eedf70934f444"
     },
+    "LakeCarp": {
+      "archetype": "fish",
+      "scale": 1,
+      "hash": "cb140fc2a99558d1"
+    },
     "Lockpick": {
       "archetype": "lockpick",
       "scale": 1,
@@ -483,6 +498,16 @@
       "archetype": "shard",
       "scale": 1,
       "hash": "9ede4c39bef63b99"
+    },
+    "RiverTrout": {
+      "archetype": "fish",
+      "scale": 1,
+      "hash": "7d6db8d804f47b4f"
+    },
+    "SeaMackerel": {
+      "archetype": "fish",
+      "scale": 1,
+      "hash": "5d32b7edd13c838a"
     },
     "SkinningKnife": {
       "archetype": "knife",
@@ -563,6 +588,11 @@
       "archetype": "waystone",
       "scale": 1,
       "hash": "cb463f757dd8d14d"
+    },
+    "WoodenRod": {
+      "archetype": "rod",
+      "scale": 1,
+      "hash": "10bca2d71f01b87c"
     }
   }
 }

@@ -80,6 +80,8 @@ static func _clear(cam: Camera3D, origin: Vector3, at: Vector3, skip: RID = RID(
 func handle(event: InputEvent, alive: bool) -> bool:
 	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
 		return false
+	if target.is_empty():
+		return false   # Phase 322: nothing here to act on; the player may cast a held rod
 	act(target, event.shift_pressed, event.ctrl_pressed)
 	return true
 

@@ -410,6 +410,12 @@ def s_leaf(c):
         c.line((50, y + 8), (66, y), 4, "wood_d")
 
 
+def s_fish(c):
+    c.ellipse(46, 50, 34, 20, "steel_l")
+    c.poly([(74, 50), (94, 32), (94, 68)], "steel")
+    c.circle(30, 44, 4, "wood_d")
+
+
 def s_bricks(c):
     for row in range(4):
         y = 22 + row * 16
@@ -739,7 +745,7 @@ SYMBOLS = {
     "Navigation": s_compass, "ElementalMagic": s_flame, "VoidMagic": s_voidorb,
     "RestorationMagic": s_plus, "Enchanting": s_sparkle, "Diplomacy": s_flag, "Trade": s_scales,
     "Speechcraft": s_speech, "Leadership": s_crown, "Skinning": s_knife,
-    "Mining": s_pickaxe, "Woodcutting": s_axe, "Foraging": s_leaf,
+    "Mining": s_pickaxe, "Woodcutting": s_axe, "Foraging": s_leaf, "Fishing": s_fish,
     "Building": s_bricks, "Tailoring": s_needle, "Lockpicking": s_lockpick,
 }
 

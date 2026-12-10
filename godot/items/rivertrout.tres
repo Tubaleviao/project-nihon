@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/rivertrout.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 0.8
+rarity = 0
+stackable = true
+shape = {"archetype":"fish","parts":{"body":"Grass"},"scale":1}
+durability = 100
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A quick, silver-flanked fish of running water. Edible, and good cooked."
+tags = ["item"]

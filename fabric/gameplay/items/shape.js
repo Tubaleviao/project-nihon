@@ -34,6 +34,8 @@ const ARCHETYPES = {
   shovel:     ['head', 'handle'],
   hammer:     ['head', 'handle'],
   stick:      ['body'],
+  rod:        ['limb', 'line'],   // Phase 322
+  fish:       ['body'],
   pebble:     ['body'],
   raft:       ['deck', 'lashing'],    // Phase 234
   boat:       ['hull', 'nails'],

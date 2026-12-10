@@ -41,6 +41,7 @@ const groundCover  = require('./world/ground_cover')
 const combos       = require('./gameplay/combos')
 const workClips    = require('./gameplay/work_clips')
 const stoneTools   = require('./gameplay/stone_tools')
+const fishing      = require('./gameplay/fishing')
 const newcomer     = require('./gameplay/newcomer_grounds')
 const looseItems   = require('./gameplay/loose_items')
 const clan         = require('./gameplay/clan')
@@ -89,6 +90,7 @@ skillWheel.validateSkillWheel(skillWheel.skillWheelData(), skillWheel.skillWheel
 skillFocus.validateSkillFocus(skillFocus.skillFocusData()) // Phase 272
 titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
+fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 322
 newcomer.validateNewcomerGrounds(newcomer.newcomerGroundsData(), newcomer.newcomerGroundsRefs()) // Phase 261
 looseItems.validateLooseItems(looseItems.looseItemsData(), looseItems.looseItemsRefs()) // Phase 318
 stations.validateStations(stations.stationsData(), stations.stationsRefs()) // Phase 268
@@ -256,6 +258,7 @@ module.exports = defineFabric({
       Mining:          skills.Mining,
       Woodcutting:     skills.Woodcutting,
       Foraging:        skills.Foraging,
+      Fishing:         skills.Fishing,
       Skinning:        skills.Skinning,
       Building:        skills.Building,
       Tailoring:       skills.Tailoring,
@@ -304,6 +307,10 @@ module.exports = defineFabric({
       VeilsteelIngot:           items.VeilsteelIngot,
       ThornwoodPlank:           items.ThornwoodPlank,
       Raft:                     items.Raft,
+      WoodenRod:                items.WoodenRod,
+      RiverTrout:               items.RiverTrout,
+      LakeCarp:                 items.LakeCarp,
+      SeaMackerel:              items.SeaMackerel,
       Boat:                     items.Boat,
       FerriteNails:             items.FerriteNails,
       Waystone:                 items.Waystone,
@@ -353,6 +360,7 @@ module.exports = defineFabric({
       RecipeRefinedVoiditeShard:       recipes.RecipeRefinedVoiditeShard,
       RecipeThornwoodPlank:            recipes.RecipeThornwoodPlank,
       RecipeRaft:                      recipes.RecipeRaft,
+      RecipeWoodenRod:                 recipes.RecipeWoodenRod,
       RecipeBoat:                      recipes.RecipeBoat,
       RecipeFerriteNails:              recipes.RecipeFerriteNails,
       RecipeWaystone:                  recipes.RecipeWaystone,
@@ -436,6 +444,7 @@ module.exports = defineFabric({
       Titles:              titles.Titles,
       Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
+      FishingWaters:       fishing.Fishing,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
       LooseItems:          looseItems.LooseItems,
       StationPlacement:    stations.StationPlacement,

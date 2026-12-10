@@ -42,6 +42,7 @@ const FLOOR = 'novice'
 
 const MATERIAL_TIERS = {
   Ashite:     'novice',
+  Thornwood:  'novice', // Phase 322: a wooden rod's limb
   Ferrite:    'apprentice',
   Aethermite: 'journeyman',
   Voidite:    'expert',

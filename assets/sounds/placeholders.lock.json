@@ -72,6 +72,14 @@
       "ogg": "5f41cb3e56c55698641301aec2a1a86d6040db4641be03ea610fa59086133c86",
       "pcm": "dc46865a148ded6eb133233d484d649abfcc2b31f1cd6eeca87fecce757f7b25"
     },
+    "sounds/sfx/world/fish_catch_01.ogg.raw": {
+      "ogg": "1e59645bd1e5667a24cb591493b5f8346144410291e9d806bb602201f7f941b2",
+      "pcm": "58ba78df2da193ea6ec1c17b52c2e5bfb74bbf551a35c9f07beff4181659a998"
+    },
+    "sounds/sfx/world/fish_catch_02.ogg.raw": {
+      "ogg": "dba9b065bc705b22cc4318b8ec1aaf2e27963c787658c7e9d2c45bb605ec5e86",
+      "pcm": "d515ab0ccc0c3257f8c548e84e40f91d0bc6c7db61228057d5bac735e28096ab"
+    },
     "sounds/sfx/world/pickup_01.ogg.raw": {
       "ogg": "36640a8abf0804a57bc354281479d57ccf60c348fadfeb6e9f509407f99f89b7",
       "pcm": "775389cb08822cfbf811aceac6c8d18e0ef98a06561d37d590af31abed6a6794"

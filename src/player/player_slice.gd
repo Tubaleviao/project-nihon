@@ -536,9 +536,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	# X key → work the nearest body with the tool in hand; Z key → carry it, or put the carried one down.
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_X or event.keycode == KEY_Z):
 		_try_carcass(event.keycode == KEY_X)
-	_interact.handle(event, _alive)   # Phase 311: E picks up, opens a station, a chest or a door (InteractInput)
+	if not _interact.handle(event, _alive):   # Phase 311: E picks up, opens a station, a chest or a door (InteractInput)
+		_try_cast(event)
 	if InputLabels.is_bare_action_press(event, InputLabels.TOGGLE_EQUIPMENT):   # Phase 279: T strips/re-dons all gear
 		GameBus.character_equipment_toggle_requested.emit()
+
+## Phase 322 — E with a rod in the hand and nothing else to act on casts it ahead of the player; the host checks the
+## water, the reach and the rod (FishingSlice). With no rod held nothing is sent.
+func _try_cast(event: InputEvent) -> void:
+	if not _alive or inventory_slice == null or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+		return
+	if not inventory_slice.has_method("held_for_work") or str(inventory_slice.held_for_work("fish")) == "":
+		return
+	var ahead := get_facing() * preload("res://src/world/fishing_rules.gd").reach()
+	GameBus.fish_intent.emit("cast", { "dx": ahead.x, "dz": ahead.y }, "")
 
 ## Phase 269 — the placed crafting station the interact input uses here ("" when a chest, door or bed is nearer,
 ## or no station is in reach).
