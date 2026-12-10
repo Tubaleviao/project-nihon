@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 321 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -43,10 +43,9 @@ work in order.
 | 1 | 319 | Terrain cleanup sweep: ground cover, the planet bake, the drawn-ground probe and the chunk cache |
 | 2 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
 | 3 | 299 | Many registries: signed entries, gossip and no single owner |
-| 4 | 321 | The creature you aim at shows its health, and the fight readout tells the truth |
-| 5 | 322 | Fishing: a rod, open water and a catch |
-| 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 4 | 322 | Fishing: a rod, open water and a catch |
+| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -1153,7 +1152,7 @@ Related: the perf items of #801 (its loose-item items belong to Phase 318, which
   passes.
 - The headless suite is green.
 
-## Phase 321 — The creature you aim at shows its health, and the fight readout tells the truth
+## Phase 321 — The creature you aim at shows its health, and the fight readout tells the truth (done)
 
 Phase 312 shows a bar only over a creature the player has hit or been hit by: its spec also asked for the creature
 the player is *aiming at*, which needs the host to say a creature's HP share without a hit. Its review (#813) found
@@ -1169,6 +1168,15 @@ the rest of the readout's loose ends. This phase finishes both.
   `fight_hud.free()`; skip a frame when a creature's position cannot be resolved instead of forgetting its bar; a bar
   glyph the default font covers; the playtest `fight` step reads the share after the first hit through a setter.
 - Any new player-facing string goes through `I18n.t()` with keys in both locales.
+
+**Done.** `aim_target` intent (client → host, `CombatWiring.poll_aim` four times a second, only on change): the host
+answers that peer alone with `aim_share` (`on_aim_target_intent`: live creature in reach, 200 ms per player, else
+nothing), and the bar (`FightReadout.on_aim`) shows with no fight timeout while the aim holds. The #813 items: HP
+records erased on `creature_despawned`; a kill drops the bar; `NetPackets.wire_damage` never rounds a positive hit to 0
+and the host reads the same snapped figures; the local key comes from `_local_wire_key`; a creature's damage on a player
+goes in a `combat_dmg` packet to the struck peer only (the area packet carries none); `fight_hud.free()` guarded; an
+unresolved position skips the frame; the bar uses ASCII `[###---]`; the playtest reads the share through
+`BattleSlice.set_hp`. Tests: `fight_readout_tests.gd`, `combat_net_tests.gd`, harness step `client_aim_share`.
 
 **Closes:** #813
 

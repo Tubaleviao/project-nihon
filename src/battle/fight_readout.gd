@@ -20,6 +20,8 @@ var show_bars: bool = true
 var show_numbers: bool = true
 ## creature key -> { share: float, at: float } (`at` = seconds, the caller's clock).
 var _bars: Dictionary = {}
+## Phase 321 — the creature key the player is aiming at ("" = none): its bar shows with no fight timeout.
+var _aimed: String = ""
 ## Numbers spawned and not yet taken: { text, style, scale, defender_key }.
 var numbers: Array = []
 
@@ -28,12 +30,16 @@ var numbers: Array = []
 func on_detail(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float, now: float) -> void:
 	if outcome == "swing":
 		return
+	if defender_key == _aimed and hp_share >= 0.0 and defender_key.begins_with("c:"):
+		_bars[defender_key] = { "share": hp_share, "at": now }   # the aimed creature's share follows every hit on it
 	var dealt := attacker_key == local_key and defender_key.begins_with("c:")
 	var taken := defender_key == local_key and attacker_key.begins_with("c:")
 	if not dealt and not taken:
 		return
 	var creature := defender_key if dealt else attacker_key
-	for k in _bars.keys():   # drop bars past the timeout so a long session does not keep every creature fought
+	for k in _bars.keys():   # drop bars past the timeout (the aimed one has none)
+		if k == _aimed:
+			continue
 		if now - float((_bars[k] as Dictionary)["at"]) > FIGHT_TIMEOUT_SEC:
 			_bars.erase(k)
 	if dealt and outcome == "kill":
@@ -44,6 +50,8 @@ func on_detail(attacker_key: String, defender_key: String, outcome: String, dama
 		(_bars[creature] as Dictionary)["at"] = now   # a creature that hits back keeps its bar up
 	elif taken:
 		_bars[creature] = { "share": -1.0, "at": now }
+	if outcome == "kill" and dealt:
+		forget(creature)   # a killed creature's bar goes at once (the number still floats)
 	if not show_numbers:
 		return
 	var text := ""
@@ -66,7 +74,9 @@ func on_detail(attacker_key: String, defender_key: String, outcome: String, dama
 ## or its share unknown).
 func bar_share(creature_key: String, now: float) -> float:
 	var b: Variant = _bars.get(creature_key, null)
-	if not show_bars or b == null or now - float((b as Dictionary)["at"]) > FIGHT_TIMEOUT_SEC:
+	if not show_bars or b == null:
+		return -1.0
+	if creature_key != _aimed and now - float((b as Dictionary)["at"]) > FIGHT_TIMEOUT_SEC:
 		return -1.0
 	return float((b as Dictionary)["share"])
 
@@ -81,6 +91,27 @@ func bars_at(now: float) -> Array:
 ## A creature's bar for a creature that died or left.
 func forget(creature_key: String) -> void:
 	_bars.erase(creature_key)
+	if creature_key == _aimed:
+		_aimed = ""
+
+## Phase 321 — the host told the player's aimed creature's HP share (`share` < 0: unknown, no bar). The bar shows with
+## no fight timeout while the aim holds; `clear_aim` (or aiming at another) starts the timeout from `now`.
+func on_aim(creature_key: String, share: float, now: float) -> void:
+	if share < 0.0 or not creature_key.begins_with("c:"):
+		return
+	if _aimed != "" and _aimed != creature_key and _bars.has(_aimed):
+		(_bars[_aimed] as Dictionary)["at"] = now
+	_aimed = creature_key
+	_bars[creature_key] = { "share": share, "at": now }
+
+## The aim moved off every creature: the aimed bar stays for the usual fight timeout.
+func clear_aim(now: float) -> void:
+	if _aimed != "" and _bars.has(_aimed):
+		(_bars[_aimed] as Dictionary)["at"] = now
+	_aimed = ""
+
+func aimed() -> String:
+	return _aimed
 
 ## The spawned numbers, emptied.
 func take_numbers() -> Array:

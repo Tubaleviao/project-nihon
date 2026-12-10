@@ -752,8 +752,71 @@ func work_anim_synced(h: Node) -> void:
 ## see that swing come back as the synced hit. Before the fix, a client resolved its swings on its own copy of
 ## the creature and the host never heard of them.
 const ATTACK_PROBE_ID := "creature_harness_attack_probe"
+const AIM_PROBE_ID := "creature_harness_aim_probe"
 ## The client's position report interval while it swings (the host's bucket refills 40 packets a second).
 const REPORT_INTERVAL_MS := 200
+## Phase 321 — a client aims at a creature without attacking: the host answers that peer with the creature's HP share.
+## The host pins a probe beside the peer until the peer's aim reaches it (a `aim_target_intent` bound to the peer);
+## the client reports `ok` when the share for that creature arrives (a full bar: nobody hit it).
+func client_aim_share(h: Node) -> void:
+	if h._role == "host":
+		var peer: int = h._peer_id()
+		var pid: String = h._root._networking.get_player_id(peer)
+		if pid == "" or not await h._await_until(func(): return h._root._networking.has_last_known_state(peer), h._step_timeout()):
+			h._report("client_aim_share", "fail", "no_peer_position")
+			return
+		if not await h._await_client_ready("client_aim", pid):
+			h._report("client_aim_share", "fail", "client_never_ready")
+			return
+		var aimed := { "n": 0 }
+		var on_aim := func(iid: String, who: String) -> void:
+			if who == pid and iid == AIM_PROBE_ID:
+				aimed["n"] = int(aimed["n"]) + 1
+		GameBus.aim_target_intent.connect(on_aim)
+		var deadline: int = Time.get_ticks_msec() + int(h._step_timeout() * 3.0 * 1000.0)
+		while Time.get_ticks_msec() < deadline and int(aimed["n"]) == 0:
+			var at: Dictionary = h._root._peer_wiring.peer_exact_pos(peer)
+			at = { "chunk": at["chunk"], "local": (at["local"] as Vector3) + Vector3(0.75, 0.0, 0.0) }
+			if not h._root._creature._instances.has(AIM_PROBE_ID):
+				h._root._creature.apply_creature_state(AIM_PROBE_ID, "ForestBoar", "idle", WorldPos.to_scene(at, Vector2i.ZERO))
+			h._root._creature.set_instance_pos(AIM_PROBE_ID, at, false)
+			await h.get_tree().process_frame
+		GameBus.aim_target_intent.disconnect(on_aim)
+		await h._await_settle(2.0 * h._time_scale)   # the answer reaches the client before the probe goes
+		h._root._creature.despawn_instance(AIM_PROBE_ID)
+		var ok := int(aimed["n"]) > 0
+		h._report("client_aim_share", h.verdict(ok, true), "aim_answered" if ok else "aim_never_reached_host")
+		return
+	var seen := { "share": -1.0 }
+	var on_share := func(key: String, share: float) -> void:
+		if key == "c:" + AIM_PROBE_ID:
+			seen["share"] = share
+	GameBus.aim_share_synced.connect(on_share)
+	var folds: Array = h._root._creature._fold_log
+	h._root._creature._fold_log = []
+	h._report_actual = true
+	var announced := {}
+	var state := {}
+	var got: bool = await h._await_until(func() -> bool:
+		if float(seen["share"]) >= 0.0:
+			return true
+		h._announce_ready("client_aim", announced)
+		if Time.get_ticks_msec() - int(state.get("reported", 0)) >= REPORT_INTERVAL_MS:
+			state["reported"] = Time.get_ticks_msec()
+			h._report_position()
+		if Time.get_ticks_msec() - int(state.get("aimed", 0)) >= 400 and h._root._player._alive:
+			state["aimed"] = Time.get_ticks_msec()
+			h._root._combat_wiring._aim_iid = ""   # ask again: the first intent may have come before the host laid the probe
+			h._root._combat_wiring.set_local_aim(h._root._creature.nearest_creature(h._root._player.get_world_pos(), PlayerSlice.ATTACK_RANGE))
+		return false, h._step_timeout() * 3.0)
+	GameBus.aim_share_synced.disconnect(on_share)
+	h._root._creature._fold_log = folds
+	h._report_actual = false
+	h._report_position()
+	var full: bool = float(seen["share"]) == 1.0
+	h._report("client_aim_share", h.verdict(got and full, true), "aim_answered" if got and full else (
+		"no_share_received" if not got else "share_not_full-%s" % str(seen["share"])))
+
 func client_attack_lands(h: Node) -> void:
 	if h._role == "host":
 		var peer: int = h._peer_id()
