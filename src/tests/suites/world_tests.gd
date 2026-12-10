@@ -12,6 +12,7 @@ func register() -> void:
 	_run_test("waystone: attunements persist; forged ids refuse", _test_waystone_persistence_and_forged_intent)
 	_run_test("waystone: a refusal reaches the client",         _test_waystone_result_reaches_client)
 	_run_test("waystone: teleport door and chat leftovers",     _test_waystone_wire_and_chat_leftovers)
+	_run_test("net: the admin-teleport landing deadline starts when the teleport leaves the link (Phase 320)", _test_teleport_deadline_starts_at_send)
 	_run_test("waystone: map rename and limb notice",           _test_waystone_map_leftovers)
 	_run_test("waystone: placement consumes the item, ids are never reused", _test_phase130_waystone_placement)
 	_run_test("waystone: an exact position at x ~ 2e7 survives save and load", _test_phase147_waystone_exact_roundtrip)
@@ -218,6 +219,37 @@ func _test_waystone_result_reaches_client() -> void:
 	assert_eq(seen[0], [reg.local_player_id, false, "cooldown"], "addressed to the local player with the host's reason")
 	gr.free()
 	reg.free()
+
+## Phase 320 — the host's landing deadline for an admin teleport is pinned to when the teleport leaves the link.
+func _test_teleport_deadline_starts_at_send() -> void:
+	var steps := preload("res://src/tests/net_harness_steps.gd")
+	var base: int = steps.admin_teleport_deadline_ms(10000, 25.0, 1.0)
+	assert_eq(base, 10000 + 55500, "the deadline is the send plus two step timeouts, a 2.5 s settle and 3 s")
+	assert_eq(steps.admin_teleport_deadline_ms(14000, 25.0, 1.0) - base, 4000, "moving the send moves the deadline by the same amount")
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.set_transport(_StampingTransport.new([4]))
+	n.remember_player_state(4, Vector3(900.0, 2.0, 900.0), WorldPos.from_world(900.0, 2.0, 900.0))
+	var t0 := Time.get_ticks_msec()
+	assert_true(n.send_teleport(4, WorldPos.from_world(1.0, 2.0, 3.0)), "a teleport to a connected peer is sent")
+	var due: int = int(n._m3.teleport_due_ms.get(4, -1))
+	assert_true(due >= t0 and due <= Time.get_ticks_msec(), "unemulated, the deadline starts at the send")
+	n.emulate_network = true
+	n.emulator_loss_rate = 0.0
+	n.emulator_latency_ms = 400.0
+	n.emulator_jitter_ms = 0.0
+	var t1 := Time.get_ticks_msec()
+	assert_true(n.send_teleport(4, WorldPos.from_world(1.0, 2.0, 3.0)), "an emulated teleport is queued")
+	var due2: int = int(n._m3.teleport_due_ms.get(4, -1))
+	assert_true(due2 >= t1 + 400, "emulated, the deadline starts when the teleport leaves the link (one latency later)")
+	assert_eq(steps.admin_teleport_deadline_ms(due2, 25.0, 1.0), due2 + 55500, "and is the send plus the same allowance")
+	# A peer that leaves keeps its last-known record until LAST_KNOWN_STATE_TTL_MS; the deadline goes with it.
+	n._on_peer_disconnected(4)
+	n._last_known_timestamps[4] = Time.get_ticks_msec() - NetworkingSlice.LAST_KNOWN_STATE_TTL_MS - 1000
+	n._m1._evict_stale_states()
+	assert_false(n._m3.teleport_due_ms.has(4), "a peer that left takes its deadline with it once its record ages out")
+	n.free()
 
 func _test_waystone_wire_and_chat_leftovers() -> void:
 	var bad_y := ChatCommands.parse_position(["1", str(WorldPos.LOCAL_LIMIT * 2.0), "3"])

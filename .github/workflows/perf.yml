@@ -512,3 +512,45 @@ jobs:
           name: playtest-release
           path: build/release/playtest/
           if-no-files-found: warn
+
+  # Phase 320: names the failed jobs of each run in the job summary, so a red nightly run says which gate broke.
+  summary:
+    name: Which Perf jobs failed (Phase 320)
+    if: always()
+    needs: [native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the job results to the job summary
+        env:
+          R_NATIVE: ${{ needs.native-linux.result }}
+          R_WAN_BAD: ${{ needs.net-harness-wan-bad.result }}
+          R_WAN_BR: ${{ needs.net-harness-wan-br.result }}
+          R_STRESS: ${{ needs.stress.result }}
+          R_CLAN: ${{ needs.clan-loop.result }}
+          R_PLAYTEST: ${{ needs.playtest-timing.result }}
+          R_RELEASE: ${{ needs.release-flight.result }}
+        run: |
+          failed=()
+          row() {
+            printf '| %s | %s |\n' "$1" "$2"
+            if [ "$2" != success ] && [ "$2" != skipped ]; then failed+=("$1"); fi
+          }
+          {
+            echo "### Perf run: job results (Phase 320)"
+            echo
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            row "Native builder (linux)" "$R_NATIVE"
+            row "Two-client network harness under wan_bad" "$R_WAN_BAD"
+            row "Network harness under wan_br with the native builder (Phase 263)" "$R_WAN_BR"
+            row "Crowd stress run and bottleneck report" "$R_STRESS"
+            row "Clan loop (four bots found a clan, specialize, trade and build)" "$R_CLAN"
+            row "Playtest timing gates (3-run budget median, stream rate, slow machine)" "$R_PLAYTEST"
+            row "Release export plays the flight step (report only)" "$R_RELEASE"
+            echo
+            if [ "${#failed[@]}" -eq 0 ]; then
+              echo "Failed: none"
+            else
+              echo "Failed: $(printf '%s, ' "${failed[@]}" | sed 's/, $//')"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

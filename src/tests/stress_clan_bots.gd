@@ -26,6 +26,12 @@ const SOIL_DIGS := 2
 const MASON_DIGS := 1
 const SPOT_SPACING := 1.3
 const SOIL_AIM_DEPTHS := [1.5, 2.1, 0.9]
+## Phase 320 — the bots' walking pace: under the host's on-foot cap (PlayerSlice.SPEED × RoadWiring.FOOT_SLACK = 5.6 m/s),
+## so the host never pulls a walking bot back. 6 m/s was over it, and every pull-back teleport reset the bot's anchor.
+const WALK_STEP_M := 2.0
+const WALK_STEP_S := 0.5
+## The longest one `_walk` keeps going before it gives up (a 1 km walk at 4 m/s is 250 s).
+const WALK_MAX_S := 400.0
 
 var bots: Array = []
 var live_path := ""
@@ -228,6 +234,9 @@ func run() -> void:
 	_trace(smith, "smith chopped")
 	for k in range(2):
 		var mate := k
+		(bots[mate] as Dictionary)["hold"] = true
+		if forest.size() == 2:
+			await _walk(mate, Vector2(float(forest[0]), float(forest[1])))
 		await _chop(mate, trees, 2 + 2 * k, 2)
 		_trace(mate, "mate chopped")
 		var sp := WorldPos.to_scene((bots[smith] as Dictionary)["anchor"], Vector2i.ZERO)
@@ -240,6 +249,8 @@ func run() -> void:
 	# mills planks, makes the forge at the bench and places it, then smelts the ingot and makes the chest.
 	_trace(smith, "carpentry research done")
 	await _pick_loose(smith, { "Branch": 4, "LooseStone": 10 })
+	if _count(smith_pid, "Branch") < 4 or _count(smith_pid, "LooseStone") < 10:
+		await _pick_loose(smith, { "Branch": 4, "LooseStone": 10 }, "loose_home")
 	_trace(smith, "loose items picked")
 	await _craft(smith, "RecipeCarpentryBench", "CarpentryBench")
 	await _place_station(smith, "CarpentryBench", Vector3(2.0, 0.0, 0.0))
@@ -440,7 +451,9 @@ func _chop(i: int, trees: Array, first: int, count: int) -> void:
 	await _hold_item(i, "CarpenterAxe")
 	for k in range(first, mini(first + count, trees.size())):
 		var tr: Array = trees[k]
-		await _walk(i, Vector2(float(tr[1]), float(tr[2]) - 3.0))
+		var arrived: bool = await _walk(i, Vector2(float(tr[1]), float(tr[2]) - 3.0))
+		if not arrived:
+			print("[Clan] bot %d did not reach tree %s" % [i, str(tr[0])])
 		var pid := str(_slice(i).claimed_player_id)
 		var held := _carried(pid)
 		await _work_until([i, "tree", str(tr[0]), {}],
@@ -536,19 +549,21 @@ func _gift(giver: int, taker: int, item: String, qty: int) -> void:
 	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
 	await get_tree().create_timer(1.0).timeout
 
-## Walk bot `i` (held on its anchor) to ground point `goal` (x, z in metres) at 6 m/s, one report-sized step at a time.
-func _walk(i: int, goal: Vector2) -> void:
+## Walk bot `i` (held on its anchor) to ground point `goal` (x, z in metres) at 4 m/s, under the host's foot cap,
+## one step at a time. Returns true if it arrived (within 1 m), false when WALK_MAX_S ran out first.
+func _walk(i: int, goal: Vector2) -> bool:
 	var bot: Dictionary = bots[i]
-	for _step in range(200):
+	for _step in range(int(WALK_MAX_S / WALK_STEP_S)):
 		var anchor: Dictionary = bot["anchor"]
 		var here := WorldPos.to_scene(anchor, Vector2i.ZERO)
 		var d := goal - Vector2(here.x, here.z)
 		if d.length() < 1.0:
-			return
-		var step := d.normalized() * minf(3.0, d.length())
+			return true
+		var step := d.normalized() * minf(WALK_STEP_M, d.length())
 		var local: Vector3 = anchor["local"]
 		bot["anchor"] = WorldPos.normalized({ "chunk": anchor["chunk"], "local": Vector3(local.x + step.x, local.y, local.z + step.y) })
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(WALK_STEP_S).timeout
+	return false
 
 ## The host's refusal of bot `i` since refusal index `from` for `beat`: a membership key from
 ## `StressClanRules.REFUSAL_KEYS` when the host gave one, else the last key it gave (which fails the beat's

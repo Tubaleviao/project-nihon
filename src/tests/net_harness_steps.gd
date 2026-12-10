@@ -14,6 +14,12 @@ const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 const RoadMap := preload("res://src/roads/road_map.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 
+## Phase 320 — the host's deadline (ticks ms) for an admin teleport's landing: from when the teleport leaves the link,
+## one step timeout for the client to build the destination chunk, a 2.5 s settle (scaled), and one more step timeout
+## plus 3 s for the landing report to come back. Never from the step's start: on wan_bad the teleport itself can arrive late.
+static func admin_teleport_deadline_ms(sent_ms: int, step_timeout_s: float, time_scale: float) -> int:
+	return sent_ms + int((2.0 * step_timeout_s + 2.5 * time_scale + 3.0) * 1000.0)
+
 ## Phase 208 — the host stands a chest of its own clan (the client is not in it) at the client's feet, holding five
 ## Thornwood. The client uses it and asks to take one: both are refused, the chest still holds five, the
 ## client's pack gains nothing and it was never sent a view of the chest.
