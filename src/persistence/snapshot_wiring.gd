@@ -321,8 +321,6 @@ func _on_planet_bake_fetched(ok: bool, bytes: PackedByteArray, expected_hash: St
 		return
 	on_world_snapshot_received(data, true)
 
-var _snapshot_serial := 0   ## bumps per snapshot that waits for the bake (a stale waiter drops out)
-
 ## Client-side: apply the host's world snapshot and begin rendering.
 func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) -> void:
 	_snapshot_serial += 1
