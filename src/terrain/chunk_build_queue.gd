@@ -621,7 +621,12 @@ func dispatch_worker_noise_build(chunk_pos: Vector2i, key: String) -> void:
 static func _gen_read(gen: Variant, chunk: Vector2i, key: int) -> Array:
 	if gen == null:
 		return []
-	var v: Variant = bytes_to_var(gen.read("gen", chunk, key)) if gen.probe("gen", chunk, key) else null
+	if not gen.probe("gen", chunk, key):
+		return []
+	var raw: PackedByteArray = gen.read("gen", chunk, key)
+	if raw.is_empty():
+		return []   # the probe's key index said hit but the entry is gone or unreadable: generate
+	var v: Variant = bytes_to_var(raw)
 	return v if v is Array and (v as Array).size() == TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE else []
 
 ## Phase 263 — the build `dispatch_worker_noise_build` hands a worker, as `{ job, result, revision }`: the main-thread

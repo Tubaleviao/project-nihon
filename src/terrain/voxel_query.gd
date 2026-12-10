@@ -238,8 +238,8 @@ func _base_runs_for_tile(tile: Vector2i) -> Array:
 func _base_top_for_tile(tile: Vector2i) -> float:
 	var chunk = s._tile_to_chunk(tile)
 	var ckey = s._chunk_key(chunk)
-	if s._heightmaps.has(ckey):
-		var hm: Array = s._heightmaps[ckey]
+	var hm: Array = s._heightmaps.get(ckey, [])
+	if hm.size() == s.CHUNK_SIZE * s.CHUNK_SIZE:   # a short or empty map is no map: the sampler answers, never an out-of-range read
 		var lx = tile.x - chunk.x * s.CHUNK_SIZE
 		var lz = tile.y - chunk.y * s.CHUNK_SIZE
 		return s._voxel_height(float(hm[lz * s.CHUNK_SIZE + lx]))
