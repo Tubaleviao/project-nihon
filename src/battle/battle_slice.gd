@@ -61,6 +61,7 @@ var armour_fn: Callable = Callable()
 func _ready() -> void:
 	GameBus.combat_round_requested.connect(_on_combat_round_requested)
 	GameBus.creature_respawned.connect(_on_creature_respawned)
+	GameBus.creature_despawned.connect(reset_hp)   # Phase 321: a creature gone from the world keeps no HP record
 
 const DeathPush := preload("res://src/battle/death_push.gd")
 const PendingHit := preload("res://src/battle/pending_hit.gd")
@@ -248,6 +249,21 @@ func get_hp(entity_id: String) -> float:
 func hp_share(entity_id: String) -> float:
 	var mx: float = _max_hp_state.get(entity_id, 0.0)
 	return clampf(float(_hp_state[entity_id]) / mx, 0.0, 1.0) if mx > 0.0 and _hp_state.has(entity_id) else -1.0
+
+## Phase 321 — the share an aimed creature shows: what it has left in combat, else full (a creature nobody has hit is
+## unhurt); -1.0 for an unknown or dead one.
+func aim_share(entity_id: String) -> float:
+	var s := hp_share(entity_id)
+	if s >= 0.0:
+		return s
+	if creature_slice == null or creature_slice.get_instance_state(entity_id) in ["", "dead"]:
+		return -1.0
+	return 1.0
+
+## Phase 321 — set a tracked creature's HP outright (the playtest's near-dead target; the max stays as recorded).
+func set_hp(entity_id: String, hp: float) -> void:
+	if _max_hp_state.has(entity_id):
+		_hp_state[entity_id] = clampf(hp, 0.0, float(_max_hp_state[entity_id]))
 
 ## Reset a combatant's tracked HP back to its base value (e.g. on respawn).
 func reset_hp(entity_id: String) -> void:

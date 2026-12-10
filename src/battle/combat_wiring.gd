@@ -20,10 +20,91 @@ const GearTiers        := preload("res://src/character/gear_tiers.gd")
 const I18n             := preload("res://src/core/i18n.gd")
 const Diag             := preload("res://src/core/diag.gd")
 const FightHud         := preload("res://src/battle/fight_hud.gd")
+const NetPackets       := preload("res://src/networking/net_packets.gd")
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
 	if root._battle != null:
 		root._battle.tick_impacts()   # Phase 287: the hits whose impact time has come
+	_aim_clock += delta
+	if _aim_clock >= AIM_POLL_SEC:
+		_aim_clock = 0.0
+		poll_aim()
+
+## Phase 321 — the local player's aim: the creature a swing would hit, looked at a few times a second. A change is
+## told to the host (a client's intent, at most once per poll) or read straight from the battle (the host's own body).
+const AIM_POLL_SEC := 0.25
+## A peer's `aim_target` intents are answered at most this often (trust boundary: a flood is dropped).
+const AIM_MIN_INTERVAL_MS := 200
+var _aim_clock: float = 0.0
+var _aim_iid: String = ""
+var _last_aim_ms: Dictionary = {}   # player id -> msec of the last answered intent
+
+func poll_aim() -> void:
+	if root._player == null or root._creature == null or not root._player.has_method("get_world_pos") or not root._player._alive:
+		return
+	var iid: String = root._creature.nearest_creature(root._player.get_world_pos(), PlayerSlice.ATTACK_RANGE)
+	set_local_aim(iid)
+
+## The aim is on `iid` ("" = nothing); acts only on a change.
+func set_local_aim(iid: String) -> void:
+	if iid == _aim_iid:
+		return
+	_aim_iid = iid
+	if iid == "":
+		if fight_hud != null:
+			fight_hud.on_aim("", -1.0)
+		return
+	if root._is_client:
+		GameBus.aim_target_intent.emit(iid, "")
+	elif root._battle != null:
+		_ensure_hud()
+		fight_hud.on_aim("c:" + iid, root._battle.aim_share(iid))
+
+## Host: a peer aims at creature `instance_id` (`aim_target_intent` with the connection's player id). The peer alone
+## gets the creature's HP share, and only for a live creature within reach of its body (the reach of a swing);
+## an unknown, dead or distant target, or more than one intent per AIM_MIN_INTERVAL_MS, gets nothing. Returns
+## whether a share was sent (for tests).
+func on_aim_target_intent(instance_id: String, player_id: String) -> bool:
+	if root._is_client or player_id == "" or player_id == "player" or player_id == root._registry.local_player_id:
+		return false
+	var peer := root._registry.get_peer_id(player_id)
+	if peer <= 1 or not root._networking.has_last_known_state(peer) or root._creature == null or root._battle == null:
+		return false
+	var now := Time.get_ticks_msec()
+	if _last_aim_ms.has(player_id) and now - int(_last_aim_ms[player_id]) < AIM_MIN_INTERVAL_MS:
+		return false
+	_last_aim_ms[player_id] = now
+	var state := root._creature.get_instance_state(instance_id)
+	if state == "" or state == "dead" or root._creature.is_tamed(instance_id):
+		return false
+	var gap: float = WorldPos.offset_between(root._peer_wiring.peer_exact_pos(peer), root._creature.get_instance_pos(instance_id)).length()
+	if gap > PlayerSlice.ATTACK_RANGE + ATTACK_REACH_SLACK_M:
+		return false
+	var share: float = root._battle.aim_share(instance_id)
+	if share < 0.0:
+		return false
+	root._networking.send_aim_share(peer, "c:" + instance_id, share)
+	return true
+
+func _on_aim_share_synced(creature_key: String, share: float) -> void:
+	if creature_key != "c:" + _aim_iid:
+		return   # a late answer for a creature the aim has left
+	_ensure_hud()
+	fight_hud.on_aim(creature_key, share)
+
+func _ensure_hud() -> void:
+	if fight_hud != null and is_instance_valid(fight_hud):
+		return
+	fight_hud = FightHud.new()
+	fight_hud.name = "FightHud"
+	fight_hud.scene_position_fn = _creature_scene_pos
+	fight_hud.name_fn = func(key: String) -> String: return I18n.content("creature", root._creature.get_instance_creature_id(key.substr(2)))
+	root.add_child(fight_hud)
+	fight_hud.readout.local_key = _local_wire_key()
+
+## The local player's wire key as the host names it: "p:<peer id>" on a client, "p:1" on the host or offline.
+func _local_wire_key() -> String:
+	return "p:%d" % root.multiplayer.get_unique_id() if root._is_client else "p:1"
 
 func _connect_all() -> void:
 	if root._battle != null and not root._is_client:
@@ -45,6 +126,8 @@ func _connect_all() -> void:
 	connect_bus(GameBus.player_died, _on_player_died)
 	connect_bus(GameBus.player_respawned, _on_player_respawned)
 	connect_bus(GameBus.attack_intent, on_attack_intent)
+	connect_bus(GameBus.aim_target_intent, on_aim_target_intent)
+	connect_bus(GameBus.aim_share_synced, _on_aim_share_synced)
 	connect_bus(GameBus.ability_intent, on_ability_intent)   # Phase 229
 	connect_bus(GameBus.skill_slot_triggered, on_skill_slot_triggered)
 	connect_bus(GameBus.creature_died, on_creature_died)
@@ -73,7 +156,8 @@ static func is_creature_attacker(attacker_id: String, creature: Node) -> bool:
 ## #726: also drop the hooks `_connect_all` set on the slices, so an unwired module leaves no callables behind.
 func unwire() -> void:
 	if fight_hud != null:
-		fight_hud.free()
+		if is_instance_valid(fight_hud):
+			fight_hud.free()
 		fight_hud = null
 	if root != null and root._battle != null:
 		root._battle.impact_queue = null
@@ -266,6 +350,7 @@ func _on_place_requested(_position: Vector3, _normal: Vector3, player_id: String
 func forget_swinger(player_id: String) -> void:
 	_last_swing_ms.erase(player_id)
 	_last_ability_ms.erase(player_id)
+	_last_aim_ms.erase(player_id)
 	_bodyless_combo.erase(player_id)
 	_last_swing_clip.erase(player_id)
 	_unplaced_swing_warned.erase(player_id)
@@ -396,6 +481,7 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 		push_struck(attacker_id, defender_id, reaction)
 		if reaction == "stagger" and BattleSlice.is_player_target(defender_id):
 			cancel_pending_swing(defender_id)   # a staggered player's swing in flight is lost
+	var wire_dmg: float = NetPackets.wire_damage(damage) if outcome != "swing" else -1.0
 	# Phase 312: only a creature's HP share is told, and not on a swing; a player's health never leaves the host.
 	var share := -1.0
 	if outcome != "swing" and root._battle != null and not BattleSlice.is_player_target(defender_id):
@@ -406,9 +492,14 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 	if root._networking != null and root._networking.is_host():
 		var at: Variant = _event_position(a_key, d_key)
 		if at != null:   # no resolvable position: an AOI broadcast around the origin would be wrong
-			root._networking.send_combat_hit(a_key, d_key, wire, at, "", damage if outcome != "swing" else -1.0, share)
-	# The hosting (or offline) player reads the fight too: clients get this on the packet, the host here.
-	_on_combat_hit_detail_synced(a_key, d_key, wire, damage if outcome != "swing" else -1.0, share)
+			# A creature's hit on a player is announced to the area with no numbers: its damage goes to the struck peer alone.
+			var struck_player := d_key.begins_with("p:")
+			root._networking.send_combat_hit(a_key, d_key, wire, at, "", -1.0 if struck_player or outcome == "swing" else wire_dmg, share)
+			if struck_player and outcome != "swing":
+				root._networking.send_combat_damage(int(d_key.substr(2)), a_key, d_key, wire, damage)
+	# The hosting (or offline) player reads the fight too: clients get this on the packet, the host here, and the host
+	# reads the same snapped figures a client does.
+	_on_combat_hit_detail_synced(a_key, d_key, wire, wire_dmg, NetPackets.wire_share(share))
 
 ## Phase 287 — host: a creature a player's landed (non-killing) hit struck is pushed a short way away from the
 ## attacker, the fabric's `knockbackLight` or (for a stagger) `knockbackHeavy` metres, stopping at ground it can
@@ -559,13 +650,7 @@ func _on_combat_hit_synced(attacker_key: String, defender_key: String, outcome: 
 func _on_combat_hit_detail_synced(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float) -> void:
 	if root._is_server or root._player == null or root._creature == null:
 		return
-	if fight_hud == null:
-		fight_hud = FightHud.new()
-		fight_hud.name = "FightHud"
-		fight_hud.scene_position_fn = _creature_scene_pos
-		fight_hud.name_fn = func(key: String) -> String: return I18n.content("creature", root._creature.get_instance_creature_id(key.substr(2)))
-		root.add_child(fight_hud)
-	fight_hud.readout.local_key = "p:%d" % root.multiplayer.get_unique_id() if root._is_client else "p:1"
+	_ensure_hud()
 	fight_hud.on_detail(attacker_key, defender_key, outcome, damage, hp_share)
 
 ## The scene position of a creature wire key ("c:<id>"), Vector3.INF when it is gone.

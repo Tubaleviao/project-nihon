@@ -420,6 +420,18 @@ signal creature_spawned(instance_id: String, creature_id: String, position: Vect
 ## creature_id : String   — fabric key (e.g. "ForestBoar")
 signal creature_respawned(instance_id: String, creature_id: String)
 
+## Phase 321 — emitted by CreatureSlice when an instance leaves the world (its chunk unloaded, or it was removed
+## outright), so the combat bookkeeping kept for it (BattleSlice's HP records) goes with it.
+signal creature_despawned(instance_id: String)
+
+## Phase 321 — a client aims at a creature (the one it would hit), client → host, the same route as `attack_intent`:
+## the client emits it with player_id "" on a change of aim and NetworkingSlice forwards it; the host re-emits it with
+## the connection's player id and CombatWiring answers that peer only with the creature's HP share.
+signal aim_target_intent(instance_id: String, player_id: String)
+
+## Phase 321 — the host's answer to an `aim_target_intent` on a client: the aimed creature's wire key and HP share.
+signal aim_share_synced(creature_key: String, share: float)
+
 ## Request to attack the nearest creature (emitted by PlayerSlice on attack input).
 ## attacker_id : String — "player" or creature instance_id
 signal attack_requested(attacker_id: String)

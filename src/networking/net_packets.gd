@@ -208,10 +208,43 @@ func send_combat_hit(attacker_key: String, defender_key: String, outcome: String
 		msg["c"] = clip   # #726: the combo clip of a "swing", so viewers play the host's step
 	# Phase 312: the host's damage and the creature's HP share after the hit, for the viewers' bar and numbers.
 	if damage >= 0.0:
-		msg["m"] = snappedf(damage, 0.1)
+		msg["m"] = wire_damage(damage)
 	if hp_share >= 0.0:
-		msg["h"] = snappedf(clampf(hp_share, 0.0, 1.0), 0.01)
+		msg["h"] = wire_share(hp_share)
 	sl._broadcast_aoi(msg, position)
+
+## Phase 321 — the damage as it goes on the wire (a tenth of a point). A positive hit never rounds to 0.0, which a
+## client reads as Blocked; the host's own readout takes the same figure.
+static func wire_damage(damage: float) -> float:
+	if damage < 0.0:
+		return -1.0
+	var d := snappedf(damage, 0.1)
+	return maxf(d, 0.1) if damage > 0.0 else d
+
+## Phase 321 — an HP share as it goes on the wire (hundredths).
+static func wire_share(share: float) -> float:
+	return snappedf(clampf(share, 0.0, 1.0), 0.01) if share >= 0.0 else -1.0
+
+## Phase 321 — host → one client: the damage figure of a creature's hit on that client's own player. Only the struck
+## peer gets it (the hit itself is still announced to the area for animation, with no numbers). It carries the same
+## fields as the numbers of `combat_hit`.
+func send_combat_damage(peer_id: int, attacker_key: String, defender_key: String, outcome: String, damage: float) -> void:
+	if sl._role != sl.Role.HOST or not sl._connected() or peer_id <= 1 or damage < 0.0:
+		return
+	sl._deliver(peer_id, { "type": "combat_dmg", "a": attacker_key, "d": defender_key, "o": outcome, "m": wire_damage(damage) })
+
+## Phase 321 — host → the aiming client only: the HP share of the creature it aims at.
+func send_aim_share(peer_id: int, creature_key: String, share: float) -> void:
+	if sl._role != sl.Role.HOST or not sl._connected() or peer_id <= 1 or share < 0.0:
+		return
+	sl._deliver(peer_id, { "type": "aim_share", "d": creature_key, "h": wire_share(share) })
+
+## Phase 321 — client → host: the creature the player aims at ("" = none). It names only the target; the host binds
+## the player to the connection and checks reach and rate.
+func forward_aim_intent(instance_id: String, _player_id: String) -> void:
+	if sl._role != sl.Role.CLIENT:
+		return
+	sl._broadcast({ "type": "aim_target", "instance_id": instance_id })
 
 ## Phase 281 — host → clients in range of `position`: peer `subject_peer` (the host's own body is peer 1) started
 ## working (`kind` is a work kind) or stopped (""). Animation only.
@@ -667,6 +700,15 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			var a_iid: Variant = payload.get("instance_id", "")
 			if a_iid is String:
 				GameBus.attack_intent.emit((a_iid as String).left(64), striker)
+		"aim_target":
+			# Phase 321 — the aimer is the connection's player; CombatWiring checks the target, the reach and the rate.
+			var aimer = sl._actor_id(sender)
+			if aimer == "":
+				sl._refuse_unhandshaked(sender, "aim_target")
+				return
+			var aim_iid: Variant = payload.get("instance_id", "")
+			if aim_iid is String and (aim_iid as String) != "":
+				GameBus.aim_target_intent.emit((aim_iid as String).left(64), aimer)
 		"ability_intent":
 			# Phase 229 — the user is the connection's player; CombatWiring checks the ability's tiers against the
 			# host's own record of that player's skill and weapon, then the target, reach and swing rate.

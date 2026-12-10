@@ -21,8 +21,10 @@ const FOREST_RADIUS_CHUNKS := 10
 const FOREST_TREES := 12
 ## Phase 268 — the smith makes its carpentry bench and forge from loose branches and stones: the nearest untaken
 ## loose items of each kind around the forest, listed with the trees, at most this many per kind, within this radius.
-const LOOSE_LISTED := 12
-const LOOSE_RADIUS := 120.0
+const LOOSE_LISTED := 16
+## Phase 318: outside a newcomer ground a stone is 0.3 of a forest tile's loose items and a branch lies only by a tree, so the
+## nearest ten stones can lie past 120 m.
+const LOOSE_RADIUS := 240.0
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")

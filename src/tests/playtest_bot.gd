@@ -1819,6 +1819,8 @@ func _jump_state() -> Dictionary:
 ## Phase 262 — the loose items the tutorial's tool steps need (a branch and a loose stone), picked with the T key
 ## the player presses, the body set down beside each first.
 const LOOSE_SEARCH_M := 48.0
+## An item within this of a station is not picked by the bot: the station is the aimed target there (reach 3 m + the item and body spread).
+const STATION_CLEAR_M := 8.0
 ## The stone tools the tutorial's first-tools and first-hunt chapters craft, by recipe.
 const BARE_HANDS_RECIPES := ["RecipeStoneAxe", "RecipeStonePick", "RecipeStoneShovel", "RecipeStoneKnife"]
 ## Phase 290 — holding budgets from the new speeds: soil down to the marked rock, and the rock's stone-pick time + slack.
@@ -1830,7 +1832,17 @@ func _pick_loose(kind: String) -> bool:
 	var loose: Node = _root._loose
 	var at: Vector3 = loose.local_position.call()
 	var best: Dictionary = {}
+	# Phase 311/318: E acts on the aimed target, and a station within reach of the item is a target that opens its window
+	# (which then owns the input): only items clear of every placed station are picked.
+	var stations: Array = _root._player.station_slice.get_all_stations()
 	for it in loose.items_near(Vector2(at.x, at.z), LOOSE_SEARCH_M):
+		var near_station := false
+		for st in stations:
+			var sp: Variant = (st as Dictionary).get("position", null)
+			if sp is Vector3 and Vector2((sp as Vector3).x, (sp as Vector3).z).distance_to(it["xz"]) < STATION_CLEAR_M:
+				near_station = true
+		if near_station:
+			continue
 		if str(it["kind"]) == kind and (best.is_empty() or (it["xz"] as Vector2).distance_to(Vector2(at.x, at.z)) < (best["xz"] as Vector2).distance_to(Vector2(at.x, at.z))):
 			best = it
 	if best.is_empty():
@@ -1842,9 +1854,14 @@ func _pick_loose(kind: String) -> bool:
 	await _until(func(): return false, 1.0)   # the body settles
 	var before: int = _root._inventory.get_item_count(kind)
 	var pick_key := InputLabels.action_keycode(InputLabels.INTERACT)
-	_key(pick_key, true)
-	_key(pick_key, false)
-	return await _until(func(): return _root._inventory.get_item_count(kind) > before, 3.0)
+	# Phase 318: branches lie beside trees, so another loose item can be the prompt's target (the aim picks it); each
+	# press takes that one, and the next press reaches the item of `kind`.
+	for _try in 6:
+		_key(pick_key, true)
+		_key(pick_key, false)
+		if await _until(func(): return _root._inventory.get_item_count(kind) > before, 1.0):
+			return true
+	return false
 
 func _bare_hands_tools() -> String:
 	var picked := {}

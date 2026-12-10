@@ -11,6 +11,7 @@ func register() -> void:
 	_run_test("combat net: the host binds a forwarded swing to the sending connection", _test_host_binds_attacker)
 	_run_test("combat net: the host resolves a peer's swing in reach and refuses the rest", _test_host_checks_swing)
 	_run_test("combat net: a crowd of 8 attackers stays inside the swing rate limit, each on its own clock (#759)", _test_crowd_rate_limit)
+	_run_test("combat net: the host answers an aim at a creature to the asking peer only (Phase 321)", _test_host_answers_aim)
 	_run_test("combat net: a peer's kill reaches only that peer's tutorial", _test_peer_kill_reaches_tutorial)
 	_run_test("combat net: the boot round counter skips a creature's own swing", _test_boot_counter_skips_creature_rounds)
 
@@ -57,6 +58,54 @@ func _test_host_binds_attacker() -> void:
 
 ## A host root with a registry (p5 on peer 5), networking (p5 last seen at `at`), a creature slice with one
 ## chunk's population and the combat wiring.
+## Phase 321 — the host answers an aim at a creature to the asking peer alone: the share for a live creature in reach,
+## nothing for an unknown, dead, tamed or distant one, and a flood is dropped.
+func _test_host_answers_aim() -> void:
+	var r := _host_rig()
+	var c: CreatureSlice = r["c"]
+	var w: CombatWiring = r["w"]
+	var n: NetworkingSlice = r["n"]
+	n.set_transport(MemoryTransport.new([5, 6]))
+	var b := BattleSlice.new()
+	add_child(b)
+	b.creature_slice = c
+	r["root"]._battle = b
+	var ids: Array = c._instances.keys()
+	var iid: String = ids[0]
+	var aim := func() -> Array:
+		var sent: Array = n.memory_transport().outbox.filter(func(o): return o["payload"].get("type") == "aim_share")
+		n.memory_transport().outbox.clear()
+		return sent
+	_stand_by(r, iid, Vector3(1.0, 0.0, 0.0))
+	assert_true(w.on_aim_target_intent(iid, "p5"), "an aim at a creature in reach is answered")
+	var sent: Array = aim.call()
+	assert_eq(sent.size(), 1, "one packet went out")
+	assert_eq(int(sent[0]["peer_id"]), 5, "to the asking peer only")
+	assert_eq(float(sent[0]["payload"]["h"]), 1.0, "an unhurt creature is at full share")
+	b._hp_state[iid] = 5.0
+	b._max_hp_state[iid] = 20.0
+	w._last_aim_ms.clear()
+	w.on_aim_target_intent(iid, "p5")
+	assert_eq(float(aim.call()[0]["payload"]["h"]), 0.25, "a hurt creature's share is what it has left")
+	assert_false(w.on_aim_target_intent(iid, "p5"), "a second intent inside the rate gap is dropped")
+	assert_eq(aim.call().size(), 0, "and sends nothing")
+	w._last_aim_ms.clear()
+	assert_false(w.on_aim_target_intent("no_such_creature", "p5"), "an unknown target gets no answer")
+	_stand_by(r, iid, Vector3(PlayerSlice.ATTACK_RANGE + CombatWiring.ATTACK_REACH_SLACK_M + 1.0, 0.0, 0.0))
+	assert_false(w.on_aim_target_intent(iid, "p5"), "a creature out of reach gets no answer")
+	_stand_by(r, iid, Vector3(1.0, 0.0, 0.0))
+	w._last_aim_ms.clear()
+	c._instances[iid]["state"] = "dead"
+	assert_false(w.on_aim_target_intent(iid, "p5"), "a dead creature gets no answer")
+	c._instances[iid]["state"] = "idle"
+	w._last_aim_ms.clear()
+	assert_false(w.on_aim_target_intent(iid, "p6"), "a player with no connection gets none")
+	assert_false(w.on_aim_target_intent(iid, "player"), "nor the local body")
+	assert_eq(aim.call().size(), 0, "nothing was sent for any refused one")
+	b.free()
+	r["root"]._battle = null
+	_free_host_rig(r)
+
 func _host_rig() -> Dictionary:
 	var root: GameRoot = GameRoot.new()
 	root._is_client = false
