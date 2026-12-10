@@ -1150,7 +1150,9 @@ lists 1 stone, radius 120 m): #842's 240 m / 16-per-kind listing is the fix. Ope
 budgets, the three-run proofs. Local `wan_bad` harness run (2026-12-09): `admin_teleport` passed; `remote_walk_smooth` failed on a 137 ms hitch frame (the harness's step
 bound is per-frame, so it needs the larger-of-two-frames treatment `vehicle_crossing` got in e457b3f3).
 Fixed by a profile-scaled wait before the host's put-back. `perf.yml` dispatched on this branch (run 48434644595): wan_bad harness, wan_br
-harness, stress and native jobs green; the clan loop red (this branch lacks #842's loose-item listing); playtest timing pending at the time of writing.
+harness, stress and native jobs green; the clan loop red (this branch lacks #842's loose-item listing); playtest timing green. With #842 merged in (run 48438617960) every job is green but the clan loop, whose digger now holds a StonePick and whose
+`work` beat passes, but whose smith chain reaches no chest in 1,500 s (`chest_clan` never logged; `dismantle_private` took 978 s). The smith chain logs its
+stages now; read `clan_bots.log` from the next run to find the stage (research, forest, Branch pick, bench) that stalls.
 
 Related: the perf items of #801 (its loose-item items belong to Phase 318, which folds that issue in).
 

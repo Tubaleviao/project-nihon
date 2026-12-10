@@ -237,7 +237,9 @@ func run() -> void:
 	# (holding both discovers the stone-tools tech, which teaches the bench), makes the bench by hand and places it,
 	# mills planks, makes the forge at the bench and places it, then smelts the ingot and makes the chest.
 	await _pick_loose(smith, { "Branch": 4, "LooseStone": 10 })
+	print("[Clan] smith after loose pick: pack %s, listing %s" % [str(live().get("world", {}).get("inventories", {}).get(smith_pid, {})), str((live().get("world", {}).get("loose", []) as Array).size())])
 	await _craft(smith, "RecipeCarpentryBench", "CarpentryBench")
+	print("[Clan] smith bench crafted: %d" % _count(smith_pid, "CarpentryBench"))
 	await _place_station(smith, "CarpentryBench", Vector3(2.0, 0.0, 0.0))
 	for rid in ["RecipeThornwoodPlank", "RecipeThornwoodPlank", "RecipeThornwoodPlank", "RecipeThornwoodPlank"]:
 		_slice(smith).send_raw({ "type": "craft_intent", "recipe_id": rid })
