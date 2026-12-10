@@ -1149,6 +1149,8 @@ result; the clan bots retry loose items they failed to pick. On main without PR 
 lists 1 stone, radius 120 m): #842's 240 m / 16-per-kind listing is the fix. Open: the `admin_teleport` deadline, the timing
 budgets, the three-run proofs. Local `wan_bad` harness run (2026-12-09): `admin_teleport` passed; `remote_walk_smooth` failed on a 137 ms hitch frame (the harness's step
 bound is per-frame, so it needs the larger-of-two-frames treatment `vehicle_crossing` got in e457b3f3).
+Fixed by a profile-scaled wait before the host's put-back. `perf.yml` dispatched on this branch (run 48434644595): wan_bad harness, wan_br
+harness, stress and native jobs green; the clan loop red (this branch lacks #842's loose-item listing); playtest timing pending at the time of writing.
 
 Related: the perf items of #801 (its loose-item items belong to Phase 318, which folds that issue in).
 
