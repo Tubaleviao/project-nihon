@@ -301,7 +301,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers \
-            libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libasound2t64 libfontconfig1
+            libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libasound2t64 libfontconfig1 gdb
 
       - name: Download Godot 4.7
         run: |
@@ -311,28 +311,31 @@ jobs:
           unzip -o /tmp/godot/godot.zip -d /tmp/godot
           chmod +x /tmp/godot/Godot_v4.7-stable_linux.x86_64
 
+      - name: Self-test the guarded playtest runner
+        run: tools/run_playtest_guarded.sh --self-test
+
       - name: Run the playtest bot
         run: |
           # `--playtest-bot` is a USER arg (after `--`). The bot plays the listen host with
           # rendering, writes playtest/report.{json,md} and one PNG per step, and exits
           # non-zero on a hard failure (step timeout, any frame over 2 s). Slow percentiles
           # are a report, not a gate. A crash writes no report.json, which fails the check below.
+          # Phase 320: tools/run_playtest_guarded.sh lets a verdict stand if the process then hangs at exit
+          # (its thread stacks go to <log>.stacks).
           set +e
           # Phase 174: two extra report-only runs. The gate is the median of the three runs' p95
           # process time (tools/check_playtest_budget.py), so one noisy shared-runner run does not fail a PR.
           mkdir -p /tmp/pt-extra
           for n in 1 2; do
             rm -f playtest/report.json   # a crashed run must not hand its predecessor's report to the median
-            timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
-              /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget \
-              > /tmp/pt-extra/run$n.log 2>&1
+            tools/run_playtest_guarded.sh /tmp/pt-extra/run$n.log 60 -- timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
+              /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget
             cp playtest/report.json /tmp/pt-extra/report$n.json
           done
           rm -f playtest/report.json   # the gated run must not be judged on run 2's report if it crashes
-          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
-            /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget \
-            2>&1 | tee /tmp/playtest.log
-          status=${PIPESTATUS[0]}
+          tools/run_playtest_guarded.sh --stream /tmp/playtest.log 60 -- timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
+            /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget
+          status=$?
           set -e
           if [ ! -f playtest/report.json ]; then
             echo "::error::the bot wrote no report (crash or boot failure)"
@@ -371,10 +374,9 @@ jobs:
           mkdir -p /tmp/playtest-native-png
           cp playtest/*.png /tmp/playtest-native-png/
           set +e
-          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
-            /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --no-native --playtest-no-budget \
-            2>&1 | tee /tmp/playtest-gdscript.log
-          fallback_status=${PIPESTATUS[0]}
+          tools/run_playtest_guarded.sh --stream /tmp/playtest-gdscript.log 60 -- timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" \
+            /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --no-native --playtest-no-budget
+          fallback_status=$?
           set -e
           if [ ! -f playtest/report.json ]; then
             echo "::error::the fallback run wrote no report"
@@ -407,10 +409,10 @@ jobs:
           rm -f playtest/report.json   # a slow run that writes nothing must not be judged on the main run's report
           printf '[threading]\nworker_pool/max_threads=2\n' > override.cfg
           set +e
-          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" \
+          tools/run_playtest_guarded.sh --stream /tmp/playtest-slow.log 60 -- timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" \
             /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget \
-            --playtest-only flight --playtest-flight-speed 10 2>&1 | tee /tmp/playtest-slow.log
-          slow_status=${PIPESTATUS[0]}
+            --playtest-only flight --playtest-flight-speed 10
+          slow_status=$?
           set -e
           rm -f override.cfg
           # Phase 194 (#512): the main run's report goes back before any check below can fail, so the upload
@@ -445,7 +447,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playtest-timing
-          path: playtest/
+          # Phase 320: the run logs and any thread stacks (<log>.stacks) of the guarded runs
+          path: |
+            playtest/
+            /tmp/pt-extra/*.log*
+            /tmp/playtest.log*
+            /tmp/playtest-gdscript.log*
+            /tmp/playtest-slow.log*
           if-no-files-found: warn
 
   release-flight:
