@@ -270,6 +270,15 @@ func reset_hp(entity_id: String) -> void:
 	_hp_state.erase(entity_id)
 	_max_hp_state.erase(entity_id)
 
+## Drop the HP of every tracked creature whose instance is gone (despawned, not just dead: a dead one keeps its record
+## until it respawns). No-op when nothing is tracked.
+func prune_despawned() -> void:
+	if creature_slice == null or _hp_state.is_empty():
+		return
+	for id in _hp_state.keys():
+		if creature_slice.get_instance_creature_id(str(id)) == "":
+			reset_hp(str(id))
+
 # ---------------------------------------------------------------------------
 # Private
 # ---------------------------------------------------------------------------

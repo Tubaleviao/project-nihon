@@ -25,6 +25,7 @@ const NetPackets       := preload("res://src/networking/net_packets.gd")
 func tick(delta: float) -> void:
 	if root._battle != null:
 		root._battle.tick_impacts()   # Phase 287: the hits whose impact time has come
+		root._battle.prune_despawned()   # a despawned creature's HP goes with it
 	_aim_clock += delta
 	if _aim_clock >= AIM_POLL_SEC:
 		_aim_clock = 0.0

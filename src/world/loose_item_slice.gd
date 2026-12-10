@@ -78,10 +78,16 @@ var clock: Callable = Callable()
 var _taken: Dictionary = {}
 ## Phase 318: tile id -> regrowth generation (absent = 0), kept in the save and synced, so a regrown item lies at a new spot.
 var _gens: Dictionary = {}
+## #836 — eviction order of `_gens`: `_gen_order` holds `[id, seq]` in the order each tile got a generation (read from
+## `_gen_head`); `_gen_seq` maps a held id to its seq, so an entry erased or re-added since is skipped. O(1) amortised.
+var _gen_order: Array = []
+var _gen_head := 0
+var _gen_seq: Dictionary = {}
+var _gen_next_seq := 0
 var tree_slice: Node = null
 var _trees_seen := -1
 var _since_trees := 0.0
-## The tree set is re-hashed this often (s), not every frame.
+## The tree version is checked this often (s), not every frame.
 const TREES_CHECK_S := 0.5
 # Density can be 0.003 in a sparse biome, so the search is long; each try is one hash, run once per regrowth on the host.
 const MAX_REDRAWS := 4096
@@ -160,24 +166,22 @@ var local_exact: Callable = Callable()
 ## `() -> Vector3`: the local player's body in scene space (the drawn items are placed relative to it).
 var scene_position: Callable = Callable()
 
-## Count and an id-hash fold of the loaded trees: a chunk in and another out in one frame still changes it.
-func _trees_signature() -> int:
-	var sig: int = tree_slice._trees.size()
-	for tid in tree_slice._trees:
-		sig ^= hash(tid)
-	return sig
-
 func _process(delta: float) -> void:
 	if is_authoritative:
 		tick()
 	_since_trees += delta
-	if _since_trees >= TREES_CHECK_S and render_visuals and tree_slice != null and "_trees" in tree_slice:
+	if _since_trees >= TREES_CHECK_S and render_visuals and tree_slice != null and "changes" in tree_slice:
 		_since_trees = 0.0
-		var sig := _trees_signature()
-		if sig != _trees_seen:
-			# Phase 318: trees streamed in or out, so which branch spots lie beside one changed.
-			_trees_seen = sig
-			_tile_cache.clear()
+		var v := int(tree_slice.changes.version)
+		if v != _trees_seen:
+			# Phase 318: trees streamed in or out, so which branch spots lie beside one changed (#836: a version
+			# counter, so a tree in and a tree out in one frame still shows; only the tiles near those chunks go).
+			_trees_seen = v
+			var changed: Variant = tree_slice.changes.take()
+			if changed == null:
+				_tile_cache.clear()
+			else:
+				_drop_tiles_near(changed)
 			_ground_stale = true
 	if render_visuals and local_position.is_valid():
 		_since_redraw += delta
@@ -208,6 +212,12 @@ static func parse_id(id: String) -> Variant:
 		return null
 	return Vector2i(tx, tz)
 
+## The jitter (metres past the tile's south-west corner) of the item on tile (tx, tz) at generation `gen`. Pure, and the
+## same offset `placed_item` draws at, so a biome looked up at corner + jitter is the biome the item stands in.
+static func jitter_of(seed_v: int, tx: int, tz: int, gen: int) -> Vector2:
+	var j := hash([seed_v, tx, tz, "loose3_xz", gen])
+	return Vector2(0.5 + float(posmod(j & 0xFFFF, 300)) / 100.0, 0.5 + float(posmod((j >> 16) & 0xFFFF, 300)) / 100.0)
+
 ## Phase 318 — the item on tile (tx, tz) at regrowth generation `gen`, drawn from the biome's loose-item table. A branch
 ## lies only where `tree_near.call(xz)` says a tree stands within the table's radius. Generation 0 is the world's first
 ## item; each regrowth draws a fresh hash (position and kind), so no spot repeats. Pure given its arguments.
@@ -223,9 +233,9 @@ static func placed_item(seed_v: int, tx: int, tz: int, gen: int, biome: String, 
 	var h := hash([seed_v, tx, tz, "loose3", gen])
 	if float(posmod(h, 10000)) / 10000.0 >= density:
 		return {}
-	var j := hash([seed_v, tx, tz, "loose3_xz", gen])
-	var jx := 0.5 + float(posmod(j & 0xFFFF, 300)) / 100.0
-	var jz := 0.5 + float(posmod((j >> 16) & 0xFFFF, 300)) / 100.0
+	var jit := jitter_of(seed_v, tx, tz, gen)
+	var jx := jit.x
+	var jz := jit.y
 	var xz := Vector2(float(tx) * TILE + jx, float(tz) * TILE + jz)
 	var w_stone := maxf(0.0, float(row["stone"]))
 	var w_branch := maxf(0.0, float(row["branch"]))
@@ -254,9 +264,12 @@ func _biome_at(xz: Vector2) -> String:
 
 ## The item now on a tile for this world: its current generation, its biome and the trees around it.
 func _item_now(seed_v: int, tx: int, tz: int) -> Dictionary:
-	var id := tile_id(tx, tz)
-	var centre := Vector2((float(tx) + 0.5) * TILE, (float(tz) + 0.5) * TILE)
-	return placed_item(seed_v, tx, tz, int(_gens.get(id, 0)), _biome_at(centre), _tree_near)
+	var gen := int(_gens.get(tile_id(tx, tz), 0))
+	return placed_item(seed_v, tx, tz, gen, _biome_of(seed_v, tx, tz, gen), _tree_near)
+
+## The biome at the item's jittered position on tile (tx, tz) at generation `gen` (the place it is drawn and picked).
+func _biome_of(seed_v: int, tx: int, tz: int, gen: int) -> String:
+	return _biome_at(Vector2(float(tx) * TILE, float(tz) * TILE) + jitter_of(seed_v, tx, tz, gen))
 
 ## Host: the generation a regrowing tile moves to: the next one that holds an item (at most MAX_REDRAWS tries).
 func _next_gen(id: String) -> int:
@@ -265,13 +278,12 @@ func _next_gen(id: String) -> int:
 	if t == null:
 		return g
 	var seed_v := _seed()
-	var centre := Vector2((float((t as Vector2i).x) + 0.5) * TILE, (float((t as Vector2i).y) + 0.5) * TILE)
-	var biome := _biome_at(centre)
 	for i in MAX_REDRAWS:
 		if g >= MAX_GEN:
 			break
 		g += 1
 		# Trees may not be streamed in around a far tile, so the next generation is judged as if one stood beside it.
+		var biome := _biome_of(seed_v, (t as Vector2i).x, (t as Vector2i).y, g)
 		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, func(_xz: Vector2) -> bool: return true).is_empty():
 			break
 	return g
@@ -342,6 +354,20 @@ func _tile_entry(seed_v: int, tx: int, tz: int) -> Dictionary:
 		_tile_cache.clear()
 	_tile_cache[key] = e
 	return e
+
+## #836 — drop the cached tiles a changed tree chunk can reach: a branch lies within the branch radius of a tree, so a
+## tile whose centre is within the chunk expanded by that radius (and one tile, for the jitter) may have changed.
+func _drop_tiles_near(chunks: Array) -> void:
+	var reach := LooseTable.branch_radius() + TILE
+	for c in chunks:
+		var cc: Vector2i = c
+		var x0 := floori((float(cc.x) * TerrainSlice.CHUNK_METERS - reach) / TILE)
+		var x1 := floori((float(cc.x + 1) * TerrainSlice.CHUNK_METERS + reach) / TILE)
+		var z0 := floori((float(cc.y) * TerrainSlice.CHUNK_METERS - reach) / TILE)
+		var z1 := floori((float(cc.y + 1) * TerrainSlice.CHUNK_METERS + reach) / TILE)
+		for tx in range(x0, x1 + 1):
+			for tz in range(z0, z1 + 1):
+				_tile_cache.erase(Vector2i(tx, tz))
 
 ## Drop the tile cache when the seed or the height function it was filled with changed.
 func _check_tile_cache(seed_v: int) -> void:
@@ -517,22 +543,54 @@ func _set_gen(id: String, g: int) -> String:
 	var forgotten := ""
 	if g <= 0:
 		_gens.erase(id)
+		_gen_seq.erase(id)
 	else:
-		if not _gens.has(id) and _gens.size() >= MAX_GENS:
+		if not _gens.has(id):
 			# Full: forget the oldest tile (its item returns to generation 0) rather than refuse the newest.
-			var oldest: Variant = _gens.keys()[0]
-			_gens.erase(oldest)
-			_tile_cache.erase(parse_id(str(oldest)))
-			forgotten = str(oldest)
+			if _gens.size() >= MAX_GENS:
+				forgotten = _evict_oldest_gen()
+			_enqueue_gen(id)
 		_gens[id] = g
 	_tile_cache.erase(parse_id(id))
 	return forgotten
+
+func _enqueue_gen(id: String) -> void:
+	if _gen_order.size() >= 2 * MAX_GENS:
+		# Drop the dead entries (erased or re-added ids) so the queue stays bounded.
+		var live: Array = []
+		for i in range(_gen_head, _gen_order.size()):
+			var e: Array = _gen_order[i]
+			if _gen_seq.get(e[0], -1) == e[1]:
+				live.append(e)
+		_gen_order = live
+		_gen_head = 0
+	_gen_next_seq += 1
+	_gen_seq[id] = _gen_next_seq
+	_gen_order.append([id, _gen_next_seq])
+
+## The oldest held tile's id, now forgotten (its generation dropped), or "" when the queue holds none.
+func _evict_oldest_gen() -> String:
+	while _gen_head < _gen_order.size():
+		var entry: Array = _gen_order[_gen_head]
+		_gen_head += 1
+		var id: String = entry[0]
+		if _gen_seq.get(id, -1) != entry[1]:
+			continue   # erased or re-added since: not the oldest any more
+		_gen_seq.erase(id)
+		_gens.erase(id)
+		_tile_cache.erase(parse_id(id))
+		return id
+	return ""
 
 ## Client: the host's regrowth generation of a tile (from a `loose_regrown` message), before the regrown signal.
 func apply_gen(id: String, g: Variant) -> void:
 	if is_authoritative or parse_id(id) == null or not (g is int or g is float):
 		return
 	_set_gen(id, clampi(int(g), 0, MAX_GEN))
+	# #836: the tile's item may have changed (an evicted tile comes back at generation 0). Marking the drawn position
+	# unknown makes the next frame's check redraw the items, not just re-read their heights.
+	if render_visuals:
+		_drawn_from = Vector2(INF, INF)
 
 func _on_regrown(id: String) -> void:
 	if is_authoritative:
@@ -561,6 +619,9 @@ func gens_data() -> Dictionary:
 ## Adopt a saved or synced generation table (malformed entries are dropped); on a client only before the taken list.
 func load_gens(data: Variant) -> void:
 	_gens.clear()
+	_gen_order = []
+	_gen_head = 0
+	_gen_seq.clear()
 	_tile_cache.clear()
 	if not (data is Dictionary):
 		return
@@ -569,6 +630,8 @@ func load_gens(data: Variant) -> void:
 			break
 		var g: Variant = data[id]
 		if id is String and parse_id(id) != null and (g is int or g is float) and int(g) > 0:
+			if not _gens.has(id):
+				_enqueue_gen(id)
 			_gens[id] = clampi(int(g), 1, MAX_GEN)
 
 ## Client: adopt the host's taken items from a join snapshot (malformed entries are dropped).

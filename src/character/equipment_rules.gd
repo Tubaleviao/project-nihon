@@ -32,8 +32,12 @@ static func slot_of(item_key: String, items: Dictionary) -> String:
 static var _category_slots: Dictionary = {}
 static var _category_slots_ready := false
 
-## The slot a category's items equip in ("" for an unknown category). Read once from the Equipment table.
-static func category_slot(category: String) -> String:
+## The slot a category's items equip in ("" for an unknown category). Read once from the Equipment table; an explicit
+## `table` (an Equipment table, a test's) is read as given and never cached.
+static func category_slot(category: String, table: Dictionary = {}) -> String:
+	if not table.is_empty():
+		var given: Variant = _table_dict(table, "categories").get(category, {})
+		return str((given as Dictionary).get("slot", "")) if given is Dictionary else ""
 	if not _category_slots_ready:
 		var cats: Dictionary = _table_dict(equipment_table(), "categories")
 		if cats.is_empty():
@@ -44,8 +48,13 @@ static func category_slot(category: String) -> String:
 		_category_slots_ready = true
 	return str(_category_slots.get(category, ""))
 
-
-
+## Drop every cached answer (the category slots and the slot list), so the next call reads the tables again.
+static func reset_caches() -> void:
+	_category_slots.clear()
+	_category_slots_ready = false
+	_slots_cache = []
+	_slots_cache_table = {}
+	_slots_cache_valid = false
 
 ## Every distinct `equipmentSlot` the fabric defines, in a stable (sorted) order.
 ## Computed once per item table and cached; the cache is keyed by the table instance,
@@ -64,9 +73,11 @@ static func slots(items: Dictionary) -> Array:
 			seen[slot] = true
 	var out: Array = seen.keys()
 	out.sort()
-	_slots_cache = out
-	_slots_cache_table = items
-	_slots_cache_valid = true
+	# Cache only a complete answer: an empty table or an Equipment table not yet loaded would leave slots out for good.
+	if not items.is_empty() and GameData.WORLD_SYSTEMS.get("Equipment", null) != null:
+		_slots_cache = out
+		_slots_cache_table = items
+		_slots_cache_valid = true
 	return out.duplicate()
 
 

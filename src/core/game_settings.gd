@@ -30,6 +30,8 @@ const SCALE_MODES := ["native", "bilinear", "fsr2"]
 const TERRAIN_QUALITIES := ["auto", "low", "high"]
 ## Phase 247 — ground cover draw distance in metres by choice (0 = off); the fabric range clamps it. Chunks read it as they build, so it is a WORLD_KEY: a live world keeps one look.
 const GROUND_COVER := { "off": 0.0, "near": 30.0, "normal": 60.0, "far": 120.0 }
+## The menu's choices are GROUND_COVER's keys, in its order: one table, so a choice cannot lack a distance.
+static var GROUND_COVER_CHOICES: Array = GROUND_COVER.keys()
 const GROUND_COVER_SETTING := "nihon/graphics/ground_cover_distance"
 
 ## Read once when a world's terrain is built: changed in a live world they are saved but applied only to
@@ -37,7 +39,8 @@ const GROUND_COVER_SETTING := "nihon/graphics/ground_cover_distance"
 const WORLD_KEYS := ["view_distance", "terrain_quality", "ground_cover"]
 
 ## key → rule, grouped by the tab that shows it. The label key of each is `options.<key>`.
-const SPEC := {
+## Not const: the ground cover choices come from GROUND_COVER_CHOICES.
+static var SPEC := {
 	"volume_master": { "tab": "sound", "type": "float", "default": 1.0, "min": 0.0, "max": 1.0 },
 	"volume_music": { "tab": "sound", "type": "float", "default": 0.8, "min": 0.0, "max": 1.0 },
 	"volume_effects": { "tab": "sound", "type": "float", "default": 1.0, "min": 0.0, "max": 1.0 },
@@ -51,7 +54,7 @@ const SPEC := {
 	"render_scale": { "tab": "graphics", "type": "float", "default": 1.0, "min": 0.5, "max": 1.0 },
 	"scale_mode": { "tab": "graphics", "type": "choice", "default": "native", "values": SCALE_MODES },
 	"terrain_quality": { "tab": "graphics", "type": "choice", "default": "auto", "values": TERRAIN_QUALITIES },
-	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": ["off", "near", "normal", "far"] },
+	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": GROUND_COVER_CHOICES },
 	"tutorial": { "tab": "game", "type": "bool", "default": true },
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },

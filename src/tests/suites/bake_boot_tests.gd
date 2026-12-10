@@ -15,6 +15,7 @@ func register() -> void:
 	_run_test("bake progress: the GDScript bake reports too and equals the plain one", _test_progress_gd)
 	_run_test("bake progress: a job bakes on a thread, reports done and leaves the file ensure reads", _test_job_thread)
 	_run_test("bake progress: plan_for follows the grid limits", _test_plan_for)
+	_run_test("bake save: the checksum is written, no temp file is left, and a second save replaces the first", _test_save_atomic)
 	_run_test("bake progress: the screen's keys exist in en and pt_BR and its labels follow the locale", _test_screen_keys)
 
 func _grid() -> PackedInt32Array:
@@ -100,6 +101,25 @@ func _test_job_thread() -> void:
 	assert_eq(str(r.hash), Bake.hash_hex(Bake.to_bytes(direct)), "the threaded bake equals a plain one")
 	DirAccess.remove_absolute(str(job.plan.path))
 	DirAccess.remove_absolute(str(job.plan.path) + ".sha256")
+	DirAccess.remove_absolute(dir)
+
+func _test_save_atomic() -> void:
+	var dir := "user://test_bake_save"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir + "/planet.bin"
+	var b := Bake.bake_planet(11, W, H, float(W) * Bake.CELL_M, Bake.RIVER_FLOW)
+	assert_true(Bake.save(b, path), "the first save succeeds")
+	var bytes := Bake.to_bytes(b)
+	assert_eq(FileAccess.get_file_as_string(path + ".sha256").strip_edges(), Bake.hash_hex(bytes), "the checksum is written beside the data")
+	assert_false(Bake.load_file(path).is_empty(), "the saved bake reads back under its checksum")
+	assert_true(Bake.save(b, path), "a second save over the same path succeeds")
+	var leftover := 0
+	for f in DirAccess.get_files_at(dir):
+		if str(f).ends_with(".tmp"):
+			leftover += 1
+	assert_eq(leftover, 0, "no temp file is left behind")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".sha256")
 	DirAccess.remove_absolute(dir)
 
 func _test_plan_for() -> void:

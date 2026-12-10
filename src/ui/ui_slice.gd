@@ -674,9 +674,11 @@ func _dispatch_equipment(kind: String, item_id: String) -> bool:
 		# (Phase 314's host state) and the hotbar selection moves to its box, if it has one.
 		# Only the main hand: a shield in the off hand must not replace the tool being held.
 		if slot == "MainHand":
-			var was_selected: bool = hotbar != null and hotbar.selected_item() == item_id
-			# Moving the selection announces the new hand itself; announce only when it did not move.
-			if hotbar == null or was_selected or not hotbar.select_item(item_id):
+			# Moving the selection to the item's box announces the new hand itself. Otherwise (no box, or the box is
+			# already selected, which announces nothing) the hand is announced here, last, so the selection's
+			# current box cannot re-announce over it.
+			var moved: bool = hotbar != null and hotbar.selected_item() != item_id and hotbar.select_item(item_id)
+			if not moved:
 				GameBus.held_item_intent.emit(item_id, "")
 		return true
 	return bool(character_slice.clear_equipment(char_id, slot))

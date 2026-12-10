@@ -20,6 +20,7 @@ func register() -> void:
 	_run_test("options: the window's controls write through and a pause menu opens it", _test_window)
 	_run_test("options: boot applies every volume, saved or default, even from a file older than the option", _test_startup_volumes)
 	_run_test("options: every label is a key in both en and pt_BR", _test_catalog)
+	_run_test("options: the ground cover choices are exactly the keys of GROUND_COVER", _test_ground_cover_choices)
 
 func _with_settings(fn: Callable) -> void:
 	var old_path: String = LocaleSettings.settings_path
@@ -190,6 +191,11 @@ func _test_window() -> void:
 		m.close()
 		assert_false(m.options_window().is_open(), "closing the menu closes the window")
 		m.free())
+
+func _test_ground_cover_choices() -> void:
+	var keys: Array = GameSettings.GROUND_COVER.keys()
+	assert_true(GameSettings.GROUND_COVER_CHOICES == keys, "the menu's choices are GROUND_COVER's keys, in order")
+	assert_true((GameSettings.SPEC["ground_cover"]["values"] as Array) == keys, "the ground_cover rule offers the same choices")
 
 func _test_catalog() -> void:
 	var cats: Dictionary = I18n.parse_csv("res://locale/ui.csv")["catalog"]
