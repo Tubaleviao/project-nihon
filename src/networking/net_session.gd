@@ -557,6 +557,23 @@ func _route_h2c(payload: Dictionary) -> void:
 			var held_item: Variant = payload.get("i", "")
 			if sl._role == sl.Role.CLIENT and held_item is String and (held_item as String).length() <= HeldItem.MAX_ID_CHARS:
 				GameBus.peer_held_item_synced.emit(int(payload.get("peer_id", 0)), held_item)
+		"combat_dmg":
+			# Phase 321 — the damage of a creature's hit on this machine's own player (sent to it alone); a malformed
+			# figure is unknown (-1) and draws nothing.
+			var ca := str(payload.get("a", ""))
+			var cd := str(payload.get("d", ""))
+			var co := str(payload.get("o", ""))
+			var cm: Variant = payload.get("m", -1.0)
+			if sl._role == sl.Role.CLIENT and ca.length() <= sl.COMBAT_KEY_MAX and cd.length() <= sl.COMBAT_KEY_MAX \
+					and co in sl.COMBAT_OUTCOMES and (cm is float or cm is int) and is_finite(float(cm)) and float(cm) >= 0.0:
+				GameBus.combat_hit_detail_synced.emit(ca, cd, co, clampf(float(cm), 0.0, 100000.0), -1.0)
+		"aim_share":
+			# Phase 321 — the HP share of the creature this machine aims at, answered to it alone.
+			var ad := str(payload.get("d", ""))
+			var ah: Variant = payload.get("h", -1.0)
+			if sl._role == sl.Role.CLIENT and ad.begins_with("c:") and ad.length() <= sl.COMBAT_KEY_MAX \
+					and (ah is float or ah is int) and is_finite(float(ah)) and float(ah) >= 0.0:
+				GameBus.aim_share_synced.emit(ad, clampf(float(ah), 0.0, 1.0))
 		"held_own":
 			# Phase 314 — the host's record of this machine's own hand ("" = empty); the client's work checks read it.
 			var own_item: Variant = payload.get("i", "")
