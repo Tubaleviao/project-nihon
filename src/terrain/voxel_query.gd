@@ -239,10 +239,12 @@ func _base_top_for_tile(tile: Vector2i) -> float:
 	var chunk = s._tile_to_chunk(tile)
 	var ckey = s._chunk_key(chunk)
 	var hm: Array = s._heightmaps.get(ckey, [])
-	if hm.size() == s.CHUNK_SIZE * s.CHUNK_SIZE:   # a short or empty map is no map: the sampler answers, never an out-of-range read
-		var lx = tile.x - chunk.x * s.CHUNK_SIZE
-		var lz = tile.y - chunk.y * s.CHUNK_SIZE
-		return s._voxel_height(float(hm[lz * s.CHUNK_SIZE + lx]))
+	var lx: int = tile.x - chunk.x * s.CHUNK_SIZE
+	var lz: int = tile.y - chunk.y * s.CHUNK_SIZE
+	# A short or empty map is no map, and an index outside the chunk is no tile of it: the sampler answers, never an out-of-range read.
+	var idx := lz * s.CHUNK_SIZE + lx
+	if hm.size() == s.CHUNK_SIZE * s.CHUNK_SIZE and lx >= 0 and lx < s.CHUNK_SIZE and lz >= 0 and lz < s.CHUNK_SIZE and idx < hm.size():
+		return s._voxel_height(float(hm[idx]))
 	if s.terrain_slice != null and s.terrain_slice.has_method("get_height_at"):
 		return s._voxel_height(s.terrain_slice.get_height_at(Vector2(tile.x * s.TILE_SIZE, tile.y * s.TILE_SIZE)))
 	return s.BEDROCK_DEPTH
