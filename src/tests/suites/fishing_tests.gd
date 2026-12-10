@@ -15,6 +15,7 @@ func register() -> void:
 	_run_test("fishing: a refusal reaches the asking peer with a reason that has a catalog key in both locales", _test_reasons)
 	_run_test("fishing: moving away or dropping the rod cancels a cast", _test_cancel)
 	_run_test("fishing: Fishing's yield bonus raises the expected catch at a higher tier", _test_yield_bonus)
+	_run_test("fishing: local intent, reach slack, flat cancel and rod wear", _test_review_fixes)
 	_run_test("fishing: the water kind comes from the width, the ground and the sea level", _test_kind_from)
 
 ## A host with one angler "p1" standing at the origin, holding `rod` ("" for empty hands); water is `kind` (or "")
@@ -120,6 +121,21 @@ func _test_cancel() -> void:
 	s.tick(0.1)
 	assert_false(s.casting("p1"), "walking away cancels the cast")
 	assert_eq(rig["inv"].get_item_count("LakeCarp"), 0, "no catch")
+	_free(rig)
+
+func _test_review_fixes() -> void:
+	var rig := _rig("WoodenRod", "lake")
+	var s: Node = rig["slice"]
+	var inv: Node = rig["inv"]
+	var before := float(inv.get_active_durability("WoodenRod"))
+	assert_eq(s.cast("p1", 0.0, -(FishingRules.reach() + 0.01)), "", "float noise past the reach is accepted")
+	assert_true(float(inv.get_active_durability("WoodenRod")) < before, "a cast wears the rod")
+	s.position_of = func(_pid: String) -> Variant: return Vector3(0, 4, 0)
+	s.tick(0.1)
+	assert_true(s.casting("p1"), "a jump does not cancel the cast")
+	rig["clock"]["t"] += 5.0
+	s.cancel("p1", "moved")
+	assert_eq(s.cast("p1", 0.0, -(FishingRules.reach() + 1.0)), "far", "well past the reach is refused")
 	_free(rig)
 
 func _test_yield_bonus() -> void:

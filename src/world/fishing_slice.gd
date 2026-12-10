@@ -11,6 +11,8 @@ const WorkSkills := preload("res://src/character/work_skills.gd")
 const REASONS := ["not_host", "bad_args", "no_player", "no_rod", "far", "no_water", "busy", "rate", "full"]
 ## A cast is cancelled when its angler moves this far from where they cast.
 const MOVE_CANCEL_M := 1.5
+## Float slack on the reach check: a client's normalised facing times the reach is only approximately the reach.
+const REACH_SLACK_M := 0.05
 
 ## Set by the wiring (host). `registry`: inventories and skill tiers; `position_of(pid) -> Variant` the player's
 ## float position (Vector3) or null; `water_kind_of(x, z) -> String` the water kind at a point ("" for none).
@@ -63,12 +65,14 @@ func cast(pid: String, dx: Variant, dz: Variant) -> String:
 	var rod := str(inv.held_for_work(FishingRules.rod_work())) if inv != null and inv.has_method("held_for_work") else ""
 	if rod == "":
 		return "no_rod"
-	if Vector2(float(dx), float(dz)).length() > FishingRules.reach():
+	if Vector2(float(dx), float(dz)).length() > FishingRules.reach() + REACH_SLACK_M:
 		return "far"
 	var p := here as Vector3
 	var kind := _kind_along(p, Vector2(float(dx), float(dz)))
 	if kind == "" or FishingRules.water(kind).is_empty():
 		return "no_water"
+	if inv.has_method("use_item") and not inv.use_item(rod, "fish"):   # each cast wears the rod one point
+		return "no_rod"
 	_casts[pid] = { "kind": kind, "remaining": FishingRules.wait_seconds(kind, _roll()), "origin": p, "rod": rod }
 	GameBus.fish_cast_started.emit(pid, kind, float(_casts[pid]["remaining"]))
 	return ""
@@ -86,6 +90,10 @@ func _kind_along(from: Vector3, off: Vector2) -> String:
 			return kind
 	return ""
 
+## Horizontal distance: a jump or a step down does not cancel a cast.
+static func _flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
 func cancel(pid: String, reason: String) -> void:
 	if _casts.erase(pid):
 		GameBus.fish_resolved.emit(pid, "", 0, reason)
@@ -94,7 +102,7 @@ func tick(delta: float) -> void:
 	for pid: String in _casts.keys():
 		var c: Dictionary = _casts[pid]
 		var here: Variant = _pos_of(pid)
-		if not (here is Vector3) or (here as Vector3).distance_to(c["origin"]) > MOVE_CANCEL_M:
+		if not (here is Vector3) or _flat_dist(here as Vector3, c["origin"] as Vector3) > MOVE_CANCEL_M:
 			cancel(pid, "moved")
 			continue
 		var inv: Object = registry.get_inventory(pid) if registry != null else null
@@ -123,9 +131,13 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 func _on_intent(action: String, args: Dictionary, player_id: String) -> void:
 	if not is_host or action != "cast":
 		return
-	var reason := cast(player_id, args.get("dx", null), args.get("dz", null))
+	# A local (host-own) intent carries no id: it is the machine's own player.
+	var pid := player_id
+	if pid == "" and registry != null:
+		pid = str(registry.local_player_id)
+	var reason := cast(pid, args.get("dx", null), args.get("dz", null))
 	if reason != "":
-		GameBus.fish_resolved.emit(player_id, "", 0, reason)
+		GameBus.fish_resolved.emit(pid, "", 0, reason)
 
 func _ready() -> void:
 	_rng.randomize()
