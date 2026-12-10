@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 315, 316, 318, 319, 321 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,13 +40,11 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 314 | The selected hotbar item is the hand on both sides |
-| 2 | 317 | A focused window owns the input |
-| 3 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
-| 4 | 299 | Many registries: signed entries, gossip and no single owner |
-| 6 | 322 | Fishing: a rod, open water and a catch |
-| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
+| 2 | 299 | Many registries: signed entries, gossip and no single owner |
+| 3 | 322 | Fishing: a rod, open water and a catch |
+| 4 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 5 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -424,10 +422,10 @@ lie the same way in every biome, the desert included. The two hand bugs come fir
 
 | Phase | Title | Status |
 |---|---|---|
-| 314 | The selected hotbar item is the hand on both sides: chop and mine with the tool you hold | Open |
+| 314 | The selected hotbar item is the hand on both sides: chop and mine with the tool you hold | Done |
 | 315 | Tools go in the hand slot: dragging a pick or an axe onto the hand equips it | Done |
 | 316 | The crafting window opens with Alt+C | Done |
-| 317 | A focused window owns the input: no jumping, zooming or interacting behind it, and Space acts in it | Open |
+| 317 | A focused window owns the input: no jumping, zooming or interacting behind it, and Space acts in it | Done |
 | 318 | Loose stones and branches by biome, at new spots each time | Done |
 
 ## Phase 225 — The options window

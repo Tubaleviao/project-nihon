@@ -171,7 +171,7 @@ func refresh_character() -> void:
 		slot.gui_input.connect(sl._on_slot_gui_input.bind(str(row["item"]), row["actions"]))
 		var slot_name := str(row["slot"])
 		slot.set_drag_forwarding(sl._slot_drag.bind(str(row["item"]), slot),
-				func(_at: Vector2, data: Variant) -> bool: return sl._m1.slot_receives(data),
+				func(_at: Vector2, data: Variant) -> bool: return sl._m1.slot_accepts_drop(slot_name, data),
 				func(_at: Vector2, data: Variant) -> void: sl.drop_on_slot(slot_name, data))
 		match sl.CharacterSheet.column_of(str(row["slot"])):
 			"left":
@@ -346,15 +346,21 @@ func drop_refusal(slot: String, data: Variant) -> String:
 		return "not_in_bag"
 	return ""
 
+## The localized name of a worn slot ("Main hand", "Cabeça"); the raw id for a slot the catalog lacks.
+func slot_label(slot: String) -> String:
+	var key := "ui.slot." + slot
+	return sl.I18n.t(key) if sl.I18n.has_key(key) else slot
+
 func drop_on_slot(slot: String, data: Variant) -> bool:
 	var reason := drop_refusal(slot, data)
 	if reason != "":
 		var id := str((data as Dictionary).get("id", "")) if data is Dictionary else ""
-		sl.push_toast(sl.I18n.t("equip.refused." + reason, [sl.I18n.content("item", id) if id != "" else "", slot]))
+		sl.push_toast(sl.I18n.t("equip.refused." + reason, [sl.I18n.content("item", id) if id != "" else "", slot_label(slot)]))
 		return false
-	if sl.dispatch_item_action(str((data as Dictionary)["id"]), "equip"):
+	var item := str((data as Dictionary)["id"])
+	if sl.dispatch_item_action(item, "equip"):
 		return true
-	sl.push_toast(sl.I18n.t("equip.refused.not_item"))
+	sl.push_toast(sl.I18n.t("equip.refused.apply_failed", [sl.I18n.content("item", item)]))
 	return false
 
 func slot_drag(_at: Vector2, item_id: String, source: Control) -> Variant:

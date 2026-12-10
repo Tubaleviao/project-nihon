@@ -30,6 +30,9 @@ func register() -> void:
 	_run_test("equipment traits (host): a held item's traits set the hit; armour with blunt protection cuts the blunt share", _test_host_damage_and_armour)
 	_run_test("equipment traits: an inventory saved before the phase loads able to do what it did", _test_old_save)
 	_run_test("equipment traits: tooltip lines in en and pt_BR; no UI string calls anything a tool", _test_tooltip_and_wording)
+	_run_test("equipment traits (followups): a slot list read from an empty table is not cached", _test_slots_cache_not_stale)
+	_run_test("equipment traits (followups): category slots honour an explicit table and reset", _test_category_slot_table_and_reset)
+	_run_test("equipment traits (followups): the apply-failure refusal and the slot labels are translated", _test_refusal_and_slot_labels)
 
 func _test_no_tool_type_reads() -> void:
 	var hits: Array = []
@@ -227,3 +230,36 @@ func _test_tooltip_and_wording() -> void:
 		assert_true(en_re.search(str(parsed["catalog"]["en"][key])) == null, "en %s does not call anything a tool" % key)
 	for key: String in parsed["catalog"]["pt_BR"]:
 		assert_true(pt_re.search(str(parsed["catalog"]["pt_BR"][key])) == null, "pt_BR %s does not call anything a ferramenta" % key)
+
+func _test_slots_cache_not_stale() -> void:
+	EquipmentRules.reset_caches()
+	var late := {}
+	assert_eq(EquipmentRules.slots(late), [], "an empty table has no slots")
+	# The same dictionary instance, filled after that first read (as a table that loads late): its slots must show.
+	for k in GameData.ITEMS:
+		late[k] = GameData.ITEMS[k]
+	assert_eq(EquipmentRules.slots(late), EquipmentRules.slots(GameData.ITEMS), "the late-filled table reports the fabric's slots")
+	assert_true(EquipmentRules.slots(GameData.ITEMS).has("MainHand"), "and the fabric's list has the hand slot")
+
+func _test_category_slot_table_and_reset() -> void:
+	var explicit := { "categories": { "axe": { "slot": "OffHand" } } }
+	assert_eq(EquipmentRules.category_slot("axe", explicit), "OffHand", "an explicit table answers with its own slot")
+	assert_eq(EquipmentRules.category_slot("sword", explicit), "", "and knows nothing else of the fabric's")
+	assert_eq(EquipmentRules.category_slot("axe"), "MainHand", "the default table still says the hand")
+	EquipmentRules.reset_caches()
+	assert_eq(EquipmentRules.category_slot("axe"), "MainHand", "a reset rereads the fabric's table")
+	assert_eq(EquipmentRules.category_slot("axe", explicit), "OffHand", "the explicit table is not answered from the cache")
+
+func _test_refusal_and_slot_labels() -> void:
+	for loc: String in ["en", "pt_BR"]:
+		_with_locale(loc, func() -> void:
+			var apply := I18n.t("equip.refused.apply_failed", ["X"])
+			assert_true(apply != "equip.refused.apply_failed" and apply.contains("X"), "%s: the apply failure has its own message" % loc)
+			assert_true(apply != I18n.t("equip.refused.not_item"), "%s: and it is not the not-an-item message" % loc)
+			for slot: String in ["Head", "Chest", "Cape", "Legs", "Feet", "Hands", "MainHand", "OffHand"]:
+				var key: String = "ui.slot." + slot
+				assert_true(I18n.has_key(key), "%s: %s has a label" % [loc, slot])
+				assert_true(I18n.t(key) != key, "%s: %s resolves to a translated label, not its key" % [loc, slot]))
+	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)
+	for k in ["equip.refused.apply_failed", "ui.slot.MainHand"]:
+		assert_true(parsed["catalog"]["en"].has(k) and parsed["catalog"]["pt_BR"].has(k), "%s is in both catalogs" % k)

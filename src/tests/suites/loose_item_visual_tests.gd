@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 const LooseItemSlice := preload("res://src/world/loose_item_slice.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
+const TreeSliceScript := preload("res://src/world/tree_slice.gd")
 
 const SEED := 7
 
@@ -13,6 +14,8 @@ func register() -> void:
 	_run_test("loose items: the same tile gives the same yaw, scale and variant, within bounds", _test_look_deterministic)
 	_run_test("loose items: an absent variant key is never picked and every loose kind has placeholder models", _test_variants)
 	_run_test("loose items: the tile cache answers as the generator does and drops itself when the height function changes", _test_tile_cache)
+	_run_test("loose items: a tree change drops only the cached tiles near its chunk", _test_tile_drop)
+	_run_test("loose items: the tree version counter moves on a reset and a take reports every chunk", _test_tree_version)
 
 func _drawn() -> Dictionary:
 	var h := func(_p: Vector2) -> float: return 100.0
@@ -94,3 +97,31 @@ func _test_tile_cache() -> void:
 	l.height_fn = func(_p: Vector2) -> float: return -1000.0   # all under the sea
 	assert_eq(l.items_near(c, 40.0).size(), 0, "a new height function is asked again, not answered from the cache")
 	l.free()
+
+## #836: a tree change in one chunk drops the cached tiles near that chunk; a tile far off keeps its entry.
+func _test_tile_drop() -> void:
+	var dry := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, dry)
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	l.height_fn = dry
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	l.items_near(c, 40.0)
+	var near_tile := Vector2i(floori(c.x / LooseItemSlice.TILE), floori(c.y / LooseItemSlice.TILE))
+	var far_tile := Vector2i(100000, 100000)
+	l._tile_entry(SEED, far_tile.x, far_tile.y)
+	var chunk := Vector2i(floori(c.x / TerrainSlice.CHUNK_METERS), floori(c.y / TerrainSlice.CHUNK_METERS))
+	assert_true(l._tile_cache.has(near_tile) and l._tile_cache.has(far_tile), "both tiles are cached")
+	l._drop_tiles_near([chunk])
+	assert_false(l._tile_cache.has(near_tile), "the tile in the changed chunk is dropped")
+	assert_true(l._tile_cache.has(far_tile), "a tile far from the changed chunk keeps its entry")
+	l.free()
+
+func _test_tree_version() -> void:
+	var ts := TreeSliceScript.new()
+	var v0: int = ts.changes.version
+	ts.reset_world()
+	assert_true(ts.changes.version > v0, "a reset moves the tree version")
+	assert_eq(ts.changes.take(), null, "a reset reports every chunk changed")
+	assert_eq(ts.changes.take(), [], "a take clears the record")
+	ts.free()

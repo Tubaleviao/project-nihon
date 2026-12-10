@@ -273,6 +273,10 @@ func place_from_snapshot(own: Variant) -> void:
 ## Phase 302 — the snapshot held while this client fetches the host's bake, and the bake file's plan.
 var _held_snapshot: Dictionary = {}
 var _held_plan: Dictionary = {}
+## Bumped at the top of every `on_world_snapshot_received` call; a held snapshot remembers the serial it was held at,
+## so an older waiter that resumes after a newer snapshot arrived drops itself instead of overwriting the world.
+var _snapshot_serial := 0
+var _held_serial := 0
 
 ## Phase 302 — true when the host's bake is one this client does not hold (so the world must not start on its own
 ## bake, which would then be swapped under the chunk workers).
@@ -290,6 +294,7 @@ func _hold_for_bake_fetch(data: Dictionary) -> bool:
 		return false
 	_held_snapshot = data
 	_held_plan = plan
+	_held_serial = _snapshot_serial
 	root._networking._m3.bake.start_fetch(host_hash, int(plan.w), int(plan.h))
 	return true
 
@@ -301,18 +306,26 @@ func _on_planet_bake_fetched(ok: bool, bytes: PackedByteArray, expected_hash: St
 		return
 	var data := _held_snapshot
 	var plan := _held_plan
+	var superseded := _held_serial != _snapshot_serial
 	_held_snapshot = {}
 	_held_plan = {}
-	if ok and root._terrain.store_fetched_bake(plan, bytes, expected_hash):
+	if ok and root._terrain != null and root._terrain.store_fetched_bake(plan, bytes, expected_hash):
 		print("[World] planet bake %s (host's copy)" % expected_hash.substr(0, 12))
 	else:
 		Diag.warn("Snapshot: the host's planet bake could not be fetched or did not verify; baking from the seed")
+	# The bake wait may outlast the connection or the terrain: re-check both before the held snapshot is used.
+	if not root._is_client or root._terrain == null or root._networking == null:
+		return
+	# A newer snapshot arrived during the wait and was applied: this older one must not overwrite it.
+	if superseded:
+		return
 	on_world_snapshot_received(data, true)
 
 var _snapshot_serial := 0   ## bumps per snapshot that waits for the bake (a stale waiter drops out)
 
 ## Client-side: apply the host's world snapshot and begin rendering.
 func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) -> void:
+	_snapshot_serial += 1
 	if not root._is_client:
 		return
 	if data.has("seed"):

@@ -462,19 +462,24 @@ static func biome_field(b: Dictionary, seed_v: int, circumference_m: float, keys
 ## Write the bake and its hash (`<path>` and `<path>.sha256`); false on an I/O error.
 static func save(b: Dictionary, path: String) -> bool:
 	var bytes := to_bytes(b)
-	var tmp := path + ".tmp"   # written whole, then renamed: a reader or a second writer never sees a torn file
+	# A temp name unique to this call, so two writers of the same bake never share one file.
+	var tmp := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_buffer(bytes)
 	f.close()
-	if DirAccess.rename_absolute(tmp, path) != OK:
-		return false
+	# The checksum lands before the data is renamed into place: a crash between the two leaves a checksum that
+	# does not match the old data (the load rejects it and rebuilds), never data without its checksum.
 	var hf := FileAccess.open(path + ".sha256", FileAccess.WRITE)
 	if hf == null:
+		DirAccess.remove_absolute(tmp)
 		return false
 	hf.store_string(hash_hex(bytes))
 	hf.close()
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		return false
 	return true
 
 
