@@ -371,9 +371,16 @@ func _test_stress_teleport_lands_walker() -> void:
 	var want := WorldPos.to_scene(spot, Vector2i.ZERO)
 	for index in range(5):
 		for held in [false, true]:
-			var bot := { "index": index, "hold": held, "walk_s": 7.5 }
+			var bot := { "index": index, "hold": held, "walk_s": 2.0 }
 			assert_true(StressRules.bot_offset("cluster", 1, index, 0.0).length() > 0.0 or held, "bot %d's cluster offset at time 0 is not zero (what made the storm)" % index)
-			bot["anchor"] = bots._anchor_landing_at(bot, spot)
+			bot["anchor"] = bots._anchor_landing_at(bot, spot, 7.5)
 			var got := WorldPos.to_scene(bots._position(bot, 7.5), Vector2i.ZERO)
 			assert_true(Vector2(got.x - want.x, got.z - want.z).length() < 0.01, "bot %d (%s): its next report is the teleport's spot, %.2f m off" % [index, "held" if held else "walking", Vector2(got.x - want.x, got.z - want.z).length()])
+			if not held:
+				# Its pattern clock runs on: a tenth of a second later it has walked a tenth of a second's worth, not
+				# re-started its first leg (which drifted the walker ~100 m over a run of pull-backs).
+				var later := WorldPos.to_scene(bots._position(bot, 7.6), Vector2i.ZERO)
+				var step := Vector2(later.x - got.x, later.z - got.z).length()
+				var along := StressRules.bot_offset("cluster", 1, index, 5.6) - StressRules.bot_offset("cluster", 1, index, 5.5)
+				assert_true(absf(step - along.length()) < 0.01 and step <= StressRules.WALK_SPEED * 0.1 + 0.01, "bot %d: it walks on along its pattern (%.3f m in 0.1 s)" % [index, step])
 	bots.free()

@@ -217,8 +217,7 @@ func _tick_bot(bot: Dictionary) -> void:
 		bot["next_send_s"] = _clock_s + StressRules.SEND_INTERVAL * _phase(int(bot["index"]))
 	if not (slice.teleported as Dictionary).is_empty():
 		_trace_teleport(bot, slice.teleported, t_pattern)
-		bot["anchor"] = _anchor_landing_at(bot, slice.teleported)
-		bot["walk_s"] = t_pattern
+		bot["anchor"] = _anchor_landing_at(bot, slice.teleported, t_pattern)
 		slice.teleported = {}
 	if _clock_s < float(bot["next_send_s"]):
 		return
@@ -228,15 +227,16 @@ func _tick_bot(bot: Dictionary) -> void:
 	_sends["%d|%s" % [slice.multiplayer.get_unique_id(), key]] = int(Time.get_unix_time_from_system() * 1000.0)
 	_reports += 1
 
-## The anchor that puts bot `bot`'s next report exactly on `spot` (a host teleport). A held bot stands on its anchor;
-## a walking one reports its anchor plus its pattern's offset, which restarts at time 0 and is not zero there (a
-## cluster bot starts up to `CLUSTER_RADIUS` out). Anchoring the walker on the spot itself put that offset into the
-## next report: past the host's speed budget, so every pull-back drew another, 14-26 m each, four a second, until the
-## bot had drifted kilometres from home (the Perf clan loop's CI timeouts, Phase 320).
-func _anchor_landing_at(bot: Dictionary, spot: Dictionary) -> Dictionary:
+## The anchor that puts bot `bot`'s report at pattern time `t_pattern` exactly on `spot` (a host teleport), its
+## pattern clock running on. A held bot stands on its anchor; a walking one reports its anchor plus its pattern's
+## offset. Phase 320: anchoring a walker on the spot itself put that offset (up to `CLUSTER_RADIUS`) into the next
+## report, past the host's speed budget, so every pull-back drew another, four a second; restarting the pattern at
+## the spot instead made each pull-back re-walk the first leg, drifting the bot ~100 m. Now it just walks on from
+## where the host put it.
+func _anchor_landing_at(bot: Dictionary, spot: Dictionary, t_pattern: float) -> Dictionary:
 	if bool(bot.get("hold", false)):
 		return spot
-	var off := StressRules.bot_offset(pattern, run_seed, int(bot["index"]), 0.0)
+	var off := StressRules.bot_offset(pattern, run_seed, int(bot["index"]), t_pattern - float(bot.get("walk_s", t_pattern)))
 	var local: Vector3 = spot["local"]
 	return WorldPos.normalized({ "chunk": spot["chunk"], "local": Vector3(local.x - off.x, local.y, local.z - off.y) })
 
