@@ -1180,8 +1180,8 @@ const WALK_MPS := 4.5
 const WALK_MAX_STEP_M := 0.25
 const WALK_PROFILE_MAX_STEP_M := 0.75
 const WALK_WINDOW_MS := 100.0
-## How long the client repeats its `walk_done` (once a second, `_announce_ready`), so one dropped intent is not the end.
-const WALK_DONE_TELL_S := 3.0
+## How near the start a frame must be, after most of the line, to read as the host's step back (not a retreat).
+const WALK_RETURN_M := 1.0
 func remote_walk_smooth(h: Node) -> void:
 	const STEP := "remote_walk_smooth"
 	var interval: float = RemoteMotionRules.player_send_interval_s()
@@ -1199,10 +1199,6 @@ func remote_walk_smooth(h: Node) -> void:
 				"hp": float(PlayerSlice.MAX_HP), "max_hp": float(PlayerSlice.MAX_HP) })
 			await h._await_settle(interval)
 		await h._await_settle(3.0)
-		# Hold the end of the line until the client says it has judged the walk: on a lossy link with slow frames
-		# (wan_bad) its avatar can still be easing in after the 3 s above, and the step back would read as a retreat.
-		if ready:
-			await h._await_client_ready("walk_done", pid)
 		# Back where the body stands, so later steps see the host where it is.
 		GameBus.player_state_sync_requested.emit({ "position": here, "world_pos": WorldPos.from_world(here.x, here.y, here.z),
 			"hp": float(PlayerSlice.MAX_HP), "max_hp": float(PlayerSlice.MAX_HP) })
@@ -1220,6 +1216,14 @@ func remote_walk_smooth(h: Node) -> void:
 		var now := Time.get_ticks_usec()
 		if rec["start"] == null:
 			rec["start"] = at
+		# The host's own step back to where its body stands, after the line: the walk is over, not a retreat. On a lossy
+		# link with slow frames (wan_bad, wan_br on a 2-core runner) the avatar can still be short of the end, or not yet
+		# still, when it comes (Phase 320: a 12 m "retreat" in 2 of 3 Perf runs). Only that snap is excused: back within
+		# WALK_RETURN_M of the start after most of the line; a step back anywhere along it is still a fault.
+		if rec["prev"] != null and float(rec["far"]) >= WALK_MPS * interval * float(WALK_STATES) * 0.8 \
+				and Vector2((at as Vector3).x - (rec["start"] as Vector3).x, (at as Vector3).z - (rec["start"] as Vector3).z).length() <= WALK_RETURN_M:
+			rec["returned"] = true
+			return true
 		if rec["prev"] != null:
 			# This node's poll and the avatar's tick run in one frame in either order, so one frame's step can be
 			# the previous frame's travel: a long frame then a short one reads as a burst. The pace is measured
@@ -1252,12 +1256,6 @@ func remote_walk_smooth(h: Node) -> void:
 		# Done once the avatar walked most of the line and has stood still for half a second.
 		return float(rec["far"]) >= WALK_MPS * interval * float(WALK_STATES) * 0.8 and int(rec["still_us"]) >= 500000
 	var done: bool = await h._await_until(walked, h._step_timeout() * 4.0)
-	# The host holds its body at the end of the line until this arrives; said a few times, as a lossy link may drop one.
-	var told := {}
-	var tell := func() -> bool:
-		h._announce_ready("walk_done", told)
-		return false
-	await h._await_until(tell, WALK_DONE_TELL_S)
 	# On a lossy link a stall longer than the buffer makes the track hold its carried distance and ease back to
 	# the newest state (RemoteMotion, by design): a retreat of at most that carried distance is allowed there,
 	# none on a clean link.
