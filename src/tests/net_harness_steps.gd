@@ -1877,3 +1877,43 @@ func pick_mines_rock(h: Node) -> void:
 	var ok: bool = hand and no_pick_needed and bool(started[0]) and notices[0] == 0
 	h._report("pick_mines_rock", h.verdict(ok, true), "pick-held-mine-accepted" if ok
 		else "pick%d-hand%d-nopick%d-started%d-notices%d" % [int(has_pick), int(hand), int(no_pick_needed), int(started[0]), notices[0]])
+
+## Phase 322 — a client casts a rod at water and the catch arrives in its pack. The host gives the client's player a
+## rod in hand and declares every point river water (the harness world has no river at the rendezvous), the client
+## casts, and the host's FishingSlice lands a trout the pack sync carries back.
+func fish_catch_synced(h: Node) -> void:
+	await h._await_settle(1.0 * h._time_scale)
+	if h._role == "host":
+		var bound: String = h._live_bound_id()
+		var pack: Node = h._root._registry.get_inventory(bound) if bound != "" else null
+		if pack == null:
+			h._report("fish_catch_synced", "fail", "no_owner")
+			return
+		var slice: Node = h._root._fishing_wiring.slice
+		var was: Callable = slice.water_kind_of
+		slice.water_kind_of = func(_x: float, _z: float) -> String: return "river"
+		var reasons: Array = []
+		var on_fish := func(pid: String, _item: String, _qty: int, reason: String) -> void: reasons.append("%s:%s" % [pid.left(4), reason])
+		GameBus.fish_resolved.connect(on_fish)
+		pack.add_item("WoodenRod", 1)
+		h._root._chest_wiring._push_inventory(bound)   # the client selects the rod itself: the host sends no held intent here
+		var caught: bool = await h._await_until(func() -> bool: return pack.get_item_count("RiverTrout") > 0, h._step_timeout() * 6.0)
+		slice.water_kind_of = was
+		GameBus.fish_resolved.disconnect(on_fish)
+		h._report("fish_catch_synced", h.verdict(caught, true), "caught" if caught else "never_caught-" + ",".join(reasons.slice(0, 3)))
+		return
+	var inv: Node = h._root._inventory
+	if not await h._await_until(func() -> bool: return inv.get_item_count("WoodenRod") >= 1, h._step_timeout()):
+		h._report("fish_catch_synced", "fail", "no_rod")
+		return
+	GameBus.held_item_intent.emit("WoodenRod", "")   # what the hotbar sends when the rod's box is selected
+	if not await h._await_until(func() -> bool: return str(inv.held_for_work("fish")) == "WoodenRod", h._step_timeout()):
+		h._report("fish_catch_synced", "fail", "rod_not_held")
+		return
+	var tries := 0
+	while inv.get_item_count("RiverTrout") < 1 and tries < 6:
+		GameBus.fish_intent.emit("cast", { "dx": 0.0, "dz": -3.0 }, "")
+		tries += 1
+		await h._await_until(func() -> bool: return inv.get_item_count("RiverTrout") >= 1, 3.0)
+	var got: bool = inv.get_item_count("RiverTrout") >= 1
+	h._report("fish_catch_synced", h.verdict(got, true), "caught" if got else "never_caught")

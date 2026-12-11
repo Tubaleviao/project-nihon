@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:aca150a99eac17738ca7e1fcee5aed1d92a2c26bc715542790def612037f3f8c",
+  "schemaHash": "sha256:457e49a27e5d25e2c2b5d0791476d2acc11357402ed992bcb9ae2a453c2176db",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -14348,6 +14348,226 @@
         "pii": [],
         "gdpr": {}
       },
+      "Fishing": {
+        "name": "Fishing",
+        "tags": [
+          "skill"
+        ],
+        "description": "Casting a rod at open water. Every catch grows it; each tier lands more fish from the same cast.",
+        "goal": "Record that a player is an angler, apart from the cook who eats what is caught",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "tier": {
+            "name": "tier",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "novice",
+              "apprentice",
+              "journeyman",
+              "expert",
+              "master"
+            ],
+            "pii": false
+          },
+          "xpCurve": {
+            "name": "xpCurve",
+            "type": "enum",
+            "description": "XP required per tier",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "linear",
+              "quadratic",
+              "exponential"
+            ],
+            "pii": false
+          },
+          "maxLevel": {
+            "name": "maxLevel",
+            "type": "integer",
+            "description": "Maximum XP level within a tier before tier advance is required; the same as levelCap",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 10
+          },
+          "category": {
+            "name": "category",
+            "type": "enum",
+            "description": "Skill domain: gathering",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "combat",
+              "crafting",
+              "magic",
+              "exploration",
+              "social",
+              "gathering"
+            ],
+            "pii": false,
+            "defaultValue": "gathering"
+          },
+          "levelCap": {
+            "name": "levelCap",
+            "type": "integer",
+            "description": "Highest Fishing level (WorkSkills.curves)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 10
+          },
+          "xpToLevel": {
+            "name": "xpToLevel",
+            "type": "json",
+            "description": "Cumulative XP needed to reach each level, index = level (WorkSkills.curves)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": [
+              0,
+              30,
+              120,
+              270,
+              480,
+              750,
+              1080,
+              1470,
+              1920,
+              2430,
+              3000
+            ]
+          },
+          "tierBonus": {
+            "name": "tierBonus",
+            "type": "json",
+            "description": "What each tier gives (WorkSkills.bonuses): a yield factor on fish landed",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "work": [
+                "fish"
+              ],
+              "effect": "yield",
+              "byTier": {
+                "novice": 1,
+                "apprentice": 1.15,
+                "journeyman": 1.3,
+                "expert": 1.5,
+                "master": 1.75
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "advanceTier": {
+            "name": "advanceTier",
+            "description": "Reach the next tier from accumulated Fishing XP (WorkSkills.tiers)",
+            "rules": [
+              "XP threshold for the target tier must be met"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "fish": {
+            "name": "fish",
+            "description": "Grow Fishing from the work its rows in WorkSkills.gather name",
+            "rules": [
+              "The host grants the XP per unit gathered from WorkSkills.gather, never from a client message",
+              "Each tier applies its WorkSkills.bonuses.Fishing factor"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "tier",
+          "initial": "novice",
+          "states": {
+            "novice": {
+              "name": "novice",
+              "description": "Entry-level practitioner; basic techniques only",
+              "terminal": false
+            },
+            "apprentice": {
+              "name": "apprentice",
+              "description": "Growing competence; intermediate techniques unlock",
+              "terminal": false
+            },
+            "journeyman": {
+              "name": "journeyman",
+              "description": "Solid practitioner; advanced techniques and profession gates open",
+              "terminal": false
+            },
+            "expert": {
+              "name": "expert",
+              "description": "Near-mastery; most advanced abilities available",
+              "terminal": false
+            },
+            "master": {
+              "name": "master",
+              "description": "Complete mastery; all abilities unlocked",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "novice",
+              "to": "apprentice",
+              "trigger": "advanceTier",
+              "guards": [
+                "XP threshold for the target tier must be met"
+              ],
+              "effects": []
+            },
+            {
+              "from": "apprentice",
+              "to": "journeyman",
+              "trigger": "advanceTier",
+              "guards": [
+                "XP threshold for the target tier must be met"
+              ],
+              "effects": []
+            },
+            {
+              "from": "journeyman",
+              "to": "expert",
+              "trigger": "advanceTier",
+              "guards": [
+                "XP threshold for the target tier must be met"
+              ],
+              "effects": []
+            },
+            {
+              "from": "expert",
+              "to": "master",
+              "trigger": "advanceTier",
+              "guards": [
+                "XP threshold for the target tier must be met"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "Skinning": {
         "name": "Skinning",
         "tags": [
@@ -24375,6 +24595,786 @@
               "trigger": "repair",
               "guards": [
                 "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "WoodenRod": {
+        "name": "WoodenRod",
+        "tags": [
+          "item"
+        ],
+        "description": "A thornwood shaft with a duskfiber line. Cast at open water to land a fish; no use against anything else.",
+        "goal": "The first fishing tool: the rod the fish work asks for (Phase 322)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg; affects carry capacity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.6
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "Whether multiple instances stack in inventory",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "rod",
+              "parts": {
+                "limb": "Thornwood",
+                "line": "Duskfiber"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Remaining durability points before condition degrades",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 60
+          },
+          "equipmentCategory": {
+            "name": "equipmentCategory",
+            "type": "string",
+            "description": "Equipment category (Phase 295): knife, sword, axe, hammer, pick, shovel…",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "rod"
+          },
+          "traits": {
+            "name": "traits",
+            "type": "json",
+            "description": "Traits and strengths (Phase 295): { <Trait>: { strength, grade? } }; the working part's material may raise them",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "Blunt": {
+                "strength": 2,
+                "grade": "light"
+              }
+            }
+          },
+          "tier": {
+            "name": "tier",
+            "type": "string",
+            "description": "Gear tier (Phase 229, a skill tier): the highest ability or recipe tier this item allows (GearTiers)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "novice"
+          },
+          "repair": {
+            "name": "repair",
+            "type": "json",
+            "description": "Structured repair spec: required station, materials consumed on repair, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "station": "carpentry bench",
+              "materials": [
+                {
+                  "item": "Branch",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          },
+          "works": {
+            "name": "works",
+            "type": "json",
+            "description": "Derived from the work table (Phase 295): { <work>: speed } for every work this item can do",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "fish": 1
+            }
+          },
+          "combatDamage": {
+            "name": "combatDamage",
+            "type": "json",
+            "description": "Derived (Phase 295): combat damage per damage type, the category multiplier times its traits' shares",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "blunt": 2.2
+            }
+          }
+        },
+        "relations": {
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          },
+          "duskfiber": {
+            "name": "duskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Reduce durability with each cast",
+            "rules": [
+              "Each cast consumes one durability point"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-string and straighten the rod at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Repair costs one branch per condition tier restored"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Each cast consumes one durability point"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Each cast consumes one durability point"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Each cast consumes one durability point"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires Carpentry: Novice",
+                "Repair costs one branch per condition tier restored"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires Carpentry: Novice",
+                "Repair costs one branch per condition tier restored"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires Carpentry: Novice",
+                "Repair costs one branch per condition tier restored"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RiverTrout": {
+        "name": "RiverTrout",
+        "tags": [
+          "item"
+        ],
+        "description": "A quick, silver-flanked fish of running water. Edible, and good cooked.",
+        "goal": "The river catch (Phase 322)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per fish",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.8
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; fish stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "fish",
+              "parts": {
+                "body": "Grass"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Fish spoil over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "A spoiled fish cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "LakeCarp": {
+        "name": "LakeCarp",
+        "tags": [
+          "item"
+        ],
+        "description": "A heavy, slow fish of still lakes. Edible, and the commonest catch of a lake.",
+        "goal": "The lake catch (Phase 322)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per fish",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1.4
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; fish stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "fish",
+              "parts": {
+                "body": "Sand"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Fish spoil over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "A spoiled fish cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "SeaMackerel": {
+        "name": "SeaMackerel",
+        "tags": [
+          "item"
+        ],
+        "description": "A banded fish of the open sea. Edible; the sea gives it only to a rod cast from the shore.",
+        "goal": "The sea catch (Phase 322)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per fish",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.9
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; fish stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "fish",
+              "parts": {
+                "body": "Snow"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Fish spoil over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "A spoiled fish cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
               ],
               "effects": []
             }
@@ -38289,6 +39289,115 @@
         "pii": [],
         "gdpr": {}
       },
+      "RecipeWoodenRod": {
+        "name": "RecipeWoodenRod",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Trim two branches into a shaft and string it with duskfiber: a wooden fishing rod.",
+        "goal": "A rod a newcomer can make once the carpentry bench stands (Phase 322)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "Branch",
+                  "quantity": 2
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "WoodenRod",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputBranch": {
+            "name": "inputBranch",
+            "kind": "hasOne",
+            "target": "Branch"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "WoodenRod"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Trim and string a rod at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Requires a carpentry bench structure",
+              "Two branches and one duskfiber yield one wooden rod"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "RecipeBoat": {
         "name": "RecipeBoat",
         "tags": [
@@ -41991,7 +43100,8 @@
                 "RecipeBed",
                 "RecipeChest",
                 "RecipeDoor",
-                "RecipeRaft"
+                "RecipeRaft",
+                "RecipeWoodenRod"
               ],
               "requires": [],
               "researchDuration": 10,
@@ -42039,6 +43149,11 @@
             "name": "unlocksRecipeRaft",
             "kind": "hasOne",
             "target": "RecipeRaft"
+          },
+          "unlocksRecipeWoodenRod": {
+            "name": "unlocksRecipeWoodenRod",
+            "kind": "hasOne",
+            "target": "RecipeWoodenRod"
           }
         },
         "behaviors": {
@@ -45719,6 +46834,10 @@
                 "carcass": {
                   "skill": "Skinning",
                   "xp": 10
+                },
+                "fish": {
+                  "skill": "Fishing",
+                  "xp": 6
                 }
               },
               "build": {
@@ -45800,6 +46919,22 @@
                 ]
               },
               "Foraging": {
+                "levelCap": 10,
+                "xpToLevel": [
+                  0,
+                  30,
+                  120,
+                  270,
+                  480,
+                  750,
+                  1080,
+                  1470,
+                  1920,
+                  2430,
+                  3000
+                ]
+              },
+              "Fishing": {
                 "levelCap": 10,
                 "xpToLevel": [
                   0,
@@ -45939,6 +47074,19 @@
                   "expert": 1.5,
                   "master": 1.75
                 }
+              },
+              "Fishing": {
+                "work": [
+                  "fish"
+                ],
+                "effect": "yield",
+                "byTier": {
+                  "novice": 1,
+                  "apprentice": 1.15,
+                  "journeyman": 1.3,
+                  "expert": 1.5,
+                  "master": 1.75
+                }
               }
             }
           }
@@ -45973,7 +47121,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table. There are no tools that cannot be used in combat; picks are the weakest weapons. Categories (what an item of each can do at full strength; a weaker one, such as a stone axe, may do less): knife (1-handed, Sharp + Piercing, combat x0.8): dissect; sword (1-handed, Sharp + Piercing, combat x1): combat only; greatsword (2-handed, Sharp + Piercing, combat x1.2): combat only; axe (1-handed, Sharp + Blunt (heavy), combat x1): fell, cutBone; hammer (1-handed, Blunt (heavy), combat x0.8): build; mace (1-handed, Blunt (heavy), combat x1.1): combat only; spear (2-handed, Piercing, combat x1): combat only; pick (1-handed, Piercing + Blunt (light), combat x0.5): mine; shovel (1-handed, Broad + Blunt (light), combat x0.6): dig, pave; saw (1-handed, Sharp, combat x0.7): cutBone; lockpick (1-handed, Piercing, combat x0.8): pickLock; bow (2-handed, Piercing, combat x0.6): combat only; shield (1-handed, Blunt (heavy), combat x0.8): combat only.",
+        "description": "Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table. There are no tools that cannot be used in combat; picks are the weakest weapons. Categories (what an item of each can do at full strength; a weaker one, such as a stone axe, may do less): knife (1-handed, Sharp + Piercing, combat x0.8): dissect; sword (1-handed, Sharp + Piercing, combat x1): combat only; greatsword (2-handed, Sharp + Piercing, combat x1.2): combat only; axe (1-handed, Sharp + Blunt (heavy), combat x1): fell, cutBone; hammer (1-handed, Blunt (heavy), combat x0.8): build; mace (1-handed, Blunt (heavy), combat x1.1): combat only; spear (2-handed, Piercing, combat x1): combat only; pick (1-handed, Piercing + Blunt (light), combat x0.5): mine; shovel (1-handed, Broad + Blunt (light), combat x0.6): dig, pave; saw (1-handed, Sharp, combat x0.7): cutBone; lockpick (1-handed, Piercing, combat x0.8): pickLock; bow (2-handed, Piercing, combat x0.6): combat only; rod (1-handed, Blunt (light), combat x0.55): fish; shield (1-handed, Blunt (heavy), combat x0.8): combat only.",
         "goal": "One rule for what a held item can do, in work and in combat, instead of a tool type per item",
         "fields": {
           "id": {
@@ -46161,6 +47309,17 @@
                   "Piercing": {}
                 }
               },
+              "rod": {
+                "hands": 1,
+                "slot": "MainHand",
+                "clipFamily": "one_hand",
+                "combatMultiplier": 0.55,
+                "defaultTraits": {
+                  "Blunt": {
+                    "grade": "light"
+                  }
+                }
+              },
               "shield": {
                 "hands": 1,
                 "slot": "OffHand",
@@ -46255,6 +47414,16 @@
                     "traits": {
                       "Broad": {}
                     },
+                    "speed": 1
+                  }
+                ]
+              },
+              "fish": {
+                "bareHands": false,
+                "ways": [
+                  {
+                    "category": "rod",
+                    "traits": {},
                     "speed": 1
                   }
                 ]
@@ -46476,6 +47645,16 @@
                 "canDo": [],
                 "combatMultiplier": 0.6
               },
+              "rod": {
+                "hands": 1,
+                "traits": [
+                  "Blunt"
+                ],
+                "canDo": [
+                  "fish"
+                ],
+                "combatMultiplier": 0.55
+              },
               "shield": {
                 "hands": 1,
                 "traits": [
@@ -46540,6 +47719,7 @@
             "pii": false,
             "defaultValue": {
               "Ashite": "novice",
+              "Thornwood": "novice",
               "Ferrite": "apprentice",
               "Aethermite": "journeyman",
               "Voidite": "expert",
@@ -46668,7 +47848,8 @@
               "StonePick": "novice",
               "StoneShovel": "novice",
               "StoneHammer": "novice",
-              "StoneKnife": "novice"
+              "StoneKnife": "novice",
+              "WoodenRod": "novice"
             }
           },
           "abilityGaps": {
@@ -48537,6 +49718,35 @@
                   }
                 }
               },
+              "Fishing": {
+                "skill": "Fishing",
+                "icon": "icons/skills/Fishing.png.raw",
+                "depth": 0,
+                "affinity": {},
+                "requires": [],
+                "tiers": {
+                  "novice": {
+                    "kind": "passive",
+                    "key": "Fishing.novice"
+                  },
+                  "apprentice": {
+                    "kind": "passive",
+                    "key": "Fishing.apprentice"
+                  },
+                  "journeyman": {
+                    "kind": "passive",
+                    "key": "Fishing.journeyman"
+                  },
+                  "expert": {
+                    "kind": "passive",
+                    "key": "Fishing.expert"
+                  },
+                  "master": {
+                    "kind": "passive",
+                    "key": "Fishing.master"
+                  }
+                }
+              },
               "Skinning": {
                 "skill": "Skinning",
                 "icon": "icons/skills/Skinning.png.raw",
@@ -48951,6 +50161,13 @@
                   "tier": "master"
                 }
               },
+              "MasterFishing": {
+                "source": {
+                  "kind": "skill",
+                  "id": "Fishing",
+                  "tier": "master"
+                }
+              },
               "MasterSkinning": {
                 "source": {
                   "kind": "skill",
@@ -49236,6 +50453,133 @@
             "defaultValue": {
               "fellBranches": 2,
               "looseStoneChance": 0.25
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "FishingWaters": {
+        "name": "FishingWaters",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Casting a rod at open water: the work a cast needs, how far it reaches, the wait and the catch table of each water kind (river, lake, sea). The host validates every cast and rolls the catch; the Fishing tier raises the expected catch.",
+        "goal": "Give the rivers, lakes and sea something to take from them, and the gathering category a Fishing skill (Phase 322)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "waterKinds": {
+            "name": "waterKinds",
+            "type": "json",
+            "description": "The kinds of water a cast can target",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": [
+              "river",
+              "lake",
+              "sea"
+            ]
+          },
+          "rodWork": {
+            "name": "rodWork",
+            "type": "string",
+            "description": "The Equipment work a cast needs (rod only, no bare hands)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "fish"
+          },
+          "reach": {
+            "name": "reach",
+            "type": "decimal",
+            "description": "Metres from the angler to the water cell",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 6
+          },
+          "cooldown": {
+            "name": "cooldown",
+            "type": "decimal",
+            "description": "Seconds between two casts of one player",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1.5
+          },
+          "waters": {
+            "name": "waters",
+            "type": "json",
+            "description": "{ <water kind>: { wait: [min, max] seconds, catches: [{ item, weight, quantity: [min, max] }] } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "river": {
+                "wait": [
+                  4,
+                  9
+                ],
+                "catches": [
+                  {
+                    "item": "RiverTrout",
+                    "weight": 1,
+                    "quantity": [
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              },
+              "lake": {
+                "wait": [
+                  5,
+                  11
+                ],
+                "catches": [
+                  {
+                    "item": "LakeCarp",
+                    "weight": 3,
+                    "quantity": [
+                      1,
+                      1
+                    ]
+                  },
+                  {
+                    "item": "RiverTrout",
+                    "weight": 1,
+                    "quantity": [
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              },
+              "sea": {
+                "wait": [
+                  6,
+                  13
+                ],
+                "catches": [
+                  {
+                    "item": "SeaMackerel",
+                    "weight": 1,
+                    "quantity": [
+                      1,
+                      2
+                    ]
+                  }
+                ]
+              }
             }
           }
         },
@@ -49727,6 +51071,15 @@
                 "pitchJitter": 0.04,
                 "loop": false
               },
+              "world.fish_catch": {
+                "key": "sounds/sfx/world/fish_catch",
+                "bus": "Effects",
+                "spatial": "2d",
+                "variants": 2,
+                "volumeDb": -6,
+                "pitchJitter": 0.05,
+                "loop": false
+              },
               "item.StonePick.hit": {
                 "key": "sounds/sfx/items/StonePick/hit",
                 "bus": "Effects",
@@ -49807,6 +51160,10 @@
               "world.pickup": [
                 "sounds/sfx/world/pickup_01.ogg.raw",
                 "sounds/sfx/world/pickup_02.ogg.raw"
+              ],
+              "world.fish_catch": [
+                "sounds/sfx/world/fish_catch_01.ogg.raw",
+                "sounds/sfx/world/fish_catch_02.ogg.raw"
               ],
               "item.StonePick.hit": [
                 "sounds/sfx/items/StonePick/hit_01.ogg.raw",

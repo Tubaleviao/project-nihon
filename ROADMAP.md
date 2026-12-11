@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321, 322 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -42,9 +42,8 @@ work in order.
 |---|---|---|
 | 1 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
 | 2 | 299 | Many registries: signed entries, gossip and no single owner |
-| 3 | 322 | Fishing: a rod, open water and a catch |
-| 4 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 5 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 4 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -1208,7 +1207,7 @@ unresolved position skips the frame; the bar uses ASCII `[###---]`; the playtest
 - Net harness step: the client aims at a creature without attacking and receives its HP share.
 - Playtest `fight` step green; the headless suite green.
 
-## Phase 322 — Fishing: a rod, open water and a catch
+## Phase 322 — Fishing: a rod, open water and a catch (done)
 
 Deferred since 2026-11-14 ("Fishing and Farming join with their systems"): the gathering category of Phase 274 has no
 Fishing skill because nothing in the world can be fished. Rivers and lakes exist (Phases 217, 232, 245), and Phase
@@ -1230,6 +1229,8 @@ Fishing skill because nothing in the world can be fished. Rivers and lakes exist
 - The tutorial gains no step; names and toasts are in both locales (`I18n.content` / `I18n.t`).
 
 **Closes:** #830
+
+*Shipped as one PR (fabric and runtime together). #830's hand-slot leftovers had already landed in #843, with their tests in `equipment_trait_tests.gd`; this phase relies on them and adds none.*
 
 **Acceptance criteria**
 - `npm run validate` / `check-drift` pass; `node tools/check_fishing.js` passes in CI.

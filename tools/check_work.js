@@ -48,7 +48,7 @@ expect('a gathering skill with no tier bonus fails', (d) => { delete d.bonuses.W
 expect('a tier that gives nothing fails', (d) => { d.bonuses.Mining.byTier.expert = d.bonuses.Mining.byTier.journeyman; }, /bonuses\.Mining\.byTier\.expert does not rise above journeyman/);
 expect('a novice bonus fails', (d) => { d.bonuses.Mining.byTier.novice = 1.2; }, /bonuses\.Mining\.byTier\.novice must be 1/);
 expect('an unknown bonus effect fails', (d) => { d.bonuses.Foraging.effect = 'luck'; }, /bonuses\.Foraging\.effect "luck"/);
-expect('a bonus on unknown work fails', (d) => { d.bonuses.Mining.work.push('fish'); }, /bonuses\.Mining\.work "fish"/);
+expect('a bonus on unknown work fails', (d) => { d.bonuses.Mining.work.push('swim'); }, /bonuses\.Mining\.work "swim"/);
 expect('two speed bonuses on one action fail', (d) => { d.bonuses.Woodcutting.work.push('mine'); }, /work "mine" already has a speed bonus from Mining/);
 expect('a tier bonus on a crafting skill fails', (d) => { d.bonuses.Smithing = JSON.parse(JSON.stringify(d.bonuses.Foraging)); }, /bonuses\.Smithing: Smithing is not a gathering skill/);
 expect('a gathering skill with no curve fails', (d) => { delete d.curves.Mining; }, /curves\.Mining is missing/);

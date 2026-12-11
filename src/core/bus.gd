@@ -333,6 +333,15 @@ signal writing_resolved(player_id: String, action: String, item_id: String, ok: 
 signal lock_pick_started(player_id: String, station_id: String, seconds: float)
 signal lock_pick_resolved(player_id: String, station_id: String, reason: String, broke: bool)
 
+## Phase 322 — a fishing intent: `action` is "cast" (`args` { dx, dz }: the metres from the angler to the water, which
+## the host checks against its own record of where they stand, the rod in their hand, the reach and the rate). A client
+## forwards it; the host binds the identity (FishingSlice).
+signal fish_intent(action: String, args: Dictionary, player_id: String)
+## Phase 322 — host: a cast began (`seconds` of wait over `kind` water), and how it ended. `item` is the catch ("" for
+## none), `reason` "" on a catch, else a FishingSlice.REASONS code or "moved".
+signal fish_cast_started(player_id: String, kind: String, seconds: float)
+signal fish_resolved(player_id: String, item: String, qty: int, reason: String)
+
 ## Phase 208 — host: the clan `clan_id` disbanded; `heir` is its last member ("" for none). Its chests and doors
 ## become theirs (`ChestSlice.clan_disbanded`).
 signal clan_disbanded(clan_id: String, heir: String)

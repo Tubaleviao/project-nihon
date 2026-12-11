@@ -225,8 +225,8 @@ func _test_item_shapes_in_gamedata() -> void:
 	const ARCHETYPES := ["pick", "axe", "sword", "longsword", "knife", "saw", "bow", "shield", "helmet", "chestplate",
 		"cloak", "ingot", "shard", "dust", "plank", "block", "orb", "tablet", "potion", "rations",
 		"hearth", "waystone", "bed", "chest", "door", "lockpick", "shovel", "hammer", "stick", "pebble",
-		"raft", "boat", "nails"]
-	assert_eq(GameData.ITEMS.size(), 79, "GameData.ITEMS holds 79 items (Phase 209: 15 books and blueprints; Phase 212: Cement and 3 books; Phase 260: 2 inputs and 5 stone tools; Phase 268: 7 stations and 8 blueprints; Phase 229: 2 hammers; Phase 234: Raft, Boat, FerriteNails and a book)")
+		"raft", "boat", "nails", "rod", "fish"]
+	assert_eq(GameData.ITEMS.size(), 83, "GameData.ITEMS holds 83 items (Phase 322: a rod and three fish; Phase 209: 15 books and blueprints; Phase 212: Cement and 3 books; Phase 260: 2 inputs and 5 stone tools; Phase 268: 7 stations and 8 blueprints; Phase 229: 2 hammers; Phase 234: Raft, Boat, FerriteNails and a book)")
 	for item_id in GameData.ITEMS:
 		var shape: Dictionary = GameData.ITEMS[item_id].shape
 		assert_true(not shape.is_empty(), "%s has a shape" % item_id)

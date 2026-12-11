@@ -417,3 +417,17 @@ creature.GlimmerFox.name,Glimmer fox,Raposa cintilante
 creature.VeilStalker.name,Veil stalker,Espreitador do véu
 creature.VoidSerpent.name,Void serpent,Serpente do vazio
 creature.RiftWarden.name,Rift warden,Guardião da fenda
+item.WoodenRod.name,Wooden Rod,Vara de Madeira
+item.WoodenRod.desc,"A thornwood shaft with a duskfiber line. Cast at water to land a fish.","Um cabo de madeira-espinho com linha de fibra-crepúsculo. Lance na água para pescar."
+item.RiverTrout.name,River Trout,Truta de Rio
+item.RiverTrout.desc,"A quick, silver-flanked fish of running water.","Um peixe rápido e prateado de águas correntes."
+item.LakeCarp.name,Lake Carp,Carpa de Lago
+item.LakeCarp.desc,"A heavy, slow fish of still lakes.","Um peixe pesado e lento de lagos calmos."
+item.SeaMackerel.name,Sea Mackerel,Cavala do Mar
+item.SeaMackerel.desc,"A banded fish of the open sea.","Um peixe listrado do mar aberto."
+skill.Fishing.name,Fishing,Pesca
+skill.Fishing.desc,"Casting a rod at open water.","Lançar a vara em águas abertas."
+title.MasterFishing.name,Master Angler,Mestre Pescador
+equipment.rod.name,Rod,Vara
+work.fish.name,Fish,Pescar
+recipe.RecipeWoodenRod.name,Wooden Rod,Vara de Madeira

@@ -87,6 +87,8 @@ func _connect_all() -> void:
 	connect_bus(GameBus.loose_picked, _on_loose_picked)
 	connect_bus(GameBus.combat_hit_resolved, _on_combat_hit_resolved)
 	connect_bus(GameBus.combat_hit_synced, _on_combat_hit_synced)
+	connect_bus(GameBus.fish_resolved, _on_fish_resolved)   # Phase 322
+	connect_bus(GameBus.system_message, _on_fish_message)   # a client hears its catch from the host's message
 
 
 func unwire() -> void:
@@ -325,6 +327,16 @@ func _on_loose_picked(id: String, _regrow_at: float) -> void:
 		return
 	_loose_confirmed = [id, Engine.get_process_frames()]
 
+
+## Phase 322 — host: a catch landed for this machine's player.
+func _on_fish_resolved(player_id: String, item: String, _qty: int, _reason: String) -> void:
+	if item != "" and player_id == root._registry.local_player_id:
+		Sound.play("world.fish_catch")
+
+## Client: the host's "fish.caught" message is the only catch signal that reaches a remote player.
+func _on_fish_message(key: String, _args: Array, target_id: String) -> void:
+	if root._is_client and key == "fish.caught" and (target_id == "" or target_id == root._registry.local_player_id):
+		Sound.play("world.fish_catch")
 
 ## Host: a swing resolved here (a client hears the host's copy, `_on_combat_hit_synced`).
 func _on_combat_hit_resolved(attacker_id: String, _defender_id: String, _outcome: String, _damage: float) -> void:

@@ -1114,3 +1114,15 @@ road.needs_shovel,You need a shovel in hand to lay a road.,Você precisa de uma 
 road.laid,Laid {0}.,Assentado: {0}.
 road.closed_site,"This ground is reserved: no road can be laid here.","Este terreno é reservado: nenhuma estrada pode ser assentada aqui."
 shovel.op.pave,pave,pavimentar
+fish.cast,You cast the line.,Você lançou a linha.
+fish.caught,You catch {0} x {1}.,Você pescou {0} x {1}.
+fish.lost,The fish got away: you moved.,O peixe escapou: você se mexeu.
+fish.refused.no_rod,You need a rod in your hand to fish.,Você precisa de uma vara na mão para pescar.
+fish.refused.far,That water is too far away.,Essa água está longe demais.
+fish.refused.no_water,There is no water to fish there.,Não há água para pescar ali.
+fish.refused.busy,Your line is already in the water.,Sua linha já está na água.
+fish.refused.full,Your pack is full.,Sua mochila está cheia.
+fish.refused.no_player,You cannot fish right now.,Você não pode pescar agora.
+fish.refused.bad_args,You cannot fish there.,Você não pode pescar ali.
+fish.refused.blocked,You cannot fish from here.,Você não pode pescar daqui.
+fish.refused.not_host,You cannot fish right now.,Você não pode pescar agora.

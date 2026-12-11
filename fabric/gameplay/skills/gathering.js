@@ -5,7 +5,7 @@ const { SKILL_CURVES, TIER_BONUSES } = require('../work')
 // Phase 274 — the gathering category: skills that grow from taking things from the world, each from the work
 // its tool does (WorkSkills.gather). Mining, Woodcutting and Foraging read their XP curve from
 // WorkSkills.curves and what each tier gives from WorkSkills.bonuses; Skinning keeps its harvest table.
-// None of them names a profession: anyone uses them. Fishing and Farming join with their systems.
+// None of them names a profession: anyone uses them. Fishing joined in Phase 322; Farming joins with its system.
 function gatheringSkill(name, { description, goal, work, tierNote }) {
   const curve = SKILL_CURVES[name]
   return defineEntity({
@@ -71,6 +71,16 @@ module.exports = {
     goal: 'Record that a player is a forager, apart from the alchemist who brews what is found',
     work: 'forage',
     tierNote: 'a yield factor on plants gathered',
+  }),
+
+  // ─── Fishing ──────────────────────────────────────────────────────────────
+  // Phase 322 — grown by the catch of a cast (WorkSkills.gather.fish).
+  Fishing: gatheringSkill('Fishing', {
+    description:
+      'Casting a rod at open water. Every catch grows it; each tier lands more fish from the same cast.',
+    goal: 'Record that a player is an angler, apart from the cook who eats what is caught',
+    work: 'fish',
+    tierNote: 'a yield factor on fish landed',
   }),
 
   // ─── Skinning ─────────────────────────────────────────────────────────────

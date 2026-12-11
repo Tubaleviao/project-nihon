@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/fishingwaters.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+waterKinds = ["river","lake","sea"]
+rodWork = "fish"
+reach = 6.0
+cooldown = 1.5
+waters = {"river":{"wait":[4,9],"catches":[{"item":"RiverTrout","weight":1,"quantity":[1,1]}]},"lake":{"wait":[5,11],"catches":[{"item":"LakeCarp","weight":3,"quantity":[1,1]},{"item":"RiverTrout","weight":1,"quantity":[1,1]}]},"sea":{"wait":[6,13],"catches":[{"item":"SeaMackerel","weight":1,"quantity":[1,2]}]}}
+description = "Casting a rod at open water: the work a cast needs, how far it reaches, the wait and the catch table of each water kind (river, lake, sea). The host validates every cast and rolls the catch; the Fishing tier raises the expected catch."
+tags = ["world-system"]

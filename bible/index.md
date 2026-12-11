@@ -146,6 +146,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [FieldRations](entities/fieldrations.md) — Dried grain-and-herb ration pack prepared from temperate grassland crops
 - [Forge](entities/forge.md) — A stone hearth with a plank bellows, hot enough to smelt ferrite
 - [Hearth](entities/hearth.md) — A stone-ringed fire pit that founds a settlement when placed
+- [LakeCarp](entities/lakecarp.md) — A heavy, slow fish of still lakes
 - [Lockpick](entities/lockpick.md) — A bent ferrite pin on a thornwood grip
 - [LooseStone](entities/loosestone.md) — A fist-sized stone picked off the ground or knocked loose from host rock
 - [LumenfiteOrb](entities/lumenfiteorb.md) — A polished lumenfite sphere charged with stored magical energy by an Arcanist
@@ -154,6 +155,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [NoviceTunic](entities/novicetunic.md) — Plain woven tunic with a belted waist, sewn from duskfiber at a carpentry bench
 - [Raft](entities/raft.md) — A log raft lashed with duskfiber
 - [RefinedVoiditeShard](entities/refinedvoiditeshard.md) — Raw voidite stabilised in a forge into a crystalline shard
+- [RiverTrout](entities/rivertrout.md) — A quick, silver-flanked fish of running water
+- [SeaMackerel](entities/seamackerel.md) — A banded fish of the open sea
 - [SkinningKnife](entities/skinningknife.md) — Short ferrite blade on a thornwood grip, ground for pelts and meat
 - [StoneAxe](entities/stoneaxe.md) — A knapped stone lashed into a split branch
 - [StoneHammer](entities/stonehammer.md) — A heavy round stone bound to a short branch
@@ -170,6 +173,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [VoidRuneTablet](entities/voidrunetablet.md) — Flat voidite slab etched with stabilisation runes by a Void Smithing expert
 - [VoidShieldedWorkshop](entities/voidshieldedworkshop.md) — A veilsteel cabinet lined with refined voidite, shielded for void work
 - [Waystone](entities/waystone.md) — A carved marker stone that anchors a fast-travel network
+- [WoodenRod](entities/woodenrod.md) — A thornwood shaft with a duskfiber line
 
 ## Loot
 
@@ -270,6 +274,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeVoidRuneTablet](entities/recipevoidrunetablet.md) — Etch stabilisation runes into a refined voidite slab at a void-shielded workshop
 - [RecipeVoidShieldedWorkshop](entities/recipevoidshieldedworkshop.md) — Line a veilsteel cabinet with refined voidite at an arcane forge
 - [RecipeWaystone](entities/recipewaystone.md) — Cut a waystone from four thornwood planks and two ferrite ingots at a carpentry bench
+- [RecipeWoodenRod](entities/recipewoodenrod.md) — Trim two branches into a shaft and string it with duskfiber: a wooden fishing rod
 
 ## Skeleton
 
@@ -289,6 +294,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Diplomacy](entities/diplomacy.md) — Negotiating with NPC factions, guilds, and governing bodies to obtain favourable terms, treaties, or permissions
 - [ElementalMagic](entities/elementalmagic.md) — Manipulation of the four classical elements — fire, earth, air, and water
 - [Enchanting](entities/enchanting.md) — Imbuing refined items and materials with persistent magical effects using aethermite catalysts
+- [Fishing](entities/fishing.md) — Casting a rod at open water
 - [Foraging](entities/foraging.md) — Gathering plants, herbs and fruit by hand
 - [Leadership](entities/leadership.md) — Inspiring and coordinating allies in combat and in civic roles
 - [Lockpicking](entities/lockpicking.md) — Opening a locked chest or door without breaking it
@@ -365,6 +371,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [CombatSystem](entities/combatsystem.md) — Defines the rules governing all combat interactions — player vs creature, player vs player, and structure damage
 - [DigBrushes](entities/digbrushes.md) — Which brush a dig makes: bare hands and each shovel or pick have a shape, a radius and the materials they cut; Mining skill grows the radius up to a cap; the rim is blended; yield is removed volume over a unit volume per material
 - [Equipment](entities/equipment.md) — Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table
+- [FishingWaters](entities/fishingwaters.md) — Casting a rod at open water: the work a cast needs, how far it reaches, the wait and the catch table of each water kind (river, lake, sea)
 - [GearTiers](entities/geartiers.md) — Skills capped by the gear (Phase 229): a combat ability needs an equipped weapon of its tier, and a recipe needs a tool and a crafting station of its tier
 - [GovernanceSystem](entities/governancesystem.md) — Defines the rules of in-game community governance
 - [GroundCover](entities/groundcover.md) — Grass tufts and bushes on natural ground: per kind the terrain materials, biome densities, slope and altitude bands, scale range, surface alignment, level of detail and wind sway; plus the placement tile and the draw fade distances

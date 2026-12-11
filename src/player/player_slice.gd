@@ -536,7 +536,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# X key → work the nearest body with the tool in hand; Z key → carry it, or put the carried one down.
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_X or event.keycode == KEY_Z):
 		_try_carcass(event.keycode == KEY_X)
-	_interact.handle(event, _alive)   # Phase 311: E picks up, opens a station, a chest or a door (InteractInput)
+	if not _interact.handle(event, _alive): InteractInput.try_cast(event, _alive, inventory_slice, get_facing())   # Phase 311: E picks up, opens a station, a chest or a door; Phase 322: or casts a held rod
 	if InputLabels.is_bare_action_press(event, InputLabels.TOGGLE_EQUIPMENT):   # Phase 279: T strips/re-dons all gear
 		GameBus.character_equipment_toggle_requested.emit()
 

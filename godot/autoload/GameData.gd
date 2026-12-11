@@ -142,6 +142,7 @@ const ITEMS: Dictionary = {
 		"FieldRations": preload("res://godot/items/fieldrations.tres"),
 		"Forge": preload("res://godot/items/forge.tres"),
 		"Hearth": preload("res://godot/items/hearth.tres"),
+		"LakeCarp": preload("res://godot/items/lakecarp.tres"),
 		"Lockpick": preload("res://godot/items/lockpick.tres"),
 		"LooseStone": preload("res://godot/items/loosestone.tres"),
 		"LumenfiteOrb": preload("res://godot/items/lumenfiteorb.tres"),
@@ -150,6 +151,8 @@ const ITEMS: Dictionary = {
 		"NoviceTunic": preload("res://godot/items/novicetunic.tres"),
 		"Raft": preload("res://godot/items/raft.tres"),
 		"RefinedVoiditeShard": preload("res://godot/items/refinedvoiditeshard.tres"),
+		"RiverTrout": preload("res://godot/items/rivertrout.tres"),
+		"SeaMackerel": preload("res://godot/items/seamackerel.tres"),
 		"SkinningKnife": preload("res://godot/items/skinningknife.tres"),
 		"StoneAxe": preload("res://godot/items/stoneaxe.tres"),
 		"StoneHammer": preload("res://godot/items/stonehammer.tres"),
@@ -165,7 +168,8 @@ const ITEMS: Dictionary = {
 		"VoidRuneTablet": preload("res://godot/items/voidrunetablet.tres"),
 		"VoidShieldedWorkshop": preload("res://godot/items/voidshieldedworkshop.tres"),
 		"VoiditeEdge": preload("res://godot/items/voiditeedge.tres"),
-		"Waystone": preload("res://godot/items/waystone.tres")
+		"Waystone": preload("res://godot/items/waystone.tres"),
+		"WoodenRod": preload("res://godot/items/woodenrod.tres")
 }
 
 const LOOTS: Dictionary = {
@@ -265,7 +269,8 @@ const RECIPES: Dictionary = {
 		"RecipeVoidResistPotion": preload("res://godot/recipes/recipevoidresistpotion.tres"),
 		"RecipeVoidRuneTablet": preload("res://godot/recipes/recipevoidrunetablet.tres"),
 		"RecipeVoidShieldedWorkshop": preload("res://godot/recipes/recipevoidshieldedworkshop.tres"),
-		"RecipeWaystone": preload("res://godot/recipes/recipewaystone.tres")
+		"RecipeWaystone": preload("res://godot/recipes/recipewaystone.tres"),
+		"RecipeWoodenRod": preload("res://godot/recipes/recipewoodenrod.tres")
 }
 
 const SKELETONS: Dictionary = {
@@ -285,6 +290,7 @@ const SKILLS: Dictionary = {
 		"Diplomacy": preload("res://godot/skills/diplomacy.tres"),
 		"ElementalMagic": preload("res://godot/skills/elementalmagic.tres"),
 		"Enchanting": preload("res://godot/skills/enchanting.tres"),
+		"Fishing": preload("res://godot/skills/fishing.tres"),
 		"Foraging": preload("res://godot/skills/foraging.tres"),
 		"Leadership": preload("res://godot/skills/leadership.tres"),
 		"Lockpicking": preload("res://godot/skills/lockpicking.tres"),
@@ -361,6 +367,7 @@ const WORLD_SYSTEMS: Dictionary = {
 		"CombatSystem": preload("res://godot/world_systems/combatsystem.tres"),
 		"DigBrushes": preload("res://godot/world_systems/digbrushes.tres"),
 		"Equipment": preload("res://godot/world_systems/equipment.tres"),
+		"FishingWaters": preload("res://godot/world_systems/fishingwaters.tres"),
 		"GearTiers": preload("res://godot/world_systems/geartiers.tres"),
 		"GovernanceSystem": preload("res://godot/world_systems/governancesystem.tres"),
 		"GroundCover": preload("res://godot/world_systems/groundcover.tres"),

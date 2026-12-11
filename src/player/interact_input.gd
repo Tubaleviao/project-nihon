@@ -80,6 +80,8 @@ static func _clear(cam: Camera3D, origin: Vector3, at: Vector3, skip: RID = RID(
 func handle(event: InputEvent, alive: bool) -> bool:
 	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
 		return false
+	if target.is_empty():
+		return false   # Phase 322: nothing here to act on; the player may cast a held rod
 	act(target, event.shift_pressed, event.ctrl_pressed)
 	return true
 
@@ -102,3 +104,14 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 				GameBus.vehicle_intent.emit("disembark", {}, "")
 			else:
 				GameBus.vehicle_intent.emit("board", { "id": str(t["id"]) }, "")
+
+## Phase 322 — E with a rod in the hand and nothing else to act on casts it ahead of the player; the host checks the
+## water, the reach and the rod (FishingSlice). With no rod held nothing is sent. True when a cast was sent.
+static func try_cast(event: InputEvent, alive: bool, inventory: Node, facing: Vector2) -> bool:
+	if not alive or inventory == null or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+		return false
+	if not inventory.has_method("held_for_work") or str(inventory.held_for_work("fish")) == "":
+		return false
+	var ahead := facing * preload("res://src/world/fishing_rules.gd").reach()
+	GameBus.fish_intent.emit("cast", { "dx": ahead.x, "dz": ahead.y }, "")
+	return true

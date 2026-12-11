@@ -36,6 +36,7 @@ const EVENTS = {
   'footstep.sand':              { key: 'sounds/sfx/player/footsteps/sand', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -9, pitchJitter: 0.08, loop: false, maxDistance: 20 },
   'world.dig':                  { key: 'sounds/sfx/world/dig', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -5, pitchJitter: 0.06, loop: false, maxDistance: 30 },
   'world.pickup':               { key: 'sounds/sfx/world/pickup', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.04, loop: false },
+  'world.fish_catch':           { key: 'sounds/sfx/world/fish_catch', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.05, loop: false }, // Phase 322
   'item.StonePick.hit':         { key: 'sounds/sfx/items/StonePick/hit', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -4, pitchJitter: 0.05, loop: false, maxDistance: 30 },
   'creature.GraywolfPack.attack': { key: 'sounds/sfx/creatures/GraywolfPack/attack', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -2, pitchJitter: 0.06, loop: false, maxDistance: 40 },
   'ambience.TemperateForest':   { key: 'sounds/ambience/TemperateForest', bus: 'Ambience', spatial: '2d', variants: 1, volumeDb: -10, pitchJitter: 0, loop: true },

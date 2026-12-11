@@ -623,6 +623,20 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 					if (v is String or v is int or v is float) and held.size() < 6:
 						held[str(k).left(16)] = str(v).left(64) if v is String else v
 			GameBus.chest_intent.emit(str(payload.get("action", "")).left(16), held, opener)
+		"fish_intent":
+			# Phase 322 — who casts is the connection's player; only the two offsets are kept, FishingSlice checks them.
+			var angler = sl._actor_id(sender)
+			if angler == "":
+				sl._refuse_unhandshaked(sender, "fish_intent")
+				return
+			var fish_args: Variant = payload.get("args", {})
+			var kept_fish := {}
+			if fish_args is Dictionary:
+				for k: String in ["dx", "dz"]:
+					var v: Variant = (fish_args as Dictionary).get(k, null)
+					if v is float or v is int:
+						kept_fish[k] = v
+			GameBus.fish_intent.emit(str(payload.get("action", "")).left(16), kept_fish, angler)
 		"station_intent":
 			# Phase 268 — who places or picks up is the connection's player; only short scalar args are kept, and
 			# StationWiring checks each one (the item against the pack, the offset against reach, the owner).
@@ -1092,6 +1106,10 @@ func forward_ability_intent(ability: String, instance_id: String, player_id: Str
 
 func forward_chest_intent(action: String, args: Dictionary, _player_id: String) -> void:
 	forward_intent("chest_intent", action, args)
+
+## Phase 322 — a client forwards a cast; the host binds the identity and FishingSlice checks the rest.
+func forward_fish_intent(action: String, args: Dictionary, _player_id: String) -> void:
+	forward_intent("fish_intent", action, args)
 
 ## Phase 209 — a client forwards a writing intent; the host binds the identity.
 func forward_writing_intent(action: String, item_id: String, _player_id: String) -> void:

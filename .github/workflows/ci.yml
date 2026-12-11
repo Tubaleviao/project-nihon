@@ -596,6 +596,9 @@ jobs:
       - name: Check the stone-tool validation rejects bad tables
         run: node tools/check_stone_tools.js
 
+      - name: Check the fishing validation rejects bad tables
+        run: node tools/check_fishing.js
+
       - name: Check the newcomer-grounds validation rejects bad tables
         run: node tools/check_newcomer_grounds.js
       - name: Check the loose-items validation rejects bad tables
@@ -656,8 +659,10 @@ jobs:
           # collect them when a step fails.
           GODOT: /tmp/godot/Godot_v4.7-stable_linux.x86_64
           NET_HARNESS_LOGDIR: ${{ runner.temp }}/net-harness
-          # 300 s was the deadline most slow-runner failures hit (`host did not finish within 300s`).
-          NET_HARNESS_TIMEOUT: "480"
+          # 300 s was the deadline most slow-runner failures hit (`host did not finish within 300s`); 480 s then
+          # failed both attempts of the Phase 322 run (every step ok, host done at ~540 s), so the scenario's
+          # growth gets 720 s. Local runs finish in ~6 min; the job has no timeout of its own.
+          NET_HARNESS_TIMEOUT: "720"
           NET_HARNESS_ADDRESS: ${{ matrix.address }}
         # One retry: a real regression fails both runs, a slow shared runner rarely does. The first run's
         # errors stay in the log and its logs are uploaded, so a pass on the retry is still visible.
