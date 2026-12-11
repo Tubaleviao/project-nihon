@@ -128,7 +128,7 @@ public:
 		if (v.get_type() != Variant::ARRAY) {
 			return false;
 		}
-		Array a = v;
+		const Array a = v;   // const: read access, never a copy-on-write (see Ctx::natural_top)
 		any = a.size() > 0;
 		for (int i = 0; i < a.size(); i++) {
 			if (a[i].get_type() != Variant::DICTIONARY) {

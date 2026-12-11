@@ -138,7 +138,7 @@ public:
 		if (v.get_type() != Variant::ARRAY) {
 			return false;
 		}
-		Array a = v;
+		const Array a = v;   // const: read access, never a copy-on-write (see Ctx::natural_top)
 		out.clear();
 		out.reserve(a.size());
 		for (int i = 0; i < a.size(); i++) {

@@ -30,6 +30,7 @@ func register() -> void:
 	_run_test("native: build_coarse_arrays matches the GDScript reference on the fixed chunk set", _test_native_coarse_parity)
 	_run_test("native: a rejected build_runs falls back to the GDScript reference",                _test_native_build_runs_rejection_falls_back)
 	_run_test("native: a short or empty neighbour map reads as an unknown neighbour, never past its end", _test_native_short_neighbour_map)
+	_run_test("native: workers building at once from the same shared neighbour maps all build alike (Phase 320)", _test_native_shared_maps_on_workers)
 	_run_test("native: the build_runs cfg snapshot is filled once across threads",                 _test_native_runs_cfg_single_fill)
 	_run_test("native: run edits resolve in a total order",                                     _test_native_run_ops_order)
 	_run_test("native: the extension and its build files are in the tree",                         _test_native_files_present)
@@ -244,6 +245,56 @@ func _test_native_short_neighbour_map() -> void:
 		assert_true(got == want, "build_runs: an east neighbour of %s builds as an unknown one" % type_string(typeof(bad)) + ("" if not (bad is Array) else " (%d tiles)" % (bad as Array).size()))
 		var got_coarse: Dictionary = NativeBuilder.builder().call("build_coarse_arrays", chunk, hm, input, 2, true, cfg)
 		assert_true(got_coarse.get("vertices") == want_coarse.get("vertices"), "build_coarse_arrays: and the coarse build too")
+
+## Phase 320 — the Perf playtest's second worker segfault: the native builders read the neighbour maps through
+## `Array`'s non-const `operator[]`, which is the engine's WRITE access. On an Array whose storage is shared (a
+## `assign` from an Array of the same type shares it until either side writes) each such read copies on write, and workers reading
+## the same map raced the copy, freed the buffer under each other and read a null element. The shared config
+## Dictionaries (colors, host, styles, bands) raced the same way and gave a run the wrong material. Many workers
+## now build one chunk at once from the same maps and config, each map sharing its storage with a copy held here.
+func _test_native_shared_maps_on_workers() -> void:
+	if not NativeLoaderScript.use_native(CHUNK_BUILDER, "build_runs"):
+		print("[Native] shared maps on workers test skipped: not routed native in this run")
+		return
+	var seed_v := 777002
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, seed_v)
+	ChunkRecordsScript.clear()
+	var chunk: Vector2i = _native_parity_chunks()[0]
+	var hm := TerrainSlice.heightmap_for(chunk, seed_v, noise)
+	var cfg: Dictionary = VoxelSlice.native_runs_cfg()
+	var input := _native_runs_input(chunk, seed_v, noise, {}, {}, true)
+	input["pad"] = 2
+	var maps: Dictionary = {}
+	var held: Array = []   # the other side of each map's shared storage
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			if dx == 0 and dz == 0:
+				continue
+			var c := Vector2i(chunk.x + dx, chunk.y + dz)
+			var m := TerrainSlice.heightmap_for(c, seed_v, noise)
+			held.append(m)
+			var shared: Array = []
+			shared.assign(m)   # same element type: `assign` shares the storage, `duplicate` copies it
+			maps[VoxelSlice._chunk_key(c)] = shared
+	input["neighbour_heightmaps"] = maps
+	OreField.warm()   # main thread, before any worker, as `VoxelSlice._ready` does in a session
+	var want: Dictionary = NativeBuilder.builder().call("build_runs", chunk, hm, input, cfg)
+	var want_coarse: Dictionary = NativeBuilder.builder().call("build_coarse_arrays", chunk, hm, input, 2, true, cfg)
+	var jobs := 48
+	var same: Array = []
+	same.resize(jobs)
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		var ok := true
+		for _round in 6:
+			var got: Dictionary = NativeBuilder.builder().call("build_runs", chunk, hm, input, cfg)
+			var got_coarse: Dictionary = NativeBuilder.builder().call("build_coarse_arrays", chunk, hm, input, 2, true, cfg)
+			ok = ok and got == want and got_coarse.get("vertices") == want_coarse.get("vertices")
+		same[i] = ok, jobs)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	assert_false(want.is_empty(), "the reference build is not rejected")
+	assert_eq(same.count(true), jobs, "every worker build from the shared maps matches the single-threaded one")
+	assert_eq(held.size(), 8, "the held copies stay alive through the builds")
 
 func _native_runs_edits(chunk: Vector2i) -> Dictionary:
 	var gx := chunk.x * 64
