@@ -8,7 +8,7 @@ extends Node
 const FishingRules := preload("res://src/world/fishing_rules.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 
-const REASONS := ["not_host", "bad_args", "no_player", "no_rod", "far", "no_water", "busy", "rate", "full"]
+const REASONS := ["not_host", "bad_args", "no_player", "no_rod", "far", "no_water", "busy", "rate", "full", "blocked"]
 ## A cast is cancelled when its angler moves this far from where they cast.
 const MOVE_CANCEL_M := 1.5
 ## Float slack on the reach check: a client's normalised facing times the reach is only approximately the reach.
@@ -20,6 +20,8 @@ var registry: Object = null
 var is_host: bool = true
 var position_of: Callable = Callable()
 var water_kind_of: Callable = Callable()
+## `(pid) -> bool`: the player cannot fish now (down, aboard a vehicle or riding a mount). Unset: nobody is blocked.
+var blocked_for: Callable = Callable()
 ## Test seams: `() -> float` monotonic seconds, and `() -> float` in [0, 1).
 var mono_sec: Callable = Callable()
 var roll: Callable = Callable()
@@ -52,6 +54,8 @@ func cast(pid: String, dx: Variant, dz: Variant) -> String:
 		return "bad_args"
 	if pid == "" or registry == null:
 		return "no_player"
+	if blocked_for.is_valid() and bool(blocked_for.call(pid)):
+		return "blocked"
 	var now := _now()
 	if _last_cast.has(pid) and now - float(_last_cast[pid]) < FishingRules.cooldown():
 		return "rate"
@@ -97,10 +101,21 @@ func cancel(pid: String, reason: String) -> void:
 		GameBus.fish_resolved.emit(pid, "", 0, reason)
 
 func tick(delta: float) -> void:
+	# Forget casters whose cooldown is over: the map stays bounded by the anglers of the last cooldown.
+	var now := _now()
+	for k: String in _last_cast.keys():
+		if now - float(_last_cast[k]) >= FishingRules.cooldown() and not _casts.has(k):
+			_last_cast.erase(k)
 	for pid: String in _casts.keys():
 		var c: Dictionary = _casts[pid]
 		var here: Variant = _pos_of(pid)
-		if not (here is Vector3) or _flat_dist(here as Vector3, c["origin"] as Vector3) > MOVE_CANCEL_M:
+		if not (here is Vector3):
+			cancel(pid, "no_player")
+			continue
+		if blocked_for.is_valid() and bool(blocked_for.call(pid)):
+			cancel(pid, "blocked")
+			continue
+		if _flat_dist(here as Vector3, c["origin"] as Vector3) > MOVE_CANCEL_M:
 			cancel(pid, "moved")
 			continue
 		var inv: Object = registry.get_inventory(pid) if registry != null else null
@@ -117,10 +132,6 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 	var tier := str(registry.get_skill_tier(pid, skill)) if skill != "" and registry.has_method("get_skill_tier") else ""
 	var factor := WorkSkills.bonus_factor(skill, tier) if skill != "" else 1.0
 	var rod := str(c.get("rod", ""))
-	# Each cast wears the rod one point when it lands (worn at the cast, a last-point rod broke and cancelled its own cast).
-	if rod != "" and inv.has_method("use_item") and not inv.use_item(rod, "fish"):
-		GameBus.fish_resolved.emit(pid, "", 0, "no_rod")
-		return
 	var got := FishingRules.catch_of(str(c["kind"]), factor, _roll(), _roll())
 	if got.is_empty():
 		GameBus.fish_resolved.emit(pid, "", 0, "no_water")
@@ -128,6 +139,10 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 	if not inv.add_item(str(got["item"]), int(got["qty"])):
 		GameBus.fish_resolved.emit(pid, "", 0, "full")
 		return
+	# The rod wears one point when a catch lands (after the add: a failed cast costs nothing, and a last-point rod
+	# does not cancel its own cast).
+	if rod != "" and inv.has_method("use_item"):
+		inv.use_item(rod, "fish")
 	WorkSkills.grant(registry, pid, WorkSkills.gather_row("fish"))
 	GameBus.fish_resolved.emit(pid, str(got["item"]), int(got["qty"]), "")
 

@@ -1124,4 +1124,5 @@ fish.refused.busy,Your line is already in the water.,Sua linha já está na águ
 fish.refused.full,Your pack is full.,Sua mochila está cheia.
 fish.refused.no_player,You cannot fish right now.,Você não pode pescar agora.
 fish.refused.bad_args,You cannot fish there.,Você não pode pescar ali.
+fish.refused.blocked,You cannot fish from here.,Você não pode pescar daqui.
 fish.refused.not_host,You cannot fish right now.,Você não pode pescar agora.

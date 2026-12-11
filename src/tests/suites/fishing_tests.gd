@@ -16,6 +16,7 @@ func register() -> void:
 	_run_test("fishing: moving away or dropping the rod cancels a cast", _test_cancel)
 	_run_test("fishing: Fishing's yield bonus raises the expected catch at a higher tier", _test_yield_bonus)
 	_run_test("fishing: local intent, reach slack, flat cancel and rod wear", _test_review_fixes)
+	_run_test("fishing: a blocked angler cannot cast, a full pack costs no rod wear", _test_blocked_and_full)
 	_run_test("fishing: the water kind comes from the width, the ground and the sea level", _test_kind_from)
 
 ## A host with one angler "p1" standing at the origin, holding `rod` ("" for empty hands); water is `kind` (or "")
@@ -141,6 +142,34 @@ func _test_review_fixes() -> void:
 	assert_eq(s.cast("p1", 0.0, -5.0), "", "a cast starts")
 	s.tick(1000.0)
 	assert_true(float(inv.get_active_durability("WoodenRod")) < before, "a landed cast wears the rod")
+	_free(rig)
+
+func _test_blocked_and_full() -> void:
+	var rig := _rig("WoodenRod", "lake")
+	var s: Node = rig["slice"]
+	var inv: Node = rig["inv"]
+	var down := { "v": true }
+	s.blocked_for = func(_pid: String) -> bool: return bool(down["v"])
+	assert_eq(s.cast("p1", 0.0, -5.0), "blocked", "a downed, aboard or mounted angler cannot cast")
+	down["v"] = false
+	rig["clock"]["t"] += 5.0
+	assert_eq(s.cast("p1", 0.0, -5.0), "", "a free angler casts")
+	down["v"] = true
+	s.tick(0.1)
+	assert_false(s.casting("p1"), "boarding or going down cancels the cast")
+	down["v"] = false
+	rig["clock"]["t"] += 5.0
+	# A full pack: the fish is lost, the rod keeps its point.
+	var before := float(inv.get_active_durability("WoodenRod"))
+	while inv.add_item("RiverTrout", 1):
+		pass
+	assert_eq(s.cast("p1", 0.0, -5.0), "", "cast with a full pack")
+	s.tick(1000.0)
+	assert_eq(float(inv.get_active_durability("WoodenRod")), before, "a catch that does not fit costs the rod nothing")
+	# The cast map forgets idle anglers.
+	rig["clock"]["t"] += 60.0
+	s.tick(0.1)
+	assert_true(s._last_cast.is_empty(), "idle anglers are forgotten")
 	_free(rig)
 
 func _test_yield_bonus() -> void:
