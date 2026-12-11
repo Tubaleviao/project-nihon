@@ -442,18 +442,20 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           test "$slow_status" -eq 0
 
+      - name: Collect the run logs
+        if: always()
+        # Phase 320: the run logs and any thread stacks (<log>.stacks) of the guarded runs, under playtest/ so the
+        # artifact keeps its flat layout.
+        run: |
+          mkdir -p playtest/logs
+          cp /tmp/pt-extra/*.log* /tmp/playtest.log* /tmp/playtest-gdscript.log* /tmp/playtest-slow.log* playtest/logs/ 2>/dev/null || true
+
       - name: Upload the playtest report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playtest-timing
-          # Phase 320: the run logs and any thread stacks (<log>.stacks) of the guarded runs
-          path: |
-            playtest/
-            /tmp/pt-extra/*.log*
-            /tmp/playtest.log*
-            /tmp/playtest-gdscript.log*
-            /tmp/playtest-slow.log*
+          path: playtest/
           if-no-files-found: warn
 
   release-flight:
@@ -524,7 +526,8 @@ jobs:
   # Phase 320: names the failed jobs of each run in the job summary, so a red nightly run says which gate broke.
   summary:
     name: Which Perf jobs failed (Phase 320)
-    if: always()
+    # always(): it reports failed jobs too; skipped like the gated jobs on a pull request without the perf label.
+    if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf'))
     needs: [native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
     runs-on: ubuntu-latest
     steps:
