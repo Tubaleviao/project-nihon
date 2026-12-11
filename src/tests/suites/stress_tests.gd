@@ -13,6 +13,7 @@ const RelayBatch := preload("res://src/networking/relay_batch.gd")
 
 func register() -> void:
 	_run_test("stress: clan scenario verdict reads beats, play time and the host record", _test_stress_clan_verdict)
+	_run_test("stress: a walking bot's next report after a host teleport lands on the teleport (Phase 320)", _test_stress_teleport_lands_walker)
 	_run_test("stress: percentiles, phase shares and per-peer rates from fixed samples", _test_stress_report_statistics)
 	_run_test("stress: hot spots rank a fixed set of growth curves", _test_stress_hot_spot_ranking)
 	_run_test("stress: the largest passing size is the last size that met every budget", _test_stress_largest_passing)
@@ -358,3 +359,28 @@ func _test_stress_clan_verdict() -> void:
 	same["skills"] = { "a": { "gathering": 5 }, "b": { "gathering": 4, "smithing": 1 } }
 	assert_false(bool(StressClanRules.build_report(_clan_beats(), [], same)["passed"]), "two members with the same top skill fail")
 	assert_true(StressClanRules.markdown(ok).contains("PASS"), "the markdown names the verdict")
+
+## Phase 320 — the clan loop's pull-back storm: a walking (unheld) bot that adopts a host teleport must report from
+## the teleport's spot, not from the spot plus its pattern's offset (14-26 m past the host's speed budget, so every
+## pull-back drew the next one). A held bot stands on the spot as before.
+func _test_stress_teleport_lands_walker() -> void:
+	var bots := StressBots.new()
+	bots.pattern = "cluster"
+	bots.run_seed = 1
+	var spot := WorldPos.normalized({ "chunk": Vector2i(3, -2), "local": Vector3(10.0, 44.0, 20.0) })
+	var want := WorldPos.to_scene(spot, Vector2i.ZERO)
+	for index in range(5):
+		for held in [false, true]:
+			var bot := { "index": index, "hold": held, "walk_s": 2.0 }
+			assert_true(StressRules.bot_offset("cluster", 1, index, 0.0).length() > 0.0 or held, "bot %d's cluster offset at time 0 is not zero (what made the storm)" % index)
+			bot["anchor"] = bots._anchor_landing_at(bot, spot, 7.5)
+			var got := WorldPos.to_scene(bots._position(bot, 7.5), Vector2i.ZERO)
+			assert_true(Vector2(got.x - want.x, got.z - want.z).length() < 0.01, "bot %d (%s): its next report is the teleport's spot, %.2f m off" % [index, "held" if held else "walking", Vector2(got.x - want.x, got.z - want.z).length()])
+			if not held:
+				# Its pattern clock runs on: a tenth of a second later it has walked a tenth of a second's worth, not
+				# re-started its first leg (which drifted the walker ~100 m over a run of pull-backs).
+				var later := WorldPos.to_scene(bots._position(bot, 7.6), Vector2i.ZERO)
+				var step := Vector2(later.x - got.x, later.z - got.z).length()
+				var along := StressRules.bot_offset("cluster", 1, index, 5.6) - StressRules.bot_offset("cluster", 1, index, 5.5)
+				assert_true(absf(step - along.length()) < 0.01 and step <= StressRules.WALK_SPEED * 0.1 + 0.01, "bot %d: it walks on along its pattern (%.3f m in 0.1 s)" % [index, step])
+	bots.free()

@@ -14,6 +14,12 @@ const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 const RoadMap := preload("res://src/roads/road_map.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 
+## Phase 320 — the host's deadline (ticks ms) for an admin teleport's landing: from when the teleport leaves the link,
+## one step timeout for the client to build the destination chunk, a 2.5 s settle (scaled), and one more step timeout
+## plus 3 s for the landing report to come back. Never from the step's start: on wan_bad the teleport itself can arrive late.
+static func admin_teleport_deadline_ms(sent_ms: int, step_timeout_s: float, time_scale: float) -> int:
+	return sent_ms + int((2.0 * step_timeout_s + 2.5 * time_scale + 3.0) * 1000.0)
+
 ## Phase 208 — the host stands a chest of its own clan (the client is not in it) at the client's feet, holding five
 ## Thornwood. The client uses it and asks to take one: both are refused, the chest still holds five, the
 ## client's pack gains nothing and it was never sent a view of the chest.
@@ -1174,6 +1180,8 @@ const WALK_MPS := 4.5
 const WALK_MAX_STEP_M := 0.25
 const WALK_PROFILE_MAX_STEP_M := 0.75
 const WALK_WINDOW_MS := 100.0
+## How near the start a frame must be, after most of the line, to read as the host's step back (not a retreat).
+const WALK_RETURN_M := 1.0
 func remote_walk_smooth(h: Node) -> void:
 	const STEP := "remote_walk_smooth"
 	var interval: float = RemoteMotionRules.player_send_interval_s()
@@ -1208,6 +1216,14 @@ func remote_walk_smooth(h: Node) -> void:
 		var now := Time.get_ticks_usec()
 		if rec["start"] == null:
 			rec["start"] = at
+		# The host's own step back to where its body stands, after the line: the walk is over, not a retreat. On a lossy
+		# link with slow frames (wan_bad, wan_br on a 2-core runner) the avatar can still be short of the end, or not yet
+		# still, when it comes (Phase 320: a 12 m "retreat" in 2 of 3 Perf runs). Only that snap is excused: back within
+		# WALK_RETURN_M of the start after most of the line; a step back anywhere along it is still a fault.
+		if rec["prev"] != null and float(rec["far"]) >= WALK_MPS * interval * float(WALK_STATES) * 0.8 \
+				and Vector2((at as Vector3).x - (rec["start"] as Vector3).x, (at as Vector3).z - (rec["start"] as Vector3).z).length() <= WALK_RETURN_M:
+			rec["returned"] = true
+			return true
 		if rec["prev"] != null:
 			# This node's poll and the avatar's tick run in one frame in either order, so one frame's step can be
 			# the previous frame's travel: a long frame then a short one reads as a burst. The pace is measured

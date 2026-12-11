@@ -873,12 +873,21 @@ func _step_admin_teleport() -> void:
 		var peer := _peer_id()
 		var handle: String = _root._registry.public_handle(target)
 		var here: Dictionary = _root._player.get_world_pos()
+		# Phase 320 — the landing deadline starts when the teleport leaves the (emulated) link, not when this step
+		# starts: on wan_bad the /bring itself can be queued for a long time before it is delivered.
+		var due_before: int = int(_root._networking._m3.teleport_due_ms.get(peer, -1))
 		_root._chat.handle_intent("/bring " + handle, "")
-		var ok: bool = await _await_until(func():
+		var sent: bool = await _await_until(func(): return int(_root._networking._m3.teleport_due_ms.get(peer, -1)) != due_before, _step_timeout())
+		var due: int = int(_root._networking._m3.teleport_due_ms.get(peer, Time.get_ticks_msec()))
+		var deadline_ms: int = LateSteps.admin_teleport_deadline_ms(due, _step_timeout(), _time_scale)
+		var landed := func():
 			var seen: Dictionary = _root._networking.get_last_known_exact(peer)
 			return not seen.is_empty() and seen["chunk"] == here["chunk"] \
-				and (seen["local"] as Vector3).distance_to(here["local"]) < 1.0, _step_timeout() * 3.0 + 3.0)   # the client waits for its home chunk, the landing chunk and a 2.5 s settle one after another, each up to a step timeout
-		_report("admin_teleport", verdict(ok, true), "landed-within-1m" if ok else "no_landing")
+				and (seen["local"] as Vector3).distance_to(here["local"]) < 1.0
+		var ok: bool = false
+		if sent:
+			ok = await _await_until(landed, maxf(0.0, float(deadline_ms - Time.get_ticks_msec()) / 1000.0))
+		_report("admin_teleport", verdict(ok, true), "landed-within-1m" if ok else ("no_landing" if sent else "no_teleport_sent"))
 		return
 	# Phase 125 — home is recorded once the body stands on loaded ground, not at the instant the step starts.
 	# Only a teleport during this step is the /bring: on wan_bad, out-of-order reports make the host pull the body

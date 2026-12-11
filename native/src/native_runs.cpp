@@ -529,7 +529,17 @@ struct Ctx {
 bool load_ctx(Ctx &ctx, const Dictionary &p_input, const Dictionary &p_cfg) {
 	ctx.seed_v = (int64_t)p_input.get("seed", 0);
 	ctx.edits = p_input.get("edits", Dictionary());
-	ctx.neighbours = p_input.get("neighbour_heightmaps", Dictionary());
+	// Only full maps: `Array::operator[]` past the end hands back a null Variant pointer (no error), and the
+	// readers below index a neighbour as a whole chunk, so a short or empty map was a worker segfault (the Perf
+	// playtest's flight step). A map of the wrong shape counts as an unknown neighbour, as the gathers treat it.
+	Dictionary given = p_input.get("neighbour_heightmaps", Dictionary());
+	Array given_keys = given.keys();
+	for (int64_t i = 0; i < given_keys.size(); i++) {
+		Variant v = given[given_keys[i]];
+		if (v.get_type() == Variant::ARRAY && Array(v).size() == CHUNK_SIZE * CHUNK_SIZE) {
+			ctx.neighbours[given_keys[i]] = v;
+		}
+	}
 	ctx.biomes = p_input.get("biomes", Dictionary());
 	ctx.depleted = p_input.get("depleted", Dictionary());
 	ctx.circ = (int64_t)p_cfg.get("circumference_chunks", 4);
