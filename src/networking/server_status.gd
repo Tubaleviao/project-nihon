@@ -15,7 +15,7 @@ extends RefCounted
 ## The game's network protocol. Bump it whenever a client of the old version would misbehave against a host of the
 ## new one (or the reverse): a packet's meaning changed, a required field appeared. The join handshake and the
 ## status answer both carry it, and a client refuses a host whose version differs (`protocol_refusal`).
-const PROTOCOL_VERSION := 1
+const PROTOCOL_VERSION := 2   # Phase 323: the game port speaks DTLS only
 
 ## The status wire's own layout version (not the game's protocol): a query of another format gets no reply.
 const FORMAT := 1

@@ -407,3 +407,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 307 | A new world starts in the morning | Done | [phases-307.md](phases-307.md) |
 | 308 | Creatures are there when the player arrives, and the first spawn is safe | Done | [phases-308.md](phases-308.md) |
 | 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done | [phases-309.md](phases-309.md) |
+| 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Done | [phases-323.md](phases-323.md) |

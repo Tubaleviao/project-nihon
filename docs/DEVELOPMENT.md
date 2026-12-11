@@ -113,6 +113,13 @@ The status answer and the join handshake carry `ServerStatus.PROTOCOL_VERSION`; 
 misbehave against a new host (or the reverse). A client and a host of different versions refuse each other with a
 `menu.join.fail_protocol_*` reason.
 
+Since Phase 323 (protocol 2) the game port speaks ENet over DTLS only; there is no plaintext fallback. A host makes
+a self-signed RSA key and certificate the first time it hosts (`host_dtls.key` and `host_dtls.crt`, in the save
+folder of a dedicated server and in `user://` for a listen host) and reuses them after that; deleting them makes a
+new pair on the next boot. Clients do not verify the certificate (community servers have no CA-signed one), so this
+stops passive eavesdropping but not an active man-in-the-middle; Phase 228's signed join closes that. The status
+port, LAN discovery and the registries stay plaintext: they carry only public listing data.
+
 ## The public server list: registries
 
 Phase 298. A registry is the same build started with `--registry [port]` (default TCP 7700, dual-stack): a headless
