@@ -7,7 +7,12 @@ name: Release
 # Phase 255 — a dry run does everything but publish: a manual dispatch, or a pull request that touches
 # anything a release depends on (this workflow, the presets, the version, the changelog and its check,
 # the export playtest runner, the bot's gated steps and their boot gate, the native library). It uploads
-# the packages as a workflow artifact instead.
+# the packages as a workflow artifact instead. A pull request that changes nothing but CHANGELOG.md and
+# the `config/version` line of project.godot (a release bump, `tools/version_only_change.sh`) runs only
+# the version check: the tag's run builds and plays that same code minutes later.
+#
+# The native builds restore the SCons object caches that CI's native jobs save on main (same keys), so a
+# release whose native/ sources main already built only links, instead of compiling godot-cpp.
 on:
   push:
     tags: ["v*"]
@@ -18,6 +23,7 @@ on:
       - project.godot
       - CHANGELOG.md
       - tools/check_changelog.sh
+      - tools/version_only_change.sh
       - tools/check_assets_pin.sh
       - tools/run_export_playtest.sh
       - tools/fetch_godot_cpp.sh
@@ -35,8 +41,32 @@ jobs:
     # First and cheap, so a wrong tag or a missing changelog entry fails before the three native builds.
     name: Version and changelog
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.scope.outputs.build }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Does this run build?
+        # A tag or a manual run always builds. A pull request skips the builds when it only bumps the
+        # version: CHANGELOG.md, plus project.godot's config/version line. A failed diff builds.
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          build=true
+          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only HEAD^1 HEAD) && [ -n "$files" ]; then
+            build=false
+            while IFS= read -r f; do
+              case "$f" in
+                CHANGELOG.md) ;;
+                project.godot) tools/version_only_change.sh HEAD^1 || { build=true; break; } ;;
+                *) build=true; break ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
 
       - name: The tag matches the project version and has a changelog entry
         run: |
@@ -65,6 +95,7 @@ jobs:
   native:
     name: Native builder (${{ matrix.name }})
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
@@ -73,8 +104,25 @@ jobs:
           - { name: linux, os: ubuntu-latest, scons: "platform=linux arch=x86_64" }
           - { name: windows, os: windows-latest, scons: "platform=windows arch=x86_64" }
           - { name: macos, os: macos-latest, scons: "platform=macos arch=universal" }
+    env:
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
       - uses: actions/checkout@v4
+
+      # Restore only: these are the keys ci.yml's native jobs save on main, which a tag's run can read.
+      # SCons checks each object's signature, so a stale entry is rebuilt, never linked.
+      - name: Restore godot-cpp
+        uses: actions/cache/restore@v4
+        with:
+          path: native/godot-cpp
+          key: godot-cpp-godot-4.5-stable-${{ matrix.os }}
+
+      - name: Restore the SCons build
+        uses: actions/cache/restore@v4
+        with:
+          path: .scons-cache
+          key: scons-godot-4.5-stable-${{ matrix.os }}-${{ hashFiles('native/src/**', 'native/SConstruct') }}
+          restore-keys: scons-godot-4.5-stable-${{ matrix.os }}-
 
       - name: Fetch godot-cpp
         shell: bash

@@ -233,13 +233,18 @@ place, `application/config/version` in `project.godot` (the main menu shows it i
    bot, `native/`; the list is the workflow's `pull_request.paths`) runs the release workflow as a dry run; any branch can run one by hand
    (`gh workflow run Release --ref <branch>`).
    A dry run builds, exports, plays the bot and uploads the packages as an artifact, but publishes nothing.
+   A release PR that changes only `CHANGELOG.md` and the `config/version` line (`tools/version_only_change.sh`)
+   takes the fast path: CI runs its light jobs (the changelog check included) and the Release dry run only
+   checks the version, so it is green in a few minutes. The code it tags is the last green `main`, and the tag's
+   run still builds and plays it. Bump `assets-prod` in its own `assets-prod:` PR first: it gets full CI.
 4. Tag the merge commit and push the tag: `git tag v<version> <sha> && git push origin v<version>`. The
    workflow refuses a tag that does not match the project version, in its first job, before any build. It
    also refuses a tag whose `assets-prod` pointer is not the private assets repo's `main` HEAD
    (`tools/check_assets_pin.sh`, reading that repo with the `ASSETS_DEPLOY_KEY` secret, the private half of
    a read-only SSH deploy key on it), because players' `assets.pck` is built from the release's pin: bump
    the pointer in an `assets-prod:` pull request first. Run `tools/check_assets_pin.sh` before tagging to check.
-5. Watch the run (`gh run watch`). It builds the native library on three platforms, exports Linux, Windows
+5. Watch the run (`gh run watch`). It builds the native library on three platforms (reusing the SCons
+   object caches CI saved on `main`, so unchanged `native/` sources only link), exports Linux, Windows
    and macOS, plays the bot's `create`, `walk` and `mine` steps on the Linux export under xvfb, and only
    then creates the GitHub Release with six assets (three games, three native libraries).
 6. Smoke-test each download on its platform: it starts, the menu shows the new version, a new world loads.
