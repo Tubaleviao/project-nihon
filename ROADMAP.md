@@ -33,7 +33,7 @@ Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) pl
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
 comes next. A phase that needs an earlier one still waits for it. The list is renumbered from 1 whenever
-it changes, and done phases leave it. Phases 227, 228, 230, 231, 233, 236 and 246 are parked (see
+it changes, and done phases leave it. Phases 228, 230, 231, 233, 236 and 246 are parked (see
 [Parked phases](#parked-phases)). Phase 236 keeps a place for when it is un-parked; the others are not
 in it. Phase 251 is last: it is a standing checkpoint played when the owner has time, not a phase to
 work in order.
@@ -41,9 +41,11 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
-| 2 | 299 | Many registries: signed entries, gossip and no single owner |
-| 3 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 4 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network |
+| 3 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
+| 4 | 299 | Many registries: signed entries, gossip and no single owner |
+| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -86,7 +88,11 @@ Why this order:
   brings the open `autopilot-followup` issues under the debt cap (13 open), so it comes before any new feature; 320
   turns the nightly Perf run green, since a red nightly hides regressions. 321 finishes Phase 312's readout, and 322
   is the first deferred gathering system (Fishing) built on the equipment categories of 295–296 and the hand of 314–315.
-- **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs parked Phase
+- **323 and 227 (owner, 2026-12-11).** Game traffic is plaintext today and, until Phase 228, the account id the
+  join carries is a bearer secret, so anyone on the same network as a player can copy it; since Phase 298 lists
+  public servers, strangers are on those networks. 323 encrypts the traffic. 227 is un-parked because 299 needs
+  its key algorithm, and the owner wants that choice made with post-quantum signatures in view.
+- **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs Phase
   227 (design-only) first.
 - **251 last.** A standing checkpoint, never closed. Each session's findings become new phases placed
   where the owner says (past sets: 219–224, 259–276, 278–290, 291–296, 304–313, 314–318).
@@ -112,7 +118,8 @@ because the menus reuse the keyboard routing Phase 219 fixes.
 
 ### Arc: one character across worlds (Phases 227–231)
 
-Parked on 2026-11-10 except Phase 229. The design below stands for when the arc is picked up again.
+Parked on 2026-11-10 except Phase 229. Phase 227 was un-parked on 2026-12-11. The design below stands for when the
+rest of the arc is picked up again.
 
 Decided by the owner on 2026-11-07. A player can take a character into a friend's world, level up
 there, and keep that progress in their own world. Enshrouded does this by trusting a character file
@@ -139,13 +146,14 @@ The arc starts after Phase 226, because the keypair identifies the player (the a
 
 | Phase | Title | Status |
 |---|---|---|
-| 227 | Identity and portability in the fabric: keypair identity, what travels, gear-gated skills, bound cosmetics | Parked |
+| 227 | Identity and portability in the fabric: keypair identity, what travels, gear-gated skills, bound cosmetics | Open (un-parked 2026-12-11) |
 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Parked |
 | 229 | Skills capped by the gear: advanced abilities need a weapon of their tier, advanced recipes a tool and station of theirs | Done |
 | 230 | Characters across worlds: signed progress, an import policy per world | Parked |
 | 231 | Cosmetics bound to the key: they travel and cannot be shared | Parked |
 
-Parked by the owner on 2026-11-10, except Phase 229, which stands on its own (see the priority order).
+Parked by the owner on 2026-11-10, except Phase 229, which stands on its own (see the priority order). Phase 227
+was un-parked by the owner on 2026-12-11; its spec now sits before Phase 299.
 
 ### Next: water, travel and the barber (Phases 232–236)
 
@@ -426,6 +434,16 @@ lie the same way in every biome, the desert included. The two hand bugs come fir
 | 316 | The crafting window opens with Alt+C | Done |
 | 317 | A focused window owns the input: no jumping, zooming or interacting behind it, and Space acts in it | Done |
 | 318 | Loose stones and branches by biome, at new spots each time | Done |
+
+### Next: who connects, kept private (Phase 323)
+
+Filed by the owner on 2026-12-11 after a review of how players are identified. The account id a client presents
+is a bearer secret and the game's traffic is not encrypted. Phase 323 encrypts the traffic; parked Phase 228
+(keypair identity) later makes the id worthless to anyone who copies it.
+
+| Phase | Title | Status |
+|---|---|---|
+| 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Open |
 
 ## Phase 225 — The options window
 
@@ -2053,6 +2071,96 @@ already runs under a 480 s CI deadline (a full local run is about 5 min). Two-fa
 status answer, so a registry may list a host twice; a server that mirrors another's live status answer can still
 pose as its other family until Phase 299 signs entries.
 
+## Phase 323 — Encrypted game traffic: ENet over DTLS
+
+Filed by the owner on 2026-12-11. The game's ENet traffic is plaintext (`net_session.gd` `create_server`,
+`networking_slice.gd` `create_client`). Until Phase 228 the join intent carries the account id, which is a bearer
+secret (`registry_accounts.gd`): anyone who can read the traffic (shared Wi-Fi, a router on the path) can copy it
+and enter as that player. Chat travels in clear as well.
+
+- **Host:** a self-signed certificate and key, made once with Godot's `Crypto` and kept beside the host's data
+  (`user://` for a listen host, the save folder for a dedicated server), reused after that.
+  `dtls_server_setup(TLSOptions.server(key, cert))` runs on the ENet host before any peer connects.
+- **Client:** `dtls_client_setup` with `TLSOptions.client_unsafe()`, since community servers have no CA-signed
+  certificate. This stops passive eavesdropping (the shared Wi-Fi case) but not an active man-in-the-middle.
+  Phase 228 closes that: its signed join binds the host's key and leaves nothing a relay can reuse. This phase
+  does not add a certificate-pinning scheme that 228 would replace.
+- **Mandatory.** No plaintext fallback and no switch to turn it off. `ServerStatus.PROTOCOL_VERSION` goes up by
+  one, so an older client sees the mismatch in the status answer (Phase 297) and the Join screen's
+  `menu.join.fail_protocol_*` reason, rather than a DTLS handshake that silently fails.
+- The status port, LAN discovery and registry traffic stay plaintext: they carry only public listing data,
+  which Phase 299 signs.
+- **Post-quantum:** Godot's DTLS (mbedTLS) has no post-quantum key exchange. Recorded movement has little value
+  later, so the classical handshake is accepted; recorded chat is the exception. Revisit when a hybrid
+  (`X25519MLKEM768`-style) DTLS or a custom hybrid handshake is available to Godot.
+
+**Acceptance criteria**
+- Suite: the host's certificate is created on the first boot and the same one is loaded on the second; a
+  missing or unreadable file makes a new one and logs it.
+- Net harness step: the client reaches the host through a recording UDP relay in the harness; the join
+  completes, and no recorded datagram contains the claimed account id or a chat line sent during the step.
+- Net harness step: a plaintext ENet client (no DTLS) connecting to the host's port never receives a
+  `server_hello`, and the host binds no player for it.
+- `PROTOCOL_VERSION` is 2 and the discovery suite's protocol tests pass with it; the `--server` boot,
+  `tools/net_harness.sh` and the Perf workflow's stress and playtest gates pass.
+
+## Phase 227 — Identity and portability in the fabric
+
+Design-only (a fabric PR, no GDScript). Everything after it reads from this phase's entities.
+
+Un-parked by the owner on 2026-12-11; Phase 299 needs its key algorithm. Checked against the phases done since it
+was parked: Phase 226 made the account/character split it assumes (`registry_accounts.gd`, `CharacterRoster`), and
+Phase 229 already did its gear-gated skills part (dropped below).
+
+- **`PlayerKeyIdentity` decision**, superseding `PlayerIdentityModel`: a player is a public key.
+  The client generates a signing keypair once and keeps the private key in `user://`, never sent
+  anywhere. The id the host stores is the key's fingerprint. On join the host sends a fresh random
+  nonce and the client signs it, so presenting someone else's id without their private key fails.
+  It also names the migration of saves keyed by a minted `player_id`, and that every host has a key
+  too, whose fingerprint the client signs into the join answer (Phase 228).
+- **The key algorithm**, part of the same decision. The candidates and what to record for each (key and
+  signature size, a dependency, the headless server, a build without the native library):
+  - RSA-3072 through Godot's built-in `Crypto`/`CryptoKey`: no dependency; 384-byte signatures, slow key
+    generation; not post-quantum.
+  - Ed25519: 32-byte keys, 64-byte signatures; needs native code (the existing GDExtension); not post-quantum.
+  - ML-DSA-65 (NIST FIPS 204, post-quantum): about 1.9 KB keys and 3.3 KB signatures; needs native code
+    (for example the RustCrypto `ml-dsa` crate or liboqs).
+  - Hybrid Ed25519 + ML-DSA-65: both signatures, valid only when both verify; safe while either holds.
+  The sizes decide where a signature can go: Phase 299 signs the status answer, which is a fixed
+  `ServerStatus.ANSWER_SIZE` (192) bytes and must never be larger than the padded query (amplification), so an
+  ML-DSA signature cannot ride there; the join handshake (once per join) and files (progress deltas, grants) can
+  carry one. A quantum computer threatens a signature only when it can forge one at the time of use, so a
+  classical algorithm today is acceptable **if** the format can move later. Long-lived keys that sign things
+  players install or keep (the shop issuer key of Phase 231, a future launcher's release key) should be hybrid
+  from the start.
+- **Algorithm agility**, whatever is chosen: every public key, fingerprint and signature carries an algorithm tag
+  (for example `ed25519:`, `mldsa65:`, `ed25519+mldsa65:`), and a host keeps a list of the algorithms it accepts.
+  Adding a post-quantum algorithm later is then a new tag and a new entry in that list, not a migration of every
+  save, roster and registry entry.
+- **Portability table:** each character field (from Phase 226's character entity) is marked
+  `portable` or `world_bound`, following the arc introduction. Technology/research, inventory,
+  equipment, books learned, clan membership and owned structures are `world_bound`.
+- **World import policy:** `local` (default; every character starts from scratch, as today),
+  `trusted` (accepts progress signed by listed host keys), `open` (accepts progress signed by any
+  host). A **progress delta** entity: player key, character id, issuing host key, world id, skill
+  XP gained per skill, sequence number, and the host's signature.
+- **Gear-gated skills:** done in Phase 229 (`fabric/gameplay/gear_tiers.js`, checked by
+  `tools/check_gear_tiers.js`); this phase does not repeat it.
+- **Bound cosmetics:** a cosmetic entity kind (skin, emote, decoration, pet, per
+  `MonetizationModel`) and a **cosmetic grant**: cosmetic id, owner key, issuer key, signature. A
+  rule says cosmetics are never items: they have no stack, no trade, no drop, no chest, no loot.
+  Cosmetic names are i18n keys, not prose.
+
+**Acceptance criteria**
+- `npm run validate` and `npm run check-drift` pass with the new entities, and
+  `PlayerIdentityModel` is `superseded`.
+- A new `tools/check_portability.js` (and its CI step) rejects a table that marks technology,
+  inventory, equipment or owned structures as portable, and a cosmetic that can be traded, dropped
+  or stored.
+- The same check rejects a `PlayerKeyIdentity` decision with no chosen algorithm, an algorithm tag outside the
+  known list, or a signature that the decision places in the status answer while its size exceeds
+  `ServerStatus.ANSWER_SIZE`'s budget.
+
 ## Phase 299 — Many registries: signed entries, gossip and no single owner
 
 Needs Phase 298 and parked Phase 227 (the key algorithm). The list should survive any one registry going away
@@ -2099,46 +2207,9 @@ and be hard to fake, in keeping with an open-source game anyone can host.
 
 ## Parked phases
 
-Parked by the owner on 2026-11-10. Their specs are kept as written so a phase can be picked up
-again; check each against the phases done since before un-parking it. Phase 236 also keeps a
+Parked by the owner on 2026-11-10 (Phase 227 was un-parked on 2026-12-11 and moved above). Their specs are
+kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 also keeps a
 place near the end of the priority order (before Phase 251) for when it is un-parked.
-
-## Phase 227 — Identity and portability in the fabric
-
-Design-only (a fabric PR, no GDScript). Everything after it reads from this phase's entities.
-
-- **`PlayerKeyIdentity` decision**, superseding `PlayerIdentityModel`: a player is a public key.
-  The client generates a signing keypair once and keeps the private key in `user://`, never sent
-  anywhere. The id the host stores is the key's fingerprint. On join the host sends a fresh random
-  nonce and the client signs it, so presenting someone else's id without their private key fails.
-  The decision names the algorithm: RSA through Godot's built-in `Crypto`/`CryptoKey`, or Ed25519,
-  which needs a GDExtension. Record the trade-off (key and signature size, a dependency, the
-  headless server). It also names the migration of saves keyed by a minted `player_id`, and that
-  every host has a key too, whose fingerprint the client signs into the join answer (Phase 228).
-- **Portability table:** each character field (from Phase 226's character entity) is marked
-  `portable` or `world_bound`, following the arc introduction. Technology/research, inventory,
-  equipment, books learned, clan membership and owned structures are `world_bound`.
-- **World import policy:** `local` (default; every character starts from scratch, as today),
-  `trusted` (accepts progress signed by listed host keys), `open` (accepts progress signed by any
-  host). A **progress delta** entity: player key, character id, issuing host key, world id, skill
-  XP gained per skill, sequence number, and the host's signature.
-- **Gear-gated skills:** every weapon, crafting tool and crafting station gets a `tier` (from
-  `SKILL_TIERS`). Each combat ability and each recipe gets a `requiredTier`. A rule says a combat
-  ability is usable only when both the skill and the equipped weapon reach that tier, and a recipe
-  can be crafted only when the crafting skill, the tool it uses and the station it is made at all
-  reach that tier. Recipes that need no tool or no station skip that check.
-- **Bound cosmetics:** a cosmetic entity kind (skin, emote, decoration, pet, per
-  `MonetizationModel`) and a **cosmetic grant**: cosmetic id, owner key, issuer key, signature. A
-  rule says cosmetics are never items: they have no stack, no trade, no drop, no chest, no loot.
-  Cosmetic names are i18n keys, not prose.
-
-**Acceptance criteria**
-- `npm run validate` and `npm run check-drift` pass with the new entities, and
-  `PlayerIdentityModel` is `superseded`.
-- A new `tools/check_portability.js` (and its CI step) rejects a table that marks technology,
-  inventory, equipment or owned structures as portable, a weapon, crafting tool or crafting station
-  with no tier, a recipe with no `requiredTier`, and a cosmetic that
-  can be traded, dropped or stored.
 
 ## Phase 228 — Keypair identity at runtime
 
@@ -2335,6 +2406,13 @@ metres, which a whole planet cannot afford (about 250 TB at 2 m).
   body).
 
 ## Deferred (in priority order)
+
+- **Own launcher and website accounts** (owner, 2026-12-11) — the Steam build updates through SteamPipe and
+  never patches itself (Steam's file verification would undo it). When the game's website sells it, a launcher
+  for that channel downloads releases signed with a hybrid Ed25519 + ML-DSA-65 key kept offline, and checks both
+  signatures before running anything. The website serves HTTPS with the hybrid `X25519MLKEM768` key exchange
+  (a recent Caddy does it by default), hashes passwords with Argon2id, and its accounts hold the player keys of
+  Phase 227, with Steam login as one linked sign-in method rather than the identity itself.
 
 - **Fast travel beyond waystones** — a planet takes about 4.5 days to walk around (Phase 238: 2,000 km; the open continent is crossed in about a day and a half). Phase 125 added
   waystones, Phase 216 mounts, and boats and roads are Phases 234–235. Ships for crossing oceans
