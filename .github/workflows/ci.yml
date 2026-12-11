@@ -35,10 +35,12 @@ concurrency:
 jobs:
   changes:
     name: Classify changed paths
-    # `light` is true when every changed path is a roadmap file or a docs-only path (the list above).
-    # The roadmap still needs `check_roadmap.js` (in `fabric`, which always runs), but not the suite,
-    # boots, harness, playtest, stress or exports, so those skip. Anything unclear (a manual run, a
-    # new branch, a failed diff) counts as not light and runs everything.
+    # `light` is true when every changed path is a roadmap file, a docs-only path (the list above) or a
+    # release bump: CHANGELOG.md, and project.godot when only its `config/version` line changed
+    # (`tools/version_only_change.sh`). The roadmap and the changelog still need `check_roadmap.js` and
+    # `check_changelog.sh` (in `fabric`, which always runs), but not the suite, boots, harness, playtest,
+    # stress or exports, so those skip. Anything unclear (a manual run, a new branch, a failed diff)
+    # counts as not light and runs everything. An `assets-prod` bump is not light.
     runs-on: ubuntu-latest
     outputs:
       light: ${{ steps.classify.outputs.light }}
@@ -54,13 +56,16 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           light=false
+          base=""
           if [ "$EVENT" = pull_request ]; then
             # The checkout is the PR's merge commit: its first parent is the base.
-            files=$(git diff --name-only HEAD^1 HEAD) || files=""
+            base=HEAD^1
           elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]]; then
-            files=$(git diff --name-only "$BEFORE" HEAD) || files=""
-          else
-            files=""
+            base="$BEFORE"
+          fi
+          files=""
+          if [ -n "$base" ]; then
+            files=$(git diff --name-only "$base" HEAD) || files=""
           fi
           if [ -n "$files" ]; then
             light=true
@@ -69,6 +74,11 @@ jobs:
                 ROADMAP.md|docs/roadmap-history/*|README.md|AGENTS.md|CLAUDE.md|characters.md) ;;
                 assets/README.md|native/README.md|docs/DEVELOPMENT.md|docs/media/*) ;;
                 LICENSE|CONTRIBUTING.md|CODE_OF_CONDUCT.md|SECURITY.md|THIRD_PARTY.md|native/THIRD_PARTY.md) ;;
+                CHANGELOG.md) ;;
+                project.godot)
+                  if ! tools/version_only_change.sh "$base"; then
+                    light=false; echo "runs full CI: project.godot changes more than config/version"; break
+                  fi ;;
                 *) light=false; echo "runs full CI: $f"; break ;;
               esac
             done <<< "$files"
@@ -625,6 +635,7 @@ jobs:
       - name: Check the project version has a changelog entry (Phase 255)
         run: |
           tools/check_changelog.sh --self-test
+          tools/version_only_change.sh --self-test
           tools/check_changelog.sh
 
   net-harness:
