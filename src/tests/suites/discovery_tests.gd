@@ -180,7 +180,7 @@ func _test_protocol_wire() -> void:
 	GameBus.character_roster_intent.connect(on_roster)
 	n._route_c2h(5, { "type": "join_intent", "claimed_id": "" })
 	n._route_c2h(6, { "type": "join_intent", "claimed_id": "", "protocol": ServerStatus.PROTOCOL_VERSION + 1 })
-	n._route_c2h(7, { "type": "roster_intent", "op": "list", "protocol": "1" })
+	n._route_c2h(7, { "type": "roster_intent", "op": "list", "protocol": str(ServerStatus.PROTOCOL_VERSION) })
 	assert_eq(joins, [], "a join with no protocol or another one is not acted on")
 	assert_eq(rosters, [], "nor a roster intent naming a protocol as text")
 	assert_true(n._m2._protocol_refused.has(5) and n._m2._protocol_refused.has(6), "each refused peer is marked to be dropped")

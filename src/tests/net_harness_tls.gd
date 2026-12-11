@@ -14,7 +14,9 @@ const CHAT_PROBE := "sealed line 323"
 ## How long the plaintext client keeps knocking, and how long the host watches for it (scaled by the link profile).
 const PLAIN_ATTEMPT_SECS := 4.0
 const PLAIN_LEAD_SECS := 1.0
-const PLAIN_WATCH_SECS := 8.0
+## The client knocks from about 2 s after the host's watch opens (its echo wait, the 1 s relay drain and the lead)
+## until about 6 s; the watch runs past that.
+const PLAIN_WATCH_SECS := 10.0
 
 ## A UDP relay that forwards one client's datagrams to the host and back, keeping a copy of every one it forwards.
 class RecordingRelay:
@@ -77,21 +79,18 @@ class RecordingRelay:
 ## and no recorded datagram holds the account id the join claims or the chat line's text.
 func dtls_relay_join(h: Node) -> void:
 	if h._role == "host":
+		# The host reports once the line arrives and does not wait for the peer to leave: the next step's watch then
+		# starts while the client is still dialling through the relay, so a late disconnect cannot let the plaintext
+		# client's knock fall before that watch opens.
 		var fresh: Array = []
-		var gone: Array = []
 		var on_connected := func(id: int) -> void: fresh.append(id)
-		var on_gone := func(id: int) -> void: gone.append(id)
 		h._root.multiplayer.peer_connected.connect(on_connected)
-		h._root.multiplayer.peer_disconnected.connect(on_gone)
 		var bound: bool = await h._await_until(func():
 			return fresh.any(func(p: int) -> bool: return str(h._root._networking.get_player_id(p)) != ""), h._step_timeout() * 3.0)
 		var said: bool = bound and await h._await_until(func(): return not h._chat_line("chat", CHAT_PROBE, "").is_empty(), h._step_timeout())
-		var left: bool = await h._await_until(func(): return fresh.any(func(p: int) -> bool: return gone.has(p)), h._step_timeout() * 2.0)
 		h._root.multiplayer.peer_connected.disconnect(on_connected)
-		h._root.multiplayer.peer_disconnected.disconnect(on_gone)
-		var ok := bound and said and left
-		h._report(RELAY_TAG, h.verdict(ok, true), RELAY_DETAIL if ok else "connected%d-bound%d-said%d-left%d" % [
-			fresh.size(), int(bound), int(said), int(left)])
+		var ok := bound and said
+		h._report(RELAY_TAG, h.verdict(ok, true), RELAY_DETAIL if ok else "connected%d-bound%d-said%d" % [fresh.size(), int(bound), int(said)])
 		return
 	await h._await_settle(1.0 * h._time_scale)
 	var a := NetAddress.parse(str(h._root._host_address))

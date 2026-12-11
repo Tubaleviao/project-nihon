@@ -38,9 +38,10 @@ and enter as that player. Chat travels in clear as well.
   `tools/net_harness.sh` and the Perf workflow's stress and playtest gates pass.
 
 **Done (2026-12-11).** `src/networking/host_tls.gd` makes the host's RSA-2048 key and self-signed certificate once
-(`host_dtls.key`, `host_dtls.crt`; the save folder of a dedicated server, `user://` for a listen host, chosen by
+(one owner-only `host_dtls.pem`, written to a temporary file and renamed into place; the save folder of a dedicated server, `user://` for a listen host, chosen by
 `BootWiring.tls_dir`), loads them after that, and replaces a missing or unreadable pair with a logged warning.
 `NetSession.host` sets up `dtls_server_setup` before any peer connects and refuses to host when it cannot;
 `NetSession.join` sets up `dtls_client_setup` with `TLSOptions.client_unsafe()` before the first service call.
-`ServerStatus.PROTOCOL_VERSION` is 2. Suite: `host_tls_tests.gd`. Net harness: `dtls_relay_join` (the client rejoins
+`ServerStatus.PROTOCOL_VERSION` is 2, and `ServerConnector.join` reads the host's status answer before dialling a
+typed address, so a host of another protocol is refused with its reason instead of a DTLS handshake that never ends. Suite: `host_tls_tests.gd`. Net harness: `dtls_relay_join` (the client rejoins
 through a recording UDP relay, `net_harness_tls.gd`) and `dtls_plaintext_refused`.

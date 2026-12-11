@@ -1006,6 +1006,8 @@ func _boot_client() -> void:
 	_networking.friend_code = _friend_code_arg
 	_roster_wiring.open_client()   # Phase 226 — a menu join picks a character before it enters
 	var err: Error = await preload("res://src/networking/server_connector.gd").join(_networking, _host_address, get_tree())   # Phase 297: host:port, IPv6, Happy Eyeballs
+	if err == preload("res://src/networking/server_connector.gd").REFUSED:
+		return   # Phase 323: the host's status answer named another protocol; join_refused showed the reason
 	if err != OK:
 		Diag.error("[Networking] client failed to connect to %s — %s" % [_host_address, error_string(err)])
 		_snapshot_pending = false

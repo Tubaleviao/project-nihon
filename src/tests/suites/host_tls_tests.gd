@@ -5,6 +5,7 @@ extends "res://src/tests/test_support.gd"
 const HostTls := preload("res://src/networking/host_tls.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
 const BootWiring := preload("res://src/core/boot_wiring.gd")
+const ServerConnector := preload("res://src/networking/server_connector.gd")
 
 const DIR := "user://test_host_tls/"
 
@@ -14,25 +15,35 @@ func register() -> void:
 	_run_test("host tls: a dedicated server keeps it in its save folder, a listen host in user://", _test_dir)
 	_run_test("host tls: a DTLS client connects to a DTLS host and a plaintext ENet client gets nothing", _test_loopback)
 	_run_test("host tls: PROTOCOL_VERSION is 2, so a client of protocol 1 is refused with a reason", _test_protocol)
+	_run_test("host tls: a typed join reads the host's status first and does not dial a host of another protocol", _test_status_refusal)
 
 func _clear() -> void:
-	for f in [HostTls.KEY_FILE, HostTls.CERT_FILE]:
-		if FileAccess.file_exists(DIR + f):
+	var d := DirAccess.open(DIR)
+	if d == null:
+		return
+	for f in d.get_files():
+		if f.begins_with(HostTls.PAIR_FILE):
 			DirAccess.remove_absolute(DIR + f)
 
 func _cert_text(pair: Dictionary) -> String:
 	return (pair["cert"] as X509Certificate).save_to_string()
 
+func _write(text: String) -> void:
+	var f := FileAccess.open(DIR + HostTls.PAIR_FILE, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
 func _test_made_once() -> void:
 	_clear()
-	var was_quiet := Diag.quiet
-	Diag.quiet = true
-	var first := HostTls.load_or_create(DIR)
-	Diag.quiet = was_quiet
-	assert_true(bool(first["created"]), "the first boot makes a pair")
-	assert_true(first["key"] != null and first["cert"] != null, "with a key and a certificate")
-	assert_true(FileAccess.file_exists(DIR + HostTls.KEY_FILE) and FileAccess.file_exists(DIR + HostTls.CERT_FILE), "and saves both")
 	var warns := Diag.warn_count()
+	var first := HostTls.load_or_create(DIR)
+	assert_true(bool(first["created"]), "the first boot makes a pair")
+	assert_eq(Diag.warn_count(), warns, "a first boot is a plain line, not a warning")
+	assert_true(first["key"] != null and first["cert"] != null, "with a key and a certificate")
+	assert_true(FileAccess.file_exists(DIR + HostTls.PAIR_FILE), "and saves them")
+	if OS.get_name() in ["Linux", "macOS"]:
+		assert_eq(FileAccess.get_unix_permissions(DIR + HostTls.PAIR_FILE) & 0x3f, 0, "readable by its owner only")
+	assert_eq(Array(DirAccess.get_files_at(DIR)).filter(func(f: String) -> bool: return f.ends_with(".tmp")), [], "no temporary file is left")
 	var second := HostTls.load_or_create(DIR)
 	assert_false(bool(second["created"]), "the second boot loads it")
 	assert_eq(Diag.warn_count(), warns, "and logs nothing")
@@ -46,27 +57,22 @@ func _test_replaced() -> void:
 	var was_quiet := Diag.quiet
 	Diag.quiet = true
 	var first := HostTls.load_or_create(DIR)
-	DirAccess.remove_absolute(DIR + HostTls.CERT_FILE)
-	var warns := Diag.warn_count()
-	var missing := HostTls.load_or_create(DIR)
-	assert_true(bool(missing["created"]), "a missing certificate makes a new pair")
-	assert_eq(Diag.warn_count(), warns + 1, "and logs it")
-	assert_true(_cert_text(missing) != _cert_text(first), "a new certificate, not the old one")
-	var f := FileAccess.open(DIR + HostTls.KEY_FILE, FileAccess.WRITE)
-	f.store_string("-----BEGIN PRIVATE KEY-----\nnot a key\n-----END PRIVATE KEY-----\n")
-	f.close()
-	warns = Diag.warn_count()
-	var unreadable := HostTls.load_or_create(DIR)
-	assert_true(bool(unreadable["created"]), "an unreadable key makes a new pair")
-	assert_eq(Diag.warn_count(), warns + 1, "and logs it")
-	assert_eq(HostTls._load_failure(DIR + HostTls.KEY_FILE, DIR + HostTls.CERT_FILE), "", "the new pair reads back")
-	f = FileAccess.open(DIR + HostTls.CERT_FILE, FileAccess.WRITE)
-	f.store_string("garbage")
-	f.close()
-	warns = Diag.warn_count()
-	assert_true(bool(HostTls.load_or_create(DIR)["created"]), "an unreadable certificate makes a new pair")
-	assert_eq(Diag.warn_count(), warns + 1, "and logs it")
-	assert_false(bool(HostTls.load_or_create(DIR)["created"]), "which the next boot loads")
+	var key_pem := (first["key"] as CryptoKey).save_to_string()
+	var cert_pem := _cert_text(first)
+	var cases := {
+		"a file with no certificate": key_pem,
+		"an unreadable key": "-----BEGIN PRIVATE KEY-----\nnot a key\n-----END PRIVATE KEY-----\n" + cert_pem,
+		"an unreadable certificate": key_pem + "-----BEGIN CERTIFICATE-----\ngarbage\n-----END CERTIFICATE-----\n",
+		"garbage": "garbage",
+	}
+	for what in cases:
+		_write(str(cases[what]))
+		var warns := Diag.warn_count()
+		var made := HostTls.load_or_create(DIR)
+		assert_true(bool(made["created"]), "%s makes a new pair" % what)
+		assert_eq(Diag.warn_count(), warns + 1, "%s is logged" % what)
+		assert_true(_cert_text(made) != cert_pem, "%s: a new certificate, not the old one" % what)
+		assert_eq(str(HostTls.read_pair(DIR + HostTls.PAIR_FILE)["error"]), "", "%s: the new pair reads back" % what)
 	Diag.quiet = was_quiet
 	_clear()
 
@@ -92,6 +98,8 @@ func _test_loopback() -> void:
 			port = p
 			break
 	assert_true(port > 0, "an ENet host listens")
+	if port == 0:
+		return
 	assert_eq(srv.host.dtls_server_setup(tls), OK, "DTLS is set up on it")
 	var client := ENetMultiplayerPeer.new()
 	assert_eq(client.create_client("127.0.0.1", port), OK, "a client is made")
@@ -134,3 +142,13 @@ func _test_protocol() -> void:
 		"a host of protocol 1 is refused as older")
 	assert_eq(ServerStatus.protocol_refusal(1, ServerStatus.PROTOCOL_VERSION), "menu.join.fail_protocol_newer",
 		"and a client of protocol 1 refuses this host as newer")
+
+func _test_status_refusal() -> void:
+	var own := ServerStatus.PROTOCOL_VERSION
+	assert_eq(ServerConnector.status_refusal({}), {}, "no status answer: dial anyway")
+	assert_eq(ServerConnector.status_refusal({ "protocol": own, "game_version": "x" }), {}, "the same protocol is dialled (a build mismatch is the hello's)")
+	var old := ServerConnector.status_refusal({ "protocol": 1, "game_version": "0.1.0" })
+	assert_eq(str(old.get("key", "")), "menu.join.fail_protocol_older", "a protocol 1 host is not dialled")
+	assert_eq(old.get("args", []), ["0.1.0", ServerStatus.game_version()], "the reason names both builds")
+	assert_eq(str(ServerConnector.status_refusal({ "protocol": own + 1 }).get("key", "")), "menu.join.fail_protocol_newer", "nor a newer one")
+	assert_true(ServerConnector.REFUSED != OK, "a refused join is not OK")
