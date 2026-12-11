@@ -29,6 +29,7 @@ func register() -> void:
 	_run_test("native: a rejected build_chunk_arrays falls back to the GDScript reference",        _test_native_chunk_arrays_rejection_falls_back)
 	_run_test("native: build_coarse_arrays matches the GDScript reference on the fixed chunk set", _test_native_coarse_parity)
 	_run_test("native: a rejected build_runs falls back to the GDScript reference",                _test_native_build_runs_rejection_falls_back)
+	_run_test("native: a short or empty neighbour map reads as an unknown neighbour, never past its end", _test_native_short_neighbour_map)
 	_run_test("native: the build_runs cfg snapshot is filled once across threads",                 _test_native_runs_cfg_single_fill)
 	_run_test("native: run edits resolve in a total order",                                     _test_native_run_ops_order)
 	_run_test("native: the extension and its build files are in the tree",                         _test_native_files_present)
@@ -215,6 +216,34 @@ func _native_runs_input(chunk: Vector2i, seed_v: int, noise: FastNoiseLite, edit
 			if (dx != 0 or dz != 0) and not (skip_east and dx == 1):
 				neighbours[key] = TerrainSlice.heightmap_for(c, seed_v, noise)
 	return {"edits": edits, "neighbour_heightmaps": neighbours, "biomes": biomes, "seed": seed_v, "depleted": depleted}
+
+## The Perf playtest's worker segfault: the native builders index a neighbour map as a whole chunk, and
+## `Array::operator[]` past the end hands back a null pointer (no error). A short, empty or non-array neighbour
+## must build exactly as if that neighbour were unknown, in `build_runs` and `build_coarse_arrays` alike.
+func _test_native_short_neighbour_map() -> void:
+	if not NativeLoaderScript.use_native(CHUNK_BUILDER, "build_runs"):
+		print("[Native] short neighbour map test skipped: not routed native in this run")
+		return
+	var seed_v := 777001
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, seed_v)
+	ChunkRecordsScript.clear()
+	var chunk: Vector2i = _native_parity_chunks()[0]
+	var hm := TerrainSlice.heightmap_for(chunk, seed_v, noise)
+	var cfg: Dictionary = VoxelSlice.native_runs_cfg()
+	var unknown := _native_runs_input(chunk, seed_v, noise, {}, {}, true)
+	unknown["pad"] = 2
+	var east := VoxelSlice._chunk_key(Vector2i(chunk.x + 1, chunk.y))
+	var want: Dictionary = NativeBuilder.builder().call("build_runs", chunk, hm, unknown, cfg)
+	var want_coarse: Dictionary = NativeBuilder.builder().call("build_coarse_arrays", chunk, hm, unknown, 2, true, cfg)
+	assert_false(want.is_empty(), "the reference build (east neighbour unknown) is not rejected")
+	for bad: Variant in [[], [1.0, 2.0, 3.0], "not a map", 7]:
+		var input := unknown.duplicate(true)
+		(input["neighbour_heightmaps"] as Dictionary)[east] = bad
+		var got: Dictionary = NativeBuilder.builder().call("build_runs", chunk, hm, input, cfg)
+		assert_true(got == want, "build_runs: an east neighbour of %s builds as an unknown one" % type_string(typeof(bad)) + ("" if not (bad is Array) else " (%d tiles)" % (bad as Array).size()))
+		var got_coarse: Dictionary = NativeBuilder.builder().call("build_coarse_arrays", chunk, hm, input, 2, true, cfg)
+		assert_true(got_coarse.get("vertices") == want_coarse.get("vertices"), "build_coarse_arrays: and the coarse build too")
 
 func _native_runs_edits(chunk: Vector2i) -> Dictionary:
 	var gx := chunk.x * 64
