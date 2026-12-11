@@ -9,8 +9,11 @@ set -euo pipefail
 version_only() {
   local base="$1" lines
   lines=$(git diff -U0 "$base" HEAD -- project.godot) || return 1
-  # Every added or removed line, minus the file headers, must be a config/version line.
-  ! grep -E '^[+-]' <<< "$lines" | grep -vE '^(\+\+\+|---) ' | grep -qvE '^[+-]config/version="[^"]*"$'
+  # Every added or removed line in a hunk must be a config/version line. The ---/+++ file headers come
+  # before the first @@; a removed line that starts with "-- " also reads "--- ", so skip by position.
+  awk '/^@@/ { hunk = 1; next }
+       hunk && /^[+-]/ && !/^[+-]config\/version="[^"]*"$/ { bad = 1 }
+       END { exit bad }' <<< "$lines"
 }
 
 if [ "${1:-}" = --self-test ]; then
@@ -23,6 +26,9 @@ if [ "${1:-}" = --self-test ]; then
   version_only "$base" || { echo "✗ a version bump is not version-only"; exit 1; }
   sed -i 's/"X"/"Y"/' project.godot; git commit -qam c
   if version_only "$base"; then echo "✗ a name change counts as version-only"; exit 1; fi
+  git reset -q --hard "$base"; printf -- '-- x\n' >> project.godot; git commit -qam d; base=$(git rev-parse HEAD)
+  sed -i '/^-- x$/d' project.godot; git commit -qam e
+  if version_only "$base"; then echo "✗ removing a line that starts with -- counts as version-only"; exit 1; fi
   if version_only deadbeef 2>/dev/null; then echo "✗ a bad base counts as version-only"; exit 1; fi
   echo "version_only_change self-test: ok"
   exit 0
