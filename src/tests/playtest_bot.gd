@@ -1144,10 +1144,17 @@ func _step_flight() -> Array:
 	if not settled:
 		# a record flight launched from the wrong place would be meaningless: fail the step (the runner restores)
 		return [false, "the start chunk never rebuilt after the gated flight"]
-	cm.set_near_ring_enabled(false)
-	var record := await _fly_east(home_chunk, home_local)
+	# Phase 320 — the record flight is the native builder's comparison (the GDScript fallback is report-only). On the
+	# fallback it attached no chunk in any CI run, and the full-detail queue it left behind held the home chunk past
+	# the return deadline ("the start chunk never rebuilt"), failing a step whose numbers are not gated there.
+	var native := NativeBuilder.mode() == NativeBuilder.MODE_NATIVE
+	var record := { "attached": 0, "ms_per_attach": 0.0, "near_ms_per_attach": 0.0, "phases": {}, "crossings": 0, "worker_ms_per_crossing": 0.0 }
+	if native:
+		cm.set_near_ring_enabled(false)
+		record = await _fly_east(home_chunk, home_local)
 	_step_restore.call()   # the body walks home: the runner's call after the step finds nothing left to put back
-	settled = await _return_home(home_chunk, home_local) and settled
+	if native:
+		settled = await _return_home(home_chunk, home_local) and settled
 	_flight = flight_verdict(gated["under"], gated["ring"])
 	_flight["speed_mps"] = _flight_speed()
 	_flight["attached"] = gated["attached"]

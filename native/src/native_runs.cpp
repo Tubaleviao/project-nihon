@@ -423,7 +423,7 @@ struct Ctx {
 		if (!neighbours.has(ckey)) {
 			return Runs();
 		}
-		Array nhm = neighbours[ckey];
+		const Array nhm = neighbours.get(ckey, Array());   // const: see natural_top
 		return column_runs(nhm, cx, cz, gx - cx * CHUNK_SIZE, gz - cz * CHUNK_SIZE);
 	}
 	double natural_top(const Array &hm, int64_t cpx, int64_t cpz, int64_t tx, int64_t tz) const {
@@ -438,7 +438,10 @@ struct Ctx {
 		if (nhm.get_type() != Variant::ARRAY) {
 			return std::nan("");
 		}
-		Array a = nhm;
+		// const, so `a[...]` is the engine's read access. The non-const operator[] is a WRITE access: on an
+		// Array whose storage is shared it copies on write, and several workers reading the same neighbour
+		// map that way raced the copy, freed the buffer under each other and got a null element (Phase 320).
+		const Array a = nhm;
 		return voxel_height((double)a[(gz - cz * CHUNK_SIZE) * CHUNK_SIZE + (gx - cx * CHUNK_SIZE)]);
 	}
 
@@ -532,10 +535,10 @@ bool load_ctx(Ctx &ctx, const Dictionary &p_input, const Dictionary &p_cfg) {
 	// Only full maps: `Array::operator[]` past the end hands back a null Variant pointer (no error), and the
 	// readers below index a neighbour as a whole chunk, so a short or empty map was a worker segfault (the Perf
 	// playtest's flight step). A map of the wrong shape counts as an unknown neighbour, as the gathers treat it.
-	Dictionary given = p_input.get("neighbour_heightmaps", Dictionary());
-	Array given_keys = given.keys();
+	const Dictionary given = p_input.get("neighbour_heightmaps", Dictionary());
+	const Array given_keys = given.keys();
 	for (int64_t i = 0; i < given_keys.size(); i++) {
-		Variant v = given[given_keys[i]];
+		Variant v = given.get(given_keys[i], Variant());
 		if (v.get_type() == Variant::ARRAY && Array(v).size() == CHUNK_SIZE * CHUNK_SIZE) {
 			ctx.neighbours[given_keys[i]] = v;
 		}
@@ -550,34 +553,36 @@ bool load_ctx(Ctx &ctx, const Dictionary &p_input, const Dictionary &p_cfg) {
 	if (!ctx.vein_cell.is_valid()) {
 		return false;
 	}
-	Dictionary colors = p_cfg.get("colors", Dictionary());
+	// Every read of the config below is const (`get`, const `operator[]`): the config Dictionary is shared by
+	// every worker, and the non-const `operator[]` is the engine's write access (see Ctx::natural_top).
+	const Dictionary colors = p_cfg.get("colors", Dictionary());
 	Array keys = colors.keys();
 	for (int i = 0; i < keys.size(); i++) {
-		ctx.color_map[String(keys[i])] = colors[keys[i]];
+		ctx.color_map[String(keys[i])] = colors.get(keys[i], Color());
 	}
-	Dictionary host = p_cfg.get("host", Dictionary());
+	const Dictionary host = p_cfg.get("host", Dictionary());
 	keys = host.keys();
 	for (int i = 0; i < keys.size(); i++) {
-		ctx.host_map[String(keys[i])] = String(host[keys[i]]);
+		ctx.host_map[String(keys[i])] = String(host.get(keys[i], String()));
 	}
-	Dictionary styles = p_cfg.get("styles", Dictionary());
+	const Dictionary styles = p_cfg.get("styles", Dictionary());
 	keys = styles.keys();
 	for (int i = 0; i < keys.size(); i++) {
-		Dictionary s = styles[keys[i]];
+		const Dictionary s = styles.get(keys[i], Dictionary());
 		Style st;
-		st.top = s["top"];
-		st.soil = s["soil"];
-		st.depth = s["depth"];
+		st.top = s.get("top", Color());
+		st.soil = s.get("soil", Color());
+		st.depth = s.get("depth", 0.0);
 		ctx.styles[String(keys[i])] = st;
 	}
-	Dictionary bands = p_cfg.get("bands", Dictionary());
+	const Dictionary bands = p_cfg.get("bands", Dictionary());
 	keys = bands.keys();
 	for (int i = 0; i < keys.size(); i++) {
-		Dictionary b = bands[keys[i]];
+		const Dictionary b = bands.get(keys[i], Dictionary());
 		Band band;
-		band.min_d = b["min"];
-		band.max_d = b["max"];
-		band.ley = b["ley"];
+		band.min_d = b.get("min", 0.0);
+		band.max_d = b.get("max", 0.0);
+		band.ley = b.get("ley", false);
 		ctx.bands[String(keys[i])] = band;
 	}
 	return true;

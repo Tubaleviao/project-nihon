@@ -16,8 +16,9 @@ const OUTSIDER := 4
 const TREES_WAIT_S := 2.5
 ## Ferrite the smith spends in the chest chain: 4 researching smithing, 2 for the ingot.
 const SMITH_FERRITE := 6
-## Most layers the smith digs looking for that Ferrite.
-const DIG_MAX := 10
+## Most layers the smith digs looking for that Ferrite. Phase 320: 16, not 10: the dig starts at the surface, and
+## Ferrite 16 blocks (2 m) down takes a few soil layers with bare hands (0.35 m brush) before the pick reaches it.
+const DIG_MAX := 16
 ## Phase 300 — the work beat's soil digs (each about 6 Soil, 1.5 kg a unit: the mates still take the wood they chop):
 ## per bot, the mason's (it then places all it dug, so Building tops its Mining), the spacing of one bot's spots and
 ## the rows (wider than a hands sphere and its blend), and the depths under the anchor a spot is aimed at, in order
@@ -387,24 +388,28 @@ func _dig_ferrite(i: int) -> void:
 		if _count(pid, "Ferrite") >= SMITH_FERRITE:
 			break
 		await _drop_ground_but(i, "Ferrite")
-		# The first dig opens a pit under the surface at the aim; each later one mines the pit's floor (the top of the
-		# highest run at or below the aim, a face the host takes as the top-face hit it is). A fixed step down from the
-		# aim could land in the pit's air or off any face, and the host then dug nothing (8 of 40 main runs, on the
-		# column at (32, 44)). Picking by height, not `runs[-2]`, holds when the pit broke the surface (one run left)
-		# or a natural cave splits the column below.
+		# Every dig takes the exposed face over the aim: the top of the highest run whose bottom is at or below it. While
+		# the aim is still buried that is the column's surface (or a cave's floor above it); once the pit passes the
+		# aim it is the pit's floor, a face the host takes as the top-face hit it is. Phase 320: the first dig used to
+		# aim at the buried point itself, and the host picks the tool from the face a top-face hit names (for a buried
+		# y, the column's surface): soil there meant bare hands, which cut soil only, so Ferrite 16 blocks down under
+		# rock was never cut and every later dig re-aimed the same buried point (no run top at or below it). A fixed
+		# step down from the aim could land in the pit's air or off any face, and the host then dug nothing (8 of 40
+		# main runs, on the column at (32, 44)). Picking by height, not `runs[-2]`, holds when the pit broke the surface
+		# (one run left) or a natural cave splits the column below.
 		var local: Vector3 = spot["local"]
-		if k > 0:
-			var floor_y := -INF
-			for r: Array in live().get("world", {}).get("ferrite_runs", []):
-				var top := float(r[1])   # run heights are world y, which the chunk does not offset
-				if top <= local.y + 0.01:
-					floor_y = maxf(floor_y, top)
-			if is_finite(floor_y):
-				local.y = floor_y
+		var face_y := -INF
+		for r: Array in live().get("world", {}).get("ferrite_runs", []):
+			if float(r[0]) <= local.y + 0.01:   # run heights are world y, which the chunk does not offset
+				face_y = maxf(face_y, float(r[1]))
+		if is_finite(face_y):
+			local.y = face_y
 		var pos := WorldPos.normalized({ "chunk": spot["chunk"], "local": local })
+		var runs_before: Array = (live().get("world", {}).get("ferrite_runs", []) as Array).duplicate(true)
 		await _hold_work([[i, "block", "", pos]])
 		_slice(i).send_edit("mine", pos, Vector3.UP)
-		await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE, 3.0)
+		# The next aim reads the runs: wait until they show this dig, so it does not aim at a face already dug away.
+		await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE or live().get("world", {}).get("ferrite_runs", []) != runs_before, 4.0)
 		print("[Clan] digger dig %d: Ferrite %d, pack %s" % [k, _count(pid, "Ferrite"), JSON.stringify(live().get("world", {}).get("inventories", {}).get(pid, {}))])
 
 ## Bot `i` drops every ground material in its pack but `keep`, and waits until the host shows them gone.

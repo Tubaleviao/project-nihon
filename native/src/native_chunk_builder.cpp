@@ -399,16 +399,16 @@ Array NativeChunkBuilder::heightmap_range(const Vector2i &p_pos, int64_t p_seed,
 	cfg.massif_cells = (int)(int64_t)p_cfg.get("massif_cells", MASSIF_CELLS);
 	cfg.massif_clear = p_cfg.get("massif_clear", MASSIF_SPAWN_CLEAR_M);
 	cfg.mask_on = (bool)p_cfg.get("mask_on", false);
-	Array conts = p_cfg.get("continents", Array());
+	const Array conts = p_cfg.get("continents", Array());   // const: the config is shared by every worker
 	for (int i = 0; i < conts.size(); i++) {
-		Array k = conts[i];   // [latitude, longitude, radius m]
+		const Array k = conts[i];   // [latitude, longitude, radius m]
 		cfg.cont.push_back((double)k[0]);
 		cfg.cont.push_back((double)k[1]);
 		cfg.cont.push_back((double)k[2]);
 	}
-	Array spline = p_cfg.get("spline", Array());
+	const Array spline = p_cfg.get("spline", Array());
 	for (int i = 0; i < spline.size(); i++) {
-		Array pt = spline[i];
+		const Array pt = spline[i];
 		cfg.spline_x.push_back(pt[0]);
 		cfg.spline_y.push_back(pt[1]);
 	}

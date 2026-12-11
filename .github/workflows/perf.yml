@@ -76,7 +76,9 @@ jobs:
         working-directory: native
         run: |
           # Both targets: the editor binary loads the debug library, the exports the release one.
-          scons platform=linux arch=x86_64 target=template_debug -j4
+          # The debug library keeps its symbols (same code): a worker crash's `libnihon_native…+0x…` frames in a
+          # playtest log resolve against this artifact with `addr2line -f -C -e <lib> 0x…`.
+          scons platform=linux arch=x86_64 target=template_debug debug_symbols=yes -j4
           scons platform=linux arch=x86_64 target=template_release -j4
           ls bin
 
