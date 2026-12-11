@@ -3,6 +3,7 @@ extends RefCounted
 ## `s` is the owning slice; every moved method keeps a forwarder on the slice.
 
 const TickProbe := preload("res://src/core/tick_probe.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 const FreshWaterMesh := preload("res://src/terrain/fresh_water_mesh.gd")
 const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
@@ -20,6 +21,15 @@ var lod_fade: Node = null
 
 func _init(slice: Node) -> void:
 	s = slice
+
+## A chunk heightmap of the full shape (`CHUNK_SIZE`²). Only those are handed to a build as a known neighbour: the
+## native builders index a neighbour as a whole chunk, and an out-of-range read there is a worker segfault, not an
+## error (Perf playtest, flight step). A wrong-shaped one counts as unknown, so the worker fills its edge itself.
+static func is_full_map(hm: Variant) -> bool:
+	return hm is Array and (hm as Array).size() == VoxelConsts.CHUNK_SIZE * VoxelConsts.CHUNK_SIZE
+
+## Set once `build_chunk` has warned about a wrong-shaped heightmap.
+var _warned_short_map := false
 
 ## Build (or rebuild) the mesh and collision for one chunk.
 ##
@@ -46,6 +56,9 @@ func build_chunk(chunk_pos: Vector2i, heightmap: Array, arrays: Dictionary = {},
 	s._chunk_revision[key] = s.chunk_revision(chunk_pos) + 1
 
 	# Remember the base heightmap so edits can be reapplied on rebuild.
+	if not is_full_map(heightmap) and not _warned_short_map:
+		_warned_short_map = true   # once: the gathers already treat it as an unknown neighbour
+		s.Diag.warn("VoxelSlice: chunk %s was built from a heightmap of %d tiles, not %d; its neighbours will regenerate its edge" % [key, heightmap.size(), s.CHUNK_SIZE * s.CHUNK_SIZE])
 	s._heightmaps[key] = heightmap
 	s._settle.release_chunk(key)   # Phase 137: columns parked until this chunk loaded settle now
 	if s._guess_heightmaps.has(key):
@@ -477,11 +490,11 @@ func _gather_neighbour_heightmaps(chunk_pos: Vector2i) -> Dictionary:
 	var out: Dictionary = {}
 	for chunk in s._ring_chunks(chunk_pos):
 		var ckey = s._chunk_key(chunk)
-		if s._heightmaps.has(ckey):
+		if s._heightmaps.has(ckey) and is_full_map(s._heightmaps[ckey]):
 			out[ckey] = s._heightmaps[ckey]
 		else:
 			var guess: Array = [] if chunk == chunk_pos else s._generated_heightmap(chunk, ckey)
-			if not guess.is_empty():
+			if is_full_map(guess):
 				out[ckey] = guess
 	return out
 
@@ -542,9 +555,9 @@ func gather_build_input_deferred(chunk_pos: Vector2i) -> Dictionary:
 	var missing: Array = []
 	for chunk in s._ring_chunks(chunk_pos):
 		var ckey = s._chunk_key(chunk)
-		if s._heightmaps.has(ckey):
+		if s._heightmaps.has(ckey) and is_full_map(s._heightmaps[ckey]):
 			known[ckey] = s._heightmaps[ckey]
-		elif s._guess_heightmaps.has(ckey):
+		elif s._guess_heightmaps.has(ckey) and is_full_map(s._guess_heightmaps[ckey]):
 			known[ckey] = s._guess_heightmaps[ckey]
 		elif chunk != chunk_pos:
 			missing.append(chunk)
@@ -569,9 +582,9 @@ func gather_coarse_input(chunk_pos: Vector2i) -> Dictionary:
 		if chunk == chunk_pos:
 			continue
 		var ckey = s._chunk_key(chunk)
-		if s._heightmaps.has(ckey):
+		if s._heightmaps.has(ckey) and is_full_map(s._heightmaps[ckey]):
 			known[ckey] = s._heightmaps[ckey]
-		elif s._guess_heightmaps.has(ckey):
+		elif s._guess_heightmaps.has(ckey) and is_full_map(s._guess_heightmaps[ckey]):
 			known[ckey] = s._guess_heightmaps[ckey]
 		else:
 			missing.append(chunk)

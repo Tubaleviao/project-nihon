@@ -216,8 +216,8 @@ func _tick_bot(bot: Dictionary) -> void:
 		bot["walk_s"] = t_pattern
 		bot["next_send_s"] = _clock_s + StressRules.SEND_INTERVAL * _phase(int(bot["index"]))
 	if not (slice.teleported as Dictionary).is_empty():
-		bot["anchor"] = slice.teleported
-		bot["walk_s"] = t_pattern
+		_trace_teleport(bot, slice.teleported, t_pattern)
+		bot["anchor"] = _anchor_landing_at(bot, slice.teleported, t_pattern)
 		slice.teleported = {}
 	if _clock_s < float(bot["next_send_s"]):
 		return
@@ -226,6 +226,36 @@ func _tick_bot(bot: Dictionary) -> void:
 	var key: String = slice.report(pos)
 	_sends["%d|%s" % [slice.multiplayer.get_unique_id(), key]] = int(Time.get_unix_time_from_system() * 1000.0)
 	_reports += 1
+
+## The anchor that puts bot `bot`'s report at pattern time `t_pattern` exactly on `spot` (a host teleport), its
+## pattern clock running on. A held bot stands on its anchor; a walking one reports its anchor plus its pattern's
+## offset. Phase 320: anchoring a walker on the spot itself put that offset (up to `CLUSTER_RADIUS`) into the next
+## report, past the host's speed budget, so every pull-back drew another, four a second; restarting the pattern at
+## the spot instead made each pull-back re-walk the first leg, drifting the bot ~100 m. Now it just walks on from
+## where the host put it.
+func _anchor_landing_at(bot: Dictionary, spot: Dictionary, t_pattern: float) -> Dictionary:
+	if bool(bot.get("hold", false)):
+		return spot
+	var off := StressRules.bot_offset(pattern, run_seed, int(bot["index"]), t_pattern - float(bot.get("walk_s", t_pattern)))
+	var local: Vector3 = spot["local"]
+	return WorldPos.normalized({ "chunk": spot["chunk"], "local": Vector3(local.x - off.x, local.y, local.z - off.y) })
+
+## A host teleport (admin move or speed pull-back) the bot adopts, logged so a pull-back loop names its bot: the
+## first TELEPORT_TRACE_FIRST of each bot, then every TELEPORT_TRACE_EVERY-th. `jump` is from where the bot last
+## reported (its anchor plus its pattern offset) to the teleport's spot.
+const TELEPORT_TRACE_FIRST := 12
+const TELEPORT_TRACE_EVERY := 200
+func _trace_teleport(bot: Dictionary, spot: Dictionary, t_pattern: float) -> void:
+	var n := int(bot.get("teleports", 0)) + 1
+	bot["teleports"] = n
+	if n > TELEPORT_TRACE_FIRST and n % TELEPORT_TRACE_EVERY != 0:
+		return
+	var to := WorldPos.to_scene(spot, Vector2i.ZERO)
+	var line := "[Stress] bot %d teleport #%d to (%.1f, %.1f, %.1f), hold %s" % [int(bot["index"]), n, to.x, to.y, to.z, str(bool(bot.get("hold", false)))]
+	if not (bot["anchor"] as Dictionary).is_empty():
+		var at := WorldPos.to_scene(_position(bot, t_pattern), Vector2i.ZERO)
+		line += ", from (%.1f, %.1f, %.1f), jump %.2f m" % [at.x, at.y, at.z, Vector2(to.x - at.x, to.z - at.z).length()]
+	print(line)
 
 ## Spread each bot's report over the interval, so n bots do not all report in one frame.
 func _phase(index: int) -> float:

@@ -25,6 +25,10 @@ var _game_port: int = 0
 
 ## Phase 302 — the host's copy of the planet bake (serving and fetching).
 var bake: RefCounted
+## Phase 320 — host: when the newest teleport to each peer leaves the (emulated) link, in ticks ms: peer -> ms. The net harness starts the landing deadline there.
+var teleport_due_ms: Dictionary = {}
+## When the packet `_deliver` last accepted goes out (ticks ms): now, or the emulator's scheduled delivery.
+var _last_due_ms: int = 0
 
 func _init(slice: Node) -> void:
 	sl = slice
@@ -205,6 +209,7 @@ func _deliver(peer_id: int, payload: Dictionary) -> bool:
 	var transport = sl._ensure_transport()
 	if not transport.stamps_seq:
 		transport.send(peer_id, payload)
+		_last_due_ms = Time.get_ticks_msec()
 		return true
 	var ptype: String = str(payload.get("type", "_"))
 	if not sl._send_seq.has(ptype):
@@ -217,6 +222,7 @@ func _deliver(peer_id: int, payload: Dictionary) -> bool:
 		payload["seq"] = int(payload["seq"]) % sl.PacketCodec.SEQ_MOD
 	if not sl.emulate_network:
 		transport.send(peer_id, payload)
+		_last_due_ms = Time.get_ticks_msec()
 		return true
 	var retransmit_delay_ms := 0.0
 	if sl._should_drop():
@@ -232,6 +238,7 @@ func _deliver(peer_id: int, payload: Dictionary) -> bool:
 	if sl.emulator_retransmit:
 		at_ms = maxf(at_ms, float(sl._ordered_at_ms.get(peer_id, 0.0)))
 		sl._ordered_at_ms[peer_id] = at_ms
+	_last_due_ms = int(at_ms)
 	sl._pending.append({ "at_ms": at_ms, "peer_id": peer_id, "payload": json })
 	if sl.emulator_reorder:
 		sl._maybe_reorder()
@@ -248,6 +255,7 @@ func send_teleport(peer_id: int, position: Dictionary) -> bool:
 		return false
 	if not sl._deliver(peer_id, { "type": "teleport", "position": sl.WorldPos.pos_to_wire(position) }):
 		return false
+	teleport_due_ms[peer_id] = _last_due_ms   # Phase 320: the landing deadline starts when it leaves the link
 	if position.get("chunk") is Vector2i and position.get("local") is Vector3:
 		sl._teleport_pending[peer_id] = { "pos": sl.WorldPos.normalized(position), "msec": Time.get_ticks_msec() }
 		sl._m2.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace

@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 187 — build priority and the load queue's order at speed.
 ## Phase 189 — collision and contents only near a body.
 
+const VoxelBuild := preload("res://src/terrain/voxel_build.gd")
 const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 const ChunkStreamPolicy := preload("res://src/terrain/chunk_stream_policy.gd")
 
@@ -12,6 +13,7 @@ func register() -> void:
 	_run_test("stream: a seam strip is the full map's edge and nothing else", _test_stream_seam_strip_is_edge)
 	_run_test("stream: the polar row memo and shelf shortcut change no height", _test_stream_polar_shortcuts_exact)
 	_run_test("stream: a deferred gather builds the same chunk as a full one", _test_stream_deferred_gather_same_build)
+	_run_test("stream: a wrong-shaped neighbour map is gathered as missing, never as known", _test_stream_gather_skips_short_maps)
 	_run_test("stream: a dispatch generates no map on the main thread", _test_stream_dispatch_no_main_thread_noise)
 	_run_test("stream: a frame's pump stops at its time budget and bounds its applies", _test_stream_pump_budget)
 	_run_test("stream: the steady build cap starts at half the cores", _test_stream_builds_in_flight_default)
@@ -154,6 +156,33 @@ func _test_stream_deferred_gather_same_build() -> void:
 		assert_true(fast["vertices"] == full["vertices"] and fast["colors"] == full["colors"] \
 			and fast["indices"] == full["indices"], "chunk %s: the worker-noise build draws the same mesh" % str(c))
 		assert_true(fast["collision"] == full["collision"], "chunk %s: and the same collision" % str(c))
+	v.free()
+	t.free()
+
+## The Perf playtest's worker segfault: a neighbour heightmap that is not a whole chunk must not reach a build as a
+## known map (the native builders index it as one); both gathers list it as missing, so the worker fills its edge.
+func _test_stream_gather_skips_short_maps() -> void:
+	var t := TerrainSlice.new()
+	add_child(t)
+	t.set_world_seed(12345)
+	var v := VoxelSlice.new()
+	v.terrain_slice = t
+	add_child(v)
+	var c := Vector2i(7, 1)
+	var east := Vector2i(8, 1)
+	var west := Vector2i(6, 1)
+	v._heightmaps[VoxelSlice._chunk_key(east)] = []
+	v._guess_heightmaps[VoxelSlice._chunk_key(west)] = [1.0, 2.0]
+	for coarse in [false, true]:
+		var input: Dictionary = v.gather_build_input_deferred(c, coarse)
+		var known: Dictionary = input["neighbour_heightmaps"]
+		var missing: Array = input["missing_neighbours"]
+		for n: Vector2i in [east, west]:
+			assert_false(known.has(VoxelSlice._chunk_key(n)), "%s gather: the short map of %s is not handed over as known" % ["coarse" if coarse else "full", str(n)])
+			assert_true(missing.has(n), "%s gather: %s is listed as missing, so the worker fills its edge" % ["coarse" if coarse else "full", str(n)])
+	assert_false(VoxelBuild.is_full_map([]), "an empty map is not a full one")
+	assert_false(VoxelBuild.is_full_map("x"), "nor is a non-array")
+	assert_true(VoxelBuild.is_full_map(t.generate_heightmap(c)), "a generated heightmap is")
 	v.free()
 	t.free()
 

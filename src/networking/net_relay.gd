@@ -451,6 +451,7 @@ func _evict_stale_states() -> void:
 			sl._last_known_states.erase(pid)
 			sl._last_known_exact.erase(pid)
 			sl._teleport_pending.erase(pid)
+			sl._m3.teleport_due_ms.erase(pid)   # Phase 320
 			sl._last_known_timestamps.erase(pid)
 			sl._peer_spatial.remove(pid)
 
@@ -504,6 +505,7 @@ func _on_peer_disconnected(id: int) -> void:
 	sl._m2.forget_peer_channels(id)
 	if not sl._last_known_states.has(id):
 		sl._teleport_pending.erase(id)   # nothing will age it out otherwise
+		sl._m3.teleport_due_ms.erase(id)   # Phase 320
 	if sl._last_known_states.has(id):
 		sl._last_known_timestamps[id] = Time.get_ticks_msec()
 
