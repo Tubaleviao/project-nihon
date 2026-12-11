@@ -5,6 +5,39 @@ Every release of Project Nihon, newest first. The version is `application/config
 (`tools/check_changelog.sh`). The release checklist is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releasing).
 Phase numbers point at [ROADMAP.md](ROADMAP.md) and [docs/roadmap-history/](docs/roadmap-history/README.md).
 
+## v0.4.0
+
+The fifth and sixth playtest sets (Phases 304–318), plus boats, roads, fishing and a terrain sweep.
+**Play both sides on v0.4.0:** a v0.4.0 host refuses a v0.3.0 client and the reverse, naming both versions.
+
+**The hand holds the work (Phases 309, 314–317).** The selected hotbar item is the hand on both sides,
+and work reads the held item only; tools go in the hand slot named by their equipment category. The
+hotbar shows durability, and a right click opens an item's details. E interacts with the world and shows
+what it will touch (Phase 311). The crafting window opens with Alt+C, and a focused window owns the input.
+
+**A fight you can read (Phases 312–313, 321).** A creature shows its health and the damage dealt and
+taken, and the creature you aim at shows its health bar. Each skill has one icon on a skill wheel, with
+details on right click.
+
+**Boats, roads and fishing (Phases 234, 235, 322).** Rafts and boats are placed, boarded and sailed.
+Roads speed travel on foot and on a mount. A rod cast into open water brings a catch; the host refuses
+anglers who are downed, aboard or mounted.
+
+**The ground (Phases 247, 303, 306, 318–319).** Grass and bushes grow by biome, culled by distance.
+Boulders and rocky mountains bring rock that only a pick takes. Far ground looks like near ground. Loose
+items come from per-biome tables, branches lie near trees, and a regrown item takes a new spot. A cleanup
+sweep tidied ground cover, the planet bake, the drawn ground and the chunk cache.
+
+**Arriving in the world (Phases 304, 307–308).** The camera never goes into the ground, a new world starts
+in the morning, and creatures are there when the player arrives, with a safe first spawn.
+
+**Community (Phase 258).** A public wiki site and community channels.
+
+**Fixes.** The native chunk builder no longer crashes on a short neighbour heightmap or in a coarse build,
+and reads shared arrays as const. Vehicle riders are recorded exactly, with a smooth heading. Main-thread
+costs from the drawn ground and ground cover planning are off the frame. The production art pin is the
+assets repo's newest `main`, with the first production sounds (A50).
+
 ## v0.3.0
 
 The round after the owner's playtest with a second player on 2026-11-20 (Phases 291–296 filed), plus
