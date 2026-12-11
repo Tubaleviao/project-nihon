@@ -33,7 +33,7 @@ Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) pl
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
 comes next. A phase that needs an earlier one still waits for it. The list is renumbered from 1 whenever
-it changes, and done phases leave it. Phases 228, 230, 231, 233, 236 and 246 are parked (see
+it changes, and done phases leave it. Phases 231, 233, 236 and 246 are parked (see
 [Parked phases](#parked-phases)). Phase 236 keeps a place for when it is un-parked; the others are not
 in it. Phase 251 is last: it is a standing checkpoint played when the owner has time, not a phase to
 work in order.
@@ -44,8 +44,10 @@ work in order.
 | 2 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network |
 | 3 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
 | 4 | 299 | Many registries: signed entries, gossip and no single owner |
-| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 5 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
+| 6 | 230 | Characters across worlds: signed progress, an import policy per world |
+| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -92,8 +94,12 @@ Why this order:
   join carries is a bearer secret, so anyone on the same network as a player can copy it; since Phase 298 lists
   public servers, strangers are on those networks. 323 encrypts the traffic. 227 is un-parked because 299 needs
   its key algorithm, and the owner wants that choice made with post-quantum signatures in view.
-- **299 near the end.** It brings the host-key part of parked Phase 228 forward and needs Phase
+- **299 near the end.** It brings the host-key part of Phase 228 forward and needs Phase
   227 (design-only) first.
+- **228 and 230 after 299 (owner un-parked them on 2026-12-11).** 228 reuses the host key and world id 299 makes
+  and replaces the cached account id with a signed join, which is what makes a copied id worthless (323 only
+  hides it). 230 signs progress with those same keys, so it needs 228. 231 stays parked: its shop issuer key
+  belongs with the website.
 - **251 last.** A standing checkpoint, never closed. Each session's findings become new phases placed
   where the owner says (past sets: 219–224, 259–276, 278–290, 291–296, 304–313, 314–318).
 
@@ -118,7 +124,7 @@ because the menus reuse the keyboard routing Phase 219 fixes.
 
 ### Arc: one character across worlds (Phases 227–231)
 
-Parked on 2026-11-10 except Phase 229. Phase 227 was un-parked on 2026-12-11. The design below stands for when the
+Parked on 2026-11-10 except Phase 229. Phases 227, 228 and 230 were un-parked on 2026-12-11; 231 stays parked. The design below stands for when the
 rest of the arc is picked up again.
 
 Decided by the owner on 2026-11-07. A player can take a character into a friend's world, level up
@@ -147,13 +153,13 @@ The arc starts after Phase 226, because the keypair identifies the player (the a
 | Phase | Title | Status |
 |---|---|---|
 | 227 | Identity and portability in the fabric: keypair identity, what travels, gear-gated skills, bound cosmetics | Open (un-parked 2026-12-11) |
-| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Parked |
+| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Open (un-parked 2026-12-11) |
 | 229 | Skills capped by the gear: advanced abilities need a weapon of their tier, advanced recipes a tool and station of theirs | Done |
-| 230 | Characters across worlds: signed progress, an import policy per world | Parked |
+| 230 | Characters across worlds: signed progress, an import policy per world | Open (un-parked 2026-12-11) |
 | 231 | Cosmetics bound to the key: they travel and cannot be shared | Parked |
 
-Parked by the owner on 2026-11-10, except Phase 229, which stands on its own (see the priority order). Phase 227
-was un-parked by the owner on 2026-12-11; its spec now sits before Phase 299.
+Parked by the owner on 2026-11-10, except Phase 229, which stands on its own (see the priority order). Phases 227,
+228 and 230 were un-parked by the owner on 2026-12-11; their specs sit around Phase 299.
 
 ### Next: water, travel and the barber (Phases 232–236)
 
@@ -438,7 +444,7 @@ lie the same way in every biome, the desert included. The two hand bugs come fir
 ### Next: who connects, kept private (Phase 323)
 
 Filed by the owner on 2026-12-11 after a review of how players are identified. The account id a client presents
-is a bearer secret and the game's traffic is not encrypted. Phase 323 encrypts the traffic; parked Phase 228
+is a bearer secret and the game's traffic is not encrypted. Phase 323 encrypts the traffic; Phase 228
 (keypair identity) later makes the id worthless to anyone who copies it.
 
 | Phase | Title | Status |
@@ -2163,12 +2169,12 @@ Phase 229 already did its gear-gated skills part (dropped below).
 
 ## Phase 299 — Many registries: signed entries, gossip and no single owner
 
-Needs Phase 298 and parked Phase 227 (the key algorithm). The list should survive any one registry going away
+Needs Phase 298 and Phase 227 (the key algorithm). The list should survive any one registry going away
 and be hard to fake, in keeping with an open-source game anyone can host.
 
 - **Host key.** Every host gets its own signing key and a world id, as Phase 228 specifies (`user://` for a
   listen host, the save folder for a dedicated server); this phase brings that part of 228 forward, and 228
-  reuses it when un-parked. Needs Phase 227's algorithm decision first (design-only, a fabric PR): a key
+  reuses it. Needs Phase 227's algorithm decision first (design-only, a fabric PR): a key
   minted with a stand-in algorithm would have to be replaced when 228 lands, and every recent server would
   then trip the changed-key warning below.
 - **Signed entries.** A heartbeat carries the entry signed by the host key with a sequence number. Registries
@@ -2205,13 +2211,13 @@ and be hard to fake, in keeping with an open-source game anyone can host.
 
 ---
 
-## Parked phases
-
-Parked by the owner on 2026-11-10 (Phase 227 was un-parked on 2026-12-11 and moved above). Their specs are
-kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 also keeps a
-place near the end of the priority order (before Phase 251) for when it is un-parked.
-
 ## Phase 228 — Keypair identity at runtime
+
+Un-parked by the owner on 2026-12-11. Checked against the phases done since it was parked: since Phase 226 the
+claim is an **account** and the session's player id is a **character** id (`registry_accounts.gd`,
+`CharacterRoster`), so the key identifies the account, and characters keep their ids. Phase 323 already encrypts
+the traffic; this phase is what stops a relay or a copied id from being reused. Keys, fingerprints and signatures
+use Phase 227's algorithm tags, and a host refuses a tag outside its accepted list.
 
 - The client creates its keypair on first boot (`user://identity/`, private key file readable only
   by the user where the OS allows it) and reuses it after that. Losing the file means a new player,
@@ -2227,7 +2233,8 @@ place near the end of the priority order (before Phase 251) for when it is un-pa
   then. It refuses a key already bound to a live peer, an expired or reused nonce, an oversized key,
   a signature over another host's fingerprint and a bad signature, and it rate-limits failed
   attempts per address. Refusals reach the client as reason keys shown through `I18n.t()`.
-- `PlayerRegistry` keys records by the key fingerprint. The cached-id claim is removed.
+- The roster keys **accounts** by the key fingerprint; character ids and the records keyed by them are
+  unchanged. The cached-id claim is removed.
 - **Migration:** an existing save's minted `player_id` records are bound once to the first key
   that joins and presents the old cached id. After that the old id is refused. The old id is a
   bearer secret only its client holds (the friend code never reveals it), so this is no weaker than
@@ -2246,6 +2253,11 @@ place near the end of the priority order (before Phase 251) for when it is un-pa
   record. A second client that copies the first's public key but not its private key is refused.
 
 ## Phase 230 — Characters across worlds
+
+Un-parked by the owner on 2026-12-11; needs Phase 228. Checked against the phases done since it was parked:
+a delta is issued per **character** (Phase 226) under the account's key, and the gear tiers of Phase 229 are what
+keep an imported master's skills from skipping the new world's early game. Deltas are files, so a post-quantum
+or hybrid signature (Phase 227) fits; their size counts toward the import's file-size cap.
 
 - Each host signs with the key and world id from Phase 228.
 - While a portable character is in a world, the host sends it a signed **progress delta** for the
@@ -2283,6 +2295,12 @@ place near the end of the priority order (before Phase 251) for when it is un-pa
 - A suite test asserts an imported character has an empty inventory, no research and no clan.
 - A net harness step: a client plays on host A, gains skill XP, leaves, joins host B (`trusted` with
   A) and has the XP, then goes back to A (`trusted` with B) and has the XP earned on B.
+
+## Parked phases
+
+Parked by the owner on 2026-11-10 (Phases 227, 228 and 230 were un-parked on 2026-12-11 and moved above). Their specs are
+kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 also keeps a
+place near the end of the priority order (before Phase 251) for when it is un-parked.
 
 ## Phase 231 — Cosmetics bound to the key
 
