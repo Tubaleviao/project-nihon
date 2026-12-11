@@ -32,6 +32,8 @@ const WALK_STEP_M := 2.0
 const WALK_STEP_S := 0.5
 ## The longest one `_walk` keeps going before it gives up (a 1 km walk at 4 m/s is 250 s).
 const WALK_MAX_S := 400.0
+## Thornwood the chest chain spends: TechBasicCarpentry 4 and four plank mills of 2.
+const CHAIN_THORNWOOD := 12
 
 var bots: Array = []
 var live_path := ""
@@ -228,12 +230,15 @@ func run() -> void:
 	var trees: Array = live().get("world", {}).get("trees", [])
 	if not trees.is_empty():
 		await _walk(smith, Vector2(float((trees[0] as Array)[1]), float((trees[0] as Array)[2]) - 4.0))
-	# An axe breaks after two chops (4 Thornwood): the smith chops two trees, two clan mates chop two more each
-	# and hand their wood over through the trade window.
+	# An axe breaks after two chops (4 Thornwood): the smith chops two trees, the three clan mates chop two more each
+	# and hand their wood over through the trade window until the smith holds the 12 the chain spends (carpentry 4,
+	# four plank mills 8). Phase 320: three mates, not two, so one missed tree no longer starves the chest.
 	await _chop(smith, trees, 0, 2)
 	_trace(smith, "smith chopped")
-	for k in range(2):
+	for k in range(3):
 		var mate := k
+		if _count(smith_pid, "Thornwood") >= CHAIN_THORNWOOD:
+			break
 		(bots[mate] as Dictionary)["hold"] = true
 		if forest.size() == 2:
 			await _walk(mate, Vector2(float(forest[0]), float(forest[1])))
@@ -241,7 +246,11 @@ func run() -> void:
 		_trace(mate, "mate chopped")
 		var sp := WorldPos.to_scene((bots[smith] as Dictionary)["anchor"], Vector2i.ZERO)
 		await _walk(mate, Vector2(sp.x + 2.0, sp.z))
-		await _gift(mate, smith, "Thornwood", 4)
+		# What the mate holds, at most what the smith still needs: a mate that missed a tree has less than 4, and a
+		# gift asking for more than the giver holds is refused whole.
+		var give := mini(_count(str(_slice(mate).claimed_player_id), "Thornwood"), CHAIN_THORNWOOD - _count(smith_pid, "Thornwood"))
+		if give > 0:
+			await _gift(mate, smith, "Thornwood", give)
 	_slice(smith).send_raw({ "type": "research_intent", "tech_id": "TechBasicCarpentry" })
 	await _until(func(): return _tech(smith_pid, "TechBasicCarpentry") == "unlocked", 45.0)
 	# Phase 268 — a station is an item made and placed from the pack: the smith picks up loose branches and stones
