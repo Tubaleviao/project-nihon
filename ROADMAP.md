@@ -47,10 +47,20 @@ work in order.
 | 5 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
 | 6 | 230 | Characters across worlds: signed progress, an import policy per world |
 | 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 8 | 324 | Burrowing creatures show where they are: a mound while under, a surface for the attack |
+| 9 | 325 | A refused claim is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 10 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 11 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 12 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 13 | 329 | Grass stops reflecting light like water |
+| 14 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 15 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 16 | 332 | Books move to a Writing Station |
+| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **324–332 added** (owner, 2026-12-12): the seventh playtest set, placed after 236 as the owner asked. 251 stays last.
 - **295–296 done.** The last findings of the owner's fourth playtest (2026-11-20): 295 was the fabric PR,
   296 the runtime. They change what equipment is, so everything that reads gear waits for them.
 - **229 done.** Skill tiers gated by gear, built on the equipment categories 295–296 introduced: the fabric
@@ -450,6 +460,28 @@ is a bearer secret and the game's traffic is not encrypted. Phase 323 encrypts t
 | Phase | Title | Status |
 |---|---|---|
 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Open |
+
+### Next: the seventh playtest set (Phases 324–332)
+
+Filed by the owner on 2026-12-12 after playing `main`. What was found: a boar hides underground and attacks from
+there, so its attacks look like they come from nothing; mining ferrita under the white blocks that look like flowers
+can end, after the full five-second dig, with "the host refused this edit" while the player is connected and no land
+is claimed; the tutorial window is too big; the Game tab of the Esc options overflows the screen and shows the controls
+below its buttons; windows are translucent, can be bigger than the game window and can stack; the grass reflects light
+and looks like water; the Trade (Alt + Y) window sits in the windows pane; the technology window lists books with a
+write button that names no station, and no station exists yet to write them at.
+
+| Phase | Title | Status |
+|---|---|---|
+| 324 | Burrowing creatures show where they are: a mound while under, a surface for the attack | Open |
+| 325 | A refused claim is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Open |
+| 326 | The tutorial is a small panel under the map: title only until expanded | Open |
+| 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
+| 328 | Windows are opaque, fit the game window, and only one is open at a time | Open |
+| 329 | Grass stops reflecting light like water | Open |
+| 330 | Right-click another player: a menu with Trade and Friend request | Open |
+| 331 | A trade is a request: the invited player keeps moving until accepting | Open |
+| 332 | Books move to a Writing Station | Open |
 
 ## Phase 225 — The options window
 
@@ -1266,6 +1298,217 @@ Fishing skill because nothing in the world can be fished. Rivers and lakes exist
   item; the hand kept after equipping with no hotbar box).
 - Net harness step: the client casts at water and receives the catch in its pack.
 - The headless suite is green on both boot paths.
+
+## Phase 324 — Burrowing creatures show where they are
+
+Owner's playtest (2026-12-12): boars hide underground and attack from there. The player sees only the name and the
+health bar, not the body, so the attacks look like they come from nowhere.
+
+- A `burrow` trait in the fabric (boars first; others may opt in later). A burrowing creature goes under the ground when
+  it is idle or fleeing. While under, its body is not drawn and a soil mound (a generated decal, no new art) marks
+  its place.
+- The host decides when it surfaces: a burrowing creature surfaces to attack and stays up for the attack's duration
+  plus a short host-set window, then goes back under. The client draws it where the host says; nothing is decided on
+  the client.
+- The aimed-creature health bar of Phase 321 still shows over the mound, so the player can aim at it.
+
+**Acceptance criteria**
+- `npm run validate` and `check-drift` pass; `tools/check_burrow.js` (in CI) rejects a burrowing creature with no
+  surfaced-attack duration.
+- Suite (host): an idle boar goes under; a boar that attacks surfaces for the attack and goes back under after the host
+  window.
+- Suite: while under, the body is hidden and the mound is at the creature's position; surfaced, the body is shown.
+- Suite (host): a client's own "surface" intent is ignored; only host state changes the surfaced flag.
+- Net harness step: a second client sees a boar surface when it attacks.
+- Whether the mound reads well on screen is a visual judgement: filed as a GitHub issue, not a criterion.
+
+## Phase 325 — A refused claim is refused before the dig
+
+Owner's playtest (2026-12-12): mining ferrita under the white blocks that look like flowers, after the full five-second
+pick progress, the message "O anfitrião recusou essa edição, então o terreno voltou ao que era" appeared, while the
+player was connected and no land was claimed. A refusal that can be known at the start must come at the start, before
+the player spends the five seconds. If a completion can still be refused, the message must say why.
+
+The cause is not known yet. The first step is to reproduce it: the host logs the refusal reason with the edit id, the
+tile, the claim state and whether the flower-like blocks are a separate tile from the ground under them. Then the phase
+fixes the cause and moves every check on a dig to its start:
+- The dig intent carries the target. The host checks it when the dig starts (claim, reach, the tile is minable, the edit
+  is allowed) and replies with a refusal key then. No progress is shown and no time is spent.
+- Completion checks only what can change during the dig (another player claims the tile, or the tile changes). Its
+  refusal uses a key distinct from the start refusal, so the player and the log can tell them apart.
+- A flower-like block that the host treats as its own tile must not be refused for the ground's claim, or the ground
+  must be claimed with it. Whichever the reproduction shows is the fix, and the PR records which.
+
+**Acceptance criteria**
+- Suite (host): a dig on a tile claimed by another player is refused at the start: no progress is created and the asking
+  peer gets the refusal key.
+- Suite (host): a dig on ferrita under the flower-like blocks starts, completes, and records the claim (the regression
+  for this report).
+- Suite (host): a completion refused for a reason that did not exist at the start reports a key distinct from the start
+  refusal.
+- Suite: the refusal keys exist in both `en` and `pt_BR`.
+- Net harness step: a client digs ferrita for the full time while connected, and the land is claimed.
+
+## Phase 326 — The tutorial is a small panel under the map
+
+Owner's playtest: the tutorial window is too big and takes too much room. It moves to the right side, under the map,
+with a more transparent background and a smaller font. Only its title shows by default; the player can expand it to
+read the description.
+
+- The tutorial is a HUD panel anchored to the right, below the map. It is not a window, so Phase 328's one-window rule
+  does not apply to it.
+- Collapsed: the title and an expand control. Expanded: the current step's description under it. The expanded state is
+  saved in the player's settings and starts collapsed.
+- The background uses a theme constant for its transparency (less opaque than a window). The font is one size smaller
+  than a window's body text.
+- The panel is clamped to the layout so it never covers the hotbar or the chat.
+- Steps and texts are unchanged and stay in `I18n`.
+
+**Acceptance criteria**
+- Suite: at 1280×720 and 1920×1080 the collapsed panel sits right of the map and below the minimap, and its rectangle
+  does not overlap the hotbar or the chat.
+- Suite: the default is collapsed; toggling expands it and shows the step's description; the state persists across a
+  settings reload.
+- Suite: the background alpha equals the theme's tutorial transparency constant and is below 1.0; the font size is
+  below the window body size constant.
+- Whether it is too big or too transparent is a visual judgement: filed as a GitHub issue.
+
+## Phase 327 — The Game options tab fits the screen, and the controls window opens from it
+
+Owner's playtest: Esc > Options > Game makes the screen too big and shows the controls below its buttons. The controls
+window (Shift + ?) has a "restart tutorial" button; the owner wants that action only in the options, so the same
+information is not in two windows. The controls window also needs a better look.
+
+- The Game tab lays out inside the window size budget of Phase 328, in a scroll container if needed, so every button
+  is visible at 1280×720. The controls list is not in this tab.
+- The Game tab gains one "Controls" button that opens the existing controls window. Opening it closes the options
+  window (Phase 328).
+- The controls window loses its "restart tutorial" button. The restart action stays in the Game tab, and nowhere else.
+- The controls window is tidied: action and key in two columns, grouped by category, using the same font and spacing as
+  the rest of the UI. Its rows are generated from the input map, not typed by hand.
+- Labels go through `I18n`.
+
+**Acceptance criteria**
+- Suite: at 1280×720 every control of the Game tab is inside its window and the window is inside the viewport; the
+  controls list is not a child of the Game tab.
+- Suite: the Controls button opens the controls window and closes the options window.
+- Suite: the restart-tutorial action is reachable from the Game tab, and the controls window's node tree has no such
+  control (source audit).
+- Suite: every input-map action has a row in the controls window; a test fails if one is missing.
+- Whether the controls window looks better is a visual judgement: filed as a GitHub issue.
+
+## Phase 328 — Windows are opaque, fit the game window, and only one is open at a time
+
+Owner's playtest: most windows are transparent, some are bigger than the game window, and several can be open at once.
+The player should see one window at a time: opening a window closes the others.
+
+- Every window uses the opaque window style (alpha 1.0). The translucent variant is removed. The tutorial panel
+  (Phase 326) is the only HUD exception, because it is not a window.
+- A window's size is clamped to the game viewport minus a margin, at open and on resize. A window whose content is
+  taller scrolls instead of growing.
+- One window open at a time: every window opens through one function, which closes the others first. Esc closes the
+  open window. Closing a window does not reopen others.
+- Alerts and toasts (such as a trade request, Phase 331) are not windows, so they never close the window the player is
+  using.
+
+**Acceptance criteria**
+- Suite: every window's background style has alpha 1.0.
+- Suite: at 1024×576, 1280×720 and 1920×1080 each window's rectangle is inside the viewport, and a window with more
+  content scrolls.
+- Suite: opening window B while window A is open leaves only B open. Source audit: no window is shown except through
+  that one open function.
+- Suite: a toast raised while a window is open leaves the window open.
+- Whether the windows look right is a visual judgement: filed as a GitHub issue.
+
+## Phase 329 — Grass stops reflecting light like water
+
+Owner's playtest: the grass ground reflects light, so it looks like water. The cause is the grass material's specular
+and roughness values, not the lighting.
+
+- Fabric: the grass ground material sets roughness to the matte value and specular to zero. Generated resources match.
+- Runtime: the grass terrain uses that material. The water material is not changed.
+
+**Acceptance criteria**
+- `npm run validate` and `check-drift` pass.
+- `tools/check_ground_material.js` (in CI) fails when a non-water ground material has specular above zero or roughness
+  below the matte minimum.
+- Suite: the grass terrain material resource has specular 0 and roughness at or above the matte minimum; the water
+  material's values are unchanged (a golden test).
+- Whether the grass looks like grass is a visual judgement: filed as a GitHub issue.
+
+## Phase 330 — Right-click another player: a menu with Trade and Friend request
+
+Owner's playtest: the Trade (Alt + Y) window sits in the windows pane. Trading should start from the other player:
+right-click them, and choose "Trade". The menu is new and has two options for now: Trade and Friend request.
+
+- A player menu opens on right-click on another player's body (not on creatures or the ground). It has exactly two
+  entries, in this order: Trade, then Friend request. It closes on any other click and when a window opens.
+- Trade sends a trade request to the target (Phase 331). Friend request sends a request to the target, who gets a toast
+  with Accept and Decline. The friends list is a later phase, so an accepted request is recorded on both characters
+  only, in host state.
+- The Trade (Alt + Y) window and its shortcut are removed. A trade window opens only from an accepted trade (Phase 331).
+- Both actions go through the host. The client sends only the target's id; the host checks the target is another player
+  in range.
+- Labels go through `I18n`.
+
+**Acceptance criteria**
+- Suite: right-click on another player's body opens the menu with those two entries in that order; right-click on a
+  creature or on the ground opens nothing.
+- Suite: the windows pane and the Alt + Y action list no trade window (source audit: no `trade` entry in the window
+  registry).
+- Suite (host): a friend request to a player in range is recorded and the target gets the request key; a request to
+  oneself or to a player out of range is refused with a reason key.
+- Suite: every new label exists in both `en` and `pt_BR`.
+- Net harness step: client A right-clicks client B, chooses Friend request, and B receives it.
+
+## Phase 331 — A trade is a request: the invited player keeps moving until accepting
+
+Owner's playtest: players cannot move while they are exchanging items. But a player who is only invited to trade is not
+stopped: they keep moving until they accept, and no other player can stop their movement against their will.
+
+- A trade request is pending host state between two players. The target sees a toast with Accept and Decline. No window
+  opens, and the target's movement is untouched while the request is pending.
+- A pending request expires after a host-set time (30 seconds is the starting value) and is declined automatically when
+  the target moves out of range.
+- On accept, the trade opens as a window for both players (Phase 328). Both players' movement is off, through the same
+  gate as the window focus of Phase 317, until the trade closes. Decline, expiry or cancel closes the trade and returns
+  movement.
+- No other player's action (push, hold, block) can lock a player's movement. Only the player's own trade state does.
+- Refusals (the target is already trading, or is out of range) return reason keys.
+
+**Acceptance criteria**
+- Suite: with a request pending, the target's `world_input_allowed()` is true.
+- Suite: accepting opens the trade for both and disallows movement for both; cancelling restores movement for both.
+- Suite (host): a request to a player already in a trade is refused with a key; an expired request is removed.
+- Suite: source audit: the movement-lock setter is called only from the trade slice.
+- Net harness step: two clients trade; the invited one moves while the request is pending.
+- The look of the toast and the trade window is a visual judgement: filed as a GitHub issue.
+
+## Phase 332 — Books move to a Writing Station
+
+Owner's playtest: the technology window lists books with a write button. Pressing it says "Voce precisa estar na estação
+certa para escrever isto" without naming the station. Books leave that window. Writing gets its own window, opened at a
+Writing Station the player builds.
+
+- Fabric first (separate PR): a `writing_station` structure with a build recipe at the tier the owner picks in the PR
+  (early by default), and a station-work entry for writing. Each book names the station it is written at. The station's
+  name and the "needs station" text are content keys.
+- Runtime: the technology window shows books read-only. No write button; each book names the station that writes it,
+  localized. The Writing Station window opens with E at a built station. It lists the books the character knows, with
+  a write action.
+- Writing is a host-timed work, like crafting. It consumes the book's inputs and yields the written book item. The host
+  checks the station is in reach and the book is known.
+- A refusal names the station through its key ("needs the Writing Station"), not a generic message.
+
+**Acceptance criteria**
+- `npm run validate` and `check-drift` pass; `tools/check_writing_station.js` (in CI) rejects a book whose station is not
+  a defined structure.
+- Suite: the technology window has no write action (source audit).
+- Suite (host): writing a book at a station in reach consumes the inputs and yields the book; out of reach, or with no
+  station built, the reason key names the Writing Station.
+- Suite: the Writing Station window lists only the books the character knows, and the list is rebuilt when one is learned.
+- Suite: every new key exists in both `en` and `pt_BR`.
+- Net harness step: a client writes a book at a station and receives it.
 
 ## Phase 251 — A human playtest: what would make the game fun
 
