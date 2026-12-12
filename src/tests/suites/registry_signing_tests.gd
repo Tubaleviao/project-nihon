@@ -401,6 +401,8 @@ func _test_gossip() -> void:
 	for i in RegistryTable.GOSSIP_PER_WINDOW:
 		t.offer_gossip("198.51.100.9", [], 4)
 	assert_eq(t.offer_gossip("198.51.100.9", servers, 5), -1, "gossip pushes are rate-limited per source")
+	for i in RegistryTable.GOSSIP_PER_WINDOW:
+		assert_true(t.admit_gossip("198.51.100.10", 4, true), "a configured peer may push more often (every round)")
 	var iv := t.interval_s * 1000
 	t.sweep(iv + 10)
 	assert_eq(t.probe_due().size(), 1, "a gossiped entry is probed again every interval")

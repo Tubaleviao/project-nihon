@@ -178,7 +178,7 @@ func handle(ip: String, msg: Dictionary, now_ms: int) -> Dictionary:
 				return { "type": "error", "code": str(r["code"]) }
 			return { "type": "heartbeat_ok", "listed": bool(r["listed"]), "interval_s": table.interval_s }
 		"gossip":
-			if not table.admit_gossip(ip, now_ms):
+			if not table.admit_gossip(ip, now_ms, is_peer(ip)):
 				return { "type": "error", "code": "rate_limited" }
 			var n := 0
 			if is_peer(ip):

@@ -41,8 +41,10 @@ const MAX_RATE_SOURCES := 8192
 const DROP_GRACE_MS := 2000
 ## A gossiped entry with no newer sequence number for this long is dropped.
 const GOSSIP_TTL_MS := 600000
-## Gossip pushes one address bucket may make per gossip window, and the entries waiting to be verified in all.
+## Gossip pushes one address bucket may make per gossip window (a configured peer, whose rounds come every
+## `--gossip-s`, gets PEER_GOSSIP_PER_WINDOW), and the entries waiting to be verified in all.
 const GOSSIP_PER_WINDOW := 4
+const PEER_GOSSIP_PER_WINDOW := 60
 const GOSSIP_WINDOW_MS := 60000
 const MAX_GOSSIP_QUEUE := 512
 
@@ -138,14 +140,15 @@ func _apply(e: Dictionary, entry: Dictionary) -> void:
 		version += 1
 	e["entry"] = entry
 
-## A gossip push from `source_ip` may be served: false when its address bucket is over GOSSIP_PER_WINDOW.
-func admit_gossip(source_ip: String, now_ms: int) -> bool:
+## A gossip push from `source_ip` may be served: false when its address bucket is over GOSSIP_PER_WINDOW
+## (PEER_GOSSIP_PER_WINDOW for a configured peer).
+func admit_gossip(source_ip: String, now_ms: int, peer: bool = false) -> bool:
 	if _gossip_window_start < 0 or now_ms - _gossip_window_start >= GOSSIP_WINDOW_MS:
 		_gossip_window_start = now_ms
 		_gossip_rate.clear()
 	var b := bucket(source_ip)
 	var n := int(_gossip_rate.get(b, 0))
-	if n >= GOSSIP_PER_WINDOW or (n == 0 and _gossip_rate.size() >= MAX_RATE_SOURCES):
+	if n >= (PEER_GOSSIP_PER_WINDOW if peer else GOSSIP_PER_WINDOW) or (n == 0 and _gossip_rate.size() >= MAX_RATE_SOURCES):
 		return false
 	_gossip_rate[b] = n + 1
 	return true
