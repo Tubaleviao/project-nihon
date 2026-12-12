@@ -11,13 +11,14 @@ extends Node
 ## addresses can use it up and starve real discovery queries until the flood stops. The game port is not affected,
 ## and a client whose status query goes unanswered still joins (Happy Eyeballs falls back after 1 s).
 
-## Phase 299 — every answer is signed with the host's key (`ServerStatus` format 2) over the query's 16-byte nonce.
+## Phase 299 — an answer to a query that asks for it (`ServerStatus.wants_signature`) is signed with the host's key
+## (`ServerStatus` format 2) over the query's 16-byte nonce.
 ## Signing costs CPU, so at most SIGNED_PER_WINDOW answers per window are signed (SIGNED_PER_WINDOW_GD when Ed25519
 ## runs on the GDScript reference, ~0.1 s a signature); past it the answer goes out unsigned, which a verifier refuses
 ## and asks again later. A flood therefore costs the host a bounded share of a frame, never the frame.
 
 const ServerStatus := preload("res://src/networking/server_status.gd")
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const NativeLoader := preload("res://src/core/native_loader.gd")
 
 const WINDOW_MS := 1000
@@ -105,7 +106,7 @@ func handle(packet: PackedByteArray, source_ip: String, now_ms: int) -> PackedBy
 	fields["instance"] = instance
 	answered += 1
 	var ext := ServerStatus.query_nonce(packet).slice(4)
-	var signer := key if _admit_signature() else {}
+	var signer := key if ServerStatus.wants_signature(packet) and _admit_signature() else {}
 	if not signer.is_empty():
 		signed += 1
 	return ServerStatus.encode_answer(nonce, fields, ext, signer)

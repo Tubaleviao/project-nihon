@@ -24,7 +24,7 @@ extends RefCounted
 ## The game's network protocol. Bump it whenever a client of the old version would misbehave against a host of the
 ## new one (or the reverse): a packet's meaning changed, a required field appeared. The join handshake and the
 ## status answer both carry it, and a client refuses a host whose version differs (`protocol_refusal`).
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 
 const PROTOCOL_VERSION := 3   # Phase 323: the game port speaks DTLS only; 3 = Phase 299 signed status and entries
@@ -47,6 +47,8 @@ const NONCE_EXT_BYTES := 12
 const NONCE_BYTES := 16
 const SIG_AT := 100
 const SIG_BYTES := 64
+## The query's byte that asks for a signed answer (after the nonce).
+const SIGN_FLAG_AT := 21
 ## The algorithm tag byte: 0 unsigned, 1 ed25519 (HostKey.TAG_BYTES).
 const TAG_UNSIGNED := 0
 const TAG_ED25519 := 1
@@ -107,8 +109,10 @@ static func protocol_refusal(own_protocol: int, host_protocol: int) -> String:
 		return ""
 	return "menu.join.fail_protocol_newer" if host_protocol > own_protocol else "menu.join.fail_protocol_older"
 
-## A query carrying `nonce` and the NONCE_EXT_BYTES `ext` (zeros when not given), padded to ANSWER_SIZE.
-static func encode_query(nonce: int, ext: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+## A query carrying `nonce` and the NONCE_EXT_BYTES `ext` (zeros when not given), padded to ANSWER_SIZE. `sign` asks
+## the host to sign its answer (byte SIGN_FLAG_AT): only a verifier that knows the key to expect asks, so LAN
+## discovery and the join's status query cost the host no signature.
+static func encode_query(nonce: int, ext: PackedByteArray = PackedByteArray(), sign: bool = false) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(ANSWER_SIZE)
 	b.fill(0)
@@ -117,7 +121,12 @@ static func encode_query(nonce: int, ext: PackedByteArray = PackedByteArray()) -
 	b.encode_u32(5, nonce & 0xFFFFFFFF)
 	for i in mini(ext.size(), NONCE_EXT_BYTES):
 		b[9 + i] = ext[i]
+	b[SIGN_FLAG_AT] = 1 if sign else 0
 	return b
+
+## True when a query (`decode_query` accepted it) asks for a signed answer.
+static func wants_signature(b: PackedByteArray) -> bool:
+	return b.size() > SIGN_FLAG_AT and b[SIGN_FLAG_AT] == 1
 
 ## The 16-byte nonce of a query (`decode_query` must have accepted it): the u32 and the extension, as sent.
 static func query_nonce(b: PackedByteArray) -> PackedByteArray:

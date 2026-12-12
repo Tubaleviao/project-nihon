@@ -206,8 +206,11 @@ func play_world(id: String) -> bool:
 	return true
 
 ## Submit the Join form. Returns "" when the join was requested, else the error key shown.
-func request_join(raw_address: String, raw_friend: String) -> String:
+## Phase 299 — `host_key` (hex): the key a public row's host must name in its hello.
+func request_join(raw_address: String, raw_friend: String, host_key: String = "") -> String:
 	var choice := join_choice(raw_address, raw_friend)
+	if host_key != "":
+		choice["host_key"] = host_key
 	if not bool(choice["ok"]):
 		_join_error.text = I18n.t(str(choice["error"]))
 		return str(choice["error"])
@@ -510,7 +513,7 @@ func join_public(row: Dictionary) -> String:
 	var addr := str(row["address"])
 	if _address_edit != null:
 		_address_edit.text = addr
-	return request_join(addr, _friend_edit.text if _friend_edit != null else "")
+	return request_join(addr, _friend_edit.text if _friend_edit != null else "", str(row.get("host_key", "")))
 
 func refresh_public_rows() -> void:
 	if _public_list == null:

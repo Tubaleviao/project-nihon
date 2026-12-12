@@ -24,9 +24,10 @@ func busy() -> bool:
 func send_heartbeats(registries: Array, signed: Dictionary, now_ms: int = Time.get_ticks_msec()) -> int:
 	return _start(registries, "heartbeat", RegistryWire.heartbeat(signed), RegistryWire.MAX_REQUEST_BYTES, now_ms)
 
-## Phase 299 — one gossip push (`RegistryWire.gossip(servers)`) to each registry in `registries`.
+## Phase 299 — one gossip push (`RegistryWire.gossip(servers)`) to each registry in `registries`; the reply carries a
+## batch of the peer's own listed entries (push-pull).
 func send_gossip(registries: Array, servers: Array, now_ms: int = Time.get_ticks_msec()) -> int:
-	return _start(registries, "gossip", RegistryWire.gossip(servers), RegistryWire.MAX_REQUEST_BYTES, now_ms)
+	return _start(registries, "gossip", RegistryWire.gossip(servers), RegistryWire.MAX_GOSSIP_BYTES, now_ms)
 
 ## One list query to each registry in `registries`.
 func fetch_lists(registries: Array, now_ms: int = Time.get_ticks_msec()) -> int:

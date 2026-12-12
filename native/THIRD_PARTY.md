@@ -17,7 +17,7 @@ with its source commit. `native/godot-cpp` is fetched by `tools/fetch_godot_cpp.
 | `src/terrain/voxel_smooth.gd` (Phase 240) | Normals from the density gradient at cell corners, interpolated to the vertex; sample padding so both chunks at a border compute the same normals (the algorithm, not the code) | `meshers/transvoxel/transvoxel.cpp` | `dfb0f81c7fd766f68d78715b2138f4e336cd9737` | MIT, © 2016-2024 Marc Gilleron (notice in the file) |
 | `src/persistence/region_layer_file.gd` (Phase 244) | Region file with a sector table: 24-bit sector index and 8-bit count per chunk, entries at sector boundaries, an entry that outgrows its sectors moved to the end (the algorithm, not the code) | `streams/region/region_file.cpp` | `dfb0f81c7fd766f68d78715b2138f4e336cd9737` | MIT, © 2016-2024 Marc Gilleron (notice in the file) |
 | `src/terrain/terrain_csg.gd` (Phase 245) | Union, subtraction, intersection and their polynomial smooth forms over distance shapes (the algorithm, not the code; integer maths) | `sdf_operations.h` of GDVoxelTerrain | not pinned | MIT (notice in the file) |
-| `native/src/native_ed25519.cpp`, `src/networking/ed25519.gd` (Phase 299) | Ed25519 signatures and SHA-512: field and group arithmetic, scalar reduction mod L | TweetNaCl, https://tweetnacl.cr.yp.to/ | version 20140427 | Public domain |
+| `native/src/native_ed25519.cpp`, `src/networking/ed25519_signature.gd` (Phase 299) | Ed25519 signatures and SHA-512: field and group arithmetic, scalar reduction mod L | TweetNaCl, https://tweetnacl.cr.yp.to/ | version 20140427 | Public domain |
 
 Phase 249 adopted no code. Its algorithm ports land in the phases below, which add a row above for
 each file they port:

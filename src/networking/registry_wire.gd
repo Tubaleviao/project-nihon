@@ -14,14 +14,16 @@ extends RefCounted
 ##   reply:                       {type: "list", servers: [{ip, entry, sig, players}]}, at most MAX_LIST entries,
 ##                                 MAX_LIST_BYTES in all; `players` is the registry's last status answer, unsigned.
 ##   gossip (registry → registry): {type: "gossip", servers: [{ip, entry, sig}]}, at most GOSSIP_BATCH entries and
-##                                 MAX_GOSSIP_BYTES; reply {type: "gossip_ok", queued} or {type: "error", code}.
+##                                 MAX_GOSSIP_BYTES; reply {type: "gossip_ok", queued, servers: [...]} (a batch of the
+##                                 receiver's own listed entries: push-pull) or {type: "error", code}. Only a configured
+##                                 peer's push is queued; anyone within the rate gets the pull.
 ##
 ## Everything read is untrusted: `decode_heartbeat` and `decode_list` keep only well-formed fields, cut text to its
 ## cap, and a list over MAX_LIST is truncated (the extra entries are dropped, not trusted).
 
 const NetAddress := preload("res://src/networking/net_address.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 
 ## The registry's port when an address names none.
@@ -33,7 +35,7 @@ const MISSED_HEARTBEATS := 3
 ## MAX_GOSSIP_BYTES).
 const MAX_REQUEST_BYTES := 1024
 const MAX_LIST := 256
-const MAX_LIST_BYTES := 65536
+const MAX_LIST_BYTES := 196608   # Phase 299: 256 signed entries (~600 bytes each) fit
 ## A connection that has not finished its exchange in this long is closed.
 const EXCHANGE_TIMEOUT_MS := 5000
 
@@ -46,8 +48,11 @@ const GOSSIP_BATCH := 64
 const MAX_GOSSIP_BYTES := 65536
 ## Seconds between a registry's gossip rounds (`--gossip-s` changes it).
 const GOSSIP_S := 180
-## Addresses a merged entry keeps for one host key.
-const MAX_IPS := 4
+## Addresses a merged entry keeps for one host key, and the most one answer may add to it.
+const MAX_IPS := 8
+const MAX_IPS_PER_LIST := 2
+## Other signed entries a merged entry keeps for one key, to fall back to when its signature fails.
+const MAX_CANDIDATES := 3
 
 ## The region tags a host may announce; each is the catalog key `menu.region.<tag>`. "" is "no region".
 const REGIONS := ["", "sa", "na", "eu", "af", "as", "oc"]
@@ -258,29 +263,63 @@ static func gossip(servers: Array) -> Dictionary:
 		out.append(w)
 	return { "type": "gossip", "servers": out }
 
-## Merge list answers from several registries (each `decode_list`'s output, signatures checked or not): one entry per
-## host key, the one with the highest sequence number, carrying `ips`: every address any answer gave for that key
-## (at most MAX_IPS: those reported by the most answers first, then IPv4 before IPv6, then in text order) and `ip`, the
-## first of them. A copied entry announced from another address only adds an address, which the client's own signed
+## Merge list answers from several registries (each `decode_list`'s output, signatures NOT yet checked): one entry per
+## host key, the one with the highest sequence number, carrying
+##   `candidates`: the other distinct signed entries for that key, highest sequence first (at most MAX_CANDIDATES),
+##                 which the client falls back to when the chosen one's signature fails, so a registry that answers
+##                 a real key with a huge sequence number and a junk signature cannot hide the real entry;
+##   `ips`:        the addresses given for the key, at most MAX_IPS_PER_LIST from any one answer (so one registry
+##                 cannot crowd out the others'), those given by the most answers first, then IPv4 before IPv6,
+##                 then in text order, at most MAX_IPS; `ip` is the first.
+## Keys are taken from the answers in turn (round robin), so one answer full of throwaway keys cannot push the others'
+## past MAX_LIST. A copied entry announced from another address only adds an address, which the client's own signed
 ## status query then refuses; it can never replace the real one.
 static func merge_lists(lists: Array) -> Array:
-	var best := {}
+	var by_key := {}
 	var votes := {}
 	var order: Array = []
+	var longest := 0
 	for list in lists:
+		longest = maxi(longest, (list as Array).size())
+	for i in longest:
+		for list in lists:
+			if i >= (list as Array).size():
+				continue
+			var k := str(list[i]["key"])
+			if not by_key.has(k):
+				order.append(k)
+				by_key[k] = []
+				votes[k] = {}
+	for list in lists:
+		var given := {}
 		for e in list:
 			var k := str(e["key"])
-			if not best.has(k):
-				order.append(k)
-				best[k] = e
-				votes[k] = {}
-			elif int(e["seq"]) > int(best[k]["seq"]):
-				best[k] = e
-			var v: Dictionary = votes[k]
-			v[str(e["ip"])] = int(v.get(str(e["ip"]), 0)) + 1
+			var mine: Array = given.get(k, [])
+			var ip := str(e["ip"])
+			if not mine.has(ip) and mine.size() < MAX_IPS_PER_LIST:
+				mine.append(ip)
+				given[k] = mine
+				var v: Dictionary = votes[k]
+				v[ip] = int(v.get(ip, 0)) + 1
+			var cands: Array = by_key[k]
+			var dup := false
+			for c in cands:
+				if int(c["seq"]) == int(e["seq"]) and c["sig"] == e["sig"]:
+					dup = true
+					break
+			if not dup:
+				cands.append(e)
 	var out: Array = []
-	for k in order:
-		var e: Dictionary = (best[k] as Dictionary).duplicate()
+	for k in order.slice(0, MAX_LIST):
+		var cands: Array = by_key[k]
+		cands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["seq"]) > int(b["seq"]))
+		var e: Dictionary = (cands[0] as Dictionary).duplicate()
+		var rest: Array = []
+		for c in cands.slice(1, 1 + MAX_CANDIDATES):
+			var cc: Dictionary = (c as Dictionary).duplicate()
+			cc.erase("ip")
+			rest.append(cc)
+		e["candidates"] = rest
 		var v: Dictionary = votes[k]
 		var ips: Array = v.keys()
 		ips.sort_custom(func(a: String, b: String) -> bool:
@@ -292,7 +331,7 @@ static func merge_lists(lists: Array) -> Array:
 		e["ips"] = ips.slice(0, MAX_IPS)
 		e["ip"] = str(e["ips"][0])
 		out.append(e)
-	return out.slice(0, MAX_LIST)
+	return out
 
 static func entry_key(ip: String, game_port: int) -> String:
 	return "%s|%d" % [ip, game_port]

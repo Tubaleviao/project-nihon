@@ -138,7 +138,8 @@ wait_line "$B_LOG" "listening on port $((BASE + 4))" "$B_PID" 300 "host Beta" ||
 note "both hosts listening"
 
 # Phase 299 — gossip: the hosts announce to the first registry only; the second lists them within two rounds.
-listed_count() { grep -c "^\[Registry\] listed" "$1" 2>/dev/null || true; }
+# Both hosts by name: one host listed, dropped and listed again does not count twice.
+listed_count() { grep -oE "^\[Registry\] listed .* \((Alpha|Beta)\)$" "$1" 2>/dev/null | sed -E 's/.*\((.*)\)$/\1/' | sort -u | wc -l; }
 end=$(( $(date +%s) + 240 ))
 while [ "$(listed_count "$REG_LOG")" -lt 2 ]; do
   if [ "$(date +%s)" -gt "$end" ]; then fail "the first registry did not list both hosts"; tail -n 30 "$REG_LOG"; exit 1; fi
@@ -197,7 +198,8 @@ else
   [ "$rc" -eq 0 ] || fail "the client exited $rc"
 fi
 C_PID=""
-if ! grep -q "^\[Server\] joined player" "$B_LOG"; then
+# A rerun on the same machine reuses the harness client's cached account, which the host logs as a reconnect.
+if ! grep -qE "^\[Server\] (joined|reconnected) player" "$B_LOG"; then
   fail "Beta never logged the client joining"
 fi
 

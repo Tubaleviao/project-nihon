@@ -50,7 +50,7 @@ and be hard to fake, in keeping with an open-source game anyone can host.
   the second lists it; the first registry stops and the client still lists the host from the second.
 - Net harness: a client with every registry down shows the cached list and joins from it.
 
-**Done (2026-12-12).** Ed25519 and SHA-512 are in `src/networking/ed25519.gd` (a TweetNaCl port checked against the
+**Done (2026-12-12).** Ed25519 and SHA-512 are in `src/networking/ed25519_signature.gd` (a TweetNaCl port checked against the
 RFC 8032 and FIPS 180 vectors, refusing S ≥ L) and natively in `NativeEd25519` (`native/src/native_ed25519.cpp`, with a
 parity test). `src/networking/host_key.gd` makes the host's key and world id once (`host_key.json`, owner-only, beside
 the DTLS certificate: the save folder of a dedicated server, `user://` for a listen host), reads it back after that and
@@ -77,3 +77,29 @@ sockets, merge, recent key, gossip between two loopback registries, flags) and t
 `tools/registry_harness.sh` adds a second registry the hosts never announce to. It must list them within two gossip
 rounds and keep Beta for a `--menu-public-find` client once the first stops. With both registries down, a
 `--menu-public-cached` client must join Beta from its cached list.
+
+**Review fixes (2026-12-12).** A context-free review found these, all fixed in the same PR:
+- The client merge (`RegistryWire.merge_lists`) keeps up to `MAX_CANDIDATES` other signed entries per key. When the
+  highest-sequence entry fails its signature, `PublicServers.fall_back` checks the next one, so a registry that pairs
+  a real key with a huge sequence and a junk signature cannot hide the host. One answer adds at most
+  `MAX_IPS_PER_LIST` addresses per key, and keys are taken from the answers round robin, so one registry's junk
+  addresses or throwaway keys cannot crowd out another's.
+- Gossip is push-pull. A `gossip_ok` reply carries a batch of the receiver's listed entries, so a `--peer-list`
+  server that no registry names still fills. Only a configured peer's push is queued. Anyone else gets the pull but
+  adds nothing, so a stranger cannot fill the pending table or make the registry probe addresses of its choosing.
+- A status query asks for a signature (`ServerStatus.SIGN_FLAG_AT`) only when the asker knows the key to expect.
+  LAN discovery and the join's status query cost the host no signature.
+  - A keyed probe stays open until a verified answer arrives, so a raced unsigned datagram cannot suppress the real
+    one.
+  - A recent server is flagged only for an answer signed by another key, not for an unsigned one.
+  - On the GDScript reference, the public tab keeps 4 queries in flight.
+- A join from a public row expects the row's key. A hello that names another key ends the join with
+  `menu.join.fail_host_key`.
+- With every registry down, the cached list's servers are asked again on each refresh.
+- An unreadable `host_key.json` is moved aside to `host_key.json.bad-<time>` instead of being overwritten.
+- The join's key-memory handler goes through `connect_bus`, so it is unwired with its root.
+- `ed25519.gd` was renamed to `ed25519_signature.gd`, because the suite refuses source names that end in a digit.
+- Not changed, recorded as design limits:
+  - The status signature does not bind the address. The relay case is caught at join by the hello key check; binding
+    DTLS to the host key is Phase 228.
+  - Status answers carry 32 bytes of the world name, so LAN rows show a shortened name.

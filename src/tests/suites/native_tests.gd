@@ -107,7 +107,7 @@ func _test_native_world_shape_parity() -> void:
 ## Phase 299 — `NativeEd25519` against `Ed25519.*_gd`: the RFC 8032 vectors, a long message, edge seeds,
 ## malformed signatures (a flipped bit, S = L, wrong sizes) and every SHA-512 padding boundary.
 func _test_native_ed25519_parity() -> void:
-	var Ed25519Script := preload("res://src/networking/ed25519.gd")
+	var Ed25519Script := preload("res://src/networking/ed25519_signature.gd")
 	var ed := "NativeEd25519"
 	if EXPECT_NATIVE_ARG in OS.get_cmdline_user_args():
 		assert_true(NativeLoaderScript.is_native(ed), "NativeEd25519 is registered and current in the native run")

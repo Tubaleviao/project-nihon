@@ -5,13 +5,14 @@ extends RefCounted
 ## A host keeps one key in its data folder, beside its DTLS certificate (`user://` for a listen host, the save folder
 ## for a dedicated server), and loads the same key on every later boot: a key that changed is what a client's recent
 ## servers warn about. The file holds the 32-byte private seed and a random world id, is made owner-only while still
-## empty and is renamed into place, as `HostTls` does. A missing or unreadable file is replaced by a new key, logged.
+## empty and is renamed into place, as `HostTls` does. A missing or unreadable file is replaced by a new key, logged;
+## an unreadable one is first moved aside to `host_key.json.bad-<unix time>`.
 ##
 ## A fingerprint is "<tag>:" + hex SHA-256 of the public key; its short form, shown to players, is the first
 ## SHORT_HEX_DIGITS hex digits (PlayerKeyIdentity.fingerprint).
 
 const Diag := preload("res://src/core/diag.gd")
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 
 const KEY_FILE := "host_key.json"
 const ALGORITHM := "ed25519"
@@ -31,6 +32,10 @@ static func load_or_create(dir: String) -> Dictionary:
 	if str(saved["error"]) == "":
 		return _keyed(saved["seed"], str(saved["world_id"]), false)
 	var reason := str(saved["error"])
+	if reason != FIRST_BOOT:
+		# Kept beside it, never overwritten: a file this build cannot read (a newer build's, a failed read) may still
+		# be the server's identity, which an operator can put back.
+		DirAccess.rename_absolute(path, "%s.bad-%d" % [path, int(Time.get_unix_time_from_system())])
 	var seed := Ed25519.generate_seed()
 	var world_id := Crypto.new().generate_random_bytes(WORLD_ID_BYTES).hex_encode()
 	var err := _save(dir, path, seed, world_id)

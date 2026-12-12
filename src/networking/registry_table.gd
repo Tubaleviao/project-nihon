@@ -138,17 +138,21 @@ func _apply(e: Dictionary, entry: Dictionary) -> void:
 		version += 1
 	e["entry"] = entry
 
-## Gossip from another registry at `source_ip`: its servers (`RegistryWire.decode_list(msg, "gossip")`) are queued
-## for `take_gossip`. Returns how many were queued; -1 when the source is over its rate.
-func offer_gossip(source_ip: String, servers: Array, now_ms: int) -> int:
+## A gossip push from `source_ip` may be served: false when its address bucket is over GOSSIP_PER_WINDOW.
+func admit_gossip(source_ip: String, now_ms: int) -> bool:
 	if _gossip_window_start < 0 or now_ms - _gossip_window_start >= GOSSIP_WINDOW_MS:
 		_gossip_window_start = now_ms
 		_gossip_rate.clear()
 	var b := bucket(source_ip)
 	var n := int(_gossip_rate.get(b, 0))
 	if n >= GOSSIP_PER_WINDOW or (n == 0 and _gossip_rate.size() >= MAX_RATE_SOURCES):
-		return -1
+		return false
 	_gossip_rate[b] = n + 1
+	return true
+
+## Queue gossiped servers (`RegistryWire.decode_list(msg, "gossip")`, from a peer the caller trusts to gossip) for
+## `take_gossip`. Returns how many were queued.
+func queue_gossip(servers: Array) -> int:
 	var queued := 0
 	for s in servers.slice(0, RegistryWire.GOSSIP_BATCH):
 		if _gossip_queue.size() >= MAX_GOSSIP_QUEUE:
@@ -156,6 +160,12 @@ func offer_gossip(source_ip: String, servers: Array, now_ms: int) -> int:
 		_gossip_queue.append(s)
 		queued += 1
 	return queued
+
+## Both: admit the push, then queue it. -1 when the source is over its rate.
+func offer_gossip(source_ip: String, servers: Array, now_ms: int) -> int:
+	if not admit_gossip(source_ip, now_ms):
+		return -1
+	return queue_gossip(servers)
 
 ## Verify and take at most `budget` queued gossip entries. Returns how many were taken (new or refreshed).
 func take_gossip(now_ms: int, budget: int) -> int:

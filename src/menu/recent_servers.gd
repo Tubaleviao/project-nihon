@@ -6,9 +6,9 @@ extends RefCounted
 ##
 ## Phase 299 — an entry also keeps `key`, the hex public key the host's hello named on the last join ("" before one).
 ## The Join screen asks a remembered address for an answer signed by that key (`ServerProbe` `expect_key`); one that
-## does not answer for it (another key, or unsigned) is flagged with `menu.join.key_changed` instead of its ping, so a
-## server that changed machines (or an address now held by someone else) is never joined silently. A host signing
-## on the GDScript reference signs at most a few answers a second, so a busy one may be flagged until it answers again.
+## answers signed by another key is flagged with `menu.join.key_changed` instead of its ping, so a server that changed
+## machines (or an address now held by someone else) is never joined silently. An unsigned answer (a host past its
+## signing budget, a few a second on the GDScript reference) is shown with its ping, neither trusted nor flagged.
 
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 
@@ -78,9 +78,12 @@ static func remember_key(address: String, key: String, path: String = DEFAULT_PA
 static func key_bytes(entry: Dictionary) -> PackedByteArray:
 	return HostKey.hex_bytes(str(entry.get("key", "")), 32)
 
-## True when a recent server with a remembered key gave a status answer that does not answer for it.
+## True when a recent server with a remembered key gave a signed status answer that does not verify under it (another
+## key). An unsigned answer (a host past its signing budget) proves nothing either way and is not flagged.
 static func key_changed(entry: Dictionary, answer: Dictionary) -> bool:
-	return not key_bytes(entry).is_empty() and not bool(answer.get("verified", false))
+	if key_bytes(entry).is_empty() or bool(answer.get("verified", false)):
+		return false
+	return bool((answer.get("status", {}) as Dictionary).get("signed", false))
 
 static func _key_of(v: Variant) -> String:
 	return HostKey.hex_bytes(v, 32).hex_encode() if v is String else ""

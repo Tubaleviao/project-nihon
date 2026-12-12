@@ -7,7 +7,7 @@
 
 namespace godot {
 
-// Phase 299 — Ed25519 (RFC 8032) and SHA-512 bound to GDScript, bit-exact with `src/networking/ed25519.gd`.
+// Phase 299 — Ed25519 (RFC 8032) and SHA-512 bound to GDScript, bit-exact with `src/networking/ed25519_signature.gd`.
 // A port of TweetNaCl (public domain); see native_ed25519.cpp. Stateless: any thread may call it.
 class NativeEd25519 : public RefCounted {
 	GDCLASS(NativeEd25519, RefCounted)

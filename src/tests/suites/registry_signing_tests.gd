@@ -7,7 +7,7 @@ extends "res://src/tests/test_support.gd"
 ## Real signatures cost ~0.2 s each on the GDScript reference (CI's plain suite has no native library), so this file
 ## signs with one key made once and keeps the count of signatures small.
 
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
 const StatusServer := preload("res://src/networking/status_server.gd")
@@ -20,6 +20,7 @@ const PublicServers := preload("res://src/menu/public_servers.gd")
 const RecentServers := preload("res://src/menu/recent_servers.gd")
 const MainMenu := preload("res://src/menu/main_menu.gd")
 const BootWiring := preload("res://src/core/boot_wiring.gd")
+const MenuWiring := preload("res://src/menu/menu_wiring.gd")
 const I18n := preload("res://src/core/i18n.gd")
 
 const SEED_A := "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"
@@ -107,6 +108,8 @@ func _test_host_key() -> void:
 	f.close()
 	var k3 := HostKey.load_or_create(dir)
 	assert_true(bool(k3["created"]) and k3["public_key"] != k1["public_key"], "an unreadable key is replaced by a new one")
+	var kept_aside := Array(DirAccess.get_files_at(dir)).filter(func(f: String) -> bool: return f.begins_with(HostKey.KEY_FILE + ".bad-"))
+	assert_eq(kept_aside.size(), 1, "after the unreadable file is moved aside, not overwritten")
 	assert_eq(HostKey.short_fingerprint("ed25519:0123456789abcdef0123"), "0123 4567 89ab cdef", "the short fingerprint: 16 hex digits")
 	# The code follows PlayerKeyIdentity (Phase 227).
 	var d: Resource = GameData.DECISIONS["PlayerKeyIdentity"]
@@ -181,8 +184,10 @@ func _test_status_answers() -> void:
 	status.key = _a
 	status.signed_per_window = 100
 	var ext := PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-	var q := ServerStatus.encode_query(0xCAFE, ext)
+	var q := ServerStatus.encode_query(0xCAFE, ext, true)
 	var nonce := ServerStatus.query_nonce(q)
+	assert_false(bool(ServerStatus.decode_answer(status.handle(ServerStatus.encode_query(0xCAFE, ext), "198.51.100.9", 0))["signed"]),
+		"a query that does not ask for a signature (LAN discovery, the join) costs the host none")
 	var ans := status.handle(q, "198.51.100.1", 0)
 	assert_eq(ans.size(), ServerStatus.ANSWER_SIZE, "a signed answer keeps the fixed size")
 	var st := ServerStatus.decode_answer(ans)
@@ -204,8 +209,8 @@ func _test_status_answers() -> void:
 	# The signing budget: past it, answers go out unsigned (a verifier asks again later).
 	status.signed_per_window = 1
 	status._window_start = -100000
-	var first := status.handle(ServerStatus.encode_query(1, ext), "198.51.100.2", 5000)
-	var second := status.handle(ServerStatus.encode_query(2, ext), "198.51.100.3", 5001)
+	var first := status.handle(ServerStatus.encode_query(1, ext, true), "198.51.100.2", 5000)
+	var second := status.handle(ServerStatus.encode_query(2, ext, true), "198.51.100.3", 5001)
 	assert_true(bool(ServerStatus.decode_answer(first)["signed"]) and not bool(ServerStatus.decode_answer(second)["signed"]),
 		"at most the budget's signatures per window")
 	status.free()
@@ -245,7 +250,7 @@ func _test_status_answers() -> void:
 	at_copy["ip"] = "10.0.0.66"
 	var at_real := e.duplicate()
 	at_real["ip"] = "10.0.0.1"
-	ps.apply_list(RegistryWire.merge_lists([[at_copy, at_copy], [at_real]]))
+	ps.apply_list(RegistryWire.merge_lists([[at_copy], [at_copy], [at_real]]))
 	ps.entry_checked[ps._check_key(ps.entries[0])] = RegistryWire.verify_entry(ps.entries[0])
 	assert_eq(ps.address_of(ps.entries[0]), "10.0.0.66", "the address most answers gave is asked first")
 	var key := str(e["key"])
@@ -255,6 +260,39 @@ func _test_status_answers() -> void:
 	assert_true(ps.apply_answer(key, { "ip": "10.0.0.1", "rtt_ms": 9, "status": good_status, "verified": true }),
 		"the real host's signed answer does")
 	assert_eq(str(ps.rows()[0]["address"]), "10.0.0.1:7000", "and the row joins the real host")
+	assert_eq(str(ps.rows()[0]["host_key"]), key, "expecting its key in the hello")
+	# A registry that answers the real key with a huge sequence number and a junk signature cannot hide it.
+	var real_e := RegistryWire.decode_entry(RegistryWire.signed_entry(INFO, _a, 3)["entry"], RegistryWire.signed_entry(INFO, _a, 3)["sig"])
+	real_e["ip"] = "10.0.0.1"
+	var junk := real_e.duplicate()
+	junk["seq"] = 9007199254740992
+	junk["sig"] = PackedByteArray()
+	junk["sig"].resize(64)
+	var fb := PublicServers.new()
+	fb.apply_list(RegistryWire.merge_lists([[junk], [real_e]]))
+	var top: Dictionary = fb.entries[0]
+	assert_eq(int(top["seq"]), 9007199254740992, "the merge takes the highest sequence before any check")
+	fb.entry_checked[fb._check_key(top)] = RegistryWire.verify_entry(top)
+	assert_false(fb.entry_ok(top), "its signature fails")
+	assert_true(fb.fall_back(top), "so the client falls back to the next signed entry for the key")
+	fb.entry_checked[fb._check_key(top)] = RegistryWire.verify_entry(top)
+	assert_true(fb.entry_ok(top) and int(top["seq"]) == 3, "the real one, which verifies")
+	# The join from a public row checks the hello names the listed key.
+	var mm := MainMenu.new()
+	mm.recent_path = "user://test_signing_recent.json"
+	mm.worlds_base = "user://test_signing_worlds/"
+	add_child(mm)
+	var asked: Array = []
+	mm.start_requested.connect(func(c: Dictionary) -> void: asked.append(c))
+	mm.join_public({ "joinable": true, "address": "10.0.0.1:7000", "host_key": key })
+	assert_true(asked.size() == 1 and str(asked[0].get("host_key", "")) == key, "a public row's join carries its key")
+	assert_eq(MenuWiring.host_key_refusal(key, "ff".repeat(32)), "menu.join.fail_host_key", "a hello naming another key ends the join")
+	assert_eq(MenuWiring.host_key_refusal(key, key), "", "the listed key enters")
+	assert_eq(MenuWiring.host_key_refusal("", "ff".repeat(32)), "", "a join that expected no key (an address typed in) enters")
+	remove_child(mm)
+	mm.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_signing_recent.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_signing_worlds/"))
 	real.free()
 	copier.free()
 
@@ -287,12 +325,26 @@ func _test_merge() -> void:
 	var a: Dictionary = merged.filter(func(m: Dictionary) -> bool: return str(m["key"]) == ka)[0]
 	assert_eq([int(a["seq"]), str(a["world_name"])], [9, "New"], "the highest sequence number wins")
 	assert_eq(a["ips"], ["10.0.0.1", "2001:db8::1"], "with every address given for the key, the most-reported first")
+	assert_eq((a["candidates"] as Array).map(func(c: Dictionary) -> int: return int(c["seq"])), [5], "and the older entry kept to fall back to")
 	assert_eq(RegistryWire.merge_lists([second, first]).filter(func(m: Dictionary) -> bool: return str(m["key"]) == ka)[0]["seq"], 9,
 		"whatever order the answers came in")
 	var many: Array = []
 	for i in 10:
 		many.append(_fake("10.1.0.%d" % i, ka, 1))
-	assert_eq((RegistryWire.merge_lists([many])[0]["ips"] as Array).size(), RegistryWire.MAX_IPS, "addresses per key are capped")
+	assert_eq((RegistryWire.merge_lists([many])[0]["ips"] as Array).size(), RegistryWire.MAX_IPS_PER_LIST,
+		"one answer adds at most MAX_IPS_PER_LIST addresses for a key")
+	var crowd: Array = []
+	for i in 6:
+		crowd.append(_fake("1.0.0.%d" % i, ka, 1))
+	var with_real := RegistryWire.merge_lists([crowd, [_fake("10.9.9.9", ka, 1)]])
+	assert_true((with_real[0]["ips"] as Array).has("10.9.9.9"), "so one registry's junk addresses cannot crowd out another's real one")
+	var flood: Array = []
+	for i in RegistryWire.MAX_LIST:
+		flood.append(_fake("10.2.%d.%d" % [i / 250, i % 250], "%064x" % (i + 1), 1))
+	var mixed := RegistryWire.merge_lists([flood, [_fake("10.0.0.2", kb, 1)]])
+	assert_eq(mixed.size(), RegistryWire.MAX_LIST, "the merged list is capped")
+	assert_true(mixed.any(func(m: Dictionary) -> bool: return str(m["key"]) == kb),
+		"and one answer full of throwaway keys does not push another answer's servers out of it")
 
 func _test_recent_key() -> void:
 	var path := "user://test_recent_key.json"
@@ -307,14 +359,17 @@ func _test_recent_key() -> void:
 	assert_eq(str(RecentServers.load_list(path)[0]["key"]), key, "and kept when the address is joined again")
 	RecentServers.remember_key("play.example.org:7000", "not hex", path)
 	assert_eq(str(RecentServers.load_list(path)[0]["key"]), key, "a malformed key is ignored")
-	assert_true(RecentServers.key_changed(e, { "rtt_ms": 5, "verified": false }), "an answer that does not verify under it is flagged")
-	assert_false(RecentServers.key_changed(e, { "rtt_ms": 5, "verified": true }), "a verified one is not")
-	assert_false(RecentServers.key_changed({ "key": "" }, { "rtt_ms": 5, "verified": false }), "nor a server with no key yet")
-	assert_eq(MainMenu.recent_answer_text(e, { "rtt_ms": 5, "verified": false }), I18n.t("menu.join.key_changed"), "the row shows the warning")
+	var signed_other := { "rtt_ms": 5, "verified": false, "status": { "signed": true } }
+	assert_true(RecentServers.key_changed(e, signed_other), "an answer signed by another key is flagged")
+	assert_false(RecentServers.key_changed(e, { "rtt_ms": 5, "verified": true, "status": { "signed": true } }), "a verified one is not")
+	assert_false(RecentServers.key_changed(e, { "rtt_ms": 5, "verified": false, "status": { "signed": false } }),
+		"nor an unsigned one (a host past its signing budget proves nothing)")
+	assert_false(RecentServers.key_changed({ "key": "" }, signed_other), "nor a server with no key yet")
+	assert_eq(MainMenu.recent_answer_text(e, signed_other), I18n.t("menu.join.key_changed"), "the row shows the warning")
 	assert_eq(MainMenu.recent_answer_text(e, { "rtt_ms": 5, "verified": true }), I18n.t("menu.join.ping", ["5"]), "or its ping")
 	var cats: Dictionary = I18n.parse_csv("res://locale/ui.csv")["catalog"]
 	for loc in ["en", "pt_BR"]:
-		for k in ["menu.join.key_changed", "menu.public.col_key", "menu.public.fingerprint"]:
+		for k in ["menu.join.key_changed", "menu.join.fail_host_key", "menu.public.col_key", "menu.public.fingerprint"]:
 			assert_true(str((cats.get(loc, {}) as Dictionary).get(k, "")).strip_edges() != "", "%s has %s" % [loc, k])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
@@ -360,7 +415,11 @@ func _test_gossip() -> void:
 	var r1 := _registry([])
 	var r2 := _registry([])
 	r1.peers = ["127.0.0.1:%d" % r2.local_port()]
+	r1._peer_buckets["127.0.0.1"] = true
+	r2.peers = ["127.0.0.1:%d" % r1.local_port()]
+	r2._peer_buckets["127.0.0.1"] = true
 	r1.gossip_ms = 200
+	r2.gossip_ms = 200
 	var info := INFO.duplicate()
 	info["status_port"] = host.local_port()
 	var hb: Dictionary = r1.handle("127.0.0.1", RegistryWire.heartbeat(RegistryWire.signed_entry(info, _a, 20)), Time.get_ticks_msec())
@@ -374,13 +433,28 @@ func _test_gossip() -> void:
 	assert_eq(r1.table.listed().size(), 1, "the first registry lists it after its back-probe")
 	assert_eq(r2.table.listed().size(), 1, "the second lists it by gossip, after its own back-probe")
 	assert_true(r1.gossip_rounds <= 3, "within a couple of gossip rounds (%d)" % r1.gossip_rounds)
+	# A `--peer-list` server: it gossips with the first registry, which does not name it; it learns by the pull.
+	var r3 := _registry([])
+	r3.peers = ["127.0.0.1:%d" % r1.local_port()]
+	r3.gossip_ms = 200
+	deadline = Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline and r3.table.listed().is_empty():
+		r1.poll()
+		r3.poll()
+		host.poll()
+		OS.delay_msec(5)
+	assert_eq(r3.table.listed().size(), 1, "a peer list no registry names fills from its registries' replies")
 	r1.stop()
 	for i in 20:
 		r2.poll()
 		host.poll()
 	assert_eq(r2.table.listed().size(), 1, "the first registry stops: the second still lists the host")
 	assert_eq(r2.handle("198.51.100.7", { "type": "list" }, Time.get_ticks_msec())["servers"].size(), 1, "and answers a client with it")
-	for n in [host, r1, r2]:
+	# A push from an address that is not a peer adds nothing (it only gets the pull).
+	var stranger: Dictionary = r2.handle("198.51.100.8", RegistryWire.gossip([_with_ip(RegistryWire.signed_entry(INFO, _b, 1), "203.0.113.77")]), Time.get_ticks_msec())
+	assert_eq([str(stranger["type"]), int(stranger["queued"]), (stranger["servers"] as Array).size()], ["gossip_ok", 0, 1],
+		"a stranger's push is not queued, and it gets the listed entries back")
+	for n in [host, r1, r2, r3]:
 		n.stop()
 		n.free()
 

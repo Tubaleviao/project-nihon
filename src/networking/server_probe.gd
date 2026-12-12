@@ -13,7 +13,7 @@ extends RefCounted
 ## in the socket's queue for the next frame.
 
 const ServerStatus := preload("res://src/networking/server_status.gd")
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const NativeLoader := preload("res://src/core/native_loader.gd")
 const NetAddress := preload("res://src/networking/net_address.gd")
 
@@ -71,7 +71,7 @@ func query_ip(ip: String, status_port: int, key: String, now_ms: int = Time.get_
 	var ext := Crypto.new().generate_random_bytes(ServerStatus.NONCE_EXT_BYTES)
 	if _udp.set_dest_address(ip, status_port) != OK:
 		return false
-	var q := ServerStatus.encode_query(nonce, ext)
+	var q := ServerStatus.encode_query(nonce, ext, not expect_key.is_empty())
 	if _udp.put_packet(q) != OK:
 		return false
 	_sent[nonce] = { "key": key, "at": now_ms, "nonce16": ServerStatus.query_nonce(q), "expect": expect_key }
@@ -103,7 +103,8 @@ func discover(status_port: int, key: String = "lan", targets: Array = LAN_TARGET
 
 ## What arrived since the last call: [{key, ip, rtt_ms, status, at, verified}] (status as
 ## `ServerStatus.decode_answer`; `verified` when the query named an expected key and the answer is signed by it over
-## this query's nonce). A keyed query is answered once: a second answer to its nonce is dropped.
+## this query's nonce). A keyed query is done once a verified answer came; an unverified one is reported (verified
+## false) and the query stays open until QUERY_TTL_MS.
 func poll(now_ms: int = Time.get_ticks_msec()) -> Array:
 	var out: Array = []
 	if _udp == null:
@@ -125,8 +126,10 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> Array:
 		if not expect.is_empty() and bool(status["signed"]):
 			verifies += 1
 			verified = ServerStatus.verify_answer(packet, q["nonce16"], expect)
-		if not expect.is_empty():
-			_sent.erase(int(status["nonce"]))   # a keyed query is directed: one answer (LAN discovery's has many)
+		if verified:
+			_sent.erase(int(status["nonce"]))   # answered for its key: done (LAN discovery's query has many answers)
+		# An answer that does not verify leaves the nonce open: a datagram raced in by someone who saw the query
+		# cannot stop the real host's signed answer from counting.
 		out.append({ "key": str(q["key"]), "ip": ip, "rtt_ms": maxi(0, now_ms - int(q["at"])), "status": status, "at": now_ms,
 			"verified": verified })
 	for nonce in _sent.keys():

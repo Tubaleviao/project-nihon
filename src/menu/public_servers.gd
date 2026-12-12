@@ -23,11 +23,13 @@ const ServerStatus := preload("res://src/networking/server_status.gd")
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const RegistryClient := preload("res://src/networking/registry_client.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
-const Ed25519 := preload("res://src/networking/ed25519.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const NativeLoader := preload("res://src/core/native_loader.gd")
 
 const DEFAULT_CACHE_PATH := "user://server_list.json"
 const PARALLEL := 16
+## On the GDScript Ed25519 (one verify a frame) fewer queries are in flight, so answers are checked before they time out.
+const PARALLEL_GD := 4
 const QUERY_TIMEOUT_MS := 2000
 ## While the tab shows, the list is fetched again this often.
 const REFRESH_MS := 15000
@@ -116,13 +118,17 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> bool:
 			save_cache(cache_path, entries)
 		else:
 			notice = "menu.public.error_fetch"
+			_attempt.clear()   # every registry down: the cached list's servers are asked again, from their first address
+			_queue_all(now_ms)
 	for k in _inflight.keys():
 		if now_ms - int(_inflight[k]) > QUERY_TIMEOUT_MS:
 			_inflight.erase(k)
 			_next_address(str(k))
-	var budget := VERIFY_PER_POLL if NativeLoader.use_native(Ed25519.NATIVE, "verify") else VERIFY_PER_POLL_GD
+	var native := NativeLoader.use_native(Ed25519.NATIVE, "verify")
+	var budget := VERIFY_PER_POLL if native else VERIFY_PER_POLL_GD
+	var parallel := PARALLEL if native else PARALLEL_GD
 	var deferred: Array = []
-	while _inflight.size() < PARALLEL and not _queue.is_empty():
+	while _inflight.size() < parallel and not _queue.is_empty():
 		var e: Dictionary = _queue.pop_front()
 		var key := str(e["key"])
 		if not entry_checked.has(_check_key(e)):
@@ -132,6 +138,8 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> bool:
 			budget -= 1
 			entry_checked[_check_key(e)] = RegistryWire.verify_entry(e)
 		if not bool(entry_checked[_check_key(e)]):
+			if fall_back(e):
+				deferred.append(e)   # the next signed entry for this key is checked on the next pass
 			continue   # a forged or altered entry is never asked, never shown
 		var ip := address_of(e)
 		if ip == "" or _inflight.has(key):
@@ -140,16 +148,27 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> bool:
 			_inflight[key] = now_ms
 	_queue = deferred + _queue
 	for ans in _probe.poll(now_ms):
+		if not bool(ans.get("verified", false)):
+			continue   # not (yet) signed for the key: the query stays open, and its timeout moves to the next address
 		var key := str(ans["key"]).trim_prefix("pub:")
 		_inflight.erase(key)
 		if apply_answer(key, ans):
 			changed = true
-		elif not answers.has(key):
-			_next_address(key)
 	return changed
 
 func _check_key(e: Dictionary) -> String:
-	return "%s|%d" % [str(e["key"]), int(e["seq"])]
+	return "%s|%d|%s" % [str(e["key"]), int(e["seq"]), (e["sig"] as PackedByteArray).hex_encode()]
+
+## Entry `e`'s signature failed: take its next candidate (`RegistryWire.merge_lists`) in its place, keeping its
+## addresses. False when there is none left.
+func fall_back(e: Dictionary) -> bool:
+	var cands: Array = e.get("candidates", [])
+	if cands.is_empty():
+		return false
+	var c: Dictionary = cands.pop_front()
+	for f in RegistryWire.ENTRY_FIELDS + ["sig", "public_key", "fingerprint"]:
+		e[f] = c[f]
+	return true
 
 ## The address of `e` asked now: its `ips` in order, moving on when one does not answer for the key.
 func address_of(e: Dictionary) -> String:
@@ -282,6 +301,7 @@ static func row_of(e: Dictionary, ans: Dictionary) -> Dictionary:
 		"address": NetAddress.format(str(e["ip"]), int(e["game_port"])),
 		"answered": answered,
 		"fingerprint": HostKey.short_fingerprint(str(e.get("fingerprint", ""))),
+		"host_key": str(e.get("key", "")),
 	}
 
 ## The texts of one row's columns, in the active locale: {name, region, players, ping, version}.
@@ -308,14 +328,18 @@ static func load_cache(path: String) -> Array:
 		return []
 	return RegistryWire.decode_list({ "type": "list", "servers": (json.data as Dictionary).get("servers", []) })
 
-## Save merged entries, one server per address each has, so `load_cache` + `merge_lists` restores them.
+## Save merged entries, one server per address and signed entry (the chosen one and its candidates, none of them
+## checked yet when the list is saved), so `load_cache` + `merge_lists` restores them.
 static func save_cache(path: String, list: Array) -> void:
 	var flat: Array = []
 	for e in list:
-		for ip in e.get("ips", [e["ip"]]):
-			var one: Dictionary = e.duplicate()
-			one["ip"] = str(ip)
-			flat.append(one)
+		for signed in [e] + (e.get("candidates", []) as Array):
+			for ip in e.get("ips", [e["ip"]]):
+				var one: Dictionary = (signed as Dictionary).duplicate()
+				one.erase("candidates")
+				one["ip"] = str(ip)
+				one["players"] = int(e.get("players", 0))
+				flat.append(one)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return

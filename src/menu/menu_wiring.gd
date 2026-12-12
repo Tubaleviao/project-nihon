@@ -142,6 +142,10 @@ const MENU_PUBLIC_FIND_ARG := "--menu-public-find"
 const MENU_PUBLIC_CACHED_ARG := "--menu-public-cached"
 const PUBLIC_FOUND_LINE := "[Menu] public list found"
 var _find_name: String = ""
+## Phase 299 — the address a menu join is entering, until its world arrives.
+var _join_address: String = ""
+## Phase 299 — the host key a join from the public list expects its hello to name (hex), "" for any.
+var _expected_host_key: String = ""
 var _find_join: bool = false
 var _find_noticed: bool = false
 
@@ -245,6 +249,7 @@ func apply_choice(choice: Dictionary) -> bool:
 		root._is_server = false
 		root._host_address = str(checked["address"])
 		root._friend_code_arg = str(checked["friend"])
+		_expected_host_key = str(choice.get("host_key", ""))   # Phase 299: a public row names its key
 		world = {}
 		return true
 	if mode == "host":
@@ -279,12 +284,33 @@ func start(choice: Dictionary) -> void:
 ## Phase 299 — once the joined host's world arrives, its recent-server entry remembers the key its hello named, so the
 ## Join screen can warn when the address later answers for another key.
 func _remember_host_key_on_join(address: String) -> void:
-	GameBus.world_snapshot_received.connect(func(_d: Dictionary) -> void:
-		if root == null or root._networking == null:
-			return
-		var key := str(root._networking._m3.hello_host_key)
-		if key != "":
-			RecentServers.remember_key(address, key), CONNECT_ONE_SHOT)
+	_join_address = address
+	connect_bus(GameBus.world_snapshot_received, _remember_host_key)
+
+## Through `connect_bus`, so it goes with this root (`unwire`) when a join fails and the menu comes back.
+## A join from the public list was to the host whose signed entry and status answer named `_expected_host_key`: a
+## hello that named another key (an address relaying another host's status port, or a host re-keyed since the list
+## was fetched) ends the join with `menu.join.fail_host_key` before the world is shown, instead of entering silently.
+func _remember_host_key(_d: Dictionary) -> void:
+	if _join_address == "" or root == null or not is_instance_valid(root) or root._networking == null:
+		return
+	var key := str(root._networking._m3.hello_host_key)
+	var address := _join_address
+	_join_address = ""   # once per join
+	if host_key_refusal(_expected_host_key, key) != "":
+		print("[Menu] the host's key is not the listed one — leaving")
+		var net: Node = root._networking
+		join_failed(host_key_refusal(_expected_host_key, key))   # first: the disconnect's own "lost host" is then ignored
+		if is_instance_valid(net):
+			net.disconnect_all()
+		return
+	if key != "":
+		RecentServers.remember_key(address, key)
+
+## The refusal a join gets when the host's hello named `hello_key` and the list named `expected` (both hex): "" when
+## nothing was expected or they match.
+static func host_key_refusal(expected: String, hello_key: String) -> String:
+	return "" if expected == "" or expected == hello_key else "menu.join.fail_host_key"
 
 ## Point the authoritative save at the chosen world and adopt its seed before the world boot (a world
 ## record on disk still wins, see `PersistenceWiring.load_world_records`). A no-op for any other boot.
