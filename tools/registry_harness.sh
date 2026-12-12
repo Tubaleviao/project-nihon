@@ -11,6 +11,16 @@
 #   • the client does not then join Beta from the list (`[Menu] joining Beta`, then the joined line) and exit 0;
 #   • any process exits non-zero, or a deadline passes.
 #
+# Phase 299 — a second registry (`--registry BASE+6`) gossips with the first every GOSSIP_S seconds; the hosts announce
+# to the first only. It also fails when:
+#
+#   • the second registry does not list both hosts within two gossip rounds (plus the back-probe's slack) of the first
+#     listing them;
+#   • after the driver stops the first registry, a client that knows only the second does not find Beta, verified
+#     (`--menu-public-find Beta`), and save its list;
+#   • after the driver stops the second registry too, a client with every registry down does not show its cached list
+#     (`menu.public.error_fetch`) and join Beta from it (`--menu-public-find Beta --menu-public-cached`).
+#
 # The client keeps its cached list and recent servers under user://registry-harness/ and each host its save there, so
 # a run never touches a player's own files.
 #
@@ -18,7 +28,8 @@
 #   GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/registry_harness.sh
 #
 # Env knobs: GODOT (binary), REGISTRY_HARNESS_LOGDIR (default a fresh mktemp -d), REGISTRY_HARNESS_PORT (the base
-# port, default 7720: the registry on it, Alpha on +2/+3, Beta on +4/+5), REGISTRY_HARNESS_ADDRESS (127.0.0.1 or
+# port, default 7720: the registry on it, Alpha on +2/+3, Beta on +4/+5, the second registry on +6),
+# REGISTRY_HARNESS_ADDRESS (127.0.0.1 or
 # ::1, default 127.0.0.1; ::1 on a runner without it is skipped with a logged reason).
 set -uo pipefail
 
@@ -30,6 +41,9 @@ LOGDIR="${REGISTRY_HARNESS_LOGDIR:-$(mktemp -d)}"
 DROP_LIMIT_S=100
 SHOW_TIMEOUT_S=180
 JOIN_TIMEOUT_S=180
+GOSSIP_S=5
+# Two gossip rounds, plus the back-probe and the GDScript verify budget (one signature a frame without the native library).
+GOSSIP_LIMIT_S=$((2 * GOSSIP_S + 20))
 FAILURES=0
 
 fail() { echo "::error::registry-harness: $*"; FAILURES=$((FAILURES + 1)); }
@@ -40,13 +54,13 @@ if ! [[ "$BASE" =~ ^[0-9]+$ ]] || [ "$BASE" -lt 1 ] || [ "$BASE" -gt 65530 ]; th
   exit 2
 fi
 case "$ADDRESS" in
-  127.0.0.1) REGISTRY="127.0.0.1:$BASE" ;;
+  127.0.0.1) REGISTRY="127.0.0.1:$BASE"; REGISTRY2="127.0.0.1:$((BASE + 6))" ;;
   ::1)
     if ! { ip -6 addr show dev lo 2>/dev/null | grep -q '::1/128'; }; then
       echo "registry-harness: skipped — this runner has no IPv6 loopback (::1)"
       exit 0
     fi
-    REGISTRY="[::1]:$BASE" ;;
+    REGISTRY="[::1]:$BASE"; REGISTRY2="[::1]:$((BASE + 6))" ;;
   *) echo "::error::registry-harness: REGISTRY_HARNESS_ADDRESS must be 127.0.0.1 or ::1 (got '$ADDRESS')" >&2; exit 2 ;;
 esac
 if ! command -v "$GODOT" >/dev/null 2>&1 && [ ! -x "$GODOT" ]; then
@@ -55,8 +69,8 @@ if ! command -v "$GODOT" >/dev/null 2>&1 && [ ! -x "$GODOT" ]; then
 fi
 # A stale process on one of the ports would answer instead of ours.
 if command -v ss >/dev/null 2>&1; then
-  if ss -ltn 2>/dev/null | grep -qE ":$BASE " || ss -lun 2>/dev/null | grep -qE ":($((BASE + 2))|$((BASE + 3))|$((BASE + 4))|$((BASE + 5))) "; then
-    echo "::error::registry-harness: a port in $BASE-$((BASE + 5)) is already in use" >&2
+  if ss -ltn 2>/dev/null | grep -qE ":($BASE|$((BASE + 6))) " || ss -lun 2>/dev/null | grep -qE ":($((BASE + 2))|$((BASE + 3))|$((BASE + 4))|$((BASE + 5))) "; then
+    echo "::error::registry-harness: a port in $BASE-$((BASE + 6)) is already in use" >&2
     exit 2
   fi
 fi
@@ -66,10 +80,13 @@ REG_LOG="$LOGDIR/registry.log"
 A_LOG="$LOGDIR/host-alpha.log"
 B_LOG="$LOGDIR/host-beta.log"
 C_LOG="$LOGDIR/client.log"
-REG_PID=""; A_PID=""; B_PID=""; C_PID=""
+REG2_LOG="$LOGDIR/registry2.log"
+F_LOG="$LOGDIR/client-find.log"
+K_LOG="$LOGDIR/client-cached.log"
+REG_PID=""; REG2_PID=""; A_PID=""; B_PID=""; C_PID=""
 
 cleanup() {
-  for pid in "$C_PID" "$A_PID" "$B_PID" "$REG_PID"; do
+  for pid in "$C_PID" "$A_PID" "$B_PID" "$REG_PID" "$REG2_PID"; do
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
       kill "$pid" 2>/dev/null
       wait "$pid" 2>/dev/null
@@ -101,9 +118,12 @@ note "godot:    $GODOT"
 note "logs:     $LOGDIR"
 note "registry: $REGISTRY"
 
-"$GODOT" --headless --path "$REPO_ROOT" -- --registry "$BASE" >"$REG_LOG" 2>&1 &
+"$GODOT" --headless --path "$REPO_ROOT" -- --registry "$BASE" --registries "$REGISTRY2" --gossip-s "$GOSSIP_S" >"$REG_LOG" 2>&1 &
 REG_PID=$!
+"$GODOT" --headless --path "$REPO_ROOT" -- --registry "$((BASE + 6))" --registries "$REGISTRY" --gossip-s "$GOSSIP_S" >"$REG2_LOG" 2>&1 &
+REG2_PID=$!
 wait_line "$REG_LOG" "[Registry] listening on port $BASE" "$REG_PID" 60 "the registry" || exit 1
+wait_line "$REG2_LOG" "[Registry] listening on port $((BASE + 6))" "$REG2_PID" 60 "the second registry" || exit 1
 
 host() {  # name port save
   exec "$GODOT" --headless --path "$REPO_ROOT" -- --server --public --port "$2" --world-name "$1" --region sa \
@@ -116,6 +136,25 @@ B_PID=$!
 wait_line "$A_LOG" "listening on port $((BASE + 2))" "$A_PID" 300 "host Alpha" || exit 1
 wait_line "$B_LOG" "listening on port $((BASE + 4))" "$B_PID" 300 "host Beta" || exit 1
 note "both hosts listening"
+
+# Phase 299 — gossip: the hosts announce to the first registry only; the second lists them within two rounds.
+listed_count() { grep -c "^\[Registry\] listed" "$1" 2>/dev/null || true; }
+end=$(( $(date +%s) + 240 ))
+while [ "$(listed_count "$REG_LOG")" -lt 2 ]; do
+  if [ "$(date +%s)" -gt "$end" ]; then fail "the first registry did not list both hosts"; tail -n 30 "$REG_LOG"; exit 1; fi
+  sleep 0.5
+done
+LISTED_AT=$(date +%s)
+end=$(( LISTED_AT + GOSSIP_LIMIT_S ))
+while [ "$(listed_count "$REG2_LOG")" -lt 2 ]; do
+  if [ "$(date +%s)" -gt "$end" ]; then
+    fail "the second registry did not list both hosts within ${GOSSIP_LIMIT_S}s of the first (gossip every ${GOSSIP_S}s)"
+    tail -n 30 "$REG2_LOG"
+    exit 1
+  fi
+  sleep 0.5
+done
+note "the second registry listed both hosts $(( $(date +%s) - LISTED_AT ))s after the first (gossip)"
 
 "$GODOT" --headless --path "$REPO_ROOT" -- --menu-public-join --registries "$REGISTRY" >"$C_LOG" 2>&1 &
 C_PID=$!
@@ -162,7 +201,31 @@ if ! grep -q "^\[Server\] joined player" "$B_LOG"; then
   fail "Beta never logged the client joining"
 fi
 
-for log in "$REG_LOG" "$B_LOG" "$C_LOG"; do
+# Phase 299 — the first registry goes away: a client that knows only the second still lists Beta, verified.
+note "stopping the first registry"
+kill "$REG_PID" 2>/dev/null
+wait "$REG_PID" 2>/dev/null
+REG_PID=""
+"$GODOT" --headless --path "$REPO_ROOT" -- --menu-public-find Beta --registries "$REGISTRY2" >"$F_LOG" 2>&1
+rc=$?
+if [ "$rc" -ne 0 ] || ! grep -q "^\[Menu\] public list found Beta key " "$F_LOG"; then
+  fail "with the first registry down, the client did not find Beta from the second (exit $rc)"
+  tail -n 30 "$F_LOG"
+fi
+
+# Every registry down: the client shows its cached list and joins from it.
+note "stopping the second registry"
+kill "$REG2_PID" 2>/dev/null
+wait "$REG2_PID" 2>/dev/null
+REG2_PID=""
+"$GODOT" --headless --path "$REPO_ROOT" -- --menu-public-find Beta --menu-public-cached --registries "$REGISTRY2" >"$K_LOG" 2>&1
+rc=$?
+grep -q "^\[Menu\] public notice menu.public.error_fetch" "$K_LOG" || fail "with every registry down, the client did not say it shows the saved list"
+grep -q "^\[Menu\] joining Beta from the cached list" "$K_LOG" || fail "with every registry down, the client did not join Beta from its cached list"
+grep -q "^\[Menu\] joined from the main menu" "$K_LOG" || fail "the cached-list join did not complete"
+[ "$rc" -eq 0 ] || { fail "the cached-list client exited $rc"; tail -n 30 "$K_LOG"; }
+
+for log in "$REG_LOG" "$REG2_LOG" "$B_LOG" "$C_LOG" "$F_LOG" "$K_LOG"; do
   if grep -qE "SCRIPT ERROR|Parse Error|Compile Error" "$log"; then
     fail "$(basename "$log") has a script error"
     grep -nE "SCRIPT ERROR|Parse Error|Compile Error" "$log" | head -5

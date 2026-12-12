@@ -9,16 +9,34 @@ extends Node
 ## table change. The
 ## back-probe (`RegistryTable`) goes out from one UDP socket (`ServerProbe`), so an entry is listed only once the
 ## host at the heartbeat's source IP answered on its status port.
+##
+## Phase 299 — the back-probe must come back signed by the entry's key over the probe's nonce. Every GOSSIP_S seconds
+## (`gossip_ms`) the registry pushes its listed entries, GOSSIP_BATCH at a time, to every registry in `peers`
+## (`--registries` on a registry boot), and takes the pushes of others through the table's rate-limited queue,
+## verifying at most VERIFY_PER_POLL signatures a frame (VERIFY_PER_POLL_GD on the GDScript reference). A server
+## announced to one registry so appears on the others, and a registry that goes away takes nothing with it.
 
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const RegistryTable := preload("res://src/networking/registry_table.gd")
 const RegistryExchange := preload("res://src/networking/registry_exchange.gd")
 const ServerProbe := preload("res://src/networking/server_probe.gd")
+const RegistryClient := preload("res://src/networking/registry_client.gd")
+const Ed25519 := preload("res://src/networking/ed25519.gd")
+const NativeLoader := preload("res://src/core/native_loader.gd")
 
 const MAX_CONNECTIONS := 64
 const MAX_PER_IP := 4
 ## Connections taken per frame at most, so a connect flood cannot stall the frame.
 const MAX_ACCEPTS_PER_POLL := 32
+const VERIFY_PER_POLL := 32
+const VERIFY_PER_POLL_GD := 1
+
+## Registries this one gossips with (addresses, `RegistryWire.parse_registry` rules).
+var peers: Array = []
+var gossip_ms: int = RegistryWire.GOSSIP_S * 1000
+var gossip_rounds: int = 0
+var _gossip := RegistryClient.new()
+var _next_gossip_ms: int = 0
 
 var table := RegistryTable.new()
 var _server: TCPServer = null
@@ -47,9 +65,12 @@ func start(port: int, bind_address: String = "*") -> Error:
 		stop()
 		return err
 	print("[Registry] listening on port %d" % port)
+	if not peers.is_empty():
+		print("[Registry] gossiping with %s every %d s" % [", ".join(PackedStringArray(peers)), gossip_ms / 1000])
 	return OK
 
 func stop() -> void:
+	_gossip.cancel()
 	for x in _open:
 		x.close()
 	_open.clear()
@@ -85,18 +106,39 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> void:
 		if x.finished():
 			x.close()
 			_open.erase(x)
+	var budget := VERIFY_PER_POLL if NativeLoader.use_native(Ed25519.NATIVE, "verify") else VERIFY_PER_POLL_GD
+	table.take_gossip(now_ms, budget)
 	for p in table.probe_due():
-		if _probe.query_ip(str(p["ip"]), int(p["status_port"]), str(p["key"]), now_ms):
+		if _probe.query_ip(str(p["ip"]), int(p["status_port"]), str(p["key"]), now_ms, p["public_key"]):
 			table.probe_sent(str(p["key"]), now_ms)
 		else:
 			break   # the probe's pending table is full: the rest stay due for a later frame
 	for ans in _probe.poll(now_ms):
-		if table.probe_answered(str(ans["key"]), str(ans["ip"]), ans["status"]):
+		var was_listed := bool(table.entries.get(str(ans["key"]), {}).get("listed", true))
+		if table.probe_answered(str(ans["key"]), str(ans["ip"]), ans["status"], bool(ans["verified"]), now_ms) and not was_listed:
 			print("[Registry] listed %s (%s)" % [str(ans["key"]), str(ans["status"]["world_name"])])
+	_poll_gossip(now_ms)
 	if now_ms - _last_sweep_ms >= 1000:
 		_last_sweep_ms = now_ms
 		for key in table.sweep(now_ms):
 			print("[Registry] dropped %s" % str(key))
+
+## Push the listed entries to every peer each gossip round, and log what came back.
+func _poll_gossip(now_ms: int) -> void:
+	if peers.is_empty():
+		return
+	if now_ms >= _next_gossip_ms and not _gossip.busy():
+		_next_gossip_ms = now_ms + gossip_ms
+		var listed := table.listed()
+		for i in range(0, maxi(listed.size(), 1), RegistryWire.GOSSIP_BATCH):
+			if listed.is_empty():
+				break
+			_gossip.send_gossip(peers, listed.slice(i, i + RegistryWire.GOSSIP_BATCH), now_ms)
+		gossip_rounds += 1
+	for r in _gossip.poll(now_ms):
+		var msg: Dictionary = r["message"]
+		if not bool(r["ok"]) or str(msg.get("type", "")) != "gossip_ok":
+			print("[Registry] gossip to %s failed: %s" % [r["registry"], str(msg.get("code", r["error"]))])
 
 ## The reply to one request from `ip`. Pure apart from the table and the list-query rate limit, so the suite drives
 ## it without sockets.
@@ -107,6 +149,11 @@ func handle(ip: String, msg: Dictionary, now_ms: int) -> Dictionary:
 			if not bool(r["ok"]):
 				return { "type": "error", "code": str(r["code"]) }
 			return { "type": "heartbeat_ok", "listed": bool(r["listed"]), "interval_s": table.interval_s }
+		"gossip":
+			var n := table.offer_gossip(ip, RegistryWire.decode_list(msg, "gossip"), now_ms)
+			if n < 0:
+				return { "type": "error", "code": "rate_limited" }
+			return { "type": "gossip_ok", "queued": n }
 		"list":
 			if not _admit_list(ip, now_ms):
 				return { "type": "error", "code": "rate_limited" }
@@ -158,7 +205,7 @@ func _accept(now_ms: int) -> void:
 		if _open.size() >= MAX_CONNECTIONS or _open_from(RegistryTable.bucket(ip)) >= MAX_PER_IP:
 			tcp.disconnect_from_host()
 			continue
-		_open.append(RegistryExchange.accept(tcp, RegistryWire.MAX_REQUEST_BYTES, now_ms))
+		_open.append(RegistryExchange.accept(tcp, RegistryWire.MAX_GOSSIP_BYTES, now_ms))
 
 ## Open connections from the address bucket `b` (an IPv4 address or an IPv6 /64).
 func _open_from(b: String) -> int:

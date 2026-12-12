@@ -2,6 +2,7 @@
 
 #include "native_bake.h"
 #include "native_chunk_builder.h"
+#include "native_ed25519.h"
 #include "native_world_shape.h"
 
 #include <godot_cpp/godot.hpp>
@@ -15,6 +16,7 @@ void initialize_nihon_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(NativeChunkBuilder);
 	GDREGISTER_CLASS(NativeWorldShape);   // Phase 248
 	GDREGISTER_CLASS(NativeBake);   // Phase 245
+	GDREGISTER_CLASS(NativeEd25519);   // Phase 299
 }
 
 void uninitialize_nihon_native(ModuleInitializationLevel p_level) {

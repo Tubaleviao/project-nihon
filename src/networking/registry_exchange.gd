@@ -45,7 +45,7 @@ func _start_dial(ip: String, port: int, request: Dictionary, reply_cap: int, now
 	peer_ip = ip
 	_deadline_ms = now_ms + RegistryWire.EXCHANGE_TIMEOUT_MS
 	_reader = RegistryWire.Reader.new(reply_cap)
-	_out = RegistryWire.frame(request)
+	_out = RegistryWire.frame(request, RegistryWire.MAX_GOSSIP_BYTES)   # built here, never a peer's: the largest request cap
 	_tcp = StreamPeerTCP.new()
 	if _out.is_empty() or not ip.is_valid_ip_address() or _tcp.connect_to_host(ip, port) != OK:
 		_fail("connect")

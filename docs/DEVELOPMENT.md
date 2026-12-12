@@ -49,8 +49,10 @@ GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/net_harness.sh
 # 2b. The server-list harness (Phase 298). A registry, two `--public` dedicated servers ("Alpha" and
 #    "Beta") and a client that opens the main menu's Public servers tab, on loopback: the list must
 #    show both with players and ping, Alpha (stopped by the driver) must leave it within 100 s, and
-#    the client then joins Beta from it. About 3 minutes. REGISTRY_HARNESS_ADDRESS=::1 runs it on
-#    IPv6; REGISTRY_HARNESS_PORT (default 7720) is the base of the six ports it uses.
+#    the client then joins Beta from it. Phase 299: a second registry must list both hosts by
+#    gossip, keep Beta after the first stops, and with both down a client joins Beta from its
+#    cached list. About 4 minutes. REGISTRY_HARNESS_ADDRESS=::1 runs it on IPv6;
+#    REGISTRY_HARNESS_PORT (default 7720) is the base of the seven ports it uses.
 GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/registry_harness.sh
 
 # 3. The same harness under a link profile (Phase 135): lan, wan_br (60 ms ± 15 ms, 1% loss)
@@ -134,6 +136,9 @@ JSON frame with a size cap (`src/networking/registry_wire.gd`).
 | `--registries <a,b>` | any | The registries to use, overriding the player's saved list and `config/registries.json`. |
 | `--region <tag>` | a dedicated server | `sa`, `na`, `eu`, `af`, `as` or `oc`; shown translated in the list. |
 | `--save-dir user://…/` | a dedicated server | Its own save folder (two servers on one machine). |
+| `--registries <a,b>` | a registry | Phase 299: the other registries this one gossips with (none without the flag). |
+| `--gossip-s <seconds>` | a registry | Phase 299: seconds between gossip rounds (default 180). |
+| `--peer-list` | a dedicated server | Phase 299: also serve the list this server has seen, on TCP at its game port, as a registry that gossips with its registries. |
 
 A heartbeat goes over TCP, so its source address cannot be spoofed, and once over each address family the registry
 resolves to. The registry takes the server's IP from the connection, never from the heartbeat, and lists the entry
@@ -144,6 +149,16 @@ connections and 4,096 entries, 256 of them unverified. A community runs its own 
 in the Join screen's Public servers tab (saved under `registries` in `user://settings.json`). An empty list means no
 public list. Clients query each listed server's status port themselves for the ping, players and version they show,
 and cache the last list in `user://server_list.json`.
+
+Phase 299: every host has an Ed25519 key and a world id (`host_key.json`, beside its DTLS certificate). A heartbeat is
+the host's signed entry with a sequence number. The status answer is signed over the query's 16-byte nonce. A
+registry lists an entry only when its back-probe comes back signed by the entry's key, so a copied entry announced
+from another machine is never listed. Registries gossip their listed entries, and each back-probes what it is told
+before listing it. A client merges every registry's answer by host key, keeping the highest sequence number. It shows
+a row only when the entry's signature holds and its own status query came back signed by that key. The row also
+shows the key's short fingerprint. The recent servers remember the key from the last join and warn when an address
+answers for another key. Ed25519 runs natively (`NativeEd25519`) or on the GDScript reference; on the reference a
+host signs at most 2 status answers a second.
 
 ## Admin commands
 

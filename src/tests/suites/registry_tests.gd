@@ -17,6 +17,7 @@ const MainMenu := preload("res://src/menu/main_menu.gd")
 const BootWiring := preload("res://src/core/boot_wiring.gd")
 const MenuWiring := preload("res://src/menu/menu_wiring.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const HostKey := preload("res://src/networking/host_key.gd")
 
 const KEYS := ["menu.join.tab_direct", "menu.public.tab", "menu.public.filter", "menu.public.hide_full",
 	"menu.public.sort_ping", "menu.public.sort_players", "menu.public.refresh", "menu.public.col_name",
@@ -24,7 +25,7 @@ const KEYS := ["menu.join.tab_direct", "menu.public.tab", "menu.public.filter", 
 	"menu.public.players_value", "menu.public.ping_unknown", "menu.public.other_version", "menu.public.fetching",
 	"menu.public.none", "menu.public.none_match", "menu.public.no_registries", "menu.public.error_fetch",
 	"menu.public.error_socket", "menu.public.no_answer", "menu.public.registries", "menu.public.registries_save", "menu.world.public",
-	"menu.region.none"]
+	"menu.region.none", "menu.public.col_key", "menu.public.fingerprint", "menu.join.key_changed"]
 
 func register() -> void:
 	_run_test("registry: an entry is listed only after its host answers the back-probe from the heartbeat's source", _test_back_probe)
@@ -44,11 +45,34 @@ func register() -> void:
 	_run_test("registry: the registry list: --registries, then the saved list, then the repository's seed", _test_registry_list)
 	_run_test("registry: every new string is in both catalogs", _test_catalog)
 
-func _hb(game_port: int = 7000, status_port: int = 7001, extra: Dictionary = {}) -> Dictionary:
-	var m := RegistryWire.heartbeat({ "game_port": game_port, "status_port": status_port, "world_name": "Alpha",
-		"region": "sa", "players": 2, "max_players": 8 })
-	m.merge(extra, true)
+## Phase 299 — table-rule tests use unsigned stand-in entries (a fake signature) with a table that accepts any
+## signature (`_table`); registry_signing_tests.gd covers the real signatures.
+const KEY_A := "abababababababababababababababababababababababababababababababab"
+const KEY_B := "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+const WORLD := "11111111111111111111111111111111"
+const FAKE_SIG := "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+var _seq_counter: int = 1000
+
+## A signed-entry wire form ({entry, sig}) with a fake signature and a fresh sequence number unless `seq` is given.
+func _signed(game_port: int = 7000, status_port: int = 7001, fields: Dictionary = {}, key_hex: String = KEY_A, seq: int = -1) -> Dictionary:
+	_seq_counter += 1
+	var e := { "alg": "ed25519", "key": key_hex, "world_id": WORLD, "seq": seq if seq >= 0 else _seq_counter,
+		"game_port": game_port, "status_port": status_port, "world_name": "Alpha", "region": "sa",
+		"protocol": ServerStatus.PROTOCOL_VERSION, "max_players": 8 }
+	e.merge(fields, true)
+	return { "entry": e, "sig": FAKE_SIG }
+
+## A heartbeat carrying `_signed(...)`; `body` is merged into the message itself (fields a registry must ignore).
+func _hb(game_port: int = 7000, status_port: int = 7001, body: Dictionary = {}, fields: Dictionary = {}, key_hex: String = KEY_A) -> Dictionary:
+	var m := RegistryWire.heartbeat(_signed(game_port, status_port, fields, key_hex))
+	m.merge(body, true)
 	return m
+
+## A table whose signature check accepts anything (the rules under test are not the signature's).
+func _table() -> RegistryTable:
+	var t := RegistryTable.new()
+	t.verify_entry = func(_e: Dictionary) -> bool: return true
+	return t
 
 func _status(game_port: int = 7000, instance: int = 1, players: int = 2, protocol: int = ServerStatus.PROTOCOL_VERSION) -> Dictionary:
 	return { "nonce": 1, "protocol": protocol, "game_port": game_port, "players": players, "max_players": 8,
@@ -62,7 +86,7 @@ func _due(t: RegistryTable, now_ms: int) -> Array:
 	return due
 
 func _test_back_probe() -> void:
-	var t := RegistryTable.new()
+	var t := _table()
 	var r := t.heartbeat("203.0.113.5", _hb(), 0)
 	assert_true(bool(r["ok"]) and not bool(r["listed"]), "a first heartbeat is accepted but not listed")
 	assert_eq(t.listed(), [], "nothing is listed before the back-probe")
@@ -71,9 +95,9 @@ func _test_back_probe() -> void:
 	assert_eq([due[0]["ip"], due[0]["status_port"]], ["203.0.113.5", 7001], "to the heartbeat's source IP and status port")
 	assert_eq(_due(t, 20), [], "and it is sent once")
 	var key := str(due[0]["key"])
-	assert_false(t.probe_answered(key, "198.51.100.9", _status()), "an answer from another IP does not list it")
-	assert_false(t.probe_answered(key, "203.0.113.5", _status(7100)), "nor one naming another game port")
-	assert_true(t.probe_answered(key, "203.0.113.5", _status()), "the host's own answer lists it")
+	assert_false(t.probe_answered(key, "198.51.100.9", _status(), true), "an answer from another IP does not list it")
+	assert_false(t.probe_answered(key, "203.0.113.5", _status(7100), true), "nor one naming another game port")
+	assert_true(t.probe_answered(key, "203.0.113.5", _status(), true), "the host's own answer lists it")
 	assert_eq(t.listed().size(), 1, "and it is in the list")
 	assert_true(bool(t.heartbeat("203.0.113.5", _hb(), 1000)["listed"]), "the next heartbeat's reply says listed")
 	# An unanswered back-probe drops the unverified entry at once; the next heartbeat starts over.
@@ -85,20 +109,20 @@ func _test_back_probe() -> void:
 	t.heartbeat("203.0.113.6", _hb(), 2000 + RegistryTable.PROBE_TIMEOUT_MS + 2)
 	assert_eq(_due(t, 2000 + RegistryTable.PROBE_TIMEOUT_MS + 3).size(), 1, "the next heartbeat is probed again")
 	# A probe the socket could not send stays due.
-	var u := RegistryTable.new()
+	var u := _table()
 	u.heartbeat("203.0.113.8", _hb(), 0)
 	assert_eq(u.probe_due().size(), 1, "due")
 	assert_eq(u.probe_due().size(), 1, "and still due while nobody reported it sent")
 	# The list's counts are the status answer's, never the heartbeat body's.
-	var w := RegistryTable.new()
+	var w := _table()
 	w.heartbeat("203.0.113.9", _hb(7000, 7001, { "players": 65535, "max_players": 65535 }), 0)
-	w.probe_answered(str(_due(w, 0)[0]["key"]), "203.0.113.9", _status(7000, 1, 3))
+	w.probe_answered(str(_due(w, 0)[0]["key"]), "203.0.113.9", _status(7000, 1, 3), true)
 	assert_eq([int(w.listed()[0]["players"]), int(w.listed()[0]["max_players"])], [3, 8], "the listed counts are the back-probe's")
 	w.heartbeat("203.0.113.9", _hb(7000, 7001, { "players": 65535 }), 1000)
 	assert_eq(w.listed().size(), 1, "a listed entry stays listed while its counts are re-asked")
 	var re := _due(w, 1000)
 	assert_eq(re.size(), 1, "each heartbeat of a listed entry asks its status port again")
-	w.probe_answered(str(re[0]["key"]), "203.0.113.9", _status(7000, 1, 5))
+	w.probe_answered(str(re[0]["key"]), "203.0.113.9", _status(7000, 1, 5), true)
 	assert_eq(int(w.listed()[0]["players"]), 5, "and takes the fresh counts")
 	_due(w, 2000)
 	w.heartbeat("203.0.113.9", _hb(), 2000)
@@ -107,19 +131,19 @@ func _test_back_probe() -> void:
 	assert_eq(w.listed().size(), 1, "a listed entry whose refresh probe times out keeps its place until its heartbeats stop")
 
 func _test_body_address_ignored() -> void:
-	var t := RegistryTable.new()
+	var t := _table()
 	t.heartbeat("203.0.113.5", _hb(7000, 7001, { "ip": "8.8.8.8", "address": "8.8.8.8", "host": "8.8.8.8" }), 0)
 	var due := _due(t, 0)
 	assert_eq(str(due[0]["ip"]), "203.0.113.5", "the back-probe goes to the connection's source, not the body's IP")
-	t.probe_answered(str(due[0]["key"]), "203.0.113.5", _status())
+	t.probe_answered(str(due[0]["key"]), "203.0.113.5", _status(), true)
 	assert_eq(str(t.listed()[0]["ip"]), "203.0.113.5", "the listed IP is the source")
 	assert_eq(t.count_for("8.8.8.8"), 0, "the body's IP gets no entry")
 	assert_false(RegistryWire.decode_heartbeat(_hb(7000, 7001, { "ip": "8.8.8.8" })).has("ip"), "the decoder drops it")
 
 func _test_missed_heartbeats() -> void:
-	var t := RegistryTable.new()
+	var t := _table()
 	t.heartbeat("203.0.113.5", _hb(), 0)
-	t.probe_answered(str(_due(t, 0)[0]["key"]), "203.0.113.5", _status())
+	t.probe_answered(str(_due(t, 0)[0]["key"]), "203.0.113.5", _status(), true)
 	var interval := RegistryWire.HEARTBEAT_S * 1000
 	t.heartbeat("203.0.113.5", _hb(), interval)
 	assert_eq(t.sweep(interval + 2 * interval).size(), 0, "two missed heartbeats keep the entry")
@@ -130,13 +154,13 @@ func _test_missed_heartbeats() -> void:
 	assert_true(t.drop_after_ms() <= 3 * interval + 5000, "within the three intervals plus a short grace")
 
 func _test_caps() -> void:
-	var t := RegistryTable.new()
+	var t := _table()
 	for i in RegistryTable.MAX_PER_ADDRESS:
 		assert_true(bool(t.heartbeat("203.0.113.5", _hb(7000 + 2 * i, 7001 + 2 * i), 0)["ok"]), "server %d from one address" % i)
 	var r := t.heartbeat("203.0.113.5", _hb(7100, 7101), 0)
 	assert_eq(str(r.get("code", "")), "address_full", "one more from the same address is refused")
 	assert_true(bool(t.heartbeat("203.0.113.6", _hb(), 0)["ok"]), "another address is not affected")
-	var u := RegistryTable.new()
+	var u := _table()
 	var refused := 0
 	for i in RegistryTable.HEARTBEATS_PER_WINDOW + 5:
 		if str(u.heartbeat("203.0.113.7", _hb(), 0).get("code", "")) == "rate_limited":
@@ -149,14 +173,14 @@ func _test_caps() -> void:
 	assert_true(RegistryTable.bucket("2001:db8:1:2::5") != RegistryTable.bucket("2001:db8:1:3::5"), "another /64 is another")
 	assert_eq(RegistryTable.bucket("0:0:0:0:0:0:0:1"), RegistryTable.bucket("::1"), "expanded and compressed forms agree")
 	assert_eq(RegistryTable.bucket("::ffff:203.0.113.5"), "203.0.113.5", "an IPv4-mapped address counts as its IPv4 address")
-	var v := RegistryTable.new()
+	var v := _table()
 	var ok := 0
 	for i in 40:
 		if bool(v.heartbeat("2001:db8:1:2::%x" % (i + 1), _hb(7000 + 2 * (i % 4), 7001), 0)["ok"]):
 			ok += 1
 	assert_eq(ok, RegistryTable.MAX_PER_ADDRESS, "a /64 gets the per-address cap however many addresses it uses")
 	# Unverified entries have their own cap, below the table's.
-	var x := RegistryTable.new()
+	var x := _table()
 	var full := ""
 	for i in RegistryTable.MAX_PENDING + 1:
 		var r2 := x.heartbeat("10.%d.%d.1" % [i / 250, i % 250], _hb(), 0)
@@ -166,14 +190,14 @@ func _test_caps() -> void:
 	assert_eq(full, "registry_full", "one more is refused")
 
 func _test_status_port_change() -> void:
-	var t := RegistryTable.new()
+	var t := _table()
 	t.heartbeat("203.0.113.5", _hb(), 0)
-	t.probe_answered(str(_due(t, 0)[0]["key"]), "203.0.113.5", _status())
+	t.probe_answered(str(_due(t, 0)[0]["key"]), "203.0.113.5", _status(), true)
 	t.heartbeat("203.0.113.5", _hb(7000, 7555), 100)
 	assert_eq(t.listed(), [], "a heartbeat with a new status port unlists the entry")
 	var due := _due(t, 100)
 	assert_eq(int(due[0]["status_port"]), 7555, "and probes the new port")
-	assert_true(t.probe_answered(str(due[0]["key"]), "203.0.113.5", _status()), "an answer there lists it again")
+	assert_true(t.probe_answered(str(due[0]["key"]), "203.0.113.5", _status(), true), "an answer there lists it again")
 
 func _test_frames() -> void:
 	var f := RegistryWire.frame({ "type": "list" })
@@ -196,52 +220,64 @@ func _test_frames() -> void:
 
 func _test_heartbeat_codec() -> void:
 	var d := RegistryWire.decode_heartbeat(_hb())
-	assert_eq([d["game_port"], d["status_port"], d["world_name"], d["region"], d["players"], d["max_players"]],
-		[7000, 7001, "Alpha", "sa", 2, 8], "a heartbeat round-trips")
-	for bad in [{ "type": "list" }, _hb(0, 7001), _hb(7000, 70000), _hb(7000, 7001, { "game_port": "7000" }),
-			_hb(7000, 7001, { "status_port": 7001.5 })]:
-		assert_eq(RegistryWire.decode_heartbeat(bad), {}, "a malformed heartbeat is refused: %s" % str(bad).left(60))
-	var odd := RegistryWire.decode_heartbeat(_hb(7000, 7001, { "region": "moon", "world_name": "a\nb" + "x".repeat(300), "players": -4 }))
-	assert_eq(str(odd["region"]), "", "an unknown region is none")
-	assert_true(str(odd["world_name"]).to_utf8_buffer().size() <= ServerStatus.NAME_MAX_BYTES and not str(odd["world_name"]).contains("\n"),
-		"a name is cleaned and cut to its cap")
-	assert_eq(int(odd["players"]), 0, "a negative count is 0")
+	assert_eq([d["game_port"], d["status_port"], d["world_name"], d["region"], d["max_players"], d["key"], d["world_id"]],
+		[7000, 7001, "Alpha", "sa", 8, KEY_A, WORLD], "a heartbeat's signed entry round-trips")
+	assert_eq(str(d["fingerprint"]), HostKey.fingerprint(KEY_A.hex_decode()), "with its key's fingerprint")
+	var bads := [{ "type": "list" }, _hb(0, 7001), _hb(7000, 70000), _hb(7000, 7001, {}, { "game_port": "7000" }),
+		_hb(7000, 7001, {}, { "status_port": 7001.5 }), _hb(7000, 7001, {}, { "alg": "rsa3072" }),
+		_hb(7000, 7001, {}, { "key": "abcd" }), _hb(7000, 7001, {}, { "key": KEY_A.to_upper() }),
+		_hb(7000, 7001, {}, { "world_id": "x" }), _hb(7000, 7001, {}, { "seq": -1 }), _hb(7000, 7001, {}, { "seq": 1.5 }),
+		_hb(7000, 7001, {}, { "region": "moon" }), _hb(7000, 7001, {}, { "world_name": "a\nb" }),
+		_hb(7000, 7001, {}, { "world_name": "x".repeat(300) }), _hb(7000, 7001, {}, { "max_players": "8" }),
+		_hb(7000, 7001, { "sig": "00" })]
+	for bad in bads:
+		assert_eq(RegistryWire.decode_heartbeat(bad), {}, "a malformed heartbeat is refused: %s" % str(bad).left(90))
+	var no_entry := _hb()
+	no_entry.erase("entry")
+	assert_eq(RegistryWire.decode_heartbeat(no_entry), {}, "a heartbeat with no signed entry is refused (a pre-299 host)")
 
 func _test_list_codec() -> void:
 	var servers: Array = []
 	for i in RegistryWire.MAX_LIST + 20:
-		servers.append({ "ip": "10.0.%d.%d" % [i / 250, i % 250], "game_port": 7000, "status_port": 7001, "world_name": "W%d" % i,
-			"region": "eu", "protocol": 1, "players": i % 9, "max_players": 8 })
+		var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": "W%d" % i, "region": "eu" }, "%064x" % i)["entry"], FAKE_SIG)
+		d["ip"] = "10.0.%d.%d" % [i / 250, i % 250]
+		d["players"] = i % 9
+		servers.append(d)
 	var reply := RegistryWire.list_reply(servers)
 	assert_eq((reply["servers"] as Array).size(), RegistryWire.MAX_LIST, "a registry never sends more than the cap")
 	var back := RegistryWire.decode_list(JSON.parse_string(JSON.stringify(reply)))
 	assert_eq(back.size(), RegistryWire.MAX_LIST, "the list round-trips through JSON")
-	assert_eq([back[3]["ip"], back[3]["game_port"], back[3]["world_name"], back[3]["region"]], ["10.0.0.3", 7000, "W3", "eu"], "with its fields")
-	var hostile := { "type": "list", "servers": servers.duplicate() }
-	hostile["servers"].append_array(servers)
+	assert_eq([back[3]["ip"], back[3]["game_port"], back[3]["world_name"], back[3]["region"], back[3]["players"]],
+		["10.0.0.3", 7000, "W3", "eu", 3], "with its fields")
+	assert_eq(RegistryWire.entry_bytes(back[3]), RegistryWire.entry_bytes(servers[3]), "and the signed bytes survive JSON's numbers")
+	var hostile := { "type": "list", "servers": reply["servers"].duplicate() }
+	hostile["servers"].append_array(reply["servers"])
 	assert_eq(RegistryWire.decode_list(hostile).size(), RegistryWire.MAX_LIST, "a list over the cap is truncated")
+	var ok := _signed()
 	var junk := { "type": "list", "servers": [
-		{ "ip": "example.org", "game_port": 7000, "status_port": 7001 },
-		{ "ip": "fe80::1%eth0", "game_port": 7000, "status_port": 7001 },
-		{ "ip": "10.0.0.1", "game_port": 0, "status_port": 7001 },
+		{ "ip": "example.org", "entry": ok["entry"], "sig": FAKE_SIG },
+		{ "ip": "fe80::1%eth0", "entry": ok["entry"], "sig": FAKE_SIG },
+		{ "ip": "10.0.0.1", "entry": _signed(0)["entry"], "sig": FAKE_SIG },
 		"x", 5,
-		{ "ip": "10.0.0.2", "game_port": 7000, "status_port": 7001, "world_name": 12 },
 		{ "ip": "10.0.0.2", "game_port": 7000, "status_port": 7001 },
+		{ "ip": "10.0.0.2", "entry": ok["entry"], "sig": FAKE_SIG },
+		{ "ip": "10.0.0.2", "entry": ok["entry"], "sig": FAKE_SIG },
 	] }
 	var kept := RegistryWire.decode_list(junk)
-	assert_eq(kept.size(), 1, "names, zones, port 0, non-objects and duplicates are dropped")
-	assert_eq(str(kept[0]["world_name"]), "", "a name that is not text is empty")
+	assert_eq(kept.size(), 1, "names, zones, port 0, non-objects, unsigned entries and duplicates are dropped")
 	assert_eq(RegistryWire.decode_list({ "type": "list", "servers": "x" }), [], "a list that is not an array is empty")
 	var fat: Array = []
 	for i in RegistryWire.MAX_LIST:
-		fat.append({ "ip": "2001:db8::%x" % i, "game_port": 7000, "status_port": 7001, "world_name": "ç".repeat(48),
-			"region": "sa", "protocol": 1, "players": 1, "max_players": 2 })
+		var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": "ç".repeat(48) }, "%064x" % i)["entry"], FAKE_SIG)
+		d["ip"] = "2001:db8::%x" % i
+		fat.append(d)
 	var fit := RegistryServer._fit_list(fat)
 	assert_true(JSON.stringify(fit).to_utf8_buffer().size() <= RegistryWire.MAX_LIST_BYTES, "a list reply always fits its byte cap")
 	assert_true((fit["servers"] as Array).size() > 0, "and keeps what fits")
 
 func _test_handle() -> void:
 	var reg := RegistryServer.new()
+	reg.table.verify_entry = func(_e: Dictionary) -> bool: return true
 	var r := reg.handle("203.0.113.5", _hb(), 0)
 	assert_eq([r["type"], r["listed"]], ["heartbeat_ok", false], "a heartbeat is acknowledged, not yet listed")
 	assert_eq(reg.handle("203.0.113.5", { "type": "list" }, 0), RegistryWire.list_reply([]), "the list holds only verified servers")
@@ -283,7 +319,10 @@ func _test_loopback() -> void:
 		status.info = func() -> Dictionary:
 			return { "protocol": ServerStatus.PROTOCOL_VERSION, "game_port": 7000, "players": 1, "max_players": 4,
 				"game_version": "0.2.0", "world_name": "Loop" }
+		var key := HostKey.ephemeral()   # Phase 299: the heartbeat and the status answer are signed with it
+		status.key = key
 		var hb := RegistryHeartbeat.new()
+		hb.key = key
 		hb.registries = [_addr(addr, rport)]
 		hb.interval_ms = 300
 		hb.info = func() -> Dictionary:
@@ -291,7 +330,7 @@ func _test_loopback() -> void:
 			i["status_port"] = sport
 			i["region"] = "sa"
 			return i
-		var deadline := Time.get_ticks_msec() + 6000
+		var deadline := Time.get_ticks_msec() + 15000
 		while Time.get_ticks_msec() < deadline and reg.table.listed().is_empty():
 			hb.poll()
 			reg.poll()
@@ -316,6 +355,8 @@ func _test_loopback() -> void:
 			if list.size() == 1:
 				assert_eq([list[0]["world_name"], list[0]["game_port"], list[0]["status_port"], list[0]["region"]],
 					["Loop", 7000, sport, "sa"], "with its name, ports and region")
+				assert_true(RegistryWire.verify_entry(list[0]), "and its entry verifies under the host's key")
+				assert_eq(str(list[0]["key"]), (key["public_key"] as PackedByteArray).hex_encode(), "which it carries")
 		# A connection that sends a frame over the cap is closed without a reply.
 		var raw := StreamPeerTCP.new()
 		raw.connect_to_host(addr, rport)
@@ -324,7 +365,7 @@ func _test_loopback() -> void:
 			raw.poll()
 			reg.poll()
 			OS.delay_msec(5)
-		raw.put_data(PackedByteArray([0, 1, 0, 0]) + "x".repeat(2048).to_utf8_buffer())
+		raw.put_data(PackedByteArray([0, 2, 0, 0]) + "x".repeat(2048).to_utf8_buffer())
 		deadline = Time.get_ticks_msec() + 2000
 		while Time.get_ticks_msec() < deadline and raw.get_status() == StreamPeerTCP.STATUS_CONNECTED:
 			reg.poll()
@@ -343,59 +384,83 @@ func _test_loopback() -> void:
 static func _addr(host: String, port: int) -> String:
 	return ("[%s]:%d" if host.contains(":") else "%s:%d") % [host, port]
 
-func _entry(ip: String, name: String, players: int = 1, max_players: int = 8, region: String = "sa", protocol: int = ServerStatus.PROTOCOL_VERSION) -> Dictionary:
-	return { "ip": ip, "game_port": 7000, "status_port": 7001, "world_name": name, "region": region, "protocol": protocol,
-		"players": players, "max_players": max_players }
+## A decoded registry entry (fake signature) as a list gives it: the host key `key_hex`, at `ip`.
+func _entry(ip: String, name: String, players: int = 1, max_players: int = 8, region: String = "sa",
+		protocol: int = ServerStatus.PROTOCOL_VERSION, key_hex: String = "", seq: int = 5) -> Dictionary:
+	var k := key_hex if key_hex != "" else name.sha256_text()
+	var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": name, "region": region, "protocol": protocol,
+		"max_players": max_players }, k, seq)["entry"], FAKE_SIG)
+	d["ip"] = ip
+	d["players"] = players
+	return d
 
-func _ans(ip: String, rtt: int, instance: int, name: String, players: int = 1, protocol: int = ServerStatus.PROTOCOL_VERSION) -> Dictionary:
+## Mark every entry of `ps` as signature-checked (the signing tests check real ones).
+func _trust(ps: PublicServers) -> void:
+	for e in ps.entries:
+		ps.entry_checked[ps._check_key(e)] = true
+
+func _ans(ip: String, rtt: int, instance: int, name: String, players: int = 1, protocol: int = ServerStatus.PROTOCOL_VERSION,
+		verified: bool = true) -> Dictionary:
 	var st := _status(7000, instance, players, protocol)
 	st["world_name"] = name
-	return { "key": "", "ip": ip, "rtt_ms": rtt, "status": st }
+	return { "key": "", "ip": ip, "rtt_ms": rtt, "status": st, "verified": verified }
 
 func _test_public_rows() -> void:
 	var ps := PublicServers.new()
-	ps.apply_list([_entry("10.0.0.1", "Alpha", 3), _entry("2001:db8::1", "Alpha"), _entry("10.0.0.2", "Beta", 8, 8, "eu"),
-		_entry("10.0.0.3", "Gamma", 0, 8, "na", ServerStatus.PROTOCOL_VERSION + 1), _entry("10.0.0.4", "Silent")])
-	assert_true(ps.apply_answer("2001:db8::1|7000", _ans("2001:db8::1", 5, 11, "Alpha", 3)), "the IPv6 answer counts")
-	assert_true(ps.apply_answer("10.0.0.1|7000", _ans("10.0.0.1", 9, 11, "Alpha", 3)), "the IPv4 answer counts")
-	assert_true(ps.apply_answer("10.0.0.2|7000", _ans("10.0.0.2", 40, 22, "Beta", 8)), "Beta answers")
-	assert_true(ps.apply_answer("10.0.0.3|7000", _ans("10.0.0.3", 20, 33, "Gamma", 0, ServerStatus.PROTOCOL_VERSION + 1)), "Gamma answers")
-	assert_false(ps.apply_answer("10.0.0.4|7000", _ans("10.9.9.9", 1, 44, "Fake")), "an answer from another IP than the entry's is ignored")
+	var alpha := "Alpha".sha256_text()
+	ps.apply_list(RegistryWire.merge_lists([[_entry("10.0.0.1", "Alpha", 3), _entry("10.0.0.2", "Beta", 8, 8, "eu"),
+		_entry("10.0.0.3", "Gamma", 0, 8, "na", ServerStatus.PROTOCOL_VERSION + 1), _entry("10.0.0.4", "Silent")],
+		[_entry("2001:db8::1", "Alpha")]]))
+	_trust(ps)
+	assert_eq(ps.entries.size(), 4, "a host listed on both families is one entry: its key")
+	assert_false(ps.apply_answer(alpha, _ans("2001:db8::1", 5, 11, "Alpha", 3)), "the IPv6 answer does not count while IPv4 is asked")
+	assert_true(ps.apply_answer(alpha, _ans("10.0.0.1", 9, 11, "Alpha", 3)), "the IPv4 answer counts")
+	assert_true(ps.apply_answer("Beta".sha256_text(), _ans("10.0.0.2", 40, 22, "Beta", 8)), "Beta answers")
+	assert_true(ps.apply_answer("Gamma".sha256_text(), _ans("10.0.0.3", 20, 33, "Gamma", 0, ServerStatus.PROTOCOL_VERSION + 1)), "Gamma answers")
+	assert_false(ps.apply_answer("Silent".sha256_text(), _ans("10.9.9.9", 1, 44, "Fake")), "an answer from another IP than the entry's is ignored")
+	assert_false(ps.apply_answer("Silent".sha256_text(), _ans("10.0.0.4", 1, 44, "Silent", 1, ServerStatus.PROTOCOL_VERSION, false)),
+		"an answer that does not verify under the entry's key is ignored")
 	var rows := ps.rows()
 	assert_eq(rows.map(func(r: Dictionary) -> String: return str(r["name"])), ["Alpha", "Gamma", "Beta", "Silent"],
-		"one row per host, by ping, the silent one last")
+		"one row per host key, by ping, the silent one last")
 	assert_eq(str(rows[0]["address"]), "10.0.0.1:7000", "a host heard on both families joins on IPv4")
+	assert_eq(str(rows[0]["fingerprint"]), HostKey.short_fingerprint(HostKey.fingerprint(alpha.hex_decode())), "a row shows its key's short fingerprint")
 	assert_false(bool(rows[1]["joinable"]), "another protocol cannot be joined")
 	assert_eq(str(PublicServers.row_texts(rows[1])["version"]), I18n.t("menu.public.other_version"), "and is marked")
 	assert_eq(str(PublicServers.row_texts(rows[3])["ping"]), I18n.t("menu.public.ping_unknown"), "no answer yet: the ping is unknown")
 	assert_eq(str(PublicServers.row_texts(rows[0])["players"]), I18n.t("menu.public.players_value", ["3", "8"]), "players and the cap")
 	assert_false(bool(rows[3]["joinable"]), "a server that never answered this client cannot be joined")
 	assert_eq(str(rows[3]["refusal"]), "menu.public.no_answer", "and says why")
-	# A server that copies another's instance does not hide or replace it.
-	var cp := PublicServers.new()
-	cp.apply_list([_entry("2001:db8::9", "Victim"), _entry("10.0.0.9", "Copycat")])
-	cp.apply_answer("2001:db8::9|7000", _ans("2001:db8::9", 30, 55, "Victim"))
-	cp.apply_answer("10.0.0.9|7000", _ans("10.0.0.9", 5, 55, "Copycat"))
-	assert_eq(cp.rows().map(func(r: Dictionary) -> String: return str(r["address"])), ["10.0.0.9:7000", "[2001:db8::9]:7000"],
-		"a copied instance with another answer keeps both rows")
+	# An entry whose signature did not check is never shown.
+	ps.entry_checked[ps._check_key(ps.entries[3])] = false
+	assert_eq(ps.rows().size(), 3, "an entry whose signature fails is not a row")
 	var by_players := ps.rows("", false, PublicServers.SORT_PLAYERS)
 	assert_eq(str(by_players[0]["name"]), "Beta", "sorted by players, the busiest first")
 	assert_eq(ps.rows("", true).map(func(r: Dictionary) -> String: return str(r["name"])).has("Beta"), false, "hide full drops a full server")
 	assert_eq(ps.rows("gam").size(), 1, "the filter matches the name, any case")
 	assert_eq(ps.rows(I18n.t("menu.region.eu").to_lower()).map(func(r: Dictionary) -> String: return str(r["name"])), ["Beta"], "or the region's label")
-	ps.apply_list([_entry("10.0.0.2", "Beta", 8, 8, "eu")])
-	assert_eq(ps.answers.keys(), ["10.0.0.2|7000"], "a server no longer listed loses its answer")
+	ps.apply_list(RegistryWire.merge_lists([[_entry("10.0.0.2", "Beta", 8, 8, "eu")]]))
+	assert_eq(ps.answers.keys(), ["Beta".sha256_text()], "a server no longer listed loses its answer")
 	ps.apply_list([])
 	assert_eq(ps.notice, "menu.public.none", "an empty list says so")
+	# The next address of a key is asked when the first does not answer for it.
+	var nx := PublicServers.new()
+	nx.apply_list(RegistryWire.merge_lists([[_entry("10.0.0.7", "Two"), _entry("10.0.0.8", "Two")]]))
+	_trust(nx)
+	assert_eq(nx.address_of(nx.entries[0]), "10.0.0.7", "the first address is asked first")
+	nx._next_address("Two".sha256_text())
+	assert_eq(nx.address_of(nx.entries[0]), "10.0.0.8", "then the next")
+	assert_true(nx.apply_answer("Two".sha256_text(), _ans("10.0.0.8", 3, 1, "Two")), "whose signed answer counts")
 
 func _test_public_cache() -> void:
 	var path := "user://test_registry_cache.json"
-	PublicServers.save_cache(path, [_entry("10.0.0.1", "Alpha")])
-	var back := PublicServers.load_cache(path)
+	PublicServers.save_cache(path, RegistryWire.merge_lists([[_entry("10.0.0.1", "Alpha"), _entry("2001:db8::1", "Alpha")]]))
+	var back := RegistryWire.merge_lists([PublicServers.load_cache(path)])
 	assert_eq(back.size(), 1, "the cached list reads back")
-	assert_eq(str(back[0]["world_name"]), "Alpha", "with its entries")
+	assert_eq([str(back[0]["world_name"]), back[0]["ips"]], ["Alpha", ["10.0.0.1", "2001:db8::1"]], "with its entries and every address")
+	var good: Dictionary = RegistryWire.list_reply([_entry("10.0.0.5", "Ok")])["servers"][0]
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string(JSON.stringify({ "servers": [{ "ip": "evil.example", "game_port": 1, "status_port": 2 }, _entry("10.0.0.5", "Ok")] }))
+	f.store_string(JSON.stringify({ "servers": [{ "ip": "evil.example", "game_port": 1, "status_port": 2 }, good] }))
 	f.close()
 	assert_eq(PublicServers.load_cache(path).size(), 1, "a tampered cache keeps only well-formed entries")
 	f = FileAccess.open(path, FileAccess.WRITE)
@@ -417,9 +482,11 @@ func _test_public_tab() -> void:
 	menu.show_page(MainMenu.PAGE_JOIN)
 	menu.show_public_tab()
 	assert_true(menu.public_servers.is_open(), "the tab opens the public list")
-	assert_eq(menu.public_rows().size(), 2, "the cached list shows at once")
+	assert_eq(menu.public_rows().size(), 0, "the cached list waits for its signatures to check")
+	_trust(menu.public_servers)
+	assert_eq(menu.public_rows().size(), 2, "then shows")
 	assert_eq(menu.public_servers.notice, "menu.public.no_registries", "with no registry set, the tab says so")
-	menu.public_servers.apply_answer("10.0.0.2|7000", _ans("10.0.0.2", 7, 2, "Beta", 5))
+	menu.public_servers.apply_answer("Beta".sha256_text(), _ans("10.0.0.2", 7, 2, "Beta", 5))
 	menu.refresh_public_rows()
 	assert_eq(menu._public_list.get_child_count(), 2, "one line per row")
 	var first: HBoxContainer = menu._public_list.get_child(0)

@@ -703,6 +703,8 @@ jobs:
     name: Server-list harness (registry, two public hosts, menu client, ${{ matrix.address }})
     # Phase 298 — a registry, two `--public` dedicated servers and a client on the Join page's Public servers tab:
     # both listed with players and ping, one stopped drops out within 100 s, the client joins the other from the list.
+    # Phase 299: a second registry lists the hosts by gossip, keeps Beta when the first stops, and with both down a
+    # client joins Beta from its cached list.
     needs: changes
     if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.light != 'true'
     runs-on: ubuntu-latest

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,23 +40,25 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 299 | Many registries: signed entries, gossip and no single owner |
-| 2 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
-| 3 | 230 | Characters across worlds: signed progress, an import policy per world |
-| 4 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 5 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 6 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 7 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 8 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 9 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 10 | 329 | Grass stops reflecting light like water |
-| 11 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 12 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 13 | 332 | Books move to a Writing Station |
-| 14 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
+| 2 | 230 | Characters across worlds: signed progress, an import policy per world |
+| 3 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 4 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
+| 5 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 6 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 7 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 8 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 9 | 329 | Grass stops reflecting light like water |
+| 10 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 11 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 12 | 332 | Books move to a Writing Station |
+| 13 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **299 done.** Many registries: a host signing key and world id (brought forward from 228), signed registry entries
+  with sequence numbers, signed status answers over a 16-byte nonce, merge by host key, gossip between registries,
+  `--peer-list`, and the recent-server key warning. 228 reuses its key and world id.
 - **227 done.** The fabric PR for identity and portability: `PlayerKeyIdentity` (Ed25519, algorithm tags, a hybrid
   long-lived key) supersedes `PlayerIdentityModel`; 299, 228 and 230 read from it.
 - **324–332 added** (owner, 2026-12-12): the seventh playtest set, placed after 236 as the owner asked. 251 stays last.
@@ -2319,54 +2321,6 @@ it. Folded in #744: `ServerConnector`'s preload no longer shares a line in `game
 already runs under a 480 s CI deadline (a full local run is about 5 min). Two-family dedupe on the client is by the
 status answer, so a registry may list a host twice; a server that mirrors another's live status answer can still
 pose as its other family until Phase 299 signs entries.
-
-## Phase 299 — Many registries: signed entries, gossip and no single owner
-
-Needs Phase 298 and Phase 227 (the key algorithm). The list should survive any one registry going away
-and be hard to fake, in keeping with an open-source game anyone can host.
-
-- **Host key.** Every host gets its own signing key and a world id, as Phase 228 specifies (`user://` for a
-  listen host, the save folder for a dedicated server); this phase brings that part of 228 forward, and 228
-  reuses it. Needs Phase 227's algorithm decision first (design-only, a fabric PR): a key
-  minted with a stand-in algorithm would have to be replaced when 228 lands, and every recent server would
-  then trip the changed-key warning below.
-- **Signed entries.** A heartbeat carries the entry signed by the host key with a sequence number. Registries
-  store and pass on the signed entry; a client verifies the signature and shows the key's short fingerprint.
-  The entry does not carry the host's address (a host behind NAT does not know it), so a copied entry could be
-  announced from another machine. To close that, the status query carries a random nonce and a host with a key
-  signs `status | nonce | key fingerprint` in its answer: a registry's back-probe and the client's own status
-  query both check that the address answers for the entry's key, and an address that cannot is not listed.
-  The signature counts toward the status answer's size cap and the query's padding. Phase 227 sized it
-  (`PlayerKeyIdentity.statusAnswer`): a signed answer keeps 32 bytes of the world name (the full name is in the
-  signed entry), a one-byte algorithm tag and a 16-byte nonce (the query's u32 nonce is too short to sign: answers
-  could be harvested and replayed from another address), which leaves 92 bytes, room for the 64-byte Ed25519
-  signature; `tools/check_portability.js` fails if `ANSWER_SIZE` or the layout changes under it.
-  Recent servers remember the fingerprint, and a known address that later answers with another key is shown
-  with a warning instead of joined silently.
-- **Many registries.** A server heartbeats to every registry in its list; a client queries all of them and
-  merges by host key, keeping the highest sequence number.
-- **Gossip.** Registries exchange their signed entries with the other registries they know every few minutes
-  (bounded batch, rate-limited), and each back-probes an entry before listing it, so a server announced to one
-  registry appears on the others and a dead registry loses nothing.
-- **Fallback.** If no registry answers, the client shows its cached list and the LAN list; if a public server
-  is configured with a `--peer-list` it can also answer list queries for the servers it has seen, so the list
-  can be bootstrapped from any known server.
-- A full DHT (as BitTorrent's) was considered and not adopted: it needs bootstrap nodes anyway, is harder to
-  protect from fake entries, and the server count does not need it.
-
-**Acceptance criteria**
-- Suite: a valid signed entry verifies; an entry with a changed field, another key's signature or a lower
-  sequence number is rejected.
-- Suite: a registry back-probe and a client status query reject an address whose status answer is unsigned,
-  signed over another nonce, or signed by a key other than the entry's (a copied entry replayed from another
-  host).
-- Suite: merging two registry answers keeps one entry per host key, the highest sequence.
-- Suite: a recent server whose key changed is flagged; the warning key exists in both locales.
-- Net harness: two registries and one `--public` host announced to only the first; within two gossip rounds
-  the second lists it; the first registry stops and the client still lists the host from the second.
-- Net harness: a client with every registry down shows the cached list and joins from it.
-
----
 
 ## Phase 228 — Keypair identity at runtime
 

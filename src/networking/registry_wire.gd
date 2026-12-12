@@ -5,31 +5,49 @@ extends RefCounted
 ## longer than its cap is never read: the reader stops at the length, so a peer cannot make the other side buffer
 ## more than the cap. A connection carries one request and one reply, then closes.
 ##
-##   heartbeat (host → registry): {type: "heartbeat", game_port, status_port, world_name, region, protocol, players,
-##                                 max_players}. The registry takes the host's IP from the TCP connection, never from
-##                                 the body (a body's "ip"/"address"/"host" is ignored).
+##   heartbeat (host → registry): {type: "heartbeat", entry: {alg, key, world_id, seq, game_port, status_port,
+##                                 world_name, region, protocol, max_players}, sig} (Phase 299: the entry signed by the
+##                                 host key, `entry_bytes`). The registry takes the host's IP from the TCP connection,
+##                                 never from the body (a body's "ip"/"address"/"host" is ignored).
 ##   reply:                       {type: "heartbeat_ok", listed: bool, interval_s} or {type: "error", code}
 ##   list (client → registry):    {type: "list"}
-##   reply:                       {type: "list", servers: [{ip, game_port, status_port, world_name, region, protocol,
-##                                 players, max_players}]}, at most MAX_LIST entries, MAX_LIST_BYTES in all.
+##   reply:                       {type: "list", servers: [{ip, entry, sig, players}]}, at most MAX_LIST entries,
+##                                 MAX_LIST_BYTES in all; `players` is the registry's last status answer, unsigned.
+##   gossip (registry → registry): {type: "gossip", servers: [{ip, entry, sig}]}, at most GOSSIP_BATCH entries and
+##                                 MAX_GOSSIP_BYTES; reply {type: "gossip_ok", queued} or {type: "error", code}.
 ##
 ## Everything read is untrusted: `decode_heartbeat` and `decode_list` keep only well-formed fields, cut text to its
 ## cap, and a list over MAX_LIST is truncated (the extra entries are dropped, not trusted).
 
 const NetAddress := preload("res://src/networking/net_address.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
+const Ed25519 := preload("res://src/networking/ed25519.gd")
+const HostKey := preload("res://src/networking/host_key.gd")
 
 ## The registry's port when an address names none.
 const DEFAULT_PORT := 7700
 ## Seconds between a public host's heartbeats; a registry drops an entry that missed three.
 const HEARTBEAT_S := 30
 const MISSED_HEARTBEATS := 3
-## A request (a heartbeat or a list query) is small; a list reply may be larger.
+## A heartbeat or a list query is small; a list reply or a gossip push may be larger (a registry reads requests up to
+## MAX_GOSSIP_BYTES).
 const MAX_REQUEST_BYTES := 1024
 const MAX_LIST := 256
 const MAX_LIST_BYTES := 65536
 ## A connection that has not finished its exchange in this long is closed.
 const EXCHANGE_TIMEOUT_MS := 5000
+
+## Phase 299 — signed entries and gossip.
+const ENTRY_DOMAIN := "nihon-entry-v1|"
+const ENTRY_FIELDS := ["alg", "key", "world_id", "seq", "game_port", "status_port", "world_name", "region", "protocol",
+	"max_players"]
+## Entries one gossip push carries at most, and its frame's cap.
+const GOSSIP_BATCH := 64
+const MAX_GOSSIP_BYTES := 65536
+## Seconds between a registry's gossip rounds (`--gossip-s` changes it).
+const GOSSIP_S := 180
+## Addresses a merged entry keeps for one host key.
+const MAX_IPS := 4
 
 ## The region tags a host may announce; each is the catalog key `menu.region.<tag>`. "" is "no region".
 const REGIONS := ["", "sa", "na", "eu", "af", "as", "oc"]
@@ -101,53 +119,113 @@ class Reader:
 # Messages
 # ---------------------------------------------------------------------------
 
-## The heartbeat a host sends for `info` ({game_port, status_port, world_name, region, protocol, players, max_players}).
-static func heartbeat(info: Dictionary) -> Dictionary:
-	return {
-		"type": "heartbeat",
+## Phase 299 — the signed entry a host announces for `info` ({game_port, status_port, world_name, region, protocol,
+## max_players}) with sequence number `seq`, signed by `key` (`HostKey`): {entry: {...}, sig: hex}. The fields are
+## normalised before signing, so a reader's normalisation never changes what was signed.
+static func signed_entry(info: Dictionary, key: Dictionary, seq: int) -> Dictionary:
+	var e := {
+		"alg": HostKey.ALGORITHM,
+		"key": (key.get("public_key", PackedByteArray()) as PackedByteArray).hex_encode(),
+		"world_id": str(key.get("world_id", "")),
+		"seq": seq,
 		"game_port": int(info.get("game_port", 0)),
 		"status_port": int(info.get("status_port", 0)),
-		"world_name": ServerStatus.clean_text(str(info.get("world_name", ""))).left(64),
+		"world_name": _text(ServerStatus.clean_text(str(info.get("world_name", ""))).left(64), ServerStatus.NAME_MAX_BYTES),
 		"region": region_of(info.get("region", "")),
-		"protocol": int(info.get("protocol", ServerStatus.PROTOCOL_VERSION)),
-		"players": int(info.get("players", 0)),
-		"max_players": int(info.get("max_players", 0)),
+		"protocol": clampi(int(info.get("protocol", ServerStatus.PROTOCOL_VERSION)), 0, 65535),
+		"max_players": clampi(int(info.get("max_players", 0)), 0, 65535),
+	}
+	var sig := Ed25519.sign(key.get("seed", PackedByteArray()), entry_bytes(e))
+	return { "entry": e, "sig": sig.hex_encode() }
+
+## The heartbeat a host sends: its signed entry (`signed_entry`). Player counts are not sent: the registry takes them
+## from the host's own status answer.
+static func heartbeat(signed: Dictionary) -> Dictionary:
+	return { "type": "heartbeat", "entry": signed.get("entry", {}), "sig": str(signed.get("sig", "")) }
+
+## The bytes an entry's signature covers: ENTRY_DOMAIN, then every ENTRY_FIELDS value as UTF-8 text with a u16 length.
+static func entry_bytes(e: Dictionary) -> PackedByteArray:
+	var out := ENTRY_DOMAIN.to_utf8_buffer()
+	for f in ENTRY_FIELDS:
+		var t := str(e.get(f, "")).to_utf8_buffer()
+		out.append(t.size() >> 8)
+		out.append(t.size() & 0xFF)
+		out.append_array(t)
+	return out
+
+## A signed entry from untrusted input ({entry, sig} as on the wire) → its fields, plus `sig` (bytes) and
+## `public_key` (bytes), or {} when any field is malformed, an algorithm this build does not accept, or text that
+## normalising would change. The signature is NOT checked here (it costs CPU): `verify_entry` does it, on a budget.
+static func decode_entry(raw_entry: Variant, raw_sig: Variant) -> Dictionary:
+	if not (raw_entry is Dictionary):
+		return {}
+	var r: Dictionary = raw_entry
+	var alg := str(r.get("alg", ""))
+	if not HostKey.ACCEPTED.has(alg):
+		return {}
+	var pk := HostKey.hex_bytes(r.get("key", null), Ed25519.PUBLIC_KEY_BYTES)
+	var sig := HostKey.hex_bytes(raw_sig, Ed25519.SIGNATURE_BYTES)
+	var world_id := str(r.get("world_id", "")) if r.get("world_id", null) is String else ""
+	if pk.is_empty() or sig.is_empty() or HostKey.hex_bytes(world_id, HostKey.WORLD_ID_BYTES).is_empty():
+		return {}
+	var seq := _seq(r.get("seq", null))
+	var game_port := _port(r.get("game_port", null))
+	var status_port := _port(r.get("status_port", null))
+	if seq < 0 or game_port <= 0 or status_port <= 0:
+		return {}
+	var name_raw: Variant = r.get("world_name", "")
+	var region_raw: Variant = r.get("region", "")
+	if not (name_raw is String) or not (region_raw is String):
+		return {}
+	var world_name := _text(name_raw, ServerStatus.NAME_MAX_BYTES)
+	if world_name != name_raw or region_of(region_raw) != region_raw:
+		return {}
+	var protocol := _count(r.get("protocol", null))
+	var max_players := _count(r.get("max_players", null))
+	if not _is_whole(r.get("protocol", null)) or not _is_whole(r.get("max_players", null)):
+		return {}
+	return {
+		"alg": alg, "key": pk.hex_encode(), "world_id": world_id, "seq": seq, "game_port": game_port,
+		"status_port": status_port, "world_name": world_name, "region": region_raw, "protocol": protocol,
+		"max_players": max_players, "sig": sig, "public_key": pk,
+		"fingerprint": HostKey.fingerprint(pk, alg),
 	}
 
-## A heartbeat body as the registry may use it, or {} when it is not one. Only the named fields are read: an IP or
-## address in the body is never looked at (the registry takes the connection's source).
+## True when a decoded entry (`decode_entry`) is signed by its own key.
+static func verify_entry(e: Dictionary) -> bool:
+	var pk: PackedByteArray = e.get("public_key", PackedByteArray())
+	var sig: PackedByteArray = e.get("sig", PackedByteArray())
+	return Ed25519.verify(pk, entry_bytes(e), sig)
+
+## The wire form of a decoded entry: {entry, sig}.
+static func entry_wire(e: Dictionary) -> Dictionary:
+	var out := {}
+	for f in ENTRY_FIELDS:
+		out[f] = e[f]
+	return { "entry": out, "sig": (e["sig"] as PackedByteArray).hex_encode() }
+
+## A heartbeat body as the registry may use it (`decode_entry` of its signed entry), or {} when it is not one. An IP
+## or address in the body is never looked at (the registry takes the connection's source).
 static func decode_heartbeat(msg: Dictionary) -> Dictionary:
 	if str(msg.get("type", "")) != "heartbeat":
 		return {}
-	var game_port := _port(msg.get("game_port", null))
-	var status_port := _port(msg.get("status_port", null))
-	if game_port <= 0 or status_port <= 0:
-		return {}
-	return {
-		"game_port": game_port,
-		"status_port": status_port,
-		"world_name": _text(msg.get("world_name", ""), ServerStatus.NAME_MAX_BYTES),
-		"region": region_of(msg.get("region", "")),
-		"protocol": _count(msg.get("protocol", 0)),
-		"players": _count(msg.get("players", 0)),
-		"max_players": _count(msg.get("max_players", 0)),
-	}
+	return decode_entry(msg.get("entry", null), msg.get("sig", null))
 
-## A list reply for `servers` (registry entries), at most MAX_LIST and MAX_LIST_BYTES.
+## A list reply for `servers` (registry entries: {ip, signed entry fields, players}), at most MAX_LIST.
 static func list_reply(servers: Array) -> Dictionary:
 	var out: Array = []
 	for s in servers.slice(0, MAX_LIST):
-		out.append({
-			"ip": str(s["ip"]), "game_port": int(s["game_port"]), "status_port": int(s["status_port"]),
-			"world_name": str(s["world_name"]), "region": str(s["region"]), "protocol": int(s["protocol"]),
-			"players": int(s["players"]), "max_players": int(s["max_players"]),
-		})
+		var w := entry_wire(s.get("entry", s))
+		w["ip"] = str(s["ip"])
+		w["players"] = int(s.get("players", 0))
+		out.append(w)
 	return { "type": "list", "servers": out }
 
-## A list reply's servers as a client may show them: entries with an IP literal and two ports, text cut to its cap,
-## duplicates (same IP and game port) dropped, at most MAX_LIST (a longer list is truncated, not trusted).
-static func decode_list(msg: Dictionary) -> Array:
-	if str(msg.get("type", "")) != "list" or not (msg.get("servers", null) is Array):
+## A list (or gossip) message's servers as a reader may use them: entries with an IP literal and a well-formed signed
+## entry (`decode_entry`, signature not yet checked), `players` clamped, duplicates (same IP and host key) dropped, at
+## most MAX_LIST (a longer list is truncated, not trusted). Each is the decoded entry plus `ip` and `players`.
+static func decode_list(msg: Dictionary, type: String = "list") -> Array:
+	if str(msg.get("type", "")) != type or not (msg.get("servers", null) is Array):
 		return []
 	var out: Array = []
 	var seen := {}
@@ -157,23 +235,64 @@ static func decode_list(msg: Dictionary) -> Array:
 		if not (s is Dictionary):
 			continue
 		var ip := str(s.get("ip", ""))
-		var game_port := _port(s.get("game_port", null))
-		var status_port := _port(s.get("status_port", null))
-		if not ip.is_valid_ip_address() or ip.contains("%") or game_port <= 0 or status_port <= 0:
+		if not ip.is_valid_ip_address() or ip.contains("%"):
 			continue
-		var key := entry_key(ip, game_port)
-		if seen.has(key):
+		var e := decode_entry(s.get("entry", null), s.get("sig", null))
+		if e.is_empty():
 			continue
-		seen[key] = true
-		out.append({
-			"ip": ip, "game_port": game_port, "status_port": status_port,
-			"world_name": _text(s.get("world_name", ""), ServerStatus.NAME_MAX_BYTES),
-			"region": region_of(s.get("region", "")),
-			"protocol": _count(s.get("protocol", 0)),
-			"players": _count(s.get("players", 0)),
-			"max_players": _count(s.get("max_players", 0)),
-		})
+		var k := ip + "|" + str(e["key"])
+		if seen.has(k):
+			continue
+		seen[k] = true
+		e["ip"] = ip
+		e["players"] = _count(s.get("players", 0))
+		out.append(e)
 	return out
+
+## A gossip push (registry → registry): {type: "gossip", servers: [{ip, entry, sig}]}, at most GOSSIP_BATCH.
+static func gossip(servers: Array) -> Dictionary:
+	var out: Array = []
+	for s in servers.slice(0, GOSSIP_BATCH):
+		var w := entry_wire(s.get("entry", s))
+		w["ip"] = str(s["ip"])
+		out.append(w)
+	return { "type": "gossip", "servers": out }
+
+## Merge list answers from several registries (each `decode_list`'s output, signatures checked or not): one entry per
+## host key, the one with the highest sequence number, carrying `ips`: every address any answer gave for that key
+## (at most MAX_IPS: those reported by the most answers first, then IPv4 before IPv6, then in text order) and `ip`, the
+## first of them. A copied entry announced from another address only adds an address, which the client's own signed
+## status query then refuses; it can never replace the real one.
+static func merge_lists(lists: Array) -> Array:
+	var best := {}
+	var votes := {}
+	var order: Array = []
+	for list in lists:
+		for e in list:
+			var k := str(e["key"])
+			if not best.has(k):
+				order.append(k)
+				best[k] = e
+				votes[k] = {}
+			elif int(e["seq"]) > int(best[k]["seq"]):
+				best[k] = e
+			var v: Dictionary = votes[k]
+			v[str(e["ip"])] = int(v.get(str(e["ip"]), 0)) + 1
+	var out: Array = []
+	for k in order:
+		var e: Dictionary = (best[k] as Dictionary).duplicate()
+		var v: Dictionary = votes[k]
+		var ips: Array = v.keys()
+		ips.sort_custom(func(a: String, b: String) -> bool:
+			if int(v[a]) != int(v[b]):
+				return int(v[a]) > int(v[b])
+			if NetAddress.is_v6(a) != NetAddress.is_v6(b):
+				return not NetAddress.is_v6(a)
+			return a < b)
+		e["ips"] = ips.slice(0, MAX_IPS)
+		e["ip"] = str(e["ips"][0])
+		out.append(e)
+	return out.slice(0, MAX_LIST)
 
 static func entry_key(ip: String, game_port: int) -> String:
 	return "%s|%d" % [ip, game_port]
@@ -205,6 +324,15 @@ static func _port(v: Variant) -> int:
 		return 0
 	var p := int(v)
 	return p if p >= 1 and p <= 65535 else 0
+
+## A sequence number: a whole number in 0 .. 2^53 (JSON numbers are doubles), else -1.
+static func _seq(v: Variant) -> int:
+	if not _is_whole(v) or float(v) < 0.0 or float(v) > 9007199254740992.0:
+		return -1
+	return int(v)
+
+static func _is_whole(v: Variant) -> bool:
+	return (v is int or v is float) and is_finite(float(v)) and float(v) == floorf(float(v))
 
 static func _count(v: Variant) -> int:
 	if not (v is int or v is float) or not is_finite(float(v)):

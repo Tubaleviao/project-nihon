@@ -11,20 +11,46 @@ extends RefCounted
 ## amplification of a spoofed source). The nonce is echoed so a client matches an answer to its own query (and
 ## times the round trip); `instance` is random per host process, so a host heard on both IPv4 and IPv6 is listed
 ## once. Names are the host's own text: shown as given, never translated.
+##
+## Phase 299 — format 2: the answer is signed. The query carries a 16-byte nonce (the u32 at byte 5 and NONCE_EXT_BYTES
+## more at byte 9: a u32 alone could be harvested and replayed from another address), and a host with a key signs
+## SIGN_DOMAIN · answer[0, SIG_AT) · its key fingerprint, the answer's bytes before the signature holding every field,
+## the whole nonce and the algorithm tag. The fixed signed layout (PlayerKeyIdentity.statusAnswer, pinned by
+## tools/check_portability.js): header 21 · game version 1 + 32 · world name 1 + 32 (the full name is in the registry's
+## signed entry) · tag 1 · nonce bytes 12 · signature 64, zero-padded to ANSWER_SIZE. The public key is not in the
+## answer (no room): the verifier names the key it expects (a registry entry's, a recent server's), so an address
+## that cannot sign for that key over this query's nonce does not verify (`verify_answer`). Tag 0 is unsigned.
 
 ## The game's network protocol. Bump it whenever a client of the old version would misbehave against a host of the
 ## new one (or the reverse): a packet's meaning changed, a required field appeared. The join handshake and the
 ## status answer both carry it, and a client refuses a host whose version differs (`protocol_refusal`).
-const PROTOCOL_VERSION := 2   # Phase 323: the game port speaks DTLS only
+const Ed25519 := preload("res://src/networking/ed25519.gd")
+const HostKey := preload("res://src/networking/host_key.gd")
+
+const PROTOCOL_VERSION := 3   # Phase 323: the game port speaks DTLS only; 3 = Phase 299 signed status and entries
 
 ## The status wire's own layout version (not the game's protocol): a query of another format gets no reply.
-const FORMAT := 1
+const FORMAT := 2
 const QUERY_MAGIC := "NHSQ"
 const ANSWER_MAGIC := "NHSA"
 const ANSWER_SIZE := 192
 const QUERY_MAX := 512
 const VERSION_MAX_BYTES := 32
+## A world name's cap where it is carried in full (the registry's entry, the heartbeat).
 const NAME_MAX_BYTES := 96
+## Phase 299 — the signed layout's fixed offsets.
+const NAME_AT := 54
+const STATUS_NAME_BYTES := 32
+const TAG_AT := 87
+const NONCE_EXT_AT := 88
+const NONCE_EXT_BYTES := 12
+const NONCE_BYTES := 16
+const SIG_AT := 100
+const SIG_BYTES := 64
+## The algorithm tag byte: 0 unsigned, 1 ed25519 (HostKey.TAG_BYTES).
+const TAG_UNSIGNED := 0
+const TAG_ED25519 := 1
+const SIGN_DOMAIN := "nihon-status-v1|"
 
 ## The status port when a host names none: the game port + 1 (`--status-port 0` turns it off).
 static func default_status_port(game_port: int) -> int:
@@ -81,15 +107,25 @@ static func protocol_refusal(own_protocol: int, host_protocol: int) -> String:
 		return ""
 	return "menu.join.fail_protocol_newer" if host_protocol > own_protocol else "menu.join.fail_protocol_older"
 
-## A query carrying `nonce`, padded to ANSWER_SIZE.
-static func encode_query(nonce: int) -> PackedByteArray:
+## A query carrying `nonce` and the NONCE_EXT_BYTES `ext` (zeros when not given), padded to ANSWER_SIZE.
+static func encode_query(nonce: int, ext: PackedByteArray = PackedByteArray()) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(ANSWER_SIZE)
 	b.fill(0)
 	_put_magic(b, QUERY_MAGIC)
 	b.encode_u8(4, FORMAT)
 	b.encode_u32(5, nonce & 0xFFFFFFFF)
+	for i in mini(ext.size(), NONCE_EXT_BYTES):
+		b[9 + i] = ext[i]
 	return b
+
+## The 16-byte nonce of a query (`decode_query` must have accepted it): the u32 and the extension, as sent.
+static func query_nonce(b: PackedByteArray) -> PackedByteArray:
+	return b.slice(5, 5 + NONCE_BYTES)
+
+## The 16-byte nonce a query made of `nonce` and `ext` carries.
+static func full_nonce(nonce: int, ext: PackedByteArray) -> PackedByteArray:
+	return query_nonce(encode_query(nonce, ext))
 
 ## The nonce of a well-formed query, or -1 for one the host must drop without a reply: shorter than the answer
 ## (amplification), over QUERY_MAX, another magic or another format.
@@ -100,9 +136,10 @@ static func decode_query(b: PackedByteArray) -> int:
 		return -1
 	return int(b.decode_u32(5))
 
-## The answer to the query `nonce` for `info` ({protocol, game_port, players, max_players, instance, game_version,
-## world_name}). Always exactly ANSWER_SIZE bytes: long names are cut on a character boundary.
-static func encode_answer(nonce: int, info: Dictionary) -> PackedByteArray:
+## The answer to the query `nonce` (with its NONCE_EXT_BYTES `ext`) for `info` ({protocol, game_port, players,
+## max_players, instance, game_version, world_name}), signed by `key` (`HostKey.load_or_create`'s dictionary; {} leaves
+## it unsigned). Always exactly ANSWER_SIZE bytes: long names are cut on a character boundary.
+static func encode_answer(nonce: int, info: Dictionary, ext: PackedByteArray = PackedByteArray(), key: Dictionary = {}) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(ANSWER_SIZE)
 	b.fill(0)
@@ -114,9 +151,36 @@ static func encode_answer(nonce: int, info: Dictionary) -> PackedByteArray:
 	b.encode_u16(13, clampi(int(info.get("players", 0)), 0, 65535))
 	b.encode_u16(15, clampi(int(info.get("max_players", 0)), 0, 65535))
 	b.encode_u32(17, int(info.get("instance", 0)) & 0xFFFFFFFF)
-	var at := _put_text(b, 21, str(info.get("game_version", "")), VERSION_MAX_BYTES)
-	_put_text(b, at, str(info.get("world_name", "")), NAME_MAX_BYTES)
+	_put_text(b, 21, str(info.get("game_version", "")), VERSION_MAX_BYTES)
+	_put_text(b, NAME_AT, str(info.get("world_name", "")), STATUS_NAME_BYTES)
+	for i in mini(ext.size(), NONCE_EXT_BYTES):
+		b[NONCE_EXT_AT + i] = ext[i]
+	var seed: PackedByteArray = key.get("seed", PackedByteArray())
+	if seed.size() == Ed25519.SEED_BYTES:
+		b[TAG_AT] = TAG_ED25519
+		var sig := Ed25519.sign(seed, signed_bytes(b, str(key.get("fingerprint", ""))))
+		for i in SIG_BYTES:
+			b[SIG_AT + i] = sig[i]
 	return b
+
+## What a status answer's signature covers: SIGN_DOMAIN · answer[0, SIG_AT) · the signer's fingerprint.
+static func signed_bytes(answer: PackedByteArray, fingerprint: String) -> PackedByteArray:
+	var m := SIGN_DOMAIN.to_utf8_buffer()
+	m.append_array(answer.slice(0, SIG_AT))
+	m.append_array(fingerprint.to_utf8_buffer())
+	return m
+
+## True when `answer` is signed by `public_key` over the 16-byte `nonce` this verifier sent. False for an unsigned
+## answer, another tag, another nonce, another key, or anything malformed.
+static func verify_answer(answer: PackedByteArray, nonce: PackedByteArray, public_key: PackedByteArray) -> bool:
+	if answer.size() != ANSWER_SIZE or nonce.size() != NONCE_BYTES or public_key.size() != Ed25519.PUBLIC_KEY_BYTES:
+		return false
+	if not _has_magic(answer, ANSWER_MAGIC) or answer.decode_u8(4) != FORMAT or answer[TAG_AT] != TAG_ED25519:
+		return false
+	if answer.slice(5, 9) != nonce.slice(0, 4) or answer.slice(NONCE_EXT_AT, NONCE_EXT_AT + NONCE_EXT_BYTES) != nonce.slice(4, NONCE_BYTES):
+		return false
+	var fp := HostKey.fingerprint(public_key)
+	return Ed25519.verify(public_key, signed_bytes(answer, fp), answer.slice(SIG_AT, SIG_AT + SIG_BYTES))
 
 ## An answer → {nonce, protocol, game_port, players, max_players, instance, game_version, world_name}, or {} for
 ## anything malformed (wrong size, magic, format, a length past its cap, a game port of 0).
@@ -129,8 +193,11 @@ static func decode_answer(b: PackedByteArray) -> Dictionary:
 	var version := _get_text(b, 21, VERSION_MAX_BYTES)
 	if version.is_empty():
 		return {}
-	var world := _get_text(b, 22 + int(b.decode_u8(21)), NAME_MAX_BYTES)
+	var world := _get_text(b, NAME_AT, STATUS_NAME_BYTES)
 	if world.is_empty():
+		return {}
+	var tag := int(b[TAG_AT])
+	if tag != TAG_UNSIGNED and tag != TAG_ED25519:
 		return {}
 	return {
 		"nonce": int(b.decode_u32(5)),
@@ -141,6 +208,7 @@ static func decode_answer(b: PackedByteArray) -> Dictionary:
 		"instance": int(b.decode_u32(17)),
 		"game_version": str(version[0]),
 		"world_name": str(world[0]),
+		"signed": tag != TAG_UNSIGNED,
 	}
 
 static func _put_magic(b: PackedByteArray, magic: String) -> void:

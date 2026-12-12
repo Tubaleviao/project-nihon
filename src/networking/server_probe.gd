@@ -5,8 +5,16 @@ extends RefCounted
 ##
 ## An answer counts only when it echoes the nonce of a query this probe sent in the last QUERY_TTL_MS, so a stray
 ## or spoofed datagram never becomes a row. Host names are resolved off the main thread (`IP`'s resolver queue).
+##
+## Phase 299 — every query carries a fresh 16-byte nonce. A caller that knows the key the host should sign with
+## (a registry entry's, a recent server's) passes it as `expect_key`; the answer is then reported `verified` only when
+## it is signed by that key over this query's nonce (`ServerStatus.verify_answer`). Verifying costs CPU, so at most
+## MAX_VERIFY_PER_POLL answers are checked per poll (MAX_VERIFY_PER_POLL_GD on the GDScript reference) and the rest wait
+## in the socket's queue for the next frame.
 
 const ServerStatus := preload("res://src/networking/server_status.gd")
+const Ed25519 := preload("res://src/networking/ed25519.gd")
+const NativeLoader := preload("res://src/core/native_loader.gd")
 const NetAddress := preload("res://src/networking/net_address.gd")
 
 ## LAN discovery's targets: IPv4 broadcast and IPv6 all-nodes. Godot's sockets carry no IPv6 scope id (checked on
@@ -18,12 +26,14 @@ const MAX_PENDING := 256
 const MAX_READS_PER_POLL := 128
 ## The most LAN rows one discovery keeps (each answer names its own instance, so a flood cannot grow the list).
 const MAX_LAN_ROWS := 32
+const MAX_VERIFY_PER_POLL := 64
+const MAX_VERIFY_PER_POLL_GD := 1
 
 var _udp: PacketPeerUDP = null
 var _rng := RandomNumberGenerator.new()
-## nonce → {key, at, port}
+## nonce → {key, at, nonce16, expect}
 var _sent: Dictionary = {}
-## resolver id → {key, port}
+## resolver id → {key, port, expect}
 var _resolving: Dictionary = {}
 
 ## Open the socket (an ephemeral port, both families, broadcast allowed). OK or the bind error.
@@ -50,32 +60,37 @@ func is_open() -> bool:
 	return _udp != null
 
 ## Ask `ip` (a literal) on `status_port`; answers come back from `poll` tagged `key`. False when nothing was sent.
-func query_ip(ip: String, status_port: int, key: String, now_ms: int = Time.get_ticks_msec()) -> bool:
+## `expect_key` (32 bytes) is the public key the answer must be signed by to be reported `verified`.
+func query_ip(ip: String, status_port: int, key: String, now_ms: int = Time.get_ticks_msec(),
+		expect_key: PackedByteArray = PackedByteArray()) -> bool:
 	if _udp == null or status_port <= 0 or not ip.is_valid_ip_address() or _sent.size() >= MAX_PENDING:
 		return false
 	var nonce := int(_rng.randi())
 	while _sent.has(nonce):
 		nonce = int(_rng.randi())
+	var ext := Crypto.new().generate_random_bytes(ServerStatus.NONCE_EXT_BYTES)
 	if _udp.set_dest_address(ip, status_port) != OK:
 		return false
-	if _udp.put_packet(ServerStatus.encode_query(nonce)) != OK:
+	var q := ServerStatus.encode_query(nonce, ext)
+	if _udp.put_packet(q) != OK:
 		return false
-	_sent[nonce] = { "key": key, "at": now_ms }
+	_sent[nonce] = { "key": key, "at": now_ms, "nonce16": ServerStatus.query_nonce(q), "expect": expect_key }
 	return true
 
 ## Ask a player-typed address (`NetAddress` rules) on its game port + 1. A host name is resolved first, without
 ## blocking; its query goes out from a later `poll`.
-func query_address(address: String, key: String, now_ms: int = Time.get_ticks_msec()) -> bool:
+func query_address(address: String, key: String, now_ms: int = Time.get_ticks_msec(),
+		expect_key: PackedByteArray = PackedByteArray()) -> bool:
 	var a := NetAddress.parse(address)
 	if not bool(a["ok"]) or _udp == null:
 		return false
 	var status_port := ServerStatus.default_status_port(int(a["port"]))
 	if str(a["family"]) != NetAddress.FAMILY_NAME:
-		return query_ip(str(a["host"]), status_port, key, now_ms)
+		return query_ip(str(a["host"]), status_port, key, now_ms, expect_key)
 	var id := IP.resolve_hostname_queue_item(str(a["host"]), IP.TYPE_ANY)
 	if id == IP.RESOLVER_INVALID_ID:
 		return false
-	_resolving[id] = { "key": key, "port": status_port }
+	_resolving[id] = { "key": key, "port": status_port, "expect": expect_key }
 	return true
 
 ## LAN discovery: the status query to the broadcast address and the all-nodes group on `status_port`.
@@ -86,14 +101,18 @@ func discover(status_port: int, key: String = "lan", targets: Array = LAN_TARGET
 			n += 1
 	return n
 
-## What arrived since the last call: [{key, ip, rtt_ms, status, at}] (status as `ServerStatus.decode_answer`).
+## What arrived since the last call: [{key, ip, rtt_ms, status, at, verified}] (status as
+## `ServerStatus.decode_answer`; `verified` when the query named an expected key and the answer is signed by it over
+## this query's nonce). A keyed query is answered once: a second answer to its nonce is dropped.
 func poll(now_ms: int = Time.get_ticks_msec()) -> Array:
 	var out: Array = []
 	if _udp == null:
 		return out
 	_poll_resolver(now_ms)
 	var reads := 0
-	while _udp.get_available_packet_count() > 0 and reads < MAX_READS_PER_POLL:
+	var verifies := 0
+	var verify_cap := MAX_VERIFY_PER_POLL if NativeLoader.use_native(Ed25519.NATIVE, "verify") else MAX_VERIFY_PER_POLL_GD
+	while _udp.get_available_packet_count() > 0 and reads < MAX_READS_PER_POLL and verifies < verify_cap:
 		reads += 1
 		var packet := _udp.get_packet()
 		var ip := _udp.get_packet_ip()
@@ -101,7 +120,15 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> Array:
 		if status.is_empty() or not _sent.has(int(status["nonce"])):
 			continue
 		var q: Dictionary = _sent[int(status["nonce"])]
-		out.append({ "key": str(q["key"]), "ip": ip, "rtt_ms": maxi(0, now_ms - int(q["at"])), "status": status, "at": now_ms })
+		var expect: PackedByteArray = q.get("expect", PackedByteArray())
+		var verified := false
+		if not expect.is_empty() and bool(status["signed"]):
+			verifies += 1
+			verified = ServerStatus.verify_answer(packet, q["nonce16"], expect)
+		if not expect.is_empty():
+			_sent.erase(int(status["nonce"]))   # a keyed query is directed: one answer (LAN discovery's has many)
+		out.append({ "key": str(q["key"]), "ip": ip, "rtt_ms": maxi(0, now_ms - int(q["at"])), "status": status, "at": now_ms,
+			"verified": verified })
 	for nonce in _sent.keys():
 		if now_ms - int(_sent[nonce]["at"]) > QUERY_TTL_MS:
 			_sent.erase(nonce)
@@ -117,7 +144,7 @@ func _poll_resolver(now_ms: int) -> void:
 		if st == IP.RESOLVER_STATUS_DONE:
 			var addrs := IP.get_resolve_item_addresses(int(id))
 			if not addrs.is_empty():
-				query_ip(str(addrs[0]), int(job["port"]), str(job["key"]), now_ms)
+				query_ip(str(addrs[0]), int(job["port"]), str(job["key"]), now_ms, job.get("expect", PackedByteArray()))
 		IP.erase_resolve_item(int(id))
 
 ## LAN rows from answers: one per host `instance` (a host heard on IPv4 and IPv6 is one row, joined on its IPv4

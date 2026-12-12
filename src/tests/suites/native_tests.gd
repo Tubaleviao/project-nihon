@@ -21,6 +21,7 @@ func register() -> void:
 	_run_test("native: only ported functions are routed natively",                                 _test_native_routes_only_ported)
 	_run_test("native: the general loader routes per class and function",                           _test_native_loader_routing)
 	_run_test("native: the shared hash and noise match WorldShape on 10,000 samples",              _test_native_world_shape_parity)
+	_run_test("native: ed25519 and sha512 match the GDScript reference (Phase 299)",               _test_native_ed25519_parity)
 	_run_test("native: heightmap_for matches the GDScript reference on the fixed chunk set",       _test_native_heightmap_parity)
 	_run_test("native: heightmap_strip_for matches the GDScript reference on every side and depth (Phase 241 review)", _test_native_heightmap_strip_parity)
 	_run_test("native: heightmap_for matches on the 2,000 km planet inside, at and past the continent edge (Phase 238)", _test_native_heightmap_parity_small_planet, true)
@@ -102,6 +103,58 @@ func _test_native_world_shape_parity() -> void:
 		noise_cases.append([seed_v, rng.randf_range(-1.5 * w, 1.5 * w), rng.randf_range(-0.5 * w, 0.5 * w), w, cells[i % cells.size()], rng.randi_range(0, 100)])
 	assert_native_parity(WORLD_SHAPE, "mix", mix_cases, WorldShape._mix)
 	assert_native_parity(WORLD_SHAPE, "noise", noise_cases, WorldShape._noise)
+
+## Phase 299 — `NativeEd25519` against `Ed25519.*_gd`: the RFC 8032 vectors, a long message, edge seeds,
+## malformed signatures (a flipped bit, S = L, wrong sizes) and every SHA-512 padding boundary.
+func _test_native_ed25519_parity() -> void:
+	var Ed25519Script := preload("res://src/networking/ed25519.gd")
+	var ed := "NativeEd25519"
+	if EXPECT_NATIVE_ARG in OS.get_cmdline_user_args():
+		assert_true(NativeLoaderScript.is_native(ed), "NativeEd25519 is registered and current in the native run")
+	var seed1 := "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60".hex_decode()
+	var seed2 := "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb".hex_decode()
+	var long_msg := PackedByteArray()
+	for i in 300:
+		long_msg.append((i * 7 + 3) & 0xff)
+	var ff_seed := PackedByteArray()
+	ff_seed.resize(32)
+	ff_seed.fill(0xff)
+	var short_seed := ff_seed.slice(0, 31)
+	var empty := PackedByteArray()
+	var m72 := PackedByteArray([0x72])
+	assert_native_parity(ed, "public_key", [[seed1], [seed2], [ff_seed], [short_seed], [empty]], Ed25519Script.public_key_gd)
+	var sign_cases := [[seed1, empty], [seed2, m72], [ff_seed, long_msg], [short_seed, m72]]
+	assert_native_parity(ed, "sign", sign_cases, Ed25519Script.sign_gd)
+	# RFC 8032 test 1 and 2 signatures, so the native side is checked against the standard too.
+	var native: Object = NativeLoaderScript.instance(ed) if NativeLoaderScript.use_native(ed, "sign") else null
+	if native != null:
+		assert_eq((native.call("sign", seed1, empty) as PackedByteArray).hex_encode().left(16), "e5564300c360ac72", "RFC 8032 test 1 signature")
+		assert_eq((native.call("sign", seed2, m72) as PackedByteArray).hex_encode().left(16), "92a009a9f0d4cab8", "RFC 8032 test 2 signature")
+	var pk1 := Ed25519Script.public_key_gd(seed1)
+	var sig1 := Ed25519Script.sign_gd(seed1, empty)
+	var pk3 := Ed25519Script.public_key_gd(ff_seed)
+	var sig3 := Ed25519Script.sign_gd(ff_seed, long_msg)
+	var flipped := sig1.duplicate()
+	flipped[5] ^= 0x04
+	var big_l := sig1.slice(0, 32)
+	big_l.append_array("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010".hex_decode())
+	var bad_point := PackedByteArray()
+	bad_point.resize(32)
+	bad_point.fill(0xff)
+	bad_point[0] = 0x02
+	var verify_cases := [
+		[pk1, empty, sig1], [pk3, long_msg, sig3], [pk1, m72, sig1], [pk1, empty, flipped],
+		[pk1, empty, big_l], [pk1.slice(0, 31), empty, sig1], [pk1, empty, sig1.slice(0, 63)],
+		[bad_point, empty, sig1],
+	]
+	assert_native_parity(ed, "verify", verify_cases, Ed25519Script.verify_gd)
+	var sha_cases: Array = []
+	for n in [0, 3, 111, 112, 127, 128, 129, 300]:
+		var m := PackedByteArray()
+		for i in n:
+			m.append((i * 31 + 5) & 0xff)
+		sha_cases.append([m])
+	assert_native_parity(ed, "sha512", sha_cases, Ed25519Script.sha512_gd)
 
 func _test_native_mode_decision() -> void:
 	assert_eq(NativeBuilder.mode_for(true, true), NativeBuilder.MODE_NATIVE, "loaded and registered: native")
