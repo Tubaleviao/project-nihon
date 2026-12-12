@@ -38,11 +38,13 @@ Related: the perf items of #801 (its loose-item items belong to Phase 318, which
 
 **Delivered** in PR #850 (clan bots under the foot cap, the clan chest chain, the `admin_teleport` deadline from
 the send with its suite test, the guarded playtest exit, the Perf job summary), PR #851 (native builder reads of
-short neighbour maps, the clan pull-back storm, the wan_bad walk race) and PR #852 (the native coarse-build crash
-in the revisit step). `docs/perf/playtest-budget.json` was not changed: every timing gate passed again once the
-crashes and the clan storm were fixed, so no budget was raised. After #852 every `perf.yml` run on `main` passed
-(pushes and the 2026-12-11 nightly). The close-out PR links three `workflow_dispatch` runs on its head and three
-local `tools/stress_clan.sh` runs that reached `chest_clan`, `chest_move` and `outsider_chest`.
+short neighbour maps, the clan pull-back storm, the wan_bad walk race) and PR #852 (the native coarse-build race in
+the revisit step, the clan digger's aim at the exposed face with `DIG_MAX` 16, the record flight skipped on the
+GDScript builder, debug symbols in the Perf native build). The timing gates came back once the crashes and the clan
+storm were fixed: none of these PRs changed `docs/perf/playtest-budget.json` (its last change, #827 on 2026-12-08,
+the day the phase was filed, raised craft and fight from 16 to 18 ms and is recorded in the budget table of `playtest-baseline.md`). Every completed `perf.yml` run on `main`
+after #852 passed (pushes and the 2026-12-11 nightly). The close-out PR links its three `workflow_dispatch` runs
+and three local `tools/stress_clan.sh` runs.
 
-`Gate health` reads the last 40 runs of each job, so it reports the Perf jobs over 10% until the failures from
-before #852 leave its window.
+`Gate health` reads the last 40 runs of each job against a 10% failure threshold, so it reports the Perf jobs
+until the failures from before #852 leave its window.
