@@ -26,7 +26,7 @@ function expect(label, mutate, pattern) {
 expect('the shipped data is valid', () => {}, null);
 
 // ── Portability: what is won in a world stays there.
-for (const f of ['research', 'inventory', 'equipment', 'ownedStructures', 'booksLearned', 'clanMembership', 'spawnBed', 'position']) {
+for (const f of ['research', 'inventory', 'equipment', 'ownedStructures', 'booksLearned', 'clanMembership', 'spawnBed', 'position', 'spawnPoint']) {
   expect(`${f} marked portable fails`, (d) => { d.portability[f] = 'portable'; }, new RegExp(`^${f} is portable`));
 }
 expect('a character field left unmarked fails', (d) => { delete d.portability.titles; }, /portability has no titles/);
@@ -43,6 +43,9 @@ expect('a zero XP cap fails', (d) => { d.import.bounds.maxXpPerDelta = 0; }, /im
 expect('a daily cap under the delta cap fails', (d) => { d.import.bounds.maxXpPerKeyPerDay = 10; }, /maxXpPerKeyPerDay is under maxXpPerDelta/);
 expect('a delta that carries inventory fails', (d) => { d.deltaFields.items = 'inventory'; }, /deltaFields carries inventory, which is world_bound/);
 expect('a delta whose XP is world-bound fails', (d) => { d.portability.skillXp = 'world_bound'; }, /deltaFields carries skillXp, which is world_bound/);
+expect('a delta with an extra field fails', (d) => { d.deltaFields.gold = 'integer'; }, /deltaFields\.gold is not a progress delta field/);
+expect('a portability table that is not an object fails and still checks the import', (d) => { d.portability = null; d.import.defaultPolicy = 'open'; }, /import\.defaultPolicy must be "local"/);
+expect('a stale characterFields list fails', (d) => { d.characterFields.pop(); }, /characterFields must be every field/);
 expect('a delta missing its signature fails', (d) => { delete d.deltaFields.signature; }, /deltaFields has no signature/);
 
 // ── Cosmetics are never items.
@@ -73,6 +76,15 @@ expect('a player key that needs the native library fails', (d) => { d.identity.a
 expect('a classical long-lived key fails', (d) => { d.identity.longLived = 'ed25519'; }, /identity\.longLived "ed25519" must be post-quantum/);
 expect('a hybrid with an unknown part fails', (d) => { d.algorithms['ed25519+falcon512'] = { publicKeyBytes: 1, signatureBytes: 1, postQuantum: true, dependency: 'native', withoutNative: 'unavailable', parts: ['ed25519', 'falcon512'] }; }, /part falcon512 is not a known algorithm/);
 expect('a hybrid whose signature is not both parts fails', (d) => { d.algorithms['ed25519+mldsa65'].signatureBytes = 3309; }, /signatureBytes must be its parts' sum/);
+expect('a null algorithm entry is reported, not a crash', (d) => { d.algorithms.ed25519 = null; }, /algorithms\.ed25519 must be an object/);
+expect('a null algorithm entry is not a known chosen tag', (d) => { d.algorithms.ed25519 = null; }, /identity\.algorithm "ed25519" is not a known algorithm tag/);
+expect('a null long-lived entry is reported, not a crash', (d) => { d.algorithms['ed25519+mldsa65'] = null; }, /identity\.longLived "ed25519\+mldsa65" is not a known algorithm tag/);
+expect('a malformed status answer is reported, not a crash', (d) => { d.statusAnswer = null; }, /statusAnswer must give size/);
+expect('an unknown keygen fails', (d) => { d.algorithms.ed25519.keygen = 'instant'; }, /algorithms\.ed25519\.keygen must be one of/);
+expect('a hybrid keygen faster than its slowest part fails', (d) => { d.algorithms.ed25519.keygen = 'slow'; }, /keygen must be slow, its slowest part's/);
+expect('a host grant not signed with the host key fails', (d) => { d.identity.places.hostGrant = 'ed25519+mldsa65'; }, /hostGrant must be the host key's algorithm/);
+expect('a 4-byte signed status nonce fails', (d) => { d.statusAnswer.nonceBytes = 4; }, /statusAnswer\.nonceBytes must be at least 16/);
+expect('a status answer without the tag byte counted fails', (d) => { delete d.statusAnswer.tagBytes; }, /statusAnswer must give size/);
 expect('an unknown place fails', (d) => { d.identity.places.chat = 'ed25519'; }, /identity\.places\.chat is not a known place/);
 expect('a missing place fails', (d) => { delete d.identity.places.progressDelta; }, /identity\.places has no progressDelta/);
 
@@ -80,7 +92,7 @@ expect('a missing place fails', (d) => { delete d.identity.places.progressDelta;
 expect('an RSA-3072 signature in the status answer fails', (d) => { d.identity.places.statusAnswer = 'rsa3072'; }, /a rsa3072 signature is 384 bytes, over the status answer's \d+-byte budget/);
 expect('an ML-DSA-65 signature in the status answer fails', (d) => { d.identity.places.statusAnswer = 'mldsa65'; }, /a mldsa65 signature is 3309 bytes, over the status answer's/);
 expect('a hybrid signature in the status answer fails', (d) => { d.identity.places.statusAnswer = 'ed25519+mldsa65'; }, /over the status answer's/);
-expect('a smaller answer that no longer fits Ed25519 fails', (d) => { d.statusAnswer.size = 140; }, /a ed25519 signature is 64 bytes, over the status answer's 53-byte budget/);
+expect('a smaller answer that no longer fits Ed25519 fails', (d) => { d.statusAnswer.size = 140; }, /a ed25519 signature is 64 bytes, over the status answer's 40-byte budget/);
 expect('an ML-DSA signature in the join answer is allowed', (d) => { d.identity.places.joinAnswer = 'mldsa65'; }, null);
 expect('a join message without the host fingerprint fails', (d) => { d.identity.joinMessage = ['join', 'nonce']; }, /identity\.joinMessage must be join \| hostFingerprint \| nonce/);
 expect('a grant not signed with the long-lived key fails', (d) => { d.identity.places.cosmeticGrant = 'ed25519'; }, /cosmeticGrant must use the long-lived algorithm/);
@@ -90,6 +102,7 @@ expect('a migration that keeps the cached id fails', (d) => { d.identity.migrati
 
 // ── The shipped data.
 const d = m.portabilityData();
+report('RSA-3072 key generation is recorded as slow', d.algorithms.rsa3072.keygen === 'slow', d.algorithms.rsa3072);
 report('the chosen algorithm is ed25519 and hosts accept it', d.identity.algorithm === 'ed25519' && d.identity.accepted.includes('ed25519'), d.identity);
 report('long-lived keys are hybrid and post-quantum', d.algorithms[d.identity.longLived].postQuantum && d.identity.longLived.includes('+'), d.identity.longLived);
 report('every character field of CharacterRoster is marked', m.CHARACTER_FIELDS.every((f) => Object.hasOwn(d.portability, f)), d.portability);
@@ -110,6 +123,7 @@ report('server_status.gd still has ANSWER_SIZE, VERSION_MAX_BYTES and the versio
 report(`statusAnswer.size is ServerStatus.ANSWER_SIZE (${answerSize})`, d.statusAnswer.size === answerSize, d.statusAnswer);
 report(`statusAnswer.versionBytes is 1 + VERSION_MAX_BYTES (${versionMax})`, d.statusAnswer.versionBytes === 1 + versionMax, d.statusAnswer);
 report('statusAnswer.headerBytes is where encode_answer writes the version text', firstText !== null && d.statusAnswer.headerBytes === Number(firstText[1]), d.statusAnswer);
+report('the shipped budget is 92 bytes (105 less a tag byte and 12 more nonce bytes)', m.statusSignatureBudget(d.statusAnswer) === 92, d.statusAnswer);
 report(`the shipped status-answer signature fits (${m.statusSignatureBudget(d.statusAnswer)}-byte budget)`,
   d.algorithms[d.identity.places.statusAnswer].signatureBytes <= m.statusSignatureBudget(d.statusAnswer), d.statusAnswer);
 

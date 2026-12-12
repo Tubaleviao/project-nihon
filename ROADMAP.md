@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 227 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -163,7 +163,7 @@ The arc starts after Phase 226, because the keypair identifies the player (the a
 
 | Phase | Title | Status |
 |---|---|---|
-| 227 | Identity and portability in the fabric: keypair identity, what travels, gear-gated skills, bound cosmetics | Done |
+| 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics (gear-gated skills went to 229) | Done |
 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Open (un-parked 2026-12-11) |
 | 229 | Skills capped by the gear: advanced abilities need a weapon of their tier, advanced recipes a tool and station of theirs | Done |
 | 230 | Characters across worlds: signed progress, an import policy per world | Open (un-parked 2026-12-11) |
@@ -586,7 +586,7 @@ research, clan membership and owned structures all key on the player id.
   part only: every weapon, crafting tool and crafting station gets a `tier` (from `SKILL_TIERS`), each
   combat ability and each recipe a `requiredTier`, with a `tools/check_*.js` that rejects a weapon,
   tool or station with no tier and an ability or recipe with no `requiredTier`. Identity, travel and
-  cosmetics stay in Phase 227.
+  cosmetics stayed in Phase 227 (done since).
   **Done** (the fabric PR, `fabric/gameplay/gear_tiers.js`, `tools/check_gear_tiers.js`): the
   `GearTiers` world system. Equipment carries `tier`, which must be its working part's material tier
   (`materialTiers`: Ashite novice, Ferrite apprentice, Aethermite journeyman, Voidite expert, Veilsteel
@@ -2338,8 +2338,9 @@ and be hard to fake, in keeping with an open-source game anyone can host.
   query both check that the address answers for the entry's key, and an address that cannot is not listed.
   The signature counts toward the status answer's size cap and the query's padding. Phase 227 sized it
   (`PlayerKeyIdentity.statusAnswer`): a signed answer keeps 32 bytes of the world name (the full name is in the
-  signed entry), which leaves 105 bytes, room for the 64-byte Ed25519 signature; `tools/check_portability.js` fails
-  if `ANSWER_SIZE` or the layout changes under it.
+  signed entry), a one-byte algorithm tag and a 16-byte nonce (the query's u32 nonce is too short to sign: answers
+  could be harvested and replayed from another address), which leaves 92 bytes, room for the 64-byte Ed25519
+  signature; `tools/check_portability.js` fails if `ANSWER_SIZE` or the layout changes under it.
   Recent servers remember the fingerprint, and a known address that later answers with another key is shown
   with a warning instead of joined silently.
 - **Many registries.** A server heartbeats to every registry in its list; a client queries all of them and
@@ -2463,7 +2464,10 @@ place near the end of the priority order (before Phase 251) for when it is un-pa
 - A cosmetic is owned by a **grant** signed by an issuer key. The official shop's public key is
   pinned in the game (the suite pins a test issuer key in its place). A host may add its own issuer
   key for cosmetics earned in its world; those show in that world and in worlds whose import policy
-  trusts that host, and an unknown issuer's grant is refused.
+  trusts that host, and an unknown issuer's grant is refused. Phase 227 fixed the algorithms: the shop's grants are
+  `ed25519+mldsa65` (`places.cosmeticGrant`, long-lived), a host's grants use its own host key (`places.hostGrant`,
+  `ed25519`). Verifying ML-DSA needs native code (`withoutNative: unavailable`), so this phase decides how a build
+  without the native library treats a shop grant (a GDScript ML-DSA verifier, or shop cosmetics need the native build).
 - On join the client presents its grants. The host verifies each signature and that the grant's
   owner key is the key that signed the join nonce (Phase 228). A grant held by another key is
   refused, so copying a friend's grant file does nothing.

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:c1480e4f12ec4b8f95fb1ef152df58863ad2d5d2adf5a9b89fa9832635b6b08d",
+  "schemaHash": "sha256:057d7226ac607f8d4ebedb4701d939f2077f664d4f2a37518fe99ac167886585",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -2201,7 +2201,7 @@
           "algorithms": {
             "name": "algorithms",
             "type": "json",
-            "description": "{ <tag>: { publicKeyBytes, signatureBytes, postQuantum, dependency, withoutNative, parts? } }: every algorithm considered",
+            "description": "{ <tag>: { publicKeyBytes, signatureBytes, postQuantum, keygen, dependency, withoutNative, parts? } }: every algorithm considered",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -2210,6 +2210,7 @@
                 "publicKeyBytes": 422,
                 "signatureBytes": 384,
                 "postQuantum": false,
+                "keygen": "slow",
                 "dependency": "godot",
                 "withoutNative": "builtin"
               },
@@ -2217,6 +2218,7 @@
                 "publicKeyBytes": 32,
                 "signatureBytes": 64,
                 "postQuantum": false,
+                "keygen": "fast",
                 "dependency": "native",
                 "withoutNative": "gdscript"
               },
@@ -2224,6 +2226,7 @@
                 "publicKeyBytes": 1952,
                 "signatureBytes": 3309,
                 "postQuantum": true,
+                "keygen": "fast",
                 "dependency": "native",
                 "withoutNative": "unavailable"
               },
@@ -2231,6 +2234,7 @@
                 "publicKeyBytes": 1984,
                 "signatureBytes": 3373,
                 "postQuantum": true,
+                "keygen": "fast",
                 "dependency": "native",
                 "withoutNative": "unavailable",
                 "parts": [
@@ -2281,13 +2285,14 @@
               "registryEntry": "ed25519",
               "joinAnswer": "ed25519",
               "progressDelta": "ed25519",
-              "cosmeticGrant": "ed25519+mldsa65"
+              "cosmeticGrant": "ed25519+mldsa65",
+              "hostGrant": "ed25519"
             }
           },
           "statusAnswer": {
             "name": "statusAnswer",
             "type": "json",
-            "description": "The signed status answer's layout: { size, headerBytes, versionBytes, nameBytes }; the rest is the signature's budget",
+            "description": "The signed status answer's layout: { size, headerBytes, versionBytes, nameBytes, tagBytes, nonceBytes }; the rest is the signature's budget",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -2295,7 +2300,9 @@
               "size": 192,
               "headerBytes": 21,
               "versionBytes": 33,
-              "nameBytes": 33
+              "nameBytes": 33,
+              "tagBytes": 1,
+              "nonceBytes": 16
             }
           },
           "fingerprint": {

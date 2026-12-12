@@ -64,10 +64,13 @@ Phase 229 already did its gear-gated skills part (dropped below).
 **Outcome.** `fabric/gameplay/portability.js` holds the data, its validator (run by `npm run validate`) and five
 entities. `PlayerKeyIdentity` (decision, accepted; `PlayerIdentityModel` is `superseded`, with `supersededBy`) chooses
 `ed25519` for every player and host key: 64-byte signatures fit the signed status answer (192 bytes less a 21-byte
-header, the 33-byte version field and a 33-byte world name leave a 105-byte budget), which RSA-3072's 384 bytes do not,
+header, the 33-byte version field, a 33-byte world name, a tag byte and 12 more bytes of a 16-byte signed nonce leave a
+92-byte budget), which RSA-3072's 384 bytes do not,
 and a GDScript reference covers a build without the native library (with its own SHA-512: Godot's `HashingContext`
 has none). Every key, fingerprint (`<tag>:` + hex SHA-256 of the public key, 16 hex digits shown) and signature carries
-its tag; hosts accept `[ed25519]`; long-lived keys (the Phase 231 cosmetic grant issuer) use `ed25519+mldsa65`.
+its tag; hosts accept `[ed25519]`; long-lived keys (the Phase 231 shop grant issuer) use `ed25519+mldsa65`, while a
+host signs its own grants with its host key (`places.hostGrant`). Each algorithm records key and signature size, key
+generation speed (RSA-3072 slow), its dependency and how a build without the native library runs it.
 `CharacterPortability` marks every character field of `CharacterRoster.ownership`: only `name`, `body`, `skills` and
 `skillXp` are portable; it carries the import policies (`local` default, `trusted`, `open`) and the import bounds
 Phase 230 enforces. `ProgressDelta`, `Cosmetic` (kinds skin, emote, decoration, pet; never stacked, traded, dropped,

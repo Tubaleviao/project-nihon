@@ -8,8 +8,9 @@ const { OWNERSHIP } = require('./character_roster')
 // imports, a signed record of progress, and cosmetics bound to the key.
 //
 // ── PlayerKeyIdentity (supersedes PlayerIdentityModel) ──
-// ALGORITHMS     { <tag>: { publicKeyBytes, signatureBytes, postQuantum, dependency, withoutNative, parts? } }:
-//                every algorithm the design knows. A tag is lower-case letters and digits; a hybrid is its parts
+// ALGORITHMS     { <tag>: { publicKeyBytes, signatureBytes, postQuantum, keygen, dependency, withoutNative, parts? } }:
+//                every algorithm the design knows. `keygen` is 'slow' when making a key takes seconds (RSA-3072
+//                searches for primes), 'fast' otherwise. A tag is lower-case letters and digits; a hybrid is its parts
 //                joined by '+', valid only when every part verifies. `dependency` is what the game needs to run
 //                it: 'godot' (Godot's own Crypto) or 'native' (the GDExtension in native/). `withoutNative` is how a
 //                build without the native library runs it: 'builtin' (Godot itself), 'gdscript' (a GDScript
@@ -24,7 +25,8 @@ const { OWNERSHIP } = require('./character_roster')
 //                it from src/networking/server_status.gd), `headerBytes` the fixed fields before the texts,
 //                `versionBytes` the game version (u8 length + VERSION_MAX_BYTES, also read from the code) and
 //                `nameBytes` the world name kept in a signed answer (u8 length + up to 32 bytes: the full name is in
-//                the signed registry entry). What is left is the signature's budget. The answer never grows past
+//                the signed registry entry), `tagBytes` the signature's algorithm tag and `nonceBytes` the signed
+//                nonce (at least 16 bytes; the header's u32 is the first 4). What is left is the signature's budget. The answer never grows past
 //                the padded query (no amplification), so an ML-DSA signature (3.3 KB) can never ride there.
 // FINGERPRINT    the id a host stores for a key: '<tag>:' + lower-case hex SHA-256 of the raw public key bytes
 //                (Godot's HashingContext has SHA-256). The short form shown to players is the first 16 hex digits.
@@ -56,18 +58,19 @@ const { OWNERSHIP } = require('./character_roster')
 //                (`cosmetic.<id>.name`), never prose.
 
 const ALGORITHMS = {
-  rsa3072:          { publicKeyBytes: 422,  signatureBytes: 384,  postQuantum: false, dependency: 'godot',  withoutNative: 'builtin' },
-  ed25519:          { publicKeyBytes: 32,   signatureBytes: 64,   postQuantum: false, dependency: 'native', withoutNative: 'gdscript' },
-  mldsa65:          { publicKeyBytes: 1952, signatureBytes: 3309, postQuantum: true,  dependency: 'native', withoutNative: 'unavailable' },
-  'ed25519+mldsa65': { publicKeyBytes: 1984, signatureBytes: 3373, postQuantum: true,  dependency: 'native', withoutNative: 'unavailable', parts: ['ed25519', 'mldsa65'] },
+  rsa3072:          { publicKeyBytes: 422,  signatureBytes: 384,  postQuantum: false, keygen: 'slow', dependency: 'godot',  withoutNative: 'builtin' },
+  ed25519:          { publicKeyBytes: 32,   signatureBytes: 64,   postQuantum: false, keygen: 'fast', dependency: 'native', withoutNative: 'gdscript' },
+  mldsa65:          { publicKeyBytes: 1952, signatureBytes: 3309, postQuantum: true,  keygen: 'fast', dependency: 'native', withoutNative: 'unavailable' },
+  'ed25519+mldsa65': { publicKeyBytes: 1984, signatureBytes: 3373, postQuantum: true,  keygen: 'fast', dependency: 'native', withoutNative: 'unavailable', parts: ['ed25519', 'mldsa65'] },
 }
+const KEYGEN = ['fast', 'slow']
 const DEPENDENCIES = ['godot', 'native']
 const WITHOUT_NATIVE = ['builtin', 'gdscript', 'unavailable']
 const TAG_RE = /^[a-z0-9]+(\+[a-z0-9]+)*$/
 
 // Where a signature rides. `status` is the only place with a size budget (STATUS_ANSWER); the others are sent once
 // per join or kept as files, whose caps are their phase's.
-const PLACES = ['statusAnswer', 'registryEntry', 'joinAnswer', 'progressDelta', 'cosmeticGrant']
+const PLACES = ['statusAnswer', 'registryEntry', 'joinAnswer', 'progressDelta', 'cosmeticGrant', 'hostGrant']
 const IDENTITY = {
   algorithm: 'ed25519',
   accepted: ['ed25519'],
@@ -77,7 +80,8 @@ const IDENTITY = {
     registryEntry: 'ed25519',          // Phase 299: the heartbeat's entry, with a sequence number
     joinAnswer:    'ed25519',          // Phase 228: the client signs join | host key fingerprint | nonce
     progressDelta: 'ed25519',          // Phase 230: the issuing host signs the delta
-    cosmeticGrant: 'ed25519+mldsa65',  // Phase 231: the issuer key is long-lived
+    cosmeticGrant: 'ed25519+mldsa65',  // Phase 231: the shop's issuer key is long-lived
+    hostGrant:     'ed25519',          // Phase 231: a host issues grants for cosmetics earned in its world with its own key
   },
   privateKey: 'user://identity/',      // the client's; never sent anywhere
   hostKey: { listenHost: 'user://', dedicated: 'save' },
@@ -92,7 +96,10 @@ const STATUS_ANSWER = {
   headerBytes: 21,       // magic 4 · format 1 · nonce 4 · protocol 2 · game port 2 · players 2 · max players 2 · instance 4
   versionBytes: 33,      // u8 length + VERSION_MAX_BYTES (32)
   nameBytes: 33,         // u8 length + 32 bytes of the world name
+  tagBytes: 1,           // the signature's algorithm tag, as one byte (an index into the host's accepted list)
+  nonceBytes: 16,        // the signed answer's nonce; the header's u32 is 4 of them, so 12 more ride
 }
+const HEADER_NONCE_BYTES = 4
 const FINGERPRINT = { hash: 'sha256', encoding: 'hex', shortHexDigits: 16 }
 
 const PORTABLE = 'portable'
@@ -154,8 +161,10 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isPosInt = (v) => Number.isInteger(v) && v > 0
 
 // The bytes a signature may use in the signed status answer.
+// A 32-bit nonce is too short to sign: an attacker could harvest answers and replay one from another address, so
+// the signed answer's nonce is nonceBytes long, of which the header's u32 is the first 4.
 function statusSignatureBudget(s) {
-  return s.size - s.headerBytes - s.versionBytes - s.nameBytes
+  return s.size - s.headerBytes - s.versionBytes - s.nameBytes - s.tagBytes - (s.nonceBytes - HEADER_NONCE_BYTES)
 }
 
 function algorithmProblems(algorithms) {
@@ -167,6 +176,7 @@ function algorithmProblems(algorithms) {
     if (!isPosInt(a.publicKeyBytes)) p.push(`algorithms.${tag}.publicKeyBytes must be a positive integer`)
     if (!isPosInt(a.signatureBytes)) p.push(`algorithms.${tag}.signatureBytes must be a positive integer`)
     if (typeof a.postQuantum !== 'boolean') p.push(`algorithms.${tag}.postQuantum must be true or false`)
+    if (!KEYGEN.includes(a.keygen)) p.push(`algorithms.${tag}.keygen must be one of ${KEYGEN.join(', ')}`)
     if (!DEPENDENCIES.includes(a.dependency)) p.push(`algorithms.${tag}.dependency must be one of ${DEPENDENCIES.join(', ')}`)
     if (!WITHOUT_NATIVE.includes(a.withoutNative)) p.push(`algorithms.${tag}.withoutNative must be one of ${WITHOUT_NATIVE.join(', ')}`)
     const hybrid = tag.includes('+')
@@ -180,6 +190,9 @@ function algorithmProblems(algorithms) {
       }
       if (parts.every((part) => isObj(algorithms[part]))) {
         const sum = (k) => parts.reduce((n, part) => n + algorithms[part][k], 0)
+        // keygen of a hybrid is its slowest part's
+        const kg = parts.some((part) => algorithms[part].keygen === 'slow') ? 'slow' : 'fast'
+        if (a.keygen !== kg) p.push(`algorithms.${tag}.keygen must be ${kg}, its slowest part's`)
         if (a.signatureBytes !== sum('signatureBytes')) p.push(`algorithms.${tag}.signatureBytes must be its parts' sum, ${sum('signatureBytes')}: both signatures ride`)
         if (a.publicKeyBytes !== sum('publicKeyBytes')) p.push(`algorithms.${tag}.publicKeyBytes must be its parts' sum, ${sum('publicKeyBytes')}`)
         // A hybrid is safe while either part holds: post-quantum when any part is.
@@ -193,7 +206,7 @@ function algorithmProblems(algorithms) {
 function identityProblems(d) {
   const p = []
   const algorithms = isObj(d.algorithms) ? d.algorithms : {}
-  const known = (tag) => typeof tag === 'string' && Object.hasOwn(algorithms, tag)
+  const known = (tag) => typeof tag === 'string' && Object.hasOwn(algorithms, tag) && isObj(algorithms[tag])
   const id = d.identity
   if (!isObj(id)) return ['identity must be the PlayerKeyIdentity decision object']
   if (id.algorithm === undefined || id.algorithm === null || id.algorithm === '') {
@@ -219,7 +232,7 @@ function identityProblems(d) {
       if (!PLACES.includes(place)) p.push(`identity.places.${place} is not a known place (${PLACES.join(', ')})`)
       if (!known(tag)) { p.push(`identity.places.${place}: "${tag}" is not a known algorithm tag`); continue }
     }
-    if (known(id.places.statusAnswer) && isObj(d.statusAnswer)) {
+    if (known(id.places.statusAnswer) && isObj(d.statusAnswer) && Number.isFinite(statusSignatureBudget(d.statusAnswer))) {
       const budget = statusSignatureBudget(d.statusAnswer)
       const bytes = algorithms[id.places.statusAnswer].signatureBytes
       if (bytes > budget) p.push(`identity.places.statusAnswer: a ${id.places.statusAnswer} signature is ${bytes} bytes, over the status answer's ${budget}-byte budget (ServerStatus.ANSWER_SIZE ${d.statusAnswer.size})`)
@@ -227,11 +240,18 @@ function identityProblems(d) {
     if (known(id.places.cosmeticGrant) && known(id.longLived) && id.places.cosmeticGrant !== id.longLived) {
       p.push(`identity.places.cosmeticGrant must use the long-lived algorithm "${id.longLived}": a grant is kept`)
     }
+    // A host signs its grants with its own key (Phases 228/299), which every host has without the native library.
+    if (known(id.places.hostGrant) && known(id.algorithm) && id.places.hostGrant !== id.algorithm) {
+      p.push(`identity.places.hostGrant must be the host key's algorithm "${id.algorithm}": a host has no second key`)
+    }
   }
   const s = d.statusAnswer
-  if (!isObj(s) || !['size', 'headerBytes', 'versionBytes', 'nameBytes'].every((k) => isPosInt(s[k]))) {
-    p.push('statusAnswer must give size, headerBytes, versionBytes and nameBytes as positive integers')
-  } else if (statusSignatureBudget(s) < 0) p.push('statusAnswer: the fixed fields are larger than the answer')
+  if (!isObj(s) || !['size', 'headerBytes', 'versionBytes', 'nameBytes', 'tagBytes', 'nonceBytes'].every((k) => isPosInt(s[k]))) {
+    p.push('statusAnswer must give size, headerBytes, versionBytes, nameBytes, tagBytes and nonceBytes as positive integers')
+  } else {
+    if (s.nonceBytes < 16) p.push(`statusAnswer.nonceBytes must be at least 16, got ${s.nonceBytes}: a short signed nonce can be harvested and replayed`)
+    if (statusSignatureBudget(s) < 0) p.push('statusAnswer: the fixed fields are larger than the answer')
+  }
   if (JSON.stringify(id.joinMessage) !== JSON.stringify(['join', 'hostFingerprint', 'nonce'])) {
     p.push('identity.joinMessage must be join | hostFingerprint | nonce: binding the host key stops a relayed nonce')
   }
@@ -251,7 +271,8 @@ function identityProblems(d) {
 
 function portabilityTableProblems(d) {
   const p = []
-  if (!isObj(d.portability)) return ['portability must be { character field: "portable" | "world_bound" }']
+  if (JSON.stringify(d.characterFields) !== JSON.stringify(CHARACTER_FIELDS)) p.push('characterFields must be every field CharacterRoster.ownership gives the character')
+  if (!isObj(d.portability)) { p.push('portability must be { character field: "portable" | "world_bound" }'); d = { ...d, portability: {} } }
   for (const [f, v] of Object.entries(d.portability)) {
     if (v !== PORTABLE && v !== WORLD_BOUND) p.push(`portability.${f}: "${v}" is not portable or world_bound`)
     if (!CHARACTER_FIELDS.includes(f)) p.push(`portability.${f} is not a character field (CharacterRoster.ownership)`)
@@ -276,6 +297,7 @@ function portabilityTableProblems(d) {
   if (!isObj(d.deltaFields)) p.push('deltaFields must be { field: kind }')
   else {
     for (const k of Object.keys(DELTA_FIELDS)) if (!Object.hasOwn(d.deltaFields, k)) p.push(`deltaFields has no ${k}`)
+    for (const k of Object.keys(d.deltaFields)) if (!Object.hasOwn(DELTA_FIELDS, k)) p.push(`deltaFields.${k} is not a progress delta field`)
     const progress = Object.values(d.deltaFields).filter((v) => CHARACTER_FIELDS.includes(v))
     for (const f of progress) if (d.portability[f] !== PORTABLE) p.push(`deltaFields carries ${f}, which is ${d.portability[f]}: a delta carries only portable progress`)
   }
@@ -355,12 +377,12 @@ const PlayerKeyIdentity = defineEntity({
     status:      { type: 'enum', values: ['proposed', 'accepted', 'superseded'], defaultValue: 'accepted' },
     decided:     { type: 'string', description: 'The day the decision was made (the arc on 2026-11-07, the algorithm in Phase 227)', defaultValue: '2026-12-12' },
     supersedes:  { type: 'string', description: 'The decision this one replaces', defaultValue: 'PlayerIdentityModel' },
-    algorithms:  { type: 'json', description: '{ <tag>: { publicKeyBytes, signatureBytes, postQuantum, dependency, withoutNative, parts? } }: every algorithm considered', defaultValue: ALGORITHMS },
+    algorithms:  { type: 'json', description: '{ <tag>: { publicKeyBytes, signatureBytes, postQuantum, keygen, dependency, withoutNative, parts? } }: every algorithm considered', defaultValue: ALGORITHMS },
     algorithm:   { type: 'string', description: 'The tag every player key and host key uses', defaultValue: IDENTITY.algorithm },
     accepted:    { type: 'json', description: 'The algorithm tags a host accepts; any other is refused', defaultValue: IDENTITY.accepted },
     longLived:   { type: 'string', description: 'The tag of long-lived keys that sign what players install or keep', defaultValue: IDENTITY.longLived },
     places:      { type: 'json', description: '{ <where a signature rides>: <tag> }', defaultValue: IDENTITY.places },
-    statusAnswer: { type: 'json', description: 'The signed status answer\'s layout: { size, headerBytes, versionBytes, nameBytes }; the rest is the signature\'s budget', defaultValue: STATUS_ANSWER },
+    statusAnswer: { type: 'json', description: 'The signed status answer\'s layout: { size, headerBytes, versionBytes, nameBytes, tagBytes, nonceBytes }; the rest is the signature\'s budget', defaultValue: STATUS_ANSWER },
     fingerprint: { type: 'json', description: 'How a key\'s fingerprint is made: { hash, encoding, shortHexDigits }', defaultValue: FINGERPRINT },
     nonceBytes:  { type: 'integer', description: 'Bytes of the host\'s join nonce', defaultValue: IDENTITY.nonceBytes },
     nonceTtlSeconds: { type: 'integer', description: 'Seconds a join nonce stays valid; used once', defaultValue: IDENTITY.nonceTtlSeconds },

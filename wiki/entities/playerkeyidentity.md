@@ -18,12 +18,12 @@ A player is a public key (Phase 227; supersedes PlayerIdentityModel). The client
 | status | `proposed`, `accepted`, `superseded` |  |
 | decided | string | The day the decision was made (the arc on 2026-11-07, the algorithm in Phase 227) |
 | supersedes | string | The decision this one replaces |
-| algorithms | json | { <tag>: { publicKeyBytes, signatureBytes, postQuantum, dependency, withoutNative, parts? } }: every algorithm considered |
+| algorithms | json | { <tag>: { publicKeyBytes, signatureBytes, postQuantum, keygen, dependency, withoutNative, parts? } }: every algorithm considered |
 | algorithm | string | The tag every player key and host key uses |
 | accepted | json | The algorithm tags a host accepts; any other is refused |
 | longLived | string | The tag of long-lived keys that sign what players install or keep |
 | places | json | { <where a signature rides>: <tag> } |
-| statusAnswer | json | The signed status answer's layout: { size, headerBytes, versionBytes, nameBytes }; the rest is the signature's budget |
+| statusAnswer | json | The signed status answer's layout: { size, headerBytes, versionBytes, nameBytes, tagBytes, nonceBytes }; the rest is the signature's budget |
 | fingerprint | json | How a key's fingerprint is made: { hash, encoding, shortHexDigits } |
 | nonceBytes | integer | Bytes of the host's join nonce |
 | nonceTtlSeconds | integer | Seconds a join nonce stays valid; used once |
