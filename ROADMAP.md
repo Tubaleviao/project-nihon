@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 227 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,24 +40,25 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
-| 2 | 299 | Many registries: signed entries, gossip and no single owner |
-| 3 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
-| 4 | 230 | Characters across worlds: signed progress, an import policy per world |
-| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 6 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 7 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 8 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 9 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 10 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 11 | 329 | Grass stops reflecting light like water |
-| 12 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 13 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 14 | 332 | Books move to a Writing Station |
-| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 299 | Many registries: signed entries, gossip and no single owner |
+| 2 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
+| 3 | 230 | Characters across worlds: signed progress, an import policy per world |
+| 4 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 5 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
+| 6 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 7 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 8 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 9 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 10 | 329 | Grass stops reflecting light like water |
+| 11 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 12 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 13 | 332 | Books move to a Writing Station |
+| 14 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **227 done.** The fabric PR for identity and portability: `PlayerKeyIdentity` (Ed25519, algorithm tags, a hybrid
+  long-lived key) supersedes `PlayerIdentityModel`; 299, 228 and 230 read from it.
 - **324–332 added** (owner, 2026-12-12): the seventh playtest set, placed after 236 as the owner asked. 251 stays last.
   328 comes before 326 and 327, which use its window size budget and its one-open-window function. 331 comes before
   330, so the trade request exists before 330 removes the Alt + Y window; main always has a way to start a trade.
@@ -162,7 +163,7 @@ The arc starts after Phase 226, because the keypair identifies the player (the a
 
 | Phase | Title | Status |
 |---|---|---|
-| 227 | Identity and portability in the fabric: keypair identity, what travels, gear-gated skills, bound cosmetics | Open (un-parked 2026-12-11) |
+| 227 | Identity and portability in the fabric: keypair identity, what travels, gear-gated skills, bound cosmetics | Done |
 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Open (un-parked 2026-12-11) |
 | 229 | Skills capped by the gear: advanced abilities need a weapon of their tier, advanced recipes a tool and station of theirs | Done |
 | 230 | Characters across worlds: signed progress, an import policy per world | Open (un-parked 2026-12-11) |
@@ -2319,63 +2320,6 @@ already runs under a 480 s CI deadline (a full local run is about 5 min). Two-fa
 status answer, so a registry may list a host twice; a server that mirrors another's live status answer can still
 pose as its other family until Phase 299 signs entries.
 
-## Phase 227 — Identity and portability in the fabric
-
-Design-only (a fabric PR, no GDScript). Everything after it reads from this phase's entities.
-
-Un-parked by the owner on 2026-12-11; Phase 299 needs its key algorithm. Checked against the phases done since it
-was parked: Phase 226 made the account/character split it assumes (`registry_accounts.gd`, `CharacterRoster`), and
-Phase 229 already did its gear-gated skills part (dropped below).
-
-- **`PlayerKeyIdentity` decision**, superseding `PlayerIdentityModel`: a player is a public key.
-  The client generates a signing keypair once and keeps the private key in `user://`, never sent
-  anywhere. The id the host stores is the key's fingerprint. On join the host sends a fresh random
-  nonce and the client signs it, so presenting someone else's id without their private key fails.
-  It also names the migration of saves keyed by a minted `player_id`, and that every host has a key
-  too, whose fingerprint the client signs into the join answer (Phase 228).
-- **The key algorithm**, part of the same decision. The candidates and what to record for each (key and
-  signature size, a dependency, the headless server, a build without the native library):
-  - RSA-3072 through Godot's built-in `Crypto`/`CryptoKey`: no dependency; 384-byte signatures, slow key
-    generation; not post-quantum.
-  - Ed25519: 32-byte keys, 64-byte signatures; needs native code (the existing GDExtension); not post-quantum.
-  - ML-DSA-65 (NIST FIPS 204, post-quantum): about 1.9 KB keys and 3.3 KB signatures; needs native code
-    (for example the RustCrypto `ml-dsa` crate or liboqs).
-  - Hybrid Ed25519 + ML-DSA-65: both signatures, valid only when both verify; safe while either holds.
-  The sizes decide where a signature can go: Phase 299 signs the status answer, which is a fixed
-  `ServerStatus.ANSWER_SIZE` (192) bytes and must never be larger than the padded query (amplification), so an
-  ML-DSA signature cannot ride there; the join handshake (once per join) and files (progress deltas, grants) can
-  carry one. A quantum computer threatens a signature only when it can forge one at the time of use, so a
-  classical algorithm today is acceptable **if** the format can move later. Long-lived keys that sign things
-  players install or keep (the shop issuer key of Phase 231, a future launcher's release key) should be hybrid
-  from the start.
-- **Algorithm agility**, whatever is chosen: every public key, fingerprint and signature carries an algorithm tag
-  (for example `ed25519:`, `mldsa65:`, `ed25519+mldsa65:`), and a host keeps a list of the algorithms it accepts.
-  Adding a post-quantum algorithm later is then a new tag and a new entry in that list, not a migration of every
-  save, roster and registry entry.
-- **Portability table:** each character field (from Phase 226's character entity) is marked
-  `portable` or `world_bound`, following the arc introduction. Technology/research, inventory,
-  equipment, books learned, clan membership and owned structures are `world_bound`.
-- **World import policy:** `local` (default; every character starts from scratch, as today),
-  `trusted` (accepts progress signed by listed host keys), `open` (accepts progress signed by any
-  host). A **progress delta** entity: player key, character id, issuing host key, world id, skill
-  XP gained per skill, sequence number, and the host's signature.
-- **Gear-gated skills:** done in Phase 229 (`fabric/gameplay/gear_tiers.js`, checked by
-  `tools/check_gear_tiers.js`); this phase does not repeat it.
-- **Bound cosmetics:** a cosmetic entity kind (skin, emote, decoration, pet, per
-  `MonetizationModel`) and a **cosmetic grant**: cosmetic id, owner key, issuer key, signature. A
-  rule says cosmetics are never items: they have no stack, no trade, no drop, no chest, no loot.
-  Cosmetic names are i18n keys, not prose.
-
-**Acceptance criteria**
-- `npm run validate` and `npm run check-drift` pass with the new entities, and
-  `PlayerIdentityModel` is `superseded`.
-- A new `tools/check_portability.js` (and its CI step) rejects a table that marks technology,
-  inventory, equipment or owned structures as portable, and a cosmetic that can be traded, dropped
-  or stored.
-- The same check rejects a `PlayerKeyIdentity` decision with no chosen algorithm, an algorithm tag outside the
-  known list, or a signature that the decision places in the status answer while its size exceeds
-  `ServerStatus.ANSWER_SIZE`'s budget.
-
 ## Phase 299 — Many registries: signed entries, gossip and no single owner
 
 Needs Phase 298 and Phase 227 (the key algorithm). The list should survive any one registry going away
@@ -2392,7 +2336,10 @@ and be hard to fake, in keeping with an open-source game anyone can host.
   announced from another machine. To close that, the status query carries a random nonce and a host with a key
   signs `status | nonce | key fingerprint` in its answer: a registry's back-probe and the client's own status
   query both check that the address answers for the entry's key, and an address that cannot is not listed.
-  The signature counts toward the status answer's size cap and the query's padding.
+  The signature counts toward the status answer's size cap and the query's padding. Phase 227 sized it
+  (`PlayerKeyIdentity.statusAnswer`): a signed answer keeps 32 bytes of the world name (the full name is in the
+  signed entry), which leaves 105 bytes, room for the 64-byte Ed25519 signature; `tools/check_portability.js` fails
+  if `ANSWER_SIZE` or the layout changes under it.
   Recent servers remember the fingerprint, and a known address that later answers with another key is shown
   with a warning instead of joined silently.
 - **Many registries.** A server heartbeats to every registry in its list; a client queries all of them and

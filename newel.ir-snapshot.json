@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:457e49a27e5d25e2c2b5d0791476d2acc11357402ed992bcb9ae2a453c2176db",
+  "schemaHash": "sha256:c1480e4f12ec4b8f95fb1ef152df58863ad2d5d2adf5a9b89fa9832635b6b08d",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -2045,7 +2045,7 @@
         "tags": [
           "decision"
         ],
-        "description": "A player identity is a server-issued local UUID (player_id), not an account. The server mints the id on first join, persists it next to the player record, and sends it to the client so a reconnect re-binds to the same record. The client may present a cached id at join, and the server honours it only when it already owns that record and no live peer holds it — a client can therefore never claim another online player's record. Amended by Phase 226 (CharacterRoster): player_id identifies the Player (the account that connects); progress (inventory, HP, position, appearance, skills…) belongs to one of the player's characters and keys on the character id. A pre-Phase-226 record becomes the player's first character, whose id is the old player_id.",
+        "description": "A player identity is a server-issued local UUID (player_id), not an account. The server mints the id on first join, persists it next to the player record, and sends it to the client so a reconnect re-binds to the same record. The client may present a cached id at join, and the server honours it only when it already owns that record and no live peer holds it — a client can therefore never claim another online player's record. Amended by Phase 226 (CharacterRoster): player_id identifies the Player (the account that connects); progress (inventory, HP, position, appearance, skills…) belongs to one of the player's characters and keys on the character id. A pre-Phase-226 record becomes the player's first character, whose id is the old player_id. Superseded by PlayerKeyIdentity (Phase 227): a player is a public key, and a minted player_id is bound once to the first key that presents it.",
         "goal": "Give every player a connection-independent identity so inventory, HP, position, and appearance survive a reconnect or a server restart, without waiting for an account/auth service",
         "fields": {
           "id": {
@@ -2065,7 +2065,17 @@
               "accepted",
               "superseded"
             ],
-            "pii": false
+            "pii": false,
+            "defaultValue": "superseded"
+          },
+          "supersededBy": {
+            "name": "supersededBy",
+            "type": "string",
+            "description": "The decision that replaced this one",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "PlayerKeyIdentity"
           }
         },
         "relations": {},
@@ -2122,6 +2132,267 @@
               "trigger": "accept",
               "guards": [
                 "Community vote must reach quorum"
+              ],
+              "effects": []
+            },
+            {
+              "from": [
+                "proposed",
+                "accepted"
+              ],
+              "to": "superseded",
+              "trigger": "supersede",
+              "guards": [
+                "A replacement decision must be accepted first"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "PlayerKeyIdentity": {
+        "name": "PlayerKeyIdentity",
+        "tags": [
+          "decision"
+        ],
+        "description": "A player is a public key (Phase 227; supersedes PlayerIdentityModel). The client generates a signing keypair once and keeps the private key in user://identity/, never sent anywhere. The id the host stores for the account is the key's fingerprint ('<tag>:' + hex SHA-256 of the public key). On join the host sends its own public key and a fresh single-use nonce (32 bytes, 30 s), and the client signs join | host key fingerprint | nonce, so presenting someone else's id without their private key fails, and a nonce relayed from another host does not verify here. Every host has a key too (user:// for a listen host, the save folder for a dedicated server). Algorithm: ed25519 (32-byte keys, 64-byte signatures; native code with a GDScript reference for a build without the native library). Every key, fingerprint and signature carries its algorithm tag and a host keeps a list of the tags it accepts, so a post-quantum algorithm is added later as a new tag, not a migration. Keys that sign what players keep (the shop issuer, a release key) use ed25519+mldsa65 from the start. Migration: a save keyed by a minted player_id is bound once to the first key that joins presenting the old cached id; the old id is refused after that.",
+        "goal": "An identity no one can copy, so progress and cosmetics can be bound to a player and moved between worlds as evidence the host can verify",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "status": {
+            "name": "status",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "proposed",
+              "accepted",
+              "superseded"
+            ],
+            "pii": false,
+            "defaultValue": "accepted"
+          },
+          "decided": {
+            "name": "decided",
+            "type": "string",
+            "description": "The day the decision was made (the arc on 2026-11-07, the algorithm in Phase 227)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "2026-12-12"
+          },
+          "supersedes": {
+            "name": "supersedes",
+            "type": "string",
+            "description": "The decision this one replaces",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "PlayerIdentityModel"
+          },
+          "algorithms": {
+            "name": "algorithms",
+            "type": "json",
+            "description": "{ <tag>: { publicKeyBytes, signatureBytes, postQuantum, dependency, withoutNative, parts? } }: every algorithm considered",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "rsa3072": {
+                "publicKeyBytes": 422,
+                "signatureBytes": 384,
+                "postQuantum": false,
+                "dependency": "godot",
+                "withoutNative": "builtin"
+              },
+              "ed25519": {
+                "publicKeyBytes": 32,
+                "signatureBytes": 64,
+                "postQuantum": false,
+                "dependency": "native",
+                "withoutNative": "gdscript"
+              },
+              "mldsa65": {
+                "publicKeyBytes": 1952,
+                "signatureBytes": 3309,
+                "postQuantum": true,
+                "dependency": "native",
+                "withoutNative": "unavailable"
+              },
+              "ed25519+mldsa65": {
+                "publicKeyBytes": 1984,
+                "signatureBytes": 3373,
+                "postQuantum": true,
+                "dependency": "native",
+                "withoutNative": "unavailable",
+                "parts": [
+                  "ed25519",
+                  "mldsa65"
+                ]
+              }
+            }
+          },
+          "algorithm": {
+            "name": "algorithm",
+            "type": "string",
+            "description": "The tag every player key and host key uses",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "ed25519"
+          },
+          "accepted": {
+            "name": "accepted",
+            "type": "json",
+            "description": "The algorithm tags a host accepts; any other is refused",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": [
+              "ed25519"
+            ]
+          },
+          "longLived": {
+            "name": "longLived",
+            "type": "string",
+            "description": "The tag of long-lived keys that sign what players install or keep",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "ed25519+mldsa65"
+          },
+          "places": {
+            "name": "places",
+            "type": "json",
+            "description": "{ <where a signature rides>: <tag> }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "statusAnswer": "ed25519",
+              "registryEntry": "ed25519",
+              "joinAnswer": "ed25519",
+              "progressDelta": "ed25519",
+              "cosmeticGrant": "ed25519+mldsa65"
+            }
+          },
+          "statusAnswer": {
+            "name": "statusAnswer",
+            "type": "json",
+            "description": "The signed status answer's layout: { size, headerBytes, versionBytes, nameBytes }; the rest is the signature's budget",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "size": 192,
+              "headerBytes": 21,
+              "versionBytes": 33,
+              "nameBytes": 33
+            }
+          },
+          "fingerprint": {
+            "name": "fingerprint",
+            "type": "json",
+            "description": "How a key's fingerprint is made: { hash, encoding, shortHexDigits }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "hash": "sha256",
+              "encoding": "hex",
+              "shortHexDigits": 16
+            }
+          },
+          "nonceBytes": {
+            "name": "nonceBytes",
+            "type": "integer",
+            "description": "Bytes of the host's join nonce",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 32
+          },
+          "nonceTtlSeconds": {
+            "name": "nonceTtlSeconds",
+            "type": "integer",
+            "description": "Seconds a join nonce stays valid; used once",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 30
+          },
+          "migration": {
+            "name": "migration",
+            "type": "string",
+            "description": "\"bindOnFirstKey\": a minted player_id is bound to the first key that presents it, then refused",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "bindOnFirstKey"
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "accept": {
+            "name": "accept",
+            "description": "Ratify this decision",
+            "rules": [
+              "Decided by the project owner (the arc, 2026-11-07)"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "supersede": {
+            "name": "supersede",
+            "description": "Mark this decision as replaced by a newer one",
+            "rules": [
+              "A replacement decision must be accepted first"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "accepted",
+          "states": {
+            "proposed": {
+              "name": "proposed",
+              "description": "Decision is under community discussion",
+              "terminal": false
+            },
+            "accepted": {
+              "name": "accepted",
+              "description": "Decision is ratified and in effect",
+              "terminal": false
+            },
+            "superseded": {
+              "name": "superseded",
+              "description": "Decision has been replaced by a newer decision",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "proposed",
+              "to": "accepted",
+              "trigger": "accept",
+              "guards": [
+                "Decided by the project owner (the arc, 2026-11-07)"
               ],
               "effects": []
             },
@@ -58522,6 +58793,290 @@
             }
           }
         },
+        "pii": [],
+        "gdpr": {}
+      },
+      "CharacterPortability": {
+        "name": "CharacterPortability",
+        "tags": [
+          "world-system"
+        ],
+        "description": "What of a character travels between worlds (Phase 227; runtime Phase 230). Only knowledge moves, and only as evidence the host can verify. Portable: body, name, skills, skillXp. World-bound: characterId, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed. Skill XP travels only in progress deltas signed by the host that counted it, never as a total the client holds; name and appearance are presented by the client. A world's import policy decides which deltas it adds: local (the default; every character starts from scratch), trusted (deltas signed by listed host keys) or open (deltas signed by any host; never the default). An import is bounded: at most 256 deltas and 262144 bytes, 1000 XP per skill per delta, 5000 XP per key per day and 6 imports per key per hour. Skills stay capped by the gear (GearTiers, Phase 229), so an imported master still climbs the new world's gear ladder.",
+        "goal": "A character can level up in a friend's world and keep that progress at home, without one world flooding another's economy",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "portability": {
+            "name": "portability",
+            "type": "json",
+            "description": "{ <character field>: \"portable\" | \"world_bound\" }, every field CharacterRoster gives the character",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "characterId": "world_bound",
+              "body": "portable",
+              "name": "portable",
+              "hp": "world_bound",
+              "position": "world_bound",
+              "spawnPoint": "world_bound",
+              "statusEffects": "world_bound",
+              "attributes": "world_bound",
+              "attributeGrowth": "world_bound",
+              "inventory": "world_bound",
+              "equipment": "world_bound",
+              "skills": "portable",
+              "skillXp": "portable",
+              "skillFocus": "world_bound",
+              "digRemainder": "world_bound",
+              "professions": "world_bound",
+              "titles": "world_bound",
+              "cooldowns": "world_bound",
+              "craftCounter": "world_bound",
+              "research": "world_bound",
+              "booksLearned": "world_bound",
+              "tamingFlags": "world_bound",
+              "companions": "world_bound",
+              "waystones": "world_bound",
+              "clanMembership": "world_bound",
+              "ownedStructures": "world_bound",
+              "spawnBed": "world_bound"
+            }
+          },
+          "importPolicies": {
+            "name": "importPolicies",
+            "type": "json",
+            "description": "The world import policies",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": [
+              "local",
+              "trusted",
+              "open"
+            ]
+          },
+          "defaultPolicy": {
+            "name": "defaultPolicy",
+            "type": "string",
+            "description": "A world's import policy unless the host sets another",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "local"
+          },
+          "importBounds": {
+            "name": "importBounds",
+            "type": "json",
+            "description": "{ maxDeltas, maxFileBytes, maxXpPerDelta, maxXpPerKeyPerDay, importsPerKeyPerHour }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "maxDeltas": 256,
+              "maxFileBytes": 262144,
+              "maxXpPerDelta": 1000,
+              "maxXpPerKeyPerDay": 5000,
+              "importsPerKeyPerHour": 6
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "importCharacter": {
+            "name": "importCharacter",
+            "description": "Join a world with a character from another world",
+            "rules": [
+              "A local world ignores the import and offers a fresh character",
+              "Skill XP comes only from verified deltas whose player key signed the join; never from a client-held total",
+              "Keep only issuers the policy accepts; skip deltas this host signed and duplicates by (issuer, sequence)",
+              "Record the applied (issuer, sequence) pairs per player key, so the same deltas add nothing next time",
+              "The character arrives with no items, research, books, clan or structures"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "ProgressDelta": {
+        "name": "ProgressDelta",
+        "tags": [
+          "player"
+        ],
+        "description": "The skill XP a character gained in one world since the last delta, signed by that world's host (Phase 227; issued and imported in Phase 230). Sent at every autosave and on a clean logout or shutdown; the client keeps the deltas in user://characters/<id>/.",
+        "goal": "Evidence of progress a host can verify without trusting the client",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "playerKey": {
+            "name": "playerKey",
+            "type": "string",
+            "description": "Fingerprint of the account key the delta was issued to",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "characterId": {
+            "name": "characterId",
+            "type": "uuid",
+            "description": "The character that gained the XP",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "issuerKey": {
+            "name": "issuerKey",
+            "type": "string",
+            "description": "Fingerprint of the issuing host's key",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "worldId": {
+            "name": "worldId",
+            "type": "uuid",
+            "description": "The issuing world",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "skillXp": {
+            "name": "skillXp",
+            "type": "json",
+            "description": "{ <skill>: XP gained since the last delta }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "sequence": {
+            "name": "sequence",
+            "type": "integer",
+            "description": "The issuer's sequence number for this player key; (issuer, sequence) is applied once",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "signature": {
+            "name": "signature",
+            "type": "string",
+            "description": "The issuer's tagged signature over every other field",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Cosmetic": {
+        "name": "Cosmetic",
+        "tags": [
+          "cosmetic"
+        ],
+        "description": "A cosmetic (Phase 227; runtime Phase 231): a skin, emote, decoration, pet, as MonetizationRules permits. It is never an item: it has no stack, and is never traded, dropped, stored in a chest, looted or gifted. It is owned through a CosmeticGrant bound to the owner's key, travels to every world and is worn only by the owner's own characters. Its name is a locale key (cosmetic.<id>.name).",
+        "goal": "Let cosmetics fund the project without touching any world's economy",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "string",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "kind": {
+            "name": "kind",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "skin",
+              "emote",
+              "decoration",
+              "pet"
+            ],
+            "pii": false
+          },
+          "nameKey": {
+            "name": "nameKey",
+            "type": "string",
+            "description": "The locale key of its name: cosmetic.<id>.name",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "CosmeticGrant": {
+        "name": "CosmeticGrant",
+        "tags": [
+          "cosmetic"
+        ],
+        "description": "Ownership of a cosmetic (Phase 227; runtime Phase 231): signed by an issuer key with the long-lived ed25519+mldsa65 algorithm. A host accepts it only when its owner key is the key that signed the join, so a copied grant file does nothing.",
+        "goal": "Bind a cosmetic to one player key",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "cosmeticId": {
+            "name": "cosmeticId",
+            "type": "string",
+            "description": "The cosmetic granted",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "ownerKey": {
+            "name": "ownerKey",
+            "type": "string",
+            "description": "Fingerprint of the owner's key",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "issuerKey": {
+            "name": "issuerKey",
+            "type": "string",
+            "description": "Fingerprint of the issuer's key (the shop, or a host for cosmetics earned in its world)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "signature": {
+            "name": "signature",
+            "type": "string",
+            "description": "The issuer's tagged signature over the other fields",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          }
+        },
+        "relations": {},
+        "behaviors": {},
         "pii": [],
         "gdpr": {}
       },

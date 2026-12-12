@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/cosmetics/cosmeticgrant.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+cosmeticId = ""
+ownerKey = ""
+issuerKey = ""
+signature = ""
+description = "Ownership of a cosmetic (Phase 227; runtime Phase 231): signed by an issuer key with the long-lived ed25519+mldsa65 algorithm. A host accepts it only when its owner key is the key that signed the join, so a copied grant file does nothing."
+tags = ["cosmetic"]

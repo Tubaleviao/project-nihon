@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/decisions/playerkeyidentity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+status = 1
+decided = "2026-12-12"
+supersedes = "PlayerIdentityModel"
+algorithms = {"rsa3072":{"publicKeyBytes":422,"signatureBytes":384,"postQuantum":false,"dependency":"godot","withoutNative":"builtin"},"ed25519":{"publicKeyBytes":32,"signatureBytes":64,"postQuantum":false,"dependency":"native","withoutNative":"gdscript"},"mldsa65":{"publicKeyBytes":1952,"signatureBytes":3309,"postQuantum":true,"dependency":"native","withoutNative":"unavailable"},"ed25519+mldsa65":{"publicKeyBytes":1984,"signatureBytes":3373,"postQuantum":true,"dependency":"native","withoutNative":"unavailable","parts":["ed25519","mldsa65"]}}
+algorithm = "ed25519"
+accepted = ["ed25519"]
+longLived = "ed25519+mldsa65"
+places = {"statusAnswer":"ed25519","registryEntry":"ed25519","joinAnswer":"ed25519","progressDelta":"ed25519","cosmeticGrant":"ed25519+mldsa65"}
+statusAnswer = {"size":192,"headerBytes":21,"versionBytes":33,"nameBytes":33}
+fingerprint = {"hash":"sha256","encoding":"hex","shortHexDigits":16}
+nonceBytes = 32
+nonceTtlSeconds = 30
+migration = "bindOnFirstKey"
+state_machine_field = "status"
+initial_state = "accepted"
+description = "A player is a public key (Phase 227; supersedes PlayerIdentityModel). The client generates a signing keypair once and keeps the private key in user://identity/, never sent anywhere. The id the host stores for the account is the key's fingerprint ('<tag>:' + hex SHA-256 of the public key). On join the host sends its own public key and a fresh single-use nonce (32 bytes, 30 s), and the client signs join | host key fingerprint | nonce, so presenting someone else's id without their private key fails, and a nonce relayed from another host does not verify here. Every host has a key too (user:// for a listen host, the save folder for a dedicated server). Algorithm: ed25519 (32-byte keys, 64-byte signatures; native code with a GDScript reference for a build without the native library). Every key, fingerprint and signature carries its algorithm tag and a host keeps a list of the tags it accepts, so a post-quantum algorithm is added later as a new tag, not a migration. Keys that sign what players keep (the shop issuer, a release key) use ed25519+mldsa65 from the start. Migration: a save keyed by a minted player_id is bound once to the first key that joins presenting the old cached id; the old id is refused after that."
+tags = ["decision"]
