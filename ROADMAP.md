@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,22 +40,21 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
-| 2 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
-| 3 | 299 | Many registries: signed entries, gossip and no single owner |
-| 4 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
-| 5 | 230 | Characters across worlds: signed progress, an import policy per world |
-| 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 7 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 8 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 9 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 10 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 11 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 12 | 329 | Grass stops reflecting light like water |
-| 13 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 14 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 15 | 332 | Books move to a Writing Station |
-| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
+| 2 | 299 | Many registries: signed entries, gossip and no single owner |
+| 3 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
+| 4 | 230 | Characters across worlds: signed progress, an import policy per world |
+| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 6 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
+| 7 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 8 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 9 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 10 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 11 | 329 | Grass stops reflecting light like water |
+| 12 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 13 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 14 | 332 | Books move to a Writing Station |
+| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -99,7 +98,7 @@ Why this order:
 - **258 done.** The public wiki site and the community channels.
 - **319–322 (autopilot, 2026-12-08).** Filed when every other open phase was claimed or waiting. 319 is a sweep that
   brings the open `autopilot-followup` issues under the debt cap (13 open), so it comes before any new feature; 320
-  turns the nightly Perf run green, since a red nightly hides regressions. 321 finishes Phase 312's readout, and 322
+  turns the nightly Perf run green, since a red nightly hides regressions (done). 321 finishes Phase 312's readout, and 322
   is the first deferred gathering system (Fishing) built on the equipment categories of 295–296 and the hand of 314–315.
 - **323 and 227 (owner, 2026-12-11).** Game traffic is plaintext today and, until Phase 228, the account id the
   join carries is a bearer secret, so anyone on the same network as a player can copy it; since Phase 298 lists
@@ -1193,38 +1192,6 @@ records why it stays):
   (an audit test enforces both).
 - The headless suite is green on both boot paths, `tools/net_harness.sh` passes and the playtest `walk`, `flight` and
   `revisit` steps stay inside their budgets.
-
-## Phase 320 — The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop
-
-Filed by autopilot on 2026-12-08. The scheduled `perf.yml` run on `main` failed on 5 of its last 6 nights
-(2026-12-03 to 2026-12-08): the two-client harness under `wan_bad` (`admin_teleport` reports `no_landing`), the
-playtest timing gates (walk, craft and fight p95, flight, mount), once the `wan_br` harness with the native builder,
-and once the clan loop (the chest chain `chest_clan` / `chest_move` / `outsider_chest` beats). The PR #800 review
-(#801) traced them to main, not to one PR. A red nightly run hides real regressions, so this phase makes it green and
-keeps it green; it does not loosen a gate to get there without recording why.
-
-- `admin_teleport` under `wan_bad`: the host gives the client 25 s × the profile scale to report a landing, while the
-  client first waits for its home chunk, the teleport packet and the destination chunk. Measure each wait under the
-  profile, then make the host's deadline start when the destination chunk is sent (or wait on the client's report
-  of each stage), so a slow link is not read as a failed teleport.
-- Playtest timing: run the three-run median locally and on the runner with `--playtest-profile`, find the phase
-  that grew past budget for each failing step, and fix it, or re-baseline `docs/perf/playtest-budget.json` with a
-  line in `docs/perf/playtest-baseline.md` naming the commit that raised it and why.
-- Clan loop: find why the smith ends without a chest (no Branch in the pack in the failed runs: likely the loose-item
-  changes of Phases 261 and 318) and make the bot's gathering not depend on one loose-item spot.
-- `gate-health.yml` (or `perf.yml`) reports which job failed on each nightly run in the job summary, so the next
-  regression names itself.
-
-Related: the perf items of #801 (its loose-item items belong to Phase 318, which folds that issue in).
-
-**Acceptance criteria**
-- Net harness: an `admin_teleport` test under an emulated `wan_bad` link in the suite or `tools/net_harness.sh`
-  lands within 1 m; a suite test pins the host deadline to the destination-chunk send.
-- `perf.yml` run by `workflow_dispatch` on this phase's head passes every job three times in a row; the PR links the runs.
-- `tools/stress_clan.sh` reaches the `chest_clan`, `chest_move` and `outsider_chest` beats in three runs in a row.
-- Every changed budget in `docs/perf/playtest-budget.json` has a line in `playtest-baseline.md`; `check_playtest_budget.py`
-  passes.
-- The headless suite is green.
 
 ## Phase 321 — The creature you aim at shows its health, and the fight readout tells the truth (done)
 
