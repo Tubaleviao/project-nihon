@@ -475,8 +475,8 @@ write button that names no station, and no station exists yet to write them at.
 
 | Phase | Title | Status |
 |---|---|---|
-| 324 | Burrowing creatures show where they are: a mound while under, a surface for the attack | Open |
-| 325 | A refused claim is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Open |
+| 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Open |
+| 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Open |
 | 326 | The tutorial is a small panel under the map: title only until expanded | Open |
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Open |
