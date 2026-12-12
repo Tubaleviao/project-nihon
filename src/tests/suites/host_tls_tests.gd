@@ -16,6 +16,7 @@ func register() -> void:
 	_run_test("host tls: a DTLS client connects to a DTLS host and a plaintext ENet client gets nothing", _test_loopback)
 	_run_test("host tls: PROTOCOL_VERSION is 2, so a client of protocol 1 is refused with a reason", _test_protocol)
 	_run_test("host tls: a typed join reads the host's status first and does not dial a host of another protocol", _test_status_refusal)
+	_run_test("host tls: a forwarded status answer still refuses, and a join with no answer names an older host on failure", _test_status_unknown)
 
 func _clear() -> void:
 	var d := DirAccess.open(DIR)
@@ -152,3 +153,28 @@ func _test_status_refusal() -> void:
 	assert_eq(old.get("args", []), ["0.1.0", ServerStatus.game_version()], "the reason names both builds")
 	assert_eq(str(ServerConnector.status_refusal({ "protocol": own + 1 }).get("key", "")), "menu.join.fail_protocol_newer", "nor a newer one")
 	assert_true(ServerConnector.REFUSED != OK, "a refused join is not OK")
+
+func _test_status_unknown() -> void:
+	var exact := { "protocol": 2, "game_port": 7000 }
+	var forwarded := { "protocol": 1, "game_port": 7777 }
+	assert_eq(ServerConnector.choose_status([], 7000), {}, "no answer is none")
+	assert_eq(ServerConnector.choose_status([forwarded], 7000), forwarded,
+		"an answer naming another game port (a forwarded port) is still the host's")
+	assert_eq(ServerConnector.choose_status([forwarded, exact], 7000), exact, "an exact answer wins")
+	assert_true(ServerConnector.has_exact([forwarded, exact], 7000) and not ServerConnector.has_exact([forwarded], 7000),
+		"the wait ends early only on an exact answer")
+	assert_eq(str(ServerConnector.status_refusal(ServerConnector.choose_status([forwarded], 7000)).get("key", "")),
+		"menu.join.fail_protocol_older", "so a forwarded protocol-1 host is refused before the dial")
+	var was: bool = ServerConnector.status_unknown
+	ServerConnector.status_unknown = true
+	assert_eq(ServerConnector.failure_key("menu.join.fail_unreachable"), "menu.join.fail_unreachable_unknown",
+		"a join dialled with no status answer says the host may be older")
+	assert_eq(ServerConnector.failure_key("menu.join.fail_timeout"), "menu.join.fail_timeout", "a reached host keeps its reason")
+	ServerConnector.status_unknown = false
+	assert_eq(ServerConnector.failure_key("menu.join.fail_unreachable"), "menu.join.fail_unreachable",
+		"a checked host keeps the plain reason")
+	ServerConnector.status_unknown = was
+	var cats: Dictionary = I18nScript.parse_csv("res://locale/ui.csv")["catalog"]
+	for loc in ["en", "pt_BR"]:
+		assert_true(str((cats.get(loc, {}) as Dictionary).get("menu.join.fail_unreachable_unknown", "")).strip_edges() != "",
+			"%s has the older-host reason" % loc)
