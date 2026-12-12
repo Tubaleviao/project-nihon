@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/characterportability.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+portability = {"characterId":"world_bound","body":"portable","name":"portable","hp":"world_bound","position":"world_bound","spawnPoint":"world_bound","statusEffects":"world_bound","attributes":"world_bound","attributeGrowth":"world_bound","inventory":"world_bound","equipment":"world_bound","skills":"portable","skillXp":"portable","skillFocus":"world_bound","digRemainder":"world_bound","professions":"world_bound","titles":"world_bound","cooldowns":"world_bound","craftCounter":"world_bound","research":"world_bound","booksLearned":"world_bound","tamingFlags":"world_bound","companions":"world_bound","waystones":"world_bound","clanMembership":"world_bound","ownedStructures":"world_bound","spawnBed":"world_bound"}
+importPolicies = ["local","trusted","open"]
+defaultPolicy = "local"
+importBounds = {"maxDeltas":256,"maxFileBytes":262144,"maxXpPerDelta":1000,"maxXpPerKeyPerDay":5000,"importsPerKeyPerHour":6}
+description = "What of a character travels between worlds (Phase 227; runtime Phase 230). Only knowledge moves, and only as evidence the host can verify. Portable: body, name, skills, skillXp. World-bound: characterId, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed. Skill XP travels only in progress deltas signed by the host that counted it, never as a total the client holds; name and appearance are presented by the client. A world's import policy decides which deltas it adds: local (the default; every character starts from scratch), trusted (deltas signed by listed host keys) or open (deltas signed by any host; never the default). An import is bounded: at most 256 deltas and 262144 bytes, 1000 XP per skill per delta, 5000 XP per key per day and 6 imports per key per hour. Skills stay capped by the gear (GearTiers, Phase 229), so an imported master still climbs the new world's gear ladder."
+tags = ["world-system"]

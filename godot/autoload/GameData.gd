@@ -32,6 +32,11 @@ const CONTAINERS: Dictionary = {
 		"Stockpile": preload("res://godot/containers/stockpile.tres")
 }
 
+const COSMETICS: Dictionary = {
+		"Cosmetic": preload("res://godot/cosmetics/cosmetic.tres"),
+		"CosmeticGrant": preload("res://godot/cosmetics/cosmeticgrant.tres")
+}
+
 const CREATIONS: Dictionary = {
 		"CharacterCreation": preload("res://godot/creations/charactercreation.tres")
 }
@@ -62,6 +67,7 @@ const DECISIONS: Dictionary = {
 		"OfflinePlayerNpcs": preload("res://godot/decisions/offlineplayernpcs.tres"),
 		"OnePersistentWorld": preload("res://godot/decisions/onepersistentworld.tres"),
 		"PlayerIdentityModel": preload("res://godot/decisions/playeridentitymodel.tres"),
+		"PlayerKeyIdentity": preload("res://godot/decisions/playerkeyidentity.tres"),
 		"ResearchSharedByWriting": preload("res://godot/decisions/researchsharedbywriting.tres"),
 		"SettlementClaimAndDecay": preload("res://godot/decisions/settlementclaimanddecay.tres"),
 		"SettlementRaidsAndUpkeep": preload("res://godot/decisions/settlementraidsandupkeep.tres"),
@@ -204,7 +210,8 @@ const PALETTES: Dictionary = {
 const PLAYERS: Dictionary = {
 		"Inventory": preload("res://godot/players/inventory.tres"),
 		"Player": preload("res://godot/players/player.tres"),
-		"PlayerCharacter": preload("res://godot/players/playercharacter.tres")
+		"PlayerCharacter": preload("res://godot/players/playercharacter.tres"),
+		"ProgressDelta": preload("res://godot/players/progressdelta.tres")
 }
 
 const PROFESSIONS: Dictionary = {
@@ -359,6 +366,7 @@ const TUTORIALS: Dictionary = {
 const WORLD_SYSTEMS: Dictionary = {
 		"BedSpawn": preload("res://godot/world_systems/bedspawn.tres"),
 		"Boulders": preload("res://godot/world_systems/boulders.tres"),
+		"CharacterPortability": preload("res://godot/world_systems/characterportability.tres"),
 		"CharacterRoster": preload("res://godot/world_systems/characterroster.tres"),
 		"ChestsAndDoors": preload("res://godot/world_systems/chestsanddoors.tres"),
 		"Clan": preload("res://godot/world_systems/clan.tres"),

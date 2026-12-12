@@ -409,3 +409,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done | [phases-309.md](phases-309.md) |
 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop | Done | [phases-320.md](phases-320.md) |
 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Done | [phases-323.md](phases-323.md) |
+| 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics | Done | [phases-227.md](phases-227.md) |

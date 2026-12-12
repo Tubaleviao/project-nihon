@@ -21,6 +21,7 @@ const combat       = require('./gameplay/combat')
 const economy      = require('./gameplay/economy')
 const player       = require('./gameplay/player')
 const roster       = require('./gameplay/character_roster')
+const portability  = require('./gameplay/portability')
 const loot         = require('./gameplay/loot')
 const gestures     = require('./gameplay/gestures')
 const harvest      = require('./gameplay/harvest')
@@ -97,6 +98,7 @@ stations.validateStations(stations.stationsData(), stations.stationsRefs()) // P
 gearTiers.validateGearTiers(gearTiers.gearTiersData(), gearTiers.gearTiersRefs()) // Phase 229
 sounds.validateSounds(sounds.soundsData(), sounds.soundsRefs()) // Phase 275
 roster.validateCharacterRoster(roster.characterRosterData()) // Phase 226
+portability.validatePortability(portability.portabilityData()) // Phase 227
 vehicles.validateVehicles(vehicles.vehiclesData(), vehicles.vehiclesRefs()) // Phase 234
 
 // Phase 129 — the status-effect table must be well formed and every creature's `onHitEffects` must name a defined effect.
@@ -191,6 +193,7 @@ module.exports = defineFabric({
       KnowledgeByExperimentation: decisions.KnowledgeByExperimentation,
       FictionalMaterials:        decisions.FictionalMaterials,
       PlayerIdentityModel:       decisions.PlayerIdentityModel,
+      PlayerKeyIdentity:         portability.PlayerKeyIdentity,
       MonetizationRules:         monetization.MonetizationRules,
     },
     // World — Materials
@@ -481,6 +484,10 @@ module.exports = defineFabric({
       PlayerCharacter: player.PlayerCharacter,
       Player:          roster.Player,
       CharacterRoster: roster.CharacterRoster,
+      CharacterPortability: portability.CharacterPortability,
+      ProgressDelta:   portability.ProgressDelta,
+      Cosmetic:        portability.Cosmetic,
+      CosmeticGrant:   portability.CosmeticGrant,
       Inventory:       player.Inventory,
     },
     // Gameplay — Loot + Death signals

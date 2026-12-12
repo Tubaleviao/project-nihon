@@ -37,6 +37,11 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 
 - [Stockpile](entities/stockpile.md) — The container a settlement's members fill and draw from together
 
+## Cosmetic
+
+- [Cosmetic](entities/cosmetic.md) — A cosmetic (Phase 227; runtime Phase 231): a skin, emote, decoration, pet, as MonetizationRules permits
+- [CosmeticGrant](entities/cosmeticgrant.md) — Ownership of a cosmetic (Phase 227; runtime Phase 231): signed by an issuer key with the long-lived ed25519+mldsa65 algorithm
+
 ## Creation
 
 - [CharacterCreation](entities/charactercreation.md) — The choices a new player makes before entering the world: a name, a gender, a hair style and a hair colour
@@ -68,6 +73,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [OfflinePlayerNpcs](entities/offlineplayernpcs.md) — Offline players may be represented in the world as configurable service NPCs, keeping shops and services running in their absence
 - [OnePersistentWorld](entities/onepersistentworld.md) — A single persistent official world server
 - [PlayerIdentityModel](entities/playeridentitymodel.md) — A player identity is a server-issued local UUID (player_id), not an account
+- [PlayerKeyIdentity](entities/playerkeyidentity.md) — A player is a public key (Phase 227; supersedes PlayerIdentityModel)
 - [ResearchSharedByWriting](entities/researchsharedbywriting.md) — Research is per player and is shared only by writing: a Book teaches one researched technology and a Blueprint one structure or station recipe
 - [SettlementClaimAndDecay](entities/settlementclaimanddecay.md) — Settlements claim land around a Hearth, with a radius that only grows with tier
 - [SettlementRaidsAndUpkeep](entities/settlementraidsandupkeep.md) — Superseded 2026-10-31 by SkillsGrowFromWork: raids are deferred and upkeep is removed (Phase 203)
@@ -211,6 +217,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Inventory](entities/inventory.md) — The container of items carried by a single player
 - [Player](entities/player.md) — The account that connects to a server
 - [PlayerCharacter](entities/playercharacter.md) — The player-controlled character in the world
+- [ProgressDelta](entities/progressdelta.md) — The skill XP a character gained in one world since the last delta, signed by that world's host (Phase 227; issued and imported in Phase 230)
 
 ## Profession
 
@@ -365,6 +372,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 
 - [BedSpawn](entities/bedspawn.md) — A bed a player places becomes where they come back after death
 - [Boulders](entities/boulders.md) — Natural rock at hand: small boulders on the ground per biome (density per hectare, size range, host rock, ore share), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil
+- [CharacterPortability](entities/characterportability.md) — What of a character travels between worlds (Phase 227; runtime Phase 230)
 - [CharacterRoster](entities/characterroster.md) — Several characters per player (Phase 226)
 - [ChestsAndDoors](entities/chestsanddoors.md) — Chests and doors open for their owner only, their clan or everyone, as the owner sets
 - [Clan](entities/clan.md) — A group of players under a name one of them chose

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/players/progressdelta.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+playerKey = ""
+characterId = ""
+issuerKey = ""
+worldId = ""
+skillXp = ""
+sequence = 0
+signature = ""
+description = "The skill XP a character gained in one world since the last delta, signed by that world's host (Phase 227; issued and imported in Phase 230). Sent at every autosave and on a clean logout or shutdown; the client keeps the deltas in user://characters/<id>/."
+tags = ["player"]
