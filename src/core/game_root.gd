@@ -1009,7 +1009,7 @@ func _boot_client() -> void:
 	if err != OK:
 		Diag.error("[Networking] client failed to connect to %s — %s" % [_host_address, error_string(err)])
 		_snapshot_pending = false
-		_menu_wiring.join_failed("menu.join.fail_connect")
+		if err != preload("res://src/networking/server_connector.gd").REFUSED: _menu_wiring.join_failed("menu.join.fail_connect")   # Phase 323: a refusal already gave its reason
 		return
 	_snapshot_pending = true
 	_client_boot_done = false

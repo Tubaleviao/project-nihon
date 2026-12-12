@@ -416,14 +416,7 @@ func host(port: int = DEFAULT_PORT, max_clients: int = DEFAULT_MAX_CLIENTS, opts
 
 ## Connect to a remote host. Sets the slice to CLIENT role.
 func join(address: String = "127.0.0.1", port: int = DEFAULT_PORT) -> Error:
-	_peer = ENetMultiplayerPeer.new()
-	var err := _peer.create_client(address, port)
-	if err != OK:
-		Diag.error("NetworkingSlice: failed to connect to %s:%d — %s" % [address, port, error_string(err)])
-		return err
-	_role = Role.CLIENT
-	_attach_peer()
-	return OK
+	return _m3.join(address, port)   # Phase 323: over DTLS
 
 func disconnect_all() -> void:
 	_m1.disconnect_all()

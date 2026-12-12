@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321, 322 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,22 +41,21 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop |
-| 2 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network |
-| 3 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
-| 4 | 299 | Many registries: signed entries, gossip and no single owner |
-| 5 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
-| 6 | 230 | Characters across worlds: signed progress, an import policy per world |
-| 7 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 8 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 9 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 10 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 11 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 12 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 13 | 329 | Grass stops reflecting light like water |
-| 14 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 15 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 16 | 332 | Books move to a Writing Station |
-| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 227 | Identity and portability in the fabric: keypair identity and the key algorithm, post-quantum included |
+| 3 | 299 | Many registries: signed entries, gossip and no single owner |
+| 4 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
+| 5 | 230 | Characters across worlds: signed progress, an import policy per world |
+| 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 7 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
+| 8 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 9 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 10 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 11 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 12 | 329 | Grass stops reflecting light like water |
+| 13 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 14 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 15 | 332 | Books move to a Writing Station |
+| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -104,7 +103,7 @@ Why this order:
   is the first deferred gathering system (Fishing) built on the equipment categories of 295–296 and the hand of 314–315.
 - **323 and 227 (owner, 2026-12-11).** Game traffic is plaintext today and, until Phase 228, the account id the
   join carries is a bearer secret, so anyone on the same network as a player can copy it; since Phase 298 lists
-  public servers, strangers are on those networks. 323 encrypts the traffic. 227 is un-parked because 299 needs
+  public servers, strangers are on those networks. 323 encrypts the traffic (done). 227 is un-parked because 299 needs
   its key algorithm, and the owner wants that choice made with post-quantum signatures in view.
 - **299 near the end.** It brings the host-key part of Phase 228 forward and needs Phase
   227 (design-only) first.
@@ -461,7 +460,7 @@ is a bearer secret and the game's traffic is not encrypted. Phase 323 encrypts t
 
 | Phase | Title | Status |
 |---|---|---|
-| 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Open |
+| 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Done |
 
 ### Next: the seventh playtest set (Phases 324–332)
 
@@ -2352,39 +2351,6 @@ it. Folded in #744: `ServerConnector`'s preload no longer shares a line in `game
 already runs under a 480 s CI deadline (a full local run is about 5 min). Two-family dedupe on the client is by the
 status answer, so a registry may list a host twice; a server that mirrors another's live status answer can still
 pose as its other family until Phase 299 signs entries.
-
-## Phase 323 — Encrypted game traffic: ENet over DTLS
-
-Filed by the owner on 2026-12-11. The game's ENet traffic is plaintext (`net_session.gd` `create_server`,
-`networking_slice.gd` `create_client`). Until Phase 228 the join intent carries the account id, which is a bearer
-secret (`registry_accounts.gd`): anyone who can read the traffic (shared Wi-Fi, a router on the path) can copy it
-and enter as that player. Chat travels in clear as well.
-
-- **Host:** a self-signed certificate and key, made once with Godot's `Crypto` and kept beside the host's data
-  (`user://` for a listen host, the save folder for a dedicated server), reused after that.
-  `dtls_server_setup(TLSOptions.server(key, cert))` runs on the ENet host before any peer connects.
-- **Client:** `dtls_client_setup` with `TLSOptions.client_unsafe()`, since community servers have no CA-signed
-  certificate. This stops passive eavesdropping (the shared Wi-Fi case) but not an active man-in-the-middle.
-  Phase 228 closes that: its signed join binds the host's key and leaves nothing a relay can reuse. This phase
-  does not add a certificate-pinning scheme that 228 would replace.
-- **Mandatory.** No plaintext fallback and no switch to turn it off. `ServerStatus.PROTOCOL_VERSION` goes up by
-  one, so an older client sees the mismatch in the status answer (Phase 297) and the Join screen's
-  `menu.join.fail_protocol_*` reason, rather than a DTLS handshake that silently fails.
-- The status port, LAN discovery and registry traffic stay plaintext: they carry only public listing data,
-  which Phase 299 signs.
-- **Post-quantum:** Godot's DTLS (mbedTLS) has no post-quantum key exchange. Recorded movement has little value
-  later, so the classical handshake is accepted; recorded chat is the exception. Revisit when a hybrid
-  (`X25519MLKEM768`-style) DTLS or a custom hybrid handshake is available to Godot.
-
-**Acceptance criteria**
-- Suite: the host's certificate is created on the first boot and the same one is loaded on the second; a
-  missing or unreadable file makes a new one and logs it.
-- Net harness step: the client reaches the host through a recording UDP relay in the harness; the join
-  completes, and no recorded datagram contains the claimed account id or a chat line sent during the step.
-- Net harness step: a plaintext ENet client (no DTLS) connecting to the host's port never receives a
-  `server_hello`, and the host binds no player for it.
-- `PROTOCOL_VERSION` is 2 and the discovery suite's protocol tests pass with it; the `--server` boot,
-  `tools/net_harness.sh` and the Perf workflow's stress and playtest gates pass.
 
 ## Phase 227 — Identity and portability in the fabric
 

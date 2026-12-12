@@ -136,7 +136,17 @@ func host_options(menu_world: Dictionary, dedicated: bool) -> Dictionary:
 		"public": bool(menu_world.get("public", false)) if not menu_world.is_empty() and not dedicated else public,
 		"registries": RegistryList.current(),
 		"region": RegistryWire.region_of(menu_world.get("region", "")) if not menu_world.is_empty() and not dedicated else region,
+		"tls_dir": tls_dir(dedicated),   # Phase 323
 	}
+
+## Phase 323 — where the host keeps its DTLS certificate: beside its data, the save folder of a dedicated server and
+## `user://` for a listen host (whose save folder is one of several worlds).
+func tls_dir(dedicated: bool) -> String:
+	if not dedicated:
+		return "user://"
+	if root != null and root._persistence != null:
+		return str(root._persistence.server_save_dir)
+	return save_dir if save_dir != "" else "user://"
 
 ## Phase 298 — `--registry [port]`: this process is a registry and nothing else. The port, or 0 when the flag is
 ## absent (RegistryWire.DEFAULT_PORT when it names none); -1 for a malformed one.

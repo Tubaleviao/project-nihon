@@ -876,6 +876,7 @@ menu.join.error_address,Enter a server address or IP.,Digite um endereço ou IP 
 menu.join.error_friend,That friend code is not valid.,Esse código de amigo não é válido.
 menu.join.fail_connect,Could not start the connection.,Não foi possível iniciar a conexão.
 menu.join.fail_unreachable,The server did not answer.,O servidor não respondeu.
+menu.join.fail_unreachable_unknown,"The server did not answer. It may run an older version of the game, or be offline.","O servidor não respondeu. Ele pode usar uma versão mais antiga do jogo ou estar desligado."
 menu.join.fail_disconnected,The server closed the connection.,O servidor encerrou a conexão.
 menu.join.fail_timeout,The server never sent the world.,O servidor não enviou o mundo.
 menu.join.fail_protocol_newer,The server runs a newer version of the game. Update to join it.,O servidor usa uma versão mais nova do jogo. Atualize para entrar.

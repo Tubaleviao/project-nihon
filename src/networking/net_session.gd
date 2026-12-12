@@ -10,6 +10,7 @@ const MAX_REST_HEAL := 1000.0
 const ServerStatus := preload("res://src/networking/server_status.gd")
 const StatusServer := preload("res://src/networking/status_server.gd")
 const RegistryHeartbeat := preload("res://src/networking/registry_heartbeat.gd")
+const HostTls := preload("res://src/networking/host_tls.gd")   # Phase 323
 ## Phase 298 — the heartbeat to the registries while a public host plays (a child of the slice), null otherwise.
 var heartbeat: Node = null
 var status_region: String = ""
@@ -50,6 +51,14 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	if err != OK:
 		sl.Diag.error("NetworkingSlice: failed to create server on %s port %d — %s" % [bind_address, port, error_string(err)])
 		return err
+	# Phase 323 — DTLS before any peer connects, and mandatory: a host that cannot set it up does not host.
+	var tls := HostTls.server_options(str(opts.get("tls_dir", "user://")))
+	err = sl._peer.host.dtls_server_setup(tls) if tls != null else ERR_CANT_CREATE
+	if err != OK:
+		sl._peer.close()
+		sl._peer = null
+		sl.Diag.error("NetworkingSlice: DTLS setup failed on port %d — %s; not hosting" % [port, error_string(err)])
+		return err
 	sl._role = sl.Role.HOST
 	sl._attach_peer()
 	_max_clients = max_clients
@@ -61,6 +70,21 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	start_status(int(opts.get("status_port", ServerStatus.default_status_port(port))), bind_address)
 	if bool(opts.get("public", false)):
 		start_heartbeat(opts.get("registries", []) as Array)
+	return OK
+
+## Connect to a remote host over DTLS (Phase 323: no plaintext fallback). Sets the slice to CLIENT role.
+func join(address: String, port: int) -> Error:
+	sl._peer = ENetMultiplayerPeer.new()
+	var err: Error = sl._peer.create_client(address, port)
+	if err == OK:   # before the first service call, so the connect itself goes out over DTLS
+		err = sl._peer.host.dtls_client_setup(address, HostTls.client_options())
+	if err != OK:
+		sl._peer.close()
+		sl._peer = null
+		sl.Diag.error("NetworkingSlice: failed to connect to %s:%d — %s" % [address, port, error_string(err)])
+		return err
+	sl._role = sl.Role.CLIENT
+	sl._attach_peer()
 	return OK
 
 ## Phase 298 — announce this host to `registries`. A registry lists a host only once it answers on its status port,
