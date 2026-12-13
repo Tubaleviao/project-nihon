@@ -281,8 +281,10 @@ func _test_remote_peer_exact_position() -> void:
 	var chunk := Vector2i(250000, 1000)
 	var local := Vector3(12.345, 40.0, 7.891)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
+	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	_key_peer(n, 6)
 	n._route_c2h(5, { "type": "player_moved", "position": wire })
-	assert_eq(n.get_last_known_exact(5)["chunk"], chunk, "the host holds the exact chunk")
+	assert_eq(n.get_last_known_exact(5).get("chunk"), chunk, "the host holds the exact chunk")
 	var reg := PlayerRegistry.new()
 	_own(reg)
 	var gr: Node = (load("res://src/core/game_root.gd") as GDScript).new()
@@ -323,6 +325,7 @@ func _test_peer_exact_window_and_relay() -> void:
 	add_child(n)
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([7]))
+	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
 	var chunk := Vector2i(600000, 3)
 	var local := Vector3(31.9, 0.0, 0.1)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
@@ -385,6 +388,7 @@ func _test_wire_compact_position() -> void:
 	add_child(n)
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
+	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
 	var seen: Array = []
 	var cb := func(peer: int, _p: Vector3) -> void: seen.append(peer)
 	GameBus.remote_player_state.connect(cb)
@@ -1827,6 +1831,7 @@ func _test_retry_represents_join_intent() -> void:
 	n.request_handshake()
 	assert_eq(n._pending.size(), 0, "a non-client never presents a join intent")
 	n._role = NetworkingSlice.Role.CLIENT
+	n._m3.key_accepted = true   # Phase 228: past the key handshake (join_key_tests covers it)
 	n.request_handshake()
 	assert_eq(n._pending.size(), 1, "the client presents a join intent")
 	var first: Dictionary = JSON.parse_string(n._pending[0]["payload"])
@@ -2083,9 +2088,11 @@ func _test_net_harness_step_table() -> void:
 		names[str(s.get("name", ""))] = true
 	assert_eq(names.size(), steps.size(), "step names are unique — the driver keys on them")
 	assert_eq(str(steps[0].get("name", "")), "handshake", "the scenario starts with the handshake")
-	assert_eq(str(steps[steps.size() - 1].get("name", "")), "dtls_plaintext_refused",
-		"and ends with a plaintext ENet client left unanswered by the DTLS host (Phase 323)")
+	assert_eq(str(steps[steps.size() - 1].get("name", "")), "key_identity",
+		"and ends with a copied public key refused and the real key rejoining its record (Phase 228)")
 	steps = steps.slice(0, steps.size() - 1)
+	assert_eq(str(steps.pop_back().get("name", "")), "dtls_plaintext_refused",
+		"after a plaintext ENet client left unanswered by the DTLS host (Phase 323)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dtls_relay_join", "after a client joining through a recording relay that sees no id or chat in clear (Phase 323)")
 	assert_eq(str(steps.pop_back().get("name", "")), "version_refused", "after a client of a forged build refused before any sync (#706)")
 	assert_eq(str(steps.pop_back().get("name", "")), "menu_join", "after a client re-joining through the main menu's join path (Phase 223)")

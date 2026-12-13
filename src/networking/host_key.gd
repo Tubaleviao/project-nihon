@@ -80,6 +80,11 @@ static func read_key(path: String) -> Dictionary:
 	return out
 
 static func _save(dir: String, path: String, seed: PackedByteArray, world_id: String) -> Error:
+	return save_owner_only(dir, path, JSON.stringify({ "algorithm": ALGORITHM, "seed": seed.hex_encode(), "world_id": world_id }))
+
+## Write `text` to `path` as a file only its owner can read: made owner-only while still empty, written to a
+## temporary name, then renamed into place (Phase 228's player key uses it too).
+static func save_owner_only(dir: String, path: String, text: String) -> Error:
 	var err := DirAccess.make_dir_recursive_absolute(dir)
 	if err != OK and not DirAccess.dir_exists_absolute(dir):
 		return err
@@ -93,7 +98,7 @@ static func _save(dir: String, path: String, seed: PackedByteArray, world_id: St
 	if f == null:
 		DirAccess.remove_absolute(tmp)
 		return FileAccess.get_open_error()
-	f.store_string(JSON.stringify({ "algorithm": ALGORITHM, "seed": seed.hex_encode(), "world_id": world_id }))
+	f.store_string(text)
 	err = f.get_error()
 	f.close()
 	if err == OK:

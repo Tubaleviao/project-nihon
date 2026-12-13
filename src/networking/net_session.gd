@@ -17,6 +17,20 @@ const RegistryServer := preload("res://src/networking/registry_server.gd")
 var host_key: Dictionary = {}
 ## Phase 299 — client: the host key the host's hello named (hex), "" before a hello.
 var hello_host_key: String = ""
+## Phase 228 — client: this player's key (`PlayerKey`; game_root loads it, an empty one is made in memory on first
+## use), the id a pre-Phase-228 build cached (sent once in the proof so the host can bind that account to the
+## key), and whether the host accepted our key on this connection.
+const PlayerKey := preload("res://src/networking/player_key.gd")
+const JoinAuth := preload("res://src/networking/join_auth.gd")
+var player_key: Dictionary = {}
+var legacy_id: String = ""
+var key_accepted: bool = false
+## Phase 228 — client: the host key (hex) this join expects, from the public list's signed row; "" for a typed
+## address (trust on first use). A challenge naming another key is not signed. Host fingerprints that refused our
+## legacy id (`legacyBound`): it is not sent to them again this run (a host's word never deletes the cached file).
+var expected_host_key: String = ""
+var _legacy_refused_by: Dictionary = {}
+var _challenge_host_fp: String = ""
 ## Phase 299 — `--peer-list`: the list this public host serves on its TCP game port, or null.
 var peer_list: Node = null
 ## Phase 298 — the heartbeat to the registries while a public host plays (a child of the slice), null otherwise.
@@ -789,6 +803,25 @@ func _route_h2c(payload: Dictionary) -> void:
 			_check_host_protocol(payload)   # Phase 297
 			if str(payload.get("type", "")) == "server_hello":   # Phase 299: what a recent server remembers
 				hello_host_key = HostKey.hex_bytes(payload.get("host_key", null), 32).hex_encode()
+		"key_challenge":
+			_answer_key_challenge(payload)   # Phase 228
+		"key_accepted":
+			if not key_accepted:
+				key_accepted = true
+				sl.request_handshake()
+		"key_refused":
+			var reason := str(payload.get("reason", ""))
+			reason = reason if reason in JoinAuth.REASONS else "badSignature"
+			if reason == "keyInUse":
+				# Our last connection is still live on the host (it has not timed out yet): the handshake retry asks
+				# again until it has, so a quick reconnect is not a failed join.
+				sl.Diag.warn("[Networking] the host still holds this player's last connection — retrying")
+				return
+			sl.Diag.error("[Networking] the host refused this player's key (%s) — leaving" % reason)
+			if reason == "legacyBound" and _challenge_host_fp != "":
+				_legacy_refused_by[_challenge_host_fp] = true   # the next join to this host goes on as a new player
+			GameBus.join_refused.emit(JoinAuth.reason_key(reason), [])
+			sl.disconnect_all()
 		"identity_assigned":
 			# Phase 33 — the host's answer to our join intent. Cache it so a
 			# reconnect claims the same record. Phase 36 — it now also carries our
@@ -833,12 +866,47 @@ func relay_creature_state(instance_id: String, creature_id: String, state: Strin
 	}
 	sl._broadcast_aoi(packet, sl.WorldPos.to_scene(position, Vector2i.ZERO))
 
+## Phase 228 — client: present our public key; the host answers with a challenge (`_answer_key_challenge`).
+func send_key_hello() -> void:
+	if sl._role != sl.Role.CLIENT:
+		return
+	if player_key.is_empty():
+		player_key = PlayerKey.ephemeral()
+	_deliver(1, { "type": "key_hello", "algorithm": PlayerKey.ALGORITHM,
+		"public_key": (player_key["public_key"] as PackedByteArray).hex_encode(),
+		"protocol": ServerStatus.PROTOCOL_VERSION, "game_version": ServerStatus.game_version() })
+
+## Phase 228 — client: sign `join | host key fingerprint | nonce`. The host key must be the one its hello named, so a
+## challenge cannot swap in another host's key; a malformed challenge is ignored (the handshake retry asks again).
+func _answer_key_challenge(payload: Dictionary) -> void:
+	if sl._role != sl.Role.CLIENT or key_accepted or player_key.is_empty():
+		return
+	var host_pk := HostKey.hex_bytes(payload.get("host_key", null), 32)
+	var nonce: Variant = payload.get("nonce", null)
+	if host_pk.is_empty() or not (nonce is String) or (nonce as String).length() < 32 or (nonce as String).length() > 128 \
+			or HostKey.hex_bytes(nonce, (nonce as String).length() / 2).is_empty():
+		sl.Diag.warn("[Networking] malformed key challenge — ignored")
+		return
+	if hello_host_key != "" and host_pk.hex_encode() != hello_host_key:
+		sl.Diag.warn("[Networking] the key challenge names another host key than the hello — ignored")
+		return
+	if expected_host_key != "" and host_pk.hex_encode() != expected_host_key:
+		# A listed host that names another host's key is relaying a join meant for that host: never sign it.
+		sl.Diag.error("[Networking] the host's key is not the listed one — leaving before signing")
+		GameBus.join_refused.emit("menu.join.fail_host_key", [])
+		sl.disconnect_all()
+		return
+	var host_fp := HostKey.fingerprint(host_pk)
+	_challenge_host_fp = host_fp
+	_deliver(1, { "type": "key_proof", "host_fp": host_fp, "nonce": nonce, "signature": JoinAuth.sign(player_key, host_fp, nonce),
+		"legacy_id": "" if _legacy_refused_by.has(host_fp) else legacy_id })
+
 ## Phase 226 — client: one action on this account's character list (`list`, `create`, or `delete` with the
 ## character's id and the name as typed). The host answers with a `roster` message.
 func send_roster_intent(op: String, id: String = "", confirm: String = "") -> void:
 	if sl._role != sl.Role.CLIENT:
 		return
-	_deliver(1, { "type": "roster_intent", "op": op, "claimed_id": sl.claimed_player_id, "id": id, "confirm": confirm,
+	_deliver(1, { "type": "roster_intent", "op": op, "id": id, "confirm": confirm,
 		"protocol": ServerStatus.PROTOCOL_VERSION, "game_version": ServerStatus.game_version() })
 
 ## Phase 226 — client: the list chose a character; the join goes on with it.

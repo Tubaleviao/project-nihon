@@ -6,9 +6,21 @@ const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 var sl: Node
+## Phase 228 — the keyed join's verifier (host): no intent but `key_hello` / `key_proof` is read from a peer it has
+## not keyed.
+const JoinAuth := preload("res://src/networking/join_auth.gd")
+var join_auth: RefCounted
+## Phase 228 — intents dropped because their peer had not completed the key handshake (the net harness reads it).
+var unkeyed_dropped: int = 0
+var _unkeyed_warn_ms: Dictionary = {}
+## peer -> true while a key refusal's delayed drop is pending (a disconnect erases it, as ENet may reuse the id).
+var _key_refused: Dictionary = {}
 
 func _init(slice: Node) -> void:
 	sl = slice
+	# A method Callable holds the session by id, not by reference: a lambda capturing `self` would make a cycle and
+	# keep this object (and its GameBus connections) alive after the slice is freed.
+	join_auth = JoinAuth.new(Callable(sl._m3, "get").bind("host_key"))
 	GameBus.block_damaged.connect(_on_block_damaged)
 
 ## Phase 135 — apply a named profile. False (nothing changed) for an unknown name. `loopback` turns
@@ -464,6 +476,74 @@ func _emulated_backlog_s(peer: int) -> float:
 			last = maxf(last, float(e["at_ms"]))
 	return maxf(0.0, last - float(Time.get_ticks_msec())) / 1000.0
 
+## Phase 228 — the key handshake (`JoinAuth`): a hello is answered with a challenge, a proof with `key_accepted`
+## or `key_refused` and a reason. A proof the verifier accepts is handed to the registry (`bind_key`), which may
+## still refuse it (`legacyBound`). A refused peer is dropped shortly after, so the refusal reaches it first.
+func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
+	var address := _peer_address(sender)
+	var out: Dictionary
+	if ptype == "key_hello":
+		out = join_auth.hello(sender, address, payload.get("algorithm", null), payload.get("public_key", null))
+		if out.has("challenge"):
+			var c: Dictionary = out["challenge"]
+			c["type"] = "key_challenge"
+			sl._deliver(sender, c)
+			return
+	else:
+		out = join_auth.proof(sender, address, payload.get("host_fp", null), payload.get("nonce", null), payload.get("signature", null))
+		if out.has("fingerprint") and not out.has("again"):
+			var legacy: Variant = payload.get("legacy_id", "")
+			var legacy_id: String = str(legacy).left(96) if legacy is String and sl.player_registry != null \
+					and sl.player_registry.looks_like_player_id(str(legacy).left(96)) else ""
+			var refusal := ""
+			if sl.player_registry != null and "accounts" in sl.player_registry:
+				refusal = sl.player_registry.accounts.bind_key(sender, str(out["fingerprint"]), legacy_id)
+			if refusal != "":
+				out = join_auth.revoke(sender, address, refusal)
+	if out.has("reason"):
+		var reason := str(out["reason"])
+		sl.Diag.warn("NetworkingSlice: peer %d key handshake refused (%s)" % [sender, reason])
+		sl._deliver(sender, { "type": "key_refused", "reason": reason })
+		if reason != "keyInUse":
+			_drop_later(sender)
+		return
+	_key_refused.erase(sender)
+	sl._deliver(sender, { "type": "key_accepted" })
+
+## The address a peer connected from ("peer:<id>" without a live ENet peer: a test's router call).
+func _peer_address(sender: int) -> String:
+	if sl._peer is ENetMultiplayerPeer:
+		var p: ENetPacketPeer = (sl._peer as ENetMultiplayerPeer).get_peer(sender)
+		if p != null:
+			return p.get_remote_address()
+	return "peer:%d" % sender
+
+## Disconnect a refused peer after its refusal has left (the link emulator's queue included).
+func _drop_later(sender: int) -> void:
+	if not sl.is_inside_tree() or sl._peer == null:
+		return
+	if _key_refused.size() > 256:
+		_key_refused.clear()
+	_key_refused[sender] = true
+	var peer: ENetMultiplayerPeer = sl._peer
+	sl.get_tree().create_timer(PROTOCOL_DROP_DELAY + _emulated_backlog_s(sender)).timeout.connect(func() -> void:
+		if not is_instance_valid(sl) or not is_instance_valid(peer) or sl._peer != peer or not _key_refused.has(sender) \
+				or join_auth.is_keyed(sender):
+			return
+		_key_refused.erase(sender)
+		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_peer(sender) != null:
+			peer.disconnect_peer(sender))
+
+func _drop_unkeyed(sender: int, ptype: String) -> void:
+	unkeyed_dropped += 1
+	var now := float(Time.get_ticks_msec())
+	if now - float(_unkeyed_warn_ms.get(sender, -sl.MALFORMED_WARN_INTERVAL_MS)) < sl.MALFORMED_WARN_INTERVAL_MS:
+		return
+	if _unkeyed_warn_ms.size() > 256:
+		_unkeyed_warn_ms.clear()
+	_unkeyed_warn_ms[sender] = now
+	sl.Diag.warn("NetworkingSlice: %s from peer %d before its key handshake — dropped" % [ptype.left(32), sender])
+
 ## Route a client → host packet. Only client-originated types are accepted;
 ## host-only types sent by a malicious client are dropped and logged.
 func _route_c2h(sender: int, payload: Dictionary) -> void:
@@ -474,28 +554,35 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		refuse_attribute_claim(sender)
 		return
 	var ptype := str(payload.get("type", ""))
-	if (ptype == "join_intent" or ptype == "roster_intent") and not protocol_ok(sender, payload):
+	if (ptype == "join_intent" or ptype == "roster_intent" or ptype == "key_hello") and not protocol_ok(sender, payload):
+		return
+	if ptype == "key_hello" or ptype == "key_proof":
+		_on_key_packet(sender, ptype, payload)
+		return
+	# A peer bound to a player is keyed too (a join needs a key); the bound half only lets an in-process caller that
+	# bound a peer directly (`set_player_id`) route its intents.
+	if not join_auth.is_keyed(sender) and sl.get_player_id(sender) == "":
+		_drop_unkeyed(sender, ptype)
 		return
 	match ptype:
 		"bake_request":
 			sl._m3.bake.on_request(sender, payload)   # Phase 302: bounded and rate-limited there
 		"join_intent":
-			# Phase 33 — the client presents its cached id ("" on a first join).
-			# The registry owns resolution; the host answers with player_joined.
+			# Phase 33 — the registry owns resolution; the host answers with player_joined.
 			# Phase 53 — a first join may carry a friend's handle to spawn beside.
 			if sl.player_registry != null and sl.player_registry.has_method("note_friend_code"):
 				sl.player_registry.note_friend_code(sender, str(payload.get("friend_code", "")))
 			# Phase 226 — the claim is the account; `character` names which of its characters to enter.
 			if sl.player_registry != null and "accounts" in sl.player_registry:
 				sl.player_registry.accounts.note_character_choice(sender, str(payload.get("character", "")).left(96))
-			GameBus.player_join_intent.emit(sender, str(payload.get("claimed_id", "")).left(96))
+			# Phase 228 — the account comes from the key the connection proved, never from a claim on the wire.
+			GameBus.player_join_intent.emit(sender, "")
 		"roster_intent":
 			# Phase 226 — the character list: list, create or delete, before (or after) entering the world. Only
 			# the fields each op reads are passed on, capped; the roster wiring resolves the account and the rate.
 			var op := str(payload.get("op", ""))
 			if op in ["list", "create", "delete"]:
 				GameBus.character_roster_intent.emit(op, {
-					"claimed_id": str(payload.get("claimed_id", "")).left(96),
 					"id": str(payload.get("id", "")).left(96),
 					"confirm": str(payload.get("confirm", "")).left(64),
 				}, sender)

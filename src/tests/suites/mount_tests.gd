@@ -187,6 +187,7 @@ func _test_mount_clamp() -> void:
 	add_child(n)
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
+	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
 	# The host's cap for the rider: the mount's factor times the walking speed (4.5 m/s here).
 	n.peer_speed_cap = func(_peer: int) -> float: return m.accepted_speed("p1", 4.5)
 	n._route_c2h(5, { "type": "player_moved", "position": [0.0, 2.0, 0.0] })

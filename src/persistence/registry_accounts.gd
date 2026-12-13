@@ -15,19 +15,31 @@ var reg: Node = null
 var _peer_accounts: Dictionary = {}
 ## peer_id -> the character its join intent asked for (absent: the account's last).
 var _peer_characters: Dictionary = {}
+## Phase 228 — peer_id -> the player key fingerprint the connection proved it holds (`JoinAuth`).
+var _peer_keys: Dictionary = {}
 
 func _init(registry: Node) -> void:
 	reg = registry
 
-## Which character a join enters. The claim is an account; the character is the one the join intent asked for
-## (`note_character_choice`), else the account's last. A claim the registry will not hand out (unknown, busy,
-## a later character's id) mints a fresh account whose first character takes the same id, as a migrated save's
-## does. Returns { player_id, account, reconnected }, or {} when the join asked for a character that is not the
-## account's (`playCharacter`): it is refused with the list, and nothing is bound.
+## Which character a join enters. Phase 228: a keyed connection's account is the one its key is bound to
+## (`bind_key`); a key bound to none gets a fresh account bound to it, whose first character takes the account id.
+## `claimed_id` is read only for a connection with no key, which the network never delivers (the packet router
+## drops every intent of an un-keyed peer): an in-process caller, which may claim an account no key is bound to.
+## The character is the one the join intent asked for (`note_character_choice`), else the account's last.
+## Returns { player_id, account, reconnected }, or {} when the join asked for a character that is not the
+## account's (`playCharacter`) or the account is in play on another connection: refused with the list, nothing bound.
 func resolve(peer_id: int, claimed_id: String) -> Dictionary:
 	var wanted := str(_peer_characters.get(peer_id, ""))
 	_peer_characters.erase(peer_id)
-	var account := claimed_id if account_claimable(claimed_id) else ""
+	var fp := str(_peer_keys.get(peer_id, ""))
+	var account := ""
+	if fp != "":
+		account = reg.roster.account_of_key(fp)
+		if account != "" and account_online(account):
+			GameBus.character_roster_synced.emit(peer_id, roster_view(account, "play", "inPlay", wanted))
+			return {}
+	else:
+		account = claimed_id if account_claimable(claimed_id) else ""
 	var player_id := ""
 	if account != "":
 		if wanted != "" and reg.roster.account_of(wanted) != account:
@@ -40,14 +52,43 @@ func resolve(peer_id: int, claimed_id: String) -> Dictionary:
 			reg.roster.add_character(account, player_id)
 		reg._ensure_record_loaded(player_id)
 	else:
-		if claimed_id != "":
+		if claimed_id != "" and fp == "":
 			Diag.warn("PlayerRegistry: peer %d claimed unavailable id '%s' — minting a fresh identity" % [peer_id, claimed_id])
 		account = reg.mint_player_id()
 		player_id = account
 		reg.roster.add_character(account, player_id)
+		if fp != "":
+			reg.roster.set_key(account, fp)
 	_peer_accounts[peer_id] = account
 	reg.roster.note_played(player_id, int(Time.get_unix_time_from_system()))
 	return { "player_id": player_id, "account": account, "reconnected": reg.has_player(player_id) }
+
+## Phase 228 — a connection proved it holds the key `fingerprint`. A key no account is bound to may bring the id a
+## pre-Phase-228 client cached (`legacy_id`, `bindOnFirstKey`): an account no key is bound to yet is bound to this
+## key now, once, and logged. Returns "" when the connection is keyed, else the refusal: `legacyBound` when the
+## legacy id's account is bound to another key (a copied id is worthless once its owner has joined with a key).
+## A legacy id naming no claimable account is ignored: the key joins as a new player.
+func bind_key(peer_id: int, fingerprint: String, legacy_id: String = "") -> String:
+	if fingerprint == "":
+		return "keyInvalid"
+	if reg.roster.account_of_key(fingerprint) == "" and legacy_id != "":
+		if reg.roster.key_of(legacy_id) != "":
+			Diag.warn("PlayerRegistry: peer %d presented an id already bound to another key — refused" % peer_id)
+			return "legacyBound"
+		if account_claimable(legacy_id) and reg.roster.set_key(legacy_id, fingerprint):
+			print("[Server] account %s bound to player key %s (first key to present it)" % [
+				legacy_id.left(24), fingerprint.get_slice(":", 1).left(16)])
+	_peer_keys[peer_id] = fingerprint
+	return ""
+
+## The key fingerprint a connection proved ("" when none).
+func key_of_peer(peer_id: int) -> String:
+	return str(_peer_keys.get(peer_id, ""))
+
+## The account a connection speaks for before it is bound to a character: its key's account ("" for a new key).
+func keyed_account(peer_id: int) -> String:
+	var fp := key_of_peer(peer_id)
+	return reg.roster.account_of_key(fp) if fp != "" else ""
 
 ## Remember which character a connection's join intent asked for ("" for its account's last). Consumed by the
 ## next `resolve` of that peer; a malformed id is dropped, so the join falls back to the last.
@@ -60,6 +101,7 @@ func note_character_choice(peer_id: int, character_id: String) -> void:
 func forget_peer(peer_id: int) -> void:
 	_peer_accounts.erase(peer_id)
 	_peer_characters.erase(peer_id)
+	_peer_keys.erase(peer_id)
 
 ## The account bound to a connection ("" when none).
 func get_account(peer_id: int) -> String:
@@ -70,11 +112,13 @@ func account_of(character_id: String) -> String:
 	var account: String = reg.roster.account_of(character_id)
 	return account if account != "" else character_id
 
-## Whether a connection may enter as `account`: an account this server knows (a pre-Phase-226 player record is
+## Whether a connection may enter as `account` by its id: an account no key is bound to (Phase 228), an account this server knows (a pre-Phase-226 player record is
 ## adopted as one, `migrateSave`: its id becomes the account's first character), not this machine's own
 ## player's, not merely a later character's id, and with none of its characters in the world right now.
 func account_claimable(account: String) -> bool:
 	if account == "" or account == reg.local_account or account == reg.local_player_id:
+		return false
+	if reg.roster.key_of(account) != "":   # Phase 228: bound to a key, never claimable by id again
 		return false
 	if reg.roster.is_character(account) and reg.roster.account_of(account) != account:
 		return false

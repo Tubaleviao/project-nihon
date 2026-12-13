@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,22 +40,24 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id |
-| 2 | 230 | Characters across worlds: signed progress, an import policy per world |
-| 3 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 4 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 5 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 6 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 7 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 8 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 9 | 329 | Grass stops reflecting light like water |
-| 10 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 11 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 12 | 332 | Books move to a Writing Station |
-| 13 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 230 | Characters across worlds: signed progress, an import policy per world |
+| 2 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 3 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
+| 4 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 5 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 6 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 7 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 8 | 329 | Grass stops reflecting light like water |
+| 9 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 10 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 11 | 332 | Books move to a Writing Station |
+| 12 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **228 done.** Keypair identity at runtime: the client's key in `user://identity/`, a challenge-response join
+  (`join | host key fingerprint | nonce`) that gates every intent, accounts bound to key fingerprints, and a
+  pre-Phase-228 id bound once to the first key that presents it. 230 signs progress with these keys.
 - **299 done.** Many registries: a host signing key and world id (brought forward from 228), signed registry entries
   with sequence numbers, signed status answers over a 16-byte nonce, merge by host key, gossip between registries,
   `--peer-list`, and the recent-server key warning. 228 reuses its key and world id.
@@ -166,7 +168,7 @@ The arc starts after Phase 226, because the keypair identifies the player (the a
 | Phase | Title | Status |
 |---|---|---|
 | 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics (gear-gated skills went to 229) | Done |
-| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Open (un-parked 2026-12-11) |
+| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Done ([phases-228.md](docs/roadmap-history/phases-228.md)) |
 | 229 | Skills capped by the gear: advanced abilities need a weapon of their tier, advanced recipes a tool and station of theirs | Done |
 | 230 | Characters across worlds: signed progress, an import policy per world | Open (un-parked 2026-12-11) |
 | 231 | Cosmetics bound to the key: they travel and cannot be shared | Parked |
@@ -2321,47 +2323,6 @@ it. Folded in #744: `ServerConnector`'s preload no longer shares a line in `game
 already runs under a 480 s CI deadline (a full local run is about 5 min). Two-family dedupe on the client is by the
 status answer, so a registry may list a host twice; a server that mirrors another's live status answer can still
 pose as its other family until Phase 299 signs entries.
-
-## Phase 228 — Keypair identity at runtime
-
-Un-parked by the owner on 2026-12-11. Checked against the phases done since it was parked: since Phase 226 the
-claim is an **account** and the session's player id is a **character** id (`registry_accounts.gd`,
-`CharacterRoster`), so the key identifies the account, and characters keep their ids. Phase 323 already encrypts
-the traffic; this phase is what stops a relay or a copied id from being reused. Keys, fingerprints and signatures
-use Phase 227's algorithm tags, and a host refuses a tag outside its accepted list.
-
-- The client creates its keypair on first boot (`user://identity/`, private key file readable only
-  by the user where the OS allows it) and reuses it after that. Losing the file means a new player,
-  as losing a save does.
-- Every host gets its own signing key here (`user://` for a listen host, the save folder for a
-  dedicated server) and a world id; Phase 230 reuses them. If Phase 299 is done first, it has already
-  made them: reuse its key and world id instead of minting new ones.
-- The join handshake: the client sends its public key, the host replies with its own public key and
-  a single-use nonce with an expiry, and the client signs `join | host key fingerprint | nonce`.
-  Binding the host's key into the signed message stops a malicious host from relaying a nonce from
-  another host and replaying the victim's answer there. The host verifies the signature and that the
-  fingerprint is its own before binding the peer, and accepts no other intent from the peer until
-  then. It refuses a key already bound to a live peer, an expired or reused nonce, an oversized key,
-  a signature over another host's fingerprint and a bad signature, and it rate-limits failed
-  attempts per address. Refusals reach the client as reason keys shown through `I18n.t()`.
-- The roster keys **accounts** by the key fingerprint; character ids and the records keyed by them are
-  unchanged. The cached-id claim is removed.
-- **Migration:** an existing save's minted `player_id` records are bound once to the first key
-  that joins and presents the old cached id. After that the old id is refused. The old id is a
-  bearer secret only its client holds (the friend code never reveals it), so this is no weaker than
-  today. A dedicated server logs every binding.
-- The friend code (Phase 222 moves it to the map) keeps working; it does not reveal the key.
-
-**Acceptance criteria**
-- A suite test generates a key, signs a host nonce, and joins. Another test fails to join with: a
-  replayed nonce, an expired nonce, a signature from another key, a signature over another host's
-  key fingerprint, a key held by a live peer, and a key over the size limit. A peer that sends a
-  gameplay intent before the handshake completes has it dropped. The refusal reason keys exist in
-  both `en` and `pt_BR`.
-- A suite test loads a pre-Phase-228 save, joins with the old cached id and a new key, finds the
-  same record, and is refused when it presents the same old id with a second key.
-- A net harness step: a client joins with its key, disconnects, reconnects and gets the same
-  record. A second client that copies the first's public key but not its private key is refused.
 
 ## Phase 230 — Characters across worlds
 

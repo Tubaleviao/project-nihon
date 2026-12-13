@@ -212,11 +212,11 @@ signal load_requested(slot: int)
 # Player identity + authoritative records (Phase 33)
 # ---------------------------------------------------------------------------
 
-## Client → host: a joining player presents a cached player_id (empty on a first
-## join). The host resolves it — honouring a known id that no live peer holds,
-## minting a fresh one otherwise — so a reconnect re-binds to the same record.
-## peer_id    : int    — the connection the id belongs to (transport only)
-## claimed_id : String — the client's cached id ("" when it has none)
+## Client → host: a player joins. Phase 228 — the account is the one bound to the key the connection proved
+## (`RegistryAccounts.bind_key`); the network always emits an empty claim. A claim is read only for a peer with no
+## key, which only an in-process caller (a test) can be, and only for an account no key is bound to.
+## peer_id    : int    — the connection joining (transport only)
+## claimed_id : String — "" from the network; an in-process caller's account claim
 signal player_join_intent(peer_id: int, claimed_id: String)
 
 ## Phase 53 — a NEW player was placed in the world. `source` is "search" (habitable land away from
@@ -1139,7 +1139,7 @@ signal aoi_pair_entered(viewer: int, subject: int)
 ## "list", "create" (a fresh character, filled in on the creation screen once entered) or "delete" (with
 ## `args` = { id, confirm }: the character and its name as typed). `peer_id` is 0 for this machine's own player
 ## (a listen host or offline game); a client's intent is forwarded and re-emitted by the host under the
-## connection it arrived on, with `args.claimed_id` the account the connection presented.
+## connection it arrived on; the account is the connection's key's (Phase 228), never a claim from the wire.
 signal character_roster_intent(op: String, args: Dictionary, peer_id: int)
 
 ## Phase 226 — the host's answer to a character-list action: `roster` = { account, characters: [{ id, name,

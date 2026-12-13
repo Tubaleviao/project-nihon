@@ -55,6 +55,7 @@ const BedStore := preload("res://src/world/bed_store.gd")
 const LateSteps := preload("res://src/tests/net_harness_steps.gd")
 const VehicleSteps := preload("res://src/tests/net_harness_vehicle.gd")   # Phase 234
 const TlsSteps := preload("res://src/tests/net_harness_tls.gd")   # Phase 323
+const KeySteps := preload("res://src/tests/net_harness_key.gd")   # Phase 228
 const I18n := preload("res://src/core/i18n.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
@@ -211,7 +212,7 @@ static func steps() -> Array:
 		{ "name": "book_teaches_client", "compare": true },
 		{ "name": "mount_dismount", "compare": true },
 		{ "name": "self_respawn", "compare": true },
-		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true },
+		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "key_identity", "compare": true },
 	]
 
 ## The step names, comma-joined — the payload of the `plan` line the runner prints
@@ -500,6 +501,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().version_refused(self)
 	await TlsSteps.new().dtls_relay_join(self)   # Phase 323
 	await TlsSteps.new().dtls_plaintext_refused(self)
+	await KeySteps.new().key_identity(self)   # Phase 228
 	_finish()
 
 ## End this process, with the run's own verdict carried in the exit code.
@@ -1675,6 +1677,7 @@ func _step_spawn_near_friend() -> void:
 	_root._networking.disconnect_all()
 	await _await_settle(RECONNECT_WAIT_SECS * _time_scale)
 	_root._networking.claimed_player_id = ""
+	_root._networking._m3.player_key = preload("res://src/networking/player_key.gd").ephemeral()   # Phase 228: a new key is a new player
 	_root._networking.friend_code = old_handle
 	if LateSteps.join_host(self) != OK:
 		_report("spawn_near_friend", "fail", "rejoin_failed")

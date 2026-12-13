@@ -31,7 +31,7 @@ var _join_snapshot_id := -1
 func _ready() -> void:
 	_apply_profile_arg(OS.get_cmdline_user_args())
 
-## Connect (or reconnect) to the host. A reconnect presents the identity the host gave the last one.
+## Connect (or reconnect) to the host. A reconnect presents the same key (`NetSession.player_key`), so the same account.
 func connect_to(address: String, port: int) -> Error:
 	joined = false
 	snapshot_done = false
@@ -101,6 +101,8 @@ func send_work_start(kind: String, tree_id: String, exact: Dictionary, normal: V
 func _route_h2c(payload: Dictionary) -> void:
 	packets_in += 1
 	match str(payload.get("type", "")):
+		"key_challenge", "key_accepted", "key_refused":
+			super._route_h2c(payload)   # Phase 228: the shipped key handshake (each bot keeps its own key)
 		"identity_assigned":
 			claimed_player_id = str(payload.get("player_id", ""))
 			claimed_handle = str(payload.get("handle", ""))

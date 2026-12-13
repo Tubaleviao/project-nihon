@@ -411,3 +411,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Done | [phases-323.md](phases-323.md) |
 | 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics | Done | [phases-227.md](phases-227.md) |
 | 299 | Many registries: signed entries, gossip and no single owner | Done | [phases-299.md](phases-299.md) |
+| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Done | [phases-228.md](phases-228.md) |

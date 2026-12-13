@@ -123,6 +123,14 @@ host of another protocol (it shows the `menu.join.fail_protocol_*` reason; with 
 stops passive eavesdropping but not an active man-in-the-middle; Phase 228's signed join closes that. The status
 port, LAN discovery and the registries stay plaintext: they carry only public listing data.
 
+Since Phase 228 (protocol 4) a client is its key: `user://identity/player_key.json` (owner-only, made on first boot;
+`--identity-dir <user://…/>` points a second client on one machine at another folder, since a host refuses a key a
+live peer holds). Before anything else the host challenges the client (`key_hello` → `key_challenge` with the host's
+key and a nonce → `key_proof`, a signature over `join|<host fingerprint>|<nonce>` → `key_accepted` or `key_refused`
+with a `menu.join.key_*` reason, `src/networking/join_auth.gd`) and reads no other intent from the peer until then.
+Accounts are bound to key fingerprints in the world record's roster; a pre-Phase-228 cached id is bound once to the
+first key that presents it.
+
 ## The public server list: registries
 
 Phase 298. A registry is the same build started with `--registry [port]` (default TCP 7700, dual-stack): a headless
