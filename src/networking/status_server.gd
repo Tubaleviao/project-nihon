@@ -11,7 +11,15 @@ extends Node
 ## addresses can use it up and starve real discovery queries until the flood stops. The game port is not affected,
 ## and a client whose status query goes unanswered still joins (Happy Eyeballs falls back after 1 s).
 
+## Phase 299 — an answer to a query that asks for it (`ServerStatus.wants_signature`) is signed with the host's key
+## (`ServerStatus` format 2) over the query's 16-byte nonce.
+## Signing costs CPU, so at most SIGNED_PER_WINDOW answers per window are signed (SIGNED_PER_WINDOW_GD when Ed25519
+## runs on the GDScript reference, ~0.1 s a signature); past it the answer goes out unsigned, which a verifier refuses
+## and asks again later. A flood therefore costs the host a bounded share of a frame, never the frame.
+
 const ServerStatus := preload("res://src/networking/server_status.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
+const NativeLoader := preload("res://src/core/native_loader.gd")
 
 const WINDOW_MS := 1000
 const PER_ADDRESS := 4
@@ -19,11 +27,19 @@ const PER_WINDOW := 200
 const MAX_SOURCES := 1024
 ## Datagrams read per frame at most, so a flood cannot stall the host's frame.
 const MAX_READS_PER_POLL := 256
+const SIGNED_PER_WINDOW := PER_WINDOW
+const SIGNED_PER_WINDOW_GD := 2
 
 ## () -> Dictionary: the live answer fields (see `ServerStatus.encode_answer`); `instance` is filled in here.
 var info: Callable = Callable()
 ## Random per process: a host heard on both families is one row on a Join screen.
 var instance: int = randi()
+## The host's key (`HostKey.load_or_create`); {} answers unsigned.
+var key: Dictionary = {}
+## Overrides the signing budget per window when >= 0 (the suite).
+var signed_per_window: int = -1
+var signed: int = 0
+var _window_signed: int = 0
 var answered: int = 0
 var dropped: int = 0
 var _udp: PacketPeerUDP = null
@@ -89,12 +105,28 @@ func handle(packet: PackedByteArray, source_ip: String, now_ms: int) -> PackedBy
 	var fields: Dictionary = (info.call() as Dictionary).duplicate() if info.is_valid() else {}
 	fields["instance"] = instance
 	answered += 1
-	return ServerStatus.encode_answer(nonce, fields)
+	var ext := ServerStatus.query_nonce(packet).slice(4)
+	var signer := key if ServerStatus.wants_signature(packet) and _admit_signature() else {}
+	if not signer.is_empty():
+		signed += 1
+	return ServerStatus.encode_answer(nonce, fields, ext, signer)
+
+func _admit_signature() -> bool:
+	if key.is_empty():
+		return false
+	var budget := signed_per_window
+	if budget < 0:
+		budget = SIGNED_PER_WINDOW if NativeLoader.use_native(Ed25519.NATIVE, "sign") else SIGNED_PER_WINDOW_GD
+	if _window_signed >= budget:
+		return false
+	_window_signed += 1
+	return true
 
 func _admit(source_ip: String, now_ms: int) -> bool:
 	if now_ms - _window_start >= WINDOW_MS:
 		_window_start = now_ms
 		_window_total = 0
+		_window_signed = 0
 		_per_source.clear()
 	if _window_total >= PER_WINDOW:
 		return false

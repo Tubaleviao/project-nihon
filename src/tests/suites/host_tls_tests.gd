@@ -14,7 +14,7 @@ func register() -> void:
 	_run_test("host tls: a missing or unreadable file makes a new pair and logs it", _test_replaced)
 	_run_test("host tls: a dedicated server keeps it in its save folder, a listen host in user://", _test_dir)
 	_run_test("host tls: a DTLS client connects to a DTLS host and a plaintext ENet client gets nothing", _test_loopback)
-	_run_test("host tls: PROTOCOL_VERSION is 2, so a client of protocol 1 is refused with a reason", _test_protocol)
+	_run_test("host tls: PROTOCOL_VERSION is at least 2, so a client of protocol 1 is refused with a reason", _test_protocol)
 	_run_test("host tls: a typed join reads the host's status first and does not dial a host of another protocol", _test_status_refusal)
 	_run_test("host tls: a forwarded status answer still refuses, and a join with no answer names an older host on failure", _test_status_unknown)
 
@@ -138,7 +138,7 @@ func _test_loopback() -> void:
 	_clear()
 
 func _test_protocol() -> void:
-	assert_eq(ServerStatus.PROTOCOL_VERSION, 2, "Phase 323 bumped the protocol")
+	assert_true(ServerStatus.PROTOCOL_VERSION >= 2, "Phase 323 bumped the protocol (Phase 299 to 3)")
 	assert_eq(ServerStatus.protocol_refusal(ServerStatus.PROTOCOL_VERSION, 1), "menu.join.fail_protocol_older",
 		"a host of protocol 1 is refused as older")
 	assert_eq(ServerStatus.protocol_refusal(1, ServerStatus.PROTOCOL_VERSION), "menu.join.fail_protocol_newer",

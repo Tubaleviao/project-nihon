@@ -59,6 +59,8 @@ var _lan_none: Label = null
 var _probe: ServerProbe = null
 ## instance → {ip, rtt_ms, status} (`ServerProbe.merge_lan_row`)
 var _lan_rows: Dictionary = {}
+## Phase 299 — recent address → its entry (with the remembered host key), for the answers' check
+var _recent_keys: Dictionary = {}
 ## recent address → its ping label
 var _ping_labels: Dictionary = {}
 ## Where discovery asks; the net harness points it at loopback.
@@ -204,8 +206,11 @@ func play_world(id: String) -> bool:
 	return true
 
 ## Submit the Join form. Returns "" when the join was requested, else the error key shown.
-func request_join(raw_address: String, raw_friend: String) -> String:
+## Phase 299 — `host_key` (hex): the key a public row's host must name in its hello.
+func request_join(raw_address: String, raw_friend: String, host_key: String = "") -> String:
 	var choice := join_choice(raw_address, raw_friend)
+	if host_key != "":
+		choice["host_key"] = host_key
 	if not bool(choice["ok"]):
 		_join_error.text = I18n.t(str(choice["error"]))
 		return str(choice["error"])
@@ -443,10 +448,10 @@ func _build_public(parent: Control) -> void:
 	_registries_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(reg, "menu.public.registries_save", func() -> void: save_registries(_registries_edit.text))
 
-## The column headers, in order: world, region, players, ping, version.
+## The column headers, in order: world, region, players, ping, version, host key (Phase 299).
 const PUBLIC_HEADERS := ["menu.public.col_name", "menu.public.col_region", "menu.public.col_players",
-	"menu.public.col_ping", "menu.public.col_version"]
-const PUBLIC_COL_WIDTHS := [0, 110, 90, 70, 110]
+	"menu.public.col_ping", "menu.public.col_version", "menu.public.col_key"]
+const PUBLIC_COL_WIDTHS := [0, 110, 90, 70, 110, 170]
 
 ## One line of the table: the first cell a button (a row joins on click) or a label (the header).
 func _public_row_box(cells: Array, on_click: Variant) -> HBoxContainer:
@@ -508,7 +513,7 @@ func join_public(row: Dictionary) -> String:
 	var addr := str(row["address"])
 	if _address_edit != null:
 		_address_edit.text = addr
-	return request_join(addr, _friend_edit.text if _friend_edit != null else "")
+	return request_join(addr, _friend_edit.text if _friend_edit != null else "", str(row.get("host_key", "")))
 
 func refresh_public_rows() -> void:
 	if _public_list == null:
@@ -525,7 +530,7 @@ func refresh_public_rows() -> void:
 	for r in rows:
 		var t := PublicServers.row_texts(r)
 		var row_data: Dictionary = r
-		var line := _public_row_box([t["name"], t["region"], t["players"], t["ping"], t["version"]],
+		var line := _public_row_box([t["name"], t["region"], t["players"], t["ping"], t["version"], t["fingerprint"]],
 			func() -> void: join_public(row_data))
 		(line.get_child(0) as Button).disabled = not bool(r["joinable"])
 		_public_list.add_child(line)
@@ -542,8 +547,10 @@ func search_servers() -> void:
 			return
 	_last_discover_ms = Time.get_ticks_msec()
 	_probe.discover(lan_status_port, "lan", lan_targets, _last_discover_ms)
+	_recent_keys.clear()
 	for e in RecentServers.load_list(recent_path):
-		_probe.query_address(str(e["address"]), "recent:" + str(e["address"]))
+		_recent_keys[str(e["address"])] = e
+		_probe.query_address(str(e["address"]), "recent:" + str(e["address"]), _last_discover_ms, RecentServers.key_bytes(e))
 
 func _stop_probe() -> void:
 	if _probe != null:
@@ -577,11 +584,19 @@ func apply_answers(answers: Array) -> void:
 			ServerProbe.merge_lan_row(_lan_rows, ans)
 			lan_changed = true
 		elif key.begins_with("recent:"):
-			var label: Label = _ping_labels.get(key.substr(7), null)
+			var addr := key.substr(7)
+			var label: Label = _ping_labels.get(addr, null)
 			if label != null and is_instance_valid(label):
-				label.text = I18n.t("menu.join.ping", [str(int(ans["rtt_ms"]))])
+				label.text = recent_answer_text(_recent_keys.get(addr, {}), ans)
 	if lan_changed:
 		_refresh_lan()
+
+## Phase 299 — what a recent row shows beside it for a status answer: the ping, or the changed-key warning when the
+## address does not answer for the key remembered from the last join.
+static func recent_answer_text(entry: Dictionary, ans: Dictionary) -> String:
+	if RecentServers.key_changed(entry, ans):
+		return I18n.t("menu.join.key_changed")
+	return I18n.t("menu.join.ping", [str(int(ans["rtt_ms"]))])
 
 ## The LAN rows as shown: [{text, address, joinable}], most players first, then by world name.
 func lan_rows() -> Array:

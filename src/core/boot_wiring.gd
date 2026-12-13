@@ -34,6 +34,11 @@ var world_name: String = ""
 var public: bool = false
 var region: String = ""
 var save_dir: String = ""
+## Phase 299 — `--peer-list`: a dedicated server also serves the server list it has seen (`NetSession.start_peer_list`).
+var peer_list: bool = false
+## Phase 299 — `--gossip-s <seconds>`: a registry's gossip interval (RegistryWire.GOSSIP_S when absent).
+var gossip_s: int = RegistryWire.GOSSIP_S
+const GOSSIP_S_MIN := 1
 
 ## Parse `--client [addr]` from OS user args to determine network role. Defaults
 ## to host (authoritative single-player) when no args are present. A malformed
@@ -100,6 +105,12 @@ func parse_host_args(args: PackedStringArray) -> void:
 					status_port = sp
 				else:
 					Diag.warn("[Networking] invalid --status-port '%s' — using the game port + 1" % v)
+			"--gossip-s":
+				var g := int(v) if v.is_valid_int() else 0
+				if g >= GOSSIP_S_MIN and g <= 86400:
+					gossip_s = g
+				else:
+					Diag.warn("[Registry] invalid --gossip-s '%s' — using %d" % [v, RegistryWire.GOSSIP_S])
 			"--world-name":
 				world_name = ServerStatus.clean_text(v).left(64)
 			"--region":
@@ -112,6 +123,7 @@ func parse_host_args(args: PackedStringArray) -> void:
 				else:
 					Diag.warn("[Networking] invalid --save-dir '%s' — it must be a folder under user:// ending in /" % v)
 	public = args.has("--public")
+	peer_list = args.has("--peer-list")
 
 ## `--save-dir`: the authoritative save of a dedicated server or a CLI listen host goes there (a menu world keeps its
 ## own folder).
@@ -137,6 +149,8 @@ func host_options(menu_world: Dictionary, dedicated: bool) -> Dictionary:
 		"registries": RegistryList.current(),
 		"region": RegistryWire.region_of(menu_world.get("region", "")) if not menu_world.is_empty() and not dedicated else region,
 		"tls_dir": tls_dir(dedicated),   # Phase 323
+		"key_dir": tls_dir(dedicated),   # Phase 299: the host key lives beside the certificate
+		"peer_list": peer_list and (dedicated or menu_world.is_empty()),
 	}
 
 ## Phase 323 — where the host keeps its DTLS certificate: beside its data, the save folder of a dedicated server and
@@ -173,6 +187,10 @@ func start_registry(args: Array = Array(OS.get_cmdline_user_args())) -> bool:
 		return true
 	var reg := RegistryServer.new()
 	reg.name = "Registry"
+	# Phase 299: the registries it gossips with, named on its own command line only (a registry never gossips with the
+	# seed list by accident, which may name itself).
+	reg.peers = RegistryList.current(args) if args.has(RegistryList.ARG) else []
+	reg.gossip_ms = gossip_s * 1000
 	root.add_child(reg)
 	var err: Error = reg.start(port, bind_address)
 	if err != OK:

@@ -11,6 +11,14 @@ const ServerStatus := preload("res://src/networking/server_status.gd")
 const StatusServer := preload("res://src/networking/status_server.gd")
 const RegistryHeartbeat := preload("res://src/networking/registry_heartbeat.gd")
 const HostTls := preload("res://src/networking/host_tls.gd")   # Phase 323
+const HostKey := preload("res://src/networking/host_key.gd")   # Phase 299
+const RegistryServer := preload("res://src/networking/registry_server.gd")
+## Phase 299 — this host's signing key (`HostKey`), loaded when it starts hosting; {} before.
+var host_key: Dictionary = {}
+## Phase 299 — client: the host key the host's hello named (hex), "" before a hello.
+var hello_host_key: String = ""
+## Phase 299 — `--peer-list`: the list this public host serves on its TCP game port, or null.
+var peer_list: Node = null
 ## Phase 298 — the heartbeat to the registries while a public host plays (a child of the slice), null otherwise.
 var heartbeat: Node = null
 var status_region: String = ""
@@ -61,6 +69,7 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 		return err
 	sl._role = sl.Role.HOST
 	sl._attach_peer()
+	host_key = HostKey.load_or_create(str(opts.get("key_dir", opts.get("tls_dir", "user://"))))   # Phase 299
 	_max_clients = max_clients
 	_game_port = port
 	status_world_name = str(opts.get("world_name", status_world_name))
@@ -70,7 +79,34 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	start_status(int(opts.get("status_port", ServerStatus.default_status_port(port))), bind_address)
 	if bool(opts.get("public", false)):
 		start_heartbeat(opts.get("registries", []) as Array)
+	if bool(opts.get("peer_list", false)):
+		start_peer_list(port, bind_address, opts.get("registries", []) as Array)
 	return OK
+
+## Phase 299 — `--peer-list`: this host also answers list queries, on TCP at its game port (the game itself is UDP),
+## for the servers it has seen: a registry of its own that gossips with `registries`, so a client that knows any such
+## server can bootstrap the list from it when every registry is down.
+func start_peer_list(port: int, bind_address: String, registries: Array) -> void:
+	stop_peer_list()
+	var reg: Node = RegistryServer.new()
+	reg.name = "PeerList"
+	reg.peers = registries
+	var err: Error = reg.start(port, bind_address)
+	if err != OK:
+		sl.Diag.warn("NetworkingSlice: --peer-list could not listen on TCP %d — %s" % [port, error_string(err)])
+		reg.free()
+		return
+	peer_list = reg
+	sl.add_child(reg)
+	print("[Server] peer list on TCP port %d" % port)
+
+func stop_peer_list() -> void:
+	if peer_list != null and is_instance_valid(peer_list):
+		peer_list.stop()
+		if peer_list.get_parent() != null:
+			peer_list.get_parent().remove_child(peer_list)
+		peer_list.free()
+	peer_list = null
 
 ## Connect to a remote host over DTLS (Phase 323: no plaintext fallback). Sets the slice to CLIENT role.
 func join(address: String, port: int) -> Error:
@@ -101,6 +137,7 @@ func start_heartbeat(registries: Array) -> void:
 	heartbeat.name = "RegistryHeartbeat"
 	heartbeat.registries = registries
 	heartbeat.info = heartbeat_info
+	heartbeat.key = host_key
 	sl.add_child(heartbeat)
 	print("[Server] public: announcing to %s" % ", ".join(PackedStringArray(registries)))
 
@@ -128,6 +165,7 @@ func start_status(status_port: int, bind_address: String = "*") -> void:
 	status_server = StatusServer.new()
 	status_server.name = "StatusServer"
 	status_server.info = status_info
+	status_server.key = host_key
 	var err: Error = status_server.start(status_port, bind_address)
 	if err != OK:
 		sl.Diag.warn("NetworkingSlice: status port %d did not open — %s; LAN discovery will not list this host" % [status_port, error_string(err)])
@@ -164,7 +202,8 @@ func _send_server_hello(peer_id: int) -> void:
 	if sl._role != sl.Role.HOST or peer_id <= 1:
 		return
 	sl._deliver(peer_id, { "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION,
-		"game_version": ServerStatus.game_version() })   # #706
+		"game_version": ServerStatus.game_version(),   # #706
+		"host_key": (host_key.get("public_key", PackedByteArray()) as PackedByteArray).hex_encode() })   # Phase 299
 
 ## Phase 297 — client: the host's protocol (from its hello, or a refusal it sent). A version this client does not
 ## speak ends the join with a reason key; the caller's `join_failed` shows it.
@@ -748,6 +787,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			GameBus.own_state_synced.emit(payload.get("data", {}))
 		"server_hello", "protocol_refused":
 			_check_host_protocol(payload)   # Phase 297
+			if str(payload.get("type", "")) == "server_hello":   # Phase 299: what a recent server remembers
+				hello_host_key = HostKey.hex_bytes(payload.get("host_key", null), 32).hex_encode()
 		"identity_assigned":
 			# Phase 33 — the host's answer to our join intent. Cache it so a
 			# reconnect claims the same record. Phase 36 — it now also carries our

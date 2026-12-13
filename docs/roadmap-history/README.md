@@ -410,3 +410,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop | Done | [phases-320.md](phases-320.md) |
 | 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Done | [phases-323.md](phases-323.md) |
 | 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics | Done | [phases-227.md](phases-227.md) |
+| 299 | Many registries: signed entries, gossip and no single owner | Done | [phases-299.md](phases-299.md) |
