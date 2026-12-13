@@ -126,6 +126,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/registry_tests.gd",   # Phase 298
 	"res://src/tests/suites/registry_signing_tests.gd",   # Phase 299
 	"res://src/tests/suites/host_tls_tests.gd",   # Phase 323
+	"res://src/tests/suites/join_key_tests.gd",   # Phase 228
 ]
 ## A suite file may not outgrow this (Phase 133): split it by system instead.
 const MAX_SUITE_LINES := 3000

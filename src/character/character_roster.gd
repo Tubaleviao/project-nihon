@@ -32,6 +32,9 @@ const MAX_ACCOUNTS := 100000
 var _accounts: Dictionary = {}
 ## character id -> account
 var _owner: Dictionary = {}
+## Phase 228 — player key fingerprint -> account. An account's own entry keeps it as "key"; an account with none
+## is from before Phase 228 and is bound once to the first key that presents its id (`set_key`).
+var _by_key: Dictionary = {}
 
 # ── fabric ───────────────────────────────────────────────────────────────
 
@@ -100,6 +103,28 @@ func played_at(character_id: String) -> int:
 func account_count() -> int:
 	return _accounts.size()
 
+## Phase 228 — the key fingerprint `account` is bound to ("" for none: a pre-Phase-228 account, or the host's own).
+func key_of(account: String) -> String:
+	return str((_accounts[account] as Dictionary).get("key", "")) if _accounts.has(account) else ""
+
+## Phase 228 — the account a key fingerprint is bound to ("" for none).
+func account_of_key(fingerprint: String) -> String:
+	return str(_by_key.get(fingerprint, ""))
+
+## A fingerprint as `HostKey.fingerprint` writes it: "<tag>:" and 64 lower-case hex digits.
+static func valid_fingerprint(fp: String) -> bool:
+	var tag := fp.get_slice(":", 0)
+	var hex := fp.get_slice(":", 1)
+	if fp.get_slice_count(":") != 2 or tag == "" or hex.length() != 64:
+		return false
+	for c in tag:
+		if not ((c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c == "+"):
+			return false
+	for c in hex:
+		if not ((c >= "0" and c <= "9") or (c >= "a" and c <= "f")):
+			return false
+	return true
+
 # ── changes ──────────────────────────────────────────────────────────────
 
 ## Open an empty account. Idempotent. Past MAX_ACCOUNTS it still opens (a join is never refused for it) but warns:
@@ -136,6 +161,15 @@ func remove_character(character_id: String) -> String:
 	_owner.erase(character_id)
 	return account
 
+## Phase 228 — bind `account` to the key `fingerprint`, once: false when the account is unknown or already has a
+## key, or the key is already some account's.
+func set_key(account: String, fingerprint: String) -> bool:
+	if not _accounts.has(account) or key_of(account) != "" or _by_key.has(fingerprint) or not valid_fingerprint(fingerprint):
+		return false
+	_accounts[account]["key"] = fingerprint
+	_by_key[fingerprint] = account
+	return true
+
 ## The character was entered now: it becomes its account's last, stamped `unix`.
 func note_played(character_id: String, unix: int) -> void:
 	var account := account_of(character_id)
@@ -165,6 +199,7 @@ func to_data() -> Dictionary:
 func from_data(raw: Variant, valid_id: Callable = Callable()) -> void:
 	_accounts.clear()
 	_owner.clear()
+	_by_key.clear()
 	if not (raw is Dictionary):
 		return
 	var accounts: Array = (raw as Dictionary).keys()
@@ -191,6 +226,9 @@ func from_data(raw: Variant, valid_id: Callable = Callable()) -> void:
 		var last := str((a as Dictionary).get("last", ""))
 		if account_of(last) == account:
 			_accounts[account]["last"] = last
+		var key: Variant = (a as Dictionary).get("key", "")
+		if key is String and key != "":
+			set_key(account, key)   # a malformed or duplicate key is dropped: that account is claimable again by id only
 
 static func _ok(id: String, valid_id: Callable) -> bool:
 	return id != "" and (not valid_id.is_valid() or bool(valid_id.call(id)))

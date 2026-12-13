@@ -184,6 +184,7 @@ func _test_protocol_wire() -> void:
 	assert_eq(joins, [], "a join with no protocol or another one is not acted on")
 	assert_eq(rosters, [], "nor a roster intent naming a protocol as text")
 	assert_true(n._m2._protocol_refused.has(5) and n._m2._protocol_refused.has(6), "each refused peer is marked to be dropped")
+	_key_peer(n, 8)   # Phase 228: only a keyed peer's intents are read
 	n._route_c2h(8, { "type": "join_intent", "claimed_id": "", "protocol": ServerStatus.PROTOCOL_VERSION,
 		"game_version": ServerStatus.game_version() })
 	n._route_c2h(8, { "type": "roster_intent", "op": "list", "protocol": ServerStatus.PROTOCOL_VERSION,
@@ -199,6 +200,7 @@ func _test_protocol_wire() -> void:
 	var refused: Array = []
 	var on_refused := func(key: String, _args: Array) -> void: refused.append(key)
 	GameBus.join_refused.connect(on_refused)
+	n._m3.cert_verified = true   # a pinned connection the host already vouched for (host tls tests cover that check)
 	n._route_h2c({ "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION, "game_version": ServerStatus.game_version() })
 	assert_eq(refused, [], "a host of the same protocol is kept")
 	n._route_h2c({ "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION + 1 })
@@ -483,6 +485,7 @@ func _test_build_wire() -> void:
 		assert_true(n._m2._protocol_refused.has(p), "peer %d is marked to be dropped" % p)
 	n._route_c2h(21, { "type": "join_intent", "claimed_id": "", "protocol": proto, "game_version": "0.0.0-forged" })
 	assert_eq(n._m2.refused_total - before, 4, "a repeat from a marked peer is not answered again")
+	_key_peer(n, 25)   # Phase 228
 	n._route_c2h(25, { "type": "join_intent", "claimed_id": "", "protocol": proto, "game_version": ServerStatus.game_version() })
 	assert_eq(joins, [25], "a join of this build goes on")
 	GameBus.player_join_intent.disconnect(on_join)

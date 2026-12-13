@@ -280,6 +280,8 @@ func _test_host_cap() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5, 6]))
 	n.peer_speed_cap = func(peer: int) -> float: return RoadWiring.foot_cap(v, n.get_last_known_state(peer), 1.0)
+	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	_key_peer(n, 6)
 	var foot := PlayerSlice.SPEED * RoadWiring.FOOT_SLACK
 	var road := foot * RoadRules.walk_multiplier("StonePaving")
 	assert_near(RoadWiring.foot_cap(v, _xyz(20, 20), 1.0), road, "the cap on a road is the road's")

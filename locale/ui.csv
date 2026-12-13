@@ -881,6 +881,17 @@ menu.join.fail_disconnected,The server closed the connection.,O servidor encerro
 menu.join.fail_timeout,The server never sent the world.,O servidor não enviou o mundo.
 menu.join.fail_protocol_newer,The server runs a newer version of the game. Update to join it.,O servidor usa uma versão mais nova do jogo. Atualize para entrar.
 menu.join.fail_protocol_older,The server runs an older version of the game that this one cannot join.,O servidor usa uma versão mais antiga do jogo com a qual esta não consegue jogar.
+menu.join.key_algorithm,The server does not accept this player's key type.,O servidor não aceita o tipo de chave deste jogador.
+menu.join.key_key_size,This player's key is too large for the server.,A chave deste jogador é grande demais para o servidor.
+menu.join.key_key_invalid,This player's key could not be read by the server.,O servidor não conseguiu ler a chave deste jogador.
+menu.join.key_key_in_use,This player is already connected to the server.,Este jogador já está conectado ao servidor.
+menu.join.key_nonce_unknown,The server did not recognise the join answer. Try again.,O servidor não reconheceu a resposta de entrada. Tente de novo.
+menu.join.key_nonce_used,The join answer was already used. Try again.,A resposta de entrada já foi usada. Tente de novo.
+menu.join.key_nonce_expired,The join took too long and expired. Try again.,A entrada demorou demais e expirou. Tente de novo.
+menu.join.key_wrong_host,The join answer was meant for another server.,A resposta de entrada era para outro servidor.
+menu.join.key_bad_signature,The server could not verify this player's key.,O servidor não conseguiu verificar a chave deste jogador.
+menu.join.key_rate_limited,Too many failed joins from this address. Wait a minute and try again.,Muitas tentativas de entrada falharam a partir deste endereço. Espere um minuto e tente de novo.
+menu.join.key_legacy_bound,That old player id now belongs to another key. Join again to play as a new player.,Esse id antigo de jogador agora pertence a outra chave. Entre de novo para jogar como um novo jogador.
 menu.join.fail_version,This server runs version {0}; you have {1}. Download the matching version to join it.,Este servidor usa a versão {0}; você tem a {1}. Baixe a versão correspondente para entrar.
 menu.join.lan,On this network,Nesta rede
 menu.join.lan_refresh,Search again,Procurar de novo
@@ -889,6 +900,7 @@ menu.join.lan_row,"{0} · {1}/{2} players · {3} ms","{0} · {1}/{2} jogadores �
 menu.join.lan_unnamed,Unnamed world,Mundo sem nome
 menu.join.lan_incompatible,"{0} · version {1}, cannot join","{0} · versão {1}, não dá para entrar"
 menu.join.fail_host_key,"This server answered with another key than the server list named, so the join was stopped.","Este servidor respondeu com uma chave diferente da indicada na lista de servidores, então a entrada foi interrompida."
+menu.join.fail_host_cert,"This server could not prove its encryption certificate belongs to it, so the join was stopped.","Este servidor não conseguiu provar que o certificado de criptografia é dele, então a entrada foi interrompida."
 menu.join.key_changed,"Warning: this server answers with another key than last time. It may be another machine.","Atenção: este servidor responde com uma chave diferente da última vez. Pode ser outra máquina."
 menu.join.ping,{0} ms,{0} ms
 menu.join.tab_direct,Address and nearby,Endereço e na rede

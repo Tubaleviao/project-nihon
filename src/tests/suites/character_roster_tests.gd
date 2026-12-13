@@ -451,12 +451,13 @@ func _test_wire() -> void:
 	var cb2 := func(op: String, args: Dictionary, peer: int) -> void: got.append([op, args, peer])
 	GameBus.character_roster_intent.connect(cb2)
 	gr._roster_wiring.unwire()
+	_key_peer(net, 11)   # Phase 228: only a keyed peer's intents are read
 	net._m2._route_c2h(11, { "type": "roster_intent", "op": "delete", "claimed_id": "x".repeat(500), "id": "y", "confirm": "z".repeat(500), "inventory": { "Gold": 9 }, "protocol": net._m3.ServerStatus.PROTOCOL_VERSION, "game_version": net._m3.ServerStatus.game_version() })
 	net._m2._route_c2h(11, { "type": "roster_intent", "op": "grant_admin", "protocol": net._m3.ServerStatus.PROTOCOL_VERSION, "game_version": net._m3.ServerStatus.game_version() })
 	GameBus.character_roster_intent.disconnect(cb2)
 	assert_eq(got.size(), 1, "an unknown op is dropped")
 	assert_eq(got[0][2], 11, "the intent is the sender's")
-	assert_eq((got[0][1] as Dictionary).keys().size(), 3, "only claimed_id, id and confirm pass")
+	assert_eq((got[0][1] as Dictionary).keys().size(), 2, "only id and confirm pass (Phase 228: no claim from the wire)")
 	assert_eq(str(got[0][1]["confirm"]).length(), 64, "the typed name is capped")
 	# The client's side: a list from the host is sanitized before it reaches the screen.
 	var v := RosterView.sanitize({ "account": 5, "characters": [{ "id": "a", "name": "N".repeat(200), "look": "x", "last_played": -3 }, "junk"], "limit": 99, "result": { "op": "create-big", "reason": 7 } })

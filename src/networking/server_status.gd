@@ -27,7 +27,7 @@ extends RefCounted
 const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 
-const PROTOCOL_VERSION := 3   # Phase 323: the game port speaks DTLS only; 3 = Phase 299 signed status and entries
+const PROTOCOL_VERSION := 4   # 4 = Phase 228 keyed join; 3 = Phase 299 signed status and entries (Phase 323: DTLS only)
 
 ## The status wire's own layout version (not the game's protocol): a query of another format gets no reply.
 const FORMAT := 2

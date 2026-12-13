@@ -177,12 +177,11 @@ func wire_colonization() -> void:
 func _on_block_changed_colonization(_action: String, position: Vector3, _normal: Vector3, _material: String) -> void:
 	root._colonization.note_edited_chunk(Vector2i(floori(position.x / TerrainSlice.CHUNK_METERS), floori(position.z / TerrainSlice.CHUNK_METERS)))
 
-## Phase 33 — client: the host told us which record we are. Cache the id so the
-## next connection can claim it, and read our own state out of it.
+## Phase 33 — client: the host told us which record we are. Phase 228: nothing is cached any more (the key is
+## who we are); a pre-Phase-228 cached id is only read, for the first keyed join on each host that minted it.
 func _on_player_identity_assigned(player_id: String) -> void:
 	if not root._is_client or player_id.is_empty():
 		return
-	root._persistence.save_client_identity(player_id)
 	if root._ui != null:
 		root._ui.set_own_handle(root._networking.claimed_handle)
 	print("[Client] identity assigned: %s" % player_id)
@@ -208,6 +207,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	root._snapshot_wiring.forget_records(peer_id)
 	var player_id := root._registry.get_player_id(peer_id)
 	if player_id.is_empty():
+		root._registry.unbind_peer(peer_id)   # Phase 228: a keyed peer that never joined leaves no key binding behind
 		return
 	fold_last_known_state(peer_id, player_id)
 	root._combat_wiring.refresh_status_records()
@@ -631,7 +631,7 @@ func _release_fold_hold() -> void:
 ## the host re-answers an already-bound peer (see
 ## PlayerRegistry.resolve_identity), so the retry re-delivers the snapshot.
 func tick_client_handshake(delta: float) -> void:
-	if root._networking.awaiting_character:
+	if root._networking.awaiting_character and root._networking._m3.key_accepted:
 		# Phase 226 — the player is choosing a character: no join intent is out, so nothing to time out.
 		root._snapshot_elapsed = 0.0
 		root._handshake_elapsed = 0.0
@@ -701,6 +701,15 @@ func _on_join_refused(reason_key: String, args: Array) -> void:
 		return
 	root._snapshot_pending = false
 	root._menu_wiring.join_failed(reason_key, args)
+
+## Phase 228 — client boot: this player's key (`--identity-dir`), the id a pre-Phase-228 build cached (only read: it
+## rides the first proof to each host, so the host that minted it binds that account to the key once), and the host
+## key a public-list join expects, which the client checks BEFORE it signs a challenge (`NetSession.expected_host_key`).
+func prepare_client_key() -> void:
+	var m3: RefCounted = root._networking._m3
+	m3.player_key = preload("res://src/networking/player_key.gd").load_or_create(root._boot_wiring.identity_dir)
+	m3.legacy_id = root._persistence.load_client_identity()
+	m3.expected_host_key = str(root._menu_wiring._expected_host_key) if root._menu_wiring != null else ""
 
 func _on_server_disconnected() -> void:
 	if not root._is_client:

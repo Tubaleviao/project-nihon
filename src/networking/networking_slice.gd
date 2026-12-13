@@ -256,8 +256,7 @@ var _last_known_exact: Dictionary = {}
 ## is keyed on the player_id; this dict is thrown away on disconnect.
 var _player_ids: Dictionary = {}
 
-## Phase 33 — the id this client last received from a host, presented on join so
-## a reconnect re-binds to the same record. Set by game_root before join().
+## Phase 33 — client: the account the host bound us to (Phase 228: never presented; the key is who we are).
 var claimed_player_id: String = ""
 ## Phase 226 — client: a menu join waits for a character pick (no join intent yet); the pick ("" = the account's
 ## last); the character the host bound this connection to.
@@ -1435,11 +1434,11 @@ func _detach_peer() -> void:
 func _on_server_disconnected() -> void:
 	_m1._on_server_disconnected()
 
-## Phase 33 — client side: the connection is up, so present our cached player id.
-## The host answers with the id it binds us to (the same one on a reconnect, a
-## fresh one on a first join, and a fresh one for a claim it refuses).
+## Phase 33 — client side: the connection is up, so start the handshake. Phase 228: the key handshake first
+## (`NetSession.send_key_hello`); the host binds us to our key's account.
 func _on_connected_to_server() -> void:
 	_equip_seq_sent = 0  # the host numbers a fresh bind from zero too
+	_m3.key_accepted = false
 	if _role != Role.CLIENT:
 		return
 	request_handshake()
@@ -1454,10 +1453,13 @@ func _on_connected_to_server() -> void:
 func request_handshake() -> void:
 	if _role != Role.CLIENT:
 		return
+	if not _m3.key_accepted:   # Phase 228 — nothing but the key handshake until the host accepted our key
+		_m3.send_key_hello()
+		return
 	if awaiting_character:   # Phase 226 — no join until the character list chose one: ask for the list
 		_m3.send_roster_intent("list")
 		return
-	_deliver(1, { "type": "join_intent", "claimed_id": claimed_player_id, "friend_code": friend_code, "character": chosen_character,
+	_deliver(1, { "type": "join_intent", "friend_code": friend_code, "character": chosen_character,
 		"protocol": _m3.ServerStatus.PROTOCOL_VERSION, "game_version": _m3.ServerStatus.game_version() })   # Phase 297, #706
 
 ## Phase 53 — host side: tell the peer where it was placed when there is something to say (an

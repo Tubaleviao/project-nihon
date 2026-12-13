@@ -6,6 +6,8 @@ const HostTls := preload("res://src/networking/host_tls.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
 const BootWiring := preload("res://src/core/boot_wiring.gd")
 const ServerConnector := preload("res://src/networking/server_connector.gd")
+const HostKey := preload("res://src/networking/host_key.gd")
+const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 
 const DIR := "user://test_host_tls/"
 
@@ -14,6 +16,8 @@ func register() -> void:
 	_run_test("host tls: a missing or unreadable file makes a new pair and logs it", _test_replaced)
 	_run_test("host tls: a dedicated server keeps it in its save folder, a listen host in user://", _test_dir)
 	_run_test("host tls: a DTLS client connects to a DTLS host and a plaintext ENet client gets nothing", _test_loopback)
+	_run_test("host tls: a client pinned to the host's certificate connects, one pinned to another does not", _test_pinned_loopback)
+	_run_test("host tls: the client pins only a certificate the host key signed, then reconnects pinned", _test_cert_hello)
 	_run_test("host tls: PROTOCOL_VERSION is at least 2, so a client of protocol 1 is refused with a reason", _test_protocol)
 	_run_test("host tls: a typed join reads the host's status first and does not dial a host of another protocol", _test_status_refusal)
 	_run_test("host tls: a forwarded status answer still refuses, and a join with no answer names an older host on failure", _test_status_unknown)
@@ -178,3 +182,115 @@ func _test_status_unknown() -> void:
 	for loc in ["en", "pt_BR"]:
 		assert_true(str((cats.get(loc, {}) as Dictionary).get("menu.join.fail_unreachable_unknown", "")).strip_edges() != "",
 			"%s has the older-host reason" % loc)
+
+## Phase 228 review — one DTLS host and a client with `options`, polled by hand: whether the client connected.
+func _dtls_connects(tls: TLSOptions, options: TLSOptions) -> bool:
+	var srv := ENetMultiplayerPeer.new()
+	var port := 0
+	for p in range(27960, 28020):
+		if srv.create_server(p, 4) == OK:
+			port = p
+			break
+	if port == 0 or srv.host.dtls_server_setup(tls) != OK:
+		srv.close()
+		return false
+	var client := ENetMultiplayerPeer.new()
+	client.create_client("127.0.0.1", port)
+	client.host.dtls_client_setup("127.0.0.1", options)
+	var deadline := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < deadline and client.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		srv.poll()
+		client.poll()
+		OS.delay_msec(5)
+	var up := client.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	client.close()
+	srv.close()
+	return up
+
+func _test_pinned_loopback() -> void:
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	var pair := HostTls.load_or_create(DIR)
+	var other: Dictionary = HostTls._make_pair()
+	Diag.quiet = was_quiet
+	var tls := TLSOptions.server(pair["key"], pair["cert"])
+	assert_true(_dtls_connects(tls, HostTls.pinned_client_options(pair["cert"])), "a client pinned to the host's certificate connects")
+	assert_false(_dtls_connects(tls, HostTls.pinned_client_options(other["cert"])),
+		"a client pinned to another certificate (a man-in-the-middle's) does not")
+	assert_eq(HostTls.cert_hash(pair["cert"]), HostTls.cert_hash(HostTls.parse_cert(_cert_text(pair))),
+		"the hash is the same for the PEM read back")
+	assert_true(HostTls.cert_hash(pair["cert"]) != HostTls.cert_hash(other["cert"]), "and differs between certificates")
+	assert_true(HostTls.parse_cert("not a certificate") == null and HostTls.parse_cert(null) == null
+		and HostTls.parse_cert(HostTls.CERT_BEGIN + "x".repeat(HostTls.MAX_CERT_PEM)) == null, "junk and oversized PEM are refused")
+	_clear()
+
+## The client's half: a `server_hello` vouching for a certificate, routed into a client slice.
+func _test_cert_hello() -> void:
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	var pair: Dictionary = HostTls._make_pair()
+	var other: Dictionary = HostTls._make_pair()
+	var host := HostKey.ephemeral()
+	var stranger := HostKey.ephemeral()
+	var pem: String = (pair["cert"] as X509Certificate).save_to_string()
+	var hash := HostTls.cert_hash(pair["cert"])
+	var sign_with := func(k: Dictionary, h: String) -> String:
+		return Ed25519.sign(k["seed"], HostTls.cert_message(str(k["fingerprint"]), h)).hex_encode()
+	var hello := func(k: Dictionary, sig: String, cert_pem: String = pem) -> Dictionary:
+		return { "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION, "game_version": ServerStatus.game_version(),
+			"host_key": (k["public_key"] as PackedByteArray).hex_encode(), "dtls_cert": cert_pem, "dtls_sig": sig }
+	# The host's hello carries its certificate, signed by its key.
+	var h := NetworkingSlice.new()
+	add_child(h)
+	h._m3.host_key = host
+	h._m3.dtls_cert_hash = hash
+	assert_true(Ed25519.verify(host["public_key"], HostTls.cert_message(str(host["fingerprint"]), hash),
+		HostKey.hex_bytes(h._m3._dtls_cert_signature(), Ed25519.SIGNATURE_BYTES)), "the host key signs dtls | fingerprint | hash")
+	h.free()
+	var refused: Array = []
+	var on_refused := func(key: String, _args: Array) -> void: refused.append(key)
+	GameBus.join_refused.connect(on_refused)
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n.emulate_network = true
+	var start := func() -> void:
+		n._role = NetworkingSlice.Role.CLIENT
+		n._m3._join_target = { "address": "127.0.0.1", "port": 7777 }
+		n._m3.cert_verified = false
+		n._m3.expected_host_key = ""
+	# Unverified connection: a certificate the hello's key did not sign ends the join.
+	start.call()
+	n._route_h2c(hello.call(host, sign_with.call(stranger, hash)))
+	assert_eq(refused, ["menu.join.fail_host_cert"], "a certificate signed by another key ends the join")
+	start.call()
+	n._route_h2c(hello.call(host, sign_with.call(host, HostTls.cert_hash(other["cert"]))))
+	assert_eq(refused.size(), 2, "so does a signature over another certificate")
+	start.call()
+	n._m3.expected_host_key = (stranger["public_key"] as PackedByteArray).hex_encode()
+	n._route_h2c(hello.call(host, sign_with.call(host, hash)))
+	assert_eq(refused[-1], "menu.join.fail_host_key", "a listed join refuses a key that is not the listed one")
+	# A good hello on the unverified connection: pin it and reconnect next frame, sending nothing on this one.
+	start.call()
+	n._m3.pinned_cert_hash = ""
+	n._route_h2c(hello.call(host, sign_with.call(host, hash)))
+	assert_eq(refused.size(), 3, "a vouched-for certificate is not refused")
+	assert_eq(HostTls.cert_hash(n._m3._pin_next.get("cert", null)), hash, "it is pinned for the next connection")
+	assert_eq(str(n._m3._pin_next.get("target", "")), "127.0.0.1:7777", "to the same address")
+	assert_false(n._m3.cert_verified, "the unverified connection never counts as verified")
+	assert_eq(n._pending.size(), 0, "and carries no key packet")
+	assert_true(n.get_tree().process_frame.is_connected(n._m3._reconnect_pinned), "the reconnect waits for the next frame")
+	n.get_tree().process_frame.disconnect(n._m3._reconnect_pinned)
+	# The pinned connection: the same certificate verifies and the key handshake starts; another is refused.
+	start.call()
+	n._m3.pinned_cert_hash = hash
+	n._route_h2c(hello.call(host, sign_with.call(host, hash)))
+	assert_true(n._m3.cert_verified, "on the pinned connection the host's own certificate verifies")
+	assert_eq(str(JSON.parse_string(n._pending[0]["payload"]).get("type", "")) if n._pending.size() == 1 else "", "key_hello",
+		"and the key handshake starts")
+	start.call()
+	n._m3.pinned_cert_hash = HostTls.cert_hash(other["cert"])
+	n._route_h2c(hello.call(host, sign_with.call(host, hash)))
+	assert_eq(refused[-1], "menu.join.fail_host_cert", "a pinned connection whose host vouches for another certificate ends")
+	GameBus.join_refused.disconnect(on_refused)
+	n.free()
+	Diag.quiet = was_quiet

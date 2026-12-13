@@ -34,6 +34,9 @@ var world_name: String = ""
 var public: bool = false
 var region: String = ""
 var save_dir: String = ""
+## Phase 228 — `--identity-dir`: where a client keeps its player key (`PlayerKey.DEFAULT_DIR` when absent). Two
+## clients on one machine need two keys: a host refuses a key a live peer already holds.
+var identity_dir: String = "user://identity/"
 ## Phase 299 — `--peer-list`: a dedicated server also serves the server list it has seen (`NetSession.start_peer_list`).
 var peer_list: bool = false
 ## Phase 299 — `--gossip-s <seconds>`: a registry's gossip interval (RegistryWire.GOSSIP_S when absent).
@@ -117,6 +120,11 @@ func parse_host_args(args: PackedStringArray) -> void:
 				region = RegistryWire.region_of(v)
 				if region == "" and v != "":
 					Diag.warn("[Networking] unknown --region '%s' — no region" % v)
+			"--identity-dir":
+				if valid_save_dir(v):
+					identity_dir = v
+				else:
+					Diag.warn("[Networking] invalid --identity-dir '%s' — it must be a folder under user:// ending in /" % v)
 			"--save-dir":
 				if valid_save_dir(v):
 					save_dir = v

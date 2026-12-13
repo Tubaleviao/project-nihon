@@ -195,6 +195,8 @@ func _test_stress_bot_claims_validated() -> void:
 	var host := NetworkingSlice.new()
 	add_child(host)
 	host._role = NetworkingSlice.Role.HOST
+	_key_peer(host, 5)   # Phase 228: only a keyed peer's reports are read
+	_key_peer(host, 6)
 	var bot: Node = StressBotSlice.new()
 	add_child(bot)
 	bot._role = NetworkingSlice.Role.CLIENT

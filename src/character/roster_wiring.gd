@@ -66,7 +66,11 @@ func resolve(op: String, args: Dictionary, peer_id: int) -> Dictionary:
 	if account == "":
 		# An account in the world on another connection is said so, never shown as missing: New or Play would
 		# mint a fresh account the client then caches over its real one.
-		if claimed != "" and reg.roster.has_account(claimed) and reg.accounts.account_online(claimed):
+		var keyed: String = reg.accounts.keyed_account(peer_id) if peer_id != 0 else ""
+		if keyed != "" and reg.accounts.account_online(keyed):
+			return reg.accounts.roster_view("", op, "inPlay")
+		if reg.accounts.key_of_peer(peer_id) == "" and claimed != "" and reg.roster.has_account(claimed) \
+				and reg.roster.key_of(claimed) == "" and reg.accounts.account_online(claimed):
 			return reg.accounts.roster_view("", op, "inPlay")
 		# An unknown account sees an empty list; a join without a choice makes it a fresh one.
 		return reg.accounts.roster_view("", op, "unknown" if op != "list" else "")
@@ -84,8 +88,10 @@ func resolve(op: String, args: Dictionary, peer_id: int) -> Dictionary:
 			return reg.accounts.roster_view(account, op, reason, id)
 	return reg.accounts.roster_view(account, op, "unknown")
 
-## The account a list action speaks for: this machine's own player's (peer 0); a bound connection's own; an
-## unbound connection's claim when the registry lets it be claimed (`account_claimable`), else "".
+## The account a list action speaks for: this machine's own player's (peer 0); a bound connection's own; a keyed
+## connection's key account (Phase 228; "" for a new key, and while that account is in play elsewhere); else, for
+## a connection with no key (in-process only: the network drops an un-keyed peer's intents), its claim when the
+## registry lets it be claimed (`account_claimable`), else "".
 func _account_for(peer_id: int, claimed: String) -> String:
 	var reg = root._registry
 	if peer_id == 0:
@@ -93,6 +99,9 @@ func _account_for(peer_id: int, claimed: String) -> String:
 	var bound: String = reg.accounts.get_account(peer_id)
 	if bound != "":
 		return bound
+	if reg.accounts.key_of_peer(peer_id) != "":
+		var keyed: String = reg.accounts.keyed_account(peer_id)
+		return keyed if keyed != "" and not reg.accounts.account_online(keyed) else ""
 	return claimed if reg.accounts.account_claimable(claimed) else ""
 
 func _too_soon(peer_id: int) -> bool:

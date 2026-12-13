@@ -999,10 +999,9 @@ func _finish_host_boot() -> void:
 ## Client boot path (Phase 18): do NOT run the authoritative simulation. Join
 ## the host and wait for the world snapshot before showing anything.
 ##
-## Phase 33 — the client presents the id it cached (its account since Phase 226), so the host re-binds it to the
-## same record; the record never leaves the host.
+## Phase 228 — the client is its key (`PeerWiring.prepare_client_key`), the host binds the key's account.
 func _boot_client() -> void:
-	_networking.claimed_player_id = _persistence.load_client_identity()
+	_peer_wiring.prepare_client_key()
 	_networking.friend_code = _friend_code_arg
 	_roster_wiring.open_client()   # Phase 226 — a menu join picks a character before it enters
 	var err: Error = await preload("res://src/networking/server_connector.gd").join(_networking, _host_address, get_tree())   # Phase 297: host:port, IPv6, Happy Eyeballs

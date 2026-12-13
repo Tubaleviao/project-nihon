@@ -94,7 +94,8 @@ expect('an ML-DSA-65 signature in the status answer fails', (d) => { d.identity.
 expect('a hybrid signature in the status answer fails', (d) => { d.identity.places.statusAnswer = 'ed25519+mldsa65'; }, /over the status answer's/);
 expect('a smaller answer that no longer fits Ed25519 fails', (d) => { d.statusAnswer.size = 140; }, /a ed25519 signature is 64 bytes, over the status answer's 40-byte budget/);
 expect('an ML-DSA signature in the join answer is allowed', (d) => { d.identity.places.joinAnswer = 'mldsa65'; }, null);
-expect('a join message without the host fingerprint fails', (d) => { d.identity.joinMessage = ['join', 'nonce']; }, /identity\.joinMessage must be join \| hostFingerprint \| nonce/);
+expect('a join message without the host fingerprint fails', (d) => { d.identity.joinMessage = ['join', 'nonce']; }, /identity\.joinMessage must be join \| hostFingerprint \| nonce \| dtlsCertHash/);
+expect('a join message without the DTLS certificate hash fails', (d) => { d.identity.joinMessage = ['join', 'hostFingerprint', 'nonce']; }, /identity\.joinMessage must be join \| hostFingerprint \| nonce \| dtlsCertHash/);
 expect('a grant not signed with the long-lived key fails', (d) => { d.identity.places.cosmeticGrant = 'ed25519'; }, /cosmeticGrant must use the long-lived algorithm/);
 expect('a private key outside user:// fails', (d) => { d.identity.privateKey = 'res://identity/'; }, /identity\.privateKey must live under user:\/\//);
 expect('a short nonce fails', (d) => { d.identity.nonceBytes = 4; }, /identity\.nonceBytes must be an integer of at least 16/);

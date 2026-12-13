@@ -1439,3 +1439,21 @@ func _run_test(test_name: String, fn: Callable, modern_world: bool = false) -> v
 	_free_owned()
 	var outcome := "✓" if _fail == fails_before else "✗"
 	print("  %s %s" % [outcome, test_name])
+
+## Phase 228 — key `peer` on the host slice `n` through the real handshake: a hello to its verifier, then the proof
+## through the router's key handler (so the registry's `bind_key` runs too). The host key is made in memory when the
+## slice has none. Returns the player key used (`key`, else a fresh one).
+func _key_peer(n: Node, peer: int, key: Dictionary = {}, legacy_id: String = "") -> Dictionary:
+	if (n._m3.host_key as Dictionary).is_empty():
+		n._m3.host_key = preload("res://src/networking/host_key.gd").ephemeral()
+	if key.is_empty():
+		key = preload("res://src/networking/player_key.gd").ephemeral()
+	var out: Dictionary = n._m2.join_auth.hello(peer, "peer:%d" % peer, "ed25519", (key["public_key"] as PackedByteArray).hex_encode())
+	var c: Dictionary = out.get("challenge", {})
+	if c.is_empty():
+		return key
+	var fp := str(n._m3.host_key["fingerprint"])
+	n._m2._on_key_packet(peer, "key_proof", { "host_fp": fp, "nonce": c["nonce"],
+		"signature": preload("res://src/networking/join_auth.gd").sign(key, fp, str(c["nonce"]), str(n._m3.dtls_cert_hash)),
+		"legacy_id": legacy_id })
+	return key
