@@ -1320,6 +1320,7 @@ func character_roster(h: Node) -> void:
 	h._root._snapshot_pending = true
 	h._root._handshake_elapsed = 0.0
 	h._root._handshake_retries = 0
+	h._root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
 	net._m3.choose_character(second)
 	var in_second: bool = second != "" and await h._await_until(func():
 		return net.own_character_id == second and not h._root._snapshot_pending, h._step_timeout() * 2.0)
@@ -1332,6 +1333,7 @@ func character_roster(h: Node) -> void:
 	h._root._snapshot_pending = true
 	h._root._handshake_elapsed = 0.0
 	h._root._handshake_retries = 0
+	h._root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
 	var in_first := false
 	if join_host(h) == OK:
 		in_first = await h._await_until(func():

@@ -1353,6 +1353,7 @@ func _step_reconnect_alive() -> void:
 	_root._snapshot_pending = true
 	_root._handshake_elapsed = 0.0
 	_root._handshake_retries = 0
+	_root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
 	_root._networking.request_handshake()
 	# The client's own countdown is the half that makes the body CONTROLLABLE again: it
 	# must have run out (or be about to) and left the body up, not dead with no timer.
@@ -1685,6 +1686,7 @@ func _step_spawn_near_friend() -> void:
 	_root._snapshot_pending = true
 	_root._handshake_elapsed = 0.0
 	_root._handshake_retries = 0
+	_root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
 	_root._networking.request_handshake()
 	var arrived: bool = await _await_until(
 		func(): return str(_root._networking.claimed_handle) not in ["", old_handle] and not _root._snapshot_pending,

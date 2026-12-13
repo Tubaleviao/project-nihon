@@ -101,6 +101,7 @@ func key_identity(h: Node) -> void:
 	h._root._snapshot_pending = true
 	h._root._handshake_elapsed = 0.0
 	h._root._handshake_retries = 0
+	h._root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
 	var rejoined: bool = h._root._networking.join(str(a["host"]), int(a["port"])) == OK and await h._await_until(func():
 		return not h._root._snapshot_pending, h._step_timeout() * 3.0)
 	var same: bool = rejoined and str(h._root._networking.claimed_player_id) == account
