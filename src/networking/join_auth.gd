@@ -58,6 +58,8 @@ var _keyed: Dictionary = {}
 var _fails: Dictionary = {}
 ## nonce hex -> true, for every nonce a proof consumed (so a replay is named as one).
 var _used: Dictionary = {}
+## peer -> the nonce whose proof got `keyInUse`: a repeat of it is answered the same, not counted as a failure.
+var _in_use_nonce: Dictionary = {}
 var refusals_total: int = 0
 
 func _init(key_source: Callable = Callable(), cert_source: Callable = Callable()) -> void:
@@ -99,6 +101,7 @@ func is_keyed(peer: int) -> bool:
 	return _keyed.has(peer)
 
 func forget(peer: int) -> void:
+	_in_use_nonce.erase(peer)
 	_challenges.erase(peer)
 	_keyed.erase(peer)
 
@@ -163,6 +166,9 @@ func proof(peer: int, address: String, host_fingerprint: Variant, nonce_hex: Var
 	if _limited(address):
 		return _refuse(address, "rateLimited")
 	var nonce := str(nonce_hex) if nonce_hex is String else ""
+	if nonce != "" and _in_use_nonce.get(peer, "") == nonce:
+		# A repeat of the proof that got `keyInUse` (a duplicated challenge signed twice): the same answer, uncounted.
+		return { "reason": "keyInUse" }
 	if nonce != "" and _used.has(nonce):
 		return _refuse(address, "nonceUsed")
 	var c: Dictionary = _challenges.get(peer, {})
@@ -185,6 +191,7 @@ func proof(peer: int, address: String, host_fingerprint: Variant, nonce_hex: Var
 	if holder != 0:
 		# The key's holder reconnected before its old connection timed out (a crash, a dropped link): the signature
 		# proves it, so the host drops the old connection (`evict`) and the client's handshake retry keys this one.
+		_in_use_nonce[peer] = nonce
 		return { "reason": "keyInUse", "evict": holder }
 	_keyed[peer] = fp
 	return { "fingerprint": fp, "public_key": c["public_key"] }

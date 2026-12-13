@@ -121,6 +121,8 @@ func _test_refusals() -> void:
 		assert_eq(str(held.get("reason", "")), "keyInUse", "a proof for a held key is answered keyInUse")
 		assert_eq(int(held.get("evict", 0)), 1, "and names the old peer to drop")
 		assert_false(auth.is_keyed(3), "the new peer is keyed only once the old one left")
+		var held_again := _prove(auth, 3, fp, str(c3.get("nonce", "")), a)
+		assert_eq(str(held_again.get("reason", "")), "keyInUse", "the same proof sent twice is answered keyInUse again, not nonceUsed")
 	assert_eq(int((auth._fails.get("peer:3", [0, 0]) as Array)[0]), fails_before, "without counting toward the address's lockout")
 	# A copied public key without its private key evicts nobody.
 	var c_copy: Dictionary = _hello(auth, 16, a)["challenge"]
@@ -351,6 +353,10 @@ func _test_client_answer() -> void:
 	assert_true(Ed25519.verify(n._m3.player_key["public_key"], JoinAuth.message(str(host["fingerprint"]), nonce, cert_hash), sig),
 		"signed over join | host fingerprint | nonce | pinned certificate hash")
 	assert_eq(str(proof.get("legacy_id", "")), n._m3.legacy_id, "carrying the old cached id once")
+	n._m3.cert_verified = false
+	n._route_h2c({ "type": "key_accepted" })
+	assert_false(n._m3.key_accepted, "an acceptance on a link no server_hello vouched for is ignored")
+	n._m3.cert_verified = true
 	n._route_h2c({ "type": "key_accepted" })
 	assert_true(n._m3.key_accepted, "the host's acceptance is kept")
 	assert_eq(n._pending.size(), 3, "and the join goes on at once")

@@ -891,7 +891,7 @@ func _route_h2c(payload: Dictionary) -> void:
 		"key_challenge":
 			_answer_key_challenge(payload)   # Phase 228
 		"key_accepted":
-			if not key_accepted:
+			if not key_accepted and cert_verified:   # a link no server_hello vouched for cannot key the join
 				key_accepted = true
 				sl.request_handshake()
 		"key_refused":

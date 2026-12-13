@@ -507,7 +507,7 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 		if reason != "keyInUse":
 			_drop_later(sender)
 		elif out.has("evict"):
-			_evict_stale(int(out["evict"]))
+			_evict_stale(int(out["evict"]), sender)
 		return
 	_key_refused.erase(sender)
 	sl._deliver(sender, { "type": "key_accepted" })
@@ -517,14 +517,14 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 ## default 5-30 s; the disconnect then comes through the usual `peer_disconnected` path and its cleanup.
 const EVICT_TIMEOUT_MS := 1000
 
-func _evict_stale(old_peer: int) -> void:
+func _evict_stale(old_peer: int, new_peer: int) -> void:
 	if not (sl._peer is ENetMultiplayerPeer):
 		return
 	var mp := sl._peer as ENetMultiplayerPeer
 	var p: ENetPacketPeer = mp.get_peer(old_peer)
 	if p == null:
 		return
-	sl.Diag.warn("NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [old_peer, old_peer])
+	sl.Diag.warn("NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
 	p.set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
 	mp.disconnect_peer(old_peer)
 
