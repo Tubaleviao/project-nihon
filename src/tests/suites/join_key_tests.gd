@@ -112,11 +112,25 @@ func _test_refusals() -> void:
 	var replay := auth.proof(2, "peer:2", fp, str(ca["nonce"]), JoinAuth.sign(a, fp, str(ca["nonce"])))
 	assert_eq(str(replay.get("reason", "")), "nonceUsed", "a replayed nonce is refused")
 	assert_false(auth.is_keyed(2), "and keys nothing")
-	# A key a live peer holds.
+	# A key a live peer holds: a hello is challenged, a valid proof evicts the old peer and keys nothing yet.
 	var fails_before := int((auth._fails.get("peer:3", [0, 0]) as Array)[0])
 	for i in JoinAuth.MAX_FAILS + 1:
-		assert_eq(str(_hello(auth, 3, a).get("reason", "")), "keyInUse", "a key held by a live peer is refused")
+		var c3: Dictionary = _hello(auth, 3, a).get("challenge", {})
+		assert_false(c3.is_empty(), "a key held by a live peer still gets a challenge")
+		var held := _prove(auth, 3, fp, str(c3.get("nonce", "")), a)
+		assert_eq(str(held.get("reason", "")), "keyInUse", "a proof for a held key is answered keyInUse")
+		assert_eq(int(held.get("evict", 0)), 1, "and names the old peer to drop")
+		assert_false(auth.is_keyed(3), "the new peer is keyed only once the old one left")
 	assert_eq(int((auth._fails.get("peer:3", [0, 0]) as Array)[0]), fails_before, "without counting toward the address's lockout")
+	# A copied public key without its private key evicts nobody.
+	var c_copy: Dictionary = _hello(auth, 16, a)["challenge"]
+	var copied := auth.proof(16, "peer:16", fp, str(c_copy["nonce"]), JoinAuth.sign(b, fp, str(c_copy["nonce"])))
+	assert_eq(str(copied.get("reason", "")), "badSignature", "a held key's copy without its private key is refused")
+	assert_false(copied.has("evict"), "and evicts nobody")
+	auth.forget(1)
+	var c_back: Dictionary = _hello(auth, 3, a)["challenge"]
+	assert_true(_prove(auth, 3, fp, str(c_back["nonce"]), a).has("fingerprint"), "once the old peer left, the retry keys the new one")
+	auth.forget(3)
 	# An expired nonce.
 	var cb: Dictionary = _hello(auth, 4, b)["challenge"]
 	t[0] += JoinAuth.ttl_msec() + 1

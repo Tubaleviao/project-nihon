@@ -16,8 +16,10 @@ extends RefCounted
 ## PlayerKeyIdentity.accepted, a key of the wrong size or not hex, a key a live peer already holds, an unknown,
 ## reused or expired nonce, a signature over another host's fingerprint, a bad signature. Every refusal counts
 ## against the peer's address; past MAX_FAILS in FAIL_WINDOW_MSEC the address is refused before any signature is
-## checked (an Ed25519 verify is the expensive part, more so in the GDScript fallback). `keyInUse` is not counted
-## and does not drop the peer: a client that reconnects before its old connection timed out retries its hello.
+## checked (an Ed25519 verify is the expensive part, more so in the GDScript fallback). `keyInUse` comes only after
+## a valid proof for a key a live peer holds: it is not counted and does not drop the new peer, the host drops the
+## OLD connection instead (the proof shows the key's holder reconnected before it timed out), and the client's
+## handshake retry then keys the new one. A copied public key without its private key never evicts anyone.
 ##
 ## Memory is bounded: one challenge per peer (dropped with the peer, `forget`), at most MAX_ADDRESSES failure
 ## counters and USED_NONCES_CAP remembered nonces (both cleared whole when full: a cleared nonce is still refused,
@@ -130,8 +132,8 @@ func hello(peer: int, address: String, algorithm: Variant, public_key_hex: Varia
 	if pk.is_empty():
 		return _refuse(address, "keyInvalid")
 	var fp := HostKey.fingerprint(pk, str(algorithm))
-	if _held_by_other(peer, fp):
-		return { "reason": "keyInUse" }   # not a failure: an honest reconnect before the old peer timed out
+	# A key a live peer holds still gets a challenge: only a proof shows the hello comes from the key's holder, and
+	# a proof for a held key evicts the old connection (`proof`).
 	var own_pk := _own_public_key()
 	if own_pk.is_empty():
 		return _refuse(address, "wrongHost")   # not hosting: nothing to bind a proof to
@@ -179,8 +181,11 @@ func proof(peer: int, address: String, host_fingerprint: Variant, nonce_hex: Var
 	if sig.is_empty() or not Ed25519.verify(c["public_key"], message(own, nonce, _own_cert_hash()), sig):
 		return _refuse(address, "badSignature")
 	var fp := str(c["fingerprint"])
-	if _held_by_other(peer, fp):
-		return { "reason": "keyInUse" }
+	var holder := _holder(peer, fp)
+	if holder != 0:
+		# The key's holder reconnected before its old connection timed out (a crash, a dropped link): the signature
+		# proves it, so the host drops the old connection (`evict`) and the client's handshake retry keys this one.
+		return { "reason": "keyInUse", "evict": holder }
 	_keyed[peer] = fp
 	return { "fingerprint": fp, "public_key": c["public_key"] }
 
@@ -189,11 +194,12 @@ func revoke(peer: int, address: String, reason: String) -> Dictionary:
 	_keyed.erase(peer)
 	return _refuse(address, reason)
 
-func _held_by_other(peer: int, fp: String) -> bool:
+## The other live peer keyed with `fp`, or 0.
+func _holder(peer: int, fp: String) -> int:
 	for other: int in _keyed:
 		if other != peer and str(_keyed[other]) == fp:
-			return true
-	return false
+			return other
+	return 0
 
 func _limited(address: String) -> bool:
 	var f: Array = _fails.get(address, [])
