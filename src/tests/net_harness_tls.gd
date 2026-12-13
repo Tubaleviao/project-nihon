@@ -18,20 +18,22 @@ const PLAIN_LEAD_SECS := 1.0
 ## until about 6 s; the watch runs past that.
 const PLAIN_WATCH_SECS := 10.0
 
-## A UDP relay that forwards one client's datagrams to the host and back, keeping a copy of every one it forwards.
+## A UDP relay that forwards client datagrams to the host and back, keeping a copy of every one it forwards. Like a
+## NAT, each client source address gets its own upstream socket: the join's pinned reconnect (Phase 228 review) dials
+## from a new local port, and must not reach the host from the address of the connection it just dropped.
 class RecordingRelay:
 	extends RefCounted
 	var listen := PacketPeerUDP.new()
-	var upstream := PacketPeerUDP.new()
-	var client_ip := ""
-	var client_port := 0
+	var host_ip := ""
+	var host_port := 0
+	## "ip|port" -> { ip, port, upstream: PacketPeerUDP }
+	var routes: Dictionary = {}
 	var recorded: Array = []
 
-	func open(host_ip: String, host_port: int) -> Error:
-		var err := listen.bind(0, host_ip)
-		if err != OK:
-			return err
-		return upstream.connect_to_host(host_ip, host_port)
+	func open(ip: String, port: int) -> Error:
+		host_ip = ip
+		host_port = port
+		return listen.bind(0, ip)
 
 	func port() -> int:
 		return listen.get_local_port()
@@ -40,15 +42,23 @@ class RecordingRelay:
 	func pump() -> void:
 		while listen.get_available_packet_count() > 0:
 			var pkt := listen.get_packet()
-			client_ip = listen.get_packet_ip()
-			client_port = listen.get_packet_port()
+			var ip := listen.get_packet_ip()
+			var from_port := listen.get_packet_port()
+			var key := "%s|%d" % [ip, from_port]
+			if not routes.has(key):
+				var up := PacketPeerUDP.new()
+				if up.connect_to_host(host_ip, host_port) != OK:
+					continue
+				routes[key] = { "ip": ip, "port": from_port, "upstream": up }
 			recorded.append(pkt)
-			upstream.put_packet(pkt)
-		while upstream.get_available_packet_count() > 0:
-			var pkt := upstream.get_packet()
-			recorded.append(pkt)
-			if client_port > 0:
-				listen.set_dest_address(client_ip, client_port)
+			(routes[key]["upstream"] as PacketPeerUDP).put_packet(pkt)
+		for key in routes:
+			var r: Dictionary = routes[key]
+			var up: PacketPeerUDP = r["upstream"]
+			while up.get_available_packet_count() > 0:
+				var pkt := up.get_packet()
+				recorded.append(pkt)
+				listen.set_dest_address(str(r["ip"]), int(r["port"]))
 				listen.put_packet(pkt)
 
 	## How many recorded datagrams contain `needle`'s UTF-8 bytes.
@@ -73,7 +83,9 @@ class RecordingRelay:
 
 	func close() -> void:
 		listen.close()
-		upstream.close()
+		for key in routes:
+			(routes[key]["upstream"] as PacketPeerUDP).close()
+		routes.clear()
 
 ## Phase 323 — the client rejoins through a recording UDP relay: the join completes and a chat line reaches the host,
 ## and no recorded datagram holds the account id the join claims or the chat line's text.
