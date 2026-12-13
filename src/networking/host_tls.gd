@@ -7,10 +7,18 @@ extends RefCounted
 ## share one PEM file, written to an owner-only temporary file and renamed into place, so a save cut short or two hosts
 ## booting at once never leave a key beside another key's certificate.
 ##
-## A client sets up DTLS with `TLSOptions.client_unsafe()`: community servers have no CA-signed certificate, so the
-## client does not verify the host's. That stops a passive eavesdropper (shared Wi-Fi, a router on the path) from
-## reading the join's account id or chat, but not an active man-in-the-middle; Phase 228's signed join, which binds the
-## host's key, closes that. The status port, LAN discovery and registry traffic stay plaintext (public listing data).
+## Community servers have no CA-signed certificate, and Godot's DTLS does not show a client the certificate it was
+## given, so a join pins the certificate in two connections (Phase 228 review):
+## 1. The client connects with `client_options()` (unverified) and reads only the host's `server_hello`, which carries
+##    the certificate's PEM and the host key's signature over `dtls | host key fingerprint | certificate hash`
+##    (`cert_message`). The client checks that signature (and, for a listed server, that the key is the listed one).
+## 2. It drops that connection and connects again with `pinned_client_options(cert)`, which makes mbedTLS refuse any
+##    other certificate. Only on that connection does the key handshake run, and the join proof signs the certificate
+##    hash too (`JoinAuth.message`), so the host refuses a proof made over another DTLS session's certificate.
+## A man-in-the-middle can no longer terminate DTLS on both sides and relay the key handshake: the pinned connection
+## needs the host's DTLS private key, and the signed hash needs the host key. A typed address with no known host key is
+## still trust-on-first-use: whoever answers it can present a key of its own, but a proof made for that key does not
+## verify at the real host. The status port, LAN discovery and registry traffic stay plaintext (public listing data).
 ##
 ## Post-quantum: Godot's DTLS (mbedTLS) has no post-quantum key exchange, so the handshake is classical.
 
@@ -18,8 +26,12 @@ const Diag := preload("res://src/core/diag.gd")
 
 const PAIR_FILE := "host_dtls.pem"
 const KEY_BITS := 2048
-## The subject and issuer of the self-signed certificate: the client does not verify it, so it names no host.
+## The subject and issuer of the self-signed certificate. It names no host: a client pins the certificate itself, and
+## checks the name against COMMON_NAME.
 const SUBJECT := "CN=project-nihon-host,O=Project Nihon"
+const COMMON_NAME := "project-nihon-host"
+## The most PEM text a client reads from a `server_hello` (an RSA-2048 certificate is about 1.1 KB).
+const MAX_CERT_PEM := 8192
 const NOT_BEFORE := "20260101000000"
 const NOT_AFTER := "20991231235959"
 ## `read_pair`'s reason when there is no file: a host's first boot, logged as a plain line.
@@ -115,6 +127,31 @@ static func server_options(dir: String) -> TLSOptions:
 		return null
 	return TLSOptions.server(pair["key"], pair["cert"])
 
-## The client's options: encrypted, the host's certificate unverified (see the header).
+## The client's first-connection options: encrypted, the host's certificate unverified (see the header). Nothing but
+## the host's `server_hello` is read on such a connection.
 static func client_options() -> TLSOptions:
 	return TLSOptions.client_unsafe()
+
+## The client's pinned options: mbedTLS accepts only `cert` (the self-signed certificate the host key signed).
+static func pinned_client_options(cert: X509Certificate) -> TLSOptions:
+	return TLSOptions.client(cert, COMMON_NAME)
+
+## A certificate's hash: SHA-256 of its canonical PEM, hex. "" for null.
+static func cert_hash(cert: X509Certificate) -> String:
+	if cert == null:
+		return ""
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(cert.save_to_string().to_utf8_buffer())
+	return ctx.finish().hex_encode()
+
+## A certificate from a `server_hello`'s PEM text, or null when it is not one (or too long to read).
+static func parse_cert(pem: Variant) -> X509Certificate:
+	if not (pem is String) or (pem as String).length() > MAX_CERT_PEM or not (pem as String).begins_with(CERT_BEGIN):
+		return null
+	var cert := X509Certificate.new()
+	return cert if cert.load_from_string(pem) == OK else null
+
+## What the host key signs to vouch for its DTLS certificate: `dtls|<host fingerprint>|<certificate hash>`.
+static func cert_message(host_fingerprint: String, hash_hex: String) -> PackedByteArray:
+	return ("dtls|%s|%s" % [host_fingerprint, hash_hex]).to_utf8_buffer()

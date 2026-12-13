@@ -20,7 +20,7 @@ func _init(slice: Node) -> void:
 	sl = slice
 	# A method Callable holds the session by id, not by reference: a lambda capturing `self` would make a cycle and
 	# keep this object (and its GameBus connections) alive after the slice is freed.
-	join_auth = JoinAuth.new(Callable(sl._m3, "get").bind("host_key"))
+	join_auth = JoinAuth.new(Callable(sl._m3, "get").bind("host_key"), Callable(sl._m3, "get").bind("dtls_cert_hash"))
 	GameBus.block_damaged.connect(_on_block_damaged)
 
 ## Phase 135 — apply a named profile. False (nothing changed) for an unknown name. `loopback` turns

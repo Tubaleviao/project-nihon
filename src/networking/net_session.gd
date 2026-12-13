@@ -30,6 +30,17 @@ var key_accepted: bool = false
 ## legacy id (`legacyBound`): it is not sent to them again this run (a host's word never deletes the cached file).
 var expected_host_key: String = ""
 var _legacy_refused_by: Dictionary = {}
+## Phase 228 review — host: this host's DTLS certificate (PEM) and its hash (`HostTls.cert_hash`), set by `host`.
+## The `server_hello` carries both, signed by the host key, and a join proof signs the hash.
+var dtls_cert_pem: String = ""
+var dtls_cert_hash: String = ""
+## Phase 228 review — client: the join's target, the certificate the next `join` to it pins (taken by that join, so a
+## later join starts unpinned again), the hash this connection pinned ("" unverified) and whether the host's
+## `server_hello` vouched for it. No key packet goes out before `cert_verified` (`HostTls` header).
+var _join_target: Dictionary = {}
+var _pin_next: Dictionary = {}
+var pinned_cert_hash: String = ""
+var cert_verified: bool = false
 var _challenge_host_fp: String = ""
 ## Phase 299 — `--peer-list`: the list this public host serves on its TCP game port, or null.
 var peer_list: Node = null
@@ -74,7 +85,8 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 		sl.Diag.error("NetworkingSlice: failed to create server on %s port %d — %s" % [bind_address, port, error_string(err)])
 		return err
 	# Phase 323 — DTLS before any peer connects, and mandatory: a host that cannot set it up does not host.
-	var tls := HostTls.server_options(str(opts.get("tls_dir", "user://")))
+	var pair := HostTls.load_or_create(str(opts.get("tls_dir", "user://")))
+	var tls: TLSOptions = TLSOptions.server(pair["key"], pair["cert"]) if pair["key"] != null and pair["cert"] != null else null
 	err = sl._peer.host.dtls_server_setup(tls) if tls != null else ERR_CANT_CREATE
 	if err != OK:
 		sl._peer.close()
@@ -82,6 +94,8 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 		sl.Diag.error("NetworkingSlice: DTLS setup failed on port %d — %s; not hosting" % [port, error_string(err)])
 		return err
 	sl._role = sl.Role.HOST
+	dtls_cert_pem = (pair["cert"] as X509Certificate).save_to_string()
+	dtls_cert_hash = HostTls.cert_hash(pair["cert"])
 	sl._attach_peer()
 	host_key = HostKey.load_or_create(str(opts.get("key_dir", opts.get("tls_dir", "user://"))))   # Phase 299
 	_max_clients = max_clients
@@ -123,11 +137,21 @@ func stop_peer_list() -> void:
 	peer_list = null
 
 ## Connect to a remote host over DTLS (Phase 323: no plaintext fallback). Sets the slice to CLIENT role.
+## Phase 228 review: the first connection is unverified and only reads the host's signed certificate; `_check_host_cert`
+## then connects again pinned to it (`HostTls` header).
 func join(address: String, port: int) -> Error:
+	var target := "%s:%d" % [address, port]
+	var pin: X509Certificate = _pin_next.get("cert", null) if str(_pin_next.get("target", "")) == target else null
+	_pin_next = {}
+	_join_target = { "address": address, "port": port }
+	pinned_cert_hash = HostTls.cert_hash(pin)
+	cert_verified = false
+	hello_host_key = ""
 	sl._peer = ENetMultiplayerPeer.new()
 	var err: Error = sl._peer.create_client(address, port)
 	if err == OK:   # before the first service call, so the connect itself goes out over DTLS
-		err = sl._peer.host.dtls_client_setup(address, HostTls.client_options())
+		err = sl._peer.host.dtls_client_setup(address,
+				HostTls.pinned_client_options(pin) if pin != null else HostTls.client_options())
 	if err != OK:
 		sl._peer.close()
 		sl._peer = null
@@ -217,7 +241,67 @@ func _send_server_hello(peer_id: int) -> void:
 		return
 	sl._deliver(peer_id, { "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION,
 		"game_version": ServerStatus.game_version(),   # #706
-		"host_key": (host_key.get("public_key", PackedByteArray()) as PackedByteArray).hex_encode() })   # Phase 299
+		"host_key": (host_key.get("public_key", PackedByteArray()) as PackedByteArray).hex_encode(),   # Phase 299
+		"dtls_cert": dtls_cert_pem, "dtls_sig": _dtls_cert_signature() })   # Phase 228 review
+
+## Phase 228 review — host: the host key's signature over its DTLS certificate (`HostTls.cert_message`), hex.
+func _dtls_cert_signature() -> String:
+	var seed: PackedByteArray = host_key.get("seed", PackedByteArray())
+	if seed.is_empty() or dtls_cert_hash == "":
+		return ""
+	return JoinAuth.Ed25519.sign(seed, HostTls.cert_message(str(host_key.get("fingerprint", "")), dtls_cert_hash)).hex_encode()
+
+## Phase 228 review — client: the host's `server_hello` names its key and vouches for its DTLS certificate. On an
+## unverified connection the client pins that certificate and connects again; on a pinned one it checks the host sent
+## the certificate DTLS accepted, and only then starts the key handshake. A certificate the host key did not sign, or
+## a key that is not the listed one, ends the join.
+func _check_host_cert(payload: Dictionary) -> void:
+	if sl._role != sl.Role.CLIENT or cert_verified:
+		return
+	var host_pk := HostKey.hex_bytes(payload.get("host_key", null), 32)
+	var cert := HostTls.parse_cert(payload.get("dtls_cert", null))
+	var sig := HostKey.hex_bytes(payload.get("dtls_sig", null), JoinAuth.Ed25519.SIGNATURE_BYTES)
+	var hash := HostTls.cert_hash(cert)
+	if host_pk.is_empty() or cert == null or sig.is_empty() \
+			or not JoinAuth.Ed25519.verify(host_pk, HostTls.cert_message(HostKey.fingerprint(host_pk), hash), sig):
+		_leave("[Networking] the host's DTLS certificate is not signed by its key — leaving", "menu.join.fail_host_cert")
+		return
+	if expected_host_key != "" and host_pk.hex_encode() != expected_host_key:
+		_leave("[Networking] the host's key is not the listed one — leaving before signing", "menu.join.fail_host_key")
+		return
+	if pinned_cert_hash == "":
+		_pin_next = { "target": "%s:%d" % [_join_target.get("address", ""), int(_join_target.get("port", 0))], "cert": cert }
+		# Next frame, not from inside the packet loop that delivered this hello. A signal connection, unlike a deferred
+		# call, goes away with this object if the slice is freed first.
+		if sl.is_inside_tree():
+			if not sl.get_tree().process_frame.is_connected(_reconnect_pinned):
+				sl.get_tree().process_frame.connect(_reconnect_pinned, CONNECT_ONE_SHOT)
+		else:
+			_reconnect_pinned()
+		return
+	if hash != pinned_cert_hash:
+		_leave("[Networking] the host vouched for another DTLS certificate than this connection's — leaving", "menu.join.fail_host_cert")
+		return
+	cert_verified = true
+	sl.request_handshake()
+
+func _leave(log_line: String, reason_key: String) -> void:
+	sl.Diag.error(log_line)
+	GameBus.join_refused.emit(reason_key, [])
+	sl.disconnect_all()
+
+## Drop the unverified connection without a disconnect signal (the join goes on) and connect again pinned.
+func _reconnect_pinned() -> void:
+	if sl._role != sl.Role.CLIENT or _pin_next.is_empty() or _join_target.is_empty():
+		return
+	if sl._peer != null:
+		sl._detach_peer()
+		sl._peer.close()
+		sl.multiplayer.multiplayer_peer = null
+		sl._peer = null
+	sl._snapshot_buffer.clear()
+	if join(str(_join_target["address"]), int(_join_target["port"])) != OK:
+		GameBus.join_refused.emit("menu.join.fail_unreachable", [])
 
 ## Phase 297 — client: the host's protocol (from its hello, or a refusal it sent). A version this client does not
 ## speak ends the join with a reason key; the caller's `join_failed` shows it.
@@ -803,6 +887,7 @@ func _route_h2c(payload: Dictionary) -> void:
 			_check_host_protocol(payload)   # Phase 297
 			if str(payload.get("type", "")) == "server_hello":   # Phase 299: what a recent server remembers
 				hello_host_key = HostKey.hex_bytes(payload.get("host_key", null), 32).hex_encode()
+				_check_host_cert(payload)   # Phase 228 review
 		"key_challenge":
 			_answer_key_challenge(payload)   # Phase 228
 		"key_accepted":
@@ -868,7 +953,7 @@ func relay_creature_state(instance_id: String, creature_id: String, state: Strin
 
 ## Phase 228 — client: present our public key; the host answers with a challenge (`_answer_key_challenge`).
 func send_key_hello() -> void:
-	if sl._role != sl.Role.CLIENT:
+	if sl._role != sl.Role.CLIENT or not cert_verified:   # Phase 228 review: only on a pinned, vouched-for connection
 		return
 	if player_key.is_empty():
 		player_key = PlayerKey.ephemeral()
@@ -879,7 +964,7 @@ func send_key_hello() -> void:
 ## Phase 228 — client: sign `join | host key fingerprint | nonce`. The host key must be the one its hello named, so a
 ## challenge cannot swap in another host's key; a malformed challenge is ignored (the handshake retry asks again).
 func _answer_key_challenge(payload: Dictionary) -> void:
-	if sl._role != sl.Role.CLIENT or key_accepted or player_key.is_empty():
+	if sl._role != sl.Role.CLIENT or key_accepted or player_key.is_empty() or not cert_verified:
 		return
 	var host_pk := HostKey.hex_bytes(payload.get("host_key", null), 32)
 	var nonce: Variant = payload.get("nonce", null)
@@ -898,7 +983,8 @@ func _answer_key_challenge(payload: Dictionary) -> void:
 		return
 	var host_fp := HostKey.fingerprint(host_pk)
 	_challenge_host_fp = host_fp
-	_deliver(1, { "type": "key_proof", "host_fp": host_fp, "nonce": nonce, "signature": JoinAuth.sign(player_key, host_fp, nonce),
+	_deliver(1, { "type": "key_proof", "host_fp": host_fp, "nonce": nonce,
+		"signature": JoinAuth.sign(player_key, host_fp, nonce, pinned_cert_hash),   # Phase 228 review: bound to the pinned certificate
 		"legacy_id": "" if _legacy_refused_by.has(host_fp) else legacy_id })
 
 ## Phase 226 — client: one action on this account's character list (`list`, `create`, or `delete` with the

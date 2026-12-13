@@ -119,14 +119,18 @@ Since Phase 323 (protocol 2) the game port speaks ENet over DTLS only; there is 
 a self-signed RSA key and certificate the first time it hosts (one owner-only file, `host_dtls.pem`, in the save
 folder of a dedicated server and in `user://` for a listen host) and reuses them after that; deleting it makes a
 new pair on the next boot. A client joining a typed address asks the host's status port first and does not dial a
-host of another protocol (it shows the `menu.join.fail_protocol_*` reason; with no status answer in 1 s it dials anyway). Clients do not verify the certificate (community servers have no CA-signed one), so this
-stops passive eavesdropping but not an active man-in-the-middle; Phase 228's signed join closes that. The status
+host of another protocol (it shows the `menu.join.fail_protocol_*` reason; with no status answer in 1 s it dials anyway). Community servers have no CA-signed certificate, so a client pins
+the host's (Phase 228): its first, unverified connection reads only the `server_hello`, which carries the
+certificate and the host key's signature over `dtls|<host fingerprint>|<certificate hash>`; it then reconnects with
+DTLS pinned to that certificate, and the join proof signs the certificate hash too (`src/networking/host_tls.gd`). A
+man-in-the-middle can no longer terminate DTLS on both sides and relay the key handshake. A typed address with no
+known host key stays trust-on-first-use. The status
 port, LAN discovery and the registries stay plaintext: they carry only public listing data.
 
 Since Phase 228 (protocol 4) a client is its key: `user://identity/player_key.json` (owner-only, made on first boot;
 `--identity-dir <user://…/>` points a second client on one machine at another folder, since a host refuses a key a
 live peer holds). Before anything else the host challenges the client (`key_hello` → `key_challenge` with the host's
-key and a nonce → `key_proof`, a signature over `join|<host fingerprint>|<nonce>` → `key_accepted` or `key_refused`
+key and a nonce → `key_proof`, a signature over `join|<host fingerprint>|<nonce>|<DTLS certificate hash>` → `key_accepted` or `key_refused`
 with a `menu.join.key_*` reason, `src/networking/join_auth.gd`) and reads no other intent from the peer until then.
 Accounts are bound to key fingerprints in the world record's roster; a pre-Phase-228 cached id is bound once to the
 first key that presents it.

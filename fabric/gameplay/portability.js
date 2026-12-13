@@ -78,14 +78,14 @@ const IDENTITY = {
   places: {
     statusAnswer:  'ed25519',          // Phase 299: the host signs status | nonce | its key fingerprint
     registryEntry: 'ed25519',          // Phase 299: the heartbeat's entry, with a sequence number
-    joinAnswer:    'ed25519',          // Phase 228: the client signs join | host key fingerprint | nonce
+    joinAnswer:    'ed25519',          // Phase 228: the client signs join | host key fingerprint | nonce | DTLS certificate hash
     progressDelta: 'ed25519',          // Phase 230: the issuing host signs the delta
     cosmeticGrant: 'ed25519+mldsa65',  // Phase 231: the shop's issuer key is long-lived
     hostGrant:     'ed25519',          // Phase 231: a host issues grants for cosmetics earned in its world with its own key
   },
   privateKey: 'user://identity/',      // the client's; never sent anywhere
   hostKey: { listenHost: 'user://', dedicated: 'save' },
-  joinMessage: ['join', 'hostFingerprint', 'nonce'],
+  joinMessage: ['join', 'hostFingerprint', 'nonce', 'dtlsCertHash'],
   statusMessage: ['status', 'nonce', 'hostFingerprint'],
   nonceBytes: 32,
   nonceTtlSeconds: 30,
@@ -252,8 +252,8 @@ function identityProblems(d) {
     if (s.nonceBytes < 16) p.push(`statusAnswer.nonceBytes must be at least 16, got ${s.nonceBytes}: a short signed nonce can be harvested and replayed`)
     if (statusSignatureBudget(s) < 0) p.push('statusAnswer: the fixed fields are larger than the answer')
   }
-  if (JSON.stringify(id.joinMessage) !== JSON.stringify(['join', 'hostFingerprint', 'nonce'])) {
-    p.push('identity.joinMessage must be join | hostFingerprint | nonce: binding the host key stops a relayed nonce')
+  if (JSON.stringify(id.joinMessage) !== JSON.stringify(['join', 'hostFingerprint', 'nonce', 'dtlsCertHash'])) {
+    p.push('identity.joinMessage must be join | hostFingerprint | nonce | dtlsCertHash: binding the host key stops a relayed nonce, binding the pinned DTLS certificate stops a relayed handshake')
   }
   if (JSON.stringify(id.statusMessage) !== JSON.stringify(['status', 'nonce', 'hostFingerprint'])) {
     p.push('identity.statusMessage must be status | nonce | hostFingerprint: the address must answer for the entry\'s key')
@@ -362,8 +362,9 @@ const PlayerKeyIdentity = defineEntity({
     'once and keeps the private key in ' + IDENTITY.privateKey + ', never sent anywhere. The id the host stores for ' +
     'the account is the key\'s fingerprint (\'<tag>:\' + hex SHA-256 of the public key). On join the host sends its ' +
     'own public key and a fresh single-use nonce (' + IDENTITY.nonceBytes + ' bytes, ' + IDENTITY.nonceTtlSeconds +
-    ' s), and the client signs join | host key fingerprint | nonce, so presenting someone else\'s id without their ' +
-    'private key fails, and a nonce relayed from another host does not verify here. Every host has a key too ' +
+    ' s), and the client signs join | host key fingerprint | nonce | the hash of the DTLS certificate it pinned, so presenting someone ' +
+    'else\'s id without their private key fails, a nonce relayed from another host does not verify here, and a ' +
+    'handshake relayed through another DTLS session does not verify either. Every host has a key too ' +
     '(user:// for a listen host, the save folder for a dedicated server). Algorithm: ' + IDENTITY.algorithm +
     ' (32-byte keys, 64-byte signatures; native code with a GDScript reference for a build without the native ' +
     'library). Every key, fingerprint and signature carries its algorithm tag and a host keeps a list of the tags it ' +

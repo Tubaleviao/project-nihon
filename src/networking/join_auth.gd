@@ -4,9 +4,11 @@ extends RefCounted
 ## 1. The client sends `key_hello` with its algorithm tag and public key.
 ## 2. The host answers `key_challenge` with its own public key and a single-use nonce that expires
 ##    (PlayerKeyIdentity.nonceBytes, nonceTtlSeconds).
-## 3. The client signs `join | host key fingerprint | nonce` (PlayerKeyIdentity.joinMessage) and sends `key_proof`.
-##    Binding the host's key into the message stops a malicious host from relaying another host's nonce to a
-##    victim and replaying the victim's answer there.
+## 3. The client signs `join | host key fingerprint | nonce | DTLS certificate hash` (PlayerKeyIdentity.joinMessage)
+##    and sends `key_proof`. Binding the host's key into the message stops a malicious host from relaying another
+##    host's nonce to a victim and replaying the victim's answer there; binding the certificate the client pinned
+##    (`HostTls`) ties the proof to this DTLS session, so a man-in-the-middle that terminates DTLS with a certificate
+##    of its own cannot relay the proof to the host.
 ## 4. The host checks the fingerprint is its own and the signature, consumes the nonce, and only then counts the
 ##    connection as keyed (`fingerprint_of`). Until then the packet router accepts nothing else from the peer.
 ##
@@ -39,6 +41,9 @@ const REASONS := ["algorithm", "keySize", "keyInvalid", "keyInUse", "nonceUnknow
 
 ## () -> Dictionary: the host's key (`HostKey.load_or_create`'s dictionary).
 var host_key: Callable
+## () -> String: the hash of the host's DTLS certificate (`HostTls.cert_hash`); unset or "" signs over "" (tests
+## without DTLS).
+var cert_hash: Callable = Callable()
 ## () -> int: monotonic milliseconds (tests drive it); unset reads the engine clock. Not a default lambda: one
 ## would hold this object and leak it in a reference cycle.
 var now_msec: Callable = Callable()
@@ -53,8 +58,9 @@ var _fails: Dictionary = {}
 var _used: Dictionary = {}
 var refusals_total: int = 0
 
-func _init(key_source: Callable = Callable()) -> void:
+func _init(key_source: Callable = Callable(), cert_source: Callable = Callable()) -> void:
 	host_key = key_source
+	cert_hash = cert_source
 
 static func reason_key(reason: String) -> String:
 	return "menu.join.key_" + (reason if reason in REASONS else "badSignature").to_snake_case()
@@ -73,13 +79,13 @@ static func accepted() -> Array:
 	var listed: Array = (d.accepted as Array) if d != null else HostKey.ACCEPTED
 	return listed.filter(func(t: Variant) -> bool: return t in HostKey.ACCEPTED)
 
-## The bytes a client signs: `join|<host fingerprint>|<nonce hex>` (PlayerKeyIdentity.joinMessage).
-static func message(host_fingerprint: String, nonce_hex: String) -> PackedByteArray:
-	return ("join|%s|%s" % [host_fingerprint, nonce_hex]).to_utf8_buffer()
+## The bytes a client signs: `join|<host fingerprint>|<nonce hex>|<DTLS certificate hash>` (PlayerKeyIdentity.joinMessage).
+static func message(host_fingerprint: String, nonce_hex: String, dtls_cert_hash: String = "") -> PackedByteArray:
+	return ("join|%s|%s|%s" % [host_fingerprint, nonce_hex, dtls_cert_hash]).to_utf8_buffer()
 
 ## Client: the proof for a challenge. `key` is `PlayerKey`'s dictionary; returns the signature as hex.
-static func sign(key: Dictionary, host_fingerprint: String, nonce_hex: String) -> String:
-	return Ed25519.sign(key["seed"], message(host_fingerprint, nonce_hex)).hex_encode()
+static func sign(key: Dictionary, host_fingerprint: String, nonce_hex: String, dtls_cert_hash: String = "") -> String:
+	return Ed25519.sign(key["seed"], message(host_fingerprint, nonce_hex, dtls_cert_hash)).hex_encode()
 
 func _now() -> int:
 	return int(now_msec.call()) if now_msec.is_valid() else Time.get_ticks_msec()
@@ -97,6 +103,9 @@ func forget(peer: int) -> void:
 func _own_fingerprint() -> String:
 	var key: Variant = host_key.call() if host_key.is_valid() else {}
 	return str((key as Dictionary).get("fingerprint", "")) if key is Dictionary else ""
+
+func _own_cert_hash() -> String:
+	return str(cert_hash.call()) if cert_hash.is_valid() else ""
 
 func _own_public_key() -> PackedByteArray:
 	var key: Variant = host_key.call() if host_key.is_valid() else {}
@@ -167,7 +176,7 @@ func proof(peer: int, address: String, host_fingerprint: Variant, nonce_hex: Var
 	if own == "" or not (host_fingerprint is String) or str(host_fingerprint) != own:
 		return _refuse(address, "wrongHost")
 	var sig := HostKey.hex_bytes(signature_hex, Ed25519.SIGNATURE_BYTES)
-	if sig.is_empty() or not Ed25519.verify(c["public_key"], message(own, nonce), sig):
+	if sig.is_empty() or not Ed25519.verify(c["public_key"], message(own, nonce, _own_cert_hash()), sig):
 		return _refuse(address, "badSignature")
 	var fp := str(c["fingerprint"])
 	if _held_by_other(peer, fp):

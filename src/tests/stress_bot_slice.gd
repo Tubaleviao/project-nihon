@@ -101,8 +101,8 @@ func send_work_start(kind: String, tree_id: String, exact: Dictionary, normal: V
 func _route_h2c(payload: Dictionary) -> void:
 	packets_in += 1
 	match str(payload.get("type", "")):
-		"key_challenge", "key_accepted", "key_refused":
-			super._route_h2c(payload)   # Phase 228: the shipped key handshake (each bot keeps its own key)
+		"server_hello", "protocol_refused", "key_challenge", "key_accepted", "key_refused":
+			super._route_h2c(payload)   # Phase 228: the shipped key handshake (each bot keeps its own key); the hello pins the host's DTLS certificate
 		"identity_assigned":
 			claimed_player_id = str(payload.get("player_id", ""))
 			claimed_handle = str(payload.get("handle", ""))

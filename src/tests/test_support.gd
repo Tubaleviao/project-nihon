@@ -1454,5 +1454,6 @@ func _key_peer(n: Node, peer: int, key: Dictionary = {}, legacy_id: String = "")
 		return key
 	var fp := str(n._m3.host_key["fingerprint"])
 	n._m2._on_key_packet(peer, "key_proof", { "host_fp": fp, "nonce": c["nonce"],
-		"signature": preload("res://src/networking/join_auth.gd").sign(key, fp, str(c["nonce"])), "legacy_id": legacy_id })
+		"signature": preload("res://src/networking/join_auth.gd").sign(key, fp, str(c["nonce"]), str(n._m3.dtls_cert_hash)),
+		"legacy_id": legacy_id })
 	return key

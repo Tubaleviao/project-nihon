@@ -21,6 +21,7 @@ func register() -> void:
 	_run_test("join key: the roster keeps an account's key across a save", _test_roster_keys)
 	_run_test("join key: the player key is made once, owner-only, and reused", _test_player_key_file)
 	_run_test("join key: the client signs only a challenge from the host its hello named", _test_client_answer)
+	_run_test("join key: the proof is bound to the host's DTLS certificate", _test_cert_bound_proof)
 
 func _host() -> Node:
 	var n := NetworkingSlice.new()
@@ -309,6 +310,11 @@ func _test_client_answer() -> void:
 	n.emulate_network = true
 	n._role = NetworkingSlice.Role.CLIENT
 	n.request_handshake()
+	assert_eq(n._pending.size(), 0, "nothing goes out before the host vouched for the pinned DTLS certificate")
+	var cert_hash := "cd".repeat(32)
+	n._m3.pinned_cert_hash = cert_hash
+	n._m3.cert_verified = true
+	n.request_handshake()
 	assert_eq(n._pending.size(), 1, "an un-keyed client sends one packet")
 	var hello: Dictionary = JSON.parse_string(n._pending[0]["payload"])
 	assert_eq(str(hello.get("type", "")), "key_hello", "the key hello, not a join")
@@ -328,8 +334,8 @@ func _test_client_answer() -> void:
 	var proof: Dictionary = JSON.parse_string(n._pending[1]["payload"])
 	assert_eq(str(proof.get("host_fp", "")), str(host["fingerprint"]), "naming the host's fingerprint")
 	var sig := HostKey.hex_bytes(proof.get("signature", ""), Ed25519.SIGNATURE_BYTES)
-	assert_true(Ed25519.verify(n._m3.player_key["public_key"], JoinAuth.message(str(host["fingerprint"]), nonce), sig),
-		"signed over join | host fingerprint | nonce")
+	assert_true(Ed25519.verify(n._m3.player_key["public_key"], JoinAuth.message(str(host["fingerprint"]), nonce, cert_hash), sig),
+		"signed over join | host fingerprint | nonce | pinned certificate hash")
 	assert_eq(str(proof.get("legacy_id", "")), n._m3.legacy_id, "carrying the old cached id once")
 	n._route_h2c({ "type": "key_accepted" })
 	assert_true(n._m3.key_accepted, "the host's acceptance is kept")
@@ -366,3 +372,21 @@ func _test_client_answer() -> void:
 	assert_eq(refused[-1], "menu.join.fail_host_key", "and the join ends with the host-key reason")
 	n.free()
 	Diag.quiet = was_quiet
+
+## Phase 228 review — a man-in-the-middle that terminates DTLS with a certificate of its own and relays the key
+## handshake hands the host a proof signed over the certificate the client pinned, not the host's: refused.
+func _test_cert_bound_proof() -> void:
+	var host := HostKey.ephemeral()
+	var own_hash := "aa".repeat(32)
+	var auth := JoinAuth.new(func() -> Dictionary: return host, func() -> String: return own_hash)
+	var fp := str(host["fingerprint"])
+	var key := PlayerKey.ephemeral()
+	var c: Dictionary = _hello(auth, 2, key)["challenge"]
+	var relayed := auth.proof(2, "peer:2", fp, str(c["nonce"]), JoinAuth.sign(key, fp, str(c["nonce"]), "bb".repeat(32)))
+	assert_eq(str(relayed.get("reason", "")), "badSignature", "a proof over another DTLS certificate is refused")
+	assert_false(auth.is_keyed(2), "and keys nothing")
+	var unbound := auth.proof(2, "peer:2", fp, str(_hello(auth, 2, key)["challenge"]["nonce"]), "")
+	assert_true(unbound.has("reason"), "nor does an empty signature")
+	var c3: Dictionary = _hello(auth, 3, key)["challenge"]
+	var ok := auth.proof(3, "peer:3", fp, str(c3["nonce"]), JoinAuth.sign(key, fp, str(c3["nonce"]), own_hash))
+	assert_eq(str(ok.get("fingerprint", "")), str(key["fingerprint"]), "a proof over the host's own certificate keys the peer")

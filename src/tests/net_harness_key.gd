@@ -20,6 +20,8 @@ class KeyForger:
 
 	func _route_h2c(payload: Dictionary) -> void:
 		match str(payload.get("type", "")):
+			"server_hello":
+				super._route_h2c(payload)   # the shipped certificate pinning: a reconnect, then the hello starts the handshake
 			"key_challenge":
 				_m3._answer_key_challenge(payload)
 			"key_accepted":
@@ -89,7 +91,7 @@ func key_identity(h: Node) -> void:
 		if not hello_sent[0] and forger._peer != null \
 				and forger._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 			hello_sent[0] = true
-			forger.request_handshake()   # one hello, so one challenge and one forged proof
+			forger.request_handshake()   # nothing on the unverified connection; the pinned one's hello sends one key hello
 		return forger.refused_reason != "" or forger.accepted, h._step_timeout() * 3.0)
 	var reason: String = forger.refused_reason
 	var forged_in: bool = forger.accepted

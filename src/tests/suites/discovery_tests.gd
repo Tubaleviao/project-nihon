@@ -200,6 +200,7 @@ func _test_protocol_wire() -> void:
 	var refused: Array = []
 	var on_refused := func(key: String, _args: Array) -> void: refused.append(key)
 	GameBus.join_refused.connect(on_refused)
+	n._m3.cert_verified = true   # a pinned connection the host already vouched for (host tls tests cover that check)
 	n._route_h2c({ "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION, "game_version": ServerStatus.game_version() })
 	assert_eq(refused, [], "a host of the same protocol is kept")
 	n._route_h2c({ "type": "server_hello", "protocol": ServerStatus.PROTOCOL_VERSION + 1 })
