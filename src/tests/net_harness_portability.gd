@@ -28,7 +28,7 @@ func progress_delta(h: Node) -> void:
 		var port: RefCounted = h._root._networking._m3.portability
 		var before: int = h._root._registry.get_skill_xp(pid, "mining")
 		h._root._registry.add_skill_xp(pid, "mining", 120)
-		h._root._networking.issue_progress_deltas()
+		port.issue_all(h._root._networking)
 		# This step lets the host take a foreign host's deltas, as an `open` world does.
 		port.importer.policy = "open"
 		var imported: bool = await h._await_until(func(): return h._root._registry.get_skill_xp(pid, "mining") >= before + 120 + 75, h._step_timeout() * 4.0)
