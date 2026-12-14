@@ -54,6 +54,11 @@ or hybrid signature (Phase 227) fits; their size counts toward the import's file
   host key), `delta_store.gd` (client files in `user://characters/<id>/`; `current.json` names the character whose
   deltas are presented). Deltas ride `progress_delta` (host to client) and the `deltas` field of `join_intent`.
 - XP the host imported is added to the issuer baseline, so it is never issued back as if earned there.
+- Follow-ups (#866): a character carries what it imported. The client records, per character, the characters whose
+  deltas the join presented (`origins.json`) and presents them with its own, so A to B to C keeps A's XP (each world
+  still judges every delta by its own policy; the ledger stops a delta counting twice). The client keeps deltas only
+  for the character the host assigned it, on a pinned link whose key was accepted, and at most 256 characters. The
+  host never evicts an applied ledger: past 4096 keys a new key's import is refused whole (`import.refused.full`).
 - `--import-policy local|trusted|open` and repeatable `--trusted-host <fingerprint>`; the Play page has the same
   choice (the `open` option is labelled unsafe, with a tooltip).
 - The suite's `_test_world_trip` plays A to B and back to A with two host services; the net harness step
