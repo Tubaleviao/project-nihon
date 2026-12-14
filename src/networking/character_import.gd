@@ -15,6 +15,9 @@ const ProgressDelta := preload("res://src/networking/progress_delta.gd")
 const POLICY_LOCAL := "local"
 const POLICY_TRUSTED := "trusted"
 const POLICY_OPEN := "open"
+## Keys whose rate counters are kept, and applied pairs kept per key (memory bounds).
+const MAX_KEYS := 4096
+const MAX_LEDGER := 8192
 const POLICIES := [POLICY_LOCAL, POLICY_TRUSTED, POLICY_OPEN]
 
 const R_POLICY := "import.refused.policy"
@@ -67,6 +70,8 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	if payload_bytes > int(bounds["maxFileBytes"]):
 		out["reason"] = R_SIZE
 		return out
+	if _recent.size() >= MAX_KEYS:
+		_recent.clear()   # bounded memory: keys are free to make
 	var recent: Array = (_recent.get(player_key, []) as Array).filter(func(t: int) -> bool: return now - t < 3600)
 	if recent.size() >= int(bounds["importsPerKeyPerHour"]):
 		out["reason"] = R_RATE
@@ -85,6 +90,9 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 		var why := _refusal(player_key, d, ledger, seen_now, daily)
 		if why != "":
 			out["refused"].append({ "index": i, "reason": why })
+			continue
+		if ledger.size() >= MAX_LEDGER:
+			out["refused"].append({ "index": i, "reason": R_COUNT })
 			continue
 		var total := 0
 		for s in d["skillXp"]:
