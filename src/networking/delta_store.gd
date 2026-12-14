@@ -17,8 +17,13 @@ const ORIGINS := "origins.json"
 static var root_override := ""
 
 const MAX_KEPT := 512
+## Issuers kept per character. A character id is assigned by one world, so its own host is normally the only issuer;
+## a hostile host that learned the id (from what a join presented) and signs with a fresh key per delta is refused
+## past this cap, so it can neither push out nor crowd out the deltas already kept.
+const MAX_ISSUERS := 4
 ## Characters kept on disk: a host names the character it signs for, so a hostile one could otherwise make a
-## directory per delta. A new character past the cap is refused, never an old one dropped.
+## directory per delta. A new character past the cap is refused, never an old one dropped (with one identity per
+## connection, a host needs a reconnect per character to fill it).
 const MAX_CHARACTERS := 256
 ## Origins kept per character, and characters walked when presenting.
 const MAX_ORIGINS := 16
@@ -47,6 +52,11 @@ static func store(delta: Variant, own_fingerprint: String, root: String = "", ow
 	for d in list:
 		if d["issuerKey"] == delta["issuerKey"] and int(d["sequence"]) == int(delta["sequence"]):
 			return true
+	var issuers := {}
+	for d in list:
+		issuers[d["issuerKey"]] = true
+	if not issuers.has(delta["issuerKey"]) and issuers.size() >= MAX_ISSUERS:
+		return false
 	list.append(delta)
 	if list.size() > MAX_KEPT:
 		# #866 review: the oldest delta of the issuer holding the most goes, so one host's flood never pushes out
@@ -91,7 +101,7 @@ static func load_for(cid: String, root: String = "") -> Array:
 				out.append(d)
 	return out
 
-## The characters `cid` imported from, as recorded.
+## The characters `cid` imported from, as recorded (the first MAX_ORIGINS: a character rarely comes from more).
 static func origins_of(cid: String, root: String = "") -> Array:
 	root = _root(root)
 	cid = _safe_id(cid)

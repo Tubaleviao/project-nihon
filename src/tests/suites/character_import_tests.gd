@@ -224,6 +224,8 @@ func _test_ledger_full() -> void:
 	assert_false(empty._applied.has(nobody), "a key that applied nothing takes no ledger slot")
 
 func _rm_tree(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
 	for d in DirAccess.get_directories_at(path):
 		_rm_tree(path.path_join(d))
 	for f in DirAccess.get_files_at(path):
@@ -321,7 +323,12 @@ func _test_watermark() -> void:
 	# A save from before #866 (exact pairs) loads as a mark for every character of that issuer.
 	var old := CharacterImport.new("other", "open")
 	old.load_save({ "applied": { pk: { "%s#%d" % [str(a["fingerprint"]), 1]: true } }, "daily": {} })
-	assert_eq(int(old.evaluate(pk, x, 500, NOW)["applied"]), 1, "an old save's pair still refuses what it covered")
+	assert_eq(int(old.evaluate(pk, x, 500, NOW)["applied"]), 2, "an old save's exact pair refuses only what it named")
+	var sources := CharacterImport.new("other", "open")
+	var many: Array = []
+	for i in CharacterImport.MAX_SOURCES + 1:
+		many.append(ProgressDelta.make(a, pk, "ch%d" % i, { "Mining": 1 }, i))
+	assert_eq(int(sources.evaluate(pk, many, 500, NOW)["applied"]), CharacterImport.MAX_SOURCES, "sources per key are capped")
 
 func _test_store_flood() -> void:
 	var root := "user://test_delta_flood_866/"
@@ -353,4 +360,12 @@ func _test_store_flood() -> void:
 	var reals := shown.filter(func(d): return d["issuerKey"] == real["fingerprint"])
 	assert_eq(int(reals[0]["sequence"]), 2, "newest first")
 	assert_eq(int(shown[0]["sequence"]), 5000, "the newest of all leads")
+	# A fresh issuer key per delta: refused past MAX_ISSUERS, so the real host's deltas stay presented.
+	var refused := 0
+	for i in 8:
+		if not DeltaStore.store(ProgressDelta.make(HostKey.ephemeral(), fp, "c", { "Mining": 1 }, i), fp, root, "c"):
+			refused += 1
+	assert_eq(refused, 8 - (DeltaStore.MAX_ISSUERS - 2), "issuers past the cap are refused")
+	var again := DeltaStore.to_present(fp, root)
+	assert_eq(again.filter(func(d): return d["issuerKey"] == real["fingerprint"]).size(), 3, "the real deltas are still presented")
 	_rm_tree(root)

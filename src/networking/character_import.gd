@@ -18,11 +18,12 @@ const POLICY_OPEN := "open"
 ## Keys whose rate counters are kept (`_recent` is evicted oldest first: it only slows imports down).
 const MAX_KEYS := 4096
 ## The applied ledger is never evicted (#866: dropping a key's entry would let its deltas apply again). It is compact,
-## one sequence watermark per (key, issuer, character), so it holds this many keys; past it a new key's import is
-## refused whole (`R_FULL`) and the character starts fresh. Sources (issuer, character) kept per key: a delta from one
-## more is refused (`R_FULL`).
-const MAX_LEDGER_KEYS := 65536
-const MAX_SOURCES := 64
+## one sequence watermark per (key, issuer, character) under a fixed-size hashed name, so it holds this many keys;
+## past it a new key's import is refused whole (`R_FULL`) and the character starts fresh. Sources (issuer, character)
+## kept per key: a delta from one more is refused (`R_FULL`). Worst case 16,384 × 16 short entries. Under `open`
+## anyone can fill it with self-signed deltas (one more reason `open` is never the default).
+const MAX_LEDGER_KEYS := 16384
+const MAX_SOURCES := 16
 const POLICIES := [POLICY_LOCAL, POLICY_TRUSTED, POLICY_OPEN]
 
 const R_MALFORMED := "import.refused.malformed"
@@ -43,10 +44,12 @@ var policy := POLICY_LOCAL
 var trusted: Array = []
 var own_fingerprint := ""
 var bounds := {}
-## { player key: { "<issuer>|<character>": highest applied sequence } }. Deltas are applied in ascending (source,
-## sequence) order and a source stops at its first daily-cap refusal, so every sequence at or under the watermark was
-## applied or passed over. An issuer numbers one key's deltas across its characters, hence one mark per character.
-## A save from before #866 held exact pairs without the character: they load as "<issuer>|", a mark for every character.
+## { player key: { "s:<hash of issuer and character>": highest applied sequence } }. Deltas are applied in ascending
+## (source, sequence) order and a source stops at its first daily-cap refusal, so every sequence at or under the
+## watermark was applied or passed over. An issuer numbers one key's deltas across its characters, hence one mark per
+## character. A client presents a character's newest deltas (`DeltaStore.MAX_PRESENT`), so a delta older than the
+## newest presented one is never offered again either way. Exact pairs from a save made before #866
+## ({ "<issuer>#<sequence>": true }) are kept as they are and still refuse what they name.
 var _applied := {}
 ## { player key: { "day": int, "xp": int } }
 var _daily := {}
@@ -96,6 +99,7 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	if int(daily["day"]) != day:
 		daily = { "day": day, "xp": 0 }
 	ledger = ledger.duplicate()
+	var sources := ledger.keys().filter(func(k: String) -> bool: return k.begins_with("s:")).size()
 	var xp := {}
 	var stopped := {}   # issuers past a daily-cap refusal in this import
 	for i in _ascending(deltas as Array):
@@ -104,8 +108,11 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 		var src := _source(d) if ProgressDelta.well_formed(d) else ""
 		if why == "" and stopped.has(src):
 			why = R_CAP_DAY
-		if why == "" and not ledger.has(src) and ledger.size() >= MAX_SOURCES:
-			why = R_FULL
+		if why == "" and not ledger.has(src):
+			if sources >= MAX_SOURCES:
+				why = R_FULL
+			else:
+				sources += 1
 		if why != "":
 			out["refused"].append({ "index": i, "reason": why })
 			if why == R_CAP_DAY:
@@ -127,7 +134,7 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	return out
 
 static func _source(d: Dictionary) -> String:
-	return "%s|%s" % [str(d["issuerKey"]), str(d["characterId"])]
+	return "s:" + ("%s|%s" % [str(d["issuerKey"]), str(d["characterId"])]).sha256_text().left(24)
 
 ## The indices of `deltas`: well-formed ones by (source, sequence) ascending, then the rest (refused as malformed).
 static func _ascending(deltas: Array) -> Array:
@@ -166,7 +173,7 @@ func _refusal(player_key: String, d: Variant, ledger: Dictionary, daily: Diction
 	if policy == POLICY_TRUSTED and not issuer in trusted:
 		return R_ISSUER
 	var seq := int(d["sequence"])
-	if seq <= int(ledger.get(_source(d), -1)) or seq <= int(ledger.get(issuer + "|", -1)):
+	if seq <= int(ledger.get(_source(d), -1)) or ledger.has("%s#%d" % [issuer, seq]):
 		return R_DUPLICATE
 	var total := 0
 	for s in d["skillXp"]:
@@ -201,13 +208,13 @@ func load_save(data: Variant) -> void:
 			if k is String and a[k] is Dictionary:
 				var marks := {}
 				for e in a[k]:
-					var src := str(e)
-					var seq: Variant = a[k][e]
-					if src.contains("#"):   # a save from before #866: { "<issuer>#<sequence>": true }
-						seq = src.get_slice("#", 1).to_int()
-						src = src.get_slice("#", 0) + "|"
-					if src.contains("|") and _whole(seq):
-						marks[src] = maxi(int(marks.get(src, -1)), int(seq))
+					var v: Variant = a[k][e]
+					if not e is String:
+						continue
+					if v is bool and v and (e as String).contains("#"):   # an exact pair from before #866
+						marks[e] = true
+					elif (e as String).begins_with("s:") and _whole(v):
+						marks[e] = int(v)
 				if not marks.is_empty():
 					_applied[k] = marks
 	var dd: Variant = data.get("daily", {})
