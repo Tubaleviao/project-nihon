@@ -413,3 +413,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 299 | Many registries: signed entries, gossip and no single owner | Done | [phases-299.md](phases-299.md) |
 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Done | [phases-228.md](phases-228.md) |
 | 230 | Characters across worlds: signed progress, an import policy per world | Done | [phases-230.md](phases-230.md) |
+| 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done | [phases-324.md](phases-324.md) |
