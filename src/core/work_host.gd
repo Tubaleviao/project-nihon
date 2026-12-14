@@ -152,11 +152,15 @@ const CLAIM_REFUSALS := ["newcomer_ground", "foreign_circle", "no_permission"]
 ## worker's `session` as it was before the claim and the claim's own resolve `t` (whose `last_refusal` is still set):
 ## `claimed` (the land or a block's structure closed during the hold), `changed` (the target or the hold's plan changed
 ## under it), else `refused` (no hold ran for it, or its time has not run out).
-func claim_refusal(session: Dictionary, t: Dictionary) -> String:
+## Only a dig's target can have `changed` (a fill, flatten or road hold whose plan is gone is the generic refusal),
+## and a pick put away during the hold is told by the needs-pick notice `resolve` sends again.
+func claim_refusal(session: Dictionary, t: Dictionary, kind: String = "block") -> String:
 	if session.is_empty():
 		return "refused"
 	if t.is_empty():
-		return "claimed" if CLAIM_REFUSALS.has(last_refusal) else "changed"
+		if CLAIM_REFUSALS.has(last_refusal):
+			return "claimed"
+		return "changed" if kind == "block" and last_refusal != "needs_pick" else "refused"
 	if str(session.get("target", "")) != str(t["key"]) or str(session.get("plan", "")) != str(t.get("plan", "")):
 		return "changed"
 	return "refused"

@@ -627,7 +627,7 @@ func _route_h2c(payload: Dictionary) -> void:
 		"work_refused":
 			# Phase 325 — the host refused the start; only a reason this client has a line for is shown.
 			var why := str(payload.get("reason", ""))
-			GameBus.work_refused.emit(why if WorkRefusal.REASONS.has(why) else "")
+			GameBus.work_refused.emit(why if WorkRefusal.REASONS.has(why) else "", WorkRefusal.at_of(payload))
 		"tree_chopped":
 			GameBus.tree_chopped.emit(
 				str(payload.get("tree_id", "")),

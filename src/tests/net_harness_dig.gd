@@ -57,7 +57,7 @@ func dig_ferrite_full(h: Node) -> void:
 		answered[0] = true
 		if action == "mine" and material == "Ferrite":
 			started[0] = dur
-	var on_refused := func(reason: String) -> void:
+	var on_refused := func(reason: String, _at: Dictionary) -> void:
 		answered[0] = true
 		refused[0] = "refused:" + reason
 	var acks: Array = []
@@ -80,6 +80,8 @@ func dig_ferrite_full(h: Node) -> void:
 			answered[0] = false
 			GameBus.work_start_requested.emit("block", "", aim, Vector3.UP, {}, "")
 			await h._await_until(func() -> bool: return bool(answered[0]), h._step_timeout())
+			if str(refused[0]) == "refused:nothing":
+				refused[0] = ""   # the host's ground has no boulder there yet
 			if float(started[0]) <= 0.0 and str(refused[0]) == "":
 				GameBus.work_cancel_requested.emit("")
 				await h._await_settle(0.5 * h._time_scale)

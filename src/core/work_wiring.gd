@@ -33,14 +33,16 @@ func _on_start(kind: String, tree_id: String, position: Vector3, normal: Vector3
 	if bool(r["ok"]):
 		GameBus.work_started.emit(str(r["key"]), float(r["duration"]), str(r["action"]), str(r["material"]))
 	elif kind == "block":
-		GameBus.work_refused.emit(str(r.get("reason", "")))   # Phase 325: refused before any time is spent
+		GameBus.work_refused.emit(str(r.get("reason", "")), {})   # Phase 325: refused before any time is spent
 
 ## Phase 325 — this player's refused start, told with its reason's line (a needs-pick refusal is told by the host's
 ## own Phase 303 notice; nothing to dig needs no line).
-func _on_refused(reason: String) -> void:
+## Addressed to this machine's own player: a "" target is broadcast to every client by a host.
+func _on_refused(reason: String, _at: Dictionary) -> void:
 	var key := WorkRefusal.key(reason)
+	var me: String = str(root._registry.local_player_id) if root._registry != null else ""
 	if key != "":
-		GameBus.system_message.emit(key, [], "")
+		GameBus.system_message.emit(key, [], me)
 
 func _on_cancel(player_id: String) -> void:
 	if root._is_client:

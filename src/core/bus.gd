@@ -723,8 +723,9 @@ signal work_cancel_requested(player_id: String)
 ## Host -> the worker alone: the duration the host will wait, the action (`dig` / `mine` / `chop`) and the material.
 signal work_started(key: String, duration: float, action: String, material: String)
 ## Phase 325 — host -> the worker alone: its dig cannot be done, said at the start instead of after the hold
-## (`reason`: a `VoxelEdit.dig_refusal` reason, `out_of_reach`, or "" with nothing to tell). No bar fills.
-signal work_refused(reason: String)
+## (`reason`: a `VoxelEdit.dig_refusal` reason, `out_of_reach`, or "" with nothing to tell). No bar fills. `at` is
+## `{ tile: Vector2i }`, the tile of the start it answers (`{}` = the current start, as the host's own player's is).
+signal work_refused(reason: String, at: Dictionary)
 ## #629 — host: `player_id`'s work on target `key` (a `WorkHost` key) began, lasting `duration` seconds, or ended
 ## (`duration` 0). Drives the crack / shake mark every player in range sees (`WorkMarkWiring`).
 signal work_mark_changed(player_id: String, key: String, duration: float)

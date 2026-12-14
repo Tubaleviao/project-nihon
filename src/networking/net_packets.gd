@@ -3,6 +3,7 @@ extends RefCounted
 ## Planned split: suggested, no phase yet: the timed-work handlers (`_work_claimed`, `_work_intent`, `_refuse_work`, `_log_refusal`) and the edit answers to a net_work.gd.
 
 const HeldItem := preload("res://src/character/held_item.gd")
+const WorkRefusal := preload("res://src/core/work_refusal.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
@@ -1250,7 +1251,7 @@ func _work_claimed(sender: int, kind: String, tree_id: String, pos: Vector3, nor
 	var session: Dictionary = host.sessions.session(actor)
 	if t.is_empty() or not host.claim(actor, str(t["key"]), Time.get_ticks_msec() * 0.001, true, str(t.get("plan", ""))):
 		if not _edit_ack.is_empty():
-			_edit_ack["reason"] = host.claim_refusal(session, t)   # Phase 325: `claimed`, `changed` or `refused`
+			_edit_ack["reason"] = host.claim_refusal(session, t, kind)   # Phase 325: `claimed`, `changed` or `refused`
 		sl.Diag.warn("NetworkingSlice: %s completion from peer %d refused (start check '%s') — dropped" % [kind, sender, str(host.last_refusal)])
 		return false
 	GameBus.work_anim_changed.emit(sender, "")
@@ -1279,7 +1280,7 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 		pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
 		exact = sl.WorldPos.pos_from_packet(payload) if payload.has("pk") else {}
 		if not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH):
-			_refuse_work(sender, kind, "out_of_reach")
+			_refuse_work(sender, kind, "out_of_reach", pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact)
 			return
 	else:
 		return
@@ -1288,12 +1289,12 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 		GameBus.work_anim_changed.emit(sender, str(r["action"]))   # Phase 281: the host's copy, then peers in range
 		sl._deliver(sender, { "type": "work_started", "key": r["key"], "duration": r["duration"], "action": r["action"], "material": r["material"] })
 	else:
-		_refuse_work(sender, kind, str(r.get("reason", "")))
+		_refuse_work(sender, kind, str(r.get("reason", "")), pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact)
 
 ## Phase 325 — a dig that cannot be done is refused at its start, with its reason (`WorkRefusal`): no bar fills.
-func _refuse_work(sender: int, kind: String, reason: String) -> void:
+func _refuse_work(sender: int, kind: String, reason: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:
 	if kind == "block":
-		sl._deliver(sender, { "type": "work_refused", "reason": reason })
+		sl._deliver(sender, WorkRefusal.packet(reason, pos, normal, exact))
 
 ## Phase 325 — a refused mine's log line (`WorkHost.log_refusal`): the edit number, actor, reason and the tile.
 func _log_refusal(sender: int, seq: int, action: String, why: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:

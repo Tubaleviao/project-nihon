@@ -23,7 +23,7 @@ const HOME := Vector2i(0, 0)
 func register() -> void:
 	_run_test("dig refusal: a dig on another clan's land is refused at the start, no progress, the reason to the asker", _test_claimed_refused_at_start)
 	_run_test("dig refusal: ferrite under the vein markers, aimed on the drawn ground above it, starts, completes and stays (the 2026-12-12 report)", _test_ferrite_under_markers)
-	_run_test("dig refusal: the brush cuts the timed block from an aim above it, and a brush that cuts nothing takes the slab", _test_brush_lowered_onto_block)
+	_run_test("dig refusal: the brush cuts the timed block from an aim above it; a brush that cuts nothing takes the slab, on the host and in the prediction", _test_brush_lowered_onto_block)
 	_run_test("dig refusal: a dig on a newcomer ground's heart is refused at the start with its own reason", _test_newcomer_zone_refused_at_start)
 	_run_test("dig refusal: a completion refused for what changed during the hold names a reason distinct from the start's", _test_completion_reason_distinct)
 	_run_test("dig refusal: a client rolls back with the host's reason, an unknown one as refused", _test_client_rollback_reason)
@@ -113,6 +113,8 @@ func _test_claimed_refused_at_start() -> void:
 	var refused := _of_type(r, "work_refused")
 	assert_eq(refused.size(), 1, "the start is answered at once")
 	assert_eq(str(refused[0].get("reason", "")) if refused.size() == 1 else "", "foreign_circle", "with the claim's reason")
+	assert_eq(WorkRefusal.at_of(refused[0]) if refused.size() == 1 else {}, { "tile": Hold.tile_of({ "position": AIM, "normal": Vector3.UP }) },
+		"naming the tile of the start it answers")
 	assert_eq(r["transport"].outbox[0]["peer_id"], PEER, "to the asker")
 	assert_eq(_of_type(r, "work_started").size(), 0, "no work starts")
 	assert_false(r["host"].sessions.has_session(PID), "no progress is created")
@@ -161,6 +163,17 @@ func _test_ferrite_under_markers() -> void:
 		assert_true(v.column_top_at_tile(g) < before, "and the column is lower (%.2f -> %.2f)" % [before, v.column_top_at_tile(g)])
 	assert_true(r["inv"].get_item_count(str(found["vein"]["material"])) > 0, "the ore reached the pack")
 	_free_rig(r)
+	# A pick put away during a hold on the ore: the needs-pick notice tells it, the answer is the generic refusal.
+	r = _rig(chunk, ground + Vector3(1.0, 0.0, 0.0))
+	_start(r, ground)
+	assert_eq(_of_type(r, "work_started").size(), 1, "a hold on the ore starts")
+	_run_out(r)
+	_rig_hand(r["inv"], "")
+	r["transport"].outbox.clear()
+	_complete(r, ground, 30)
+	var put_away := _of_type(r, "block_edit_refused")
+	assert_eq(put_away.map(func(p: Dictionary) -> String: return str(p.get("reason", ""))), ["refused"], "a tool put away is not a changed target")
+	_free_rig(r)
 
 func _test_brush_lowered_onto_block() -> void:
 	var r := _rig(HOME, AIM)
@@ -175,6 +188,17 @@ func _test_brush_lowered_onto_block() -> void:
 	var res: Dictionary = v._edit._dig.dig(air, AIM, Vector3.UP, "")
 	assert_true(bool(res.get("no_cut", false)), "an empty cut says so")
 	_free_rig(r)
+	# The client's prediction makes the same fallback: a prediction whose brush cut nothing becomes the slab.
+	var c := VoxelSlice.new()
+	add_child(c)
+	c.is_authoritative = false
+	c._edit.brush_enabled = true
+	c.build_chunk(HOME, _flat_heightmap(2.0))
+	var e := { "action": "mine", "position": AIM, "normal": Vector3.UP, "material": "", "dig": air }
+	var top := c.column_top_at_tile(Vector2i(32, 32))
+	assert_true(c._predict._as_slab(e) and not e.has("dig"), "the prediction falls back to the slab")
+	assert_true(c.column_top_at_tile(Vector2i(32, 32)) < top, "which takes the slab off (%.3f -> %.3f)" % [top, c.column_top_at_tile(Vector2i(32, 32))])
+	c.free()
 
 func _test_newcomer_zone_refused_at_start() -> void:
 	var r := _rig(HOME, AIM + Vector3(1.0, 0.0, 0.0))
@@ -264,7 +288,10 @@ func _test_hold_stops_on_refusal() -> void:
 	var on_cancel := func(_p: String) -> void: cancels[0] += 1
 	GameBus.work_cancel_requested.connect(on_cancel)
 	wh.press(block)
-	GameBus.work_refused.emit("foreign_circle")
+	GameBus.work_refused.emit("foreign_circle", { "tile": Hold.tile_of(block) + Vector2i(3, 0) })
+	assert_false((wh._target as Dictionary).is_empty(), "an answer for another tile's start leaves this hold waiting")
+	GameBus.work_refused.emit("foreign_circle", { "tile": Hold.tile_of(block) })
+	assert_true((wh._target as Dictionary).is_empty(), "the answer for this start stops it")
 	wh.tick(0.5, "", block)
 	assert_false(wh.bar().visible, "no bar fills")
 	assert_eq(wh.progress(), 0.0, "no progress")
