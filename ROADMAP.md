@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,18 +41,22 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 3 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 4 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 5 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 6 | 329 | Grass stops reflecting light like water |
-| 7 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 8 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 9 | 332 | Books move to a Writing Station |
-| 10 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 3 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 4 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 5 | 329 | Grass stops reflecting light like water |
+| 6 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 7 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 8 | 332 | Books move to a Writing Station |
+| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **325 done.** A refused dig is refused before the dig: the ferrite report was a brush centred on the aim, which the
+  drawn smooth ground put above the slab the hold was timed for, so the completion cut nothing and was refused; the
+  brush is now lowered onto the timed block. The host checks a dig at its start (`VoxelEdit.dig_refusal`: newcomer
+  ground, another clan's circle, a block the actor may not take apart, the pick, reach) and answers `work_refused`
+  with a key; a completion refusal says `changed` or `claimed`.
 - **324 done.** Creatures stand on the drawn ground: the host reads a body's height from the smooth mesher's own
   triangles at its exact position (`CreatureSurface.ground_at`, `GroundPatch`), for the spawn and every mover, and
   stands the creatures near a terrain edit on the new surface. The visual check is #869.
@@ -483,7 +487,7 @@ write button that names no station, and no station exists yet to write them at.
 | Phase | Title | Status |
 |---|---|---|
 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done |
-| 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Open |
+| 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done |
 | 326 | The tutorial is a small panel under the map: title only until expanded | Open |
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Open |
@@ -1275,38 +1279,6 @@ Fishing skill because nothing in the world can be fished. Rivers and lakes exist
   item; the hand kept after equipping with no hotbar box).
 - Net harness step: the client casts at water and receives the catch in its pack.
 - The headless suite is green on both boot paths.
-
-## Phase 325 — A refused dig is refused before the dig
-
-Owner's playtest (2026-12-12): mining ferrita under the white blocks that look like flowers, after the full five-second
-pick progress, the message "O anfitrião recusou essa edição, então o terreno voltou ao que era" appeared, while the
-player was connected and no land was claimed. A refusal that can be known at the start must come at the start, before
-the player spends the five seconds. If a completion can still be refused, the message must say why.
-
-The cause is not known yet. The first step is to reproduce it: the host logs the refusal reason with the edit id, the
-tile, the claim state, whether the tile is inside a newcomer-ground claim zone (`NewcomerGrounds.in_claim_zone`, checked
-in `src/terrain/voxel_edit.gd`) and whether the flower-like blocks are a separate tile from the ground under them.
-Candidate causes to check: another player's claim, the newcomer-ground zone, reach, and the flower-like block. Then the phase
-fixes the cause and moves every check on a dig to its start:
-- The dig intent carries the target. The host checks it when the dig starts (claim, newcomer-ground zone, reach, the
-  tile is minable, the edit is allowed) and replies with a refusal key then. No progress is shown and no time is spent.
-- Completion checks only what can change during the dig (another player claims the tile, or the tile changes). Its
-  refusal uses a key distinct from the start refusal, so the player and the log can tell them apart.
-- A flower-like block that the host treats as its own tile must not make the dig of the ground under it fail. A dig never
-  claims land. Whichever cause the reproduction shows is the fix, and the PR records which.
-
-**Acceptance criteria**
-- Suite (host): a dig on a tile claimed by another player is refused at the start: no progress is created and the asking
-  peer gets the refusal key.
-- Suite (host): a dig on ferrita under the flower-like blocks, on unclaimed land, starts, completes, and the edit is
-  applied and not rolled back (the regression for this report).
-- Suite (host): a dig inside a newcomer-ground claim zone is refused at the start with its own reason key, with no
-  progress created.
-- Suite (host): a completion refused for a reason that did not exist at the start reports a key distinct from the start
-  refusal.
-- Suite: the refusal keys exist in both `en` and `pt_BR`.
-- Net harness step: a client digs ferrita for the full time while connected; the edit is applied on the host and on the
-  client, and no rollback is sent.
 
 ## Phase 326 — The tutorial is a small panel under the map
 

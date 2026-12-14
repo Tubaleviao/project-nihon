@@ -159,7 +159,12 @@ func plan(world_pos: Vector3, normal: Vector3, player_id: String, exact: Diction
 		var l: Vector3 = exact["local"]
 		x = float(c.x) * s.CHUNK_SIZE * s.TILE_SIZE + l.x
 		z = float(c.y) * s.CHUNK_SIZE * s.TILE_SIZE + l.z
-	var op := DigBrush.make_op(str(brush["shape"]), Vector3(x, world_pos.y, z), normal, roundi(radius * 1000.0),
+	# Phase 325 — the brush cuts the block the hold was timed for: an aim above that block's top (the drawn smooth
+	# ground lies over the columns by up to a step or more, so the crosshair's point can float above the slab the host
+	# resolves under it) is lowered onto it. Without this a brush centred in the air cut nothing, and the completion
+	# was refused after the whole hold.
+	var y: float = clampf(world_pos.y, float(span["bottom"]), float(span["top"]))
+	var op := DigBrush.make_op(str(brush["shape"]), Vector3(x, y, z), normal, roundi(radius * 1000.0),
 		roundi(float(_fab("blend", 0.25)) * 1000.0))
 	return { "op": op, "tool": tool_name }
 
@@ -340,12 +345,15 @@ func _tier_name(player_id: String, action: String) -> String:
 
 ## Host: the brush dig of an aim (`plan` was non-empty). The result is `mine_block`'s: `{ success, material, quantity,
 ## position, player_id }` (`material`/`quantity` the first and largest yield), plus `units` for the whole dig.
+## Phase 325 — a brush that cuts nothing fails with `no_cut`: the caller falls back to the single slab, which is what
+## the hold's timer resolved (`work_target` times the slab when the brush previews empty).
 func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) -> Dictionary:
 	var op: Dictionary = p["op"]
 	var tool_name: String = p["tool"]
 	var fail := { "success": false, "material": "", "quantity": 0, "position": world_pos, "player_id": player_id }
 	var result := preview(op, tool_name)
 	if (result["tiles"] as Array).is_empty():
+		fail["no_cut"] = true
 		return fail
 	var inventory: Node = e.inventory_for(player_id)
 	var y := yield_of(result, _remainders_of(player_id))

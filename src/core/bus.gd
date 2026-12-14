@@ -141,6 +141,7 @@ signal block_edit_intent(action: String, position: Vector3, normal: Vector3, mat
 ## Phase 263 — host → the editing client: its predicted edit `seq` was applied (just before the `block_changed`
 ## that carries it) or refused. PR #648 review: an applied one carries the span the host resolved
 ## (`{ tile: Vector2i, bottom, top }`, `{}` when the host sent none), which the client compares with its own.
+## Phase 325: a refused one carries `{ reason }` there (`EditPrediction.ROLLBACK_REASONS`).
 signal block_edit_acked(seq: int, accepted: bool, span: Dictionary)
 
 ## Phase 303 — a newcomer spawned at `centre` (world XZ): the host lays the fabric minimum of boulders round it.
@@ -150,7 +151,8 @@ signal newcomer_boulders_requested(centre: Vector2, player_id: String)
 ## the answer to a client's prediction can carry it.
 signal block_edit_span(tile: Vector2i, bottom: float, top: float)
 
-## Phase 263 — client: a predicted edit was rolled back (`reason`: "refused" by the host, or "timeout").
+## Phase 263 — client: a predicted edit was rolled back (`reason`: "refused" by the host, or "timeout"; Phase 325:
+## "changed" / "claimed" when the host's completion check found the target or the land changed during the hold).
 signal block_edit_rolled_back(action: String, reason: String)
 
 ## Host → clients: authoritative result of a block edit, applied via
@@ -720,6 +722,9 @@ signal work_start_requested(kind: String, tree_id: String, position: Vector3, no
 signal work_cancel_requested(player_id: String)
 ## Host -> the worker alone: the duration the host will wait, the action (`dig` / `mine` / `chop`) and the material.
 signal work_started(key: String, duration: float, action: String, material: String)
+## Phase 325 — host -> the worker alone: its dig cannot be done, said at the start instead of after the hold
+## (`reason`: a `VoxelEdit.dig_refusal` reason, `out_of_reach`, or "" with nothing to tell). No bar fills.
+signal work_refused(reason: String)
 ## #629 — host: `player_id`'s work on target `key` (a `WorkHost` key) began, lasting `duration` seconds, or ended
 ## (`duration` 0). Drives the crack / shake mark every player in range sees (`WorkMarkWiring`).
 signal work_mark_changed(player_id: String, key: String, duration: float)

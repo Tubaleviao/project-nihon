@@ -120,6 +120,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/station_placement_tests.gd",   # Phase 268
 	"res://src/tests/suites/crafting_window_tests.gd",   # Phase 269
 	"res://src/tests/suites/predicted_edit_tests.gd",   # Phase 263
+	"res://src/tests/suites/dig_refusal_tests.gd",   # Phase 325
 	"res://src/tests/suites/audio_tests.gd",   # Phase 275
 	"res://src/tests/suites/sound_wiring_tests.gd",   # Phase 276
 	"res://src/tests/suites/tree_model_tests.gd",   # Phase 283

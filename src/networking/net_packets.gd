@@ -1,5 +1,6 @@
 extends RefCounted
 ## Packets: the network profile (and its `--net-profile` boot apply), the client-to-host router `_route_c2h`, the `send_*` helpers for combat, work, gestures, held items, carcasses and admin, the intent forwarders, the receive-side seq dedup in front of the router, the trade-invite party lookup, the block damage broadcast and block-edit validation (reach check included). Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: state relay and looks (`net_relay.gd`) or the host session (`net_session.gd`).
+## Planned split: suggested, no phase yet: the timed-work handlers (`_work_claimed`, `_work_intent`, `_refuse_work`, `_log_refusal`) and the edit answers to a net_work.gd.
 
 const HeldItem := preload("res://src/character/held_item.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
@@ -1000,10 +1001,13 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
 			else:
 				sl.Diag.error("NetworkingSlice: unknown block_edit_intent action '%s'" % action)
-			# Nothing applied it (the edit's `block_changed` clears the mark): the prediction is refused.
+			# Nothing applied it (the edit's `block_changed` clears the mark): the prediction is refused (Phase 325: with
+			# the completion check's reason, logged).
 			if not _edit_ack.is_empty():
+				var why := str(_edit_ack.get("reason", "refused"))
 				_edit_ack = {}
-				_refuse_edit(sender, seq)
+				_log_refusal(sender, seq, action, why, ipos, inorm, iexact)
+				_refuse_edit(sender, seq, why)
 		"tree_chop_intent":
 			# Phase 36 — same two rules as block_edit_intent. The intent names only
 			# a tree id, so the reach check resolves the tree's own position through
@@ -1243,8 +1247,11 @@ func _work_claimed(sender: int, kind: String, tree_id: String, pos: Vector3, nor
 		return true
 	var actor: String = sl._actor_id(sender)
 	var t: Dictionary = host.resolve(actor, kind, tree_id, pos, normal, exact)
+	var session: Dictionary = host.sessions.session(actor)
 	if t.is_empty() or not host.claim(actor, str(t["key"]), Time.get_ticks_msec() * 0.001, true, str(t.get("plan", ""))):
-		sl.Diag.warn("NetworkingSlice: %s completion from peer %d before the host's timer — dropped" % [kind, sender])
+		if not _edit_ack.is_empty():
+			_edit_ack["reason"] = host.claim_refusal(session, t)   # Phase 325: `claimed`, `changed` or `refused`
+		sl.Diag.warn("NetworkingSlice: %s completion from peer %d refused (start check '%s') — dropped" % [kind, sender, str(host.last_refusal)])
 		return false
 	GameBus.work_anim_changed.emit(sender, "")
 	return true
@@ -1272,6 +1279,7 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 		pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
 		exact = sl.WorldPos.pos_from_packet(payload) if payload.has("pk") else {}
 		if not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH):
+			_refuse_work(sender, kind, "out_of_reach")
 			return
 	else:
 		return
@@ -1279,6 +1287,18 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 	if bool(r["ok"]):
 		GameBus.work_anim_changed.emit(sender, str(r["action"]))   # Phase 281: the host's copy, then peers in range
 		sl._deliver(sender, { "type": "work_started", "key": r["key"], "duration": r["duration"], "action": r["action"], "material": r["material"] })
+	else:
+		_refuse_work(sender, kind, str(r.get("reason", "")))
+
+## Phase 325 — a dig that cannot be done is refused at its start, with its reason (`WorkRefusal`): no bar fills.
+func _refuse_work(sender: int, kind: String, reason: String) -> void:
+	if kind == "block":
+		sl._deliver(sender, { "type": "work_refused", "reason": reason })
+
+## Phase 325 — a refused mine's log line (`WorkHost.log_refusal`): the edit number, actor, reason and the tile.
+func _log_refusal(sender: int, seq: int, action: String, why: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:
+	if action == "mine" and _work_host() != null:
+		_work_host().log_refusal(seq, sl._actor_id(sender), why, pos, normal, exact)
 
 # --- Phase 263: answers to a client's predicted edit ---
 
@@ -1297,11 +1317,13 @@ static func edit_seq_of(payload: Dictionary) -> int:
 	var n := int(v)
 	return n if n > 0 and n < (1 << 31) and float(n) == float(v) else 0
 
-func _refuse_edit(peer: int, seq: int) -> void:
+## Phase 325 — `reason`: `EditPrediction.ROLLBACK_REASONS` (`changed` / `claimed` from the completion, else `refused`).
+func _refuse_edit(peer: int, seq: int, reason: String = "refused") -> void:
 	if seq <= 0:
 		return
 	edit_refusals_sent += 1
-	sl._deliver(peer, { "type": "block_edit_refused", "edit_seq": seq })
+	sl._deliver(peer, { "type": "block_edit_refused", "edit_seq": seq, "reason": reason })
+
 
 ## PR #648 review — host: the span the edit an intent asked for changed, `[tile x, tile z, bottom, top]`.
 func on_block_edit_span(tile: Vector2i, bottom: float, top: float) -> void:

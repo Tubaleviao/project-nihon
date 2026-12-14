@@ -76,6 +76,7 @@ func _ready() -> void:
 	shovel_mode.size = HINT_SIZE
 	add_child(shovel_mode)
 	GameBus.work_started.connect(_on_started)
+	GameBus.work_refused.connect(_on_refused)
 	GameBus.player_damaged.connect(_on_damaged)
 	get_viewport().size_changed.connect(place)
 	place()
@@ -283,6 +284,18 @@ func _on_started(key: String, duration: float, action: String, material: String)
 	_material = material
 	_elapsed = 0.0
 	_refresh()
+
+## Phase 325 — the host refused the start: the hold stops before any bar fills and restarts only on a fresh press
+## (or a chained dig's next target). An answer that comes once the bar runs belongs to a start already left.
+func _on_refused(_reason: String) -> void:
+	if _target.is_empty() or _started:
+		return
+	_target = {}
+	_chain_from = {}
+	_stale_dug = {}
+	_waiting = 0.0
+	_show_bar(false)
+	_gave_up = true
 
 ## Being hit cancels the work; it restarts only on a fresh press.
 func _on_damaged(_damage: float, _attacker: String, target: String) -> void:

@@ -4,6 +4,7 @@ extends "res://src/core/wiring.gd"
 ## `WorkHost` through `NetworkingSlice.work_host`.
 
 const WorkHost := preload("res://src/core/work_host.gd")
+const WorkRefusal := preload("res://src/core/work_refusal.gd")
 
 var host := WorkHost.new()
 
@@ -13,6 +14,7 @@ func _connect_all() -> void:
 	if root._networking != null:
 		root._networking.set_meta("work_host", host)
 	connect_bus(GameBus.work_start_requested, _on_start)
+	connect_bus(GameBus.work_refused, _on_refused)
 	connect_bus(GameBus.work_cancel_requested, _on_cancel)
 	connect_bus(GameBus.player_damaged, _on_damaged)
 
@@ -30,6 +32,15 @@ func _on_start(kind: String, tree_id: String, position: Vector3, normal: Vector3
 	var r := host.start(player_id, kind, tree_id, position, normal, exact, Time.get_ticks_msec() * 0.001)
 	if bool(r["ok"]):
 		GameBus.work_started.emit(str(r["key"]), float(r["duration"]), str(r["action"]), str(r["material"]))
+	elif kind == "block":
+		GameBus.work_refused.emit(str(r.get("reason", "")))   # Phase 325: refused before any time is spent
+
+## Phase 325 — this player's refused start, told with its reason's line (a needs-pick refusal is told by the host's
+## own Phase 303 notice; nothing to dig needs no line).
+func _on_refused(reason: String) -> void:
+	var key := WorkRefusal.key(reason)
+	if key != "":
+		GameBus.system_message.emit(key, [], "")
 
 func _on_cancel(player_id: String) -> void:
 	if root._is_client:

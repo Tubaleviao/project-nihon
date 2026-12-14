@@ -39,12 +39,22 @@ func _init(slice: Node) -> void:
 	_roads = RoadLaying.new(slice, self)
 
 func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: String = "", exact: Dictionary = {}) -> Dictionary:
+	# Phase 325 — land the actor may not dig and a block they may not take apart are refused before anything else (the
+	# work hold was refused for them up front; this covers a hold the land changed under, and the host's own player).
+	var why := dig_refusal(player_id, world_pos, normal, exact)
+	if why == "newcomer_ground" or why == "foreign_circle" or why == "no_permission":
+		if not s._is_remote_actor(player_id):
+			GameBus.system_message.emit("work.refused.%s" % why, [], player_id)
+		return { "success": false, "material": "", "quantity": 0, "position": world_pos, "player_id": player_id, "reason": why }
 	# Phase 300 — a dig with a brush of at least the fabric's minimum radius is one brush op; the single slab below
 	# is its smallest case (and the only way to take a placed block).
 	if brush_enabled:
 		var brush: Dictionary = _dig.plan(world_pos, normal, player_id, exact)
 		if not brush.is_empty():
-			return _dig.dig(brush, world_pos, normal, player_id)
+			var dug: Dictionary = _dig.dig(brush, world_pos, normal, player_id)
+			if not bool(dug.get("no_cut", false)):
+				return dug
+			# Phase 325 — a brush that cuts nothing takes the slab the hold was timed for.
 	# Resolve the span BEFORE spending tool durability, so a blocked mine never
 	# consumes the held pick (the repo's standing atomic-refusal rule).
 	var probe = s._resolve_edit_tile("mine", world_pos, normal, exact)
@@ -1165,6 +1175,72 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 	if natural:
 		material = str(_natural_yield(tile, span)["material"])
 	return { "material": material, "natural": natural, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])] }
+
+## Phase 325 — why `player_id` may not dig at the aim, decided before the hold is timed and again at its completion,
+## or "" when the dig is allowed. Every reason is one the player can be told up front:
+##   nothing          no span to dig there (air, bedrock, a closed site)
+##   newcomer_ground  natural ground on a newcomer ground's protected centre (`NewcomerGrounds.in_claim_zone`, the
+##                    zone block placement and ground shaping already keep): a spawn is never dug out either
+##   foreign_circle   natural ground inside another clan's circle (`foreign_circle_at`, as for building): the land
+##                    is that clan's
+##   no_permission    a placed block whose structure lets the actor edit but not take apart (`plan_mine`)
+##   needs_pick       natural rock or ore with no working pick in hand (Phase 303)
+## A placed block of someone else's is not refused here: a hit on it damages it (Phase 205), however long it takes.
+## A brush checks every tile it would cut, so a dig beside a circle never reaches into it. A dig never claims land.
+func dig_refusal(player_id: String, world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> String:
+	var tgt := work_target(world_pos, normal, exact)
+	if tgt.is_empty():
+		return "nothing"
+	var probe: Dictionary = s._resolve_edit_tile("mine", world_pos, normal, exact)
+	var tile: Vector2i = probe["tile"]
+	var inventory: Node = s.inventory_for(player_id)
+	if not bool(tgt["natural"]):
+		if s.structures != null and s.structures.has_method("plan_mine"):
+			var span: Dictionary = s._mine_span(s.get_runs_at_tile(tile), world_pos, normal)
+			var plan: Dictionary = s.structures.plan_mine(player_id, tile, float(span["bottom"]), float(span["top"]),
+				_method_of(s._held_pick(inventory), _held_axe(inventory)))
+			if str(plan["verdict"]) == "refused" and str(plan.get("reason", "")) == "no_permission":
+				return "no_permission"
+		return ""
+	var tiles: Array = [tile]
+	if brush_enabled:
+		var brush: Dictionary = _dig.plan(world_pos, normal, player_id, exact)
+		if not brush.is_empty():
+			for t in _dig.preview(brush["op"], str(brush["tool"]))["tiles"]:
+				var bt := Vector2i(int(t[0]), int(t[1]))
+				if not tiles.has(bt):
+					tiles.append(bt)
+	var where := land_refusal(player_id, tiles)
+	if where != "":
+		return where
+	if needs_pick(true, str(tgt["material"]), inventory):
+		return "needs_pick"
+	return ""
+
+## Phase 325 — "newcomer_ground" or "foreign_circle" when any of `tiles` lies on land `player_id` may not dig, else "".
+func land_refusal(player_id: String, tiles: Array) -> String:
+	var seed_v: int = s._world_seed()
+	var st: Node = s.structures
+	for t: Vector2i in tiles:
+		var xz := Vector2((float(t.x) + 0.5) * s.TILE_SIZE, (float(t.y) + 0.5) * s.TILE_SIZE)
+		if NewcomerGrounds.in_claim_zone(seed_v, xz.x, xz.y):
+			return "newcomer_ground"
+		if st != null and st.has_method("foreign_circle_at") and int(st.foreign_circle_at(player_id, xz)) != 0:
+			return "foreign_circle"
+	return ""
+
+## Phase 325 — what the host logs about a dig it refused: the tile, whether it lies in a newcomer ground's claim zone,
+## the clan circle (sid, 0 for none) of a clan the actor is not in, and what is there (natural or placed, the yield).
+func dig_context(player_id: String, world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> String:
+	var probe: Dictionary = s._resolve_edit_tile("mine", world_pos, normal, exact)
+	var tile: Vector2i = probe["tile"]
+	var xz := Vector2((float(tile.x) + 0.5) * s.TILE_SIZE, (float(tile.y) + 0.5) * s.TILE_SIZE)
+	var st: Node = s.structures
+	var circle: int = int(st.foreign_circle_at(player_id, xz)) if st != null and st.has_method("foreign_circle_at") else 0
+	var tgt := work_target(world_pos, normal, exact)
+	return "tile=%d,%d aim_y=%.2f top=%.2f newcomer_zone=%s foreign_circle=%d target=%s" % [tile.x, tile.y, world_pos.y,
+		s.column_top_at_tile(tile), str(NewcomerGrounds.in_claim_zone(s._world_seed(), xz.x, xz.y)), circle,
+		"none" if tgt.is_empty() else "%s:%s" % ["natural" if bool(tgt["natural"]) else "placed", str(tgt["material"])]]
 
 ## Phase 303 — only a pick takes natural rock or ore: true when the yield of a natural `material` is rock or ore
 ## and `inventory` holds no working pick. Placed blocks keep their own rules (`StructureSlice.plan_mine`).
