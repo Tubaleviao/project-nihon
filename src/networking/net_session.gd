@@ -952,7 +952,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 226 — what is cached is the ACCOUNT (the player id is the character it entered as).
 			var account := str(payload.get("account", ""))
 			sl.claimed_player_id = account if account != "" else str(payload.get("player_id", ""))
-			sl.own_character_id = str(payload.get("player_id", ""))
+			if sl.own_character_id == "":   # #866 review: once per connection, so one host cannot fill the store with ids
+				sl.own_character_id = str(payload.get("player_id", ""))
 			sl.claimed_handle = str(payload.get("handle", ""))
 			GameBus.player_identity_assigned.emit(sl.claimed_player_id)
 			var admin: Variant = payload.get("admin", false)

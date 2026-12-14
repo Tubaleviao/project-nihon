@@ -20,6 +20,8 @@ func register() -> void:
 	_run_test("character import: a full ledger refuses a new key and never forgets an old one (#866)", _test_ledger_full)
 	_run_test("character import: the client store caps characters and keeps only the assigned one (#866)", _test_store_bounds)
 	_run_test("character import: XP imported on B travels on to C with B's (#866)", _test_chain_a_b_c)
+	_run_test("character import: the ledger is a watermark per issuer and character, in any presented order (#866)", _test_watermark)
+	_run_test("character import: one issuer's flood never pushes out or crowds out another's deltas (#866)", _test_store_flood)
 
 func _xp_total(r: Dictionary) -> int:
 	var t := 0
@@ -208,8 +210,8 @@ func _test_ledger_full() -> void:
 	var d := ProgressDelta.make(a, first, "c1", { "Mining": 10 }, 1)
 	assert_eq(int(imp.evaluate(first, [d], 500, NOW)["applied"]), 1, "the first key imports")
 	# Fill the ledger with other keys (an entry needs nothing applied to be faked here: only the count matters).
-	for i in CharacterImport.MAX_KEYS - 1:
-		imp._applied["k%d" % i] = { "x#1": true }
+	for i in CharacterImport.MAX_LEDGER_KEYS - 1:
+		imp._applied["k%d" % i] = { "x|c": 1 }
 	var late := str(PlayerKey.ephemeral()["fingerprint"])
 	var r := imp.evaluate(late, [ProgressDelta.make(a, late, "c2", { "Mining": 10 }, 1)], 500, NOW)
 	assert_eq(str(r["reason"]), CharacterImport.R_FULL, "a new key past the cap is refused whole")
@@ -290,4 +292,65 @@ func _test_chain_a_b_c() -> void:
 	reg_a.free()
 	reg_b.free()
 	reg_c.free()
+	_rm_tree(root)
+
+func _test_watermark() -> void:
+	var a := HostKey.ephemeral()
+	var pk := str(PlayerKey.ephemeral()["fingerprint"])
+	# One issuer numbers a key's deltas across its characters: x gets 0..2, y gets 3.
+	var x := [ProgressDelta.make(a, pk, "x", { "Mining": 10 }, 0), ProgressDelta.make(a, pk, "x", { "Mining": 10 }, 1),
+			ProgressDelta.make(a, pk, "x", { "Mining": 10 }, 2)]
+	var y := ProgressDelta.make(a, pk, "y", { "Mining": 7 }, 3)
+	var imp := CharacterImport.new("other", "open")
+	assert_eq(_xp_total(imp.evaluate(pk, [y], 500, NOW)), 7, "y's delta applies")
+	var r := imp.evaluate(pk, [x[2], x[0], x[1]], 500, NOW + 1)
+	assert_eq(_xp_total(r), 30, "x's lower sequences still apply after y's, in any presented order")
+	assert_eq(_xp_total(imp.evaluate(pk, x + [y], 500, NOW + 2)), 0, "and none of them twice")
+	# The daily cap stops a source at its first refusal, so the watermark never jumps over an unapplied delta.
+	var cap := int(CharacterImport.default_bounds()["maxXpPerKeyPerDay"])
+	var per := int(CharacterImport.default_bounds()["maxXpPerDelta"])
+	var big: Array = []
+	for i in cap / per + 2:
+		big.append(ProgressDelta.make(a, pk, "z", { "Mining": per }, 10 + i))
+	var day := CharacterImport.new("other", "open")
+	var first := day.evaluate(pk, big, 500, NOW)
+	var applied := int(first["applied"])
+	assert_true(applied < big.size(), "the day's cap stops the import")
+	var next := day.evaluate(pk, big, 500, NOW + 86400)
+	assert_eq(int(next["applied"]), mini(big.size() - applied, cap / per), "the next day the rest applies, none lost")
+	# A save from before #866 (exact pairs) loads as a mark for every character of that issuer.
+	var old := CharacterImport.new("other", "open")
+	old.load_save({ "applied": { pk: { "%s#%d" % [str(a["fingerprint"]), 1]: true } }, "daily": {} })
+	assert_eq(int(old.evaluate(pk, x, 500, NOW)["applied"]), 1, "an old save's pair still refuses what it covered")
+
+func _test_store_flood() -> void:
+	var root := "user://test_delta_flood_866/"
+	_rm_tree(root)
+	DirAccess.make_dir_recursive_absolute(root)
+	var real := HostKey.ephemeral()
+	var junk := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	DeltaStore._presented_from = ""
+	for i in 3:
+		assert_true(DeltaStore.store(ProgressDelta.make(real, fp, "c", { "Mining": 5 }, i), fp, root, "c"), "a real delta")
+	# Fill the file to the cap with the flood (signing 512 deltas is slow; the store reads back only the form),
+	# then one more stored for real makes the store evict.
+	var template := ProgressDelta.make(junk, fp, "c", { "Mining": 1 }, 0)
+	var list := DeltaStore.load_for("c", root)
+	for i in DeltaStore.MAX_KEPT - list.size():
+		var d := template.duplicate(true)
+		d["sequence"] = 1000 + i
+		list.append(d)
+	var f := FileAccess.open(root.path_join("c").path_join(DeltaStore.FILE), FileAccess.WRITE)
+	f.store_string(JSON.stringify(list))
+	f.close()
+	assert_true(DeltaStore.store(ProgressDelta.make(junk, fp, "c", { "Mining": 1 }, 5000), fp, root, "c"), "one more from the flood")
+	var kept := DeltaStore.load_for("c", root)
+	assert_eq(kept.size(), DeltaStore.MAX_KEPT, "the store stays bounded")
+	assert_eq(kept.filter(func(d): return d["issuerKey"] == real["fingerprint"]).size(), 3, "the real host's deltas all stay")
+	var shown := DeltaStore.to_present(fp, root)
+	assert_eq(shown.filter(func(d): return d["issuerKey"] == real["fingerprint"]).size(), 3, "and are presented beside the flood")
+	var reals := shown.filter(func(d): return d["issuerKey"] == real["fingerprint"])
+	assert_eq(int(reals[0]["sequence"]), 2, "newest first")
+	assert_eq(int(shown[0]["sequence"]), 5000, "the newest of all leads")
 	_rm_tree(root)

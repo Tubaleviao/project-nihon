@@ -49,7 +49,19 @@ static func store(delta: Variant, own_fingerprint: String, root: String = "", ow
 			return true
 	list.append(delta)
 	if list.size() > MAX_KEPT:
-		list = list.slice(list.size() - MAX_KEPT)
+		# #866 review: the oldest delta of the issuer holding the most goes, so one host's flood never pushes out
+		# another's (a host chooses the character id it signs for, and may know ours from what a join presented).
+		var count := {}
+		for d in list:
+			count[d["issuerKey"]] = int(count.get(d["issuerKey"], 0)) + 1
+		var top: Variant = null
+		for k in count:
+			if top == null or int(count[k]) > int(count[top]):
+				top = k
+		for i in list.size():
+			if list[i]["issuerKey"] == top:
+				list.remove_at(i)
+				break
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir.path_join(FILE), FileAccess.WRITE)
 	if f == null:
@@ -120,9 +132,7 @@ static func to_present(own_fingerprint: String, root: String = "", character: St
 		if seen.has(c):
 			continue
 		seen[c] = true
-		var list := load_for(c, root)
-		list.reverse()
-		for d in list:
+		for d in _round_robin(load_for(c, root)):
 			if str(d["playerKey"]) != own_fingerprint:
 				continue
 			bytes += JSON.stringify(d).length()
@@ -133,6 +143,24 @@ static func to_present(own_fingerprint: String, root: String = "", character: St
 		queue.append_array(origins_of(c, root))
 	if not out.is_empty():
 		_presented_from = cid
+	return out
+
+## `list` (oldest first) newest first, one issuer at a time in turn, so one issuer's many deltas cannot crowd out the
+## others' from the MAX_PRESENT a join may carry.
+static func _round_robin(list: Array) -> Array:
+	var by_issuer := {}
+	for i in range(list.size() - 1, -1, -1):
+		var k: Variant = list[i]["issuerKey"]
+		if not by_issuer.has(k):
+			by_issuer[k] = []
+		by_issuer[k].append(list[i])
+	var out: Array = []
+	var depth := 0
+	while out.size() < list.size():
+		for k in by_issuer:
+			if depth < (by_issuer[k] as Array).size():
+				out.append(by_issuer[k][depth])
+		depth += 1
 	return out
 
 static func _add_origin(cid: String, origin: String, root: String) -> void:

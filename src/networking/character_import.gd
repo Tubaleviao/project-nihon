@@ -15,11 +15,14 @@ const ProgressDelta := preload("res://src/networking/progress_delta.gd")
 const POLICY_LOCAL := "local"
 const POLICY_TRUSTED := "trusted"
 const POLICY_OPEN := "open"
-## Keys whose rate counters are kept, and applied pairs kept per key (memory bounds). The applied ledger is never
-## evicted (#866: dropping a key's ledger would let its deltas apply again): once MAX_KEYS keys have applied deltas,
-## a new key's import is refused whole (`R_FULL`) and the character starts fresh.
+## Keys whose rate counters are kept (`_recent` is evicted oldest first: it only slows imports down).
 const MAX_KEYS := 4096
-const MAX_LEDGER := 8192
+## The applied ledger is never evicted (#866: dropping a key's entry would let its deltas apply again). It is compact,
+## one sequence watermark per (key, issuer, character), so it holds this many keys; past it a new key's import is
+## refused whole (`R_FULL`) and the character starts fresh. Sources (issuer, character) kept per key: a delta from one
+## more is refused (`R_FULL`).
+const MAX_LEDGER_KEYS := 65536
+const MAX_SOURCES := 64
 const POLICIES := [POLICY_LOCAL, POLICY_TRUSTED, POLICY_OPEN]
 
 const R_MALFORMED := "import.refused.malformed"
@@ -40,7 +43,10 @@ var policy := POLICY_LOCAL
 var trusted: Array = []
 var own_fingerprint := ""
 var bounds := {}
-## { player key: { "<issuer>#<sequence>": true } }
+## { player key: { "<issuer>|<character>": highest applied sequence } }. Deltas are applied in ascending (source,
+## sequence) order and a source stops at its first daily-cap refusal, so every sequence at or under the watermark was
+## applied or passed over. An issuer numbers one key's deltas across its characters, hence one mark per character.
+## A save from before #866 held exact pairs without the character: they load as "<issuer>|", a mark for every character.
 var _applied := {}
 ## { player key: { "day": int, "xp": int } }
 var _daily := {}
@@ -74,7 +80,7 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	if payload_bytes > int(bounds["maxFileBytes"]):
 		out["reason"] = R_SIZE
 		return out
-	if not _applied.has(player_key) and _applied.size() >= MAX_KEYS:
+	if not _applied.has(player_key) and _applied.size() >= MAX_LEDGER_KEYS:
 		out["reason"] = R_FULL
 		return out
 	_evict(_recent)   # bounded memory: keys are free to make
@@ -89,24 +95,27 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	var daily: Dictionary = _daily.get(player_key, { "day": day, "xp": 0 })
 	if int(daily["day"]) != day:
 		daily = { "day": day, "xp": 0 }
-	var seen_now := {}
+	ledger = ledger.duplicate()
 	var xp := {}
-	for i in (deltas as Array).size():
+	var stopped := {}   # issuers past a daily-cap refusal in this import
+	for i in _ascending(deltas as Array):
 		var d: Variant = (deltas as Array)[i]
-		var why := _refusal(player_key, d, ledger, seen_now, daily)
+		var why := _refusal(player_key, d, ledger, daily)
+		var src := _source(d) if ProgressDelta.well_formed(d) else ""
+		if why == "" and stopped.has(src):
+			why = R_CAP_DAY
+		if why == "" and not ledger.has(src) and ledger.size() >= MAX_SOURCES:
+			why = R_FULL
 		if why != "":
 			out["refused"].append({ "index": i, "reason": why })
-			continue
-		if ledger.size() >= MAX_LEDGER:
-			out["refused"].append({ "index": i, "reason": R_COUNT })
+			if why == R_CAP_DAY:
+				stopped[src] = true
 			continue
 		var total := 0
 		for s in d["skillXp"]:
 			xp[s] = int(xp.get(s, 0)) + int(d["skillXp"][s])
 			total += int(d["skillXp"][s])
-		var id := "%s#%d" % [d["issuerKey"], int(d["sequence"])]
-		seen_now[id] = true
-		ledger[id] = true
+		ledger[src] = int(d["sequence"])
 		daily["xp"] = int(daily["xp"]) + total
 		out["applied"] += 1
 	if ledger.is_empty():   # nothing applied, nothing to remember: a key that never imported takes no ledger slot
@@ -116,6 +125,21 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	_daily[player_key] = daily
 	out["xp"] = xp
 	return out
+
+static func _source(d: Dictionary) -> String:
+	return "%s|%s" % [str(d["issuerKey"]), str(d["characterId"])]
+
+## The indices of `deltas`: well-formed ones by (source, sequence) ascending, then the rest (refused as malformed).
+static func _ascending(deltas: Array) -> Array:
+	var good: Array = []
+	var bad: Array = []
+	for i in deltas.size():
+		(good if ProgressDelta.well_formed(deltas[i]) else bad).append(i)
+	good.sort_custom(func(x: int, y: int) -> bool:
+		var ix := _source(deltas[x])
+		var iy := _source(deltas[y])
+		return ix < iy if ix != iy else int(deltas[x]["sequence"]) < int(deltas[y]["sequence"]))
+	return good + bad
 
 ## The day counters of keys with no ledger, and of other days, matter no more: drop them past MAX_KEYS.
 func _prune_daily(day: int) -> void:
@@ -130,7 +154,7 @@ static func _evict(table: Dictionary) -> void:
 	while table.size() >= MAX_KEYS:
 		table.erase(table.keys()[0])
 
-func _refusal(player_key: String, d: Variant, ledger: Dictionary, seen_now: Dictionary, daily: Dictionary) -> String:
+func _refusal(player_key: String, d: Variant, ledger: Dictionary, daily: Dictionary) -> String:
 	# Cheap field checks first: the signature check (ed25519 in GDScript) is the costly one and the input is untrusted.
 	if not ProgressDelta.well_formed(d):
 		return R_MALFORMED
@@ -141,8 +165,8 @@ func _refusal(player_key: String, d: Variant, ledger: Dictionary, seen_now: Dict
 		return R_OWN
 	if policy == POLICY_TRUSTED and not issuer in trusted:
 		return R_ISSUER
-	var id := "%s#%d" % [issuer, int(d["sequence"])]
-	if ledger.has(id) or seen_now.has(id):
+	var seq := int(d["sequence"])
+	if seq <= int(ledger.get(_source(d), -1)) or seq <= int(ledger.get(issuer + "|", -1)):
 		return R_DUPLICATE
 	var total := 0
 	for s in d["skillXp"]:
@@ -175,7 +199,17 @@ func load_save(data: Variant) -> void:
 	if a is Dictionary:
 		for k in a:
 			if k is String and a[k] is Dictionary:
-				_applied[k] = (a[k] as Dictionary).duplicate()
+				var marks := {}
+				for e in a[k]:
+					var src := str(e)
+					var seq: Variant = a[k][e]
+					if src.contains("#"):   # a save from before #866: { "<issuer>#<sequence>": true }
+						seq = src.get_slice("#", 1).to_int()
+						src = src.get_slice("#", 0) + "|"
+					if src.contains("|") and _whole(seq):
+						marks[src] = maxi(int(marks.get(src, -1)), int(seq))
+				if not marks.is_empty():
+					_applied[k] = marks
 	var dd: Variant = data.get("daily", {})
 	if dd is Dictionary:
 		for k in dd:
