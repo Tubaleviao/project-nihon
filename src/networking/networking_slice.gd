@@ -1460,7 +1460,8 @@ func request_handshake() -> void:
 		_m3.send_roster_intent("list")
 		return
 	_deliver(1, { "type": "join_intent", "friend_code": friend_code, "character": chosen_character,
-		"protocol": _m3.ServerStatus.PROTOCOL_VERSION, "game_version": _m3.ServerStatus.game_version() })   # Phase 297, #706
+		"protocol": _m3.ServerStatus.PROTOCOL_VERSION, "game_version": _m3.ServerStatus.game_version(),   # Phase 297, #706
+		"deltas": _m3.DeltaStore.to_present(str(_m3.player_key.get("fingerprint", "")), "", chosen_character)})   # Phase 230
 
 ## Phase 53 — host side: tell the peer where it was placed when there is something to say (an
 ## unknown friend code fell back to the normal search). The message is a catalog key, short, and
@@ -1478,6 +1479,8 @@ func _on_player_joined(peer_id: int, player_id: String, _reconnected: bool) -> v
 	if _role != Role.HOST or _is_local_peer(peer_id):
 		return
 	set_player_id(peer_id, player_id)
+	if _m3.portability != null and player_registry != null:   # Phase 230
+		_m3.portability.on_joined(player_registry, peer_id, player_id, _m2.join_auth.fingerprint_of(peer_id))
 
 ## True when `peer_id` is this machine's own id (the host's own player), which
 ## needs no wire handshake.

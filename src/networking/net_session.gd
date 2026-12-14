@@ -11,10 +11,14 @@ const ServerStatus := preload("res://src/networking/server_status.gd")
 const StatusServer := preload("res://src/networking/status_server.gd")
 const RegistryHeartbeat := preload("res://src/networking/registry_heartbeat.gd")
 const HostTls := preload("res://src/networking/host_tls.gd")   # Phase 323
+const PortabilityHost := preload("res://src/networking/portability_host.gd")
+const DeltaStore := preload("res://src/networking/delta_store.gd")
 const HostKey := preload("res://src/networking/host_key.gd")   # Phase 299
 const RegistryServer := preload("res://src/networking/registry_server.gd")
 ## Phase 299 — this host's signing key (`HostKey`), loaded when it starts hosting; {} before.
 var host_key: Dictionary = {}
+## Phase 230 — issues and imports progress deltas (host only).
+var portability: RefCounted
 ## Phase 299 — client: the host key the host's hello named (hex), "" before a hello.
 var hello_host_key: String = ""
 ## Phase 228 — client: this player's key (`PlayerKey`; game_root loads it, an empty one is made in memory on first
@@ -98,6 +102,8 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	dtls_cert_hash = HostTls.cert_hash(pair["cert"])
 	sl._attach_peer()
 	host_key = HostKey.load_or_create(str(opts.get("key_dir", opts.get("tls_dir", "user://"))))   # Phase 299
+	portability = PortabilityHost.new(host_key, str(opts.get("import_policy", "local")), opts.get("trusted_hosts", []),
+			str(opts.get("key_dir", opts.get("tls_dir", "user://"))))   # Phase 230
 	_max_clients = max_clients
 	_game_port = port
 	status_world_name = str(opts.get("world_name", status_world_name))
@@ -890,6 +896,10 @@ func _route_h2c(payload: Dictionary) -> void:
 				_check_host_cert(payload)   # Phase 228 review
 		"key_challenge":
 			_answer_key_challenge(payload)   # Phase 228
+		"progress_delta":
+			# Phase 230 — a delta the host signed for us: kept only when it verifies and names our own key.
+			if not player_key.is_empty():
+				DeltaStore.store(payload.get("delta", null), str(player_key.get("fingerprint", "")))
 		"key_accepted":
 			if not key_accepted and cert_verified:   # a link no server_hello vouched for cannot key the join
 				key_accepted = true

@@ -21,6 +21,7 @@ const OptionsWindow := preload("res://src/ui/options_window.gd")
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
 const RecentServers := preload("res://src/menu/recent_servers.gd")
 const NetAddress := preload("res://src/networking/net_address.gd")
+const CharacterImport := preload("res://src/networking/character_import.gd")
 const ServerProbe := preload("res://src/networking/server_probe.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
@@ -84,6 +85,8 @@ var _registries_edit: LineEdit = null
 var public_sort_by: String = PublicServers.SORT_PING
 var _public_check: CheckBox = null
 var _region_pick: OptionButton = null
+var _import_pick: OptionButton = null   # Phase 230: the world import policy
+var _trusted_edit: LineEdit = null     # Phase 230: host key fingerprints a `trusted` policy accepts
 var _options_button: Button = null
 var _options_window: Control = null   # Phase 225 — built on first use
 var _version_label: Label = null
@@ -202,8 +205,21 @@ func play_world(id: String) -> bool:
 	var choice := host_choice(w)
 	choice["public"] = _public_check != null and _public_check.button_pressed   # Phase 298
 	choice["region"] = RegistryWire.REGIONS[maxi(0, _region_pick.selected)] if _region_pick != null else ""
+	var policies := CharacterImport.POLICIES
+	choice["import_policy"] = str(policies[clampi(_import_pick.selected, 0, policies.size() - 1)]) if _import_pick != null else "local"   # Phase 230
+	choice["trusted_hosts"] = _trusted_list()
 	start_requested.emit(choice)
 	return true
+
+## Phase 230 — the fingerprints typed in the trusted-hosts field (separated by spaces or commas), bounded.
+func _trusted_list() -> Array:
+	var out: Array = []
+	if _trusted_edit == null:
+		return out
+	for part in _trusted_edit.text.replace(",", " ").split(" ", false):
+		if part.length() <= 100 and out.size() < 64:
+			out.append(part)
+	return out
 
 ## Submit the Join form. Returns "" when the join was requested, else the error key shown.
 ## Phase 299 — `host_key` (hex): the key a public row's host must name in its hello.
@@ -350,6 +366,19 @@ func _build_play(parent: Control) -> Control:
 		_region_pick.add_item(I18n.t("menu.region." + (str(r) if str(r) != "" else "none")))
 	_region_pick.tooltip_text = I18n.t("menu.public.col_region")
 	pub_row.add_child(_region_pick)
+	# Phase 230 — which characters' progress from other worlds this world accepts. `open` trusts anyone who runs a host.
+	var imp_row := HBoxContainer.new()
+	box.add_child(imp_row)
+	_import_pick = OptionButton.new()
+	for p in CharacterImport.POLICIES:
+		_import_pick.add_item(I18n.t("menu.world.import." + str(p)))
+	_import_pick.tooltip_text = I18n.t("menu.world.import.tip")
+	imp_row.add_child(_import_pick)
+	_trusted_edit = LineEdit.new()
+	_trusted_edit.placeholder_text = I18n.t("menu.world.import.hosts")
+	_trusted_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_trusted_edit.max_length = 2000
+	imp_row.add_child(_trusted_edit)
 	_button(box, "menu.world.create", func() -> void: create_world(_name_edit.text))
 	_button(box, "menu.back", func() -> void: show_page(PAGE_HOME))
 	return box

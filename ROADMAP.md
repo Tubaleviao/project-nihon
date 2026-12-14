@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,21 +40,23 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 230 | Characters across worlds: signed progress, an import policy per world |
-| 2 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 3 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 4 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 5 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 6 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 7 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 8 | 329 | Grass stops reflecting light like water |
-| 9 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 10 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 11 | 332 | Books move to a Writing Station |
-| 12 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 2 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
+| 3 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 4 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 5 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 6 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 7 | 329 | Grass stops reflecting light like water |
+| 8 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 9 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 10 | 332 | Books move to a Writing Station |
+| 11 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **230 done.** Characters across worlds: the host signs a progress delta for the skill XP a character gained in it
+  (autosave, shutdown), the client keeps the deltas, and a joining client presents them; the world's import policy
+  (`local`, `trusted`, `open`) and bounds decide what is added.
 - **228 done.** Keypair identity at runtime: the client's key in `user://identity/`, a challenge-response join
   (`join | host key fingerprint | nonce`) that gates every intent, accounts bound to key fingerprints, and a
   pre-Phase-228 id bound once to the first key that presents it. 230 signs progress with these keys.
@@ -2323,50 +2325,6 @@ it. Folded in #744: `ServerConnector`'s preload no longer shares a line in `game
 already runs under a 480 s CI deadline (a full local run is about 5 min). Two-family dedupe on the client is by the
 status answer, so a registry may list a host twice; a server that mirrors another's live status answer can still
 pose as its other family until Phase 299 signs entries.
-
-## Phase 230 — Characters across worlds
-
-Un-parked by the owner on 2026-12-11; needs Phase 228. Checked against the phases done since it was parked:
-a delta is issued per **character** (Phase 226) under the account's key, and the gear tiers of Phase 229 are what
-keep an imported master's skills from skipping the new world's early game. Deltas are files, so a post-quantum
-or hybrid signature (Phase 227) fits; their size counts toward the import's file-size cap.
-
-- Each host signs with the key and world id from Phase 228.
-- While a portable character is in a world, the host sends it a signed **progress delta** for the
-  skill XP gained there since the last delta: at every autosave and on a clean logout or host
-  shutdown. A dropped connection cannot be sent to, so it loses at most one autosave interval. The
-  client stores the deltas in `user://characters/<id>/`. The skill XP never comes from the client;
-  it comes from the host's signature over the host's own count.
-- **Import:** joining a world with policy `trusted` or `open`, the client presents the character's
-  name, appearance and its deltas. Skill XP comes only from verified deltas, never from a
-  client-held total. The host verifies every signature, refuses a delta whose player key is not the
-  key that signed the join (Phase 228), keeps only issuers its policy accepts, skips deltas it signed
-  itself (its own record already holds that XP), skips duplicates by (issuer, sequence) and adds the
-  XP. It records the applied (issuer, sequence) pairs per player key in its save, so presenting the
-  same deltas on the next join adds nothing. The character arrives with its name, appearance, skills
-  and cosmetics, and with no items, research, books or memberships. A world with policy `local`
-  ignores the import and offers a fresh character.
-- **Going home:** the home world applies its own policy the same way, so XP earned at a friend's
-  comes back only if home is `trusted` with that friend's host key (or `open`). A `local` home
-  keeps only its own XP.
-- **`open` trusts anyone who runs a host**, since anyone can make a host key and sign any count. It
-  is never the default, the options window says so, and it is bounded like every import.
-- The import is bounded: a maximum number of deltas, a maximum file size, a cap on XP per delta and
-  on XP imported per key per day (both from the fabric), and a rate limit on imports per key.
-- The policy is a host setting in the options window (Phase 225) and a `--import-policy` flag for a
-  dedicated server. All text through `I18n.t()`.
-
-**Acceptance criteria**
-- A suite test: host A signs a delta, host B with policy `trusted` listing A imports it and finds
-  the XP. With policy `local` the character starts fresh. With `trusted` not listing A, the delta is
-  ignored.
-- A suite test refuses a delta with a bad signature, a delta issued to another player key, a
-  duplicate (issuer, sequence), XP over the per-delta or per-day cap, and an import over the size
-  or count limit. None of them changes the record. Presenting an already applied delta set on a
-  second join, or a delta the importing host signed itself, adds no XP.
-- A suite test asserts an imported character has an empty inventory, no research and no clan.
-- A net harness step: a client plays on host A, gains skill XP, leaves, joins host B (`trusted` with
-  A) and has the XP, then goes back to A (`trusted` with B) and has the XP earned on B.
 
 ## Parked phases
 
