@@ -318,8 +318,7 @@ func use_surface(voxel: Node, built: Callable) -> void:
 	chunk_built = built
 
 ## Whether creatures have a voxel surface to walk on.
-func has_surface() -> bool:
-	return voxel_slice != null
+func has_surface() -> bool: return voxel_slice != null
 
 ## Phase 217 / #573 — how wide the fresh water at the tile's centre is (metres): 0 dry, INF a lake
 ## (`Hydrology.water_width_at`). A creature's path treats it as water unless it fords it.
@@ -328,9 +327,10 @@ func fresh_water_width(tile: Vector2i) -> float:
 	return Hydrology.water_width_at(_world_seed(), (float(tile.x) + 0.5) * ts, (float(tile.y) + 0.5) * ts)
 
 ## The walkable height (column top) of `tile`, or NAN when there is no surface or the chunk is not loaded.
-func surface_at_tile(tile: Vector2i) -> float:
-	return _surface.at(tile)
+func surface_at_tile(tile: Vector2i) -> float: return _surface.at(tile)
 
+## Phase 324 — the height a body stands at, at an exact position: the drawn ground there (see `CreatureSurface`).
+func ground_at(pos: Dictionary) -> float: return _surface.ground_at(pos)
 ## A tile's surface is read once within an AI tick (see `CreatureSurface`).
 func begin_surface_memo() -> void: _surface.begin()
 func end_surface_memo() -> void: _surface.end()
@@ -340,8 +340,7 @@ func lap_tiles() -> int:
 	return SeamWrap.world_tiles(TerrainSlice.circumference_chunks(), _chunk_size())
 
 ## Tile side in metres.
-func tile_size() -> float:
-	return _tile_size()
+func tile_size() -> float: return _tile_size()
 
 ## Phase 149 — fabric `movement` enum order (see `MOVEMENT_KINDS` in fabric/world/creatures/shared.js).
 const MOVE_GROUND := 0
@@ -412,7 +411,7 @@ func set_instance_pos(instance_id: String, pos: Dictionary, on_ground: bool = tr
 	if not _instances.has(instance_id):
 		return
 	if voxel_slice != null and on_ground:
-		var h := surface_at_tile(tile_of_pos(pos))
+		var h := ground_at(pos)   # Phase 324: the drawn ground at the exact spot, the one read of every mover
 		if not is_nan(h):
 			var l: Vector3 = pos["local"]
 			l.y = h + hover_of(instance_id)   # a flyer keeps its hover band above the surface
@@ -613,8 +612,8 @@ func _warn_missing_spawn_fields(creature_id: String, chance: Variant, density: V
 		Diag.warn("CreatureSlice: '%s' has no spawnChance/spawnDensity; spawning without a roll" % creature_id)
 
 func spawn_for_chunk(chunk_pos: Vector2i) -> void:
-	if not is_authoritative:
-		return   # clients receive creatures from host broadcasts
+	if not is_authoritative: return   # clients receive creatures from host broadcasts
+	_surface.restand_chunk(chunk_pos)   # Phase 324: creatures prespawned before this ground was built stand on it now
 	if terrain_slice != null and terrain_slice.has_method("get_height_at"):
 		SpawnFinder.prime_grounds(_world_seed(), terrain_slice.get_height_at)   # Phase 261
 	var chunk_biome := _chunk_biome(chunk_pos)
@@ -968,9 +967,10 @@ func _spawn(creature_id: String, chunk_pos: Vector2i, spawn_index: int = 0) -> S
 	var exact: Dictionary = WorldPos.normalized({"chunk": chunk_pos, "local": Vector3(xz.x, 0.0, xz.y)})
 	var pos: Vector3 = WorldPos.to_scene(exact, Vector2i.ZERO)
 
-	# Sit the creature on the terrain surface instead of a fixed height.
-	if terrain_slice != null and terrain_slice.has_method("get_height_at"):
-		pos.y = terrain_slice.get_height_at(Vector2(pos.x, pos.z)) + hover_for_creature(creature_id)
+	# Sit the creature on the drawn ground (Phase 324: `ground_at`; the generator's height only before any voxel).
+	var g := _surface.spawn_ground(exact, pos)
+	if not is_nan(g):
+		pos.y = g + hover_for_creature(creature_id)
 		exact["local"] = Vector3(exact["local"].x, pos.y, exact["local"].z)
 
 	var iid := _instance_id(chunk_pos, creature_id, spawn_index)

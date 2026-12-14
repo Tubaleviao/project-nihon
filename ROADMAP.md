@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,19 +41,21 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from |
-| 3 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
-| 4 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 5 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 6 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 7 | 329 | Grass stops reflecting light like water |
-| 8 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 9 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 10 | 332 | Books move to a Writing Station |
-| 11 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed |
+| 3 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
+| 4 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 5 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 6 | 329 | Grass stops reflecting light like water |
+| 7 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 8 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 9 | 332 | Books move to a Writing Station |
+| 10 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **324 done.** Creatures stand on the drawn ground: the host reads a body's height from the smooth mesher's own
+  triangles at its exact position (`CreatureSurface.ground_at`, `GroundPatch`), for the spawn and every mover, and
+  stands the creatures near a terrain edit on the new surface. The visual check is #869.
 - **230 done.** Characters across worlds: the host signs a progress delta for the skill XP a character gained in it
   (autosave, shutdown), the client keeps the deltas, and a joining client presents them; the world's import policy
   (`local`, `trusted`, `open`) and bounds decide what is added.
@@ -480,7 +482,7 @@ write button that names no station, and no station exists yet to write them at.
 
 | Phase | Title | Status |
 |---|---|---|
-| 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Open |
+| 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done |
 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Open |
 | 326 | The tutorial is a small panel under the map: title only until expanded | Open |
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
@@ -1273,37 +1275,6 @@ Fishing skill because nothing in the world can be fished. Rivers and lakes exist
   item; the hand kept after equipping with no hotbar box).
 - Net harness step: the client casts at water and receives the catch in its pack.
 - The headless suite is green on both boot paths.
-
-## Phase 324 — Creatures stand on the drawn ground
-
-Owner's playtest (2026-12-12): boars seem to hide underground and attack from there. The player sees only the name and
-the health bar, not the body, so the attacks look like they come from nowhere.
-
-The game has no burrowing: no creature is meant to go under the ground. The likely cause is a height mismatch. A
-creature's height comes from the voxel height at the tile centre (`src/creature/creature_surface.gd`, `_read`) or from
-`terrain_slice.get_height_at` (`creature_slice.gd`), while natural ground is drawn by the smooth mesher (Phase 240,
-`voxel_smooth.gd`). On a slope or a bump the drawn surface can sit above the tile-centre height, so the body is drawn
-inside the ground. Any creature can be affected, not only boars.
-
-The first step is to reproduce it: on the pinned playtest seed, the host logs each creature whose body height is below
-the smooth-mesh surface height at its position by more than a tolerance, with the creature, the tile and both heights.
-Then the phase fixes the cause:
-- A creature's ground height is the drawn surface's height at its exact position (sampled from the same field the
-  smooth mesher uses), not the tile-centre voxel height. The host computes it; clients draw the body where the host says.
-- The fix covers every creature, on flat ground, slopes and chunk borders, and is shared by the spawn, wander, chase and
-  attack paths, so no path keeps the old height.
-- If the reproduction shows a different cause (a spawn inside a cave, a stale height after a terrain edit), the PR fixes
-  that one and records which it was.
-
-**Acceptance criteria**
-- Suite (host): on a sloped tile of the pinned seed, a creature placed there has its body height within the tolerance of
-  the smooth-mesh surface height at its position, not the tile-centre height (the regression for this report).
-- Suite (host): across a sample of creature positions on flat ground, slopes and chunk borders, no body is below the
-  drawn surface by more than the tolerance.
-- Suite (host): after a terrain edit under a creature, its height follows the edited surface.
-- Suite: source audit: the creature spawn, wander, chase and attack paths read ground height through the one shared
-  function.
-- Whether creatures look grounded on screen is a visual judgement: filed as a GitHub issue, not a criterion.
 
 ## Phase 325 — A refused dig is refused before the dig
 

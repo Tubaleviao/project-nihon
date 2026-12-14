@@ -1740,7 +1740,8 @@ func _step_fight() -> Array:
 	_root._creature.despawn_instance(iid)   # the bot's target must not outlive the step
 	# Phase 161: the kill leaves a body; a knife in hand takes its pelt and meat into the bag.
 	var harvested := await PlaytestHarvest.run(self, cid)
-	return [ok and share["ok"] and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), hp share %.2f to %.2f, %s, player %.1f m from the surface; %s" % [cid, left_hp, rounds, ",".join(clips), share["first"], share["last"], why, gap, harvested[1]]]
+	var sunk: int = _root._creature._surface.log_sunk()   # Phase 324: the host logs bodies under the drawn ground
+	return [ok and share["ok"] and modelled and harvested[0], "%s at %.0f hp after %d rounds (clips %s), hp share %.2f to %.2f, %s, player %.1f m from the surface; %s; %d creatures below the drawn ground" % [cid, left_hp, rounds, ",".join(clips), share["first"], share["last"], why, gap, harvested[1], sunk]]
 
 ## Wait (bounded by `max_secs`) until the player's position has moved less than 0.1 m over 0.3 s.
 func _hold_still(max_secs: float) -> void:

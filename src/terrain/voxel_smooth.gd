@@ -186,6 +186,17 @@ static func mesh_lod_columns(cols: Dictionary, step: int, cells: int) -> Diction
 		"quad_count": m.quads, "cell_count": m.cells.size(), "skirt_quads": skirts, "local": true, "lod": step,
 	}
 
+## Phase 324 — a small full-detail patch meshed the way a chunk is: `cols` holds the resolved runs of
+## (`cells` + 2·PAD)² tiles, row-major from the patch's (-PAD, -PAD) tile, placed runs included (they read
+## as air, as in a chunk build). Chunk-local to the patch's tile (0, 0) corner. Surface nets is local, so
+## the triangles over the patch's inner tiles are the ones the chunk holding them draws (`GroundPatch`).
+static func mesh_patch(cols: Array, cells: int) -> Dictionary:
+	var m := _Mesher.new(Vector2i.ZERO, true, 1, cells)
+	m.geometry_only = true
+	m.load_runs(cols)
+	m.build()
+	return { "vertices": m.vertices, "indices": m.indices }
+
 ## One chunk's build state. A RefCounted made and dropped inside one call, so a worker owns it alone.
 class _Mesher extends RefCounted:
 	var chunk_pos: Vector2i
@@ -220,6 +231,8 @@ class _Mesher extends RefCounted:
 	## (`VoxelCoarse.coarse_columns`' `edge_tops`); -INF where none is known.
 	var pad_caps := PackedFloat64Array()
 	var quads := 0
+	## Phase 324: positions only (`mesh_patch`): every normal is up and every colour the fallback, never read.
+	var geometry_only := false
 
 	const SIDE_WEST := 1
 	const SIDE_EAST := 2
@@ -257,6 +270,18 @@ class _Mesher extends RefCounted:
 				col_runs[ci] = natural
 				col_known[ci] = 1 if not column.is_empty() else 0
 				_sample_column(ci, natural)
+
+	## A patch's columns (`mesh_patch`): each tile's resolved runs, natural ones kept, as `load_tiles` does.
+	func load_runs(cols: Array) -> void:
+		for ci in range(span * span):
+			var column: Array = cols[ci]
+			var natural: Array = []
+			for run in column:
+				if str(run.get("material", "")) == "":
+					natural.append(run)
+			col_runs[ci] = natural
+			col_known[ci] = 1 if not column.is_empty() else 0
+			_sample_column(ci, natural)
 
 	## A coarse build's columns: one run from bedrock to each cell's top, in that cell's colours (a cell at
 	## or below bedrock holds a floor one level thick). The padding repeats the nearest edge column; `edge_tops`, when given
@@ -458,6 +483,10 @@ class _Mesher extends RefCounted:
 				for run in col_runs[ci]:
 					cap = maxf(cap, float(run["top"]))
 			p = Vector3((cx + 1) * cell, cap, (cz + 1) * cell)
+		if geometry_only:
+			var only := _add_vertex(p, Vector3.UP, FALLBACK_TERRAIN_COLOR)
+			cells[key] = only
+			return only
 		# Trilinear blend of the eight corners' gradients at the vertex.
 		var g := Vector3.ZERO
 		for k in 8:
@@ -539,10 +568,12 @@ class _Mesher extends RefCounted:
 				y = b
 				var c: Color = run.get("color", FALLBACK_TERRAIN_COLOR)
 				color = run.get("top_color", c) if up else c
-		if found != 1:
-			color = color_at(runs, y) if not runs.is_empty() else FALLBACK_TERRAIN_COLOR
-		var t := clampf((y - y0) / grid, 0.0, 1.0)
-		var g := _gradient(tx, tz, j).lerp(_gradient(tx, tz, j + 1), t)
+		var g := Vector3.UP
+		if not geometry_only:
+			if found != 1:
+				color = color_at(runs, y) if not runs.is_empty() else FALLBACK_TERRAIN_COLOR
+			var t := clampf((y - y0) / grid, 0.0, 1.0)
+			g = _gradient(tx, tz, j).lerp(_gradient(tx, tz, j + 1), t)
 		var centre := _add_vertex(Vector3((tx + 0.5) * cell, y, (tz + 0.5) * cell), g, color)
 		# Round the edge: (-x,-z) → (+x,-z) → (+x,+z) → (-x,+z) winds facing down.
 		var ring := [_vertex(tx - 1, tz - 1, j), _vertex(tx, tz - 1, j), _vertex(tx, tz, j), _vertex(tx - 1, tz, j)]
