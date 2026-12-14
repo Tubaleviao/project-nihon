@@ -1151,7 +1151,7 @@ import.refused.size,The progress records are too large.,Os registros de progress
 import.refused.rate,Too many imports; try again later.,Importações demais; tente de novo mais tarde.
 import.refused.other_key,That progress record belongs to another player key.,Esse registro de progresso pertence a outra chave de jogador.
 import.refused.issuer,This world does not trust the world that issued it.,Este mundo não confia no mundo que o emitiu.
-import.refused.own,This world issued it, so it already counts.,Este mundo o emitiu, então já conta.
+import.refused.own,"This world issued it, so it already counts.",Este mundo o emitiu, então já conta.
 import.refused.duplicate,That progress record was already applied.,Esse registro de progresso já foi aplicado.
 import.refused.cap_delta,That progress record is over the XP limit.,Esse registro de progresso passa do limite de XP.
 import.refused.cap_day,The daily imported XP limit is reached.,O limite diário de XP importado foi atingido.

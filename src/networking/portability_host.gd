@@ -101,8 +101,8 @@ static func _xp_of(registry: Object, pid: String) -> Dictionary:
 
 func _state(fp: String) -> Dictionary:
 	if not _issuer.has(fp):
-		if _issuer.size() >= MAX_STATE_PLAYERS:
-			_issuer.clear()
+		while _issuer.size() >= MAX_STATE_PLAYERS:
+			_issuer.erase(_issuer.keys()[0])   # the oldest key, never everyone's sequences at once
 		_issuer[fp] = { "seq": 0, "base": {} }
 	return _issuer[fp]
 

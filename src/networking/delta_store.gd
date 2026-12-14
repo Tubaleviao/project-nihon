@@ -55,16 +55,19 @@ static func load_for(cid: String, root: String = "") -> Array:
 				out.append(d)
 	return out
 
-## The deltas to present at a join: the last played character's, newest first, bounded.
-static func to_present(own_fingerprint: String, root: String = "") -> Array:
+## The deltas to present at a join: `character`'s (else the last played one's), newest first, bounded.
+static func to_present(own_fingerprint: String, root: String = "", character: String = "") -> Array:
 	root = _root(root)
-	var path := root.path_join("current.json")
-	if not FileAccess.file_exists(path):
-		return []
-	var cur: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not cur is Dictionary:
-		return []
-	var list := load_for(str(cur.get("character", "")), root)
+	var cid := character
+	if cid == "":   # no character chosen for this join: the last played one
+		var path := root.path_join("current.json")
+		if not FileAccess.file_exists(path):
+			return []
+		var cur: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not cur is Dictionary:
+			return []
+		cid = str(cur.get("character", ""))
+	var list := load_for(cid, root)
 	list.reverse()
 	var out: Array = []
 	var bytes := 0

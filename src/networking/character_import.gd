@@ -20,6 +20,7 @@ const MAX_KEYS := 4096
 const MAX_LEDGER := 8192
 const POLICIES := [POLICY_LOCAL, POLICY_TRUSTED, POLICY_OPEN]
 
+const R_MALFORMED := "import.refused.malformed"
 const R_POLICY := "import.refused.policy"
 const R_COUNT := "import.refused.count"
 const R_SIZE := "import.refused.size"
@@ -70,8 +71,7 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	if payload_bytes > int(bounds["maxFileBytes"]):
 		out["reason"] = R_SIZE
 		return out
-	if _recent.size() >= MAX_KEYS:
-		_recent.clear()   # bounded memory: keys are free to make
+	_evict(_recent)   # bounded memory: keys are free to make
 	var recent: Array = (_recent.get(player_key, []) as Array).filter(func(t: int) -> bool: return now - t < 3600)
 	if recent.size() >= int(bounds["importsPerKeyPerHour"]):
 		out["reason"] = R_RATE
@@ -103,15 +103,22 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 		ledger[id] = true
 		daily["xp"] = int(daily["xp"]) + total
 		out["applied"] += 1
+	_evict(_applied)
+	_evict(_daily)
 	_applied[player_key] = ledger
 	_daily[player_key] = daily
 	out["xp"] = xp
 	return out
 
+## Keeps `table` under MAX_KEYS by dropping the oldest keys (insertion order), never the whole table.
+static func _evict(table: Dictionary) -> void:
+	while table.size() >= MAX_KEYS:
+		table.erase(table.keys()[0])
+
 func _refusal(player_key: String, d: Variant, ledger: Dictionary, seen_now: Dictionary, daily: Dictionary) -> String:
-	var bad := ProgressDelta.verify(d)
-	if bad != "":
-		return bad
+	# Cheap field checks first: the signature check (ed25519 in GDScript) is the costly one and the input is untrusted.
+	if not ProgressDelta.well_formed(d):
+		return R_MALFORMED
 	if str(d["playerKey"]) != player_key:
 		return R_OTHER_KEY
 	var issuer := str(d["issuerKey"])
@@ -124,11 +131,16 @@ func _refusal(player_key: String, d: Variant, ledger: Dictionary, seen_now: Dict
 		return R_DUPLICATE
 	var total := 0
 	for s in d["skillXp"]:
+		if not GameData.SKILLS.has(str(s)):
+			return R_MALFORMED   # only the game's own skills; junk names would bloat the record
 		if int(d["skillXp"][s]) > int(bounds["maxXpPerDelta"]):
 			return R_CAP_DELTA
 		total += int(d["skillXp"][s])
 	if int(daily["xp"]) + total > int(bounds["maxXpPerKeyPerDay"]):
 		return R_CAP_DAY
+	var bad := ProgressDelta.verify(d)
+	if bad != "":
+		return bad
 	return ""
 
 ## Adds an evaluated import's XP to `registry` for `player_id`; only skill XP, nothing else.
@@ -152,5 +164,9 @@ func load_save(data: Variant) -> void:
 	var dd: Variant = data.get("daily", {})
 	if dd is Dictionary:
 		for k in dd:
-			if k is String and dd[k] is Dictionary and dd[k].get("day") is int and dd[k].get("xp") is int:
+			if k is String and dd[k] is Dictionary and _whole(dd[k].get("day")) and _whole(dd[k].get("xp")):
 				_daily[k] = { "day": int(dd[k]["day"]), "xp": int(dd[k]["xp"]) }
+
+## JSON hands every number back as a float: a whole one counts as an int.
+static func _whole(v: Variant) -> bool:
+	return v is int or (v is float and v == floorf(v))

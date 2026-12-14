@@ -1461,7 +1461,7 @@ func request_handshake() -> void:
 		return
 	_deliver(1, { "type": "join_intent", "friend_code": friend_code, "character": chosen_character,
 		"protocol": _m3.ServerStatus.PROTOCOL_VERSION, "game_version": _m3.ServerStatus.game_version(),   # Phase 297, #706
-		"deltas": _m3.DeltaStore.to_present(str(_m3.player_key.get("fingerprint", "")))})   # Phase 230
+		"deltas": _m3.DeltaStore.to_present(str(_m3.player_key.get("fingerprint", "")), "", chosen_character)})   # Phase 230
 
 ## Phase 53 — host side: tell the peer where it was placed when there is something to say (an
 ## unknown friend code fell back to the normal search). The message is a catalog key, short, and

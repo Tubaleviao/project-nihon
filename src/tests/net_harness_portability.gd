@@ -26,16 +26,16 @@ func progress_delta(h: Node) -> void:
 			h._report(TAG, "fail", "no_connected_peer")
 			return
 		var port: RefCounted = h._root._networking._m3.portability
-		var before: int = h._root._registry.get_skill_xp(pid, "mining")
-		h._root._registry.add_skill_xp(pid, "mining", 120)
+		var before: int = h._root._registry.get_skill_xp(pid, "Mining")
+		h._root._registry.add_skill_xp(pid, "Mining", 120)
 		port.issue_all(h._root._networking)
 		# This step lets the host take a foreign host's deltas, as an `open` world does.
 		port.importer.policy = "open"
-		var imported: bool = await h._await_until(func(): return h._root._registry.get_skill_xp(pid, "mining") >= before + 120 + 75, h._step_timeout() * 4.0)
-		var exact: bool = h._root._registry.get_skill_xp(pid, "mining") == before + 120 + 75
+		var imported: bool = await h._await_until(func(): return h._root._registry.get_skill_xp(pid, "Mining") >= before + 120 + 75, h._step_timeout() * 4.0)
+		var exact: bool = h._root._registry.get_skill_xp(pid, "Mining") == before + 120 + 75
 		port.importer.policy = "local"
 		var ok := imported and exact
-		h._report(TAG, h.verdict(ok, true), DETAIL if ok else "imported%d-exact%d-xp%d" % [int(imported), int(exact), h._root._registry.get_skill_xp(pid, "mining")])
+		h._report(TAG, h.verdict(ok, true), DETAIL if ok else "imported%d-exact%d-xp%d" % [int(imported), int(exact), h._root._registry.get_skill_xp(pid, "Mining")])
 		return
 	DeltaStore.root_override = DIR
 	# The host is still watching `dtls_plaintext_refused` for the lead plus the attempt: wait out the rest, then join.
@@ -54,14 +54,14 @@ func progress_delta(h: Node) -> void:
 	var fp := str(h._root._networking._m3.player_key.get("fingerprint", ""))
 	var kept: bool = await h._await_until(func():
 		var cur: Array = DeltaStore.to_present(fp)
-		return cur.size() > 0 and int(cur[0]["skillXp"].get("mining", 0)) == 120, h._step_timeout())
+		return cur.size() > 0 and int(cur[0]["skillXp"].get("Mining", 0)) == 120, h._step_timeout())
 	# A delta signed by another host, for this player key, to present on the rejoin.
 	var other := HostKey.ephemeral()
 	var cid := ""
 	var cur: Array = DeltaStore.to_present(fp)
 	if cur.size() > 0:
 		cid = str(cur[0]["characterId"])
-	var foreign := ProgressDelta.make(other, fp, cid if cid != "" else "player_0_0_x", { "mining": 75 }, 1)
+	var foreign := ProgressDelta.make(other, fp, cid if cid != "" else "player_0_0_x", { "Mining": 75 }, 1)
 	var stored: bool = DeltaStore.store(foreign, fp)
 	var a := NetAddress.parse(str(h._root._host_address))
 	var own_account := str(h._root._networking.claimed_player_id)
