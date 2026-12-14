@@ -2091,6 +2091,8 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "key_identity",
 		"and ends with a copied public key refused and the real key rejoining its record (Phase 228)")
 	steps = steps.slice(0, steps.size() - 1)
+	assert_eq(str(steps.pop_back().get("name", "")), "progress_delta",
+		"after a progress delta signed, kept by the client, and a foreign one imported on rejoin (Phase 230)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dtls_plaintext_refused",
 		"after a plaintext ENet client left unanswered by the DTLS host (Phase 323)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dtls_relay_join", "after a client joining through a recording relay that sees no id or chat in clear (Phase 323)")

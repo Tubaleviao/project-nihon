@@ -1482,19 +1482,6 @@ func _on_player_joined(peer_id: int, player_id: String, _reconnected: bool) -> v
 	if _m3.portability != null and player_registry != null:   # Phase 230
 		_m3.portability.on_joined(player_registry, peer_id, player_id, _m2.join_auth.fingerprint_of(peer_id))
 
-## Phase 230 — host side: sign and send every keyed player's new skill XP (autosave and shutdown).
-func issue_progress_deltas() -> void:
-	if _role != Role.HOST or _m3.portability == null or player_registry == null:
-		return
-	for peer in connected_peers():
-		var pid := get_player_id(int(peer))
-		var fp: String = _m2.join_auth.fingerprint_of(int(peer))
-		if pid == "" or fp == "" or _is_local_peer(int(peer)):
-			continue
-		var d: Dictionary = _m3.portability.issue(player_registry, pid, fp)
-		if not d.is_empty():
-			_deliver(int(peer), { "type": "progress_delta", "delta": d })
-
 ## True when `peer_id` is this machine's own id (the host's own player), which
 ## needs no wire handshake.
 func _is_local_peer(peer_id: int) -> bool:

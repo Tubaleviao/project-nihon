@@ -78,7 +78,8 @@ func save_everything(incremental: bool) -> void:
 	_reap_save_thread()
 	_snapshot_local_player()
 	root._peer_wiring.snapshot_remote_players()
-	root._networking.issue_progress_deltas()   # Phase 230
+	if root._networking._m3.portability != null:
+		root._networking._m3.portability.issue_all(root._networking)   # Phase 230
 	_start_save_thread(collect_save_job(incremental))
 
 ## Fold the local player's LIVE state into its registry record before a write.

@@ -78,6 +78,19 @@ func issue(registry: Object, pid: String, fp: String) -> Dictionary:
 	_save()
 	return d
 
+## Signs and sends every keyed remote player's new skill XP over slice `sl` (autosave and shutdown).
+func issue_all(sl: Node) -> void:
+	if sl._role != sl.Role.HOST or sl.player_registry == null:
+		return
+	for peer in sl.connected_peers():
+		var pid: String = sl.get_player_id(int(peer))
+		var fp: String = sl._m2.join_auth.fingerprint_of(int(peer))
+		if pid == "" or fp == "" or sl._is_local_peer(int(peer)):
+			continue
+		var d := issue(sl.player_registry, pid, fp)
+		if not d.is_empty():
+			sl._deliver(int(peer), { "type": "progress_delta", "delta": d })
+
 static func _xp_of(registry: Object, pid: String) -> Dictionary:
 	var raw: Variant = registry.get_record(pid).get("skill_xp", {})
 	var out := {}
