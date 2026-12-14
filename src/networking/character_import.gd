@@ -15,7 +15,9 @@ const ProgressDelta := preload("res://src/networking/progress_delta.gd")
 const POLICY_LOCAL := "local"
 const POLICY_TRUSTED := "trusted"
 const POLICY_OPEN := "open"
-## Keys whose rate counters are kept, and applied pairs kept per key (memory bounds).
+## Keys whose rate counters are kept, and applied pairs kept per key (memory bounds). The applied ledger is never
+## evicted (#866: dropping a key's ledger would let its deltas apply again): once MAX_KEYS keys have applied deltas,
+## a new key's import is refused whole (`R_FULL`) and the character starts fresh.
 const MAX_KEYS := 4096
 const MAX_LEDGER := 8192
 const POLICIES := [POLICY_LOCAL, POLICY_TRUSTED, POLICY_OPEN]
@@ -31,6 +33,7 @@ const R_OWN := "import.refused.own"
 const R_DUPLICATE := "import.refused.duplicate"
 const R_CAP_DELTA := "import.refused.cap_delta"
 const R_CAP_DAY := "import.refused.cap_day"
+const R_FULL := "import.refused.full"
 
 var policy := POLICY_LOCAL
 ## Fingerprints of the host keys whose deltas a `trusted` policy accepts.
@@ -71,6 +74,9 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 	if payload_bytes > int(bounds["maxFileBytes"]):
 		out["reason"] = R_SIZE
 		return out
+	if not _applied.has(player_key) and _applied.size() >= MAX_KEYS:
+		out["reason"] = R_FULL
+		return out
 	_evict(_recent)   # bounded memory: keys are free to make
 	var recent: Array = (_recent.get(player_key, []) as Array).filter(func(t: int) -> bool: return now - t < 3600)
 	if recent.size() >= int(bounds["importsPerKeyPerHour"]):
@@ -103,12 +109,21 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 		ledger[id] = true
 		daily["xp"] = int(daily["xp"]) + total
 		out["applied"] += 1
-	_evict(_applied)
-	_evict(_daily)
+	if ledger.is_empty():   # nothing applied, nothing to remember: a key that never imported takes no ledger slot
+		return out
+	_prune_daily(day)
 	_applied[player_key] = ledger
 	_daily[player_key] = daily
 	out["xp"] = xp
 	return out
+
+## The day counters of keys with no ledger, and of other days, matter no more: drop them past MAX_KEYS.
+func _prune_daily(day: int) -> void:
+	if _daily.size() < MAX_KEYS:
+		return
+	for k in _daily.keys():
+		if int(_daily[k]["day"]) != day or not _applied.has(k):
+			_daily.erase(k)
 
 ## Keeps `table` under MAX_KEYS by dropping the oldest keys (insertion order), never the whole table.
 static func _evict(table: Dictionary) -> void:

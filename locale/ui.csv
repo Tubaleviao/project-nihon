@@ -1155,6 +1155,7 @@ import.refused.own,"This world issued it, so it already counts.",Este mundo o em
 import.refused.duplicate,That progress record was already applied.,Esse registro de progresso já foi aplicado.
 import.refused.cap_delta,That progress record is over the XP limit.,Esse registro de progresso passa do limite de XP.
 import.refused.cap_day,The daily imported XP limit is reached.,O limite diário de XP importado foi atingido.
+import.refused.full,"This world cannot take more imported characters; this one starts fresh.","Este mundo não aceita mais personagens importados; este começa do zero."
 menu.world.import.local,Characters start fresh,Personagens começam do zero
 menu.world.import.trusted,Accept progress from listed hosts,Aceitar progresso de hosts listados
 menu.world.import.open,Accept progress from any host (unsafe),Aceitar progresso de qualquer host (inseguro)

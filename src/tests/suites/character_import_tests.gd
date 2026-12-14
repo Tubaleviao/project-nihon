@@ -17,6 +17,9 @@ func register() -> void:
 	_run_test("character import: a client's XP travels A to B and back to A", _test_world_trip)
 	_run_test("character import: the client keeps only verified deltas for its own key", _test_delta_store)
 	_run_test("character import: the ledger survives a save and every refusal key exists in en and pt_BR", _test_save_and_keys)
+	_run_test("character import: a full ledger refuses a new key and never forgets an old one (#866)", _test_ledger_full)
+	_run_test("character import: the client store caps characters and keeps only the assigned one (#866)", _test_store_bounds)
+	_run_test("character import: XP imported on B travels on to C with B's (#866)", _test_chain_a_b_c)
 
 func _xp_total(r: Dictionary) -> int:
 	var t := 0
@@ -133,7 +136,8 @@ func _test_save_and_keys() -> void:
 	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)
 	for key in [ProgressDelta.R_MALFORMED, ProgressDelta.R_SIGNATURE, CharacterImport.R_POLICY, CharacterImport.R_COUNT,
 			CharacterImport.R_SIZE, CharacterImport.R_RATE, CharacterImport.R_OTHER_KEY, CharacterImport.R_ISSUER,
-			CharacterImport.R_OWN, CharacterImport.R_DUPLICATE, CharacterImport.R_CAP_DELTA, CharacterImport.R_CAP_DAY]:
+			CharacterImport.R_OWN, CharacterImport.R_DUPLICATE, CharacterImport.R_CAP_DELTA, CharacterImport.R_CAP_DAY,
+			CharacterImport.R_FULL]:
 		for loc in ["en", "pt_BR"]:
 			assert_true(str((parsed["catalog"][loc] as Dictionary).get(key, "")) != "", "%s exists in %s" % [key, loc])
 
@@ -183,7 +187,7 @@ func _test_delta_store() -> void:
 	var a := HostKey.ephemeral()
 	var fp := str(PlayerKey.ephemeral()["fingerprint"])
 	var d := ProgressDelta.make(a, fp, "player_1_2_abcd", { "Mining": 5 }, 1)
-	assert_true(DeltaStore.store(d, fp, STORE_DIR), "a verified delta for our key is kept")
+	assert_true(DeltaStore.store(d, fp, STORE_DIR, "player_1_2_abcd"), "a verified delta for our key is kept")
 	assert_true(DeltaStore.store(d, fp, STORE_DIR), "a repeat is fine")
 	assert_eq(DeltaStore.load_for("player_1_2_abcd", STORE_DIR).size(), 1, "and kept once")
 	assert_false(DeltaStore.store(d, "other", STORE_DIR), "a delta for another key is refused")
@@ -196,3 +200,94 @@ func _test_delta_store() -> void:
 		DirAccess.remove_absolute(STORE_DIR.path_join(f))
 	DirAccess.remove_absolute(STORE_DIR.path_join("player_1_2_abcd"))
 	DirAccess.remove_absolute(STORE_DIR)
+
+func _test_ledger_full() -> void:
+	var a := HostKey.ephemeral()
+	var imp := CharacterImport.new("other", "open")
+	var first := str(PlayerKey.ephemeral()["fingerprint"])
+	var d := ProgressDelta.make(a, first, "c1", { "Mining": 10 }, 1)
+	assert_eq(int(imp.evaluate(first, [d], 500, NOW)["applied"]), 1, "the first key imports")
+	# Fill the ledger with other keys (an entry needs nothing applied to be faked here: only the count matters).
+	for i in CharacterImport.MAX_KEYS - 1:
+		imp._applied["k%d" % i] = { "x#1": true }
+	var late := str(PlayerKey.ephemeral()["fingerprint"])
+	var r := imp.evaluate(late, [ProgressDelta.make(a, late, "c2", { "Mining": 10 }, 1)], 500, NOW)
+	assert_eq(str(r["reason"]), CharacterImport.R_FULL, "a new key past the cap is refused whole")
+	assert_eq(_xp_total(r), 0, "and adds nothing")
+	assert_true(imp._applied.has(first), "the first key's ledger is still there")
+	assert_eq(_xp_total(imp.evaluate(first, [d], 500, NOW + 10)), 0, "so its delta does not apply again")
+	var empty := CharacterImport.new("other", "open")
+	var nobody := str(PlayerKey.ephemeral()["fingerprint"])
+	empty.evaluate(nobody, [ProgressDelta.make(a, "someone_else", "c3", { "Mining": 10 }, 1)], 500, NOW)
+	assert_false(empty._applied.has(nobody), "a key that applied nothing takes no ledger slot")
+
+func _rm_tree(path: String) -> void:
+	for d in DirAccess.get_directories_at(path):
+		_rm_tree(path.path_join(d))
+	for f in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(f))
+	DirAccess.remove_absolute(path)
+
+func _test_store_bounds() -> void:
+	var root := "user://test_delta_store_866/"
+	_rm_tree(root)
+	DirAccess.make_dir_recursive_absolute(root)
+	var a := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var mine := ProgressDelta.make(a, fp, "mine", { "Mining": 5 }, 1)
+	assert_false(DeltaStore.store(ProgressDelta.make(a, fp, "other", { "Mining": 5 }, 2), fp, root, "mine"),
+			"a delta for a character the host did not assign us is refused")
+	assert_false(DirAccess.dir_exists_absolute(root.path_join("other")), "and makes no directory")
+	assert_true(DeltaStore.store(mine, fp, root, "mine"), "the assigned character's delta is kept")
+	assert_eq(DeltaStore.to_present(fp, root).size(), 1, "and it is the current character")
+	assert_true(DeltaStore.store(ProgressDelta.make(a, fp, "side", { "Mining": 5 }, 3), fp, root), "a delta stored without a known character")
+	assert_eq(str(DeltaStore.to_present(fp, root)[0]["characterId"]), "mine", "does not move current.json")
+	for i in DeltaStore.MAX_CHARACTERS:
+		DirAccess.make_dir_recursive_absolute(root.path_join("c%d" % i))
+	assert_false(DeltaStore.store(ProgressDelta.make(a, fp, "late", { "Mining": 5 }, 4), fp, root, "late"),
+			"a new character past the cap is refused")
+	assert_false(DirAccess.dir_exists_absolute(root.path_join("late")), "with no directory made")
+	assert_true(DeltaStore.store(ProgressDelta.make(a, fp, "mine", { "Mining": 5 }, 5), fp, root, "mine"),
+			"a known character still keeps its deltas")
+	_rm_tree(root)
+
+func _test_chain_a_b_c() -> void:
+	var root := "user://test_delta_chain_866/"
+	_rm_tree(root)
+	DirAccess.make_dir_recursive_absolute(root)
+	var ka := HostKey.ephemeral()
+	var kb := HostKey.ephemeral()
+	var kc := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var host_a := PortabilityHost.new(ka, "local", [], "")
+	var host_b := PortabilityHost.new(kb, "trusted", [str(ka["fingerprint"])], "")
+	var host_c := PortabilityHost.new(kc, "open", [], "")
+	# A: earn 300, the client keeps A's delta.
+	assert_true(DeltaStore.to_present(fp, root).is_empty(), "nothing to present before any world")
+	var reg_a := _reg_with("pa", {})
+	host_a.on_joined(reg_a, 1, "pa", fp)
+	reg_a.add_skill_xp("pa", "Mining", 300)
+	assert_true(DeltaStore.store(host_a.issue(reg_a, "pa", fp), fp, root, "pa"), "A's delta is kept")
+	# B: the join presents A's delta, B imports it, the player earns 40 more.
+	var to_b := DeltaStore.to_present(fp, root)
+	var reg_b := _reg_with("pb", {})
+	host_b.note_presented(2, to_b, 600)
+	host_b.on_joined(reg_b, 2, "pb", fp)
+	reg_b.add_skill_xp("pb", "Mining", 40)
+	assert_true(DeltaStore.store(host_b.issue(reg_b, "pb", fp), fp, root, "pb"), "B's delta is kept")
+	assert_eq(DeltaStore.origins_of("pb", root), ["pa"], "B's character records that it came from A's")
+	# C: the join presents B's delta and A's, so C has both.
+	var to_c := DeltaStore.to_present(fp, root)
+	assert_eq(to_c.size(), 2, "B's delta and A's are presented")
+	var reg_c := _reg_with("pc", {})
+	host_c.note_presented(3, to_c, 1200)
+	host_c.on_joined(reg_c, 3, "pc", fp)
+	assert_eq(reg_c.get_skill_xp("pc", "Mining"), 340, "C has A's 300 and B's 40, none twice")
+	# Back on B: A's delta is a duplicate there and B's is its own, so nothing is added.
+	host_b.note_presented(4, DeltaStore.to_present(fp, root, "pb"), 1200)
+	host_b.on_joined(reg_b, 4, "pb", fp)
+	assert_eq(reg_b.get_skill_xp("pb", "Mining"), 340, "a cycle back adds nothing")
+	reg_a.free()
+	reg_b.free()
+	reg_c.free()
+	_rm_tree(root)
