@@ -3,6 +3,7 @@ extends RefCounted
 
 const HeldItem := preload("res://src/character/held_item.gd")
 const ComboChain := preload("res://src/battle/combo_chain.gd")
+const WorkRefusal := preload("res://src/core/work_refusal.gd")
 var sl: Node
 ## Phase 196 — the most HP one `player_healed` packet may restore (one regen interval at any sane rate).
 const MAX_REST_HEAL := 1000.0
@@ -614,7 +615,7 @@ func _route_h2c(payload: Dictionary) -> void:
 		"block_edit_refused":
 			var refused: int = sl._m2.edit_seq_of(payload)
 			if refused > 0:
-				GameBus.block_edit_acked.emit(refused, false, {})
+				GameBus.block_edit_acked.emit(refused, false, { "reason": str(payload.get("reason", "refused")) })
 		"block_damaged":
 			var fraction: Variant = payload.get("fraction", 0.0)
 			if (fraction is float or fraction is int) and is_finite(float(fraction)):
@@ -623,6 +624,10 @@ func _route_h2c(payload: Dictionary) -> void:
 			var dur: Variant = payload.get("duration", 0.0)
 			if (dur is float or dur is int) and is_finite(float(dur)) and float(dur) > 0.0:
 				GameBus.work_started.emit(str(payload.get("key", "")), float(dur), str(payload.get("action", "")), str(payload.get("material", "")))
+		"work_refused":
+			# Phase 325 — the host refused the start; only a reason this client has a line for is shown.
+			var why := str(payload.get("reason", ""))
+			GameBus.work_refused.emit(why if WorkRefusal.REASONS.has(why) else "", WorkRefusal.at_of(payload))
 		"tree_chopped":
 			GameBus.tree_chopped.emit(
 				str(payload.get("tree_id", "")),

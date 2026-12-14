@@ -2101,6 +2101,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "planet_bake_fetch", "after a client fetching the host's planet bake, refusing a corrupted one (Phase 302)")
 	assert_eq(str(steps.pop_back().get("name", "")), "character_roster", "after a client listing, making and entering its characters (Phase 226)")
 	assert_eq(str(steps.pop_back().get("name", "")), "market_names_seller", "after each side's market naming the other seller (Phase 292)")
+	assert_eq(str(steps.pop_back().get("name", "")), "dig_ferrite_full", "after a client digging ferrite for the whole hold, kept on both sides (Phase 325)")
 	assert_eq(str(steps.pop_back().get("name", "")), "pick_mines_rock", "after a client mining rock with the pick it selected, held by the host with no needs-pick notice (Phase 314)")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_loot_synced", "after ground loot taken and dropped by a client")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_aim_share", "after a client's aim at a creature answered with its HP share, to that client only (Phase 321)")

@@ -35,6 +35,10 @@ const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 
 const TIMEOUT_MSEC := 5000
+## Phase 325 — the reasons a rollback names (`edit.rolled_back.<reason>`): the host's generic refusal, no answer in
+## time, and the completion checks' own two (the target changed under the hold; the land was claimed meanwhile).
+## Anything else a host sends is shown as `refused`.
+const ROLLBACK_REASONS := ["refused", "timeout", "changed", "claimed"]
 const MAX_PENDING := 64
 const MAX_SAMPLES := 64
 
@@ -102,7 +106,7 @@ func predict(action: String, position: Vector3, normal: Vector3, material: Strin
 		if shape.is_empty():
 			return 0
 		e["shape"] = shape
-	if not _apply(e, EditRemesh.PRIMARY):
+	if not _apply(e, EditRemesh.PRIMARY) and not (e.has("dig") and _as_slab(e)):
 		_untrack_unused()
 		return 0
 	_next_seq += 1
@@ -115,7 +119,8 @@ func on_acked(seq: int, accepted: bool, span: Dictionary = {}) -> void:
 	if not _pending.has(seq):
 		return
 	if not accepted:
-		rollback(seq, "refused")
+		var why := str(span.get("reason", "refused"))
+		rollback(seq, why if ROLLBACK_REASONS.has(why) else "refused")
 		return
 	_note(seq, _pending[seq], true)
 	_confirming = { "seq": seq, "span": span }
@@ -194,6 +199,12 @@ func tick() -> void:
 		if now >= int(_pending[seq]["deadline"]):
 			rollback(int(seq), "timeout")
 			return
+
+## Phase 325 review — a brush that cuts nothing is the single slab on the host (`VoxelEdit.mine_block`): the
+## prediction makes the same fallback.
+func _as_slab(e: Dictionary) -> bool:
+	e.erase("dig")
+	return _apply(e, EditRemesh.PRIMARY)
 
 ## Take prediction `seq` out (the voxel data rebuilt from the host's state and the other pending ones) and tell
 ## the player (`reason`: refused | timeout).

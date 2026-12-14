@@ -5,6 +5,7 @@ extends RefCounted
 
 const WorkTime := preload("res://src/core/work_time.gd")
 const WorkSession := preload("res://src/core/work_session.gd")
+const Diag := preload("res://src/core/diag.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
@@ -14,6 +15,9 @@ var tree_slice: Node = null
 var voxel_slice: Node = null
 ## Off only for a test that must probe the wire with bare intents; production always enforces.
 var enforce := true
+## Phase 325 — why the last `resolve` found nothing to work ("" when it found a target, or had no reason to give):
+## a `VoxelEdit.dig_refusal` reason for a block. `start` answers it, so the worker is told before any time is spent.
+var last_refusal := ""
 
 ## Tree key for a completion claim.
 static func tree_key(tree_id: String) -> String:
@@ -23,11 +27,15 @@ static func tree_key(tree_id: String) -> String:
 ## `{ ok, key, duration, action, material }`; `ok` is false for a target that cannot be worked.
 ## #629 — a session that begins on a new target announces its work mark (`GameBus.work_mark_changed`), and the
 ## session it replaced (a retarget) announces its stop; a repeated start on the same target announces nothing.
+## Phase 325 — a refused start is `{ ok: false, reason }` (`last_refusal`, "" when there is nothing to tell).
 func start(player_id: String, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary, now: float) -> Dictionary:
 	var t := resolve(player_id, kind, tree_id, pos, normal, exact)
 	var before := str(sessions.session(player_id).get("target", ""))
 	if t.is_empty() or not sessions.start(player_id, str(t["key"]), str(t["action"]), float(t["duration"]), now, str(t.get("plan", ""))):
-		return { "ok": false }
+		var why := last_refusal if t.is_empty() else ""
+		if kind == "block" and why != "" and why != "nothing":
+			print("[Dig] start by %s refused: %s %s" % [player_id, why, dig_context(player_id, pos, normal, exact)])
+		return { "ok": false, "reason": why }
 	if before != str(t["key"]):
 		if before != "":
 			GameBus.work_mark_changed.emit(player_id, before, 0.0)
@@ -37,6 +45,7 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 
 ## The target a start or a claim names: `{ key, action, material, duration }` or `{}`.
 func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> Dictionary:
+	last_refusal = ""
 	var material := ""
 	var key := ""
 	var plan := ""
@@ -61,6 +70,7 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 			return {}
 		var tgt: Dictionary = voxel_slice.work_target(pos, normal, exact)
 		if tgt.is_empty():
+			last_refusal = "nothing"
 			return {}
 		material = str(tgt["material"])
 		key = str(tgt["key"])
@@ -70,9 +80,14 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		skill_action = action
 		inventory = voxel_slice.inventory_for(player_id)
 		registry = voxel_slice.player_registry
-		# Phase 303: only a pick takes natural rock or ore; no work bar starts for hands or a shovel.
-		if voxel_slice._edit.needs_pick(bool(tgt.get("natural", false)), material, inventory):
-			GameBus.system_message.emit(BouldersRules.needs_pick_key(), [], player_id)
+		# Phase 325 — every check a dig can fail is made here, before any time is spent (and again at the completion,
+		# which resolves the same way): the land, the block's structure, the tool. Phase 303: only a pick takes natural
+		# rock or ore; no work bar starts for hands or a shovel.
+		var why: String = voxel_slice._edit.dig_refusal(player_id, pos, normal, exact)
+		if why != "":
+			last_refusal = why
+			if why == "needs_pick":
+				GameBus.system_message.emit(BouldersRules.needs_pick_key(), [], player_id)
 			return {}
 		# `mine_block` spends the held pick on any block and the axe only when no pick is held, so a wood block
 		# is timed with the pick when one is held.
@@ -128,6 +143,36 @@ func claim(player_id: String, key: String, now: float, in_reach: bool = true, pl
 	if target != "" and not sessions.has_session(player_id):
 		GameBus.work_mark_changed.emit(player_id, target, 0.0)
 	return done
+
+## Phase 325 — reasons a start check gives that mean the land or a block's structure is closed to the actor: found
+## only at the completion, they say the dig was `claimed` meanwhile.
+const CLAIM_REFUSALS := ["newcomer_ground", "foreign_circle", "no_permission"]
+
+## Phase 325 — why a completion claim failed, for the answer to the client (`EditPrediction.ROLLBACK_REASONS`), from the
+## worker's `session` as it was before the claim and the claim's own resolve `t` (whose `last_refusal` is still set):
+## `claimed` (the land or a block's structure closed during the hold), `changed` (the target or the hold's plan changed
+## under it), else `refused` (no hold ran for it, or its time has not run out).
+## Only a dig's target can have `changed` (a fill, flatten or road hold whose plan is gone is the generic refusal),
+## and a pick put away during the hold is told by the needs-pick notice `resolve` sends again.
+func claim_refusal(session: Dictionary, t: Dictionary, kind: String = "block") -> String:
+	if session.is_empty():
+		return "refused"
+	if t.is_empty():
+		if CLAIM_REFUSALS.has(last_refusal):
+			return "claimed"
+		return "changed" if kind == "block" and last_refusal != "needs_pick" else "refused"
+	if str(session.get("target", "")) != str(t["key"]) or str(session.get("plan", "")) != str(t.get("plan", "")):
+		return "changed"
+	return "refused"
+
+## Phase 325 — `VoxelEdit.dig_context` for the host's log ("" without a voxel slice).
+func dig_context(player_id: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> String:
+	return "" if voxel_slice == null else str(voxel_slice._edit.dig_context(player_id, pos, normal, exact))
+
+## Phase 325 — the host's log line for a dig refused at its completion: the edit number, the actor, the reason and
+## what is at the tile.
+func log_refusal(seq: int, player_id: String, why: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:
+	Diag.warn("[Dig] edit %d by %s refused at the completion: %s %s" % [seq, player_id, why, dig_context(player_id, pos, normal, exact)])
 
 func cancel(player_id: String) -> bool:
 	var target := str(sessions.session(player_id).get("target", ""))
