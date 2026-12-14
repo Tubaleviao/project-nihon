@@ -135,6 +135,14 @@ with a `menu.join.key_*` reason, `src/networking/join_auth.gd`) and reads no oth
 Accounts are bound to key fingerprints in the world record's roster; a pre-Phase-228 cached id is bound once to the
 first key that presents it.
 
+Phase 230 (portable characters): a host signs a progress delta (the skill XP a character gained in it since the last
+one) with its host key at every autosave and at shutdown (`progress_delta` packet); the client keeps verified deltas in
+`user://characters/<id>/` and presents the last played character's with `join_intent`. The world's import policy decides
+which count: `local` (default, ignores them), `trusted` (only listed host keys: `--trusted-host <fingerprint>`, repeatable)
+or `open` (any host key; unsafe), set with `--import-policy` or on the Play page. Bounds come from
+`CharacterPortability.importBounds`; the host keeps its issuer state and import ledger in `portability.json` beside its
+host key (`src/networking/portability_host.gd`, `character_import.gd`).
+
 ## The public server list: registries
 
 Phase 298. A registry is the same build started with `--registry [port]` (default TCP 7700, dual-stack): a headless
