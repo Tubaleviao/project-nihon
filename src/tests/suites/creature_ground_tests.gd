@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("creature ground: on a slope of the pinned seed a body stands on the drawn surface, not the tile-centre top", _test_slope_regression, true)
 	_run_test("creature ground: on flat ground, slopes and chunk borders no body is below the drawn surface", _test_sample_sweep, true)
 	_run_test("creature ground: after a dig under a creature its height follows the edited surface", _test_follows_edit, true)
+	_run_test("creature ground: a creature spawned before its chunk was built stands on the ground once it is", _test_prespawn_restands, true)
 	_run_test("creature ground: the patch probe reads the chunk mesh's own triangles", _test_patch_matches_mesh, true)
 	_run_test("creature ground: spawn, wander, chase, attack and knockback read the ground through ground_at", _test_source_audit)
 
@@ -44,7 +45,7 @@ func _hilly_chunk(seed_v: int, noise: FastNoiseLite, relief: float) -> Vector2i:
 	return Vector2i(2147483647, 0)
 
 ## A voxel slice holding the pinned seed's heightmaps round `c` and a creature slice standing on it.
-func _rig(c: Vector2i, seed_v: int, noise: FastNoiseLite) -> Dictionary:
+func _rig(c: Vector2i, seed_v: int, noise: FastNoiseLite, built: Dictionary = { "on": true }) -> Dictionary:
 	ChunkRecordsScript.clear()
 	var voxel := VoxelSlice.new()
 	add_child(voxel)
@@ -56,7 +57,7 @@ func _rig(c: Vector2i, seed_v: int, noise: FastNoiseLite) -> Dictionary:
 	add_child(terrain)
 	var creatures := CreatureSlice.new()
 	creatures.terrain_slice = terrain
-	creatures.use_surface(voxel, func(_chunk: Vector2i) -> bool: return true)
+	creatures.use_surface(voxel, func(_chunk: Vector2i) -> bool: return bool(built["on"]))
 	add_child(creatures)
 	return { "voxel": voxel, "creature": creatures, "terrain": terrain }
 
@@ -219,6 +220,27 @@ func _test_follows_edit() -> void:
 	assert_true(after < before - TOL, "the creature went down with the ground (%.3f → %.3f) without moving" % [before, after])
 	assert_true(absf(after - fresh) <= 1e-4, "it stands on the edited surface (%.3f vs %.3f)" % [after, fresh])
 	assert_true(creatures._surface.sunk_instances().is_empty(), "and is not sunk")
+	_free_rig(r)
+
+func _test_prespawn_restands() -> void:
+	var seed_v := Bot.WORLD_SEED
+	var noise := _noise(seed_v)
+	var c := _hilly_chunk(seed_v, noise, 4.0)
+	var built := { "on": false }
+	var r := _rig(c, seed_v, noise, built)
+	var creatures: Node = r["creature"]
+	var iid: String = creatures._spawn("ForestBoar", c, 0)   # the join prespawn: no ground built yet
+	var pos: Dictionary = creatures.get_instance_pos(iid)
+	var y0 := float((pos["local"] as Vector3).y)
+	var tile: Vector2i = creatures.tile_of_pos(pos)
+	var local: Vector3 = pos["local"]
+	var frac := Vector2(local.x - float(tile.x - c.x * CS) * TS, local.z - float(tile.y - c.y * CS) * TS)
+	var drawn := GroundPatch.height_in_tile((r["voxel"] as Node).get_runs_at_tile, tile, frac)
+	assert_true(absf(y0 - drawn) > TOL, "before the build it stands at the generator's height (%.3f vs drawn %.3f)" % [y0, drawn])
+	built["on"] = true
+	creatures.spawn_for_chunk(c)   # the chunk's contents once its ground exists
+	var y1 := float((creatures.get_instance_pos(iid)["local"] as Vector3).y)
+	assert_true(absf(y1 - drawn) <= 1e-4, "once built it stands on the drawn ground (%.3f vs %.3f)" % [y1, drawn])
 	_free_rig(r)
 
 func _test_patch_matches_mesh() -> void:

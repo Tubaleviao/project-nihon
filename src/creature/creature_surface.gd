@@ -14,19 +14,23 @@ extends RefCounted
 ## The path's step checks keep the column tops (`at`): walkability is a property of tiles.
 
 const GroundPatch := preload("res://src/terrain/ground_patch.gd")
+const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 
 ## How far (m) a body may sit below the drawn surface before it counts as sunk (`sunk_instances`, the suite).
 const SINK_TOLERANCE := 0.05
-## Blocks of drawn ground kept (`GroundPatch.BLOCK`² tiles each); the table is dropped whole past this.
-const BLOCK_CACHE_MAX := 256
+## Blocks of drawn ground kept (`GroundPatch.BLOCK`² tiles, 4 m × 4 m, each; tens of KB): 16 chunks' worth of ground.
+## Past it the least recently used quarter is dropped, never the whole table.
+const BLOCK_CACHE_MAX := 1024
 ## Tiles from an edit whose creatures are stood again on the edited ground (a patch reads PAD + 1 tiles out).
 const EDIT_REACH := 3
 
 var _s: Node
 var _memo: Dictionary = {}
 var _on := false
-## block → `GroundPatch.block_ground` with its `stamp` (see `_block`, `_stamp`).
+## block → `GroundPatch.block_ground` with its `stamp` (see `_block`, `_stamp`), least recently used first.
 var _blocks: Dictionary = {}
+## Within an AI tick, block → its stamp, so a walker's every step does not re-read the chunk revisions.
+var _stamps: Dictionary = {}
 
 func _init(slice: Node) -> void:
 	_s = slice
@@ -34,11 +38,13 @@ func _init(slice: Node) -> void:
 
 func begin() -> void:
 	_memo.clear()
+	_stamps.clear()
 	_on = true
 
 func end() -> void:
 	_on = false
 	_memo.clear()
+	_stamps.clear()
 
 func at(tile: Vector2i) -> float:
 	if _s.voxel_slice == null:
@@ -84,12 +90,23 @@ func spawn_ground(exact: Dictionary, world: Vector3) -> float:
 ## A block's drawn ground (`GroundPatch.block_ground`), from the cache while no chunk its patch reads has been
 ## edited or rebuilt.
 func _block(block: Vector2i) -> Dictionary:
-	var stamp := _stamp(block)
+	var stamp: PackedInt64Array
+	var memo: Variant = _stamps.get(block) if _on else null
+	if memo != null:
+		stamp = memo
+	else:
+		stamp = _stamp(block)
+		if _on:
+			_stamps[block] = stamp
 	var hit: Variant = _blocks.get(block)
 	if hit != null and (hit["stamp"] as PackedInt64Array) == stamp:
+		_blocks.erase(block)   # most recently used last
+		_blocks[block] = hit
 		return hit
 	if _blocks.size() >= BLOCK_CACHE_MAX:
-		_blocks.clear()
+		var old: Array = _blocks.keys().slice(0, BLOCK_CACHE_MAX >> 2)
+		for k in old:
+			_blocks.erase(k)
 	var ground := GroundPatch.block_ground(_s.voxel_slice.get_runs_at_tile, block)
 	ground["stamp"] = stamp
 	_blocks[block] = ground
@@ -115,6 +132,8 @@ func _stamp(block: Vector2i) -> PackedInt64Array:
 ## Live instances whose body is more than `tolerance` below the drawn ground: `[{id, creature, tile, body, ground}]`.
 func sunk_instances(tolerance: float = SINK_TOLERANCE) -> Array:
 	var out: Array = []
+	if _s.voxel_slice == null:
+		return out
 	for iid in _s._instances:
 		var inst: Dictionary = _s._instances[iid]
 		if str(inst["state"]) == "dead":
@@ -133,19 +152,31 @@ func log_sunk(tolerance: float = SINK_TOLERANCE) -> int:
 		print("[Creature] %s (%s) at tile %s is below the drawn ground: body %.2f m, ground %.2f m" % [e["id"], e["creature"], e["tile"], e["body"], e["ground"]])
 	return sunk.size()
 
+## Stand the live creatures indexed under `chunk` on its ground again: a creature spawned before the chunk was built
+## (the join prespawn) took the generator's height, and an idle one would keep it.
+func restand_chunk(chunk: Vector2i) -> void:
+	if _s.voxel_slice == null:
+		return
+	for iid in (_s._by_chunk.get(chunk, []) as Array).duplicate():
+		if _s._instances.has(iid) and str(_s._instances[iid]["state"]) != "dead":
+			_s.set_instance_pos(iid, _s._instances[iid]["pos"])
+
 func _on_block_changed(_action: String, position: Vector3, _normal: Vector3, _material: String) -> void:
 	_memo.clear()
+	_stamps.clear()
 	# The host stands the creatures near the edit on the new ground (a mined pit, a placed block); a client is told.
 	if not _s.is_authoritative or _s.voxel_slice == null:
 		return
 	var ts: float = _s._tile_size()
 	var edit := Vector2i(floori(position.x / ts), floori(position.z / ts))
+	var lap: int = _s.lap_tiles()
 	for iid in _s._instances.keys():
 		var inst: Dictionary = _s._instances[iid]
 		if str(inst["state"]) == "dead":
 			continue
 		var t: Vector2i = _s.tile_of_pos(inst["pos"])
-		if maxi(absi(t.x - edit.x), absi(t.y - edit.y)) <= EDIT_REACH:
+		var dx := SeamWrap.delta(t.x, edit.x, lap) if lap > 0 else t.x - edit.x   # an edit across the world seam too
+		if maxi(absi(dx), absi(t.y - edit.y)) <= EDIT_REACH:
 			_s.set_instance_pos(iid, inst["pos"])
 
 func _read(tile: Vector2i) -> float:

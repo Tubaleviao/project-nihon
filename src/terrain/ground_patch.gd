@@ -5,8 +5,8 @@ extends RefCounted
 ## Natural ground is drawn by surface nets (`VoxelSmooth`), which is local: the triangles over one tile depend
 ## only on the columns within `VoxelSmooth.PAD` tiles of the cells beside it. So the triangles over a block of
 ## `BLOCK` × `BLOCK` tiles are those of a patch one tile wider each side (`VoxelSmooth.mesh_patch`, its padding read
-## from the same runs), exactly the ones the chunks holding those tiles draw, on flat ground, slopes and chunk
-## borders alike. A tile's column top (`get_voxel_height_at`) is where the mesh stands only at the tile's centre: on
+## from the same runs), exactly the ones a full-detail chunk draws there, on flat ground, slopes and chunk borders
+## alike (past the reach ring, coarse and LOD chunks only approximate this ground). A tile's column top (`get_voxel_height_at`) is where the mesh stands only at the tile's centre: on
 ## a slope the drawn surface over the uphill half of the tile is higher, and a body at the column top is drawn
 ## inside the ground.
 ##

@@ -42,14 +42,18 @@ Then the phase fixes the cause:
   first step. Every step then stood it at the column top at its tile's centre, which on a slope is under the drawn
   surface over the uphill half of the tile (up to 0.13 m on that chunk, 41 of 360 sampled positions past the 0.05 m
   tolerance). These two explain the report; a stale height after a terrain edit is covered as well (below).
-- `GroundPatch` (`src/terrain/ground_patch.gd`) meshes a 3 × 3-tile patch round the tile with the smooth mesher
-  itself (`VoxelSmooth.mesh_patch`, the padding read from the same runs), so its triangles are the ones the chunk
-  holding the tile draws (the suite compares them with the chunk build), and reads the highest one under the point.
+- `GroundPatch` (`src/terrain/ground_patch.gd`) meshes an 8 × 8-tile block, plus a one-tile margin, with the smooth
+  mesher itself (`VoxelSmooth.mesh_patch`, positions only, the padding read from the same runs), so its triangles are
+  the ones a full-detail chunk draws there (the suite compares them with the chunk build), and reads the highest one
+  under the point. Past the reach ring the ground is drawn coarse or by the LOD rings, which only approximate it, so a
+  far creature can still look a little off that ground (part of the visual check, #869).
   It needs no scene, so a dedicated host computes it; clients keep the y the host sends.
 - `CreatureSurface.ground_at` is the one read: `set_instance_pos` (wander, chase, flee, companion, attack knockback,
-  mount) and the spawn (`spawn_ground`, the generator's height only while no voxel ground exists) call it. A tile
-  under a placed block stands on the block's top. A tile's triangles are cached, stamped with the edit and build
-  revisions of the chunks its patch reads. The path's step checks keep the column tops.
+  mount) and the spawn (`spawn_ground`, the generator's height only while no voxel ground exists) call it. A
+  creature prespawned before its chunk was built is stood on the ground when it is (`restand_chunk`). A tile under a
+  placed block stands on the block's top. Blocks are cached (least recently used dropped first), stamped with the
+  edit and build revisions of the chunks their patch reads; a block costs a few ms of GDScript once. The path's step
+  checks keep the column tops.
 - On a block change the host stands every live creature within 3 tiles of the edit on the new surface.
 - The playtest bot's fight step logs each creature below the drawn ground by more than the tolerance
   (`CreatureSurface.log_sunk`) and counts them in its line (report only).

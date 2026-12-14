@@ -612,8 +612,8 @@ func _warn_missing_spawn_fields(creature_id: String, chance: Variant, density: V
 		Diag.warn("CreatureSlice: '%s' has no spawnChance/spawnDensity; spawning without a roll" % creature_id)
 
 func spawn_for_chunk(chunk_pos: Vector2i) -> void:
-	if not is_authoritative:
-		return   # clients receive creatures from host broadcasts
+	if not is_authoritative: return   # clients receive creatures from host broadcasts
+	_surface.restand_chunk(chunk_pos)   # Phase 324: creatures prespawned before this ground was built stand on it now
 	if terrain_slice != null and terrain_slice.has_method("get_height_at"):
 		SpawnFinder.prime_grounds(_world_seed(), terrain_slice.get_height_at)   # Phase 261
 	var chunk_biome := _chunk_biome(chunk_pos)
