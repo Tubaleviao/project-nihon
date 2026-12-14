@@ -174,10 +174,21 @@ jobs:
     # touches the host's hot path, so the baseline gate fails the PR, not main after the merge).
     # A manual run can pass a bigger ceiling and other link profiles.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    # The native library: since Phase 228 every join costs a few Ed25519 operations (the host's proof check, the bot's
+    # key and proof), ~0.2 s each in the GDScript fallback. One bot process makes them for all its bots on one thread, so
+    # at 64 bots the handshakes queued past the bots' join timeout and the host's tick stalled. A shipped host has the
+    # native library; the run measures that.
+    needs: native-linux
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download the Linux native builder
+        uses: actions/download-artifact@v4
+        with:
+          name: native-linux
+          path: native/bin
 
       - name: Download Godot 4.7
         run: |

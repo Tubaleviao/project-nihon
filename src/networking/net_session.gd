@@ -250,12 +250,22 @@ func _send_server_hello(peer_id: int) -> void:
 		"host_key": (host_key.get("public_key", PackedByteArray()) as PackedByteArray).hex_encode(),   # Phase 299
 		"dtls_cert": dtls_cert_pem, "dtls_sig": _dtls_cert_signature() })   # Phase 228 review
 
+var _cert_sig_message: PackedByteArray = PackedByteArray()
+var _cert_sig_hex: String = ""
+
 ## Phase 228 review — host: the host key's signature over its DTLS certificate (`HostTls.cert_message`), hex.
 func _dtls_cert_signature() -> String:
 	var seed: PackedByteArray = host_key.get("seed", PackedByteArray())
 	if seed.is_empty() or dtls_cert_hash == "":
 		return ""
-	return JoinAuth.Ed25519.sign(seed, HostTls.cert_message(str(host_key.get("fingerprint", "")), dtls_cert_hash)).hex_encode()
+	# The message is the same for every peer (host fingerprint + certificate hash), and an Ed25519 signature is
+	# deterministic: sign once. In the GDScript fallback a signature costs ~0.2 s of the host's tick, and it was paid
+	# twice per join (the unverified and the pinned connection), which starved a crowd's handshakes.
+	var message := HostTls.cert_message(str(host_key.get("fingerprint", "")), dtls_cert_hash)
+	if _cert_sig_message != message or _cert_sig_hex == "":
+		_cert_sig_message = message
+		_cert_sig_hex = JoinAuth.Ed25519.sign(seed, message).hex_encode()
+	return _cert_sig_hex
 
 ## Phase 228 review — client: the host's `server_hello` names its key and vouches for its DTLS certificate. On an
 ## unverified connection the client pins that certificate and connects again; on a pinned one it checks the host sent
@@ -269,7 +279,7 @@ func _check_host_cert(payload: Dictionary) -> void:
 	var sig := HostKey.hex_bytes(payload.get("dtls_sig", null), JoinAuth.Ed25519.SIGNATURE_BYTES)
 	var hash := HostTls.cert_hash(cert)
 	if host_pk.is_empty() or cert == null or sig.is_empty() \
-			or not JoinAuth.Ed25519.verify(host_pk, HostTls.cert_message(HostKey.fingerprint(host_pk), hash), sig):
+			or not _cert_sig_valid(host_pk, hash, sig):
 		_leave("[Networking] the host's DTLS certificate is not signed by its key — leaving", "menu.join.fail_host_cert")
 		return
 	if expected_host_key != "" and host_pk.hex_encode() != expected_host_key:
@@ -290,6 +300,20 @@ func _check_host_cert(payload: Dictionary) -> void:
 		return
 	cert_verified = true
 	sl.request_handshake()
+
+## The last (key, certificate hash, signature) that verified. The same hello is checked on the unverified connection
+## and again on the pinned one; a verify is ~0.2 s in the GDScript fallback, so the second check is a comparison.
+## Static: a process that holds many client slices (the stress bots) pays for one host's signature once, too.
+static var _verified_cert_sig: String = ""
+
+func _cert_sig_valid(host_pk: PackedByteArray, hash: String, sig: PackedByteArray) -> bool:
+	var tag := host_pk.hex_encode() + "|" + hash + "|" + sig.hex_encode()
+	if tag == _verified_cert_sig:
+		return true
+	if not JoinAuth.Ed25519.verify(host_pk, HostTls.cert_message(HostKey.fingerprint(host_pk), hash), sig):
+		return false
+	_verified_cert_sig = tag
+	return true
 
 func _leave(log_line: String, reason_key: String) -> void:
 	sl.Diag.error(log_line)
