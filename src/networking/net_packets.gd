@@ -593,6 +593,9 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			# Phase 226 — the claim is the account; `character` names which of its characters to enter.
 			if sl.player_registry != null and "accounts" in sl.player_registry:
 				sl.player_registry.accounts.note_character_choice(sender, str(payload.get("character", "")).left(96))
+			# Phase 230 — progress deltas the client presents; the host decides what they are worth once it is bound.
+			if sl._m3.portability != null and payload.get("deltas") is Array and (payload["deltas"] as Array).size() <= 300:
+				sl._m3.portability.note_presented(sender, payload["deltas"], JSON.stringify(payload["deltas"]).length())
 			# Phase 228 — the account comes from the key the connection proved, never from a claim on the wire.
 			GameBus.player_join_intent.emit(sender, "")
 		"roster_intent":

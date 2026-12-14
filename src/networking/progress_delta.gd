@@ -46,13 +46,13 @@ static func well_formed(d: Variant) -> bool:
 	for k in ["id", "playerKey", "characterId", "issuerKey", "issuerPublicKey", "worldId", "signature"]:
 		if not d.get(k) is String or str(d[k]) == "" or str(d[k]).length() > 200:
 			return false
-	if not d.get("sequence") is int or int(d["sequence"]) < 0:
+	if not _whole(d.get("sequence")) or int(d["sequence"]) < 0:
 		return false
 	var xp: Variant = d.get("skillXp")
 	if not xp is Dictionary or (xp as Dictionary).is_empty() or (xp as Dictionary).size() > MAX_SKILLS:
 		return false
 	for k in xp:
-		if not k is String or k == "" or k.length() > 32 or not xp[k] is int or int(xp[k]) <= 0:
+		if not k is String or k == "" or k.length() > 32 or not _whole(xp[k]) or int(xp[k]) <= 0 or float(xp[k]) > 1.0e9:
 			return false
 	return true
 
@@ -65,3 +65,7 @@ static func verify(d: Variant) -> String:
 	if pk.is_empty() or sig.is_empty() or HostKey.fingerprint(pk) != str(d["issuerKey"]):
 		return R_SIGNATURE
 	return "" if Ed25519.verify(pk, message(d), sig) else R_SIGNATURE
+
+## An integer, or a float with a whole value: JSON gives back every number as a float.
+static func _whole(v: Variant) -> bool:
+	return v is int or (v is float and is_finite(v) and v == floorf(v) and absf(v) < 1.0e12)

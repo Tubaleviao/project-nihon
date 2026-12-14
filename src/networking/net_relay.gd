@@ -496,6 +496,8 @@ func _on_peer_disconnected(id: int) -> void:
 	sl._malformed_position_warn_ms.erase(id)
 	sl._m2._protocol_refused.erase(id)   # Phase 297
 	sl._m2.join_auth.forget(id)   # Phase 228
+	if sl._m3.portability != null:
+		sl._m3.portability.forget(id)   # Phase 230
 	sl._m2._unkeyed_warn_ms.erase(id)
 	sl._m2._key_refused.erase(id)
 	GameBus.peer_disconnected.emit(id)

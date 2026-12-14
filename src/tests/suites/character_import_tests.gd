@@ -14,6 +14,8 @@ func register() -> void:
 	_run_test("character import: bad signature, other key, duplicate, caps, size and count are refused without a change", _test_refusals)
 	_run_test("character import: a replay on a second join and the host's own delta add nothing", _test_replay_and_own)
 	_run_test("character import: an imported character has no inventory, research or clan", _test_empty_character)
+	_run_test("character import: a client's XP travels A to B and back to A", _test_world_trip)
+	_run_test("character import: the client keeps only verified deltas for its own key", _test_delta_store)
 	_run_test("character import: the ledger survives a save and every refusal key exists in en and pt_BR", _test_save_and_keys)
 
 func _xp_total(r: Dictionary) -> int:
@@ -125,3 +127,63 @@ func _test_save_and_keys() -> void:
 			CharacterImport.R_OWN, CharacterImport.R_DUPLICATE, CharacterImport.R_CAP_DELTA, CharacterImport.R_CAP_DAY]:
 		for loc in ["en", "pt_BR"]:
 			assert_true(str((parsed["catalog"][loc] as Dictionary).get(key, "")) != "", "%s exists in %s" % [key, loc])
+
+# ── Phase 230: the host service and the client's store ────────────────────
+
+const PortabilityHost := preload("res://src/networking/portability_host.gd")
+const DeltaStore := preload("res://src/networking/delta_store.gd")
+const STORE_DIR := "user://test_delta_store_230/"
+
+func _reg_with(pid: String, xp: Dictionary) -> PlayerRegistry:
+	var reg := PlayerRegistry.new()
+	reg.is_authoritative = true
+	for s in xp:
+		reg.add_skill_xp(pid, str(s), int(xp[s]))
+	return reg
+
+func _test_world_trip() -> void:
+	# A client plays on A, gains XP, joins B (trusted with A), then goes back to A (trusted with B).
+	var ka := HostKey.ephemeral()
+	var kb := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var host_a := PortabilityHost.new(ka, "trusted", [str(kb["fingerprint"])], "")
+	var host_b := PortabilityHost.new(kb, "trusted", [str(ka["fingerprint"])], "")
+	var reg_a := _reg_with("pa", {})
+	host_a.on_joined(reg_a, 1, "pa", fp)
+	reg_a.add_skill_xp("pa", "mining", 300)
+	var d1 := host_a.issue(reg_a, "pa", fp)
+	assert_eq(int(d1["skillXp"]["mining"]), 300, "A issues the XP gained on A")
+	assert_true(host_a.issue(reg_a, "pa", fp).is_empty(), "nothing new, nothing issued")
+	var reg_b := _reg_with("pb", {})
+	host_b.note_presented(2, [d1], 600)
+	host_b.on_joined(reg_b, 2, "pb", fp)
+	assert_eq(reg_b.get_skill_xp("pb", "mining"), 300, "B has the XP from A")
+	assert_true(host_b.issue(reg_b, "pb", fp).is_empty(), "B does not issue the XP it imported")
+	reg_b.add_skill_xp("pb", "mining", 40)
+	var d2 := host_b.issue(reg_b, "pb", fp)
+	assert_eq(int(d2["skillXp"]["mining"]), 40, "B issues only what was earned on B")
+	host_a.note_presented(3, [d1, d2], 1200)
+	var reg_a2 := reg_a
+	host_a.on_joined(reg_a2, 3, "pa", fp)
+	assert_eq(reg_a2.get_skill_xp("pa", "mining"), 340, "back on A: its own delta adds nothing, B's 40 arrives")
+	reg_a.free()
+	reg_b.free()
+
+func _test_delta_store() -> void:
+	DirAccess.make_dir_recursive_absolute(STORE_DIR)
+	var a := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var d := ProgressDelta.make(a, fp, "player_1_2_abcd", { "mining": 5 }, 1)
+	assert_true(DeltaStore.store(d, fp, STORE_DIR), "a verified delta for our key is kept")
+	assert_true(DeltaStore.store(d, fp, STORE_DIR), "a repeat is fine")
+	assert_eq(DeltaStore.load_for("player_1_2_abcd", STORE_DIR).size(), 1, "and kept once")
+	assert_false(DeltaStore.store(d, "other", STORE_DIR), "a delta for another key is refused")
+	var forged := d.duplicate(true)
+	forged["skillXp"] = { "mining": 999 }
+	assert_false(DeltaStore.store(forged, fp, STORE_DIR), "a forged delta is refused")
+	assert_eq(DeltaStore.to_present(fp, STORE_DIR).size(), 1, "the last character's deltas are presented")
+	assert_eq(DeltaStore.to_present("other", STORE_DIR).size(), 0, "never another key's")
+	for f in ["current.json", "player_1_2_abcd/deltas.json"]:
+		DirAccess.remove_absolute(STORE_DIR.path_join(f))
+	DirAccess.remove_absolute(STORE_DIR.path_join("player_1_2_abcd"))
+	DirAccess.remove_absolute(STORE_DIR)

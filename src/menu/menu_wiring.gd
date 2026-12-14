@@ -8,6 +8,7 @@ extends "res://src/core/wiring.gd"
 
 const GameSettings := preload("res://src/core/game_settings.gd")
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
+const CharacterImport := preload("res://src/networking/character_import.gd")
 const MainMenu := preload("res://src/menu/main_menu.gd")
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
@@ -260,7 +261,9 @@ func apply_choice(choice: Dictionary) -> bool:
 		root._is_server = false
 		world = { "dir": dir, "seed": int(choice.get("seed", 0)), "name": str(choice.get("name", "")),   # Phase 297: the status answer's name
 			"public": bool(choice.get("public", false)),   # Phase 298: "Show in server list"
-			"region": RegistryWire.region_of(choice.get("region", "")) }
+			"region": RegistryWire.region_of(choice.get("region", "")),
+			"import_policy": str(choice.get("import_policy", "local")) if str(choice.get("import_policy", "local")) in CharacterImport.POLICIES else "local",   # Phase 230
+			"trusted_hosts": choice.get("trusted_hosts", []) if choice.get("trusted_hosts", []) is Array else [] }
 		return true
 	return false
 

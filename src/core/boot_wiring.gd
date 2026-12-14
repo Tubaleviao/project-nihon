@@ -14,6 +14,7 @@ const LocalWorlds := preload("res://src/menu/local_worlds.gd")
 const TestSuite := preload("res://src/tests/test_suite.gd")
 const NetHarness := preload("res://src/tests/net_harness.gd")
 const NetAddress := preload("res://src/networking/net_address.gd")
+const CharacterImport := preload("res://src/networking/character_import.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const RegistryList := preload("res://src/networking/registry_list.gd")
@@ -39,6 +40,9 @@ var save_dir: String = ""
 var identity_dir: String = "user://identity/"
 ## Phase 299 — `--peer-list`: a dedicated server also serves the server list it has seen (`NetSession.start_peer_list`).
 var peer_list: bool = false
+## Phase 230 — `--import-policy local|trusted|open` and `--trusted-host <fingerprint>` (repeatable).
+var import_policy: String = "local"
+var trusted_hosts: Array = []
 ## Phase 299 — `--gossip-s <seconds>`: a registry's gossip interval (RegistryWire.GOSSIP_S when absent).
 var gossip_s: int = RegistryWire.GOSSIP_S
 const GOSSIP_S_MIN := 1
@@ -120,6 +124,14 @@ func parse_host_args(args: PackedStringArray) -> void:
 				region = RegistryWire.region_of(v)
 				if region == "" and v != "":
 					Diag.warn("[Networking] unknown --region '%s' — no region" % v)
+			"--import-policy":
+				if v in CharacterImport.POLICIES:
+					import_policy = v
+				else:
+					Diag.warn("[Networking] invalid --import-policy '%s' — using local" % v)
+			"--trusted-host":
+				if v.length() <= 100 and not v in trusted_hosts and trusted_hosts.size() < 64:
+					trusted_hosts.append(v)
 			"--identity-dir":
 				if valid_save_dir(v):
 					identity_dir = v
@@ -158,6 +170,8 @@ func host_options(menu_world: Dictionary, dedicated: bool) -> Dictionary:
 		"region": RegistryWire.region_of(menu_world.get("region", "")) if not menu_world.is_empty() and not dedicated else region,
 		"tls_dir": tls_dir(dedicated),   # Phase 323
 		"key_dir": tls_dir(dedicated),   # Phase 299: the host key lives beside the certificate
+		"import_policy": str(menu_world.get("import_policy", "local")) if not menu_world.is_empty() and not dedicated else import_policy,   # Phase 230
+		"trusted_hosts": (menu_world.get("trusted_hosts", []) as Array) if not menu_world.is_empty() and not dedicated and menu_world.get("trusted_hosts", []) is Array else trusted_hosts,
 		"peer_list": peer_list and (dedicated or menu_world.is_empty()),
 	}
 
