@@ -1686,6 +1686,9 @@ func _step_spawn_near_friend() -> void:
 		_report("spawn_near_friend", "fail", "rejoin_failed")
 		return
 	_root._snapshot_pending = true
+	# #864: the join connects unverified, then reconnects pinned (`NetSession._reconnect_pinned`); a handshake asked
+	# before that is dropped, so wait for the pinned link and only then start the retry budget and the deadlines.
+	await _await_until(func(): return bool(_root._networking._m3.cert_verified), _step_timeout())
 	_root._handshake_elapsed = 0.0
 	_root._handshake_retries = 0
 	_root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one

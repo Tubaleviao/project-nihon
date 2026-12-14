@@ -153,6 +153,7 @@ func join(address: String, port: int) -> Error:
 	pinned_cert_hash = HostTls.cert_hash(pin)
 	cert_verified = false
 	hello_host_key = ""
+	sl.own_character_id = ""   # #866: deltas are kept only for the character THIS host assigns
 	sl._peer = ENetMultiplayerPeer.new()
 	var err: Error = sl._peer.create_client(address, port)
 	if err == OK:   # before the first service call, so the connect itself goes out over DTLS
@@ -922,8 +923,9 @@ func _route_h2c(payload: Dictionary) -> void:
 			_answer_key_challenge(payload)   # Phase 228
 		"progress_delta":
 			# Phase 230 — a delta the host signed for us: kept only when it verifies and names our own key.
-			if not player_key.is_empty():
-				DeltaStore.store(payload.get("delta", null), str(player_key.get("fingerprint", "")))
+			# #866: only on a vouched-for connection that accepted our key, and only for the character it assigned us.
+			if not player_key.is_empty() and cert_verified and key_accepted and sl.own_character_id != "":
+				DeltaStore.store(payload.get("delta", null), str(player_key.get("fingerprint", "")), "", sl.own_character_id)
 		"key_accepted":
 			if not key_accepted and cert_verified:   # a link no server_hello vouched for cannot key the join
 				key_accepted = true
@@ -950,7 +952,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 226 — what is cached is the ACCOUNT (the player id is the character it entered as).
 			var account := str(payload.get("account", ""))
 			sl.claimed_player_id = account if account != "" else str(payload.get("player_id", ""))
-			sl.own_character_id = str(payload.get("player_id", ""))
+			if sl.own_character_id == "":   # #866 review: once per connection, so one host cannot fill the store with ids
+				sl.own_character_id = str(payload.get("player_id", ""))
 			sl.claimed_handle = str(payload.get("handle", ""))
 			GameBus.player_identity_assigned.emit(sl.claimed_player_id)
 			var admin: Variant = payload.get("admin", false)

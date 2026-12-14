@@ -172,7 +172,7 @@ The arc starts after Phase 226, because the keypair identifies the player (the a
 | 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics (gear-gated skills went to 229) | Done |
 | 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Done ([phases-228.md](docs/roadmap-history/phases-228.md)) |
 | 229 | Skills capped by the gear: advanced abilities need a weapon of their tier, advanced recipes a tool and station of theirs | Done |
-| 230 | Characters across worlds: signed progress, an import policy per world | Open (un-parked 2026-12-11) |
+| 230 | Characters across worlds: signed progress, an import policy per world | Done ([phases-230.md](docs/roadmap-history/phases-230.md)) |
 | 231 | Cosmetics bound to the key: they travel and cannot be shared | Parked |
 
 Parked by the owner on 2026-11-10, except Phase 229, which stands on its own (see the priority order). Phases 227,

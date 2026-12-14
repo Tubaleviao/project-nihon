@@ -103,7 +103,10 @@ func _state(fp: String) -> Dictionary:
 	if not _issuer.has(fp):
 		while _issuer.size() >= MAX_STATE_PLAYERS:
 			_issuer.erase(_issuer.keys()[0])   # the oldest key, never everyone's sequences at once
-		_issuer[fp] = { "seq": 0, "base": {} }
+		# #866 review: importers keep a sequence watermark, so a key whose state was evicted must not number from 0
+		# again; a fresh state starts at the clock in seconds, past any number an earlier state used (deltas go out at
+		# autosave, far fewer than one a second; `ProgressDelta` takes sequences under 1e12).
+		_issuer[fp] = { "seq": int(Time.get_unix_time_from_system()), "base": {} }
 	return _issuer[fp]
 
 func _path() -> String:

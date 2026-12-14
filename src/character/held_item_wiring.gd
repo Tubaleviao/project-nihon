@@ -274,7 +274,10 @@ func _on_identity_assigned(_player_id: String) -> void:
 
 ## This machine's own peer id: 1 on a host, the unique id on a client (0 out of the tree, as in the suite).
 func _own_peer() -> int:
-	return 1 if not root._is_client else (root.multiplayer.get_unique_id() if root.is_inside_tree() else 0)
+	if not root._is_client:
+		return 1
+	# #864: no peer while a join reconnects pinned (`NetSession._reconnect_pinned`): asking would log an error.
+	return root.multiplayer.get_unique_id() if root.is_inside_tree() and root.multiplayer.has_multiplayer_peer() else 0
 
 ## Show `item_id` on peer `peer_id`'s avatar; the host's own body is peer 1 and a client's own body its unique id.
 func _show(peer_id: int, item_id: String) -> void:
