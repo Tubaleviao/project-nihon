@@ -7,6 +7,7 @@ extends RefCounted
 const NetAddress := preload("res://src/networking/net_address.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 const ProgressDelta := preload("res://src/networking/progress_delta.gd")
+const TlsSteps := preload("res://src/tests/net_harness_tls.gd")
 const DeltaStore := preload("res://src/networking/delta_store.gd")
 
 const TAG := "progress_delta"
@@ -15,8 +16,12 @@ const DIR := "user://harness_characters/"
 
 func progress_delta(h: Node) -> void:
 	if h._role == "host":
+		# The client is off the host after `dtls_plaintext_refused`; it joins again below.
+		var up: bool = await h._await_until(func(): return h._root.multiplayer.get_peers().size() > 0 \
+			and h._root._networking.get_player_id(h._root.multiplayer.get_peers()[0]) != "" \
+			and h._root._networking._m2.join_auth.is_keyed(h._root.multiplayer.get_peers()[0]), h._step_timeout() * 6.0)
 		var peers: PackedInt32Array = h._root.multiplayer.get_peers()
-		var pid: String = h._root._networking.get_player_id(peers[0]) if peers.size() > 0 else ""
+		var pid: String = h._root._networking.get_player_id(peers[0]) if up and peers.size() > 0 else ""
 		if pid == "":
 			h._report(TAG, "fail", "no_connected_peer")
 			return
@@ -33,6 +38,19 @@ func progress_delta(h: Node) -> void:
 		h._report(TAG, h.verdict(ok, true), DETAIL if ok else "imported%d-exact%d-xp%d" % [int(imported), int(exact), h._root._registry.get_skill_xp(pid, "mining")])
 		return
 	DeltaStore.root_override = DIR
+	# The host is still watching `dtls_plaintext_refused` for the lead plus the attempt: wait out the rest, then join.
+	var watch_left: float = TlsSteps.PLAIN_WATCH_SECS - TlsSteps.PLAIN_LEAD_SECS - TlsSteps.PLAIN_ATTEMPT_SECS
+	await h._await_settle((watch_left + 3.0) * h._time_scale)
+	h._root._snapshot_pending = true
+	h._root._handshake_elapsed = 0.0
+	h._root._handshake_retries = 0
+	h._root._snapshot_elapsed = 0.0
+	var first: Variant = NetAddress.parse(str(h._root._host_address))
+	var joined: bool = bool(first["ok"]) and h._root._networking.join(str(first["host"]), int(first["port"])) == OK and await h._await_until(func():
+		return not h._root._snapshot_pending, h._step_timeout() * 3.0)
+	if not joined:
+		h._report(TAG, "fail", "first_join_failed")
+		return
 	var fp := str(h._root._networking._m3.player_key.get("fingerprint", ""))
 	var kept: bool = await h._await_until(func():
 		var cur: Array = DeltaStore.to_present(fp)
@@ -56,5 +74,6 @@ func progress_delta(h: Node) -> void:
 	var rejoined: bool = bool(a["ok"]) and h._root._networking.join(str(a["host"]), int(a["port"])) == OK and await h._await_until(func():
 		return not h._root._snapshot_pending, h._step_timeout() * 3.0)
 	var same: bool = rejoined and str(h._root._networking.claimed_player_id) == own_account
+	h._root._networking.disconnect_all()   # key_identity starts with the client off the host
 	var ok := kept and stored and rejoined and same
 	h._report(TAG, h.verdict(ok, true), DETAIL if ok else "kept%d-stored%d-rejoined%d-same%d" % [int(kept), int(stored), int(rejoined), int(same)])
