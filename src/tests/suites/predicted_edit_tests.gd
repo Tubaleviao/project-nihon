@@ -77,6 +77,9 @@ func _free_rig(rig: Dictionary) -> void:
 func _home_rig() -> Dictionary:
 	var rig := _make_chunk_build_rig()
 	var cm: ChunkManager = rig["cm"]
+	# The rig's world seed is random: the home tile's top is rock on some seeds, which bare hands cannot
+	# mine since Phase 303. The remesh is under test, not the tool.
+	(rig["voxel"] as VoxelSlice)._edit.pick_only = false
 	cm.set_lod_enabled(false)
 	cm.load_chunk(HOME)
 	_wait_for_builds(cm)
