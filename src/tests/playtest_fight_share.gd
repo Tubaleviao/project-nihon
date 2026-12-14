@@ -7,6 +7,15 @@ extends RefCounted
 static func fall_to_zero(bot: Node, iid: String) -> Dictionary:
 	var battle: Node = bot._root._battle
 	var first: float = battle.hp_share(iid)
+	# The share is quantised: a light hit on a sturdy target (a low damage roll) still reads 1.00. Land more
+	# blows until it reads below 1, so the check does not depend on one roll.
+	var warm := 0
+	while warm < 6 and first >= 1.0:
+		GameBus.admin_healed.emit()
+		GameBus.combat_round_requested.emit("player", iid)
+		warm += 1
+		await bot._until(func(): return false, 0.7)
+		first = battle.hp_share(iid)
 	battle.set_hp(iid, 1.0)   # a setter, not a poke at the record
 	var rounds := 0
 	while rounds < 6 and battle.hp_share(iid) > 0.0:
