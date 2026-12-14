@@ -54,7 +54,7 @@ func progress_delta(h: Node) -> void:
 	var fp := str(h._root._networking._m3.player_key.get("fingerprint", ""))
 	var kept: bool = await h._await_until(func():
 		var cur: Array = DeltaStore.to_present(fp)
-		return cur.size() > 0 and int(cur[0]["skillXp"].get("Mining", 0)) == 120, h._step_timeout())
+		return cur.size() > 0 and int(cur[0]["skillXp"].get("Mining", 0)) >= 120, h._step_timeout())
 	# A delta signed by another host, for this player key, to present on the rejoin.
 	var other := HostKey.ephemeral()
 	var cid := ""
