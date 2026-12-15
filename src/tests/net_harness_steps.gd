@@ -1100,7 +1100,7 @@ func trade_request_moves(h: Node) -> void:
 			await h._await_settle(2.0 * h._time_scale)
 			trade.reject(id, "player")
 			await h._await_settle(2.0 * h._time_scale)
-		h._report("trade_request_moves", h.verdict(opened, true), "accepted" if opened else "never_accepted")
+		h._report("trade_request_moves", h.verdict(opened, true), "pending-free-held-freed" if opened else "never_accepted")   # same detail on both sides
 		return
 	var player: Node = h._root._player
 	var seen: bool = await h._await_until(func() -> bool: return not trade.request_for("player").is_empty(), h._step_timeout() * 3.0)
