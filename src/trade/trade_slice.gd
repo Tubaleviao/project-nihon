@@ -232,7 +232,10 @@ func reject(trade_id: String, party: String) -> Dictionary:
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
-	t["state"] = "rejected"
+	if str(t.get("state", "")) == STATE_REQUEST:
+		_trades.erase(trade_id)   # a declined request leaves no record: ask/decline loops must not grow the broadcast
+	else:
+		t["state"] = "rejected"
 	_emit_synced()
 	return { "trade_id": trade_id, "success": false, "reason": "rejected", "state": "rejected" }
 

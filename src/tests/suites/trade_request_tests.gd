@@ -10,6 +10,7 @@ func register() -> void:
 	_run_test("trade request: merchant trade never holds", _test_merchant_no_hold)
 	_run_test("trade request: a departed party's trade is closed", _test_disconnect_releases)
 	_run_test("trade request: one request per asker", _test_request_cap)
+	_run_test("trade request: a declined request leaves no record", _test_decline_erases)
 	_run_test("trade request: trade_hold is written only by the trade slice", _test_hold_source_audit)
 
 
@@ -72,6 +73,16 @@ func _test_accept_holds_both() -> void:
 	t.reject(id, "peer")
 	assert_false(b.trade_hold, "cancelling returns movement for both")
 	assert_true(b.world_input_allowed(), "and the input")
+	_free(rig)
+
+
+func _test_decline_erases() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	for i in 5:
+		var id := str(t.request_trade("x", "y")["trade_id"])
+		t.reject(id, "y")
+	assert_eq(t.get_trade_data()["trades"].size(), 0, "ask/decline loops leave nothing behind")
 	_free(rig)
 
 
