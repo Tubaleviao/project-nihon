@@ -27,6 +27,9 @@ func register() -> void:
 	_run_test("pause: two local worlds with one seed keep separate explored maps", _test_explored_map_per_world)
 	_run_test("pause: --menu-join opens the menu (it is not a skip flag)", _test_menu_join_arg)
 	_run_test("pause: every Esc menu key is in both catalog columns", _test_catalog)
+	_run_test("controls (Phase 327): the Game tab fits 1280x720, has the Controls button and the restart action, not the list", _test_game_tab)
+	_run_test("controls (Phase 327): the Controls button closes the options window and opens the controls window", _test_controls_button)
+	_run_test("controls (Phase 327): every input-map action has a row; the window has no restart control", _test_controls_rows)
 
 func _key(code: int, pressed: bool, unicode: int = 0, alt: bool = false) -> InputEventKey:
 	var e := InputEventKey.new()
@@ -284,3 +287,75 @@ func _test_catalog() -> void:
 	for key in ["pause.title", "pause.resume", "pause.options", "pause.exit_menu", "pause.quit"]:
 		for loc in ["en", "pt_BR"]:
 			assert_true(cats.has(loc) and str((cats[loc] as Dictionary).get(key, "")) != "", "%s has %s" % [loc, key])
+
+
+func _test_game_tab() -> void:
+	_no_focus()
+	var w := preload("res://src/ui/options_window.gd").new()
+	w.in_world = true
+	add_child(w)
+	w.open()
+	var tabs: TabContainer = _find_tabs(w)
+	tabs.current_tab = 2
+	var page: Control = tabs.get_node("game")
+	var view := Rect2(Vector2.ZERO, Vector2(1280, 720))
+	var panel: Control = tabs.get_parent().get_parent()
+	panel.reset_size()
+	var pr := Rect2(panel.global_position, panel.get_combined_minimum_size())
+	assert_true(view.encloses(Rect2(pr.position, pr.size)) or pr.size.y <= 720.0, "the options window is no taller than the viewport")
+	assert_true(page.get_combined_minimum_size().y <= tabs.custom_minimum_size.y, "every Game tab control fits the tab's height")
+	assert_true(page.get_node_or_null("controls_list") == null, "the controls list is not in the Game tab")
+	assert_true(page.get_node_or_null("controls_button") != null, "the Controls button is in the Game tab")
+	assert_true(page.get_node_or_null("tutorial_reset") != null, "the restart-tutorial action is in the Game tab")
+	w.free()
+
+func _find_tabs(n: Node) -> TabContainer:
+	if n is TabContainer:
+		return n
+	for c in n.get_children():
+		var t := _find_tabs(c)
+		if t != null:
+			return t
+	return null
+
+func _test_controls_button() -> void:
+	_no_focus()
+	var ui := _new_hud_ui()
+	ui.open_pause_menu()
+	ui.pause_menu.button("options").pressed.emit()
+	var opts: Control = ui.pause_menu.options_window()
+	assert_true(opts.is_open(), "the options window is open")
+	(_find_node(opts, "controls_button") as Button).pressed.emit()
+	assert_false(opts.is_open(), "the Controls button closes the options window")
+	assert_false(ui.is_pause_menu_open(), "and the Esc menu")
+	assert_true(ui.is_window_open(ui.WINDOW_CONTROLS), "and opens the controls window")
+	ui.free()
+
+func _find_node(n: Node, node_name: String) -> Node:
+	if str(n.name) == node_name:
+		return n
+	for c in n.get_children():
+		var f := _find_node(c, node_name)
+		if f != null:
+			return f
+	return null
+
+func _test_controls_rows() -> void:
+	_no_focus()
+	var ui := _new_hud_ui()
+	var rows: Array = ui.controls_rows()
+	for action in InputMap.get_actions():
+		if str(action).begins_with("ui_") or str(action).begins_with("spatial_editor") or str(action).begins_with("pause_menu"):
+			continue
+		var keys: String = preload("res://src/ui/input_labels.gd").action_keys(str(action))
+		var found := false
+		for r in rows:
+			if str(r["keys"]).contains(keys) and keys != "":
+				found = true
+		assert_true(found, "input action %s has a row in the controls window" % action)
+	for r in rows:
+		assert_true(preload("res://src/ui/input_labels.gd").CATEGORIES.has(str(r["category"])), "row %s has a known category" % r["action"])
+	var win: Control = ui._panels[ui.WINDOW_CONTROLS]
+	assert_true(_find_node(win, "TutorialRestart") == null, "the controls window has no restart control")
+	assert_true(_find_node(win, "controls_grid") != null, "the rows are one two-column grid")
+	ui.free()

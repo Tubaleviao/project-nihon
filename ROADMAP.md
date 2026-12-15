@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 328, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 327, 328, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -42,7 +42,6 @@ work in order.
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
 | 2 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 3 | 327 | The Game options tab fits the screen, and the controls window opens from it |
 | 4 | 329 | Grass stops reflecting light like water |
 | 5 | 331 | A trade is a request: the invited player keeps moving until accepting |
 | 6 | 330 | Right-click another player: a menu with Trade and Friend request |
@@ -51,6 +50,10 @@ work in order.
 
 Why this order:
 
+- **327 done.** The Game options tab is the language, the settings, Restart tutorial and one Controls button (the
+  controls list left it); Controls closes the Esc menu with the options window and opens the controls window. That
+  window lost Restart tutorial (kept only in the Game tab) and lists its rows, generated from `controls_rows()`, in two
+  columns under three categories (`controls.cat.*`). The look is judged in an issue.
 - **328 done.** Windows are opaque (`WindowStyle.opaque_style`), at most the viewport minus a margin (`WindowStyle.fit`, a
   taller body scrolls, refitted on resize), and one at a time: `UiSlice.open_window` closes the others first. Toasts are
   not windows. The visual check is filed as an issue.
@@ -491,7 +494,7 @@ write button that names no station, and no station exists yet to write them at.
 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done |
 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done |
 | 326 | The tutorial is a small panel under the map: title only until expanded | Open |
-| 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
+| 327 | The Game options tab fits the screen, and the controls window opens from it | Done |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
 | 329 | Grass stops reflecting light like water | Open |
 | 330 | Right-click another player: a menu with Trade and Friend request | Open |
@@ -1306,7 +1309,7 @@ read the description.
   below the window body size constant.
 - Whether it is too big or too transparent is a visual judgement: filed as a GitHub issue.
 
-## Phase 327 — The Game options tab fits the screen, and the controls window opens from it
+## Phase 327 — The Game options tab fits the screen, and the controls window opens from it (done)
 
 Owner's playtest: Esc > Options > Game makes the screen too big and shows the controls below its buttons. The controls
 window (Shift + ?) has a "restart tutorial" button; the owner wants that action only in the options, so the same
@@ -1328,7 +1331,7 @@ information is not in two windows. The controls window also needs a better look.
 - Suite: the restart-tutorial action is reachable from the Game tab, and the controls window's node tree has no such
   control (source audit).
 - Suite: every input-map action has a row in the controls window; a test fails if one is missing.
-- Whether the controls window looks better is a visual judgement: filed as a GitHub issue.
+- Whether the controls window looks better is a visual judgement: filed as a GitHub issue (see the PR).
 
 ## Phase 329 — Grass stops reflecting light like water
 

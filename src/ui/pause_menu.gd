@@ -11,6 +11,7 @@ const OptionsWindow := preload("res://src/ui/options_window.gd")
 
 signal resume_requested
 signal options_requested
+signal controls_requested   # Phase 327 — the options window's Controls button
 signal exit_requested
 signal quit_requested
 
@@ -77,6 +78,7 @@ func _open_options() -> void:
 	if _options == null:
 		_options = OptionsWindow.new()
 		_options.in_world = true
+		_options.controls_requested.connect(func() -> void: controls_requested.emit())
 		add_child(_options)
 	_options.open()
 	options_requested.emit()

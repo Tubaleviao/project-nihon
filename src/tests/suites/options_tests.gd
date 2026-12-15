@@ -199,7 +199,7 @@ func _test_ground_cover_choices() -> void:
 
 func _test_catalog() -> void:
 	var cats: Dictionary = I18n.parse_csv("res://locale/ui.csv")["catalog"]
-	var keys: Array = ["options.close", "options.language", "options.tutorial_reset", "options.mouse_button", "options.next_world"]
+	var keys: Array = ["options.close", "options.language", "options.tutorial_reset", "options.controls", "controls.cat.move", "controls.cat.world", "controls.cat.interface", "options.next_world"]
 	for k in GameSettings.SPEC:
 		keys.append("options." + str(k))
 		var rule: Dictionary = GameSettings.SPEC[k]

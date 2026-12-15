@@ -66,6 +66,21 @@ static func work_input(kind: String) -> String:
 ## { action, keys, desc, mouse } where `mouse` is a MouseButton for a drawn cue, or 0. `action` is the
 ## id a tutorial step names in `inputs` (Phase 184, `Tutorial.inputActions`), in this row order.
 static func controls_rows() -> Array:
+	var rows := _controls_rows_raw()
+	for r in rows:
+		r["category"] = str(CATEGORY_OF.get(str(r["action"]), "interface"))
+	return rows
+
+## Phase 327 — the legend's groups, in display order (`controls.cat.<id>` in the catalog), and the group of each
+## row by its `action` id. A row not listed here lands in "interface".
+const CATEGORIES := ["move", "world", "interface"]
+const CATEGORY_OF := {
+	"move": "move", "jump": "move", "look": "move", "zoom": "move", "mount": "move",
+	"attack": "world", "mine": "world", "shovel_mode": "world", "place": "world", "next_block": "world",
+	"station": "world", "tame": "world", "interact": "world", "chest": "world",
+}
+
+static func _controls_rows_raw() -> Array:
 	return [
 		{"action": "move", "keys": "WASD", "desc": I18n.t("controls.row0"), "mouse": 0},
 		{"action": "jump", "keys": action_keys("jump"), "desc": I18n.t("controls.row1"), "mouse": 0},

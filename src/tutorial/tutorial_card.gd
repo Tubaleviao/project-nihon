@@ -123,28 +123,20 @@ func _process(delta: float) -> void:
 		if _check_left <= 0.0:
 			refresh()
 
-## The `?` panel's two controls: a toggle and **Restart tutorial**. They are in the "tutorial_settings" group so
-## a rebuild of the key rows keeps them.
+## The `?` panel's tutorial toggle. Restart lives only in the options window's Game tab (Phase 327). It is in the
+## "tutorial_settings" group so a rebuild of the key rows keeps it.
 static func add_settings(box: Control) -> void:
 	var toggle := CheckButton.new()
 	toggle.focus_mode = Control.FOCUS_NONE
 	toggle.add_to_group("tutorial_settings")
 	toggle.name = "TutorialToggle"
 	box.add_child(toggle)
-	var restart := Button.new()
-	restart.focus_mode = Control.FOCUS_NONE
-	restart.add_to_group("tutorial_settings")
-	restart.name = "TutorialRestart"
-	box.add_child(restart)
 	toggle.text = I18n.t("tutorial.toggle")
-	restart.text = I18n.t("tutorial.restart")
 	toggle.toggled.connect(func(on: bool) -> void: if is_instance_valid(active): active.set_enabled(on))
-	restart.pressed.connect(func() -> void: if is_instance_valid(active): active.restart())
 	var sync := func() -> void:
 		if is_instance_valid(active):
 			toggle.set_pressed_no_signal(bool(active.state["enabled"]))
 		toggle.text = I18n.t("tutorial.toggle")
-		restart.text = I18n.t("tutorial.restart")
 	GameBus.tutorial_changed.connect(sync)
 	var on_locale := func(_l: String) -> void: sync.call()
 	GameBus.locale_changed.connect(on_locale)

@@ -230,32 +230,60 @@ func _refill_controls() -> void:
 		if child != sl._language_button and not child.is_in_group("tutorial_settings"):
 			child.free()
 	var box = sl._controls_box
-	for row in sl.controls_rows():
-		var line = HBoxContainer.new()
-		line.add_theme_constant_override("separation", 10)
-		if int(row["mouse"]) != 0:
-			var holder = CenterContainer.new()
-			holder.custom_minimum_size = Vector2(56, 30)
-			var icon: Control = sl.MouseIconScript.new()
-			icon.button = int(row["mouse"])
-			icon.custom_minimum_size = Vector2(20, 30)
-			holder.add_child(icon)
-			line.add_child(holder)
-		else:
-			var key_label = Label.new()
-			key_label.text = str(row["keys"])
-			key_label.add_theme_font_size_override("font_size", 15)
-			key_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-			key_label.custom_minimum_size = Vector2(90, 0)
-			if key_label.text.length() > 30:   # the windows row lists every Alt+letter: wrap it instead of widening the panel
-				key_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				key_label.custom_minimum_size = Vector2(300, 0)
-			line.add_child(key_label)
-		var desc = Label.new()
-		desc.text = str(row["desc"])
-		desc.add_theme_font_size_override("font_size", 15)
-		line.add_child(desc)
-		box.add_child(line)
+	# Phase 327 — two columns (key, action) grouped by category; the rows come from `controls_rows()`.
+	var grid := GridContainer.new()
+	grid.name = "controls_grid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 5)
+	box.add_child(grid)
+	var rows: Array = sl.controls_rows()
+	for cat in sl.InputLabels.CATEGORIES:
+		var first := true
+		for row in rows:
+			if str(row.get("category", "interface")) != cat:
+				continue
+			if first:
+				first = false
+				var head := Label.new()
+				head.text = sl.I18n.t("controls.cat." + str(cat))
+				head.add_theme_font_size_override("font_size", 16)
+				head.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+				grid.add_child(head)
+				grid.add_child(Control.new())
+			_add_control_row(grid, row)
+
+func _add_control_row(grid: GridContainer, row: Dictionary) -> void:
+	if int(row["mouse"]) != 0:
+		var holder := HBoxContainer.new()
+		holder.custom_minimum_size = Vector2(90, 30)
+		if str(row["keys"]) != "":
+			var k := Label.new()
+			k.text = str(row["keys"])
+			k.add_theme_font_size_override("font_size", 15)
+			k.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+			holder.add_child(k)
+		var icon: Control = sl.MouseIconScript.new()
+		icon.button = int(row["mouse"])
+		icon.custom_minimum_size = Vector2(20, 30)
+		holder.add_child(icon)
+		grid.add_child(holder)
+	else:
+		var key_label := Label.new()
+		key_label.text = str(row["keys"])
+		key_label.add_theme_font_size_override("font_size", 15)
+		key_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		key_label.custom_minimum_size = Vector2(90, 0)
+		if key_label.text.length() > 30:   # the windows row lists every Alt+letter: wrap it instead of widening the panel
+			key_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			key_label.custom_minimum_size = Vector2(300, 0)
+		grid.add_child(key_label)
+	var desc := Label.new()
+	desc.text = str(row["desc"])
+	desc.add_theme_font_size_override("font_size", 15)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(320, 0)
+	grid.add_child(desc)
 
 func _build_proposals_content() -> Control:
 	var vbox = VBoxContainer.new()
@@ -712,6 +740,7 @@ func open_pause_menu() -> void:
 		sl.add_child(sl._pause_layer)
 		sl.pause_menu = sl.PauseMenuScript.new()
 		sl.pause_menu.resume_requested.connect(close_pause_menu)
+		sl.pause_menu.controls_requested.connect(_on_controls_requested)   # Phase 327
 		sl.pause_menu.exit_requested.connect(_on_pause_choice.bind(GameBus.exit_to_menu_requested))
 		sl.pause_menu.quit_requested.connect(_on_pause_choice.bind(GameBus.quit_game_requested))
 		sl._pause_layer.add_child(sl.pause_menu)
@@ -721,6 +750,12 @@ func open_pause_menu() -> void:
 	if sl.player_slice != null:
 		sl.player_slice.pause_hold = true
 	GameBus.pause_menu_toggled.emit(true)
+
+## Phase 327 — the options window's Controls button: the Esc menu (and the options window with it) closes, then the
+## controls window opens.
+func _on_controls_requested() -> void:
+	close_pause_menu()
+	sl.open_window(sl.WINDOW_CONTROLS)
 
 func close_pause_menu() -> void:
 	if not sl.is_pause_menu_open():
