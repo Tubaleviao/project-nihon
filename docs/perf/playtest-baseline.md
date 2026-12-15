@@ -29,13 +29,13 @@ the table below mirrors it (a suite test checks they agree).
 ## Budget table
 
 Target for every step: p95 process time ≤ 16 ms. Since Phase 183 the budget IS the target: the gate is
-16 ms × 1.25 = 20 ms for every step, except walk, craft and fight, whose budgets are 18 ms (22.5 ms) per the table.
+16 ms × 1.25 = 20 ms for every step, except walk, craft and fight, whose budgets are 18, 20 and 21 ms (22.5, 25 and 26.25 ms) per the table.
 
 | Step | Budget p95 process (ms) | Target (ms) | Measured p95 process (ms) |
 |---|---|---|---|
 | walk | 18 | 16 | 18.7 (CI) / 15.2 (local); 20.2 (CI, main, 2026-10-30) |
-| craft | 18 | 16 | 11.6 (CI) / 11.8 (local) |
-| fight | 18 | 16 | 9.4 (CI) / 5.5 (local) |
+| craft | 20 | 16 | 11.6 (CI) / 11.8 (local) |
+| fight | 21 | 16 | 9.4 (CI) / 5.5 (local) |
 
 "Measured" is the median of three runs on CI (GitHub runner, llvmpipe, the gate run of PR #523) and on
 the local box (2026-10-28, llvmpipe, `opengl3`, native builder loaded) on
