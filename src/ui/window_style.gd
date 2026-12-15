@@ -3,10 +3,19 @@ extends RefCounted
 ## and a size budget: a window is at most the game viewport minus a margin, and a taller body scrolls.
 
 const MARGIN := 16.0
+## Font size of a window's body text (Phase 326: the tutorial panel is one smaller).
+const BODY_FONT := 15
 const BG := Color(0.11, 0.12, 0.15, 1.0)
 const BORDER := Color(0.32, 0.34, 0.40, 1.0)
+## The window chrome, built by `_build_window` from these: inner margin on every side, gap between title bar and body,
+## and the room reserved for the title bar (its real height is checked against this by the window rules tests).
+const PAD := 12
+const SEPARATION := 8
+const TITLE_BAR_H := 32
 ## Height the window's own chrome (margins, title bar, separation) takes around its scrolling body.
-const CHROME_H := 64.0
+const CHROME_H := float(2 * PAD + SEPARATION + TITLE_BAR_H)
+## Width the window's own chrome (left and right margins) takes around its scrolling body.
+const CHROME_W := float(2 * PAD)
 
 ## The one window background.
 static func opaque_style() -> StyleBoxFlat:
@@ -34,7 +43,7 @@ static func fit(p: Control, viewport: Vector2) -> void:
 		var body: Control = scroll.get_child(0)
 		var want := body.get_combined_minimum_size().y
 		scroll.custom_minimum_size.y = clampf(want, 0.0, maxf(budget.y - CHROME_H, 0.0))
-		scroll.custom_minimum_size.x = minf(body.get_combined_minimum_size().x, maxf(budget.x - 24.0, 0.0))
+		scroll.custom_minimum_size.x = minf(body.get_combined_minimum_size().x, maxf(budget.x - CHROME_W, 0.0))
 	p.custom_minimum_size = Vector2(minf(420.0, budget.x), minf(300.0, budget.y))
 	p.reset_size()
 	p.size = p.size.min(budget)

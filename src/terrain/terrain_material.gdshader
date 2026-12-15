@@ -29,6 +29,9 @@ uniform float detail_repeat = 4.0;
 uniform float blend_depth : hint_range(0.01, 1.0) = 0.2;
 // Each layer's least blend height (the fabric `heightFloor`): the albedo luminance is clamped up to it.
 uniform float layer_height_floor[LAYERS];
+// Phase 329: each layer's roughness floor and specular (fabric `roughnessMin`, `specular`), blended by the layer weights.
+uniform float layer_roughness_min[LAYERS];
+uniform float layer_specular[LAYERS];
 uniform float normal_strength = 1.0;
 uniform float plane_cut = 0.12;
 
@@ -127,6 +130,7 @@ void fragment() {
 	if (total < 0.01) {
 		ALBEDO = COLOR.rgb * tint.rgb;   // a placed block keeps the season tint, as before Phase 242
 		ROUGHNESS = 0.9;
+		SPECULAR = 0.5;
 	} else {
 		vec3 n = normalize(world_nrm);
 		vec3 bw = plane_weights(n);
@@ -160,6 +164,8 @@ void fragment() {
 		vec3 col = vec3(0.0);
 		vec3 nrm = vec3(0.0);
 		float rough = 0.0;
+		float rmin = 0.0;
+		float spec = 0.0;
 		float sum = 0.0;
 		for (int i = 0; i < LAYERS; i++) {
 			float b = max(height[i] - (hmax - blend_depth), 0.0);
@@ -170,18 +176,21 @@ void fragment() {
 					nrm += sample_normal(p, bw, n, float(i)) * b;
 					rough += sample_roughness(p, bw, float(i)) * b;
 				}
+				rmin += layer_roughness_min[i] * b;
+				spec += layer_specular[i] * b;
 				sum += b;
 			}
 		}
 		sum = max(sum, 1e-4);
 		ALBEDO = col / sum * tint.rgb;
 		if (surface_maps) {
-			ROUGHNESS = rough / sum;
+			ROUGHNESS = max(rough / sum, rmin / sum);
 			// Blended normals can cancel: a near-zero vector falls back to the geometric normal.
 			vec3 blended = length(nrm) > 1e-4 ? normalize(nrm) : n;
 			NORMAL = normalize((VIEW_MATRIX * vec4(blended, 0.0)).xyz);
 		} else {
-			ROUGHNESS = 0.9;
+			ROUGHNESS = max(0.9, rmin / sum);
 		}
+		SPECULAR = spec / sum;
 	}
 }

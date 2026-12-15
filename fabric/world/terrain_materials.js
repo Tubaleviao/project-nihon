@@ -37,10 +37,14 @@ const CHUNK_METRES = 32
 const HEIGHT_FLOOR = 0.2
 const MIN_MEAN_LUMINANCE = 0.08
 const MIN_DARK_LUMINANCE = 0.015
+// Phase 329 — grass must not shine like water: its roughness floor is at least this, and its specular is low.
+const MATTE_MINIMUM = 0.85
+const GRASS_ROUGHNESS_MIN = 0.9
+const GRASS_SPECULAR = 0.1
 
 function terrainMaterial({ description, goal, layer, textureKey, scale, biomes = [], slopeMin = -1,
   aboveSnowLine = false, nearWater = -1, dugGround = false, heightFloor = HEIGHT_FLOOR, minMeanLuminance = MIN_MEAN_LUMINANCE,
-  minDarkLuminance = MIN_DARK_LUMINANCE }) {
+  minDarkLuminance = MIN_DARK_LUMINANCE, roughnessMin = 0, specular = 0.5 }) {
   return defineEntity({
     tags: ['terrain_material'],
     description,
@@ -58,6 +62,8 @@ function terrainMaterial({ description, goal, layer, textureKey, scale, biomes =
       heightFloor:   { type: 'decimal', description: 'Least blend height (0..1) of this layer: its albedo luminance is clamped up to it in the height blend (Phase 285)', defaultValue: heightFloor },
       minMeanLuminance: { type: 'decimal', description: 'Floor (0..1) for the mean luminance of this material\'s albedo map; a darker map is refused and the placeholder used (Phase 285)', defaultValue: minMeanLuminance },
       minDarkLuminance: { type: 'decimal', description: 'Floor (0..1) for the luminance of the darkest 1% of this material\'s albedo texels (Phase 285)', defaultValue: minDarkLuminance },
+      roughnessMin:  { type: 'decimal', description: 'Floor (0..1) on the roughness sampled from this layer\'s map: ROUGHNESS = max(sampled, floor) (Phase 329)', defaultValue: roughnessMin },
+      specular:      { type: 'decimal', description: 'Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)', defaultValue: specular },
     },
   })
 }
@@ -67,6 +73,7 @@ const TERRAIN_MATERIALS = {
     description: 'Short green turf: the ground of the temperate belt, the taiga and the savanna.',
     goal: 'The most common ground a player walks on',
     layer: 0, textureKey: 'textures/terrain/grass', scale: 4,
+    roughnessMin: GRASS_ROUGHNESS_MIN, specular: GRASS_SPECULAR,
     biomes: ['TemperateForest', 'TemperateGrassland', 'Taiga', 'Savanna'],
   }),
   TerrainDirt: terrainMaterial({
@@ -137,6 +144,11 @@ function terrainMaterialProblems(materials, biomes, assetsDir = ASSETS) {
       const v = value(m, f)
       if (!(typeof v === 'number' && v >= 0 && v <= 1)) problems.push(`terrain material ${name}: ${f} must be a number in 0..1`)
     }
+    for (const f of ['roughnessMin', 'specular']) {
+      const v = value(m, f)
+      if (!(typeof v === 'number' && v >= 0 && v <= 1)) problems.push(`terrain material ${name}: ${f} must be a number in 0..1`)
+    }
+    if (name === 'TerrainGrass' && !(value(m, 'roughnessMin') >= MATTE_MINIMUM)) problems.push(`terrain material ${name}: roughnessMin must be at least ${MATTE_MINIMUM} (grass is matte)`)
     const key = value(m, 'textureKey')
     if (typeof key !== 'string' || !key) problems.push(`terrain material ${name}: no textureKey`)
     else for (const map of MAPS) {

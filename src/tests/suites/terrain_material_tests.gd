@@ -25,6 +25,8 @@ func register() -> void:
 	_run_test("terrain materials: the shader material compiles with every texture array set", _test_shader)
 	_run_test("terrain materials: the blend mirror stays finite and sums to 1 on zero weights, black albedo and a zero normal (Phase 285)", _test_blend_mirror)
 	_run_test("terrain materials: the shader source holds the guards and a blend_depth minimum above zero (Phase 285)", _test_shader_source_guards)
+	_run_test("terrain materials: the grass layer's roughness floor and specular reach the shader; both paths write them (Phase 329)", _test_grass_matte)
+	_run_test("terrain materials: the water material's values are unchanged (Phase 329 golden)", _test_water_golden)
 	_run_test("terrain materials: every layer has height and luminance floors in 0..1 and the material binds them (Phase 285)", _test_height_floors_table)
 	_run_test("terrain materials: a map whose darkest 1% is black is rejected for the placeholder, the public maps pass (Phase 285)", _test_dark_map_rejected)
 	_run_test("terrain materials: the low quality setting drops to biplanar with no detail, and auto is low on the Compatibility renderer", _test_low_quality)
@@ -383,6 +385,41 @@ func _test_shader_source_guards() -> void:
 	assert_true(src.contains("layer_height_floor[i]"), "the blend height is floored per layer")
 	var low := FileAccess.get_file_as_string("res://src/terrain/terrain_material_low.gdshader")
 	assert_false(low.contains("b /= b.x + b.y + b.z;"), "the low shader divides guarded")
+
+func _test_grass_matte() -> void:
+	var grass: Dictionary = {}
+	for e in _t()["layers"]:
+		if str(e["name"]) == "TerrainGrass":
+			grass = e
+	assert_true(float(grass["roughness_min"]) >= 0.85, "grass has the matte roughness floor")
+	assert_true(float(grass["specular"]) <= 0.2, "grass has a low specular")
+	var mat := TerrainMaterial.make()
+	var rmin: PackedFloat32Array = mat.get_shader_parameter("layer_roughness_min")
+	var spec: PackedFloat32Array = mat.get_shader_parameter("layer_specular")
+	assert_eq(rmin.size(), TerrainWeights.LAYERS, "a roughness floor per layer")
+	assert_eq(spec.size(), TerrainWeights.LAYERS, "a specular per layer")
+	var g := int(grass["layer"])
+	_near(rmin[g], float(grass["roughness_min"]), 1e-5, "the grass floor is bound")
+	_near(spec[g], float(grass["specular"]), 1e-5, "the grass specular is bound")
+	for e in _t()["layers"]:
+		assert_true(float(e["roughness_min"]) >= 0.0 and float(e["roughness_min"]) <= 1.0, "%s: roughness_min in 0..1" % e["name"])
+		assert_true(float(e["specular"]) >= 0.0 and float(e["specular"]) <= 1.0, "%s: specular in 0..1" % e["name"])
+	var full := FileAccess.get_file_as_string("res://src/terrain/terrain_material.gdshader")
+	var low := FileAccess.get_file_as_string("res://src/terrain/terrain_material_low.gdshader")
+	for src in [full, low]:
+		assert_true(src.contains("SPECULAR ="), "the shader writes SPECULAR")
+		assert_true(src.contains("layer_roughness_min"), "the shader reads the roughness floor")
+		assert_true(src.contains("ROUGHNESS = max("), "ROUGHNESS is clamped by the floor")
+
+func _test_water_golden() -> void:
+	var v := VoxelSlice.new()
+	var m: StandardMaterial3D = v._water_material()
+	assert_eq(m.albedo_color, Color(0.15, 0.35, 0.6, 0.6), "water albedo unchanged")
+	assert_eq(m.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "water stays alpha")
+	assert_eq(m.cull_mode, BaseMaterial3D.CULL_DISABLED, "water stays double-sided")
+	_near(m.roughness, 1.0, 1e-6, "water roughness is the default")
+	_near(m.metallic_specular, 0.5, 1e-6, "water specular is the default")
+	v.free()
 
 func _test_height_floors_table() -> void:
 	for e in _t()["layers"]:

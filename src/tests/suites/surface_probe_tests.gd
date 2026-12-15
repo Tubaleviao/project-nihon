@@ -10,6 +10,8 @@ func register() -> void:
 	_run_test("surface probe: a snapshot of nearby surfaces reads the same height as the whole group", _test_snapshot_matches_group)
 	_run_test("surface probe: the cell index answers as the group walk and rebuilds only on a change (#787)", _test_cell_index)
 	_run_test("surface probe: a far LOD surface holds no vertex grid and stays out of the drawn ground (#787)", _test_far_lod_no_grid)
+	_run_test("surface probe: a pending worker index reads nothing, is skipped and then answers; a node without index_pending is skipped (#789)", _test_pending_index)
+	_run_test("surface probe: a second setup orphans a pending job and the orphan is reaped once complete (#789)", _test_orphan_job)
 	_run_test("surface probe: a point off the mesh reads nothing, the highest of stacked surfaces wins", _test_off_and_stacked)
 
 func _test_interpolates() -> void:
@@ -143,3 +145,62 @@ func _test_far_lod_no_grid() -> void:
 	assert_false(surface.is_in_group("drawn_ground"), "and is not in the drawn ground")
 	assert_true(surface.ground_at(Vector2(10, 10)).is_empty(), "it answers no height")
 	surface.free()
+
+## Gives `s` a worker job that has not finished (its task is a no-op: the suite starts no real workers).
+func _fake_pending(s: ChunkSurface) -> void:
+	s._job = ChunkSurface.IndexJob.new(s._verts, s._indices, s.get_instance_id())
+	s._index_task = WorkerThreadPool.add_task(func() -> void: pass)
+
+## #789 — a pending surface answers nothing (no blocking), is skipped by the lookups, and answers once indexed.
+func _test_pending_index() -> void:
+	var s := _flat_surface(32.0, 3.0, Vector2(0, 0))
+	_fake_pending(s)
+	assert_true(s.index_pending(), "pending")
+	assert_true(s.ground_at(Vector2(5, 5)).is_empty(), "ground_at reads nothing while pending")
+	assert_true(DrawnGround.surface_in([s], Vector2(5, 5)) == null, "surface_in skips it")
+	assert_true(DrawnGround.surfaces_near(get_tree(), Vector3.ZERO, Vector2(5, 5), 8.0).is_empty(), "surfaces_near skips it")
+	assert_true(is_nan(DrawnGround.height_at(get_tree(), Vector3.ZERO, Vector2(5, 5))), "height_at reads nothing")
+	var j: ChunkSurface.IndexJob = s._job
+	j.run()   # the worker's work, run here
+	assert_false(s.index_pending(), "indexed")
+	assert_true(absf(DrawnGround.height_at(get_tree(), Vector3.ZERO, Vector2(5, 5)) - 3.0) < 0.001, "now it answers")
+	assert_true(is_nan(DrawnGround.height_at(get_tree(), Vector3.ZERO, Vector2(500, 500))), "a point off every surface is NAN, not an error")
+	var plain := Node3D.new()   # a group node lacking the method
+	add_child(plain)
+	plain.add_to_group("drawn_ground")
+	assert_true(DrawnGround.surface_in([plain], Vector2(5, 5)) == null, "surface_in skips a node without index_pending")
+	assert_true(DrawnGround.surfaces_near(get_tree(), Vector3.ZERO, Vector2(5, 5), 8.0).size() == 1, "surfaces_near skips it too")
+	assert_true(DrawnGround.logical_rect(plain, Vector3.ZERO) == Rect2(), "logical_rect is empty for it")
+	plain.free()
+	s.free()
+
+## #789 — a second `setup` with a job in flight hands its task to the orphans, which are released once done.
+func _test_orphan_job() -> void:
+	var s := _flat_surface(32.0, 3.0, Vector2(0, 0))
+	_fake_pending(s)
+	var before := ChunkSurface._orphans.size()
+	var arrays := { "vertices": s._verts, "normals": PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]),
+		"colors": PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]), "indices": s._indices }
+	s.setup(arrays, null)
+	assert_eq(ChunkSurface._orphans.size(), before + 1, "the pending job was orphaned, not dropped")
+	assert_true(s._job == null and s._index_task == -1, "the surface holds no task id")
+	var waited := 0
+	while not ChunkSurface._orphans.is_empty() and waited < 200:
+		ChunkSurface._reap_orphans()
+		OS.delay_msec(5)
+		waited += 1
+	assert_true(ChunkSurface._orphans.is_empty(), "the finished orphan was released")
+	s.free()
+	# a re-setup of an already-indexed surface with other vertices answers for the new mesh
+	var t := _flat_surface(32.0, 3.0, Vector2(0, 0))
+	assert_true(t.local_rect().size.x > 0.0 and absf(float(t.ground_at(Vector2(5, 5))["y"]) - 3.0) < 0.01, "the first mesh is indexed")
+	var moved := _flat_surface(8.0, 7.0, Vector2(0, 0))
+	t.set_meta("ground_rect", Rect2(0, 0, 1, 1))
+	t.setup({ "vertices": moved._verts, "normals": PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]),
+		"colors": PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]), "indices": moved._indices }, null)
+	assert_true(not t.has_meta("ground_rect"), "the cached rect of the old mesh is dropped")
+	assert_true(t.ground_at(Vector2(20, 20)).is_empty(), "the old mesh's area is no longer ground")
+	assert_true(absf(float(t.ground_at(Vector2(5, 5))["y"]) - 7.0) < 0.01, "the new mesh answers")
+	assert_true(absf(t.local_rect().size.x - 8.0) < 0.01, "local_rect reflects the new mesh")
+	moved.free()
+	t.free()

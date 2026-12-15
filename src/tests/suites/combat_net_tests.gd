@@ -12,6 +12,8 @@ func register() -> void:
 	_run_test("combat net: the host resolves a peer's swing in reach and refuses the rest", _test_host_checks_swing)
 	_run_test("combat net: a crowd of 8 attackers stays inside the swing rate limit, each on its own clock (#759)", _test_crowd_rate_limit)
 	_run_test("combat net: the host answers an aim at a creature to the asking peer only (Phase 321)", _test_host_answers_aim)
+	_run_test("combat net: the latest aim inside the rate window is answered once it passes, and dropped on disconnect (#846)", _test_pending_aim)
+	_run_test("combat net: a target behind a solid block gets no aim answer and no swing (#846)", _test_line_of_sight)
 	_run_test("combat net: a peer's kill reaches only that peer's tutorial", _test_peer_kill_reaches_tutorial)
 	_run_test("combat net: the boot round counter skips a creature's own swing", _test_boot_counter_skips_creature_rounds)
 
@@ -105,6 +107,81 @@ func _test_host_answers_aim() -> void:
 	b.free()
 	r["root"]._battle = null
 	_free_host_rig(r)
+
+func _aim_rig() -> Dictionary:
+	var r := _host_rig()
+	r["n"].set_transport(MemoryTransport.new([5, 6]))
+	var b := BattleSlice.new()
+	add_child(b)
+	b.creature_slice = r["c"]
+	r["root"]._battle = b
+	r["b"] = b
+	r["iid"] = (r["c"]._instances.keys() as Array)[0]
+	return r
+
+func _free_aim_rig(r: Dictionary) -> void:
+	r["b"].free()
+	r["root"]._battle = null
+	_free_host_rig(r)
+
+func _test_pending_aim() -> void:
+	var r := _aim_rig()
+	var w: CombatWiring = r["w"]
+	var iid: String = r["iid"]
+	_stand_by(r, iid, Vector3(1.0, 0.0, 0.0))
+	assert_true(w.on_aim_target_intent(iid, "p5"), "the first aim is answered")
+	r["n"].memory_transport().outbox.clear()
+	assert_false(w.on_aim_target_intent(iid, "p5"), "a second one inside the window is not answered at once")
+	assert_eq(w._pending_aim.size(), 1, "but it is held (one slot per peer)")
+	w.on_aim_target_intent("other", "p5")
+	assert_eq(w._pending_aim["p5"], "other", "a newer intent replaces the held one")
+	w.on_aim_target_intent(iid, "p5")
+	w.tick(0.0)
+	assert_eq(w._pending_aim.size(), 1, "still held while the window is open")
+	w._last_aim_ms["p5"] = Time.get_ticks_msec() - CombatWiring.AIM_MIN_INTERVAL_MS - 1
+	w.tick(0.0)
+	var sent: Array = r["n"].memory_transport().outbox.filter(func(o): return o["payload"].get("type") == "aim_share")
+	assert_eq(sent.size(), 1, "the latest aim is answered once the window has passed")
+	assert_true(w._pending_aim.is_empty(), "and nothing stays held")
+	w.on_aim_target_intent(iid, "p5")
+	assert_false(w._pending_aim.is_empty(), "a new intent is held again")
+	w.forget_swinger("p5")
+	assert_true(w._pending_aim.is_empty(), "a disconnect drops the held aim")
+	_free_aim_rig(r)
+
+func _test_line_of_sight() -> void:
+	var flat := func(_xz: Vector2) -> Array: return [{ "bottom": 0.0, "top": 2.0 }]
+	var wall := func(xz: Vector2) -> Array: return [{ "bottom": 0.0, "top": 5.0 }] if absf(xz.x - 2.0) < 0.3 else [{ "bottom": 0.0, "top": 2.0 }]
+	var a := Vector3(0.0, 3.0, 0.0)
+	var b := Vector3(4.0, 3.0, 0.0)
+	assert_true(CombatWiring.line_clear(flat, a, b), "a clear line above the ground passes")
+	assert_false(CombatWiring.line_clear(wall, a, b), "a solid column between the ends blocks")
+	assert_true(CombatWiring.line_clear(wall, a, a), "a zero-length line is clear")
+	var r := _aim_rig()
+	var w: CombatWiring = r["w"]
+	var iid: String = r["iid"]
+	var v := _make_voxel()
+	r["root"]._voxel = v
+	var ground := 2.0   # the flat chunk's surface
+	r["c"].set_instance_pos(iid, WorldPos.from_world(17.5, ground, 17.5), false)   # on the ground, not under it
+	_stand_by(r, iid, Vector3(2.0, 0.0, 0.0))
+	assert_true(w.on_aim_target_intent(iid, "p5"), "open ground: the aim is answered")
+	assert_true(w.on_attack_intent(iid, "p5"), "open ground: the swing is accepted")
+	w._last_aim_ms.clear()
+	w._last_swing_ms.clear()
+	var hm: Array = []
+	hm.resize(64 * 64)
+	hm.fill(ground)
+	for z in 64:
+		hm[z * 64 + 37] = 5.0   # a ridge one tile wide (x 18.5..19.0) between the two bodies
+	v.build_chunk(Vector2i(0, 0), hm)
+	var vis := w.host_has_line_of_sight(5, iid)
+	assert_false(vis, "the wall hides the creature")
+	assert_false(w.on_aim_target_intent(iid, "p5"), "behind a wall the aim gets no answer")
+	assert_false(w.on_attack_intent(iid, "p5"), "behind a wall the swing is refused")
+	r["root"]._voxel = null
+	v.free()
+	_free_aim_rig(r)
 
 func _host_rig() -> Dictionary:
 	var root: GameRoot = GameRoot.new()

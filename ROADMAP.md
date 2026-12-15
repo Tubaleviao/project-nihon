@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 328, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 328, 329, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,16 +41,24 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 3 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 4 | 329 | Grass stops reflecting light like water |
-| 5 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 6 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 7 | 332 | Books move to a Writing Station |
-| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 4 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 5 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 6 | 332 | Books move to a Writing Station |
+| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **333 done.** A follow-up burn-down: 15 `autopilot-followup` issues were open (cap 10), so no feature phase could
+  start. Six issues resolved, every item fixed or kept with a recorded reason (see the phase section).
+- **329 done.** The `terrain_material` entity has `roughnessMin` and `specular` per layer; the terrain shader (full and low
+  path) writes `ROUGHNESS = max(sampled, floor)` and `SPECULAR` from the weight-blended values. Grass: floor 0.9, specular 0.1;
+  other layers keep 0 and 0.5 (no change). The checks live in `tools/check_terrain_materials.js` (in CI). Water is unchanged
+  (golden test). Whether grass looks like grass is a visual check, filed as an issue.
+- **326 done.** The tutorial is a HUD panel (`TutorialCard`), not a window: right-aligned under the minimap, clamped above
+  the hotbar and chat (`TutorialCard.rect_for`), a translucent background (`BG_ALPHA`) and a font one size under a
+  window's body. Collapsed by default (title and a toggle); the expanded state is saved in `user://settings.json`
+  (`tutorial.expanded`). The visual check is filed as an issue.
 - **328 done.** Windows are opaque (`WindowStyle.opaque_style`), at most the viewport minus a margin (`WindowStyle.fit`, a
   taller body scrolls, refitted on resize), and one at a time: `UiSlice.open_window` closes the others first. Toasts are
   not windows. The visual check is filed as an issue.
@@ -490,10 +498,10 @@ write button that names no station, and no station exists yet to write them at.
 |---|---|---|
 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done |
 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done |
-| 326 | The tutorial is a small panel under the map: title only until expanded | Open |
+| 326 | The tutorial is a small panel under the map: title only until expanded | Done |
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
-| 329 | Grass stops reflecting light like water | Open |
+| 329 | Grass stops reflecting light like water | Done |
 | 330 | Right-click another player: a menu with Trade and Friend request | Open |
 | 331 | A trade is a request: the invited player keeps moving until accepting | Open |
 | 332 | Books move to a Writing Station | Open |
@@ -1282,30 +1290,6 @@ Fishing skill because nothing in the world can be fished. Rivers and lakes exist
 - Net harness step: the client casts at water and receives the catch in its pack.
 - The headless suite is green on both boot paths.
 
-## Phase 326 — The tutorial is a small panel under the map
-
-Owner's playtest: the tutorial window is too big and takes too much room. It moves to the right side, under the map,
-with a more transparent background and a smaller font. Only its title shows by default; the player can expand it to
-read the description.
-
-- The tutorial is a HUD panel anchored to the right, below the map. It is not a window, so Phase 328's one-window rule
-  does not apply to it.
-- Collapsed: the title and an expand control. Expanded: the current step's description under it. The expanded state is
-  saved in the player's settings and starts collapsed.
-- The background uses a theme constant for its transparency (less opaque than a window). The font is one size smaller
-  than a window's body text.
-- The panel is clamped to the layout so it never covers the hotbar or the chat.
-- Steps and texts are unchanged and stay in `I18n`.
-
-**Acceptance criteria**
-- Suite: at 1280×720 and 1920×1080 the collapsed panel sits right of the map and below the minimap, and its rectangle
-  does not overlap the hotbar or the chat.
-- Suite: the default is collapsed; toggling expands it and shows the step's description; the state persists across a
-  settings reload.
-- Suite: the background alpha equals the theme's tutorial transparency constant and is below 1.0; the font size is
-  below the window body size constant.
-- Whether it is too big or too transparent is a visual judgement: filed as a GitHub issue.
-
 ## Phase 327 — The Game options tab fits the screen, and the controls window opens from it
 
 Owner's playtest: Esc > Options > Game makes the screen too big and shows the controls below its buttons. The controls
@@ -1350,13 +1334,38 @@ measures which: the mean of the grass roughness map, and a render with specular 
 
 **Acceptance criteria**
 - `npm run validate` and `check-drift` pass.
-- `tools/check_ground_material.js` (in CI) fails when a `terrain_material` has `specular` outside 0–1, a `roughnessMin`
+- `tools/check_terrain_materials.js` (in CI; the spec called it `check_ground_material.js`) fails when a `terrain_material` has `specular` outside 0–1, a `roughnessMin`
   outside 0–1, or when the grass layer's `roughnessMin` is below the matte minimum.
 - Suite: the terrain material built from the fabric passes the grass layer's `roughnessMin` and `specular` to the
   shader's per-layer uniforms; the shader source writes `SPECULAR` and clamps `ROUGHNESS` by the floor on both paths
   (source audit).
 - Suite: the water material's values are unchanged (a golden test).
 - Whether the grass looks like grass is a visual judgement: filed as a GitHub issue.
+
+## Phase 333 — Follow-up burn-down under the debt cap (done)
+
+Filed by autopilot on 2026-12-15: 15 `autopilot-followup` issues were open (cap 10), so Phase 332 could not start.
+Every item of six issues is resolved (fixed, or kept with a reason recorded on the issue):
+
+- **#874 (windows, Phase 328):** the phase index is sorted; `WindowStyle.CHROME_H` / `CHROME_W` are derived from named
+  `PAD`, `SEPARATION` and `TITLE_BAR_H`, which `_build_window` also uses (test reads the built margins); the one-open audit
+  is a whole-file regex that finds exactly one `visible = true` site, inside `open_window`.
+- **#849 (fishing):** `FishingRules.catch_of` takes an independent bonus roll for the yield tier; `_kind_along` samples
+  every half metre, so a 1 m river is found. The harness slowness is left to the CI perf work (PR #877).
+- **#846 (combat aim):** an aim inside the 200 ms window is kept (one slot per peer, dropped on disconnect) and answered
+  once the window passes; aim and attack share a host-side line-of-sight check (`CombatWiring.line_clear`, 0.5 m steps
+  over column runs); the playtest `fall_to_zero` retries until the bar reads zero (at most 20 rounds).
+- **#789 (drawn ground):** `ChunkSurface.ground_at` returns nothing while its worker index is pending (no main-thread
+  wait); a second `setup` orphans the pending job and frees the old RIDs, reaped at once and on delete; `DrawnGround`
+  guards `index_pending` with `has_method` and `height_at` shares `height_in`; loose-item draw reads continue the next
+  frame within the per-frame budget. The rare `edit remesh` flake was not reproduced (kept).
+- **#646 and #634:** already fixed on main (#751 forage grant and yield bonus; Phase 267 item names; persisted
+  `looseTaken`; refusal keys to the asking peer). The newcomer-ground prime stays on the main thread: cached per seed,
+  10–21 ms once per world.
+
+**Acceptance criteria**
+- The full suite passes; each fixed item has a registered test named with its issue number.
+- At most 10 `autopilot-followup` issues are open when the PR merges.
 
 ## Phase 330 — Right-click another player: a menu with Trade and Friend request
 
