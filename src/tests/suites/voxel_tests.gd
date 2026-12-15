@@ -1906,7 +1906,13 @@ func _test_chunk_edit_during_build_is_not_lost() -> void:
 	cm.load_chunk(Vector2i(0, 0))
 	assert_false(voxel._heightmaps.has("0,0"),
 		"a chunk's heightmap is not cached until its build lands")
-	assert_true(voxel.mine_block(Vector3(16.0, 2.0, 16.0)).get("success", false),
+	# The rig's world seed is not pinned, so the column under (16, 16) can be anything from
+	# lowland soil to a 150 m peak of rock: dig at its own surface, by hand, so the edit
+	# always lands (a fixed y = 2 missed whenever the seed put a mountain there).
+	voxel._edit.pick_only = false   # the in-flight rebuild, not the tool, is under test
+	var runs: Array = voxel.get_column_runs_at(Vector2(16.0, 16.0))
+	var top := float(runs.back()["top"])
+	assert_true(voxel.mine_block(Vector3(16.0, top, 16.0)).get("success", false),
 		"an edit lands while the chunk's build is in flight")
 	_wait_for_builds(cm)
 	assert_true(cm._built.has("0,0"), "the chunk's build lands")
