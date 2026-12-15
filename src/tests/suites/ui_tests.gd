@@ -2791,6 +2791,10 @@ func _test_hud_tutorial_card_collapsed() -> void:
 	card._toggle.pressed.emit()
 	assert_true(sl.is_expanded() and card._body_box.visible, "toggling expands it")
 	assert_true(card._body.text != "", "and shows the step's description")
+	for vp in [Vector2(1280, 720), Vector2(1024, 600)]:
+		card.fit_to(vp)
+		var room: float = Card.rect_for(vp, INF).size.y
+		assert_true(card.size.y <= room + 0.5, "%s: the expanded panel itself stays clear of the hotbar and chat" % vp)
 	var again := TutorialSlice.new()
 	again.path = Fixture
 	add_child(again)

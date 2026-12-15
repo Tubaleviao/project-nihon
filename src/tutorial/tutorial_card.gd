@@ -31,6 +31,7 @@ const CHECK_SECONDS := 1.5
 
 var _toggle: Button
 var _body_box: VBoxContainer
+var _scroll: ScrollContainer
 var _chapter: Label
 var _title: Label
 var _body: Label
@@ -76,7 +77,12 @@ func _init() -> void:
 	_body.add_theme_font_size_override("font_size", FONT_SIZE)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size = Vector2(WIDTH - 16.0, 0)
-	_body_box.add_child(_body)
+	# A long description scrolls instead of growing the panel over the hotbar and the chat (`fit_to`).
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_body_box.add_child(_scroll)
+	_scroll.add_child(_body)
 	_check = Label.new()
 	_check.add_theme_font_size_override("font_size", FONT_SIZE)
 	_check.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5))
@@ -108,6 +114,11 @@ static func rect_for(viewport: Vector2, height: float) -> Rect2:
 
 ## Place the panel for `viewport` (its own size follows the content, clamped by `rect_for`).
 func fit_to(viewport: Vector2) -> void:
+	_scroll.custom_minimum_size.y = 0.0
+	reset_size()
+	var room := rect_for(viewport, INF).size.y
+	var allowed := maxf(room - size.y, 0.0)
+	_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y, 0.0, allowed)
 	reset_size()
 	var r := rect_for(viewport, size.y)
 	offset_left = r.position.x - viewport.x
