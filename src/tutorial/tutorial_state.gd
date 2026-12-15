@@ -11,7 +11,7 @@ const MAX_ID_LEN := 48
 
 ## A fresh state: tutorial on, nothing done or dismissed.
 static func fresh() -> Dictionary:
-	return { "enabled": true, "done": [], "dismissed": [] }
+	return { "enabled": true, "done": [], "dismissed": [], "expanded": false }
 
 static func _ids(raw: Variant) -> Array:
 	var out: Array = []
@@ -36,7 +36,9 @@ static func load_state(path: String = "") -> Dictionary:
 		return fresh()
 	var raw: Dictionary = (parsed as Dictionary)["tutorial"]
 	var enabled: Variant = raw.get("enabled", true)
-	return { "enabled": enabled if enabled is bool else true, "done": _ids(raw.get("done")), "dismissed": _ids(raw.get("dismissed")) }
+	var expanded: Variant = raw.get("expanded", false)
+	return { "enabled": enabled if enabled is bool else true, "done": _ids(raw.get("done")), "dismissed": _ids(raw.get("dismissed")),
+		"expanded": expanded if expanded is bool else false }
 
 ## Write `state` under `tutorial` in the settings file, keeping the other keys (the locale).
 static func save_state(state: Dictionary, path: String = "") -> bool:
@@ -46,7 +48,8 @@ static func save_state(state: Dictionary, path: String = "") -> bool:
 		var old: Variant = _parse(p)
 		if old is Dictionary:
 			data = old
-	data["tutorial"] = { "enabled": bool(state.get("enabled", true)), "done": _ids(state.get("done")), "dismissed": _ids(state.get("dismissed")) }
+	data["tutorial"] = { "enabled": bool(state.get("enabled", true)), "done": _ids(state.get("done")), "dismissed": _ids(state.get("dismissed")),
+		"expanded": bool(state.get("expanded", false)) }
 	var f := FileAccess.open(p, FileAccess.WRITE)
 	if f == null:
 		Diag.warn("TutorialState: could not write %s" % p)

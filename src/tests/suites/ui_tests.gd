@@ -96,7 +96,8 @@ func register() -> void:
 	_run_test("hud: a body's prompt needs the pointer over it", _test_hud_carcass_under_ray)
 	_run_test("hud: a big body is easier to point at, and terrain in front hides it", _test_hud_carcass_size_and_terrain)
 	_run_test("ui: a spare copy of worn gear can be put on, worn gear is not for sale", _test_ui_worn_spare_and_sale)
-	_run_test("hud: the tutorial card sits top centre, above the minimap", _test_hud_tutorial_card_placement)
+	_run_test("hud: the tutorial panel sits right, under the minimap, clear of hotbar and chat", _test_hud_tutorial_card_placement)
+	_run_test("hud: the tutorial panel starts collapsed, expands, persists", _test_hud_tutorial_card_collapsed)
 	_run_test("p148: reason codes render with params",             _test_p148_reason_text)
 	_run_test("p148: multi-digit and numeric placeholders",        _test_p148_number_placeholders)
 	_run_test("p148: a missing catalog logs once and retries",     _test_p148_catalog_retry)
@@ -2761,8 +2762,50 @@ func _test_hud_carcass_under_ray() -> void:
 
 func _test_hud_tutorial_card_placement() -> void:
 	const Card := preload("res://src/tutorial/tutorial_card.gd")
-	assert_eq(Card.PRESET, Control.PRESET_CENTER_TOP, "the card is centred at the top")
+	const Style := preload("res://src/ui/window_style.gd")
 	assert_true(Card.LAYER > 20 and Card.LAYER < 30, "above the minimap (20), under the windows (30)")
+	for vp in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for h in [30.0, 400.0, 5000.0]:
+			var r: Rect2 = Card.rect_for(vp, h)
+			assert_true(r.position.y >= 180.0, "%s: below the minimap" % vp)
+			assert_true(r.end.x <= vp.x - 12.0 and r.position.x > vp.x / 2.0, "%s: on the right" % vp)
+			# The hotbar is bottom centre and the chat bottom left: the panel stops above both.
+			assert_true(r.end.y <= vp.y - Card.BOTTOM_RESERVE, "%s: clear of the hotbar and chat (h %s)" % [vp, h])
+	assert_true(Card.BG_ALPHA < 1.0 and Card.BG_ALPHA > 0.0, "the background is translucent")
+	assert_true(Card.FONT_SIZE < Style.BODY_FONT, "the font is smaller than a window's body")
+
+func _test_hud_tutorial_card_collapsed() -> void:
+	const TutorialSlice := preload("res://src/tutorial/tutorial_slice.gd")
+	const Card := preload("res://src/tutorial/tutorial_card.gd")
+	const Fixture := "user://test_tutorial_card_326.json"
+	var sl := TutorialSlice.new()
+	sl.path = Fixture
+	add_child(sl)
+	var card := Card.new()
+	add_child(card)
+	card.bind(sl)
+	assert_false(sl.is_expanded(), "starts collapsed")
+	assert_false(card._body_box.visible, "the description is hidden")
+	assert_true(card._title.text != "", "the title shows")
+	assert_true(is_equal_approx(card.get_theme_stylebox("panel").bg_color.a, Card.BG_ALPHA), "the background alpha is the theme constant")
+	card._toggle.pressed.emit()
+	assert_true(sl.is_expanded() and card._body_box.visible, "toggling expands it")
+	assert_true(card._body.text != "", "and shows the step's description")
+	for vp in [Vector2(1280, 720), Vector2(1024, 600)]:
+		card.fit_to(vp)
+		var room: float = Card.rect_for(vp, INF).size.y
+		assert_true(card.size.y <= room + 0.5, "%s: the expanded panel itself stays clear of the hotbar and chat" % vp)
+	var again := TutorialSlice.new()
+	again.path = Fixture
+	add_child(again)
+	again.load_saved()
+	assert_true(again.is_expanded(), "the state persists across a settings reload")
+	card._toggle.pressed.emit()
+	assert_false(sl.is_expanded(), "toggling again collapses")
+	again.free()
+	sl.free()
+	card.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Fixture))
 
 func _test_hud_carcass_size_and_terrain() -> void:
 	var small := PlayerSlice.CarcassHover.radius_for(8.0)
