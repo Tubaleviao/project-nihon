@@ -7,10 +7,11 @@ extends Control
 const I18n := preload("res://src/core/i18n.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
-const InputLabels := preload("res://src/ui/input_labels.gd")
 const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 
 signal closed
+## Phase 327 — the Game tab's Controls button; the host of the window (the Esc menu) closes this window and opens the controls window.
+signal controls_requested
 
 const TABS := ["sound", "graphics", "game"]
 
@@ -19,7 +20,7 @@ var _controls := {}   # setting key → Control
 var _labels: Array = []   # [{ node, key }] re-localized on a language switch
 var _language_button: Button = null
 var _close_button: Button = null
-var _controls_list: VBoxContainer = null
+var _controls_button: Button = null
 var _choices := {}   # setting key → OptionButton, its items re-localized on a language switch
 var _world_note: Label = null
 var _dragging := ""   # the slider key being dragged: applied live, saved when the drag ends
@@ -30,6 +31,8 @@ var in_world := false:
 		in_world = v
 		if _world_note != null:
 			_world_note.visible = v
+		if _controls_button != null:
+			_controls_button.visible = v
 
 func _init() -> void:
 	name = "OptionsWindow"
@@ -145,9 +148,13 @@ func _build_game_extras(page: VBoxContainer) -> void:
 	reset.pressed.connect(reset_tutorial)
 	page.add_child(reset)
 	_labels.append({ "node": reset, "key": "tutorial_reset" })
-	_controls_list = VBoxContainer.new()
-	_controls_list.name = "controls_list"
-	page.add_child(_controls_list)
+	_controls_button = Button.new()
+	_controls_button.name = "controls_button"
+	_controls_button.focus_mode = Control.FOCUS_NONE
+	_controls_button.visible = in_world   # the controls window belongs to a running world
+	_controls_button.pressed.connect(func() -> void: controls_requested.emit())
+	page.add_child(_controls_button)
+	_labels.append({ "node": _controls_button, "key": "controls" })
 
 ## Write one option and apply it; the live tutorial slice (when there is one) keeps its own state in step.
 ## A slider mid-drag applies without writing the file; WORLD_KEYS in a live world are saved, not applied.
@@ -193,12 +200,6 @@ func relocalize() -> void:
 		var vals: Array = GameSettings.SPEC[key]["values"]
 		for i in vals.size():
 			o.set_item_text(i, choice_text(key, str(vals[i])))
-	for c in _controls_list.get_children():
-		c.free()
-	for row in InputLabels.controls_rows():
-		var l := Label.new()
-		l.text = "%s — %s" % [str(row["keys"]) if int(row["mouse"]) == 0 else I18n.t("options.mouse_button"), str(row["desc"])]
-		_controls_list.add_child(l)
 
 ## A choice's label: `options.<key>.<value>` when the catalog has it (resolutions show as they are).
 static func choice_text(key: String, value: String) -> String:

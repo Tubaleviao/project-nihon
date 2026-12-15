@@ -608,7 +608,6 @@ tutorial.collapse,Hide the description,Ocultar a descrição
 tutorial.done,✓ Done,✓ Feito
 tutorial.counter,Step {0} of {1},Passo {0} de {1}
 tutorial.toggle,Tutorial,Tutorial
-tutorial.restart,Restart tutorial,Reiniciar tutorial
 hotbar.more_boxes,More boxes,Mais caixas
 chat.field,Chat,Conversa
 settlement.specialty.woodworker,woodworker,carpinteiro
@@ -982,7 +981,10 @@ fight.blocked,Blocked,Bloqueado
 options.language,Language,Idioma
 options.tutorial_reset,Reset tutorial,Reiniciar o tutorial
 options.close,Close,Fechar
-options.mouse_button,Mouse,Mouse
+options.controls,Controls,Controles
+controls.cat.move,Moving,Movimento
+controls.cat.world,Working the world,Agir no mundo
+controls.cat.interface,Windows and chat,Janelas e conversa
 options.window_mode.windowed,Windowed,Janela
 options.window_mode.fullscreen,Fullscreen,Tela cheia
 options.window_mode.borderless,Borderless fullscreen,Tela cheia sem bordas
