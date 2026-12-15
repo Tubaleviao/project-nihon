@@ -196,6 +196,8 @@ var _market_box: VBoxContainer = null
 var _proposal_box: VBoxContainer = null
 # Phase 24 social/economy window widgets (trade / market / proposals).
 var _active_trade_id: String = ""
+## Phase 331 — returns the id of the other player to ask (set by game_root), "" when nobody else is online.
+var trade_target: Callable = Callable()
 var _trade_status: Label = null
 var _market_item_select: OptionButton = null
 var _market_qty: LineEdit = null
@@ -234,6 +236,7 @@ func _ready() -> void:
 	GameBus.research_points_synced.connect(_on_research_points_synced)
 	GameBus.technology_unlocked.connect(_on_technology_unlocked)
 	GameBus.own_skill_tier_gained.connect(_announce_tier); GameBus.skill_tier_recorded.connect(_on_skill_tier_recorded); GameBus.title_unlocked.connect(_m1.on_title_unlocked)   # Phase 272: a new tier toasts and opens its page; Phase 273: a new title toasts
+	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request())   # Phase 331
 	GameBus.system_message.connect(_on_system_notice)   # Phase 260: a notice is also a toast
 	GameBus.item_picked_up.connect(_on_item_picked_up)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
@@ -1233,8 +1236,69 @@ func _on_market_buy_pressed(listing_id: String) -> void:
 	refresh_market()
 	refresh_inventory()
 
+## Phase 331 — the toast card that answers a trade request: no window, no movement hold.
+var _trade_request_card: PanelContainer = null
+var _trade_request_label: Label = null
+var _trade_request_id: String = ""
+
+## Show (or hide) the request card for the request addressed to the local player.
+func refresh_trade_request() -> void:
+	if trade_slice == null or _ui == null:
+		return
+	var req: Dictionary = trade_slice.request_for("player")
+	_trade_request_id = str(req.get("id", ""))
+	if _trade_request_card == null:
+		_trade_request_card = PanelContainer.new()
+		_trade_request_card.anchor_left = 0.5
+		_trade_request_card.anchor_right = 0.5
+		_trade_request_card.offset_left = -200.0
+		_trade_request_card.offset_right = 200.0
+		_trade_request_card.offset_top = 130.0
+		var box := HBoxContainer.new()
+		_trade_request_label = Label.new()
+		_trade_request_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(_trade_request_label)
+		var yes := Button.new()
+		_set_tr(yes, "text", "trade.request.accept")
+		yes.pressed.connect(func() -> void: _answer_trade_request(true))
+		box.add_child(yes)
+		var no := Button.new()
+		_set_tr(no, "text", "trade.request.decline")
+		no.pressed.connect(func() -> void: _answer_trade_request(false))
+		box.add_child(no)
+		_trade_request_card.add_child(box)
+		_trade_request_card.visible = false
+		_ui.add_child(_trade_request_card)
+	_trade_request_card.visible = _trade_request_id != ""
+	if _trade_request_id != "":
+		var who: String = str(req["parties"][0])
+		_trade_request_label.text = I18n.t("trade.request.text", [party_name_of.call(who) if party_name_of.is_valid() else who])
+
+## Accept or decline the pending request. Neither opens a window here: an accepted trade opens via `open_window`.
+func _answer_trade_request(accept: bool) -> void:
+	if trade_slice == null or _trade_request_id == "":
+		return
+	var id := _trade_request_id
+	if accept:
+		trade_slice.accept(id, "player")
+		_active_trade_id = id
+		open_window(WINDOW_TRADE)
+	else:
+		trade_slice.reject(id, "player")
+	refresh_trade_request()
+	refresh_trade()
+
 func _on_trade_start_pressed() -> void:
 	if trade_slice == null:
+		return
+	# Phase 331: with another player online the button sends a REQUEST to the nearest one; the trade opens when they accept.
+	var other: String = str(trade_target.call()) if trade_target.is_valid() else ""
+	if other != "":
+		var r: Dictionary = trade_slice.request_trade("player", other)
+		if not bool(r.get("success", false)) and str(r.get("reason", "")) != "forwarded":
+			push_toast(I18n.t(str(r.get("reason", "trade.refused.busy"))))
+		else:
+			push_toast(I18n.t("trade.request.sent"))
 		return
 	_active_trade_id = trade_slice.start_trade("player", "merchant")
 	# The merchant proposes a fixed offer (10 hawk feathers, wants nothing) and

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 326, 328, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 326, 328, 331, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -43,13 +43,15 @@ work in order.
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
 | 2 | 327 | The Game options tab fits the screen, and the controls window opens from it |
 | 3 | 329 | Grass stops reflecting light like water |
-| 4 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 5 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 6 | 332 | Books move to a Writing Station |
-| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 4 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 5 | 332 | Books move to a Writing Station |
+| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **331 done.** A trade is a request (`TradeSlice.request_trade`, state `request`): the target gets an Accept/Decline card
+  and keeps moving; it expires after 30 s or is declined out of range; accepting opens the trade and sets `trade_hold`
+  on both bodies (written only by the trade slice). The visual check is an issue.
 - **326 done.** The tutorial is a HUD panel (`TutorialCard`), not a window: right-aligned under the minimap, clamped above
   the hotbar and chat (`TutorialCard.rect_for`), a translucent background (`BG_ALPHA`) and a font one size under a
   window's body. Collapsed by default (title and a toggle); the expanded state is saved in `user://settings.json`
@@ -1383,13 +1385,13 @@ stopped: they keep moving until they accept, and no other player can stop their 
 - Refusals (the target is already trading, or is out of range) return reason keys.
 
 **Acceptance criteria**
-- Suite: with a request pending, the target's `world_input_allowed()` is true.
-- Suite: accepting opens the trade for both and disallows movement for both; cancelling restores movement for both.
-- Suite (host): a request to a player already in a trade is refused with a key; an expired request is removed.
-- Suite: source audit: `trade_hold` is assigned only from the trade slice (or its wiring); `window_focus_hold` is
+- [x] Suite: with a request pending, the target's `world_input_allowed()` is true.
+- [x] Suite: accepting opens the trade for both and disallows movement for both; cancelling restores movement for both.
+- [x] Suite (host): a request to a player already in a trade is refused with a key; an expired request is removed.
+- [x] Suite: source audit: `trade_hold` is assigned only from the trade slice (or its wiring); `window_focus_hold` is
   untouched by trade code.
-- Net harness step: two clients trade; the invited one moves while the request is pending.
-- The look of the toast and the trade window is a visual judgement: filed as a GitHub issue.
+- [x] Net harness step: two clients trade; the invited one moves while the request is pending.
+- [x] The look of the toast and the trade window is a visual judgement: filed as a GitHub issue (owner check).
 
 ## Phase 332 — Books move to a Writing Station
 

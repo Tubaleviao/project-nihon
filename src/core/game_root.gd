@@ -521,6 +521,24 @@ func _build_and_boot() -> void:
 	_tree.is_authoritative      = not _is_client; _loose.is_authoritative = not _is_client; _loot.is_authoritative = not _is_client
 	_market.is_authoritative    = not _is_client
 	_trade.is_authoritative     = not _is_client
+	_ui.trade_target = func() -> String:   # Phase 331: the nearest other online player, "" when alone
+		var best := ""
+		var best_d := INF
+		var me: Variant = _trade.position_of.call("player")
+		for pid in _registry.get_online_player_ids():
+			if str(pid) == _registry.local_player_id:
+				continue
+			var pp: Variant = _trade.position_of.call(str(pid))
+			var d: float = (me as Vector3).distance_to(pp as Vector3) if me is Vector3 and pp is Vector3 else 0.0
+			if d < best_d:
+				best_d = d
+				best = str(pid)
+		return best
+	_trade.player_slice         = _player   # Phase 331: TradeSlice is the only writer of the body's trade_hold
+	_trade.position_of          = func(party: String) -> Variant:   # the range a request needs, from the registry's last positions
+		var rec: Dictionary = _registry.get_record(_registry.local_player_id if party == "player" else party)
+		var pos: Variant = rec.get("position", [])
+		return Vector3(float(pos[0]), float(pos[1]), float(pos[2])) if pos is Array and (pos as Array).size() >= 3 else null
 	_proposal.is_authoritative  = not _is_client
 	# Phase 33 — a client owns no player records: the host mints ids, keeps the
 	# records, and ships the client only its own state. Crafting follows the same

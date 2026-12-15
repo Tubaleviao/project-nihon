@@ -337,6 +337,8 @@ var creation_hold: bool = false
 var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hold as the creation screen's
 var window_focus_hold: bool = false   ## Phase 317 — a window has focus (UiSlice sets it); off after a world click or the close
 
+var trade_hold: bool = false   ## Phase 331 — the body is a party to an open trade (TradeSlice sets it; not `window_focus_hold`)
+
 ## The ONE predicate a world action consults before it resolves: the world input freeze must be off
 ## (the loading screen blocks it until the ground the body stands on exists) and no text field may
 ## hold the keyboard (typing in chat must not mine, tame or equip). The mouse is no longer captured
@@ -344,13 +346,13 @@ var window_focus_hold: bool = false   ## Phase 317 — a window has focus (UiSli
 ## by that control before it reaches `_unhandled_input`, which is what keeps a menu click out of the
 ## world. Public so the freeze is assertable without a display server.
 func world_input_allowed() -> bool:
-	if _world_input_frozen or creation_hold or pause_hold or window_focus_hold:
+	if _world_input_frozen or creation_hold or pause_hold or window_focus_hold or trade_hold:
 		return false
 	return not TextFocus.is_typing()
 
 ## Phase 219 — polled keys ignore GUI focus: the body reads them only with no creation screen and no focused field.
 func keys_live() -> bool:
-	return not creation_hold and not pause_hold and not window_focus_hold and not TextFocus.is_typing()
+	return not creation_hold and not pause_hold and not window_focus_hold and not trade_hold and not TextFocus.is_typing()
 
 ## W/A/S/D as a wish direction (x right, z back, before the yaw turn), zero while the keys are not live. Keys held
 ## then are marked consumed, so they stay quiet until released once (no walking off when the field closes).

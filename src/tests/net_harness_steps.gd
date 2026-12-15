@@ -1080,6 +1080,40 @@ func market_names_seller(h: Node) -> void:
 	var detail := _market_text_verdict(h, h.HOST_NAME) if both else "listings_not_synced"
 	h._report("market_names_seller", h.verdict(detail == "names-seen-no-handle", true), detail)
 
+## Phase 331 — a trade is a request: the host asks the client; the client keeps moving while it is pending, is held
+## once it accepts, and is free again after the trade is cancelled.
+func trade_request_moves(h: Node) -> void:
+	var trade: Node = h._root._trade
+	if h._role == "host":
+		var pid: String = h._live_bound_id()
+		if pid == "":
+			h._report("trade_request_moves", "fail", "no_connected_peer")
+			return
+		var made: Dictionary = trade.request_trade("player", pid)
+		if not bool(made.get("success", false)):
+			h._report("trade_request_moves", "fail", "request_refused:" + str(made.get("reason", "")))
+			return
+		var id := str(made["trade_id"])
+		var opened: bool = await h._await_until(func() -> bool: return str(trade.get_trade(id).get("state", "")) == "pending", h._step_timeout() * 3.0)
+		if opened:
+			await h._await_settle(2.0 * h._time_scale)
+			trade.reject(id, "player")
+			await h._await_settle(2.0 * h._time_scale)
+		h._report("trade_request_moves", h.verdict(opened, true), "accepted" if opened else "never_accepted")
+		return
+	var player: Node = h._root._player
+	var seen: bool = await h._await_until(func() -> bool: return not trade.request_for("player").is_empty(), h._step_timeout() * 3.0)
+	if not seen:
+		h._report("trade_request_moves", "fail", "request_not_synced")
+		return
+	var free_while_pending: bool = player.world_input_allowed() and not player.trade_hold
+	var id := str(trade.request_for("player")["id"])
+	trade.accept(id, "player")
+	var held: bool = await h._await_until(func() -> bool: return player.trade_hold, h._step_timeout() * 3.0)
+	var freed: bool = held and await h._await_until(func() -> bool: return not player.trade_hold, h._step_timeout() * 3.0)
+	var detail := "pending-free-held-freed" if (free_while_pending and held and freed) else "free=%s held=%s freed=%s" % [free_while_pending, held, freed]
+	h._report("trade_request_moves", h.verdict(detail == "pending-free-held-freed", true), detail)
+
 ## The text of the market window's rows as `UISlice.refresh_market` draws them (rows queued for deletion skipped).
 static func market_window_text(ui: Node) -> String:
 	ui.refresh_market()
