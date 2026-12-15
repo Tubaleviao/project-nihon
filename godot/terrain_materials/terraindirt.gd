@@ -15,3 +15,5 @@ extends Resource
 @export var heightFloor: float
 @export var minMeanLuminance: float
 @export var minDarkLuminance: float
+@export var roughnessMin: float
+@export var specular: float

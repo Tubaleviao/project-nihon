@@ -16,5 +16,7 @@ dugGround = false
 heightFloor = 0.2
 minMeanLuminance = 0.08
 minDarkLuminance = 0.015
+roughnessMin = 0.0
+specular = 0.5
 description = "Packed snow: the tundra, the alpine peaks and any ground above its biome's snow line."
 tags = ["terrain_material"]

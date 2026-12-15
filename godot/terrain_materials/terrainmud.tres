@@ -16,5 +16,7 @@ dugGround = false
 heightFloor = 0.2
 minMeanLuminance = 0.08
 minDarkLuminance = 0.015
+roughnessMin = 0.0
+specular = 0.5
 description = "Wet dark mud along lake shores and river banks."
 tags = ["terrain_material"]

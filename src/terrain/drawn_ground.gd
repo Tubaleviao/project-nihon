@@ -23,11 +23,15 @@ static func _cell_of(xz: Vector2) -> Vector2i:
 
 static var _pending: Array = []
 
+## True while a group node's worker index runs; a node without `index_pending` counts as pending (never read).
+static func _pending_of(s: Node) -> bool:
+	return not s.has_method("index_pending") or bool(s.call("index_pending"))
+
 static func _ensure_cells(tree: SceneTree) -> void:
 	# A surface skipped for its worker index still running: asking adopts a finished one, which bumps the generation.
 	for s in _pending:
 		if is_instance_valid(s):
-			s.call("index_pending")
+			_pending_of(s)
 	if _cells_generation == ChunkSurface.generation:
 		return
 	_cells = {}
@@ -38,7 +42,7 @@ static func _ensure_cells(tree: SceneTree) -> void:
 		var s := n as Node3D
 		if s == null or not s.is_inside_tree():
 			continue
-		if s.call("index_pending"):
+		if _pending_of(s):
 			_pending.append(s)
 			continue
 		var r := surface_rect(s)
@@ -65,7 +69,7 @@ static func surface_in(surfaces: Array, scene_xz: Vector2) -> Node:
 	var best: Node = null
 	for n in surfaces:
 		var s := n as Node3D
-		if s == null or not s.is_inside_tree() or s.call("index_pending"):
+		if s == null or not s.is_inside_tree() or _pending_of(s):
 			continue
 		var rect := surface_rect(s)
 		if rect.has_point(scene_xz) and (best == null or int(s.get("serial")) > int(best.get("serial"))):
@@ -84,7 +88,7 @@ static func surfaces_near(tree: SceneTree, origin: Vector3, xz: Vector2, radius:
 	var box := Rect2(c - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	for n in tree.get_nodes_in_group("drawn_ground"):
 		var s := n as Node3D
-		if s != null and s.is_inside_tree() and not s.call("index_pending"):
+		if s != null and s.is_inside_tree() and not _pending_of(s):
 			var r := surface_rect(s)
 			if r.intersects(box):
 				var gp := s.global_position
@@ -117,12 +121,12 @@ static func height_at(tree: SceneTree, origin: Vector3, xz: Vector2) -> float:
 	var s := surface_at(tree, scene_xz)
 	if s == null:
 		return NAN
-	var r: Dictionary = s.call("ground_at", scene_xz - Vector2((s as Node3D).global_position.x, (s as Node3D).global_position.z))
-	return float(r["y"]) + (s as Node3D).global_position.y - origin.y
+	var gp := (s as Node3D).global_position
+	return height_in([{ "node": s, "rect": surface_rect(s as Node3D), "pos": Vector2(gp.x, gp.z), "y": gp.y }], origin, xz)
 
 ## The logical xz extent of a surface (what a `ground_drawn` handler compares positions with).
 static func logical_rect(s: Node3D, origin: Vector3) -> Rect2:
-	if not s.is_inside_tree() or s.call("index_pending"):
+	if not s.is_inside_tree() or _pending_of(s):
 		return Rect2()
 	var r := surface_rect(s)
 	return Rect2(r.position - Vector2(origin.x, origin.z), r.size)

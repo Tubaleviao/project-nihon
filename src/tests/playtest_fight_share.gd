@@ -17,11 +17,13 @@ static func fall_to_zero(bot: Node, iid: String) -> Dictionary:
 		await bot._until(func(): return false, 0.7)
 		first = battle.hp_share(iid)
 	battle.set_hp(iid, 1.0)   # a setter, not a poke at the record
+	# A swing requested while the body is not yet grounded (a slow runner) lands nothing: retry, bounded, and stop the
+	# wait as soon as the share reads 0 instead of relying on a fixed number of rounds.
 	var rounds := 0
-	while rounds < 6 and battle.hp_share(iid) > 0.0:
+	while rounds < 20 and battle.hp_share(iid) > 0.0:
 		GameBus.admin_healed.emit()
 		GameBus.combat_round_requested.emit("player", iid)
 		rounds += 1
-		await bot._until(func(): return false, 0.7)
+		await bot._until(func(): return battle.hp_share(iid) <= 0.0, 0.7)
 	var last: float = battle.hp_share(iid)
 	return { "ok": first >= 0.0 and first < 1.0 and last == 0.0, "first": first, "last": last }

@@ -42,8 +42,8 @@ static func wait_seconds(kind: String, roll: float) -> float:
 	return lo + (float(w[1]) - lo) * clampf(roll, 0.0, 0.999999)
 
 ## The catch `{ item, qty }` of one cast at `kind` water: a weighted pick of the table by `pick_roll`, the units
-## raised by the Fishing tier's yield factor (`WorkSkills.yield_units`, with `yield_roll`). `{}` for no table.
-static func catch_of(kind: String, tier_factor: float, pick_roll: float, yield_roll: float) -> Dictionary:
+## raised by the Fishing tier's yield factor (`WorkSkills.yield_units`, with `bonus_roll`, independent of the quantity's `yield_roll`). `{}` for no table.
+static func catch_of(kind: String, tier_factor: float, pick_roll: float, yield_roll: float, bonus_roll: float = 0.5) -> Dictionary:
 	var rows: Variant = water(kind).get("catches", [])
 	if not (rows is Array) or (rows as Array).is_empty():
 		return {}
@@ -61,7 +61,7 @@ static func catch_of(kind: String, tier_factor: float, pick_roll: float, yield_r
 			break
 	var q: Array = chosen.get("quantity", [1, 1])
 	var base := int(q[0]) + int(floor(float(int(q[1]) - int(q[0]) + 1) * clampf(yield_roll, 0.0, 0.999999)))
-	return { "item": str(chosen.get("item", "")), "qty": maxi(1, WorkSkills.yield_units(base, tier_factor, fmod(yield_roll * 7.31, 1.0))) }
+	return { "item": str(chosen.get("item", "")), "qty": maxi(1, WorkSkills.yield_units(base, tier_factor, clampf(bonus_roll, 0.0, 0.999999))) }
 
 ## The water kind at a point from what the world says there: `width` is `Hydrology.water_width_at` (INF for a lake,
 ## a finite width for a river, 0 when dry), `ground` the terrain height and `sea` the sea level.
