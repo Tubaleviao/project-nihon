@@ -9,6 +9,7 @@ func register() -> void:
 	_run_test("window rules: every window is inside the viewport at 1024x576, 1280x720 and 1920x1080", _test_fit)
 	_run_test("window rules: a taller body scrolls instead of growing the window", _test_scrolls)
 	_run_test("window rules: opening B closes A; no window is shown except through open_window", _test_one_open)
+	_run_test("window rules: WindowStyle chrome constants match the built window", _test_chrome)
 	_run_test("window rules: a toast leaves the open window open", _test_toast)
 
 func _openable(ui: UiSlice) -> Array:
@@ -63,13 +64,30 @@ func _test_one_open() -> void:
 	ui.close_window(UiSlice.WINDOW_SKILLS)
 	assert_true(not ui.any_window_open(), "closing does not reopen another")
 	ui.free()
-	# Source audit: panels are made visible only in UiSlice.open_window.
+	# Source audit: a window is made visible in exactly one place, `UiSlice.open_window` (a `_panels` entry or `p`).
+	var shown := 0
 	for path in ["res://src/ui/ui_slice.gd", "res://src/ui/ui_windows.gd", "res://src/ui/ui_sheet_hud.gd", "res://src/ui/ui_crafting.gd"]:
-		var shown := 0
-		for line in FileAccess.get_file_as_string(path).split("\n"):
-			if "_panels" in line and ".visible = true" in line: shown += 1
-			if "p.visible = true" in line: shown += 1
-		assert_true(shown <= 1, "%s shows a window only through open_window" % path)
+		var src := FileAccess.get_file_as_string(path)
+		var rx := RegEx.create_from_string("(_panels\\s*(\\[[^\\]]*\\]|\\.get\\([^)]*\\))|\\bp)\\s*\\.visible\\s*=\\s*true")
+		var hits := rx.search_all(src).size()
+		shown += hits
+		if path != "res://src/ui/ui_slice.gd":
+			assert_eq(hits, 0, "%s shows no window itself" % path)
+	assert_eq(shown, 1, "exactly one place shows a window (open_window)")
+
+func _test_chrome() -> void:
+	var ui := _new_test_ui()
+	for k in ui._panels:
+		var p: Control = ui._panels[k]
+		var margin := p.get_child(0) as MarginContainer
+		var vbox := margin.get_child(0) as VBoxContainer
+		var bar: Control = p.get_meta("title_bar")
+		var mv := margin.get_theme_constant("margin_top") + margin.get_theme_constant("margin_bottom")
+		var mh := margin.get_theme_constant("margin_left") + margin.get_theme_constant("margin_right")
+		assert_eq(float(mv + vbox.get_theme_constant("separation")) + WindowStyle.TITLE_BAR_H, WindowStyle.CHROME_H, "%s chrome height" % k)
+		assert_eq(float(mh), WindowStyle.CHROME_W, "%s chrome width" % k)
+		assert_true(bar.get_combined_minimum_size().y <= WindowStyle.TITLE_BAR_H, "%s title bar fits its reserved height (%s)" % [k, bar.get_combined_minimum_size().y])
+	ui.free()
 
 func _test_toast() -> void:
 	var ui := _new_test_ui()
