@@ -337,6 +337,7 @@ var creation_hold: bool = false
 var pause_hold: bool = false   ## Phase 224 — the Esc menu is up: the same hold as the creation screen's
 var window_focus_hold: bool = false   ## Phase 317 — a window has focus (UiSlice sets it); off after a world click or the close
 var trade_hold: bool = false   ## Phase 331 — a party to an open trade (only TradeSlice sets it; not `window_focus_hold`)
+
 ## The ONE predicate a world action consults before it resolves: the world input freeze must be off
 ## (the loading screen blocks it until the ground the body stands on exists) and no text field may
 ## hold the keyboard (typing in chat must not mine, tame or equip). The mouse is no longer captured

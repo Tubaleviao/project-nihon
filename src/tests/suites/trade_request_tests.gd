@@ -7,6 +7,9 @@ func register() -> void:
 	_run_test("trade request: accepting holds both, cancelling frees", _test_accept_holds_both)
 	_run_test("trade request: busy target refused, expiry removes", _test_busy_and_expiry)
 	_run_test("trade request: out of range is declined", _test_range_declines)
+	_run_test("trade request: merchant trade never holds", _test_merchant_no_hold)
+	_run_test("trade request: a departed party's trade is closed", _test_disconnect_releases)
+	_run_test("trade request: one request per asker", _test_request_cap)
 	_run_test("trade request: trade_hold is written only by the trade slice", _test_hold_source_audit)
 
 
@@ -103,6 +106,42 @@ func _test_range_declines() -> void:
 	assert_eq(str(t.get_trade(id)["state"]), "rejected", "declined when the target leaves range")
 	var r: Dictionary = t.request_trade("p", "q")
 	assert_eq(str(r["reason"]), "trade.refused.range", "a far request is refused with a key")
+	_free(rig)
+
+
+func _test_merchant_no_hold() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	var a: PlayerSlice = rig["a"]
+	t.player_slice = a
+	var id := t.start_trade("player", "merchant")
+	assert_eq(str(t.get_trade(id)["state"]), "pending", "merchant trade is open")
+	assert_false(a.trade_hold, "but never holds the body")
+	assert_false(t.in_trade("player"), "and is not busy")
+	_free(rig)
+
+
+func _test_disconnect_releases() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	var a: PlayerSlice = rig["a"]
+	t.player_slice = a
+	var id := str(t.request_trade("peer", "player")["trade_id"])
+	t.accept(id, "player")
+	assert_true(a.trade_hold, "held while the trade is open")
+	t.reject_open_for("peer")
+	assert_false(a.trade_hold, "the peer left: movement returns")
+	assert_eq(str(t.get_trade(id)["state"]), "rejected", "trade closed")
+	_free(rig)
+
+
+func _test_request_cap() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	assert_true(bool(t.request_trade("p", "q")["success"]), "first request")
+	assert_false(bool(t.request_trade("p", "q")["success"]), "same pair refused")
+	assert_false(bool(t.request_trade("p", "r")["success"]), "one outgoing request per asker")
+	assert_false(bool(t.request_trade("q", "p")["success"]), "reverse refused")
 	_free(rig)
 
 

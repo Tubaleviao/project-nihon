@@ -24,6 +24,11 @@ func request_nearest() -> bool:
 func refresh() -> void:
 	if sl.trade_slice == null or sl._ui == null:
 		return
+	# The asker's side: the target accepted, so the open trade needs its window (and its way out) here too.
+	var open: Dictionary = sl.trade_slice.open_trade_for("player")
+	if not open.is_empty() and str(open["id"]) != sl._active_trade_id:
+		sl._active_trade_id = str(open["id"])
+		sl.open_window(sl.WINDOW_TRADE)
 	var req: Dictionary = sl.trade_slice.request_for("player")
 	_request_id = str(req.get("id", ""))
 	if _card == null:
@@ -62,9 +67,11 @@ func _answer(accept: bool) -> void:
 		return
 	var id := _request_id
 	if accept:
-		sl.trade_slice.accept(id, "player")
-		sl._active_trade_id = id
-		sl.open_window(sl.WINDOW_TRADE)
+		# The window opens from `refresh` once the host's sync shows the trade open (the host may refuse).
+		var r: Dictionary = sl.trade_slice.accept(id, "player")
+		var reason := str(r.get("reason", ""))
+		if reason.begins_with("trade.refused."):
+			sl.push_toast(sl.I18n.t(reason))
 	else:
 		sl.trade_slice.reject(id, "player")
 	refresh()
@@ -80,6 +87,16 @@ func start_pressed() -> void:
 	tr.propose(sl._active_trade_id, "merchant", { "hawk_feather": 10 }, {})
 	tr.accept(sl._active_trade_id, "merchant")
 	sl.refresh_trade()
+
+## Closing the trade window rejects the open player trade (and any pending merchant one), so no body stays held.
+func window_closed() -> void:
+	var tr: Node = sl.trade_slice
+	if tr == null or sl._active_trade_id == "":
+		return
+	var t: Dictionary = tr.get_trade(sl._active_trade_id)
+	if str(t.get("state", "")) == "pending":
+		tr.reject(sl._active_trade_id, "player")
+	sl._active_trade_id = ""
 
 func accept_pressed() -> void:
 	if sl.trade_slice == null or sl._active_trade_id == "":

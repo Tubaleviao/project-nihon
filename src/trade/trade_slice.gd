@@ -244,7 +244,7 @@ func request_trade(from: String, to: String) -> Dictionary:
 		return { "trade_id": "", "success": false, "reason": "forwarded", "state": STATE_REQUEST }
 	if from == to or from == "" or to == "":
 		return { "trade_id": "", "success": false, "reason": "trade.refused.self", "state": "failed" }
-	if in_trade(from) or in_trade(to):
+	if in_trade(from) or in_trade(to) or _has_request_between(from, to):
 		return { "trade_id": "", "success": false, "reason": "trade.refused.busy", "state": "failed" }
 	if not _in_range(from, to):
 		return { "trade_id": "", "success": false, "reason": "trade.refused.range", "state": "failed" }
@@ -257,13 +257,40 @@ func request_trade(from: String, to: String) -> Dictionary:
 	_emit_synced()
 	return { "trade_id": id, "success": true, "reason": "", "state": STATE_REQUEST }
 
-## True while `party` is in an OPEN trade (a request holds nobody).
+## True while `party` is in an OPEN trade with another player (a request holds nobody; the merchant NPC's offer is
+## a local exchange that never holds a body or blocks requests).
 func in_trade(party: String) -> bool:
+	return not open_trade_for(party).is_empty()
+
+## The open (pending) player-to-player trade `party` is in, as a record, or {}.
+func open_trade_for(party: String) -> Dictionary:
 	for id in _trades:
 		var t: Dictionary = _trades[id]
-		if str(t.get("state", "")) == "pending" and party in t["parties"]:
+		if str(t.get("state", "")) == "pending" and party in t["parties"] and not ("merchant" in t["parties"]):
+			return t.duplicate(true)
+	return {}
+
+## A request from `a` is already waiting, or one between the pair in the other direction: one at a time per asker,
+## so spam cannot grow the broadcast.
+func _has_request_between(a: String, b: String) -> bool:
+	for id in _trades:
+		var t: Dictionary = _trades[id]
+		if str(t.get("state", "")) == STATE_REQUEST and (t["parties"][0] == a or (t["parties"][0] == b and t["parties"][1] == a)):
 			return true
 	return false
+
+## Host: a party left (disconnect). Close its open trades and requests so nobody stays held waiting on them.
+func reject_open_for(party: String) -> void:
+	if not is_authoritative:
+		return
+	var changed := false
+	for id in _trades.keys():
+		var t: Dictionary = _trades[id]
+		if party in t["parties"] and str(t.get("state", "")) in ["pending", STATE_REQUEST]:
+			t["state"] = "rejected"
+			changed = true
+	if changed:
+		_emit_synced()
 
 ## The pending request addressed to `party`, as a trade record, or {}.
 func request_for(party: String) -> Dictionary:
@@ -319,7 +346,9 @@ func nearest_other() -> String:
 		if str(pid) == _registry.local_player_id:
 			continue
 		var pp: Variant = position_of.call(str(pid))
-		var d: float = (me as Vector3).distance_to(pp as Vector3) if me is Vector3 and pp is Vector3 else 0.0
+		if not (me is Vector3 and pp is Vector3):
+			continue   # an unknown position must not beat a real distance
+		var d: float = (me as Vector3).distance_to(pp as Vector3)
 		if d < best_d:
 			best_d = d
 			best = str(pid)

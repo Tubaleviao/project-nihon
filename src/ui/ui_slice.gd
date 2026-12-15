@@ -473,6 +473,7 @@ func close_window(panel: String) -> void:
 	_drag_key = ""
 	if panel == focused_window: clear_window_focus()   # Phase 317
 	if panel == WINDOW_STATION: station_id = ""
+	if panel == WINDOW_TRADE: _trade_request_card.window_closed()   # Phase 331: closing the window is the way out of an open trade
 	refresh_hud()
 
 func toggle_window(panel: String) -> void:
