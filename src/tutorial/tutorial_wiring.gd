@@ -82,7 +82,12 @@ func attach() -> void:
 	_layer.layer = TutorialCard.LAYER
 	root.add_child(_layer)
 	card = TutorialCard.new()
-	card.set_anchors_and_offsets_preset(TutorialCard.PRESET, Control.PRESET_MODE_MINSIZE, 12)
+	card.anchor_left = 1.0
+	card.anchor_right = 1.0
+	card.anchor_top = 0.0
+	card.anchor_bottom = 0.0
+	card.fit_to(root.get_viewport().get_visible_rect().size)
+	root.get_viewport().size_changed.connect(func() -> void: card.fit_to(root.get_viewport().get_visible_rect().size))
 	_layer.add_child(card)
 	card.bind(slice)
 

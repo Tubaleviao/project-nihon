@@ -3,6 +3,8 @@ extends RefCounted
 ## and a size budget: a window is at most the game viewport minus a margin, and a taller body scrolls.
 
 const MARGIN := 16.0
+## Font size of a window's body text (Phase 326: the tutorial panel is one smaller).
+const BODY_FONT := 15
 const BG := Color(0.11, 0.12, 0.15, 1.0)
 const BORDER := Color(0.32, 0.34, 0.40, 1.0)
 ## Height the window's own chrome (margins, title bar, separation) takes around its scrolling body.
