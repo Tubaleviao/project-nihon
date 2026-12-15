@@ -447,10 +447,12 @@ func open_window(panel: String) -> void:
 	var p: Control = _panels.get(panel, null)
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
 		return
-	if panel == WINDOW_CRAFTING and _repair_feedback != null:
-		_repair_feedback.text = ""
+	if panel == WINDOW_CRAFTING and _repair_feedback != null: _repair_feedback.text = ""
 	if panel == WINDOW_STATION and station_id == "": return   # Phase 269 — only a station opens its window
 	if not p.visible: Sound.play("ui.window_open")   # Phase 276 — every window opens through here
+	# Phase 328 — one window at a time (the only place a window is shown)
+	for other in _panels.keys():
+		if other != panel and _panels[other].visible: close_window(other)
 	p.visible = true
 	_open_order.erase(panel)
 	_open_order.append(panel)

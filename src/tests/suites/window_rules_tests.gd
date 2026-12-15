@@ -1,0 +1,79 @@
+extends "res://src/tests/test_support.gd"
+## Phase 328 — windows are opaque, fit the game window, and only one is open at a time.
+
+const WindowStyle := preload("res://src/ui/window_style.gd")
+const SIZES := [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080)]
+
+func register() -> void:
+	_run_test("window rules: every window's background is opaque", _test_opaque)
+	_run_test("window rules: every window is inside the viewport at 1024x576, 1280x720 and 1920x1080", _test_fit)
+	_run_test("window rules: a taller body scrolls instead of growing the window", _test_scrolls)
+	_run_test("window rules: opening B closes A; no window is shown except through open_window", _test_one_open)
+	_run_test("window rules: a toast leaves the open window open", _test_toast)
+
+func _openable(ui: UiSlice) -> Array:
+	var keys: Array = []
+	for k in ui._panels:
+		if k != UiSlice.WINDOW_STATION and k != UiSlice.WINDOW_ADMIN:
+			keys.append(k)
+	return keys
+
+func _test_opaque() -> void:
+	var ui := _new_test_ui()
+	assert_true(not ui._panels.is_empty(), "windows exist")
+	for k in ui._panels:
+		var sb := (ui._panels[k] as Control).get_theme_stylebox("panel") as StyleBoxFlat
+		assert_true(sb != null and is_equal_approx(sb.bg_color.a, 1.0), "window %s has an alpha 1.0 background" % k)
+	ui.free()
+
+func _test_fit() -> void:
+	var ui := _new_test_ui()
+	for vp in SIZES:
+		ui.viewport_size_override = vp
+		for k in _openable(ui):
+			ui.open_window(k)
+			var p: Control = ui._panels[k]
+			var r := Rect2(p.position, p.size)
+			assert_true(Rect2(Vector2.ZERO, vp).encloses(r), "%s inside %s: %s" % [k, vp, r])
+			ui.close_window(k)
+	ui.free()
+
+func _test_scrolls() -> void:
+	var ui := _new_test_ui()
+	ui.viewport_size_override = Vector2(1024, 576)
+	var p: Control = ui._panels[UiSlice.WINDOW_INVENTORY]
+	var scroll: ScrollContainer = p.get_meta("body_scroll")
+	var body: Control = scroll.get_child(0)
+	body.custom_minimum_size = Vector2(100, 5000)
+	ui.open_window(UiSlice.WINDOW_INVENTORY)
+	assert_true(p.size.y <= 576.0, "a 5000 px body does not grow the window past the viewport (%s)" % p.size)
+	assert_true(scroll.size.y < 5000.0, "the body scrolls")
+	ui.free()
+
+func _test_one_open() -> void:
+	var ui := _new_test_ui()
+	ui.open_window(UiSlice.WINDOW_INVENTORY)
+	ui.open_window(UiSlice.WINDOW_SKILLS)
+	assert_true(not ui.is_window_open(UiSlice.WINDOW_INVENTORY), "A closed")
+	assert_true(ui.is_window_open(UiSlice.WINDOW_SKILLS), "B open")
+	var n := 0
+	for k in ui._panels:
+		if ui.is_window_open(k): n += 1
+	assert_eq(n, 1, "one window open")
+	ui.close_window(UiSlice.WINDOW_SKILLS)
+	assert_true(not ui.any_window_open(), "closing does not reopen another")
+	ui.free()
+	# Source audit: panels are made visible only in UiSlice.open_window.
+	for path in ["res://src/ui/ui_slice.gd", "res://src/ui/ui_windows.gd", "res://src/ui/ui_sheet_hud.gd", "res://src/ui/ui_crafting.gd"]:
+		var shown := 0
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			if "_panels" in line and ".visible = true" in line: shown += 1
+			if "p.visible = true" in line: shown += 1
+		assert_true(shown <= 1, "%s shows a window only through open_window" % path)
+
+func _test_toast() -> void:
+	var ui := _new_test_ui()
+	ui.open_window(UiSlice.WINDOW_INVENTORY)
+	ui.push_toast("a trade request")
+	assert_true(ui.is_window_open(UiSlice.WINDOW_INVENTORY), "the window stays open")
+	ui.free()

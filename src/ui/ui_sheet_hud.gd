@@ -1,6 +1,7 @@
 extends RefCounted
 ## The HUD, the character sheet and drags: `_build_hud`/`_build_ui`/`_build_window`, the Character window (attributes, equipment, doll, titles, skill page), drop dialogs and the market content builder. Methods moved verbatim out of `ui_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: the inventory, technology, crafting, trade, creation and pause windows (`ui_windows.gd`).
 
+const WindowStyle := preload("res://src/ui/window_style.gd")
 const UiIcons := preload("res://src/ui/ui_icons.gd")
 const TitleRules := preload("res://src/character/title_rules.gd")
 const GearTiers := preload("res://src/character/gear_tiers.gd")
@@ -18,11 +19,18 @@ var sheet_own_row: HBoxContainer = null
 const FIT_ON_OPEN := ["attributes", "equipment", "map", "crafting", "station"]   # Phase 288: the crafting windows are tall
 
 func place_on_open(key: String, p: Control) -> void:
+	WindowStyle.fit(p, sl._viewport_size())   # Phase 328 — never bigger than the game window
 	if key in FIT_ON_OPEN:
 		p.reset_size()   # the size the refreshed content needs, not a stale one
-		p.position = sl.fit_window_position(p.position, p.size, sl._viewport_size())
-	else:
-		p.position = sl.clamp_window_position(p.position, p.size, sl._viewport_size())
+		p.size = p.size.min(WindowStyle.max_size(sl._viewport_size()))
+	# Phase 328 — every window opens wholly inside the viewport (Phase 222 let the others keep half off).
+	p.position = sl.fit_window_position(p.position, p.size, sl._viewport_size())
+
+## Phase 328 — the viewport changed: every open window is fitted to it again and kept on screen.
+func refit_windows() -> void:
+	for key in sl._panels:
+		if sl._panels[key].visible:
+			place_on_open(key, sl._panels[key])
 
 ## Phase 222 — the spawn notice (in the map window). A longer notice can make an open map taller: re-fit it.
 func show_spawn_notice(message: String) -> void:
@@ -489,6 +497,8 @@ func _build_ui() -> void:
 	# A viewport resize (window drag, fullscreen toggle) re-fits too.
 	if sl.is_inside_tree() and not sl.get_viewport().size_changed.is_connected(sl._apply_layout):
 		sl.get_viewport().size_changed.connect(sl._apply_layout)
+	if sl.is_inside_tree() and not sl.get_viewport().size_changed.is_connected(refit_windows):
+		sl.get_viewport().size_changed.connect(refit_windows)   # Phase 328
 
 ## ONE handler for every window's title bar: press grabs, motion moves, release
 ## stores the position.
@@ -521,6 +531,7 @@ func _build_window(key: String, title: String, content: Control, position: Vecto
 	panel.position = position
 	panel.custom_minimum_size = Vector2(420, 300)
 	panel.visible = false
+	panel.add_theme_stylebox_override("panel", WindowStyle.opaque_style())   # Phase 328 — every window is opaque
 	sl._ui.add_child(panel)
 
 	var margin = MarginContainer.new()
@@ -557,7 +568,17 @@ func _build_window(key: String, title: String, content: Control, position: Vecto
 	# The body fills the window: a ScrollContainer inside it has no minimum height, so a body that
 	# only takes its minimum size leaves the crafting and technology lists 0 px tall.
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(content)
+	# Phase 328 — the body scrolls when it is taller than the window may be (`WindowStyle.fit`).
+	var body_scroll := ScrollContainer.new()
+	body_scroll.name = "BodyScroll"
+	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	body_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	vbox.add_child(body_scroll)
+	body_scroll.add_child(content)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.set_meta("body_scroll", body_scroll)
 	return panel
 
 func _build_market_content() -> Control:

@@ -39,7 +39,7 @@ func _open_sized(ui: UiSlice, key: String, viewport: Vector2) -> Control:
 func _in_scroll(c: Control, panel: Control) -> bool:
 	var p := c.get_parent()
 	while p != null and p != panel:
-		if p is ScrollContainer:
+		if p is ScrollContainer and p != panel.get_meta("body_scroll", null):   # Phase 328: the body scroll every window has does not count
 			return true
 		p = p.get_parent()
 	return false
@@ -88,8 +88,9 @@ func _test_check_catches_overflow() -> void:
 	long.text = "x".repeat(400)
 	ui._sheet_attributes.get_parent().add_child(long)   # beside the attributes, outside the scroll
 	var panel := _open_sized(ui, UiSlice.WINDOW_ATTRIBUTES, min_viewport())
-	assert_false(_on_screen(panel, min_viewport()), "the window no longer fits the viewport")
-	assert_false(_outside(panel, min_viewport()).is_empty(), "the check reports the label")
+	# Phase 328: the window never outgrows the viewport; the long label sits in the body scroll.
+	assert_true(_on_screen(panel, min_viewport()), "the window stays inside the viewport")
+	assert_false(_outside(panel, min_viewport()).is_empty(), "the check still reports the label")
 	ui.free()
 
 func _test_friend_code_in_map() -> void:

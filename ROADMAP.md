@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 328, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,17 +41,19 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 328 | Windows are opaque, fit the game window, and only one is open at a time |
-| 3 | 326 | The tutorial is a small panel under the map: title only until expanded |
-| 4 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 5 | 329 | Grass stops reflecting light like water |
-| 6 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 7 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 8 | 332 | Books move to a Writing Station |
-| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 326 | The tutorial is a small panel under the map: title only until expanded |
+| 3 | 327 | The Game options tab fits the screen, and the controls window opens from it |
+| 4 | 329 | Grass stops reflecting light like water |
+| 5 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 6 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 7 | 332 | Books move to a Writing Station |
+| 8 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **328 done.** Windows are opaque (`WindowStyle.opaque_style`), at most the viewport minus a margin (`WindowStyle.fit`, a
+  taller body scrolls, refitted on resize), and one at a time: `UiSlice.open_window` closes the others first. Toasts are
+  not windows. The visual check is filed as an issue.
 - **325 done.** A refused dig is refused before the dig: the ferrite report was a brush centred on the aim, which the
   drawn smooth ground put above the slab the hold was timed for, so the completion cut nothing and was refused; the
   brush is now lowered onto the timed block. The host checks a dig at its start (`VoxelEdit.dig_refusal`: newcomer
@@ -490,7 +492,7 @@ write button that names no station, and no station exists yet to write them at.
 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done |
 | 326 | The tutorial is a small panel under the map: title only until expanded | Open |
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
-| 328 | Windows are opaque, fit the game window, and only one is open at a time | Open |
+| 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
 | 329 | Grass stops reflecting light like water | Open |
 | 330 | Right-click another player: a menu with Trade and Friend request | Open |
 | 331 | A trade is a request: the invited player keeps moving until accepting | Open |
@@ -1327,29 +1329,6 @@ information is not in two windows. The controls window also needs a better look.
   control (source audit).
 - Suite: every input-map action has a row in the controls window; a test fails if one is missing.
 - Whether the controls window looks better is a visual judgement: filed as a GitHub issue.
-
-## Phase 328 — Windows are opaque, fit the game window, and only one is open at a time
-
-Owner's playtest: most windows are transparent, some are bigger than the game window, and several can be open at once.
-The player should see one window at a time: opening a window closes the others.
-
-- Every window uses the opaque window style (alpha 1.0). The translucent variant is removed. The tutorial panel
-  (Phase 326) is the only HUD exception, because it is not a window.
-- A window's size is clamped to the game viewport minus a margin, at open and on resize. A window whose content is
-  taller scrolls instead of growing.
-- One window open at a time: every window opens through one function, which closes the others first. Esc closes the
-  open window. Closing a window does not reopen others.
-- Alerts and toasts (such as a trade request, Phase 331) are not windows, so they never close the window the player is
-  using.
-
-**Acceptance criteria**
-- Suite: every window's background style has alpha 1.0.
-- Suite: at 1024×576, 1280×720 and 1920×1080 each window's rectangle is inside the viewport, and a window with more
-  content scrolls.
-- Suite: opening window B while window A is open leaves only B open. Source audit: no window is shown except through
-  that one open function.
-- Suite: a toast raised while a window is open leaves the window open.
-- Whether the windows look right is a visual judgement: filed as a GitHub issue.
 
 ## Phase 329 — Grass stops reflecting light like water
 
