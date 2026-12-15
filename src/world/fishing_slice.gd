@@ -79,12 +79,12 @@ func cast(pid: String, dx: Variant, dz: Variant) -> String:
 	GameBus.fish_cast_started.emit(pid, kind, float(_casts[pid]["remaining"]))
 	return ""
 
-## The water kind of the first water cell along the offset from `from`, sampled every metre (the offset's end last);
+## The water kind of the first water cell along the offset from `from`, sampled every half metre (the offset's end last);
 ## "" when there is none. A cast at the shore reaches the nearest water in front of the angler.
 func _kind_along(from: Vector3, off: Vector2) -> String:
 	if not water_kind_of.is_valid():
 		return ""
-	var steps := maxi(1, ceili(off.length()))
+	var steps := maxi(1, ceili(off.length() * 2.0))
 	for i in range(1, steps + 1):
 		var at := off * (float(i) / float(steps))
 		var kind := str(water_kind_of.call(from.x + at.x, from.z + at.y))
@@ -132,7 +132,7 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 	var tier := str(registry.get_skill_tier(pid, skill)) if skill != "" and registry.has_method("get_skill_tier") else ""
 	var factor := WorkSkills.bonus_factor(skill, tier) if skill != "" else 1.0
 	var rod := str(c.get("rod", ""))
-	var got := FishingRules.catch_of(str(c["kind"]), factor, _roll(), _roll())
+	var got := FishingRules.catch_of(str(c["kind"]), factor, _roll(), _roll(), _roll())
 	if got.is_empty():
 		GameBus.fish_resolved.emit(pid, "", 0, "no_water")
 		return

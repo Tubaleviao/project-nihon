@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 326, 328, 329, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 328, 329, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -49,6 +49,8 @@ work in order.
 
 Why this order:
 
+- **333 done.** A follow-up burn-down: 15 `autopilot-followup` issues were open (cap 10), so no feature phase could
+  start. Six issues resolved, every item fixed or kept with a recorded reason (see the phase section).
 - **329 done.** The `terrain_material` entity has `roughnessMin` and `specular` per layer; the terrain shader (full and low
   path) writes `ROUGHNESS = max(sampled, floor)` and `SPECULAR` from the weight-blended values. Grass: floor 0.9, specular 0.1;
   other layers keep 0 and 0.5 (no change). The checks live in `tools/check_terrain_materials.js` (in CI). Water is unchanged
@@ -1339,6 +1341,31 @@ measures which: the mean of the grass roughness map, and a render with specular 
   (source audit).
 - Suite: the water material's values are unchanged (a golden test).
 - Whether the grass looks like grass is a visual judgement: filed as a GitHub issue.
+
+## Phase 333 — Follow-up burn-down under the debt cap (done)
+
+Filed by autopilot on 2026-12-15: 15 `autopilot-followup` issues were open (cap 10), so Phase 332 could not start.
+Every item of six issues is resolved (fixed, or kept with a reason recorded on the issue):
+
+- **#874 (windows, Phase 328):** the phase index is sorted; `WindowStyle.CHROME_H` / `CHROME_W` are derived from named
+  `PAD`, `SEPARATION` and `TITLE_BAR_H`, which `_build_window` also uses (test reads the built margins); the one-open audit
+  is a whole-file regex that finds exactly one `visible = true` site, inside `open_window`.
+- **#849 (fishing):** `FishingRules.catch_of` takes an independent bonus roll for the yield tier; `_kind_along` samples
+  every half metre, so a 1 m river is found. The harness slowness is left to the CI perf work (PR #877).
+- **#846 (combat aim):** an aim inside the 200 ms window is kept (one slot per peer, dropped on disconnect) and answered
+  once the window passes; aim and attack share a host-side line-of-sight check (`CombatWiring.line_clear`, 0.5 m steps
+  over column runs); the playtest `fall_to_zero` retries until the bar reads zero (at most 20 rounds).
+- **#789 (drawn ground):** `ChunkSurface.ground_at` returns nothing while its worker index is pending (no main-thread
+  wait); a second `setup` orphans the pending job and frees the old RIDs, reaped at once and on delete; `DrawnGround`
+  guards `index_pending` with `has_method` and `height_at` shares `height_in`; loose-item draw reads continue the next
+  frame within the per-frame budget. The rare `edit remesh` flake was not reproduced (kept).
+- **#646 and #634:** already fixed on main (#751 forage grant and yield bonus; Phase 267 item names; persisted
+  `looseTaken`; refusal keys to the asking peer). The newcomer-ground prime stays on the main thread: cached per seed,
+  10–21 ms once per world.
+
+**Acceptance criteria**
+- The full suite passes; each fixed item has a registered test named with its issue number.
+- At most 10 `autopilot-followup` issues are open when the PR merges.
 
 ## Phase 330 — Right-click another player: a menu with Trade and Friend request
 

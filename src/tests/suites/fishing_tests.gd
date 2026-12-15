@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("fishing: Fishing's yield bonus raises the expected catch at a higher tier", _test_yield_bonus)
 	_run_test("fishing: local intent, reach slack, flat cancel and rod wear", _test_review_fixes)
 	_run_test("fishing: a blocked angler cannot cast, a full pack costs no rod wear", _test_blocked_and_full)
+	_run_test("fishing: a 1 m wide water strip is detected and the bonus roll is independent of the quantity roll (#849)", _test_thin_water_and_bonus_roll)
 	_run_test("fishing: the water kind comes from the width, the ground and the sea level", _test_kind_from)
 
 ## A host with one angler "p1" standing at the origin, holding `rod` ("" for empty hands); water is `kind` (or "")
@@ -185,9 +186,28 @@ func _test_yield_bonus() -> void:
 	for i in 400:
 		var a := rng.randf()
 		var b := rng.randf()
-		lo += int(FishingRules.catch_of("sea", novice, a, b)["qty"])
-		hi += int(FishingRules.catch_of("sea", master, a, b)["qty"])
+		var c := rng.randf()
+		lo += int(FishingRules.catch_of("sea", novice, a, b, c)["qty"])
+		hi += int(FishingRules.catch_of("sea", master, a, b, c)["qty"])
 	assert_true(hi > lo, "the same rolls land more at master (%d vs %d)" % [hi, lo])
+
+func _test_thin_water_and_bonus_roll() -> void:
+	var rig := _rig("WoodenRod", "river")
+	var s: Node = rig["slice"]
+	s.water_kind_of = func(_x: float, z: float) -> String: return "river" if z < -3.1 and z > -3.9 else ""   # holds -3.5 but neither -3 nor -4
+	assert_eq(s.cast("p1", 0.0, -5.0), "", "a 1 m strip between whole-metre samples is found")
+	_free(rig)
+	var factor := WorkSkills.bonus_factor(WorkSkills.bonus_skill("fish", "yield"), "master")
+	var lo := int(FishingRules.catch_of("sea", factor, 0.0, 0.5, 0.0)["qty"])
+	var hi := int(FishingRules.catch_of("sea", factor, 0.0, 0.5, 0.99)["qty"])
+	assert_true(lo >= hi, "a low bonus roll never lands less than a high one")
+	assert_eq(int(FishingRules.catch_of("sea", factor, 0.0, 0.5, 0.0)["qty"]), lo, "the same rolls give the same catch")
+	# the bonus extra (qty minus the base) is set by the bonus roll alone, whatever the quantity roll (the old
+	# fmod(yield_roll * 7.31, 1) shared one roll between the two)
+	for b in [0.0, 0.3, 0.99]:
+		for y in [0.1, 0.37, 0.8]:
+			var base := int(FishingRules.catch_of("sea", 0.0, 0.0, y, b)["qty"])
+			assert_eq(int(FishingRules.catch_of("sea", factor, 0.0, y, b)["qty"]), WorkSkills.yield_units(base, factor, b), "bonus %s, quantity roll %s: the bonus roll alone decides the extra" % [b, y])
 
 func _test_kind_from() -> void:
 	assert_eq(FishingRules.kind_from(INF, 10.0, 0.0), "lake", "infinite width is a lake")

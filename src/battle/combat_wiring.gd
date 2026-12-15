@@ -21,6 +21,7 @@ const I18n             := preload("res://src/core/i18n.gd")
 const Diag             := preload("res://src/core/diag.gd")
 const FightHud         := preload("res://src/battle/fight_hud.gd")
 const NetPackets       := preload("res://src/networking/net_packets.gd")
+const CameraClearance  := preload("res://src/player/camera_clearance.gd")
 
 func tick(delta: float) -> void:
 	if root._battle != null:
@@ -30,6 +31,8 @@ func tick(delta: float) -> void:
 	if _aim_clock >= AIM_POLL_SEC:
 		_aim_clock = 0.0
 		poll_aim()
+	if not _pending_aim.is_empty():
+		_flush_pending_aim()
 
 ## Phase 321 — the local player's aim: the creature a swing would hit, looked at a few times a second. A change is
 ## told to the host (a client's intent, at most once per poll) or read straight from the battle (the host's own body).
@@ -39,6 +42,47 @@ const AIM_MIN_INTERVAL_MS := 200
 var _aim_clock: float = 0.0
 var _aim_iid: String = ""
 var _last_aim_ms: Dictionary = {}   # player id -> msec of the last answered intent
+## Host: player id -> the latest aim intent that came inside the rate window, answered by `tick` once it has passed
+## (one entry per connected peer; `forget_swinger` drops it).
+var _pending_aim: Dictionary = {}
+
+## Host: answers each held aim whose rate window has passed.
+func _flush_pending_aim() -> void:
+	var now := Time.get_ticks_msec()
+	for pid in _pending_aim.keys():
+		if now - int(_last_aim_ms.get(pid, 0)) >= AIM_MIN_INTERVAL_MS:
+			var iid: String = _pending_aim[pid]
+			_pending_aim.erase(pid)
+			on_aim_target_intent(iid, pid)
+
+## Host: eye height used by the line-of-sight test, above a body's feet.
+const LOS_EYE_HEIGHT_M := 1.0
+## Host: step of the walk along the eye-to-target segment (the voxel tile is 0.5 m).
+const LOS_STEP_M := 0.5
+
+## Pure: whether no solid voxel lies on the segment `from` -> `to` (logical positions). `runs_at` maps a Vector2 (x, z)
+## to the column's runs, as `VoxelSlice.get_column_runs_at`. The endpoints are not tested (a body stands in its own tile).
+static func line_clear(runs_at: Callable, from: Vector3, to: Vector3) -> bool:
+	var len := from.distance_to(to)
+	var steps := int(len / LOS_STEP_M)
+	for i in range(1, steps + 1):
+		var t := float(i) * LOS_STEP_M / len
+		if t >= 1.0:
+			break
+		if CameraClearance.point_solid(runs_at, from.lerp(to, t)):
+			return false
+	return true
+
+## Host: whether the peer's body (last known position) sees creature `instance_id` over the voxel field; true when
+## there is no voxel slice to ask. Reads voxel data only, so it needs no physics frame.
+func host_has_line_of_sight(peer: int, instance_id: String) -> bool:
+	if root._voxel == null:
+		return true
+	var eye := Vector3(0.0, LOS_EYE_HEIGHT_M, 0.0)
+	var from: Vector3 = root._networking.get_last_known_state(peer) + eye
+	var to: Vector3 = root._creature.get_instance_position(instance_id) + eye
+	var v: Object = root._voxel
+	return line_clear(func(xz: Vector2) -> Array: return v.get_column_runs_at(xz), from, to)
 
 func poll_aim() -> void:
 	if root._player == null or root._creature == null or not root._player.has_method("get_world_pos") or not root._player._alive:
@@ -73,13 +117,17 @@ func on_aim_target_intent(instance_id: String, player_id: String) -> bool:
 		return false
 	var now := Time.get_ticks_msec()
 	if _last_aim_ms.has(player_id) and now - int(_last_aim_ms[player_id]) < AIM_MIN_INTERVAL_MS:
+		_pending_aim[player_id] = instance_id   # answered by tick once the window passes
 		return false
+	_pending_aim.erase(player_id)
 	_last_aim_ms[player_id] = now
 	var state := root._creature.get_instance_state(instance_id)
 	if state == "" or state == "dead" or root._creature.is_tamed(instance_id):
 		return false
 	var gap: float = WorldPos.offset_between(root._peer_wiring.peer_exact_pos(peer), root._creature.get_instance_pos(instance_id)).length()
 	if gap > PlayerSlice.ATTACK_RANGE + ATTACK_REACH_SLACK_M:
+		return false
+	if not host_has_line_of_sight(peer, instance_id):
 		return false
 	var share: float = root._battle.aim_share(instance_id)
 	if share < 0.0:
@@ -218,7 +266,9 @@ func on_attack_intent(instance_id: String, player_id: String) -> bool:
 		return false   # a swing is already in flight: a dropped click must not restart the rate window
 	var now := Time.get_ticks_msec()
 	if _last_swing_ms.has(player_id) and now - int(_last_swing_ms[player_id]) < ATTACK_MIN_INTERVAL_MS:
-		return false
+		return false   # read-only: too soon; the cheap check goes before the line-of-sight walk
+	if not host_has_line_of_sight(peer, instance_id):
+		return false   # a wall between: refused before the rate window is spent
 	_last_swing_ms[player_id] = now
 	GameBus.combat_round_requested.emit(player_id, instance_id)
 	return true
@@ -352,6 +402,7 @@ func forget_swinger(player_id: String) -> void:
 	_last_swing_ms.erase(player_id)
 	_last_ability_ms.erase(player_id)
 	_last_aim_ms.erase(player_id)
+	_pending_aim.erase(player_id)
 	_bodyless_combo.erase(player_id)
 	_last_swing_clip.erase(player_id)
 	_unplaced_swing_warned.erase(player_id)
