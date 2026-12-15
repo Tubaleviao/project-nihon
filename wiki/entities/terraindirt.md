@@ -26,4 +26,6 @@ Dry brown soil and ash: the volcanic badlands.
 | heightFloor | decimal | Least blend height (0..1) of this layer: its albedo luminance is clamped up to it in the height blend (Phase 285) |
 | minMeanLuminance | decimal | Floor (0..1) for the mean luminance of this material's albedo map; a darker map is refused and the placeholder used (Phase 285) |
 | minDarkLuminance | decimal | Floor (0..1) for the luminance of the darkest 1% of this material's albedo texels (Phase 285) |
+| roughnessMin | decimal | Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329) |
+| specular | decimal | Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329) |
 

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 326, 328, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 326, 328, 329, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -42,7 +42,6 @@ work in order.
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
 | 2 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 3 | 329 | Grass stops reflecting light like water |
 | 4 | 331 | A trade is a request: the invited player keeps moving until accepting |
 | 5 | 330 | Right-click another player: a menu with Trade and Friend request |
 | 6 | 332 | Books move to a Writing Station |
@@ -50,6 +49,10 @@ work in order.
 
 Why this order:
 
+- **329 done.** The `terrain_material` entity has `roughnessMin` and `specular` per layer; the terrain shader (full and low
+  path) writes `ROUGHNESS = max(sampled, floor)` and `SPECULAR` from the weight-blended values. Grass: floor 0.9, specular 0.1;
+  other layers keep 0 and 0.5 (no change). The checks live in `tools/check_terrain_materials.js` (in CI). Water is unchanged
+  (golden test). Whether grass looks like grass is a visual check, filed as an issue.
 - **326 done.** The tutorial is a HUD panel (`TutorialCard`), not a window: right-aligned under the minimap, clamped above
   the hotbar and chat (`TutorialCard.rect_for`), a translucent background (`BG_ALPHA`) and a font one size under a
   window's body. Collapsed by default (title and a toggle); the expanded state is saved in `user://settings.json`
@@ -496,7 +499,7 @@ write button that names no station, and no station exists yet to write them at.
 | 326 | The tutorial is a small panel under the map: title only until expanded | Done |
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
-| 329 | Grass stops reflecting light like water | Open |
+| 329 | Grass stops reflecting light like water | Done |
 | 330 | Right-click another player: a menu with Trade and Friend request | Open |
 | 331 | A trade is a request: the invited player keeps moving until accepting | Open |
 | 332 | Books move to a Writing Station | Open |
@@ -1329,7 +1332,7 @@ measures which: the mean of the grass roughness map, and a render with specular 
 
 **Acceptance criteria**
 - `npm run validate` and `check-drift` pass.
-- `tools/check_ground_material.js` (in CI) fails when a `terrain_material` has `specular` outside 0–1, a `roughnessMin`
+- `tools/check_terrain_materials.js` (in CI; the spec called it `check_ground_material.js`) fails when a `terrain_material` has `specular` outside 0–1, a `roughnessMin`
   outside 0–1, or when the grass layer's `roughnessMin` is below the matte minimum.
 - Suite: the terrain material built from the fabric passes the grass layer's `roughnessMin` and `specular` to the
   shader's per-layer uniforms; the shader source writes `SPECULAR` and clamps `ROUGHNESS` by the floor on both paths
