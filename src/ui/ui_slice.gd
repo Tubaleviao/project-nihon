@@ -32,6 +32,7 @@ const Diag := preload("res://src/core/diag.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const PauseMenuScript := preload("res://src/ui/pause_menu.gd")
+const TradeRequestCard := preload("res://src/ui/trade_request_card.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 
 const WINDOW_INVENTORY  := "inventory"
@@ -1234,84 +1235,12 @@ func _on_market_buy_pressed(listing_id: String) -> void:
 	refresh_market()
 	refresh_inventory()
 
-## Phase 331 — the toast card that answers a trade request: no window, no movement hold.
-var _trade_request_card: PanelContainer = null
-var _trade_request_label: Label = null
-var _trade_request_id: String = ""
+## Phase 331 — the request card (no window, no movement hold) lives in `TradeRequestCard`.
+var _trade_request_card: RefCounted = TradeRequestCard.new(self)
+func refresh_trade_request() -> void: _trade_request_card.refresh()
 
-## Show (or hide) the request card for the request addressed to the local player.
-func refresh_trade_request() -> void:
-	if trade_slice == null or _ui == null:
-		return
-	var req: Dictionary = trade_slice.request_for("player")
-	_trade_request_id = str(req.get("id", ""))
-	if _trade_request_card == null:
-		_trade_request_card = PanelContainer.new()
-		_trade_request_card.anchor_left = 0.5
-		_trade_request_card.anchor_right = 0.5
-		_trade_request_card.offset_left = -200.0
-		_trade_request_card.offset_right = 200.0
-		_trade_request_card.offset_top = 130.0
-		var box := HBoxContainer.new()
-		_trade_request_label = Label.new()
-		_trade_request_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_child(_trade_request_label)
-		var yes := Button.new()
-		_set_tr(yes, "text", "trade.request.accept")
-		yes.pressed.connect(func() -> void: _answer_trade_request(true))
-		box.add_child(yes)
-		var no := Button.new()
-		_set_tr(no, "text", "trade.request.decline")
-		no.pressed.connect(func() -> void: _answer_trade_request(false))
-		box.add_child(no)
-		_trade_request_card.add_child(box)
-		_trade_request_card.visible = false
-		_ui.add_child(_trade_request_card)
-	_trade_request_card.visible = _trade_request_id != ""
-	if _trade_request_id != "":
-		var who: String = str(req["parties"][0])
-		_trade_request_label.text = I18n.t("trade.request.text", [party_name_of.call(who) if party_name_of.is_valid() else who])
-
-## Accept or decline the pending request. Neither opens a window here: an accepted trade opens via `open_window`.
-func _answer_trade_request(accept: bool) -> void:
-	if trade_slice == null or _trade_request_id == "":
-		return
-	var id := _trade_request_id
-	if accept:
-		trade_slice.accept(id, "player")
-		_active_trade_id = id
-		open_window(WINDOW_TRADE)
-	else:
-		trade_slice.reject(id, "player")
-	refresh_trade_request()
-	refresh_trade()
-
-func _on_trade_start_pressed() -> void:
-	if trade_slice == null:
-		return
-	# Phase 331: with another player online the button sends a REQUEST to the nearest one; the trade opens when they accept.
-	var other: String = trade_slice.nearest_other()
-	if other != "":
-		var r: Dictionary = trade_slice.request_trade("player", other)
-		if not bool(r.get("success", false)) and str(r.get("reason", "")) != "forwarded":
-			push_toast(I18n.t(str(r.get("reason", "trade.refused.busy"))))
-		else:
-			push_toast(I18n.t("trade.request.sent"))
-		return
-	_active_trade_id = trade_slice.start_trade("player", "merchant")
-	# The merchant proposes a fixed offer (10 hawk feathers, wants nothing) and
-	# accepts; the player completes the exchange with "Accept trade".
-	trade_slice.propose(_active_trade_id, "merchant", { "hawk_feather": 10 }, {})
-	trade_slice.accept(_active_trade_id, "merchant")
-	refresh_trade()
-
-func _on_trade_accept_pressed() -> void:
-	if trade_slice == null or _active_trade_id == "":
-		return
-	trade_slice.propose(_active_trade_id, "player", {}, { "hawk_feather": 10 })
-	trade_slice.accept(_active_trade_id, "player")
-	refresh_trade()
-	refresh_inventory()
+func _on_trade_start_pressed() -> void: _trade_request_card.start_pressed()
+func _on_trade_accept_pressed() -> void: _trade_request_card.accept_pressed()
 
 func _on_market_list_pressed() -> void:
 	if market_slice == null or _market_item_select == null:
