@@ -302,7 +302,7 @@ func _test_game_tab() -> void:
 	var panel: Control = tabs.get_parent().get_parent()
 	panel.reset_size()
 	var pr := Rect2(panel.global_position, panel.get_combined_minimum_size())
-	assert_true(view.encloses(Rect2(pr.position, pr.size)) or pr.size.y <= 720.0, "the options window is no taller than the viewport")
+	assert_true(pr.size.y <= view.size.y and pr.size.x <= view.size.x, "the options window fits the 1280x720 viewport")
 	assert_true(page.get_combined_minimum_size().y <= tabs.custom_minimum_size.y, "every Game tab control fits the tab's height")
 	assert_true(page.get_node_or_null("controls_list") == null, "the controls list is not in the Game tab")
 	assert_true(page.get_node_or_null("controls_button") != null, "the Controls button is in the Game tab")
