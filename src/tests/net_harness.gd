@@ -1696,7 +1696,12 @@ func _step_spawn_near_friend() -> void:
 	_root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
 	_root._networking.request_handshake()
 	var arrived: bool = await _await_until(
-		func(): return str(_root._networking.claimed_handle) not in ["", old_handle] and not _root._snapshot_pending,
+		func():
+			if str(_root._networking.claimed_handle) in ["", old_handle] or _root._snapshot_pending:
+				return false
+			# Under a delayed link the host's placement reaches the body a moment after the snapshot completes.
+			var p: Vector3 = _root._player.get_position()
+			return Vector2(p.x, p.z).distance_to(friend_pos) <= radius,
 		_step_timeout() * 2.0)
 	var body: Vector3 = _root._player.get_position()
 	var d: float = Vector2(body.x, body.z).distance_to(friend_pos)

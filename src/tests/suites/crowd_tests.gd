@@ -414,7 +414,7 @@ func _test_crowd_relay_held_reuses_recipients() -> void:
 
 func _test_crowd_baseline_gate() -> void:
 	var at := func(n: int) -> Dictionary: return { "largest_passing": n }
-	var ok := { "lan/cluster": at.call(32), "lan/cross": at.call(16), "lan/spread": at.call(64), "lan/pole": at.call(32), "lan/churn": at.call(0) }
+	var ok := { "lan/cluster": at.call(32), "lan/cross": at.call(16), "lan/spread": at.call(0), "lan/pole": at.call(32), "lan/churn": at.call(0) }
 	assert_true(StressRules.baseline_regressions(ok, 64).is_empty(), "meeting or beating every baseline size passes")
 	var worse := ok.duplicate()
 	worse["lan/cluster"] = at.call(8)
@@ -433,10 +433,10 @@ func _test_crowd_baseline_retry() -> void:
 	miss["host_tick_p95_ms"] = false
 	var row := func(size: int, met: Dictionary, hard: Array = []) -> Dictionary:
 		return { "size": size, "budgets_met": met, "hard_failures": hard }
-	assert_true(StressRules.needs_retry(row.call(16, miss), "lan/spread"), "a miss at the baseline size is rerun")
-	assert_false(StressRules.needs_retry(row.call(16, pass_all), "lan/spread"), "a pass is not rerun")
-	assert_false(StressRules.needs_retry(row.call(32, miss), "lan/spread"), "a miss above the baseline size is only a report")
-	assert_false(StressRules.needs_retry(row.call(16, miss, ["host: a frame took 2500 ms"]), "lan/spread"), "a hard failure is not rerun")
+	assert_true(StressRules.needs_retry(row.call(16, miss), "lan/cluster"), "a miss at the baseline size is rerun")
+	assert_false(StressRules.needs_retry(row.call(16, pass_all), "lan/cluster"), "a pass is not rerun")
+	assert_false(StressRules.needs_retry(row.call(32, miss), "lan/cluster"), "a miss above the baseline size is only a report")
+	assert_false(StressRules.needs_retry(row.call(16, miss, ["host: a frame took 2500 ms"]), "lan/cluster"), "a hard failure is not rerun")
 	assert_false(StressRules.needs_retry(row.call(16, miss), "lan/churn"), "a series whose baseline is 0 is never rerun")
 	assert_false(StressRules.needs_retry(row.call(16, miss), "wan_br/spread"), "a series without a baseline is never rerun")
 
