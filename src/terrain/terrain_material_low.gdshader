@@ -12,6 +12,9 @@ uniform sampler2DArray roughness_maps : hint_default_white, filter_linear_mipmap
 uniform float layer_scale[8];
 // Unused here (Phase 285); declared so both shaders take the same parameters.
 uniform float layer_height_floor[8];
+// Phase 329: each layer's roughness floor and specular, the same as the full shader's.
+uniform float layer_roughness_min[8];
+uniform float layer_specular[8];
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool biplanar = true;
 uniform bool detail = false;
@@ -50,6 +53,8 @@ void fragment() {
 	float total = dot(w_lo, vec4(1.0)) + dot(w_hi, vec4(1.0));
 	if (total < 0.01) {
 		ALBEDO = COLOR.rgb * tint.rgb;   // a placed block keeps the season tint, as before Phase 242
+		SPECULAR = 0.5;
+		ROUGHNESS = 0.9;
 	} else {
 		// The two heaviest layers, unrolled.
 		float wa = w_lo.x; float ia = 0.0;
@@ -73,6 +78,8 @@ void fragment() {
 			c = mix(c, sample_layer(world_pos / layer_scale[int(ib)], b, ib), share);
 		}
 		ALBEDO = c * tint.rgb;
+		float mix_b = share > 0.05 ? share : 0.0;
+		ROUGHNESS = max(0.9, mix(layer_roughness_min[int(ia)], layer_roughness_min[int(ib)], mix_b));
+		SPECULAR = mix(layer_specular[int(ia)], layer_specular[int(ib)], mix_b);
 	}
-	ROUGHNESS = 0.9;
 }

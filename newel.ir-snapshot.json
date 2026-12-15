@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:68ca0f1ac92690fee8351798fb7b7c0a1d1938eeb7cb8060c1703f15f4772659",
+  "schemaHash": "sha256:c8c19e8265aa5435f6e9c71e0aae879119f5f754b404603aff6ad6e541351326",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -8619,6 +8619,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.9
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.1
           }
         },
         "relations": {},
@@ -8741,6 +8759,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
           }
         },
         "relations": {},
@@ -8863,6 +8899,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
           }
         },
         "relations": {},
@@ -8985,6 +9039,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
           }
         },
         "relations": {},
@@ -9109,6 +9181,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
           }
         },
         "relations": {},
@@ -9232,6 +9322,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
           }
         },
         "relations": {},
@@ -9352,6 +9460,24 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 0.015
+          },
+          "roughnessMin": {
+            "name": "roughnessMin",
+            "type": "decimal",
+            "description": "Floor (0..1) on the roughness sampled from this layer's map: ROUGHNESS = max(sampled, floor) (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0
+          },
+          "specular": {
+            "name": "specular",
+            "type": "decimal",
+            "description": "Specular strength (0..1) of this layer; 0.5 is the engine default and changes nothing (Phase 329)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
           }
         },
         "relations": {},
