@@ -771,12 +771,10 @@ func _test_ui_window_toggle() -> void:
 	assert_true(ui.is_window_open("inventory"), "inventory opens on toggle")
 	assert_true(ui.any_window_open(), "any_window_open true after open")
 	ui.toggle_window("technology")
-	assert_true(ui.is_window_open("technology"), "technology opens independently")
-	ui.toggle_window("inventory")
-	assert_false(ui.is_window_open("inventory"), "inventory closes on second toggle")
-	assert_true(ui.any_window_open(), "technology still open")
-	ui.close_window("technology")
-	assert_false(ui.any_window_open(), "all windows closed")
+	assert_true(ui.is_window_open("technology"), "technology opens")
+	assert_false(ui.is_window_open("inventory"), "Phase 328: opening it closed the inventory")
+	ui.toggle_window("technology")
+	assert_false(ui.any_window_open(), "technology closes on second toggle")
 	ui.free()
 
 ## The crafting and technology lists sit in a ScrollContainer (no minimum height): every container

@@ -415,3 +415,4 @@ Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADM
 | 230 | Characters across worlds: signed progress, an import policy per world | Done | [phases-230.md](phases-230.md) |
 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done | [phases-324.md](phases-324.md) |
 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done | [phases-325.md](phases-325.md) |
+| 328 | Windows are opaque, fit the game window, and only one is open at a time | Done | [phases-328.md](phases-328.md) |

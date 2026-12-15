@@ -67,8 +67,8 @@ func _test_focus_model() -> void:
 	assert_true(bool(bar_of.call(UiSlice.WINDOW_INVENTORY).get_meta("focused")), "its title bar carries the highlight flag")
 	assert_false(bool(bar_of.call(UiSlice.WINDOW_CRAFTING).get_meta("focused")), "the other bar does not")
 	var click := _mouse(MOUSE_BUTTON_LEFT)
-	ui._panels[UiSlice.WINDOW_CRAFTING].gui_input.emit(click)   # a click inside the window
-	assert_eq(ui.focused_window, UiSlice.WINDOW_CRAFTING, "clicking inside focuses it")
+	ui._panels[UiSlice.WINDOW_INVENTORY].gui_input.emit(click)   # a click inside the window (Phase 328: the only open one)
+	assert_eq(ui.focused_window, UiSlice.WINDOW_INVENTORY, "clicking inside focuses it")
 	ui._unhandled_input(_mouse(MOUSE_BUTTON_LEFT))   # a click nothing consumed: the world's
 	assert_eq(ui.focused_window, "", "clicking the world clears the focus")
 	assert_false(bool(bar_of.call(UiSlice.WINDOW_CRAFTING).get_meta("focused")), "the highlight goes")

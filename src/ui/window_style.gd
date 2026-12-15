@@ -1,0 +1,40 @@
+extends RefCounted
+## Phase 328 — how every window looks and how big it may be. One opaque style (alpha 1.0; no translucent variant),
+## and a size budget: a window is at most the game viewport minus a margin, and a taller body scrolls.
+
+const MARGIN := 16.0
+const BG := Color(0.11, 0.12, 0.15, 1.0)
+const BORDER := Color(0.32, 0.34, 0.40, 1.0)
+## Height the window's own chrome (margins, title bar, separation) takes around its scrolling body.
+const CHROME_H := 64.0
+
+## The one window background.
+static func opaque_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = BG
+	s.border_color = BORDER
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(4)
+	return s
+
+## The largest size a window may have in `viewport`.
+static func max_size(viewport: Vector2) -> Vector2:
+	return Vector2(maxf(viewport.x - 2.0 * MARGIN, 1.0), maxf(viewport.y - 2.0 * MARGIN, 1.0))
+
+## `size` limited to the budget.
+static func clamp_size(size: Vector2, viewport: Vector2) -> Vector2:
+	return size.min(max_size(viewport))
+
+## Fit window `p` (a window panel built by `_build_window`) to `viewport`: its scrolling body takes at most the room
+## left under the budget, so a taller body scrolls instead of growing the window.
+static func fit(p: Control, viewport: Vector2) -> void:
+	var budget := max_size(viewport)
+	var scroll: ScrollContainer = p.get_meta("body_scroll", null)
+	if scroll != null:
+		var body: Control = scroll.get_child(0)
+		var want := body.get_combined_minimum_size().y
+		scroll.custom_minimum_size.y = clampf(want, 0.0, maxf(budget.y - CHROME_H, 0.0))
+		scroll.custom_minimum_size.x = minf(body.get_combined_minimum_size().x, maxf(budget.x - 24.0, 0.0))
+	p.custom_minimum_size = Vector2(minf(420.0, budget.x), minf(300.0, budget.y))
+	p.reset_size()
+	p.size = p.size.min(budget)
