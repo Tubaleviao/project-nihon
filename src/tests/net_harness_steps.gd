@@ -1089,6 +1089,7 @@ func trade_request_moves(h: Node) -> void:
 		if pid == "":
 			h._report("trade_request_moves", "fail", "no_connected_peer")
 			return
+		trade.position_of = Callable()   # the dedicated host has no body: the range rule is the suite's
 		var made: Dictionary = trade.request_trade("player", pid)
 		if not bool(made.get("success", false)):
 			h._report("trade_request_moves", "fail", "request_refused:" + str(made.get("reason", "")))
