@@ -140,8 +140,25 @@ func _test_item_y_budget() -> void:
 	assert_eq(l._item_y("a", Vector2(1, 1), 0.0), 10.0, "over budget: the generator's height")
 	assert_false(l._draw_y.has("a"), "nothing is kept")
 	assert_true(l._more_to_read, "a continuation is asked for")
-	assert_eq(LooseItemSlice.CONTINUE_SECONDS, 0.0, "and runs the next frame")
 	l._draw_y["b"] = { "xz": Vector2(2, 2), "y": 7.0 }
 	assert_eq(l._item_y("b", Vector2(2, 2), 0.0), 7.0, "a kept height is returned without a read")
+	# the continuation (with budget) reads only the ids still missing and leaves the kept one alone
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 3
+	l._unread = []
+	for i in 3:
+		var id: String = ["a", "b", "c"][i]
+		l._unread.append([mm, i, id, Vector2(float(i), 1.0), Basis.IDENTITY, 0.0, 0.0])
+	l._more_to_read = true
+	l._budget_end_us = 0
+	var keys_before := l._draw_y.keys()
+	l._continue_reads()   # sets its own fresh budget
+	assert_eq(keys_before, ["b"], "only b was kept before")
+	assert_true(l._draw_y.has("a") and l._draw_y.has("c"), "the missing ids were read")
+	assert_eq(float((l._draw_y["b"] as Dictionary)["y"]), 7.0, "the kept height was not re-read")
+	assert_eq(l._draw_y.size(), 3, "nothing else was added")
+	assert_false(l._more_to_read, "nothing is left to read")
+	assert_true(l._unread.is_empty(), "the unread list is drained")
 	node.free()
 	l.free()

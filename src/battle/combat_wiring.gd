@@ -262,13 +262,13 @@ func on_attack_intent(instance_id: String, player_id: String) -> bool:
 	var gap: float = WorldPos.offset_between(root._peer_wiring.peer_exact_pos(peer), root._creature.get_instance_pos(instance_id)).length()
 	if gap > reach:
 		return false
-	if not host_has_line_of_sight(peer, instance_id):
-		return false   # a wall between: refused before the rate window is spent
 	if root._battle != null and root._battle.impact_queue != null and root._battle.impact_queue.has_pending(player_id):
 		return false   # a swing is already in flight: a dropped click must not restart the rate window
 	var now := Time.get_ticks_msec()
 	if _last_swing_ms.has(player_id) and now - int(_last_swing_ms[player_id]) < ATTACK_MIN_INTERVAL_MS:
-		return false
+		return false   # read-only: too soon; the cheap check goes before the line-of-sight walk
+	if not host_has_line_of_sight(peer, instance_id):
+		return false   # a wall between: refused before the rate window is spent
 	_last_swing_ms[player_id] = now
 	GameBus.combat_round_requested.emit(player_id, instance_id)
 	return true

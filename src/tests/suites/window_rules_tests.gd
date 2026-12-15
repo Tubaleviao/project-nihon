@@ -9,7 +9,7 @@ func register() -> void:
 	_run_test("window rules: every window is inside the viewport at 1024x576, 1280x720 and 1920x1080", _test_fit)
 	_run_test("window rules: a taller body scrolls instead of growing the window", _test_scrolls)
 	_run_test("window rules: opening B closes A; no window is shown except through open_window", _test_one_open)
-	_run_test("window rules: WindowStyle chrome constants match the built window", _test_chrome)
+	_run_test("window rules: WindowStyle chrome constants match the built window (#874)", _test_chrome)
 	_run_test("window rules: a toast leaves the open window open", _test_toast)
 
 func _openable(ui: UiSlice) -> Array:

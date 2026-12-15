@@ -191,3 +191,16 @@ func _test_orphan_job() -> void:
 		waited += 1
 	assert_true(ChunkSurface._orphans.is_empty(), "the finished orphan was released")
 	s.free()
+	# a re-setup of an already-indexed surface with other vertices answers for the new mesh
+	var t := _flat_surface(32.0, 3.0, Vector2(0, 0))
+	assert_true(t.local_rect().size.x > 0.0 and absf(float(t.ground_at(Vector2(5, 5))["y"]) - 3.0) < 0.01, "the first mesh is indexed")
+	var moved := _flat_surface(8.0, 7.0, Vector2(0, 0))
+	t.set_meta("ground_rect", Rect2(0, 0, 1, 1))
+	t.setup({ "vertices": moved._verts, "normals": PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]),
+		"colors": PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]), "indices": moved._indices }, null)
+	assert_true(not t.has_meta("ground_rect"), "the cached rect of the old mesh is dropped")
+	assert_true(t.ground_at(Vector2(20, 20)).is_empty(), "the old mesh's area is no longer ground")
+	assert_true(absf(float(t.ground_at(Vector2(5, 5))["y"]) - 7.0) < 0.01, "the new mesh answers")
+	assert_true(absf(t.local_rect().size.x - 8.0) < 0.01, "local_rect reflects the new mesh")
+	moved.free()
+	t.free()

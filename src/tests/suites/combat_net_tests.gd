@@ -164,7 +164,6 @@ func _test_line_of_sight() -> void:
 	r["root"]._voxel = v
 	var ground := 2.0   # the flat chunk's surface
 	r["c"].set_instance_pos(iid, WorldPos.from_world(17.5, ground, 17.5), false)   # on the ground, not under it
-	var cpos: Vector3 = r["c"].get_instance_position(iid)
 	_stand_by(r, iid, Vector3(2.0, 0.0, 0.0))
 	assert_true(w.on_aim_target_intent(iid, "p5"), "open ground: the aim is answered")
 	assert_true(w.on_attack_intent(iid, "p5"), "open ground: the swing is accepted")

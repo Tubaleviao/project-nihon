@@ -25,6 +25,7 @@ static var generation := 0
 var _rect := Rect2()
 var _indexed := false
 var _index_task := -1
+var _setups := 0   # counts `setup` calls: a deferred index notice from an orphaned job of an earlier setup is dropped
 var _job: IndexJob = null
 ## Index tasks of surfaces freed before their task finished: never waited on at free (a world regen frees hundreds
 ## of surfaces whose tasks sit queued behind chunk builds, and blocking on each stalled the client past its ENet
@@ -39,20 +40,22 @@ class IndexJob extends RefCounted:
 	var grid: Dictionary = {}
 	var done := false
 	var owner_id := 0
-	func _init(v: PackedVector3Array, i: PackedInt32Array, id: int) -> void:
+	var setup_no := 0
+	func _init(v: PackedVector3Array, i: PackedInt32Array, id: int, no: int = 0) -> void:
 		verts = v
 		indices = i
 		owner_id = id
+		setup_no = no
 	func run() -> void:
 		rect = rect_of(verts)
 		grid = SurfaceProbe.build_grid(verts, indices)
 		done = true
-		IndexJob.notify.call_deferred(owner_id)
+		IndexJob.notify.call_deferred(owner_id, setup_no)
 	## Main thread (deferred from the worker): the surface, if still alive, is now indexed. Static on the job
 	## class so the worker closure never references the (possibly freed) node.
-	static func notify(id: int) -> void:
+	static func notify(id: int, no: int) -> void:
 		var n := instance_from_id(id) as Node
-		if n != null and n.is_inside_tree():
+		if n != null and n.is_inside_tree() and int(n.get("_setups")) == no:
 			GameBus.ground_drawn.emit(n)
 	static func rect_of(v: PackedVector3Array) -> Rect2:
 		if v.is_empty():
@@ -77,6 +80,18 @@ func setup(arrays: Dictionary, material: Material, probe: bool = true) -> bool:
 	if _mesh.is_valid():
 		RenderingServer.free_rid(_mesh)
 	_orphan_job()   # a second setup on a surface whose job still runs must not drop its task id
+	_setups += 1
+	if _indexed or not _verts.is_empty():   # a second setup: forget the first mesh's index
+		_indexed = false
+		_rect = Rect2()
+		_grid = {}
+		_verts = PackedVector3Array()
+		_indices = PackedInt32Array()
+		if has_meta("ground_rect"):   # DrawnGround.RECT_META (not preloaded here: it preloads this script)
+			remove_meta("ground_rect")
+		if not probe:
+			remove_from_group("drawn_ground")
+		generation += 1
 	var surface: Array = []
 	surface.resize(Mesh.ARRAY_MAX)
 	surface[Mesh.ARRAY_VERTEX] = verts
@@ -104,7 +119,7 @@ func setup(arrays: Dictionary, material: Material, probe: bool = true) -> bool:
 	generation += 1
 	if not OS.get_cmdline_user_args().has("--run-tests"):
 		_reap_orphans()
-		_job = IndexJob.new(_verts, _indices, get_instance_id())
+		_job = IndexJob.new(_verts, _indices, get_instance_id(), _setups)
 		_index_task = WorkerThreadPool.add_task(_job.run)
 	set_notify_transform(true)
 	if is_inside_tree():
