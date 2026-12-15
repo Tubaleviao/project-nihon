@@ -1,23 +1,36 @@
 extends PanelContainer
-## Tutorial card (Phase 186) — one small card at the top centre of the screen that does not block play: chapter, title, body
-## with the player's own keys, a step counter, **Dismiss** and **Turn off tutorial**. A completed step shows a
-## short check, then the next card. Only the display; `TutorialSlice` owns the state.
+## Tutorial card (Phase 186, 326) — a small HUD panel on the right, under the minimap, that does not block play. It is
+## not a window. Collapsed it shows the title and an expand control; expanded it adds the chapter, the body with the
+## player's own keys, a step counter, **Dismiss** and **Turn off tutorial**. The expanded state is saved in the
+## settings. A completed step shows a short check, then the next step. Only the display; `TutorialSlice` owns the state.
 
 const I18n := preload("res://src/core/i18n.gd")
 const Rules := preload("res://src/tutorial/tutorial_rules.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
+const WindowStyle := preload("res://src/ui/window_style.gd")
 
 var slice: Node = null
 ## The slice the `?` panel's controls drive (set by `bind`).
 static var active: Node = null
-## Top centre, on a layer above the minimap (20) and the horizon markers (10) but under the windows (30):
-## in the top-right corner the minimap covered it.
+## Under the windows (30), above the minimap (20) and the horizon markers (10).
 const LAYER := 25
-const PRESET := Control.PRESET_CENTER_TOP
+## Phase 326 — layout: right-aligned, below the minimap (`game_root` puts it at x -180..-12, y 12..180).
+const MARGIN := 12.0
+const MINIMAP_BOTTOM := 180.0
+const WIDTH := 220.0
+## The tallest the panel gets, and the room under it kept for the hotbar and the chat.
+const MAX_HEIGHT := 260.0
+const BOTTOM_RESERVE := 150.0
+## Theme constants: the background's alpha (a window is 1.0) and the font sizes (a window's body is `BODY_FONT`).
+const BG_ALPHA := 0.55
+const FONT_SIZE := WindowStyle.BODY_FONT - 1
+const SMALL_FONT_SIZE := WindowStyle.BODY_FONT - 3
 ## Seconds the check stays after a step completes.
 const CHECK_SECONDS := 1.5
 
+var _toggle: Button
+var _body_box: VBoxContainer
 var _chapter: Label
 var _title: Label
 var _body: Label
@@ -29,38 +42,78 @@ var _off: Button
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(300, 0)
+	custom_minimum_size = Vector2(WIDTH, 0)
+	var style := WindowStyle.opaque_style()
+	style.bg_color = Color(WindowStyle.BG.r, WindowStyle.BG.g, WindowStyle.BG.b, BG_ALPHA)
+	style.set_content_margin_all(6)
+	add_theme_stylebox_override("panel", style)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
-	_chapter = Label.new()
-	_chapter.add_theme_font_size_override("font_size", 12)
-	_chapter.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	box.add_child(_chapter)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(head)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 16)
-	box.add_child(_title)
+	_title.add_theme_font_size_override("font_size", FONT_SIZE)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.custom_minimum_size = Vector2(WIDTH - 50.0, 0)
+	head.add_child(_title)
+	_toggle = Button.new()
+	_toggle.focus_mode = Control.FOCUS_NONE
+	_toggle.flat = true
+	_toggle.add_theme_font_size_override("font_size", FONT_SIZE)
+	_toggle.pressed.connect(func() -> void: if slice != null: slice.set_expanded(not slice.is_expanded()))
+	head.add_child(_toggle)
+	_body_box = VBoxContainer.new()
+	_body_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_body_box)
+	_chapter = Label.new()
+	_chapter.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
+	_chapter.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_body_box.add_child(_chapter)
 	_body = Label.new()
+	_body.add_theme_font_size_override("font_size", FONT_SIZE)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(280, 0)
-	box.add_child(_body)
+	_body.custom_minimum_size = Vector2(WIDTH - 16.0, 0)
+	_body_box.add_child(_body)
 	_check = Label.new()
+	_check.add_theme_font_size_override("font_size", FONT_SIZE)
 	_check.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5))
 	box.add_child(_check)
 	_counter = Label.new()
-	_counter.add_theme_font_size_override("font_size", 11)
-	box.add_child(_counter)
+	_counter.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
+	_body_box.add_child(_counter)
 	var row := HBoxContainer.new()
-	box.add_child(row)
+	_body_box.add_child(row)
 	_dismiss = Button.new()
 	_dismiss.focus_mode = Control.FOCUS_NONE
+	_dismiss.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
 	_dismiss.pressed.connect(func() -> void: if slice != null: slice.dismiss_current())
 	row.add_child(_dismiss)
 	_off = Button.new()
 	_off.focus_mode = Control.FOCUS_NONE
+	_off.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
 	_off.pressed.connect(func() -> void: if slice != null: slice.set_enabled(false))
 	row.add_child(_off)
 	visible = false
+
+## The panel's rectangle in `viewport` for a panel `height` tall: right-aligned, under the minimap, at most
+## `MAX_HEIGHT` and never lower than the room kept for the hotbar and the chat.
+static func rect_for(viewport: Vector2, height: float) -> Rect2:
+	var top := MINIMAP_BOTTOM + MARGIN
+	var room := maxf(viewport.y - BOTTOM_RESERVE - top, 0.0)
+	var w := minf(WIDTH, maxf(viewport.x - 2.0 * MARGIN, 1.0))
+	return Rect2(viewport.x - MARGIN - w, top, w, minf(height, minf(MAX_HEIGHT, room)))
+
+## Place the panel for `viewport` (its own size follows the content, clamped by `rect_for`).
+func fit_to(viewport: Vector2) -> void:
+	reset_size()
+	var r := rect_for(viewport, size.y)
+	offset_left = r.position.x - viewport.x
+	offset_right = r.end.x - viewport.x
+	offset_top = r.position.y
+	offset_bottom = r.end.y
 
 func bind(tutorial: Node) -> void:
 	slice = tutorial
@@ -97,6 +150,10 @@ func refresh() -> void:
 		visible = false
 		return
 	visible = true
+	var open: bool = slice.is_expanded()
+	_body_box.visible = open
+	_toggle.text = "-" if open else "+"
+	_toggle.tooltip_text = I18n.t("tutorial.collapse" if open else "tutorial.expand")
 	_dismiss.text = I18n.t("tutorial.dismiss")
 	_off.text = I18n.t("tutorial.turn_off")
 	_check.text = I18n.t("tutorial.done") if _check_left > 0.0 else ""
@@ -108,6 +165,8 @@ func refresh() -> void:
 	_title.text = I18n.t("tutorial.%s.title" % id)
 	var keys := keys_for(step, rows)
 	_body.text = body_text(step) + ("\n" + keys if keys != "" else "")
+	if is_inside_tree():
+		fit_to(get_viewport().get_visible_rect().size)
 	var steps: Array = slice.steps()
 	var done: int = (slice.state["done"] as Array).size()
 	_counter.text = I18n.t("tutorial.counter", [mini(done + 1, steps.size()), steps.size()])

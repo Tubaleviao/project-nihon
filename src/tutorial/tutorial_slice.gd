@@ -88,9 +88,19 @@ func set_enabled(on: bool) -> void:
 	state["enabled"] = on
 	_commit()
 
-## Forget all progress and turn the tutorial back on.
+## Phase 326 — show or hide the step's description on the HUD panel (saved in the settings).
+func set_expanded(on: bool) -> void:
+	state["expanded"] = on
+	_commit()
+
+func is_expanded() -> bool:
+	return bool(state.get("expanded", false))
+
+## Forget all progress and turn the tutorial back on (the panel keeps its expanded state).
 func restart() -> void:
+	var expanded := is_expanded()
 	state = State.fresh()
+	state["expanded"] = expanded
 	_metres = 0.0
 	history.clear()
 	_gathered_items.clear()
