@@ -535,14 +535,14 @@ func _build_window(key: String, title: String, content: Control, position: Vecto
 	sl._ui.add_child(panel)
 
 	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", WindowStyle.PAD)
+	margin.add_theme_constant_override("margin_right", WindowStyle.PAD)
+	margin.add_theme_constant_override("margin_top", WindowStyle.PAD)
+	margin.add_theme_constant_override("margin_bottom", WindowStyle.PAD)
 	panel.add_child(margin)
 
 	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", WindowStyle.SEPARATION)
 	margin.add_child(vbox)
 
 	var bar = HBoxContainer.new()

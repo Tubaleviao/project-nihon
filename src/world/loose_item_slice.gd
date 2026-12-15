@@ -106,7 +106,7 @@ var _ground_stale := false
 var _since_redraw := 0.0
 const REDRAW_MIN_SECONDS := 1.0
 ## A redraw that ran out of its time budget goes on after this long.
-const CONTINUE_SECONDS := 0.15
+const CONTINUE_SECONDS := 0.0   # next frame (#789): a continuation re-reads only the missing items, within DRAW_BUDGET_US
 
 func _ready() -> void:
 	GameBus.loose_pick_requested.connect(_on_pick_requested)

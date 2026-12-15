@@ -25,6 +25,7 @@ static var generation := 0
 var _rect := Rect2()
 var _indexed := false
 var _index_task := -1
+var _setups := 0   # counts `setup` calls: a deferred index notice from an orphaned job of an earlier setup is dropped
 var _job: IndexJob = null
 ## Index tasks of surfaces freed before their task finished: never waited on at free (a world regen frees hundreds
 ## of surfaces whose tasks sit queued behind chunk builds, and blocking on each stalled the client past its ENet
@@ -39,20 +40,22 @@ class IndexJob extends RefCounted:
 	var grid: Dictionary = {}
 	var done := false
 	var owner_id := 0
-	func _init(v: PackedVector3Array, i: PackedInt32Array, id: int) -> void:
+	var setup_no := 0
+	func _init(v: PackedVector3Array, i: PackedInt32Array, id: int, no: int = 0) -> void:
 		verts = v
 		indices = i
 		owner_id = id
+		setup_no = no
 	func run() -> void:
 		rect = rect_of(verts)
 		grid = SurfaceProbe.build_grid(verts, indices)
 		done = true
-		IndexJob.notify.call_deferred(owner_id)
+		IndexJob.notify.call_deferred(owner_id, setup_no)
 	## Main thread (deferred from the worker): the surface, if still alive, is now indexed. Static on the job
 	## class so the worker closure never references the (possibly freed) node.
-	static func notify(id: int) -> void:
+	static func notify(id: int, no: int) -> void:
 		var n := instance_from_id(id) as Node
-		if n != null and n.is_inside_tree():
+		if n != null and n.is_inside_tree() and int(n.get("_setups")) == no:
 			GameBus.ground_drawn.emit(n)
 	static func rect_of(v: PackedVector3Array) -> Rect2:
 		if v.is_empty():
@@ -72,6 +75,23 @@ func setup(arrays: Dictionary, material: Material, probe: bool = true) -> bool:
 	var verts: PackedVector3Array = arrays.get("vertices", PackedVector3Array())
 	if verts.is_empty():
 		return false
+	if _instance.is_valid():   # a second setup replaces the first one's mesh
+		RenderingServer.free_rid(_instance)
+	if _mesh.is_valid():
+		RenderingServer.free_rid(_mesh)
+	_orphan_job()   # a second setup on a surface whose job still runs must not drop its task id
+	_setups += 1
+	if _indexed or not _verts.is_empty():   # a second setup: forget the first mesh's index
+		_indexed = false
+		_rect = Rect2()
+		_grid = {}
+		_verts = PackedVector3Array()
+		_indices = PackedInt32Array()
+		if has_meta("ground_rect"):   # DrawnGround.RECT_META (not preloaded here: it preloads this script)
+			remove_meta("ground_rect")
+		if not probe:
+			remove_from_group("drawn_ground")
+		generation += 1
 	var surface: Array = []
 	surface.resize(Mesh.ARRAY_MAX)
 	surface[Mesh.ARRAY_VERTEX] = verts
@@ -99,7 +119,7 @@ func setup(arrays: Dictionary, material: Material, probe: bool = true) -> bool:
 	generation += 1
 	if not OS.get_cmdline_user_args().has("--run-tests"):
 		_reap_orphans()
-		_job = IndexJob.new(_verts, _indices, get_instance_id())
+		_job = IndexJob.new(_verts, _indices, get_instance_id(), _setups)
 		_index_task = WorkerThreadPool.add_task(_job.run)
 	set_notify_transform(true)
 	if is_inside_tree():
@@ -119,13 +139,15 @@ func set_layers(mask: int) -> void:
 		RenderingServer.instance_set_layer_mask(_instance, mask)
 
 ## Phase 305 — the drawn surface under `local_xz` (the node's own space): `{ y, normal }` or `{}`.
+## Empty while the worker index is pending (never blocks the main thread on it); `ground_drawn` announces the finish.
 func ground_at(local_xz: Vector2) -> Dictionary:
-	if _verts.is_empty():
+	if _verts.is_empty() or index_pending():
 		return {}
 	_ensure_index()
 	return SurfaceProbe.sample_grid(_verts, _indices, _grid, local_xz)
 
-## The xz extent of the built triangles in the node's space: `Rect2`.
+## The xz extent of the built triangles in the node's space: `Rect2`. Precondition: `index_pending()` is false (this
+## blocks on the worker job otherwise); `DrawnGround` always checks first.
 func local_rect() -> Rect2:
 	_ensure_index()
 	return _rect
@@ -149,6 +171,15 @@ func _adopt() -> void:
 	_job = null
 	_index_task = -1
 	_indexed = true
+
+## Hand a running index job to `_orphans` (its task is released once complete) and forget it.
+func _orphan_job() -> void:
+	if _job == null:
+		return
+	_reap_orphans()
+	_orphans.append({ "task": _index_task, "job": _job })   # not waited on here, and the job must outlive its running task: see `_orphans`
+	_job = null
+	_index_task = -1
 
 ## Release the tasks of surfaces freed before their index finished, once each has finished.
 static func _reap_orphans() -> void:
@@ -201,10 +232,7 @@ func _notification(what: int) -> void:
 			if _instance.is_valid() and is_inside_tree():
 				RenderingServer.instance_set_visible(_instance, is_visible_in_tree())
 		NOTIFICATION_PREDELETE:
-			if _job != null:
-				_orphans.append({ "task": _index_task, "job": _job })   # not waited on here, and the job must outlive its running task: see `_orphans`
-				_job = null
-				_index_task = -1
+			_orphan_job()
 			if _instance.is_valid():
 				RenderingServer.free_rid(_instance)
 			if _mesh.is_valid():

@@ -142,6 +142,20 @@ static func make(tint: Color = Color.WHITE) -> ShaderMaterial:
 		if layer >= 0 and layer < TerrainWeights.LAYERS:
 			floors[layer] = clampf(float(entry.get("height_floor", 0.2)), 0.0, 1.0)
 	mat.set_shader_parameter("layer_height_floor", floors)
+	# Phase 329: per-layer roughness floor and specular (fabric `roughnessMin`, `specular`).
+	var rough_min := PackedFloat32Array()
+	rough_min.resize(TerrainWeights.LAYERS)
+	rough_min.fill(0.0)
+	var spec := PackedFloat32Array()
+	spec.resize(TerrainWeights.LAYERS)
+	spec.fill(0.5)
+	for entry in TerrainWeights.table()["layers"]:
+		var layer := int(entry["layer"])
+		if layer >= 0 and layer < TerrainWeights.LAYERS:
+			rough_min[layer] = clampf(float(entry.get("roughness_min", 0.0)), 0.0, 1.0)
+			spec[layer] = clampf(float(entry.get("specular", 0.5)), 0.0, 1.0)
+	mat.set_shader_parameter("layer_roughness_min", rough_min)
+	mat.set_shader_parameter("layer_specular", spec)
 	mat.set_shader_parameter("biplanar", low)
 	mat.set_shader_parameter("detail", not low)
 	mat.set_shader_parameter("surface_maps", not low)

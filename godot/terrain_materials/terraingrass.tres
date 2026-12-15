@@ -16,5 +16,7 @@ dugGround = false
 heightFloor = 0.2
 minMeanLuminance = 0.08
 minDarkLuminance = 0.015
+roughnessMin = 0.9
+specular = 0.1
 description = "Short green turf: the ground of the temperate belt, the taiga and the savanna."
 tags = ["terrain_material"]
