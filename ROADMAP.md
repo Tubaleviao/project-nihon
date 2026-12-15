@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 328, 329, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,14 +41,17 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 327 | The Game options tab fits the screen, and the controls window opens from it |
-| 4 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 5 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 6 | 332 | Books move to a Writing Station |
-| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 331 | A trade is a request: the invited player keeps moving until accepting |
+| 3 | 330 | Right-click another player: a menu with Trade and Friend request |
+| 4 | 332 | Books move to a Writing Station |
+| 5 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **327 done.** The Game options tab is the language, the settings, Restart tutorial and one Controls button (the
+  controls list left it); Controls closes the Esc menu with the options window and opens the controls window. That
+  window lost Restart tutorial (kept only in the Game tab) and lists its rows, generated from `controls_rows()`, in two
+  columns under three categories (`controls.cat.*`). The look is judged in an issue.
 - **333 done.** A follow-up burn-down: 15 `autopilot-followup` issues were open (cap 10), so no feature phase could
   start. Six issues resolved, every item fixed or kept with a recorded reason (see the phase section).
 - **329 done.** The `terrain_material` entity has `roughnessMin` and `specular` per layer; the terrain shader (full and low
@@ -499,7 +502,7 @@ write button that names no station, and no station exists yet to write them at.
 | 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done |
 | 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done |
 | 326 | The tutorial is a small panel under the map: title only until expanded | Done |
-| 327 | The Game options tab fits the screen, and the controls window opens from it | Open |
+| 327 | The Game options tab fits the screen, and the controls window opens from it | Done |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
 | 329 | Grass stops reflecting light like water | Done |
 | 330 | Right-click another player: a menu with Trade and Friend request | Open |
@@ -1290,7 +1293,7 @@ Fishing skill because nothing in the world can be fished. Rivers and lakes exist
 - Net harness step: the client casts at water and receives the catch in its pack.
 - The headless suite is green on both boot paths.
 
-## Phase 327 — The Game options tab fits the screen, and the controls window opens from it
+## Phase 327 — The Game options tab fits the screen, and the controls window opens from it (done)
 
 Owner's playtest: Esc > Options > Game makes the screen too big and shows the controls below its buttons. The controls
 window (Shift + ?) has a "restart tutorial" button; the owner wants that action only in the options, so the same
@@ -1312,7 +1315,7 @@ information is not in two windows. The controls window also needs a better look.
 - Suite: the restart-tutorial action is reachable from the Game tab, and the controls window's node tree has no such
   control (source audit).
 - Suite: every input-map action has a row in the controls window; a test fails if one is missing.
-- Whether the controls window looks better is a visual judgement: filed as a GitHub issue.
+- Whether the controls window looks better is a visual judgement: filed as a GitHub issue (see the PR).
 
 ## Phase 329 — Grass stops reflecting light like water
 
