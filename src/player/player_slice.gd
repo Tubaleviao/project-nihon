@@ -345,9 +345,7 @@ var trade_hold: bool = false   ## Phase 331 — a party to an open trade (only T
 ## by that control before it reaches `_unhandled_input`, which is what keeps a menu click out of the
 ## world. Public so the freeze is assertable without a display server.
 func world_input_allowed() -> bool:
-	if _world_input_frozen or creation_hold or pause_hold or window_focus_hold or trade_hold:
-		return false
-	return not TextFocus.is_typing()
+	return not (_world_input_frozen or creation_hold or pause_hold or window_focus_hold or trade_hold) and not TextFocus.is_typing()
 
 ## Phase 219 — polled keys ignore GUI focus: the body reads them only with no creation screen and no focused field.
 func keys_live() -> bool:
