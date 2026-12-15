@@ -75,6 +75,8 @@ var _party_inventory: Dictionary = {}
 const REQUEST_TTL := 30.0
 const REQUEST_RANGE := 16.0
 const STATE_REQUEST := "request"
+## A client names no counterparty id it cannot know: this token asks the host for the nearest other player.
+const NEAREST := "@nearest"
 
 ## Clock in seconds (tests replace it).
 var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
@@ -174,6 +176,8 @@ func propose(trade_id: String, party: String, give: Dictionary, want: Dictionary
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
+	if str(t.get("state", "")) == STATE_REQUEST:
+		return _fail(trade_id, "trade.refused.not_open")   # nothing is offered before the invited side accepts
 	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
 	_emit_synced()
 	return _state(trade_id)
@@ -189,6 +193,8 @@ func counter_offer(trade_id: String, party: String, give: Dictionary, want: Dict
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
+	if str(t.get("state", "")) == STATE_REQUEST:
+		return _fail(trade_id, "trade.refused.not_open")
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
 	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
@@ -245,6 +251,10 @@ func request_trade(from: String, to: String) -> Dictionary:
 	if not is_authoritative:
 		GameBus.trade_start_intent.emit(from, to)
 		return { "trade_id": "", "success": false, "reason": "forwarded", "state": STATE_REQUEST }
+	if to == NEAREST:
+		to = nearest_to(from)
+		if to == "":
+			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
 	if from == to or from == "" or to == "":
 		return { "trade_id": "", "success": false, "reason": "trade.refused.self", "state": "failed" }
 	if in_trade(from) or in_trade(to) or _has_request_between(from, to):
@@ -289,7 +299,11 @@ func reject_open_for(party: String) -> void:
 	var changed := false
 	for id in _trades.keys():
 		var t: Dictionary = _trades[id]
-		if party in t["parties"] and str(t.get("state", "")) in ["pending", STATE_REQUEST]:
+		var st := str(t.get("state", ""))
+		if party in t["parties"] and st == STATE_REQUEST:
+			_trades.erase(id)   # a request leaves no record (see `reject`)
+			changed = true
+		elif party in t["parties"] and st == "pending":
 			t["state"] = "rejected"
 			changed = true
 	if changed:
@@ -320,42 +334,53 @@ func expire_requests() -> void:
 		var t: Dictionary = _trades[id]
 		if str(t.get("state", "")) != STATE_REQUEST:
 			continue
-		if now - float(t.get("requested_at", now)) >= REQUEST_TTL:
-			_trades.erase(id)
-			changed = true
-		elif not _in_range(t["parties"][0], t["parties"][1]):
-			t["state"] = "rejected"
+		var age: float = now - float(t.get("requested_at", now))
+		# A negative age is a request restored from a save made before a restart: the tick clock began again.
+		if age >= REQUEST_TTL or age < 0.0 or not _in_range(t["parties"][0], t["parties"][1]):
+			_trades.erase(id)   # expired or declined for range: no record, so ask/decline loops cannot grow the broadcast
 			changed = true
 	if changed:
 		_emit_synced()
 
-## Phase 331 — wire the local body and the registry (positions for the range rule, online ids for `nearest_other`).
-func bind(player: Node, registry: Node) -> void:
+## Phase 331 — wire the local body, the registry (online ids) and the networking slice (live positions of remote peers).
+## The registry's records are durability artifacts (spawn or last save), never a live feed.
+func bind(player: Node, registry: Node, networking: Node = null) -> void:
 	player_slice = player
 	_registry = registry
 	position_of = func(party: String) -> Variant:
-		var rec: Dictionary = _registry.get_record(_registry.local_player_id if party == "player" else party)
-		var pos: Variant = rec.get("position", [])
-		return Vector3(float(pos[0]), float(pos[1]), float(pos[2])) if pos is Array and (pos as Array).size() >= 3 else null
+		if _is_local(party):
+			return player_slice.get_position() if player_slice != null and is_instance_valid(player_slice) else null
+		var peer: int = _registry.get_peer_id(party)
+		if peer > 0 and networking != null and networking.has_last_known_state(peer):
+			return networking.get_last_known_state(peer)
+		return null   # unknown (a client sees no remote positions): the range rule is the host's
 
-## The nearest other online player's id, "" when alone or unbound.
-func nearest_other() -> String:
+## The nearest other online player to `party` (a party id, "player" for the local body), "" when alone or unbound.
+func nearest_to(party: String) -> String:
 	if _registry == null or not position_of.is_valid():
 		return ""
 	var best := ""
 	var best_d := INF
-	var me: Variant = position_of.call("player")
+	var me: Variant = position_of.call(party)
 	for pid in _registry.get_online_player_ids():
-		if str(pid) == _registry.local_player_id:
+		var other := str(pid)
+		if other == party or (_is_local(other) and _is_local(party)):
 			continue
-		var pp: Variant = position_of.call(str(pid))
+		var pp: Variant = position_of.call(other)
 		if not (me is Vector3 and pp is Vector3):
 			continue   # an unknown position must not beat a real distance
 		var d: float = (me as Vector3).distance_to(pp as Vector3)
 		if d < best_d:
 			best_d = d
-			best = str(pid)
+			best = "player" if _is_local(other) else other   # the host's own body is the party "player"
 	return best
+
+func _is_local(party: String) -> bool:
+	return party == "player" or (party != "" and _registry != null and party == _registry.local_player_id)
+
+## The nearest other online player to the local body (host UI), "" when alone or unbound.
+func nearest_other() -> String:
+	return nearest_to("player")
 
 ## Phase 331 — the local body is held while it is a party to an open trade. The only writer of `trade_hold`.
 func _refresh_hold() -> void:
@@ -528,7 +553,9 @@ func apply_trade_data(data: Dictionary) -> void:
 
 func _on_start_intent(party_a: String, party_b: String) -> void:
 	if is_authoritative:
-		request_trade(party_a, party_b)   # Phase 331: an invite is a request, not an open trade
+		var r: Dictionary = request_trade(party_a, party_b)   # Phase 331: an invite is a request, not an open trade
+		if not bool(r.get("success", false)) and party_a != "player":
+			GameBus.system_message.emit(str(r.get("reason", "")), [], party_a)   # a client's refusal reaches that client
 
 func _on_propose_intent(trade_id: String, party: String, give: Dictionary, want: Dictionary) -> void:
 	if is_authoritative:

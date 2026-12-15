@@ -11,6 +11,9 @@ func register() -> void:
 	_run_test("trade request: a departed party's trade is closed", _test_disconnect_releases)
 	_run_test("trade request: one request per asker", _test_request_cap)
 	_run_test("trade request: a declined request leaves no record", _test_decline_erases)
+	_run_test("trade request: nothing is offered before accepting", _test_no_offer_before_accept)
+	_run_test("trade request: a restored request from a past clock expires", _test_restored_request_expires)
+	_run_test("trade request: @nearest picks the closest other party", _test_nearest_token)
 	_run_test("trade request: trade_hold is written only by the trade slice", _test_hold_source_audit)
 
 
@@ -114,7 +117,7 @@ func _test_range_declines() -> void:
 	var id := str(t.request_trade("p", "q")["trade_id"])
 	pos["q"] = Vector3(TradeSlice.REQUEST_RANGE + 10.0, 0, 0)
 	t.expire_requests()
-	assert_eq(str(t.get_trade(id)["state"]), "rejected", "declined when the target leaves range")
+	assert_true(t.get_trade(id).is_empty(), "declined when the target leaves range, leaving no record")
 	var r: Dictionary = t.request_trade("p", "q")
 	assert_eq(str(r["reason"]), "trade.refused.range", "a far request is refused with a key")
 	_free(rig)
@@ -143,6 +146,49 @@ func _test_disconnect_releases() -> void:
 	t.reject_open_for("peer")
 	assert_false(a.trade_hold, "the peer left: movement returns")
 	assert_eq(str(t.get_trade(id)["state"]), "rejected", "trade closed")
+	_free(rig)
+
+
+func _test_no_offer_before_accept() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	var id := str(t.request_trade("p", "q")["trade_id"])
+	assert_eq(str(t.propose(id, "p", { "x": 1 }, {})["reason"]), "trade.refused.not_open", "propose refused on a request")
+	assert_eq(str(t.counter_offer(id, "p", {}, {})["reason"]), "trade.refused.not_open", "counter refused on a request")
+	assert_true(t.get_trade(id)["offers"].is_empty(), "no offer stored")
+	_free(rig)
+
+
+func _test_restored_request_expires() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	var id := str(t.request_trade("p", "q")["trade_id"])
+	t.now_fn = func() -> float: return -500.0   # the clock began again after a restart
+	t.expire_requests()
+	assert_true(t.get_trade(id).is_empty(), "a request stamped by an older clock is dropped")
+	_free(rig)
+
+
+func _test_nearest_token() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	var pos := { "p": Vector3.ZERO, "q": Vector3(9, 0, 0), "r": Vector3(3, 0, 0), "me": Vector3(1, 0, 0) }
+	t.position_of = func(party: String) -> Variant: return pos.get("me" if party == "player" else party)
+	assert_eq(t.nearest_to("p"), "", "unbound: nobody")
+	var src := GDScript.new()
+	src.source_code = "extends Node\nvar local_player_id := 'me'\nfunc get_online_player_ids() -> Array:\n\treturn ['me', 'p', 'q', 'r']\n"
+	src.reload()
+	var reg := Node.new()
+	reg.set_script(src)
+	t._registry = reg
+	assert_eq(t.nearest_to("p"), "player", "the host's own body (id 'me') is the party 'player'")
+	pos["me"] = Vector3(50, 0, 0)
+	assert_eq(t.nearest_to("p"), "r", "the closest other party")
+	var r: Dictionary = t.request_trade("p", TradeSlice.NEAREST)
+	assert_true(bool(r["success"]), "the token resolves on the host")
+	assert_eq(str(t.get_trade(str(r["trade_id"]))["parties"][1]), "r", "the request names the resolved party")
+	t._registry = null
+	reg.free()
 	_free(rig)
 
 

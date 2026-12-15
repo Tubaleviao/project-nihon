@@ -1106,7 +1106,9 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if actor == "":
 				sl._refuse_unhandshaked(sender, "trade_start_intent")
 				return
-			var other = sl._named_party(str(payload.get("party_b", "")))
+			var raw_other := str(payload.get("party_b", ""))
+			# Phase 331: a client cannot know another player's id; "@nearest" asks the host to pick the closest one.
+			var other = raw_other if raw_other == "@nearest" else sl._named_party(raw_other)
 			if other == "" or other == actor:
 				sl.Diag.warn("NetworkingSlice: trade_start_intent from peer %d names an unusable counterparty — dropped" % sender)
 				return

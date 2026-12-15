@@ -6,17 +6,25 @@ var sl: Node
 var _card: PanelContainer = null
 var _label: Label = null
 var _request_id: String = ""
+var _answered_id: String = ""   # the request this player already answered (a client waits for the host sync)
+var _closed_id: String = ""   # a trade the player closed: a sync still in flight must not reopen its window
 
 func _init(ui: Node) -> void:
 	sl = ui
 
-## The Start button: ask the nearest other online player. False when nobody is there (the merchant path opens at once).
+## The Start button: ask the nearest other online player. On a client the host picks (`TradeSlice.NEAREST`) and
+## answers a refusal with a system line. False on the host when nobody is there (the merchant path opens at once).
 func request_nearest() -> bool:
-	var other: String = sl.trade_slice.nearest_other()
+	var tr: Node = sl.trade_slice
+	if not tr.is_authoritative:
+		tr.request_trade("player", tr.NEAREST)
+		sl.push_toast(sl.I18n.t("trade.request.sent"))
+		return true
+	var other: String = tr.nearest_other()
 	if other == "":
 		return false
-	var r: Dictionary = sl.trade_slice.request_trade("player", other)
-	var ok: bool = bool(r.get("success", false)) or str(r.get("reason", "")) == "forwarded"
+	var r: Dictionary = tr.request_trade("player", other)
+	var ok: bool = bool(r.get("success", false))
 	sl.push_toast(sl.I18n.t("trade.request.sent" if ok else str(r.get("reason", "trade.refused.busy"))))
 	return true
 
@@ -26,15 +34,15 @@ func refresh() -> void:
 		return
 	# The asker's side: the target accepted, so the open trade needs its window (and its way out) here too.
 	var open: Dictionary = sl.trade_slice.open_trade_for("player")
-	if not open.is_empty() and str(open["id"]) != sl._active_trade_id:
+	if not open.is_empty() and str(open["id"]) != sl._active_trade_id and str(open["id"]) != _closed_id:
 		sl._active_trade_id = str(open["id"])
 		sl.open_window(sl.WINDOW_TRADE)
 	var req: Dictionary = sl.trade_slice.request_for("player")
 	_request_id = str(req.get("id", ""))
 	if _card == null:
 		_build()
-	_card.visible = _request_id != ""
-	if _request_id != "":
+	_card.visible = _request_id != "" and _request_id != _answered_id
+	if _card.visible:
 		var who: String = str(req["parties"][0])
 		_label.text = sl.I18n.t("trade.request.text", [sl.party_name_of.call(who) if sl.party_name_of.is_valid() else who])
 
@@ -66,6 +74,7 @@ func _answer(accept: bool) -> void:
 	if _request_id == "":
 		return
 	var id := _request_id
+	_answered_id = id   # one click: a second intent would only meet the busy refusal
 	if accept:
 		# The window opens from `refresh` once the host's sync shows the trade open (the host may refuse).
 		var r: Dictionary = sl.trade_slice.accept(id, "player")
@@ -96,6 +105,7 @@ func window_closed() -> void:
 	var t: Dictionary = tr.get_trade(sl._active_trade_id)
 	if str(t.get("state", "")) == "pending":
 		tr.reject(sl._active_trade_id, "player")
+		_closed_id = sl._active_trade_id
 	sl._active_trade_id = ""
 
 func accept_pressed() -> void:
