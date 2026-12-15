@@ -1642,7 +1642,7 @@ func _step_character_sheet() -> Array:
 	# Phase 214 — the sheet is two windows, opened by the player's own keys: Alt+A (Attributes), Alt+Q (Equipment).
 	# (A run of this step alone still has the creation screen up, which swallows keys: open them directly then.)
 	# Phase 328 — one window at a time: Attributes opens first and is checked, then Equipment replaces it.
-	var created := ui.is_creation_open()
+	var created: bool = ui.is_creation_open()
 	if created: ui.open_window(ui.WINDOW_ATTRIBUTES)
 	elif not ui.is_window_open(ui.WINDOW_ATTRIBUTES): _alt_key(KEY_A)
 	await _until(func(): return false, 0.3)

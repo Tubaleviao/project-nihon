@@ -313,8 +313,11 @@ func _test_no_entity_ids() -> void:
 						assert_true(_own_name(n), "%s: %s is a name, not an id" % [loc, n])
 		assert_eq(seen, GameData.RECIPES.size(), "%s: every recipe is on exactly one window's cards" % loc)
 		# The built windows, every card selected in turn: no text is an id the locale names otherwise.
-		ui.refresh_crafting()
+		# Phase 328 — one window at a time: open each in turn, so the one checked is open and was redrawn in this locale.
 		for w: Node in [ui.hand_window, ui.station_window]:
+			if w == ui.hand_window: ui.open_window(UiSlice.WINDOW_CRAFTING)
+			else: ui.open_station_window(forge)
+			ui.refresh_crafting()
 			for card: Dictionary in (w as CraftWindow).cards():
 				(w as CraftWindow).select(str(card["id"]))
 				for text: String in _texts(w):

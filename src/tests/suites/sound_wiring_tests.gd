@@ -225,7 +225,7 @@ func _test_ui_hooks() -> void:
 	ui.open_window(UiSlice.WINDOW_INVENTORY)
 	ui.open_window(UiSlice.WINDOW_CRAFTING)
 	ui.close_top_window()
-	assert_eq(_traced(), ["ui.window_open", "ui.window_open", "ui.window_close"], "Esc closes the top window with a sound")
+	assert_eq(_traced(), ["ui.window_open", "ui.window_open", "ui.window_close", "ui.window_close"], "opening a second window closes the first (Phase 328); Esc closes the top window with a sound")
 	ui.free()
 	_end()
 
