@@ -196,8 +196,6 @@ var _market_box: VBoxContainer = null
 var _proposal_box: VBoxContainer = null
 # Phase 24 social/economy window widgets (trade / market / proposals).
 var _active_trade_id: String = ""
-## Phase 331 — returns the id of the other player to ask (set by game_root), "" when nobody else is online.
-var trade_target: Callable = Callable()
 var _trade_status: Label = null
 var _market_item_select: OptionButton = null
 var _market_qty: LineEdit = null
@@ -1292,7 +1290,7 @@ func _on_trade_start_pressed() -> void:
 	if trade_slice == null:
 		return
 	# Phase 331: with another player online the button sends a REQUEST to the nearest one; the trade opens when they accept.
-	var other: String = str(trade_target.call()) if trade_target.is_valid() else ""
+	var other: String = trade_slice.nearest_other()
 	if other != "":
 		var r: Dictionary = trade_slice.request_trade("player", other)
 		if not bool(r.get("success", false)) and str(r.get("reason", "")) != "forwarded":

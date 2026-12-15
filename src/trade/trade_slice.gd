@@ -82,6 +82,7 @@ var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 var position_of: Callable = Callable()
 ## The local body: its `trade_hold` is assigned ONLY from here (Phase 331).
 var player_slice: Node = null
+var _registry: Node = null
 
 ## Active trades keyed by trade id.
 var _trades: Dictionary = {}
@@ -297,6 +298,32 @@ func expire_requests() -> void:
 			changed = true
 	if changed:
 		_emit_synced()
+
+## Phase 331 — wire the local body and the registry (positions for the range rule, online ids for `nearest_other`).
+func bind(player: Node, registry: Node) -> void:
+	player_slice = player
+	_registry = registry
+	position_of = func(party: String) -> Variant:
+		var rec: Dictionary = _registry.get_record(_registry.local_player_id if party == "player" else party)
+		var pos: Variant = rec.get("position", [])
+		return Vector3(float(pos[0]), float(pos[1]), float(pos[2])) if pos is Array and (pos as Array).size() >= 3 else null
+
+## The nearest other online player's id, "" when alone or unbound.
+func nearest_other() -> String:
+	if _registry == null or not position_of.is_valid():
+		return ""
+	var best := ""
+	var best_d := INF
+	var me: Variant = position_of.call("player")
+	for pid in _registry.get_online_player_ids():
+		if str(pid) == _registry.local_player_id:
+			continue
+		var pp: Variant = position_of.call(str(pid))
+		var d: float = (me as Vector3).distance_to(pp as Vector3) if me is Vector3 and pp is Vector3 else 0.0
+		if d < best_d:
+			best_d = d
+			best = str(pid)
+	return best
 
 ## Phase 331 — the local body is held while it is a party to an open trade. The only writer of `trade_hold`.
 func _refresh_hold() -> void:
