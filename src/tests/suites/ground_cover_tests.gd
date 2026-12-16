@@ -306,13 +306,13 @@ func _test_cover_when_ring_shrinks() -> void:
 	var cm := preload("res://src/terrain/chunk_manager.gd").new()
 	cm._last_centers = [Vector2i(0, 0)]
 	cm._loaded["6,0"] = true
-	cm._cover_pending["6,0"] = Vector2i(6, 0)
-	cm._cover_pending["7,0"] = Vector2i(7, 0)   # not loaded any more: dropped
-	assert_eq(cm.cover_ready_chunks().size(), 0, "six chunks out stays pending")
-	assert_false(cm._cover_pending.has("7,0"), "a chunk no longer loaded is dropped")
+	cm._cover.pending["6,0"] = Vector2i(6, 0)
+	cm._cover.pending["7,0"] = Vector2i(7, 0)   # not loaded any more: dropped
+	assert_eq(cm._cover.ready(cm._loaded, cm._near).size(), 0, "six chunks out stays pending")
+	assert_false(cm._cover.pending.has("7,0"), "a chunk no longer loaded is dropped")
 	cm._last_centers = [Vector2i(5, 0)]
-	var ready: Array = cm.cover_ready_chunks()
+	var ready: Array = cm._cover.ready(cm._loaded, cm._near)
 	assert_eq(ready, [Vector2i(6, 0)], "one chunk out is in range and ready for its cover plan")
-	assert_true(cm._cover_pending.is_empty(), "and no longer pending")
+	assert_true(cm._cover.pending.is_empty(), "and no longer pending")
 	cm.free()
 	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)

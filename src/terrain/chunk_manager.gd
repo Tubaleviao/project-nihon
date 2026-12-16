@@ -86,7 +86,8 @@ const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const Frontier := preload("res://src/terrain/frontier.gd")
-const GroundCoverRules := preload("res://src/terrain/ground_cover_rules.gd")
+const CoverPending := preload("res://src/terrain/cover_pending.gd")
+var _cover := CoverPending.new()
 const RegionStore := preload("res://src/persistence/region_store.gd")
 
 ## Chunk size is owned by TerrainSlice; world_to_chunk() delegates to it.
@@ -504,47 +505,18 @@ func _process(_delta: float) -> void:
 	_pump_open = false   # a drain outside a frame (a boot, a tool, a test) is unbounded again
 	TickProbe.end()
 
-## Begin automatic streaming (driven by _process). The first `refresh()` is what
-## centres the window, so the caller places the player before calling it —
-## `_boot_host()` reaches it through `_boot_server()` before the spawn and then
-## re-centres with a second `refresh()`, while a dedicated server simply streams
-## around the player's pre-spawn position (the origin) and never moves it.
+## Begin automatic streaming (driven by _process). The first `refresh()` centres the window, so the caller places the
+## player before calling it: `_boot_host()` reaches it through `_boot_server()` before the spawn and then re-centres
+## with a second `refresh()`; a dedicated server streams around the pre-spawn position (the origin), never moving it.
 func start() -> void:
 	_active = true
 	_m1.enable_disk()   # Phase 244
 
-## Stop automatic streaming (keeps currently loaded chunks).
-func stop() -> void:
-	_active = false
+func stop() -> void: _active = false   # stop automatic streaming (keeps currently loaded chunks)
 
 func refresh(unload_now: bool = true) -> void:
 	_m1.refresh(unload_now)
-	plan_cover_in_range()
-
-## #841 — chunks built past the cover fade (`GroundCoverRules.ring_in_range`) carry no cover plan and draw no cover.
-## `_cover_pending` holds them ("cx,cz" -> chunk); a window move that brings one into range rebuilds it so the worker
-## plans its cover. Returns the number of chunks queued for a rebuild.
-var _cover_pending: Dictionary = {}
-
-func plan_cover_in_range() -> int:
-	var ready := cover_ready_chunks()
-	for c in ready:
-		request_rebuild(c)
-	return ready.size()
-
-## The pending chunks now within the cover fade (removed from `_cover_pending`); chunks no longer loaded are dropped.
-func cover_ready_chunks() -> Array:
-	var out: Array = []
-	if _cover_pending.is_empty():
-		return out
-	var fade := GroundCoverRules.fade_metres()
-	for key in _cover_pending.keys():
-		if not _loaded.has(key):
-			_cover_pending.erase(key)
-		elif fade > 0.0 and GroundCoverRules.ring_in_range(_near.ring_from_player(_cover_pending[key]), fade):
-			out.append(_cover_pending[key])
-			_cover_pending.erase(key)
-	return out
+	for c in _cover.ready(_loaded, _near): request_rebuild(c)   # #841: chunks the ring shrank into the cover fade
 
 ## Phase 52 — a region released while its chunks were dirty stays resident until a save has
 ## cleaned them. A stationary window never reaches `RegionStreamer.sync`, so retry here,
@@ -1283,11 +1255,7 @@ func _attach_built(key: String, chunk: Vector2i, heightmap: Array, arrays: Dicti
 	built_rev += 1
 	var lod := int(arrays.get("lod", 1))
 	_near.note_built(key, lod)
-	if keeps_render() and not arrays.is_empty() and GroundCoverRules.fade_metres() > 0.0:
-		if GroundCoverRules.ring_in_range(_near.ring_from_player(chunk), GroundCoverRules.fade_metres()):
-			_cover_pending.erase(key)
-		else:
-			_cover_pending[key] = chunk   # #841: planned when the ring shrinks into range
+	if keeps_render(): _cover.note(key, chunk, _near, not arrays.is_empty())
 	if keeps_render() and not arrays.is_empty() and not bool(entry.get("stale", false)):   # a stale edit attach is never cached
 		_cache.put(key, cache_signature(chunk, lod), arrays, heightmap)
 		_m1.disk_note(chunk, lod, arrays, heightmap, entry)   # Phase 244
@@ -1413,7 +1381,6 @@ func unload_chunk(chunk_pos: Vector2i) -> void:
 	_loaded.erase(key)
 	_seam_revision.erase(key)
 	_rebuild_requests.erase(key)
-	_cover_pending.erase(key)
 	_built.erase(key)
 	built_rev += 1
 	_build_attempts.erase(key)
