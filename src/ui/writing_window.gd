@@ -26,7 +26,7 @@ func refresh() -> void:
 	if _list == null:
 		return
 	for child in _list.get_children():
-		_list.remove_child(child)
+		child.hide()   # stays parented until the frame frees it (as the technology box does): no stray node
 		child.queue_free()
 	for row in rows():
 		var w: Dictionary = row
