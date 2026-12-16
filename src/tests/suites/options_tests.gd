@@ -21,6 +21,7 @@ func register() -> void:
 	_run_test("options: boot applies every volume, saved or default, even from a file older than the option", _test_startup_volumes)
 	_run_test("options: every label is a key in both en and pt_BR", _test_catalog)
 	_run_test("options: the ground cover choices are exactly the keys of GROUND_COVER", _test_ground_cover_choices)
+	_run_test("options #844: the settings rules are a const, so nothing changes them at runtime", _test_spec_const_844)
 
 func _with_settings(fn: Callable) -> void:
 	var old_path: String = LocaleSettings.settings_path
@@ -211,3 +212,10 @@ func _test_catalog() -> void:
 	for k in keys:
 		for loc in ["en", "pt_BR"]:
 			assert_true(cats.has(loc) and str((cats[loc] as Dictionary).get(k, "")) != "", "%s is in %s" % [k, loc])
+
+
+func _test_spec_const_844() -> void:
+	var src := FileAccess.get_file_as_string("res://src/core/game_settings.gd")
+	assert_true(src.contains("\nconst SPEC := {"), "SPEC is declared const")
+	assert_false(src.contains("static var SPEC"), "not a mutable static var")
+	assert_true(GameSettings.SPEC.is_read_only(), "and is read-only at runtime")

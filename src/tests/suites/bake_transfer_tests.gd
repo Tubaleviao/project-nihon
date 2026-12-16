@@ -19,6 +19,7 @@ func register() -> void:
 	_run_test("bake transfer: the world waits for a fetch only when the host's bake is one this client lacks", _test_needs_fetch)
 	_run_test("bake transfer: the host answers joined peers only and never keeps an empty answer", _test_host_gate)
 	_run_test("bake transfer: a fetch keeps four pieces in flight and ends with the host's bytes", _test_window)
+	_run_test("bake transfer #844: a fetch that ends for another hash leaves the held snapshot waiting", _test_fetch_other_hash_844)
 
 func _bake_bytes() -> PackedByteArray:
 	var b: Dictionary = Bake.bake_planet(7, W, H, 800000.0, 12)
@@ -245,3 +246,18 @@ func _test_window() -> void:
 	assert_eq(sl.sent.size() - 1, count, "every piece asked for exactly once")
 	assert_true(results.size() == 1 and bool(results[0][0]) and results[0][1] == bytes, "the fetch ends with the host's bytes")
 	sl.free()
+
+
+func _test_fetch_other_hash_844() -> void:
+	var gr: Node = (load("res://src/core/game_root.gd") as GDScript).new()
+	var w = (load("res://src/persistence/snapshot_wiring.gd") as GDScript).new()
+	w.root = gr
+	gr._is_client = true
+	w._held_snapshot = { "seed": 5 }
+	w._held_hash = "bbbb"
+	w._on_planet_bake_fetched(true, PackedByteArray([1, 2]), "aaaa")
+	assert_eq(w._held_snapshot, { "seed": 5 }, "another snapshot's fetch does not take the held one")
+	assert_eq(w._held_hash, "bbbb", "the held snapshot still waits for its own hash")
+	w._on_planet_bake_fetched(false, PackedByteArray(), "bbbb")
+	assert_true(w._held_snapshot.is_empty(), "its own fetch's end releases it")
+	gr.free()

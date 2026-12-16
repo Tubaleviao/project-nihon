@@ -222,6 +222,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	root._peer_aoi_regions.erase(peer_id)
 	root._peer_records_msec.erase(peer_id)
 	root._trade.reject_open_for(player_id)   # Phase 331: a trade with a departed player must not hold the other body
+	root._trade.friends.drop_for(player_id)   # Phase 334 (#887): and a friend request to or from them is dropped
 	root._trade.clear_party_inventory(player_id)
 	root._market.clear_party_inventory(player_id)
 	root._registry.evict_player(player_id)

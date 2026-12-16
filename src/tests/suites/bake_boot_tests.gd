@@ -16,6 +16,7 @@ func register() -> void:
 	_run_test("bake progress: a job bakes on a thread, reports done and leaves the file ensure reads", _test_job_thread)
 	_run_test("bake progress: plan_for follows the grid limits", _test_plan_for)
 	_run_test("bake save: the checksum is written, no temp file is left, and a second save replaces the first", _test_save_atomic)
+	_run_test("bake save #844: the checksum goes through a temp file after the data, and stale temps are swept", _test_save_order_844)
 	_run_test("bake progress: the screen's keys exist in en and pt_BR and its labels follow the locale", _test_screen_keys)
 
 func _grid() -> PackedInt32Array:
@@ -120,6 +121,25 @@ func _test_save_atomic() -> void:
 	assert_eq(leftover, 0, "no temp file is left behind")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".sha256")
+	DirAccess.remove_absolute(dir)
+
+func _test_save_order_844() -> void:
+	var src := FileAccess.get_file_as_string("res://src/terrain/planet_bake.gd")
+	var body := src.substr(src.find("static func save("), src.find("static func sweep_stale_tmp(") - src.find("static func save("))
+	assert_false(body.contains("FileAccess.open(path + \".sha256\""), "the checksum is never written in place")
+	assert_true(body.find("rename_absolute(tmp, path)") >= 0 and body.find("rename_absolute(tmp, path)") < body.find("rename_absolute(htmp"),
+		"the data is renamed into place before its checksum")
+	var dir := "user://test_bake_sweep"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir + "/planet.bin"
+	for n in [path + ".1.2.tmp", path + ".sha256.1.2.tmp", dir + "/other.bin.1.2.tmp"]:
+		var f := FileAccess.open(n, FileAccess.WRITE)
+		f.store_string("x")
+		f.close()
+	assert_eq(Bake.sweep_stale_tmp(path), 0, "a fresh temp may be a live writer's: kept")
+	assert_eq(Bake.sweep_stale_tmp(path, 0.0), 2, "old temps of this bake are swept")
+	assert_true(FileAccess.file_exists(dir + "/other.bin.1.2.tmp"), "another file's temp is not touched")
+	DirAccess.remove_absolute(dir + "/other.bin.1.2.tmp")
 	DirAccess.remove_absolute(dir)
 
 func _test_plan_for() -> void:

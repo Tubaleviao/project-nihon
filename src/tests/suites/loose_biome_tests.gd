@@ -22,6 +22,7 @@ func register() -> void:
 	_run_test("loose biome: a regrown tile moves to a new generation that holds an item, and a client adopts it", _test_tick_gen)
 	_run_test("loose biome: a sparse biome's tile still regrows to a generation that holds an item", _test_sparse_regrow)
 	_run_test("loose biome: a full generation table evicts the oldest tile, not the newest", _test_gens_full)
+	_run_test("loose biome #844: a full table with an empty order queue still evicts, never passing the cap", _test_gens_full_no_queue_844)
 	_run_test("loose biome: a stone keeps its kind and spot whether or not a tree stands near", _test_kind_stable)
 	_run_test("loose biome: the newcomer grounds yield a stone near the centre, and no branch without a tree in reach", _test_newcomer)
 	_run_test("loose biome: every biome that grows trees has a TREES_BY_BIOME species entry to grow them", _test_tree_biomes)
@@ -239,6 +240,20 @@ func _test_gens_full() -> void:
 	assert_eq(d.size(), LooseItemSlice.MAX_GENS, "the table stays at the cap")
 	assert_eq(int(d.get("-5:-5", 0)), 2, "the newest tile keeps its generation")
 	assert_false(d.has("0:0"), "the oldest tile was evicted")
+	l.free()
+
+func _test_gens_full_no_queue_844() -> void:
+	var l := LooseItemSlice.new()
+	for i in range(LooseItemSlice.MAX_GENS):
+		l._set_gen("%d:0" % i, 1)
+	l._gen_order = []   # the order queue lost track of the stored tiles
+	l._gen_head = 0
+	var forgotten := l._set_gen("-7:-7", 2)
+	assert_true(forgotten != "" and forgotten != "-7:-7", "a stored tile is forgotten")
+	assert_eq(l.gens_data().size(), LooseItemSlice.MAX_GENS, "the table stays at the cap")
+	assert_eq(int(l.gens_data().get("-7:-7", 0)), 2, "the newest tile is kept")
+	l._set_gen("-8:-8", 2)
+	assert_eq(l.gens_data().size(), LooseItemSlice.MAX_GENS, "and stays there for the next one (the newest is queued)")
 	l.free()
 
 func _test_sparse_regrow() -> void:
