@@ -26,6 +26,7 @@ var local_id: Callable = func() -> String: return "player"
 var _requests: Dictionary = {}   # id -> { id, from, to, at }
 var _friends: Dictionary = {}    # party -> { other: true }
 var _next_id: int = 0
+var _bound: Array = []   # [signal, callable] pairs connected by bind()
 
 func _ready() -> void:
 	GameBus.friend_request_intent.connect(_on_request_intent)
@@ -155,13 +156,27 @@ func bind(player: Node, registry: Node, networking: Node) -> void:
 		if peer > 0 and networking.has_last_known_state(peer):
 			return networking.get_last_known_state(peer)
 		return null
-	GameBus.friend_request_notify.connect(func(id: String, to: String, from_name: String) -> void:
+	_bound.append([GameBus.friend_request_notify, func(id: String, to: String, from_name: String) -> void:
+		if not is_instance_valid(registry):
+			return
 		var peer: int = registry.get_peer_id(to)
 		if peer > host_peer:
-			GameBus.packet_send_requested.emit(peer, { "type": "friend_request", "id": id, "from_name": from_name }))
-	GameBus.friend_request_intent.connect(func(_from: String, to: String) -> void:
-		if not is_authoritative and networking.is_client():
-			GameBus.packet_send_requested.emit(host_peer, { "type": "friend_request_intent", "to": to }))
-	GameBus.friend_answer_intent.connect(func(id: String, _party: String, accept: bool) -> void:
-		if not is_authoritative and networking.is_client():
-			GameBus.packet_send_requested.emit(host_peer, { "type": "friend_answer_intent", "request_id": id, "accept": accept }))
+			GameBus.packet_send_requested.emit(peer, { "type": "friend_request", "id": id, "from_name": from_name })])
+	_bound.append([GameBus.friend_request_intent, func(_from: String, to: String) -> void:
+		if not is_authoritative and is_instance_valid(networking) and networking.is_client():
+			GameBus.packet_send_requested.emit(host_peer, { "type": "friend_request_intent", "to": to })])
+	_bound.append([GameBus.friend_answer_intent, func(id: String, _party: String, accept: bool) -> void:
+		if not is_authoritative and is_instance_valid(networking) and networking.is_client():
+			GameBus.packet_send_requested.emit(host_peer, { "type": "friend_answer_intent", "request_id": id, "accept": accept })])
+	for b in _bound:
+		(b[0] as Signal).connect(b[1])
+
+## The bind() lambdas capture the registry and networking nodes; drop them with the slice so a later emit on the
+## global bus never calls into a freed capture.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for b in _bound:
+		if (b[0] as Signal).is_connected(b[1]):
+			(b[0] as Signal).disconnect(b[1])
+	_bound.clear()
