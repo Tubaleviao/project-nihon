@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 331, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,19 +41,26 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 331 | A trade is a request: the invited player keeps moving until accepting |
-| 3 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 4 | 332 | Books move to a Writing Station |
-| 5 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 332 | Books move to a Writing Station |
+| 3 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **330 done.** Right-click another player's body (`PlayerMenu.pick`, a ray against remote positions; creatures and ground open
+  nothing) opens a menu with Trade, then Friend request; it closes on any other click and when a window opens. The client
+  names the target by peer (`@peer:<id>`) and the host resolves it and checks range (`TradeSlice.request_trade`,
+  `FriendSlice.request`); refusals are `friend.refused.*` / `trade.refused.*` keys. A friend request shows Accept / Decline
+  to the target and an accepted one is recorded on both characters in host state (`FriendSlice.friends_of`; the friends list
+  is a later phase). The Alt + Y shortcut and the dock entry are gone: a trade window opens only from an accepted trade.
 - **327 done.** The Game options tab is the language, the settings, Restart tutorial and one Controls button (the
   controls list left it); Controls closes the Esc menu with the options window and opens the controls window. That
   window lost Restart tutorial (kept only in the Game tab) and lists its rows, generated from `controls_rows()`, in two
   columns under three categories (`controls.cat.*`). The look is judged in an issue.
 - **333 done.** A follow-up burn-down: 15 `autopilot-followup` issues were open (cap 10), so no feature phase could
   start. Six issues resolved, every item fixed or kept with a recorded reason (see the phase section).
+- **331 done.** A trade is a request (`TradeSlice.request_trade`, state `request`): the target gets an Accept/Decline card
+  and keeps moving; it expires after 30 s or is declined out of range; accepting opens the trade and sets `trade_hold`
+  on both bodies (written only by the trade slice). The visual check is an issue.
 - **329 done.** The `terrain_material` entity has `roughnessMin` and `specular` per layer; the terrain shader (full and low
   path) writes `ROUGHNESS = max(sampled, floor)` and `SPECULAR` from the weight-blended values. Grass: floor 0.9, specular 0.1;
   other layers keep 0 and 0.5 (no change). The checks live in `tools/check_terrain_materials.js` (in CI). Water is unchanged
@@ -505,8 +512,8 @@ write button that names no station, and no station exists yet to write them at.
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Done |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
 | 329 | Grass stops reflecting light like water | Done |
-| 330 | Right-click another player: a menu with Trade and Friend request | Open |
-| 331 | A trade is a request: the invited player keeps moving until accepting | Open |
+| 330 | Right-click another player: a menu with Trade and Friend request | Done |
+| 331 | A trade is a request: the invited player keeps moving until accepting | Done |
 | 332 | Books move to a Writing Station | Open |
 
 ## Phase 225 — The options window
@@ -1416,13 +1423,13 @@ stopped: they keep moving until they accept, and no other player can stop their 
 - Refusals (the target is already trading, or is out of range) return reason keys.
 
 **Acceptance criteria**
-- Suite: with a request pending, the target's `world_input_allowed()` is true.
-- Suite: accepting opens the trade for both and disallows movement for both; cancelling restores movement for both.
-- Suite (host): a request to a player already in a trade is refused with a key; an expired request is removed.
-- Suite: source audit: `trade_hold` is assigned only from the trade slice (or its wiring); `window_focus_hold` is
+- [x] Suite: with a request pending, the target's `world_input_allowed()` is true.
+- [x] Suite: accepting opens the trade for both and disallows movement for both; cancelling restores movement for both.
+- [x] Suite (host): a request to a player already in a trade is refused with a key; an expired request is removed.
+- [x] Suite: source audit: `trade_hold` is assigned only from the trade slice (or its wiring); `window_focus_hold` is
   untouched by trade code.
-- Net harness step: two clients trade; the invited one moves while the request is pending.
-- The look of the toast and the trade window is a visual judgement: filed as a GitHub issue.
+- [x] Net harness step: two clients trade; the invited one moves while the request is pending.
+- [x] The look of the toast and the trade window is a visual judgement: filed as a GitHub issue (owner check).
 
 ## Phase 332 — Books move to a Writing Station
 
