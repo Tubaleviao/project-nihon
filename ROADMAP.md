@@ -513,7 +513,7 @@ write button that names no station, and no station exists yet to write them at.
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
 | 329 | Grass stops reflecting light like water | Done |
 | 330 | Right-click another player: a menu with Trade and Friend request | Done |
-| 331 | A trade is a request: the invited player keeps moving until accepting | Open |
+| 331 | A trade is a request: the invited player keeps moving until accepting | Done |
 | 332 | Books move to a Writing Station | Open |
 
 ## Phase 225 — The options window

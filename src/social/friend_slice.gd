@@ -20,6 +20,9 @@ var name_of: Callable = Callable()
 ## True for the party that is this machine's own body.
 var is_local: Callable = func(party: String) -> bool: return party == "player"
 
+## This machine's own player id (the registry's), so a host-asker's notice is not broadcast.
+var local_id: Callable = func() -> String: return "player"
+
 var _requests: Dictionary = {}   # id -> { id, from, to, at }
 var _friends: Dictionary = {}    # party -> { other: true }
 var _next_id: int = 0
@@ -79,7 +82,7 @@ func answer(id: String, party: String, accept: bool) -> Dictionary:
 	_requests.erase(id)
 	if accept:
 		_link(r["from"], r["to"])
-		GameBus.system_message.emit("friend.accepted", [_name(party)], "" if is_local.call(r["from"]) else r["from"])
+		GameBus.system_message.emit("friend.accepted", [_name(party)], _notice_target(r["from"]))
 	return { "success": true, "reason": "", "accepted": accept }
 
 func are_friends(a: String, b: String) -> bool:
@@ -95,6 +98,12 @@ func expire() -> void:
 		var age: float = now - float(r["at"])
 		if age >= REQUEST_TTL or age < 0.0:
 			_requests.erase(id)
+
+## The asker's own id as the message target: an empty target would broadcast the acceptance to every player.
+func _notice_target(asker: String) -> String:
+	if is_local.call(asker) and local_id.is_valid():
+		return str(local_id.call())
+	return asker
 
 func _link(a: String, b: String) -> void:
 	if not _friends.has(a): _friends[a] = {}
@@ -133,6 +142,7 @@ func _on_answer_intent(id: String, party: String, accept: bool) -> void:
 func bind(player: Node, registry: Node, networking: Node) -> void:
 	var host_peer: int = 1
 	name_of = func(party: String) -> String: return registry.character_name(registry.local_player_id if party == "player" else party)
+	local_id = func() -> String: return str(registry.local_player_id)
 	is_local = func(party: String) -> bool: return party == "player" or (party != "" and party == registry.local_player_id)
 	party_of_peer = func(peer: int) -> String:
 		if peer == host_peer:

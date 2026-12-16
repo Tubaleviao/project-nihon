@@ -23,13 +23,21 @@ func _init(ui: Node) -> void:
 	sl = ui
 	GameBus.remote_player_state.connect(_on_remote_state)
 	GameBus.friend_request_received.connect(_on_request_received)
+	GameBus.peer_disconnected.connect(_on_peer_disconnected)
 	sl.tree_exiting.connect(unwire)   # the bus outlives the UI: leave it with the UI
 
 func unwire() -> void:
+	if GameBus.peer_disconnected.is_connected(_on_peer_disconnected):
+		GameBus.peer_disconnected.disconnect(_on_peer_disconnected)
 	if GameBus.remote_player_state.is_connected(_on_remote_state):
 		GameBus.remote_player_state.disconnect(_on_remote_state)
 	if GameBus.friend_request_received.is_connected(_on_request_received):
 		GameBus.friend_request_received.disconnect(_on_request_received)
+
+func _on_peer_disconnected(peer: int) -> void:
+	positions.erase(peer)
+	if _target_peer == peer:
+		close()
 
 func _on_remote_state(peer: int, pos: Vector3) -> void:
 	positions[peer] = pos

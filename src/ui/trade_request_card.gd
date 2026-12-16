@@ -44,7 +44,7 @@ func refresh() -> void:
 	_card.visible = _request_id != "" and _request_id != _answered_id
 	if _card.visible:
 		var who: String = str(req["parties"][0])
-		_label.text = sl.I18n.t("trade.request.text", [sl.party_name_of.call(who) if sl.party_name_of.is_valid() else who])
+		_label.text = sl.I18n.t("trade.request.text", [sl.PartyLabel.name_for((req.get("names", {}) as Dictionary).get(who) if req.get("names") is Dictionary else null, who, sl.party_name_of)])
 
 func _build() -> void:
 	_card = PanelContainer.new()

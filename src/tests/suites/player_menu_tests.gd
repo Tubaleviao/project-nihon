@@ -11,6 +11,8 @@ func register() -> void:
 	_run_test("friend request: in range is recorded and the target is told", _test_friend_request)
 	_run_test("friend request: self, out of range and duplicates are refused with a key", _test_friend_refusals)
 	_run_test("friend request: accepting records both characters; only the target answers", _test_friend_accept)
+	_run_test("friend request: a host asker's acceptance notice is not broadcast", _test_accept_notice_target)
+	_run_test("player menu: a disconnected peer is forgotten", _test_peer_disconnect)
 	_run_test("friend request: an unanswered request expires", _test_friend_expiry)
 	_run_test("player menu: every label exists in en and pt_BR", _test_labels)
 
@@ -88,6 +90,34 @@ func _test_friend_accept() -> void:
 	assert_true(f.are_friends("a", "b") and f.are_friends("b", "a"), "recorded on both characters")
 	assert_eq(str(f.request("a", "b")["reason"]), "friend.refused.already", "no second request")
 	f.free()
+
+
+func _test_accept_notice_target() -> void:
+	var rig := _friend_rig()
+	var f: Node = rig["f"]
+	var seen: Array = []
+	var cb := func(key: String, _a: Array, target: String) -> void:
+		if key == "friend.accepted":
+			seen.append(target)
+	GameBus.system_message.connect(cb)
+	var id := str(f.request("a", "b")["id"])
+	f.answer(id, "b", true)
+	GameBus.system_message.disconnect(cb)
+	assert_eq(seen.size(), 1, "one notice")
+	assert_true(str(seen[0]) != "", "never an empty (broadcast) target")
+	f.free()
+
+
+func _test_peer_disconnect() -> void:
+	var ui := _new_hud_ui()
+	var m: RefCounted = ui.player_menu
+	m.positions[7] = Vector3(0, 0, -6)
+	m.open_for(7, Vector2(10, 10))
+	GameBus.peer_disconnected.emit(7)
+	assert_false(m.positions.has(7), "position forgotten")
+	assert_false(m.is_open(), "the menu for that peer closes")
+	assert_eq(m.pick(Vector3(0, 0.9, 0), Vector3(0, 0, -1), Vector3.ZERO), -1, "nothing to pick")
+	ui.free()
 
 
 func _test_friend_expiry() -> void:
