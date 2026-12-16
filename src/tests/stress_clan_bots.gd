@@ -549,7 +549,7 @@ func _work_until(job: Array, complete: Callable, done: Callable) -> bool:
 			return true
 	return false
 
-## `giver` hands `qty` of `item` to `taker` through the trade window (start, propose, propose, accept, accept).
+## `giver` hands `qty` of `item` to `taker` through the trade window (start, accept as the invited side, propose, propose, accept, accept).
 func _gift(giver: int, taker: int, item: String, qty: int) -> void:
 	var before: Array = live().get("world", {}).get("trade_ids", [])
 	_slice(giver).send_trade("start", { "party_b": str(_slice(taker).claimed_handle) })
