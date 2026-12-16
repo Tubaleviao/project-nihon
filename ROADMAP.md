@@ -1560,8 +1560,9 @@ counter test; #801 the guards and tests, the fill slope pinned by `DistantTerrai
 **Kept, with the reason:** `GROUND_COVER_CHOICES` stays a literal (a GDScript `const` cannot call `keys()`; a test holds
 it equal to `GROUND_COVER.keys()`); the cover plan of a cache hit already in range stays on the main thread (a worker
 path is a new job); `bake_progress()` stays a read-only projection (the boot screen polls the job snapshot directly,
-`bake_boot.gd`); the `Lambda capture ... was freed` lines (two, printed at exit after the suite) were not traced to a
-lambda and stay open on #841; the cover plan of cache hits stays on the main thread; the empty
+`bake_boot.gd`); the two `Lambda capture ... was freed` lines print on this box only after the suite, right after the
+listening host fails to bind port 7777 (held by the live server); a filtered run never prints them and CI binds the port,
+so the CI grep is the check; the cover plan of cache hits stays on the main thread; the empty
 stored heightmap's producer is still unknown, its consumers are guarded and tested; `TreeGround.replace_under` and
 `ChunkSurface` full arrays for LOD need no index until tree and surface counts grow; the crowd test's packet count needs
 the networking slice (the net harness covers the wire); the Perf workflow items of #801 (wan_bad, playtest p95 gates)
