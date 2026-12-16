@@ -527,19 +527,24 @@ func refresh(unload_now: bool = true) -> void:
 var _cover_pending: Dictionary = {}
 
 func plan_cover_in_range() -> int:
-	if _cover_pending.is_empty() or _near == null:
-		return 0
+	var ready := cover_ready_chunks()
+	for c in ready:
+		request_rebuild(c)
+	return ready.size()
+
+## The pending chunks now within the cover fade (removed from `_cover_pending`); chunks no longer loaded are dropped.
+func cover_ready_chunks() -> Array:
+	var out: Array = []
+	if _cover_pending.is_empty():
+		return out
 	var fade := GroundCoverRules.fade_metres()
-	var queued := 0
 	for key in _cover_pending.keys():
 		if not _loaded.has(key):
 			_cover_pending.erase(key)
 		elif fade > 0.0 and GroundCoverRules.ring_in_range(_near.ring_from_player(_cover_pending[key]), fade):
-			var c: Vector2i = _cover_pending[key]
+			out.append(_cover_pending[key])
 			_cover_pending.erase(key)
-			request_rebuild(c)
-			queued += 1
-	return queued
+	return out
 
 ## Phase 52 — a region released while its chunks were dirty stays resident until a save has
 ## cleaned them. A stationary window never reaches `RegionStreamer.sync`, so retry here,

@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 const SurfaceProbe := preload("res://src/terrain/surface_probe.gd")
 
 func register() -> void:
+	_run_test("distant fill: #801 the lattice slope is atan of the gradient inside and on the edges", _test_fill_slope_801)
 	_run_test("surface probe: the height under a point interpolates the covering triangle", _test_interpolates)
 	_run_test("surface probe: a tree stands on the drawn mesh, follows a newer level and a dug surface, its logical position unchanged", _test_tree_on_drawn_ground)
 	_run_test("surface probe: the drawn height matches the mesh at each level of detail and undoes the scene offset", _test_lod_levels_probe)
@@ -35,6 +36,7 @@ func _test_off_and_stacked() -> void:
 
 # --- Phase 305: trees and loose items on the drawn ground ---------------------------------------
 
+const DistantTerrain := preload("res://src/terrain/distant_terrain.gd")
 const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
 const DrawnGround := preload("res://src/terrain/drawn_ground.gd")
 const TreeGround := preload("res://src/world/tree_ground.gd")
@@ -238,3 +240,17 @@ func _test_786_height_and_guards() -> void:
 	assert_true(true, "replace_under tolerates a detached surface")
 	s.free()
 	trees.free()
+
+## #801 — pins the fill colour's slope intent: a plane rising 0.5 m per metre reads atan(0.5) at every lattice point.
+func _test_fill_slope_801() -> void:
+	var n := 5
+	var cell := 2.0
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	for j in n:
+		for i in n:
+			heights[j * n + i] = 0.5 * cell * float(i)
+	var want := rad_to_deg(atan(0.5))
+	for j in n:
+		for i in n:
+			assert_true(absf(DistantTerrain.lattice_slope_deg(heights, n, cell, i, j) - want) < 0.001, "point %d,%d reads %.2f degrees" % [i, j, want])
