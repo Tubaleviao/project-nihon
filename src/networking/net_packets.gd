@@ -1108,7 +1108,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var raw_other := str(payload.get("party_b", ""))
 			# Phase 331: a client cannot know another player's id; "@nearest" asks the host to pick the closest one.
-			var other = raw_other if raw_other == "@nearest" else sl._named_party(raw_other)
+			var other = raw_other if (raw_other == "@nearest" or (raw_other.begins_with("@peer:") and raw_other.substr(6).is_valid_int())) else sl._named_party(raw_other)   # Phase 330: "@peer:<id>" is the player menu's target
 			if other == "" or other == actor:
 				sl.Diag.warn("NetworkingSlice: trade_start_intent from peer %d names an unusable counterparty — dropped" % sender)
 				return
@@ -1148,6 +1148,22 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				str(payload.get("trade_id", "")),
 				rejecter
 			)
+		"friend_request_intent":
+			# Phase 330 — the requester is the connection's own player; the target is a peer token the host resolves
+			# and range-checks (`FriendSlice.request`), so a client cannot name anyone else's id or reach.
+			var asker = sl._actor_id(sender)
+			if asker == "":
+				sl._refuse_unhandshaked(sender, "friend_request_intent")
+				return
+			var target := str(payload.get("to", "")).left(24)
+			if target.begins_with("@peer:") and target.substr(6).is_valid_int():
+				GameBus.friend_request_intent.emit(asker, target)
+		"friend_answer_intent":
+			var answerer = sl._actor_id(sender)
+			if answerer == "":
+				sl._refuse_unhandshaked(sender, "friend_answer_intent")
+				return
+			GameBus.friend_answer_intent.emit(str(payload.get("request_id", "")).left(32), answerer, bool(payload.get("accept", false)))
 		_:
 			# Clients may not send host-authoritative types (block_changed,
 			# inventory_synced, etc.) — drop anything else and log it.

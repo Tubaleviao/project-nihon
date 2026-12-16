@@ -1115,6 +1115,32 @@ func trade_request_moves(h: Node) -> void:
 	var detail := "pending-free-held-freed" if (free_while_pending and held and freed) else "free=%s held=%s freed=%s" % [free_while_pending, held, freed]
 	h._report("trade_request_moves", h.verdict(detail == "pending-free-held-freed", true), detail)
 
+## Phase 330 — a friend request from the player menu: the host asks the client, the client's card shows it, the client
+## accepts, and the host records both characters.
+func friend_request_received(h: Node) -> void:
+	var friend: Node = h._root._trade.friends
+	if h._role == "host":
+		var pid: String = h._live_bound_id()
+		if pid == "":
+			h._report("friend_request_received", "fail", "no_connected_peer")
+			return
+		friend.position_of = Callable()   # the dedicated host has no body: the range rule is the suite's
+		var made: Dictionary = friend.request("player", pid)
+		if not bool(made.get("success", false)):
+			h._report("friend_request_received", "fail", "request_refused:" + str(made.get("reason", "")))
+			return
+		var done: bool = await h._await_until(func() -> bool: return friend.are_friends("player", pid), h._step_timeout() * 3.0)
+		h._report("friend_request_received", h.verdict(done, true), "request-seen-accepted-recorded" if done else "never_accepted")
+		return
+	var menu: RefCounted = h._root._ui.player_menu
+	var seen: bool = await h._await_until(func() -> bool: return menu.card_visible(), h._step_timeout() * 3.0)
+	if not seen:
+		h._report("friend_request_received", "fail", "request_not_received")
+		return
+	menu.answer(true)
+	await h._await_settle(2.0 * h._time_scale)
+	h._report("friend_request_received", h.verdict(true, true), "request-seen-accepted-recorded")
+
 ## The text of the market window's rows as `UISlice.refresh_market` draws them (rows queued for deletion skipped).
 static func market_window_text(ui: Node) -> String:
 	ui.refresh_market()

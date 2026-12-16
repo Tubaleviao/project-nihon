@@ -21,7 +21,6 @@ const ENTRIES: Array = [
 	{"key": "skills",     "name": "dock.skills"},
 	{"key": "crafting",   "name": "dock.crafting"},
 	{"key": "technology", "name": "dock.technology"},
-	{"key": "trade",      "name": "dock.trade"},
 	{"key": "market",     "name": "dock.market"},
 	{"key": "map",        "name": "dock.map"},
 	{"key": "proposals",  "name": "dock.proposals"},

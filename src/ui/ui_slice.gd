@@ -33,6 +33,7 @@ const I18n := preload("res://src/core/i18n.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const PauseMenuScript := preload("res://src/ui/pause_menu.gd")
 const TradeRequestCard := preload("res://src/ui/trade_request_card.gd")
+const PlayerMenu := preload("res://src/ui/player_menu.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 
 const WINDOW_INVENTORY  := "inventory"
@@ -108,6 +109,7 @@ var technology_slice: Node = null
 var market_slice: Node = null
 var proposal_slice: Node = null
 var trade_slice: Node = null
+var friend_slice: Node = null   # Phase 330
 var party_name_of: Callable   ## Phase 292 — host: a player's character name (registry), for rows its own blobs leave unnamed
 ## The voxel slice owns the place-material selection the hotbar drives.
 var voxel_slice: Node = null
@@ -273,6 +275,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _world_input_frozen or is_creation_open():
+		return
+	if _ui != null and player_menu.handle_input(event):   # Phase 330: a right-click on another player's body
+		get_viewport().set_input_as_handled()
 		return
 	# Phase 224 — the Esc menu holds the keyboard: Esc closes it, nothing else reaches a window or the hotbar.
 	if is_pause_menu_open():
@@ -455,7 +460,7 @@ func open_window(panel: String) -> void:
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():
 		if other != panel and _panels[other].visible: close_window(other)
-	p.visible = true
+	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
 	focus_window(panel)   # Phase 317
@@ -1238,6 +1243,7 @@ func _on_market_buy_pressed(listing_id: String) -> void:
 
 ## Phase 331 — the request card (no window, no movement hold) lives in `TradeRequestCard`.
 var _trade_request_card: RefCounted = TradeRequestCard.new(self)
+var player_menu: RefCounted = PlayerMenu.new(self)   # Phase 330: right-click another player
 func refresh_trade_request() -> void: _trade_request_card.refresh()
 
 func _on_trade_start_pressed() -> void: _trade_request_card.start_pressed()

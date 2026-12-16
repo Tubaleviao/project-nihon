@@ -41,12 +41,17 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 330 | Right-click another player: a menu with Trade and Friend request |
-| 3 | 332 | Books move to a Writing Station |
-| 4 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 332 | Books move to a Writing Station |
+| 3 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **330 done.** Right-click another player's body (`PlayerMenu.pick`, a ray against remote positions; creatures and ground open
+  nothing) opens a menu with Trade, then Friend request; it closes on any other click and when a window opens. The client
+  names the target by peer (`@peer:<id>`) and the host resolves it and checks range (`TradeSlice.request_trade`,
+  `FriendSlice.request`); refusals are `friend.refused.*` / `trade.refused.*` keys. A friend request shows Accept / Decline
+  to the target and an accepted one is recorded on both characters in host state (`FriendSlice.friends_of`; the friends list
+  is a later phase). The Alt + Y shortcut and the dock entry are gone: a trade window opens only from an accepted trade.
 - **327 done.** The Game options tab is the language, the settings, Restart tutorial and one Controls button (the
   controls list left it); Controls closes the Esc menu with the options window and opens the controls window. That
   window lost Restart tutorial (kept only in the Game tab) and lists its rows, generated from `controls_rows()`, in two
@@ -507,8 +512,8 @@ write button that names no station, and no station exists yet to write them at.
 | 327 | The Game options tab fits the screen, and the controls window opens from it | Done |
 | 328 | Windows are opaque, fit the game window, and only one is open at a time | Done |
 | 329 | Grass stops reflecting light like water | Done |
-| 330 | Right-click another player: a menu with Trade and Friend request | Open |
-| 331 | A trade is a request: the invited player keeps moving until accepting | Open |
+| 330 | Right-click another player: a menu with Trade and Friend request | Done |
+| 331 | A trade is a request: the invited player keeps moving until accepting | Done |
 | 332 | Books move to a Writing Station | Open |
 
 ## Phase 225 — The options window
