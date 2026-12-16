@@ -56,6 +56,12 @@ module.exports = {
     description: 'Stack eight loose stones into a hearth and fit a plank bellows at a carpentry bench.',
     rule: 'Eight loose stones and two planks yield one forge',
   }),
+  RecipeWritingStation: stationRecipe({
+    output: 'WritingStation', domain: 'carpentry', station: 'carpentry bench', requiredTier: 'novice',
+    inputs: [['ThornwoodPlank', 3], ['Duskfiber', 2]], skillGuards: [['Carpentry', 'novice']],
+    description: 'Fit a slanted plank desk and a fibre-bound shelf at a carpentry bench.',
+    rule: 'Three planks and two duskfiber yield one writing station',
+  }),
   RecipeMasonryBench: stationRecipe({
     output: 'MasonryBench', domain: 'carpentry', station: 'carpentry bench', requiredTier: 'novice',
     inputs: [['ThornwoodPlank', 4], ['LooseStone', 4]], skillGuards: [['Carpentry', 'apprentice']],

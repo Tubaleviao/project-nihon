@@ -223,6 +223,7 @@ station.carpentry_bench.name,carpentry bench,bancada de carpintaria
 station.alchemy_bench.name,alchemy bench,bancada de alquimia
 station.void-shielded_workshop.name,void-shielded workshop,oficina blindada contra o vazio
 station.masonry_bench.name,masonry bench,bancada de alvenaria
+station.writing_station.name,writing station,mesa de escrita
 station.waystone.name,waystone,pedra-guia
 station.hearth.name,hearth,fogueira
 station.bed.name,bed,cama
@@ -302,6 +303,8 @@ item.Forge.name,Forge,Forja
 item.Forge.desc,"A stone hearth with a plank bellows, hot enough to smelt ferrite. Place it from the hotbar; you can pick it up again.","Uma fornalha de pedra com fole de tábuas, quente o bastante para fundir ferrita. Coloque-a pela barra de atalhos; você pode recolhê-la depois."
 item.MasonryBench.name,Masonry Bench,Bancada de Alvenaria
 item.MasonryBench.desc,"A stone slab on a plank frame for cutting blocks and mixing cement. Place it from the hotbar; you can pick it up again.","Uma laje de pedra sobre armação de tábuas para cortar blocos e misturar cimento. Coloque-a pela barra de atalhos; você pode recolhê-la depois."
+item.WritingStation.name,Writing Station,Mesa de Escrita
+item.WritingStation.desc,"A slanted plank desk with a fibre-bound shelf, where a known technology is written into a book. Place it from the hotbar; you can pick it up again.","Uma escrivaninha inclinada de tábuas com uma prateleira de fibra, onde uma tecnologia conhecida vira livro. Coloque-a da barra de atalhos; você pode recolhê-la."
 item.AlchemyBench.name,Alchemy Bench,Bancada de Alquimia
 item.AlchemyBench.desc,"A plank table set with aethermite-lined bowls for brewing. Place it from the hotbar; you can pick it up again.","Uma mesa de tábuas com tigelas revestidas de etermita para preparar poções. Coloque-a pela barra de atalhos; você pode recolhê-la depois."
 item.MasterForge.name,Master Forge,Forja Mestra
@@ -318,6 +321,8 @@ item.BlueprintRecipeForge.name,Blueprint: Forge,Planta: Forja
 item.BlueprintRecipeForge.desc,Read it to learn to build the forge. You keep the blueprint.,Leia-a para aprender a construir: forja. A planta continua com você.
 item.BlueprintRecipeMasonryBench.name,Blueprint: Masonry Bench,Planta: Bancada de Alvenaria
 item.BlueprintRecipeMasonryBench.desc,Read it to learn to build the masonry bench. You keep the blueprint.,Leia-a para aprender a construir: bancada de alvenaria. A planta continua com você.
+item.BlueprintRecipeWritingStation.name,Blueprint: Writing Station,Planta: Mesa de Escrita
+item.BlueprintRecipeWritingStation.desc,Read it to learn to build the writing station. You keep the blueprint.,Leia-a para aprender a construir: mesa de escrita. A planta continua com você.
 item.BlueprintRecipeAlchemyBench.name,Blueprint: Alchemy Bench,Planta: Bancada de Alquimia
 item.BlueprintRecipeAlchemyBench.desc,Read it to learn to build the alchemy bench. You keep the blueprint.,Leia-a para aprender a construir: bancada de alquimia. A planta continua com você.
 item.BlueprintRecipeMasterForge.name,Blueprint: Master Forge,Planta: Forja Mestra

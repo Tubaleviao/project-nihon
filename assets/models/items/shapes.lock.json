@@ -284,6 +284,11 @@
       "scale": 1,
       "hash": "93cf7e1d6af73006"
     },
+    "BlueprintRecipeWritingStation": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "0c44493b4865ae89"
+    },
     "BlueprintStorehouse": {
       "archetype": "tablet",
       "scale": 1,
@@ -593,6 +598,11 @@
       "archetype": "rod",
       "scale": 1,
       "hash": "10bca2d71f01b87c"
+    },
+    "WritingStation": {
+      "archetype": "chest",
+      "scale": 1,
+      "hash": "843275b4e28d9ff0"
     }
   }
 }

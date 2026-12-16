@@ -292,6 +292,8 @@ function tutorialRefs() {
   stationTypes.add(waystone.TRAVEL.stationType)
   stationTypes.add(settlement.RULES.hearthStation)
   stationTypes.add(bed.RULES.stationType)
+  // Phase 332 — and every type the station placement table names (the writing station has no recipe at it).
+  for (const t of Object.keys(require('./stations').stationsData().stations)) stationTypes.add(t)
   const slots = new Set()
   for (const k of itemKeys) {
     const slot = def(allItems[k], 'equipmentSlot')

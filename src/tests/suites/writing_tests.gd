@@ -26,6 +26,9 @@ func register() -> void:
 	_run_test("writing: a book waits for research under way, and a station blueprint needs its tree's prerequisites", _test_learn_guards)
 	_run_test("writing: a project is known by crafted materials only, through any recipe that makes them", _test_knows_materials)
 	_run_test("writing: the host's rate-limit table drops stale players", _test_rate_bounded)
+	_run_test("writing: the technology window has no write action (source audit)", _test_technology_window_read_only)
+	_run_test("writing: a refusal names the Writing Station through its key, in both locales", _test_station_named)
+	_run_test("writing: the Writing Station window lists only what the character knows and rebuilds on a learn", _test_writing_window)
 	_run_test("writing: the Technology window names writings and stations in the locale, and a read says learnt", _test_ui_text)
 
 # ── rig ──────────────────────────────────────────────────────────────────
@@ -42,7 +45,7 @@ func _rig() -> Dictionary:
 	tech.player_registry = reg
 	tech.is_authoritative = true
 	add_child(tech)
-	var station := { "type": "" }
+	var station := { "type": "writing station" }   # Phase 332 — books and blueprints are written here
 	var clock := [100000]
 	var w := WritingSlice.new()
 	w.technology = tech
@@ -79,7 +82,7 @@ func _test_rules() -> void:
 	# Phase 260 — a discovery technology (found by holding its inputs) has no book.
 	var taught: Array = GameData.TECHNOLOGIES.keys().filter(func(t): return not bool((GameData.TECHNOLOGIES[t].get("tech") as Dictionary).get("discovery", false)))
 	assert_eq(taught.size(), GameData.TECHNOLOGIES.size() - 1, "one discovery technology (TechStoneTools)")
-	assert_eq(items.size(), taught.size() + 16, "a book per learnable technology, a blueprint per station recipe (12 since Phase 268) and project (4)")
+	assert_eq(items.size(), taught.size() + 17, "a book per learnable technology, a blueprint per station recipe (13 since Phase 332) and project (4)")
 	assert_eq(WritingRules.item_for("TechStoneTools"), "", "a discovery technology has no book")
 	for tid: String in taught:
 		var book := WritingRules.item_for(tid)
@@ -89,8 +92,8 @@ func _test_rules() -> void:
 	assert_eq(WritingRules.of("BlueprintPalisade"), { "writing": "Blueprint", "teaches": "palisade", "kind": "project" }, "a project blueprint")
 	assert_eq(WritingRules.of("Thornwood"), {}, "a material is not a writing")
 	assert_eq(WritingRules.of("nope"), {}, "nor is an unknown key")
-	assert_eq(WritingRules.station("Book"), "", "a book is written anywhere")
-	assert_eq(WritingRules.station("Blueprint"), "carpentry bench", "a blueprint at a carpentry bench")
+	assert_eq(WritingRules.station("Book"), "writing station", "a book is written at the writing station (Phase 332)")
+	assert_eq(WritingRules.station("Blueprint"), "writing station", "a blueprint at the writing station (Phase 332)")
 	assert_eq(WritingRules.cost("Book"), { "Duskfiber": 2, "ThornwoodPlank": 1 }, "the book's fabric cost")
 	assert_eq(WritingRules.cost("Blueprint"), { "Duskfiber": 3 }, "the blueprint's")
 	for item_id: String in items:
@@ -163,11 +166,12 @@ func _test_blueprint() -> void:
 	tech.apply_statuses({ "TechBasicCarpentry": "unlocked" }, "p1")
 	assert_true(tech.knows("station", "RecipeBed", "p1"), "p1 knows the bed from carpentry")
 	_give_cost(r, "p1", BED_PRINT)
+	r["station"]["type"] = ""
 	assert_eq(w.resolve("write", BED_PRINT, "p1"), "station_required", "a blueprint is drawn at its station")
 	r["station"]["type"] = "forge"
 	assert_eq(w.resolve("write", BED_PRINT, "p1"), "station_required", "the right station")
-	r["station"]["type"] = "carpentry bench"
-	assert_eq(w.resolve("write", BED_PRINT, "p1"), "", "at a carpentry bench p1 draws it")
+	r["station"]["type"] = "writing station"
+	assert_eq(w.resolve("write", BED_PRINT, "p1"), "", "at the writing station p1 draws it")
 	assert_eq(_count(r, "p1", BED_PRINT), 1, "the blueprint is in p1's pack")
 	assert_true(r["reg"].get_inventory("p1").consume_items({ BED_PRINT: 1 }), "p1 gives it away")
 	_give(r, "p2", BED_PRINT, 1)
@@ -185,7 +189,7 @@ func _test_project_blueprint() -> void:
 	var r := _rig()
 	var tech: Node = r["tech"]
 	var w: Node = r["w"]
-	r["station"]["type"] = "carpentry bench"
+	r["station"]["type"] = "writing station"
 	# A palisade takes planks and ferrite ingots: knowing it is knowing how to make both.
 	assert_false(tech.knows("project", "palisade", "p1"), "p1 cannot make a palisade's materials")
 	_give_cost(r, "p1", "BlueprintPalisade")
@@ -380,3 +384,42 @@ func _test_ui_text() -> void:
 	assert_eq(ui._technology_feedback.text, I18nScript.t("ui.researching", [I18nScript.content("tech", "TechBasicSmithing")]), "research begun still says researching")
 	ui._technology_feedback.free()
 	ui.free()
+
+## Phase 332 — the Technology window shows writings read-only: its refresh builds no Button and binds no write.
+func _test_technology_window_read_only() -> void:
+	var src := FileAccess.get_file_as_string("res://src/ui/ui_windows.gd")
+	var from := src.find("func refresh_technology()")
+	var upto := src.find("func build_trade_content()")
+	assert_true(from >= 0 and upto > from, "the refresh function is found")
+	var body := src.substr(from, upto - from)
+	assert_false(body.contains("Button.new()"), "the technology refresh builds no button")
+	assert_false(body.contains("write_pressed"), "and binds no write action")
+	assert_false(body.contains("ui.write\""), "and shows no Write label")
+
+func _test_station_named() -> void:
+	assert_eq(WritingRules.station("Book"), "writing station", "a book is written at the writing station")
+	var arg := WritingRules.station_arg("Book")
+	assert_eq(I18nScript.resolve_arg(arg), I18nScript.content("station", "writing station"), "the refusal arg is the station's name")
+	assert_true(I18nScript.has_key("writing.refused.station_required"), "the refusal key exists")
+	assert_true(I18nScript.t("writing.refused.station_required", [I18nScript.resolve_arg(arg)]).contains(I18nScript.content("station", "writing station")), "and the text names the station")
+	assert_eq(WritingRules.station_arg(""), "", "a writing with no station names none")
+
+func _test_writing_window() -> void:
+	var r := _rig()
+	var ui := UiSliceScript.new()
+	ui.technology_slice = r["tech"]
+	var win: Control = load("res://src/ui/writing_window.gd").new()
+	ui._m2.writing_window = win
+	win.setup(ui)
+	win.refresh()
+	assert_eq(win.rows().size(), 0, "nothing known, nothing listed")
+	r["tech"].apply_statuses({ "TechBasicSmithing": "unlocked" }, "host")
+	win.refresh()
+	var ids: Array = win.rows().map(func(row: Dictionary) -> String: return str(row["id"]))
+	assert_true(ids.has("BookTechBasicSmithing"), "a learnt technology's book is listed")
+	assert_false(ids.has("BookTechMasterForge"), "an unknown one is not")
+	assert_eq(win._list.get_child_count(), win.rows().size() + 0, "the list is rebuilt from the rows")
+	ui._m2.writing_window = null
+	win.free()
+	ui.free()
+	_free_rig(r)

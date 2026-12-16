@@ -45,6 +45,11 @@ static func rules(writing: String) -> Dictionary:
 static func station(writing: String) -> String:
 	return str(rules(writing).get("station", ""))
 
+## Phase 332 — the station a writing is written at as a message arg each client names in its own locale.
+static func station_arg(writing: String) -> String:
+	var st := station(writing)
+	return preload("res://src/core/i18n.gd").ref("station", st) if st != "" else ""
+
 ## The material cost as { item: quantity }.
 static func cost(writing: String) -> Dictionary:
 	var out := {}

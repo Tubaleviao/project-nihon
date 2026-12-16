@@ -7,6 +7,6 @@ script = ExtResource("1")
 id = ""
 teaches = ""
 author = ""
-rules = {"teaches":"technology","station":"","cost":[{"item":"Duskfiber","quantity":2},{"item":"ThornwoodPlank","quantity":1}],"consumedOnRead":false,"writerMustKnow":true}
+rules = {"teaches":"technology","station":"writing station","cost":[{"item":"Duskfiber","quantity":2},{"item":"ThornwoodPlank","quantity":1}],"consumedOnRead":false,"writerMustKnow":true}
 description = "A written account of one researched technology. Reading it teaches the technology without researching it, and the book is kept, so it can be read again or lent."
 tags = ["writing"]

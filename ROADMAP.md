@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 333, 334 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,7 +41,6 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 2 | 332 | Books move to a Writing Station |
 | 3 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
@@ -49,6 +48,13 @@ Why this order:
 - **334 done.** A second follow-up burn-down: 11 `autopilot-followup` issues were open (cap 10). #887 and #888 (friend
   and trade requests) and #844 (loose items, the planet bake, the snapshot wait) are resolved, every item fixed or kept
   with a recorded reason (see the phase section).
+- **332 done.** A `WritingStation` item (built at a carpentry bench from three planks and two duskfiber, placed like any
+  station, no gear tier) is where books and blueprints are written (`Writing.Book.station` and `Writing.Blueprint.station`
+  are `writing station`; the blueprint moved with the book so no writing is left without a window). The technology window
+  lists writings read-only; E at the station opens the Writing Station window (`WritingWindow`) with the writings the
+  character knows and a Write action. A refusal names the station (`writing.refused.station_required`, `{0}` = the station's
+  content key). The checks: `tools/check_writing_station.js`, the `writing` suites and the `write_book_at_station` harness step.
+
 - **330 done.** Right-click another player's body (`PlayerMenu.pick`, a ray against remote positions; creatures and ground open
   nothing) opens a menu with Trade, then Friend request; it closes on any other click and when a window opens. The client
   names the target by peer (`@peer:<id>`) and the host resolves it and checks range (`TradeSlice.request_trade`,
@@ -517,7 +523,7 @@ write button that names no station, and no station exists yet to write them at.
 | 329 | Grass stops reflecting light like water | Done |
 | 330 | Right-click another player: a menu with Trade and Friend request | Done |
 | 331 | A trade is a request: the invited player keeps moving until accepting | Done |
-| 332 | Books move to a Writing Station | Open |
+| 332 | Books move to a Writing Station | Done |
 
 ## Phase 225 — The options window
 
@@ -1461,7 +1467,7 @@ stopped: they keep moving until they accept, and no other player can stop their 
 - [x] Net harness step: two clients trade; the invited one moves while the request is pending.
 - [x] The look of the toast and the trade window is a visual judgement: filed as a GitHub issue (owner check).
 
-## Phase 332 — Books move to a Writing Station
+## Phase 332 — Books move to a Writing Station (done)
 
 Owner's playtest: the technology window lists books with a write button. Pressing it says "Voce precisa estar na estação
 certa para escrever isto" without naming the station. Books leave that window. Writing gets its own window, opened at a

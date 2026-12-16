@@ -808,7 +808,7 @@ station.anywhere,anywhere,qualquer lugar
 content.unknown,Unknown,Desconhecido
 writing.refused.unknown_writing,That is not a book or blueprint.,Isso não é um livro nem uma planta.
 writing.refused.not_known,You can only write about what you know.,Você só pode escrever sobre o que sabe.
-writing.refused.station_required,You need to be at the right station to write this.,Você precisa estar na estação certa para escrever isto.
+writing.refused.station_required,You need to be at the {0} to write this.,Você precisa estar em: {0} para escrever isto.
 writing.refused.missing_materials,You lack the materials to write this.,Faltam materiais para escrever isto.
 writing.refused.pack_full,Your pack has no room for it.,Sua mochila não tem espaço para isso.
 writing.refused.not_held,You do not have that to read.,Você não tem isso para ler.
@@ -1010,6 +1010,7 @@ notice.ground_fill_short,Not enough loose ground in your pack to fill this ({0})
 controls.work_keep_holding,Keep holding {0},Continue segurando {0}
 controls.work_released_early,Released too early: hold until the bar fills,Soltou cedo demais: segure até a barra encher
 win.station,{0},{0}
+win.writing,Writing Station,Mesa de Escrita
 craft.search,Search recipes,Buscar receitas
 craft.cat.all,All,Tudo
 craft.cat.work_gear,Work gear,Equipamento de trabalho

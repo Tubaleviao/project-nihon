@@ -482,6 +482,9 @@ func _build_ui() -> void:
 	sl.station_window.setup(sl, "")
 	sl._panels[sl.WINDOW_STATION] = sl._build_window(sl.WINDOW_STATION, "win.station", sl.station_window, Vector2(470, 360),
 		func() -> Array: return [sl._m2.station_name(sl.station_type)])   # Phase 269
+	sl._m2.writing_window = preload("res://src/ui/writing_window.gd").new()   # Phase 332
+	sl._m2.writing_window.setup(sl)
+	sl._panels[sl.WINDOW_WRITING] = sl._build_window(sl.WINDOW_WRITING, "win.writing", sl._m2.writing_window, Vector2(470, 360))
 	sl._panels[sl.WINDOW_GESTURES] = sl._build_window(sl.WINDOW_GESTURES, "win.gestures", sl._build_gesture_content(), Vector2(600, 200),
 		func() -> Array: return [sl.GesturePanelScript.key_label()])
 	sl._panels[sl.WINDOW_MAP] = sl._build_window(sl.WINDOW_MAP, "win.map", sl._build_map_content(), Vector2(200, 80))

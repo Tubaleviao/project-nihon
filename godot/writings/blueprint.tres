@@ -7,6 +7,6 @@ script = ExtResource("1")
 id = ""
 teaches = ""
 author = ""
-rules = {"teaches":"recipe","recipeKinds":["station","project"],"station":"carpentry bench","cost":[{"item":"Duskfiber","quantity":3}],"consumedOnRead":false,"writerMustKnow":true}
+rules = {"teaches":"recipe","recipeKinds":["station","project"],"station":"writing station","cost":[{"item":"Duskfiber","quantity":3}],"consumedOnRead":false,"writerMustKnow":true}
 description = "A drawing of one structure or station recipe. Reading it teaches the recipe, and the blueprint is kept."
 tags = ["writing"]

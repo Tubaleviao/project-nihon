@@ -155,6 +155,11 @@ module.exports = {
     description: 'A stone hearth with a plank bellows, hot enough to smelt ferrite.',
     goal: 'The smithing station, built at a carpentry bench (Phase 268)',
   }),
+  WritingStation: stationItem({
+    type: 'writing station', weight: 5.0, archetype: 'chest', parts: { box: 'Thornwood', band: 'Duskfiber' }, relations: ['Thornwood', 'Duskfiber'],
+    description: 'A slanted plank desk with a fibre-bound shelf, where a known technology is written into a book.',
+    goal: 'The writing station: books are written here, not in the technology window (Phase 332)',
+  }),
   MasonryBench: stationItem({
     type: 'masonry bench', tier: 'apprentice', weight: 12.0, archetype: 'chest', parts: { box: 'Ashite', band: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
     description: 'A stone slab on a plank frame for cutting blocks and mixing cement.',

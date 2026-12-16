@@ -6,8 +6,8 @@ const { defineEntity } = require('@newel/core')
 // Reading teaches it and never consumes it, so it can be read again and lent. Phase 209 reads this from
 // GameData.WRITINGS and adds the items.
 const WRITING = {
-  Book:      { teaches: 'technology', station: '', cost: [{ item: 'Duskfiber', quantity: 2 }, { item: 'ThornwoodPlank', quantity: 1 }], consumedOnRead: false, writerMustKnow: true },
-  Blueprint: { teaches: 'recipe', recipeKinds: ['station', 'project'], station: 'carpentry bench', cost: [{ item: 'Duskfiber', quantity: 3 }], consumedOnRead: false, writerMustKnow: true },
+  Book:      { teaches: 'technology', station: 'writing station', cost: [{ item: 'Duskfiber', quantity: 2 }, { item: 'ThornwoodPlank', quantity: 1 }], consumedOnRead: false, writerMustKnow: true },
+  Blueprint: { teaches: 'recipe', recipeKinds: ['station', 'project'], station: 'writing station', cost: [{ item: 'Duskfiber', quantity: 3 }], consumedOnRead: false, writerMustKnow: true },
 }
 
 // Phase 209 — one item per thing that can be written down: `<Writing><Key>` (a project key is capitalised:
@@ -17,7 +17,7 @@ const WRITING = {
 const TECHNOLOGIES = ['TechBasicSmithing', 'TechMasterForge', 'TechBasicCarpentry', 'TechBoatbuilding', 'TechTextileWeaving', 'TechArcaneForging', 'TechAlchemy', 'TechVoidMastery', 'TechConcrete', 'TechSteel', 'TechLeyframe']
 const STATION_RECIPES = ['RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeHearth',
   // Phase 268 — every station is an item now, so each station's recipe can be written down too.
-  'RecipeWaystone', 'RecipeCarpentryBench', 'RecipeForge', 'RecipeMasonryBench', 'RecipeAlchemyBench',
+  'RecipeWaystone', 'RecipeCarpentryBench', 'RecipeForge', 'RecipeMasonryBench', 'RecipeAlchemyBench', 'RecipeWritingStation',
   'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop']
 const PROJECTS = ['palisade', 'storehouse', 'workshop', 'watchtower']
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1)

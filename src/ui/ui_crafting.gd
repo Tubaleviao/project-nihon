@@ -91,6 +91,11 @@ func open_station_window(id: String) -> bool:
 		return false
 	var st: Dictionary = sl.station_slice.get_station(id)
 	var type := str(st.get("type", ""))
+	if type == CraftCatalog.WRITING_STATION and not st.is_empty():   # Phase 332 — the writing station opens its own window
+		sl.station_id = id
+		sl.station_type = type
+		sl.open_window(sl.WINDOW_WRITING)
+		return true
 	if st.is_empty() or not CraftCatalog.is_crafting_station(type):
 		return false
 	sl.station_id = id
@@ -104,12 +109,13 @@ func open_station_window(id: String) -> bool:
 ## Phase 269 — the station window closes when its station is gone or the player at `pos` is out of its reach (the
 ## host's crafting radius, `CraftingSlice.STATION_RADIUS`). True when it closed.
 func check_station_reach(pos: Vector3) -> bool:
-	if sl.station_id == "" or not sl.is_window_open(sl.WINDOW_STATION):
+	if sl.station_id == "" or not (sl.is_window_open(sl.WINDOW_STATION) or sl.is_window_open(sl.WINDOW_WRITING)):
 		return false
 	var st: Dictionary = sl.station_slice.get_station(sl.station_id) if sl.station_slice != null else {}
 	if CraftCatalog.in_reach(st, pos, CraftingSliceScript.STATION_RADIUS):
 		return false
 	sl.close_window(sl.WINDOW_STATION)
+	sl.close_window(sl.WINDOW_WRITING)
 	return true
 
 ## Re-apply the bound text of every control bound to `key` (a title whose arguments changed).

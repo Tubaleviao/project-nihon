@@ -120,6 +120,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [BlueprintRecipeMasterForge](entities/blueprintrecipemasterforge.md) — A blueprint that teaches how to build the station of RecipeMasterForge
 - [BlueprintRecipeVoidShieldedWorkshop](entities/blueprintrecipevoidshieldedworkshop.md) — A blueprint that teaches how to build the station of RecipeVoidShieldedWorkshop
 - [BlueprintRecipeWaystone](entities/blueprintrecipewaystone.md) — A blueprint that teaches how to build the station of RecipeWaystone
+- [BlueprintRecipeWritingStation](entities/blueprintrecipewritingstation.md) — A blueprint that teaches how to build the station of RecipeWritingStation
 - [BlueprintStorehouse](entities/blueprintstorehouse.md) — A blueprint that teaches the settlement project storehouse
 - [BlueprintWatchtower](entities/blueprintwatchtower.md) — A blueprint that teaches the settlement project watchtower
 - [BlueprintWorkshop](entities/blueprintworkshop.md) — A blueprint that teaches the settlement project workshop
@@ -182,6 +183,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [VoidShieldedWorkshop](entities/voidshieldedworkshop.md) — A veilsteel cabinet lined with refined voidite, shielded for void work
 - [Waystone](entities/waystone.md) — A carved marker stone that anchors a fast-travel network
 - [WoodenRod](entities/woodenrod.md) — A thornwood shaft with a duskfiber line
+- [WritingStation](entities/writingstation.md) — A slanted plank desk with a fibre-bound shelf, where a known technology is written into a book
 
 ## Loot
 
@@ -284,6 +286,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeVoidShieldedWorkshop](entities/recipevoidshieldedworkshop.md) — Line a veilsteel cabinet with refined voidite at an arcane forge
 - [RecipeWaystone](entities/recipewaystone.md) — Cut a waystone from four thornwood planks and two ferrite ingots at a carpentry bench
 - [RecipeWoodenRod](entities/recipewoodenrod.md) — Trim two branches into a shaft and string it with duskfiber: a wooden fishing rod
+- [RecipeWritingStation](entities/recipewritingstation.md) — Fit a slanted plank desk and a fibre-bound shelf at a carpentry bench
 
 ## Skeleton
 
