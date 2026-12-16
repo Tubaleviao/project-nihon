@@ -90,11 +90,19 @@ static func mesher_digest() -> String:
 		# An export may remap or compile the sources (unreadable above) and the native builder is not a script:
 		# the game version and the extension binary keep a release from reusing the last release's meshes.
 		parts.append(str(ProjectSettings.get_setting("application/config/version", "")))
+		parts.append(build_id())
 		parts.append(_native_digest())
 		_digest = str(parts).sha256_text()
 	var out := _digest
 	_digest_mutex.unlock()
 	return out
+
+## #841: an id baked into the export (`application/config/build_id`, set by the release build; the `NIHON_BUILD_ID`
+## environment variable stands in for it), so an exported build whose sources are unreadable and whose version string
+## did not change still keys its meshes by the build. "" when none is set.
+static func build_id() -> String:
+	var id := str(ProjectSettings.get_setting("application/config/build_id", ""))
+	return id if id != "" else OS.get_environment("NIHON_BUILD_ID")
 
 static func _native_digest() -> String:
 	var out: Array = []
@@ -143,10 +151,16 @@ func _scan() -> void:
 	for pair in names:
 		var fname: String = pair[1]
 		var n := fname.trim_suffix(".bin")
-		var f := RegionLayerFile.new(root + fname)
-		var es := f.entries()   # reads the file's header: outside the cache's lock
 		_mutex.lock()
-		if not _files.has(n):   # a write or probe may have opened it already: one instance per file
+		var open_f: RegionLayerFile = _files.get(n)   # #841: a file a write or probe opened is read through that instance, under the lock, once
+		var es: Dictionary = open_f.entries() if open_f != null else {}
+		_mutex.unlock()
+		var f: RegionLayerFile = null
+		if open_f == null:
+			f = RegionLayerFile.new(root + fname)
+			es = f.entries()   # reads the file's header: outside the cache's lock
+		_mutex.lock()
+		if f != null and not _files.has(n):   # opened meanwhile: keep that instance, one per file
 			_files[n] = f
 		for idx in es:
 			var lk := "%s#%d" % [n, idx]

@@ -1,11 +1,11 @@
 extends Node3D
-const SurfaceProbe := preload("res://src/terrain/surface_probe.gd")
-const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 ## Phase 239 — one chunk's ground surface, drawn through the RenderingServer instead of a
 ## `MeshInstance3D`. The mesh is a server resource (`mesh_add_surface_from_arrays`) and the instance
 ## is placed in the node's world and follows its transform, so a streamed chunk costs two server
 ## calls and one light node rather than a scene-tree `MeshInstance3D` with its notifications. The
 ## node frees both RIDs when it leaves the game (`NOTIFICATION_PREDELETE`).
+const SurfaceProbe := preload("res://src/terrain/surface_probe.gd")
+const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
 
 var _mesh: RID = RID()
 var _instance: RID = RID()

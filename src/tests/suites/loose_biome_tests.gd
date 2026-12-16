@@ -24,7 +24,7 @@ func register() -> void:
 	_run_test("loose biome: a full generation table evicts the oldest tile, not the newest", _test_gens_full)
 	_run_test("loose biome #844: a full table with an empty order queue still evicts, never passing the cap", _test_gens_full_no_queue_844)
 	_run_test("loose biome: a stone keeps its kind and spot whether or not a tree stands near", _test_kind_stable)
-	_run_test("loose biome: the newcomer grounds yield a stone near the centre, and no branch without a tree in reach", _test_newcomer)
+	_run_test("loose biome: the newcomer grounds yield a stone near the centre, and a branch only where the chunk grows trees", _test_newcomer)
 	_run_test("loose biome: every biome that grows trees has a TREES_BY_BIOME species entry to grow them", _test_tree_biomes)
 	_run_test("loose biome: an item whose jittered spot lies across a biome border takes the biome of that spot", _test_border_biome)
 
@@ -135,7 +135,7 @@ func _test_newcomer() -> void:
 	var n := int(reach / LooseItemSlice.TILE)
 	var tx0 := floori(c.x / LooseItemSlice.TILE)
 	var tz0 := floori(c.y / LooseItemSlice.TILE)
-	# The real tree check of a slice with no trees loaded: no branch can be placed, so the ground falls back to stone.
+	# The real tree check (#836: the tree slice's pure per-chunk roll): a branch lies only in a chunk that grows trees.
 	var ts := TreeSliceScript.new()
 	var l := LooseItemSlice.new()
 	l.tree_slice = ts
@@ -145,8 +145,11 @@ func _test_newcomer() -> void:
 			var it := LooseItemSlice.placed_item(SEED, tx0 + dx, tz0 + dz, 0, "TemperateForest", tree_near)
 			if not it.is_empty() and (it["xz"] as Vector2).distance_to(c) <= reach:
 				kinds[it["kind"]] = true
+				if it["kind"] == StoneTools.BRANCH:
+					var xz: Vector2 = it["xz"]
+					var chunk := Vector2i(floori(xz.x / TerrainSlice.CHUNK_METERS), floori(xz.y / TerrainSlice.CHUNK_METERS))
+					assert_true(ts.tree_count_for(chunk, "") > 0, "a branch only in a chunk that grows trees")
 	assert_true(kinds.has(StoneTools.LOOSE_STONE), "a stone lies near a newcomer centre")
-	assert_false(kinds.has(StoneTools.BRANCH), "no branch lies near the centre with no tree in reach")
 	l.free()
 	ts.free()
 

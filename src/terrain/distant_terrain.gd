@@ -255,6 +255,16 @@ func covers_chunk(chunk: Vector2i) -> bool:
 func fill_count() -> int:
 	return _fills.size()
 
+## #801: the ground slope (degrees) at lattice point (i, j) of an `n`×`n` height lattice with `cell` metres between
+## points: a central difference inside, a one-sided one on the edge (the divisor is the points' real distance), so a
+## plane of gradient g reads atan(g) everywhere. It replaced a forward difference at `SLOPE_STEP`; the colours at the
+## slope thresholds moved slightly, which is intended.
+static func lattice_slope_deg(heights: PackedFloat32Array, n: int, cell: float, i: int, j: int) -> float:
+	var h := heights[j * n + i]
+	var gx := (heights[j * n + mini(i + 1, n - 1)] - heights[j * n + maxi(i - 1, 0)]) / (cell * float(mini(i + 1, n - 1) - maxi(i - 1, 0)))
+	var gz := (heights[mini(j + 1, n - 1) * n + i] - heights[maxi(j - 1, 0) * n + i]) / (cell * float(mini(j + 1, n - 1) - maxi(j - 1, 0)))
+	return DistantPaint.slope_deg(h, h + gx * DistantPaint.SLOPE_STEP, h + gz * DistantPaint.SLOPE_STEP)
+
 ## The patch for `chunk`: `FILL_CELLS`² quads over its 32 m square, heights as the ring's (`ground_at`).
 static func build_fill_mesh(seed_v: int, w: float, chunk: Vector2i, snap: Dictionary = {}) -> ArrayMesh:
 	return fill_mesh_of(build_fill_arrays(seed_v, w, chunk, snap))
@@ -283,9 +293,7 @@ static func build_fill_arrays(seed_v: int, w: float, chunk: Vector2i, snap: Dict
 	for j in n:
 		for i in n:
 			var h := heights[j * n + i]
-			var gx := (heights[j * n + mini(i + 1, n - 1)] - heights[j * n + maxi(i - 1, 0)]) / (cell * float(mini(i + 1, n - 1) - maxi(i - 1, 0)))
-			var gz := (heights[mini(j + 1, n - 1) * n + i] - heights[maxi(j - 1, 0) * n + i]) / (cell * float(mini(j + 1, n - 1) - maxi(j - 1, 0)))
-			painter.prime(x0 + float(i) * cell, z0 + float(j) * cell, h, DistantPaint.slope_deg(h, h + gx * DistantPaint.SLOPE_STEP, h + gz * DistantPaint.SLOPE_STEP))
+			painter.prime(x0 + float(i) * cell, z0 + float(j) * cell, h, lattice_slope_deg(heights, n, cell, i, j))
 	for j in FILL_CELLS:
 		for i in FILL_CELLS:
 			_add_quad(vertices, colors, normals, indices, sea, painter,

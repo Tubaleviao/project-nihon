@@ -155,6 +155,7 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		"carcasses":       root._carcass.to_data() if root._carcass != null else {},
 		"weather":         root._weather.to_data() if root._weather != null else [],
 		"looseGen":        root._loose.gens_data() if root._loose != null else {},   # Phase 318
+		"loosePlacement":  root._loose.PLACEMENT_VERSION if root._loose != null else 0,   # #836
 		"looseTaken":      root._loose.taken_data() if root._loose != null else {},   # #634: picked loose items keep regrowing
 		# Phase 138 — tree clears the host could not pin in a record yet (see TreeSlice._pending_spots).
 		"treeSpots":       root._tree.pending_spots_to_data() if root._tree != null else {},

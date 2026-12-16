@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 304 — the camera never goes into the ground: `CameraClearance` against a dug pit, a missing collider
 ## (the voxel field alone is read) and flat open ground.
 
+const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
 const CameraClearance := preload("res://src/player/camera_clearance.gd")
 const AIM := Vector3(16.25, 2.0, 16.25)   # the middle of a tile on the flat 2 m chunk
 
@@ -12,6 +13,7 @@ func register() -> void:
 	_run_test("camera clearance: the arm moves in at once and eases back out", _test_smooth)
 	_run_test("camera clearance: the voxel fallback reads logical columns after a scene origin shift", _test_shifted_origin)
 	_run_test("camera clearance: tile runs are kept across frames for KEEP_MS (#787)", _test_tile_runs_kept)
+	_run_test("camera clearance: #786 an overlapping cast (fraction 0) gives MIN_ARM, a safe fraction is used without RADIUS added back", _test_786_arm_from_fraction)
 	_run_test("camera clearance: a still arm keeps its length for KEEP_MS, a moved or expired one reads again", _test_kept_arm)
 
 func _pit() -> VoxelSlice:
@@ -106,6 +108,12 @@ func _test_tile_runs_kept() -> void:
 	reuse["tile_runs_at"] = Time.get_ticks_msec() - CameraClearance.KEEP_MS - 5
 	CameraClearance.voxel_length(v, logical, b, 24.0, Vector3.ZERO, reuse)
 	assert_true(Time.get_ticks_msec() - int(reuse["tile_runs_at"]) < CameraClearance.KEEP_MS, "an expired table is read again and stamped anew")
+	# #841: a surface drawn or changed (the generation moves) drops the kept table, so an edit is not read stale
+	var kept: Dictionary = reuse["tile_runs"]
+	ChunkSurface.generation += 1
+	CameraClearance.voxel_length(v, logical, b, 24.0, Vector3.ZERO, reuse)
+	assert_false(is_same(reuse["tile_runs"], kept), "#841 a new surface generation reads the tiles again")
+	assert_eq(reuse["tile_runs_gen"], ChunkSurface.generation, "#841 the table is stamped with the generation")
 	v.free()
 
 ## The cast and the voxel walk are kept while the arm holds still (a player crafting or fighting in place); the
@@ -134,3 +142,10 @@ func _test_kept_arm() -> void:
 	assert_true(CameraClearance.target_length(arm, 20.0, v, Vector3.ZERO, 0.3, kept) != 5.5, "so does a kept length older than KEEP_MS")
 	arm.free()
 	v.free()
+
+func _test_786_arm_from_fraction() -> void:
+	var c := CameraClearance
+	assert_eq(c.arm_from_fraction(0.0, 12.0, 0.4), c.MIN_ARM, "an overlapping start clamps to MIN_ARM")
+	assert_true(absf(c.arm_from_fraction(0.5, 12.0, 0.3) - 6.0) < 0.0001, "clearance equal to RADIUS: the safe fraction as it is")
+	assert_true(absf(c.arm_from_fraction(0.5, 12.0, 0.4) - (6.0 - 0.1)) < 0.0001, "only the clearance beyond RADIUS is backed off")
+	assert_eq(c.arm_from_fraction(1.0, 12.0, 0.0), 12.0, "never longer than the zoom distance")

@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("bake progress: stage shares sum to one and the overall share only grows", _test_progress_shares)
 	_run_test("bake progress: the bake reports forward through its stages and ends done, bytes equal without a callback", _test_progress_monotonic_bytes)
 	_run_test("bake progress: the GDScript bake reports too and equals the plain one", _test_progress_gd)
+	_run_test("bake cancel: a cancelled bake returns before the job ends and saves nothing (#841)", _test_cancel)
 	_run_test("bake progress: a job bakes on a thread, reports done and leaves the file ensure reads", _test_job_thread)
 	_run_test("bake progress: plan_for follows the grid limits", _test_plan_for)
 	_run_test("bake save: the checksum is written, no temp file is left, and a second save replaces the first", _test_save_atomic)
@@ -168,3 +169,25 @@ func _test_screen_keys() -> void:
 	screen.show_progress(&"terrain", 0.5, 0.4)
 	assert_true(screen.get_node("BakeRoot").get_child_count() > 0, "the screen builds its panel")
 	screen.free()
+
+## #841 - quit must not wait out an orphaned bake: `cancel` stops it at its next check and nothing is saved.
+func _test_cancel() -> void:
+	var dir := "user://test_bake_cancel"
+	var circ := float(W) * Bake.CELL_M
+	var plan := BakeJobScript.plan_for(12, circ, Bake.BAKE_VERSION, dir)
+	DirAccess.remove_absolute(str(plan.path))
+	DirAccess.remove_absolute(str(plan.path) + ".sha256")
+	var r := Bake.ensure(str(plan.path), 12, W, H, circ, Bake.RIVER_FLOW, "", Callable(), Bake.BAKE_VERSION, func() -> bool: return true)
+	assert_true(bool(r.get("cancelled", false)) and (r.bake as Dictionary).is_empty(), "ensure returns a cancelled, empty result")
+	assert_false(FileAccess.file_exists(str(plan.path)), "a cancelled bake saves no file")
+	var job := BakeJobScript.new()
+	job.plan = plan
+	job.cancel()
+	assert_true(job.is_cancelled(), "the job remembers the cancel")
+	var t0 := Time.get_ticks_msec()
+	assert_true(job.start(), "the job starts")
+	var jr := job.finish()
+	assert_true(bool(jr.get("cancelled", false)), "the cancelled job reports it")
+	assert_true(Time.get_ticks_msec() - t0 < 5000, "finish returns without the whole bake")
+	assert_false(FileAccess.file_exists(str(plan.path)), "the job saved no file")
+	DirAccess.remove_absolute(dir)

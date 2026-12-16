@@ -22,6 +22,7 @@ func register() -> void:
 	_run_test("disk cache: a build is stored under the key of the state it was dispatched from (#679)", _test_key_at_dispatch)
 	_run_test("disk cache: a later session reads the generator's heightmap instead of generating", _test_gen_layer)
 	_run_test("disk cache: a changed mesher script digest changes the mesh key, not the gen key (#759)", _test_mesher_digest)
+	_run_test("disk cache: the digest carries the export's build id (#841)", _test_digest_build_id)
 	_run_test("disk cache: probe answers from the key index without reading a region file (#759)", _test_probe_index)
 	_run_test("disk cache: a generated heightmap is written by a cache worker after the build, once (#759)", _test_gen_write_deferred)
 	_run_test("disk cache: a short heightmap is never stored (the native builders read it unchecked)", _test_short_heightmap_not_stored)
@@ -392,3 +393,21 @@ func _test_gen_write_deferred() -> void:
 	assert_false(cm._m1.flush_gen_write({ "result": [null, hm, 0] }), "a result with no carried map queues nothing")
 	_free_rig(rig)
 	_rm(d)
+
+## #841 - an export whose sources are unreadable and whose version is unchanged still keys meshes by its build id.
+func _test_digest_build_id() -> void:
+	var old: Variant = ProjectSettings.get_setting("application/config/build_id", "")
+	DiskChunkCache._digest = ""
+	ProjectSettings.set_setting("application/config/build_id", "build-A")
+	var a := DiskChunkCache.mesher_digest()
+	var key_a := DiskChunkCache.key_of([1])
+	DiskChunkCache._digest = ""
+	ProjectSettings.set_setting("application/config/build_id", "build-B")
+	var b := DiskChunkCache.mesher_digest()
+	assert_eq(DiskChunkCache.build_id(), "build-B", "the build id is read from the project setting")
+	assert_true(a != b, "another build id is another digest")
+	assert_true(DiskChunkCache.key_of([1]) != key_a, "and another mesh key")
+	DiskChunkCache._digest = ""
+	ProjectSettings.set_setting("application/config/build_id", old)
+	assert_eq(DiskChunkCache.key_of([1]) , DiskChunkCache.key_of([1]), "the digest settles again")
+	DiskChunkCache._digest = ""

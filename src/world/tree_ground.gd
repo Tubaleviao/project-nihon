@@ -34,7 +34,7 @@ static func unwire(slice: Node) -> void:
 
 ## Re-place the standing trees under a freshly drawn `surface`.
 static func replace_under(surface: Node, slice: Node) -> void:
-	if not slice.is_inside_tree() or not (surface is Node3D):
+	if not slice.is_inside_tree() or not (surface is Node3D) or not (surface as Node3D).is_inside_tree():
 		return
 	var rect := DrawnGround.logical_rect(surface as Node3D, slice._origin.value)
 	if not rect.has_area():

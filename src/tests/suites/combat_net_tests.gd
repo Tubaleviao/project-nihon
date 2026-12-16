@@ -251,7 +251,8 @@ func _test_crowd_rate_limit() -> void:
 	for i in crowd:
 		assert_eq(int(accepted.get("crowd%d" % i, 0)), per_second, "attacker %d lands one swing per gap, no more (%d a second)" % [i, per_second])
 	assert_eq(rounds.size(), crowd * per_second, "the crowd's rounds are the sum of its own clocks")
-	assert_true(2 * rounds.size() <= 2 * crowd * per_second, "two combat_hit packets per swing stay within the crowd's budget of %d a second" % (2 * crowd * per_second))
+	# #841: the swing and impact packets are sent by the networking slice (not wired in this rig, and `net_harness.sh`
+	# covers the real wire); the sum of the crowd's own rounds above is the bound, a second assert would only restate it.
 	_free_host_rig(r)
 
 func _test_host_checks_swing() -> void:

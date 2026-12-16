@@ -58,6 +58,11 @@ static func overall(stage: StringName, fraction: float) -> float:
 	return clampf(done + STAGE_WEIGHTS[i] * clampf(fraction, 0.0, 1.0), 0.0, 1.0)
 
 
+## #841: true when `cancel` (a Callable returning bool, called from the baking thread) says the bake is not wanted.
+static func _cancelled(cancel: Callable) -> bool:
+	return cancel.is_valid() and bool(cancel.call())
+
+
 static func _report(progress: Callable, stage: StringName, fraction: float) -> void:
 	if progress.is_valid():
 		progress.call(stage, fraction)
@@ -406,7 +411,7 @@ static func sample_height(b: Dictionary, cell: float, x: float, z: float) -> flo
 
 ## The base height grid, in mm, sampled from `WorldShape.height` at the centre of each `cell_m` cell:
 ## `w` cells round the circumference `circumference_m` and `h` cells from pole to pole.
-static func base_grid(seed_v: int, w: int, h: int, circumference_m: float, progress: Callable = Callable()) -> PackedInt32Array:
+static func base_grid(seed_v: int, w: int, h: int, circumference_m: float, progress: Callable = Callable(), cancel: Callable = Callable()) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	out.resize(w * h)
 	var cell := circumference_m / float(w)
@@ -414,6 +419,8 @@ static func base_grid(seed_v: int, w: int, h: int, circumference_m: float, progr
 	for z in h:
 		if z % 16 == 0:
 			_report(progress, &"grid", float(z) / float(h))
+			if _cancelled(cancel):   # #841: a cancelled bake stops at the next 16 rows
+				return PackedInt32Array()
 		for x in w:
 			var m: float = WorldShape.height(seed_v, (float(x) + 0.5) * cell, (float(z) + 0.5) * cell - half, circumference_m)
 			out[z * w + x] = roundi(m * 1000.0)
@@ -424,8 +431,13 @@ static func base_grid(seed_v: int, w: int, h: int, circumference_m: float, progr
 ## Bake the planet for `seed_v` on a `w` x `h` grid; `river_flow` is the flow that makes a river.
 ## The result carries the biome field (Phase 302), read from the eroded heights.
 ## `version` picks the algorithm (`profile`): a Phase 245 bake carries no biome byte.
-static func bake_planet(seed_v: int, w: int, h: int, circumference_m: float, river_flow: int, progress: Callable = Callable(), version: int = BAKE_VERSION) -> Dictionary:
-	var b := bake(base_grid(seed_v, w, h, circumference_m, progress), w, h, roundi(WorldShape.sea_level() * 1000.0), river_flow, progress, version)
+static func bake_planet(seed_v: int, w: int, h: int, circumference_m: float, river_flow: int, progress: Callable = Callable(), version: int = BAKE_VERSION, cancel: Callable = Callable()) -> Dictionary:
+	var grid := base_grid(seed_v, w, h, circumference_m, progress, cancel)
+	if grid.is_empty() or _cancelled(cancel):
+		return {}
+	var b := bake(grid, w, h, roundi(WorldShape.sea_level() * 1000.0), river_flow, progress, version)
+	if _cancelled(cancel):
+		return {}
 	if not bool(profile(version).biome):
 		return b
 	b["biome"] = biome_field(b, seed_v, circumference_m, load("res://src/terrain/terrain_slice.gd").BIOME_KEYS, progress)
@@ -528,7 +540,7 @@ static func file_path(dir: String, seed_v: int, worldgen_version: int, w: int, h
 ## client does with the host's hash) not the one the host announced; a fresh bake is saved to `path`.
 ## Returns { bake, hash, loaded } (`loaded`: read from the file, not baked now). `version` is the bake version
 ## (`profile`) a fresh bake runs; `path` should name the same version (`file_path`).
-static func ensure(path: String, seed_v: int, w: int, h: int, circumference_m: float, river_flow: int, expected_hash: String = "", progress: Callable = Callable(), version: int = BAKE_VERSION) -> Dictionary:
+static func ensure(path: String, seed_v: int, w: int, h: int, circumference_m: float, river_flow: int, expected_hash: String = "", progress: Callable = Callable(), version: int = BAKE_VERSION, cancel: Callable = Callable()) -> Dictionary:
 	_report(progress, &"load", 0.0)
 	sweep_stale_tmp(path)
 	var b := load_file(path, version)
@@ -538,7 +550,9 @@ static func ensure(path: String, seed_v: int, w: int, h: int, circumference_m: f
 			_report(progress, &"save", 1.0)
 			return { "bake": b, "hash": hash_now, "loaded": true }
 	_report(progress, &"load", 1.0)
-	b = bake_planet(seed_v, w, h, circumference_m, river_flow, progress, version)
+	b = bake_planet(seed_v, w, h, circumference_m, river_flow, progress, version, cancel)
+	if b.is_empty():   # #841: cancelled (`cancel` returned true): nothing is saved, the result says so
+		return { "bake": {}, "hash": "", "loaded": false, "cancelled": true }
 	_report(progress, &"save", 0.0)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	save(b, path)

@@ -386,6 +386,8 @@ var _orphan_jobs: Array = []
 func _exit_tree() -> void:
 	_abandon_bake_job()
 	for job in _orphan_jobs:
+		(job as BakeJob).cancel()   # #841: quit does not wait out an orphaned bake
+	for job in _orphan_jobs:
 		(job as BakeJob).finish()
 	_orphan_jobs.clear()
 

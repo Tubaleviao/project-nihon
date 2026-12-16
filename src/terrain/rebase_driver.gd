@@ -8,6 +8,7 @@ extends RefCounted
 
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Diag := preload("res://src/core/diag.gd")
+const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
 
 ## Nodes with a `shift_scene(Vector3)`: the voxel slice, tree, creature and station slices, the player.
 var targets: Array = []
@@ -35,6 +36,7 @@ func rebase_to(new_origin: Vector2i) -> Vector3:
 	var shift := WorldPos.rebase_shift(origin_chunk, new_origin)
 	if shift == Vector3.ZERO:
 		return shift
+	ChunkSurface.generation += 1   # #841: every drawn surface moves, so `DrawnGround`'s cell index is rebuilt at once
 	for t in targets:
 		if t == null:
 			continue
