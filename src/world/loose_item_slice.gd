@@ -47,6 +47,8 @@ var render_visuals: bool = true
 var local_position: Callable = Callable()
 ## `(Vector2) -> float`: the ground height.
 var height_fn: Callable = Callable()
+## The time one continuation may spend reading drawn heights (tests set it to prove the stop).
+var draw_budget_us := DRAW_BUDGET_US
 ## `() -> Vector3`: the scene origin offset (what `DrawnGround` reads the drawn ground against).
 var origin_fn: Callable = Callable()
 ## Phase 305: the drawn height of each item read so far (by id), the surfaces of the redraw in hand, its origin and time budget.
@@ -121,8 +123,7 @@ func attach(root: Node) -> void:
 	tree_slice = root._tree
 	height_fn = root._terrain.get_height_at   # logical: existence, reach and grounds never depend on what is drawn
 	origin_fn = func() -> Vector3: return root._voxel._origin.value
-	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
-		GameBus.ground_drawn.connect(_on_ground_drawn)   # redraw on the new mesh
+	_connect_ground()   # redraw on the new mesh
 	inventory_slice = root._inventory
 	player_registry = root._registry
 	networking = root._networking
@@ -154,6 +155,16 @@ func _on_ground_drawn(surface: Node) -> void:
 	if is_finite(_drawn_from.x) and not rect.intersects(Rect2(_drawn_from - Vector2(reach, reach), Vector2(reach, reach) * 2.0)):
 		return
 	_ground_stale = true
+
+func _connect_ground() -> void:
+	if not GameBus.ground_drawn.is_connected(_on_ground_drawn):
+		GameBus.ground_drawn.connect(_on_ground_drawn)
+
+## #786: connected where `_exit_tree` disconnects, so a slice removed and added again still redraws on a new mesh.
+func _enter_tree() -> void:
+	if origin_fn.is_valid():
+		_connect_ground()
+		_ground_stale = true   # the surfaces may have changed while it was out of the tree
 
 func _exit_tree() -> void:
 	if GameBus.ground_drawn.is_connected(_on_ground_drawn):
@@ -786,7 +797,10 @@ func _reread_ground() -> void:
 func _continue_reads() -> void:
 	_since_continue = 0.0
 	_more_to_read = false
-	_budget_end_us = Time.get_ticks_usec() + DRAW_BUDGET_US
+	if not height_fn.is_valid():
+		_unread = []   # #801: nothing to read the drawn ground against
+		return
+	_budget_end_us = Time.get_ticks_usec() + draw_budget_us
 	var left: Array = []
 	for e in _unread:
 		if Time.get_ticks_usec() > _budget_end_us:

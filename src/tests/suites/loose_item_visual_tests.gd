@@ -16,6 +16,8 @@ func register() -> void:
 	_run_test("loose items: the tile cache answers as the generator does and drops itself when the height function changes", _test_tile_cache)
 	_run_test("loose items: a tree change drops only the cached tiles near its chunk", _test_tile_drop)
 	_run_test("loose items: the drawn-height read stops at its budget, asks for a continuation and reads only the missing items (#789)", _test_item_y_budget)
+	_run_test("loose items: #801 a continuation calls height_fn at most its budget allows and a redraw without height_fn reads nothing", _test_continue_budget_801)
+	_run_test("loose items: #786 a slice removed and added again still redraws on a new mesh", _test_reenter_786)
 	_run_test("loose items: the tree version counter moves on a reset and a take reports every chunk", _test_tree_version)
 
 func _drawn() -> Dictionary:
@@ -161,4 +163,43 @@ func _test_item_y_budget() -> void:
 	assert_false(l._more_to_read, "nothing is left to read")
 	assert_true(l._unread.is_empty(), "the unread list is drained")
 	node.free()
+	l.free()
+
+## #801 — with a spent budget `_continue_reads` never asks `height_fn`; without a `height_fn` it leaves nothing queued.
+func _test_continue_budget_801() -> void:
+	var calls := [0]
+	var l := LooseItemSlice.new()
+	l.height_fn = func(_p: Vector2) -> float:
+		calls[0] += 1
+		return 3.0
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 5
+	for i in 5:
+		l._unread.append([mm, i, "x%d" % i, Vector2(float(i), 1.0), Basis.IDENTITY, 0.0, 0.0])
+	l.draw_budget_us = -10000000   # already spent when the continuation starts
+	l._continue_reads()
+	assert_eq(calls[0], 0, "a spent budget asks height_fn for none")
+	assert_eq(l._unread.size(), 5, "every item stays queued")
+	assert_true(l._more_to_read, "a continuation is still wanted")
+	l.height_fn = Callable()
+	l._continue_reads()
+	assert_false(l._more_to_read, "no height_fn: nothing to continue")
+	assert_true(l._unread.is_empty(), "no height_fn: nothing stays queued")
+	l.free()
+
+## #786 — removed from the tree and added again, the slice listens to `ground_drawn` again and marks itself stale.
+func _test_reenter_786() -> void:
+	var l := LooseItemSlice.new()
+	l.origin_fn = func() -> Vector3: return Vector3.ZERO
+	add_child(l)
+	l._connect_ground()
+	assert_true(GameBus.ground_drawn.is_connected(l._on_ground_drawn), "connected while in the tree")
+	remove_child(l)
+	assert_false(GameBus.ground_drawn.is_connected(l._on_ground_drawn), "disconnected on exit")
+	l._ground_stale = false
+	add_child(l)
+	assert_true(GameBus.ground_drawn.is_connected(l._on_ground_drawn), "connected again on re-entry")
+	assert_true(l._ground_stale, "re-placed on the next frame")
+	remove_child(l)
 	l.free()
