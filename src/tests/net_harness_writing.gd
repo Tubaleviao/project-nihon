@@ -5,6 +5,7 @@ extends RefCounted
 
 const WritingRules := preload("res://src/technology/writing_rules.gd")
 const TAG := "write_book_at_station"
+const READY := "book_write"   # the ready id is "harness_ready:" + this, and a harvest id is at most 32 characters
 const DETAIL := "book-written-at-station"
 const BOOK := "BookTechBasicCarpentry"
 const TECH := "TechBasicCarpentry"
@@ -23,7 +24,7 @@ func write_book_at_station(h: Node) -> void:
 			pack.add_item(item, int(cost[item]))
 		h._root._technology.learn("technology", TECH, bound)
 		h._root._chest_wiring._push_inventory(bound)
-		var came: bool = await h._await_client_ready(TAG, bound)
+		var came: bool = await h._await_client_ready(READY, bound)
 		await h._await_settle(1.0 * h._time_scale)
 		var at: Variant = h._root._chest_wiring.player_pos(bound)
 		var placed := ""
@@ -52,7 +53,7 @@ func write_book_at_station(h: Node) -> void:
 	await h._await_settle(2.0 * h._time_scale)
 	var announced := {}
 	var found: bool = await h._await_until(func() -> bool:
-		h._announce_ready(TAG, announced)
+		h._announce_ready(READY, announced)
 		for st: Dictionary in h._root._station.get_all_stations():
 			if str(st.get("type", "")) == STATION:
 				return true
