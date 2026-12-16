@@ -298,6 +298,16 @@ func _anchor_for(spawn: Dictionary) -> Dictionary:
 	var row := TerrainSlice.pole_chunks() + TerrainSlice.FOLD_MARGIN_CHUNKS - StressRules.POLE_START_CHUNKS
 	return { "chunk": Vector2i((at["chunk"] as Vector2i).x, row), "local": Vector3(16.0, TerrainSlice.pole_field() + 1.0, 0.0) }
 
+## The scenario takes over a walking bot where it stands now: its anchor becomes the position it reports, then it is
+## held there. Setting `hold` alone snaps the report back onto the anchor (up to `CLUSTER_RADIUS` away), a jump the
+## host answers with a pull-back teleport.
+func hold_here(bot: Dictionary) -> void:
+	if bool(bot.get("hold", false)) or (bot["anchor"] as Dictionary).is_empty():
+		bot["hold"] = true
+		return
+	bot["anchor"] = _position(bot, _clock_s - float(bot["due_s"]))
+	bot["hold"] = true
+
 ## The bot's position `t` seconds into the pattern: the anchor plus the pattern's offset, folded back
 ## onto the planet the way a walking client folds itself (`TerrainSlice.fold_world_pos`).
 func _position(bot: Dictionary, t_pattern: float) -> Dictionary:
