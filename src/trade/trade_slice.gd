@@ -82,6 +82,8 @@ const NEAREST := "@nearest"
 var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 ## party id -> Vector3 or null (set by game_root; null skips the range check).
 var position_of: Callable = Callable()
+## Phase 330 — peer id -> party id ("player" for the host body), "" when unknown.
+var party_of_peer: Callable = Callable()
 ## The local body: its `trade_hold` is assigned ONLY from here (Phase 331).
 var player_slice: Node = null
 var _registry: Node = null
@@ -255,6 +257,10 @@ func request_trade(from: String, to: String) -> Dictionary:
 		to = nearest_to(from)
 		if to == "":
 			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
+	elif to.begins_with("@peer:"):   # Phase 330: the player menu names its target by peer; the host resolves it
+		to = party_of_peer.call(int(to.substr(6))) if party_of_peer.is_valid() else ""
+		if to == "":
+			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
 	if from == to or from == "" or to == "":
 		return { "trade_id": "", "success": false, "reason": "trade.refused.self", "state": "failed" }
 	if in_trade(from) or in_trade(to) or _has_request_between(from, to):
@@ -347,6 +353,10 @@ func expire_requests() -> void:
 func bind(player: Node, registry: Node, networking: Node = null) -> void:
 	player_slice = player
 	_registry = registry
+	party_of_peer = func(peer: int) -> String:
+		if peer == 1:
+			return "player" if networking != null and networking.is_host() else ""
+		return networking.get_player_id(peer) if networking != null else ""
 	position_of = func(party: String) -> Variant:
 		if _is_local(party):
 			return player_slice.get_position() if player_slice != null and is_instance_valid(player_slice) else null

@@ -39,6 +39,7 @@ const StationSlice     := preload("res://src/world/station_slice.gd")
 const TreeSlice        := preload("res://src/world/tree_slice.gd")
 const MarketSlice      := preload("res://src/world/market_slice.gd")
 const TradeSlice       := preload("res://src/trade/trade_slice.gd")
+const FriendSlice      := preload("res://src/social/friend_slice.gd")
 const ProposalSlice    := preload("res://src/governance/proposal_slice.gd")
 const UiSlice          := preload("res://src/ui/ui_slice.gd")
 const ChatSlice        := preload("res://src/chat/chat_slice.gd")
@@ -147,6 +148,7 @@ var _loose:       Node   # Phase 261 — LooseItemSlice
 var _rebase: RebaseDriver = null
 var _market:      MarketSlice
 var _trade:       TradeSlice
+var _friend:      FriendSlice   # Phase 330
 var _proposal:    ProposalSlice
 var _ui:          UiSlice
 var _chat:        ChatSlice
@@ -334,6 +336,7 @@ func _build_and_boot() -> void:
 	_tree        = TreeSlice.new()
 	_market      = MarketSlice.new()
 	_trade       = TradeSlice.new()
+	_friend      = FriendSlice.new()
 	_proposal    = ProposalSlice.new()
 	_ui          = UiSlice.new()
 	_chat        = ChatSlice.new()
@@ -388,7 +391,7 @@ func _build_and_boot() -> void:
 
 	# The UI (Phase 14) is presentation only, so a headless dedicated server (Phase 27) keeps it out of the
 	# tree — its _ready() would otherwise build windows nothing can render or click.
-	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _fishing_wiring.make_slice(self), _writing]
+	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _friend, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _fishing_wiring.make_slice(self), _writing]
 	if not _is_server:
 		slices.append(_ui)
 		_rebase = RebaseDriver.new([_voxel, _tree, _creature, _station, _player, _loot, _carcass, _character, _loose, _vehicle_wiring.slice])
@@ -477,7 +480,7 @@ func _build_and_boot() -> void:
 		_ui.technology_slice      = _technology
 		_ui.market_slice          = _market
 		_ui.proposal_slice        = _proposal
-		_ui.trade_slice           = _trade; _ui.party_name_of = func(p: String) -> String: return _registry.character_name(_registry.local_player_id if p == "player" else p)   # Phase 292
+		_ui.trade_slice           = _trade; _ui.friend_slice = _friend; _ui.party_name_of = func(p: String) -> String: return _registry.character_name(_registry.local_player_id if p == "player" else p)   # Phase 292
 		_ui.voxel_slice           = _voxel
 		_ui.player_slice          = _player; _ui.station_slice = _station   # Phase 269: the station window's stations
 		_ui.map_window.minimap       = _minimap
@@ -521,6 +524,7 @@ func _build_and_boot() -> void:
 	_tree.is_authoritative      = not _is_client; _loose.is_authoritative = not _is_client; _loot.is_authoritative = not _is_client
 	_market.is_authoritative    = not _is_client
 	_trade.is_authoritative     = not _is_client
+	_friend.is_authoritative = not _is_client; _friend.bind(_player, _registry, _networking)   # Phase 330
 	_trade.bind(_player, _registry, _networking)   # Phase 331: the body whose trade_hold it writes, the registry its range check reads
 	_proposal.is_authoritative  = not _is_client
 	# Phase 33 — a client owns no player records: the host mints ids, keeps the

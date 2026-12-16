@@ -862,6 +862,14 @@ signal trade_completed(trade: Dictionary)
 ## a trade between two parties.
 signal trade_start_intent(party_a: String, party_b: String)
 
+## Phase 330 — friend requests from the player menu. Client → host: ask `to` (a party id or "@peer:<id>") / answer a request.
+signal friend_request_intent(from: String, to: String)
+signal friend_answer_intent(request_id: String, party: String, accept: bool)
+## A request addressed to the LOCAL body (the host itself, or a client once the host's packet lands): the UI shows Accept / Decline.
+signal friend_request_received(request_id: String, from_name: String)
+## Host: a request addressed to a REMOTE player — networking sends it to that peer.
+signal friend_request_notify(request_id: String, to_party: String, from_name: String)
+
 ## Client → host: a non-authoritative slice wants to set or replace an offer
 ## (covers both propose and counter-offer).
 signal trade_propose_intent(trade_id: String, party: String, give: Dictionary, want: Dictionary)
