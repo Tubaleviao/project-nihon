@@ -6,6 +6,7 @@ extends RefCounted
 ## around the camera (in its right/up basis) that must be clear too. A camera position is clear when none of them
 ## lies inside a solid run of the voxel column under it.
 
+const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 
 ## Radius of the sphere cast and of the ring of probe points: wider than the near plane's half diagonal
@@ -124,12 +125,13 @@ static func voxel_length(voxel_slice: Object, from: Vector3, basis: Basis, dista
 	if reuse is Dictionary:
 		var now := Time.get_ticks_msec()
 		var held: Dictionary = reuse.get("tile_runs", {})
-		if now - int(reuse.get("tile_runs_at", now)) > KEEP_MS or reuse.get("tile_runs_slice") != voxel_slice:
+		# #841: also dropped when a surface was drawn or changed (`ChunkSurface.generation`), so an edit is not read stale.
+		if now - int(reuse.get("tile_runs_at", now)) > KEEP_MS or reuse.get("tile_runs_slice") != voxel_slice \
+				or reuse.get("tile_runs_gen") != ChunkSurface.generation:
 			held = {}
 			reuse["tile_runs_at"] = now
 			reuse["tile_runs_slice"] = voxel_slice
-		elif not reuse.has("tile_runs_at"):
-			reuse["tile_runs_at"] = now
+			reuse["tile_runs_gen"] = ChunkSurface.generation
 		reuse["tile_runs"] = held
 		cache = held
 	var runs_at := func(xz: Vector2) -> Array:

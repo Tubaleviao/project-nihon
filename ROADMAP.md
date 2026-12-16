@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,16 +40,16 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 335 | Terrain and loose items cleanup sweep |
-| 2 | 336 | The friends list: kept across restarts, online at a glance, a whisper away |
-| 3 | 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host |
-| 4 | 338 | Farming: tilled soil, seeds and a harvest |
-| 5 | 339 | Ruins: small deterministic ruins found in the wild |
-| 6 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 7 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 336 | The friends list: kept across restarts, online at a glance, a whisper away |
+| 2 | 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host |
+| 3 | 338 | Farming: tilled soil, seeds and a harvest |
+| 4 | 339 | Ruins: small deterministic ruins found in the wild |
+| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **335 done.** The cleanup sweep of #841, #786, #836 and #801 (see the phase section for what was fixed and what was kept).
 - **335–339 added (autopilot, 2026-12-16).** 335 first: its four issues touch the cache, drawn-ground and loose-item
   code that 338 (tilled soil, crops on the drawn ground) and 339 (ruin blocks in chunk records) build on. 336 and 337
   are the social and identity follow-ons of 330 and 228. 338 and 339 are two-PR phases (fabric, then runtime) and
@@ -1517,7 +1517,7 @@ Writing Station the player builds.
 - Suite: every new key exists in both `en` and `pt_BR`.
 - Net harness step: a client writes a book at a station and receives it.
 
-## Phase 335 — Terrain and loose items cleanup sweep: the chunk cache, the drawn ground and loose items
+## Phase 335 — Terrain and loose items cleanup sweep: the chunk cache, the drawn ground and loose items (done)
 
 Filed by autopilot on 2026-12-16. Four review leftovers share the same code: the disk chunk cache and the planet bake
 (`disk_chunk_cache.gd`, `terrain_slice.gd`, `chunk_build_queue.gd`), the drawn-ground probe (`drawn_ground.gd`,
@@ -1547,6 +1547,24 @@ the four issues is resolved: fixed with a test, or kept with a reason recorded o
 - **#801 (PR #800, loose items drawing):** `_continue_reads` stops at the budget before calling `height_fn`; nothing is
   queued in `_unread` without a valid `height_fn`; a test pins the fill-slope intent in `build_fill_mesh`. The Perf and
   `stress_clan` items are checked against the current nightly: closed with the run that passes, or kept with the log.
+
+**Outcome (autopilot, 2026-12-16).** Fixed with a registered test named with the issue number: #841 build id in
+`mesher_digest` (warmed at boot), bake cancel (`PlanetBake.ensure(cancel)`, `BakeJob.cancel`), cover planned when the ring
+shrinks into range, the `_scan` header read under the cache lock, the snapshot serial, `ChunkSurface.generation` bumped
+in `VoxelSlice.shift_scene`, the edit-blind and dead-branch tile runs in `CameraClearance`; #786 the loose item draw height
+follows a moved surface, `ground_drawn` connected in `_enter_tree`, `is_inside_tree()` guard, `height_at` one sample,
+the camera overlap case, the dead `camera_arm_length`, the docstrings; #836 branch existence is the tree slice's pure
+per-chunk roll (`tree_count_for`, so host and client agree whatever trees each has loaded; `tree_proximity.gd` removed),
+`_next_gen` judges the tile as it will be, the placement version is saved (`loosePlacement`), the `TreeSlice` version
+counter test; #801 the guards and tests, the fill slope pinned by `DistantTerrain.lattice_slope_deg`.
+**Kept, with the reason:** `GROUND_COVER_CHOICES` stays a literal (a GDScript `const` cannot call `keys()`; a test holds
+it equal to `GROUND_COVER.keys()`); the cover plan of a cache hit already in range stays on the main thread (a worker
+path is a new job); `bake_progress()` stays a read-only projection (the boot screen polls the job snapshot directly,
+`bake_boot.gd`); the `RegionLayerFile` and `Lambda capture` items are decided by the suite output (see the PR); the empty
+stored heightmap's producer is still unknown, its consumers are guarded and tested; `TreeGround.replace_under` and
+`ChunkSurface` full arrays for LOD need no index until tree and surface counts grow; the crowd test's packet count needs
+the networking slice (the net harness covers the wire); the Perf workflow items of #801 (wan_bad, playtest p95 gates)
+are red on the scheduled run of 2026-12-15 and predate this phase: they need a CI-log investigation of their own.
 
 **Closes:** #841, #786, #836, #801
 

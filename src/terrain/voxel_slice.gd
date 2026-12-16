@@ -92,6 +92,7 @@ extends Node
 ## one per tile. That is what makes building on another thread affordable in the
 ## first place, and the merge key — material/colour — is exactly the attribute a
 ## merged quad has to share.
+const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
 const Diag := preload("res://src/core/diag.gd")
 const MeshUtil := preload("res://src/core/mesh_util.gd")
 const OreField := preload("res://src/terrain/ore_field.gd")
@@ -333,6 +334,7 @@ var _origin: SceneOffset = SceneOffset.new()
 ## later pick the accumulated offset up, so a rebase never leaves a mix of frames.
 func shift_scene(shift: Vector3) -> void:
 	_origin.value += shift
+	ChunkSurface.generation += 1   # #841: every surface moved, so the cell index of `DrawnGround` is rebuilt
 	for key in _chunks:
 		_chunks[key].position += shift
 	if _world_floor != null:
