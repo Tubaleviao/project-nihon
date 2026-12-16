@@ -470,7 +470,7 @@ func close_window(panel: String) -> void:
 	_open_order.erase(panel)
 	_drag_key = ""
 	if panel == focused_window: clear_window_focus()   # Phase 317
-	if panel == WINDOW_STATION: station_id = ""
+	if panel == WINDOW_STATION or panel == WINDOW_WRITING: station_id = ""
 	refresh_hud()
 
 func toggle_window(panel: String) -> void:
@@ -1008,7 +1008,7 @@ func _show_next_toast() -> void:
 func _process(delta: float) -> void:
 	if _toast_shown != "":
 		advance_toasts(delta)
-	if station_id != "" and player_slice != null and is_window_open(WINDOW_STATION):
+	if station_id != "" and player_slice != null and (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING)):
 		check_station_reach(player_slice.get_position())
 
 ## One row per skill the player has, best tier first: { id, tier, tooltip }. Pure given the table.

@@ -220,6 +220,13 @@ func _test_station_window_closes_out_of_reach() -> void:
 	assert_true(ui.open_station_window(forge), "reopened")
 	st.remove_station(forge)
 	assert_true(ui.check_station_reach(Vector3(10.0, 0.0, 10.0)), "a removed station closes its window")
+	# Phase 332 — the writing station's window closes out of reach too and forgets its station.
+	var desk := st.place_station("writing station", Vector3(10.0, 0.0, 10.0))
+	assert_true(ui.open_station_window(desk), "the writing station's window opens")
+	assert_true(ui.is_window_open(UiSlice.WINDOW_WRITING), "it is the writing window")
+	assert_true(ui.check_station_reach(Vector3(10.0 + CraftingSlice.STATION_RADIUS + 0.5, 0.0, 10.0)), "past the radius it closes")
+	assert_false(ui.is_window_open(UiSlice.WINDOW_WRITING), "closed out of reach")
+	assert_eq(ui.station_id, "", "closing the writing window forgets the station")
 	_free(rig)
 
 func _test_host_refuses_without_station() -> void:
