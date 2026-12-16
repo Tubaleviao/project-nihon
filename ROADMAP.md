@@ -40,17 +40,26 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 2 | 341 | Eating, drinking and cooking: food and potions do something |
-| 3 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 4 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 335 | Terrain and loose items cleanup sweep |
+| 2 | 336 | The friends list: kept across restarts, online at a glance, a whisper away |
+| 3 | 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host |
+| 4 | 338 | Farming: tilled soil, seeds and a harvest |
+| 5 | 339 | Ruins: small deterministic ruins found in the wild |
+| 6 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 7 | 341 | Eating, drinking and cooking: food and potions do something |
+| 8 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 9 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 10 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 11 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
-- **340–343 added (autopilot, 2026-12-16).** They come after 335–339 (PR #892) when both land; 341 must come before
-  338's runtime PR, whose crops are eaten and cooked through 341's consumables table. 340 is first among them: it adds
+- **335–339 added (autopilot, 2026-12-16).** 335 first: its four issues touch the cache, drawn-ground and loose-item
+  code that 338 (tilled soil, crops on the drawn ground) and 339 (ruin blocks in chunk records) build on. 336 and 337
+  are the social and identity follow-ons of 330 and 228. 338 and 339 are two-PR phases (fabric, then runtime) and
+  change world content, so they come last; 339 bumps `WORLDGEN_VERSION`.
+- **340–343 added (autopilot, 2026-12-16).** They come after 335–339 (PR #892, merged). 338's fabric PR can go first, but 341 should land
+  before 338's runtime PR, whose crops are eaten and cooked through 341's consumables table. 340 is first among them: it adds
   the combat XP and the `SKILLS_WITHOUT_SOURCE` audit that 342 and 343 each shrink. 343 comes last, as a two-PR phase
   (fabric, then runtime) that adds a new host-simulated projectile.
 - **334 done.** A second follow-up burn-down: 11 `autopilot-followup` issues were open (cap 10). #887 and #888 (friend
@@ -532,6 +541,21 @@ write button that names no station, and no station exists yet to write them at.
 | 330 | Right-click another player: a menu with Trade and Friend request | Done |
 | 331 | A trade is a request: the invited player keeps moving until accepting | Done |
 | 332 | Books move to a Writing Station | Done |
+
+### Next: friends, keys, farming and ruins (Phases 335–339)
+
+Filed by autopilot on 2026-12-16, when every open phase was done, parked (236) or the owner's (251). 335 is a sweep of
+the four terrain and loose-items review leftovers; 336 finishes Phase 330's friend requests with the list they lead to;
+337 lets a player keep their Phase 228 key and closes #863; 338 and 339 come from the Deferred list (Farming, and WFC
+ruins).
+
+| Phase | Title | Status |
+|---|---|---|
+| 335 | Terrain and loose items cleanup sweep: the chunk cache, the drawn ground and loose items | Open |
+| 336 | The friends list: kept across restarts, online at a glance, a whisper away | Open |
+| 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host | Open |
+| 338 | Farming: tilled soil, seeds and a harvest | Open |
+| 339 | Ruins: small deterministic ruins found in the wild | Open |
 
 ### Next: skills that can be earned, and things to eat (Phases 340–343)
 
@@ -1517,6 +1541,179 @@ Writing Station the player builds.
 - Suite: the Writing Station window lists only the books the character knows, and the list is rebuilt when one is learned.
 - Suite: every new key exists in both `en` and `pt_BR`.
 - Net harness step: a client writes a book at a station and receives it.
+
+## Phase 335 — Terrain and loose items cleanup sweep: the chunk cache, the drawn ground and loose items
+
+Filed by autopilot on 2026-12-16. Four review leftovers share the same code: the disk chunk cache and the planet bake
+(`disk_chunk_cache.gd`, `terrain_slice.gd`, `chunk_build_queue.gd`), the drawn-ground probe (`drawn_ground.gd`,
+`chunk_surface.gd`, `tree_ground.gd`, `camera_clearance.gd`) and loose items (`loose_item_slice.gd`). Every open item of
+the four issues is resolved: fixed with a test, or kept with a reason recorded on the issue and in this section.
+
+- **#841 (PR #840, cache and bake):** a build id baked into `mesher_digest` for exported builds and the digest warmed at
+  boot, not at the first dispatch; a cancel in `PlanetBake.ensure` so `_exit_tree` does not block quit on an orphaned
+  bake; a cover plan queued on a worker for a chunk built past the fade, and cover planned when the ring shrinks into
+  range; the second `RegionLayerFile` header read inside the cache mutex; `bake_progress()` routed to the loading UI and
+  `_snapshot_serial` bumped at the top of every snapshot call; the crowd rate-limit test counting real `combat_hit`
+  packets; `GROUND_COVER_CHOICES` derived from `GROUND_COVER`; the `tile_runs_at` dead branch and the edit-blind tile
+  runs in `CameraClearance`; `ChunkSurface.generation` bumped in `shift_scene`; the `Lambda capture ... was freed`
+  errors at suite exit gone (`DiskChunkCache` teardown joins or drops its async lambdas); the empty stored heightmap's
+  producer found, or the guard kept with a test and the reason recorded.
+- **#786 (PR #783, drawn ground):** a test that loose item draw height follows the drawn mesh; handlers connected in
+  `_enter_tree` where they are disconnected in `_exit_tree` (`TreeGround`, `LooseItemSlice`); `is_inside_tree()` guards
+  in `logical_rect` / `replace_under`; `height_at` reuses the `surface_at` sample; `TreeFall` starts from
+  `TreeGround.drawn_pos`; `_on_ground_drawn` redraws only when the surface overlaps the draw area; the overlap case of
+  the camera sphere cast; the dead `camera_arm_length` code removed; the wrong docstrings fixed. Index-by-chunk items
+  are kept with a reason unless the playtest budget shows their cost.
+- **#836 (PR #835, loose items):** tree changes detected by a `TreeSlice` version counter (no `_trees.size()` compare,
+  no per-frame signature) and only tiles near the changed chunk invalidated; branch existence derived from the
+  deterministic tree spawn on both sides; `_item_now` reads the biome at the item's own position; generation eviction
+  from an ordered structure; the placement seed versioned so old saves' `looseTaken` ids keep pointing at the same
+  items; `apply_gen` of an evicted tile redraws it; the newcomer test uses the real tree source.
+- **#801 (PR #800, loose items drawing):** `_continue_reads` stops at the budget before calling `height_fn`; nothing is
+  queued in `_unread` without a valid `height_fn`; a test pins the fill-slope intent in `build_fill_mesh`. The Perf and
+  `stress_clan` items are checked against the current nightly: closed with the run that passes, or kept with the log.
+
+**Closes:** #841, #786, #836, #801
+
+**Acceptance criteria**
+- #841: each fixed item has a registered test named with the issue number (cache digest with a build id, bake cancel
+  returns before the job ends, snapshot serial, cover planned in range, `GROUND_COVER_CHOICES` derived); the suite's
+  output has no `Lambda capture at index 0 was freed` line (checked by the CI grep).
+- #786: a suite test moves a drawn surface and asserts the loose item's draw height follows it; a slice removed and
+  re-added still re-places (test); every other item fixed or recorded.
+- #836: suite tests: a tree in and a tree out in the same frame invalidates the tiles; host and client agree on a
+  branch with different loaded-tree sets; a save made before the change keeps its taken items taken.
+- #801: suite tests: `_continue_reads` calls `height_fn` at most budget times; a redraw without `height_fn` leaves
+  `_more_to_read` false.
+- The headless suite is green on both boot paths; `tools/net_harness.sh` passes.
+
+## Phase 336 — The friends list: kept across restarts, online at a glance, a whisper away
+
+Phase 330 records an accepted friend request on both characters in host memory only (`FriendSlice.friends_of`), and
+its source says the list is a later phase; #888 kept friendships on disconnect for this phase to persist. A player has
+no way to see who their friends are, whether they are online, or to stop being someone's friend.
+
+- Persistence: friendships are saved with the character's record on the host (`PersistenceSlice`, schema bumped with a
+  migration that reads old saves as no friends) and restored on load; both sides of a friendship are written together,
+  so a crash between them leaves no one-sided friend.
+- Host projection: `FriendSlice.list_for(party)` returns, per friend, the display name, online or offline and, when
+  offline, the last-seen time; the host syncs it to the owning peer only (on join, on a change, on a friend's
+  connect/disconnect), never another player's list.
+- Unfriend: an intent from the owner removes the friendship on both characters and tells the other side if online;
+  rate-limited and validated like every social intent (the target must be a current friend).
+- A Friends window (a dock entry and a shortcut in `controls_rows()`, following Phase 328's one-window rule): the list
+  sorted online first, with Whisper (opens chat with the Phase 204 whisper command filled for that friend) and Remove
+  (a confirm). Every label, the empty-list text and the last-seen time go through `I18n.t()` with locale-formatted time.
+- A friend coming online or going offline shows a toast to the other side (a key + the name), off in settings.
+
+**Acceptance criteria**
+- Suite (host): an accepted friendship survives a save and load on both characters; a save from before this phase
+  loads with an empty list; the two-sided write leaves no one-sided friend if the second write fails (fault injected).
+- Suite (host): `list_for` marks a connected friend online and a disconnected one offline with a last-seen time; the
+  sync reaches only the owner's peer (packet capture in the test).
+- Suite (host): an unfriend removes both sides; an unfriend of a non-friend, or over the rate limit, is refused with a
+  reason key.
+- Suite: the Friends window lists online friends first, Whisper fills the chat input with the whisper command, the
+  window obeys `UiSlice.open_window`; every new key exists in `en` and `pt_BR`.
+- Net harness step: two clients become friends, one disconnects and the other's list shows it offline; after an
+  unfriend both lists are empty.
+- The headless suite is green on both boot paths.
+
+## Phase 337 — Keep your player key: back it up, restore it, and the legacy id only to its own host
+
+Since Phase 228 a player is the key in `user://identity/player_key.json`; losing the file "means a new player on every
+host" (`player_key.gd`), and moving to another machine has no supported path. The client also puts its cached
+pre-228 id in every `key_proof`, so a malicious host could bind that account to its own key on the original host (#863).
+
+- Backup: the options window's Game tab gains Back up key and Restore key. Backup writes one file (to a path the player
+  picks in a file dialog) holding the key sealed with a passphrase: PBKDF2-HMAC-SHA256 over the passphrase (a random
+  16-byte salt, the iteration count stored in the file and at least 200,000), AES-256-CBC from Godot's `AESContext`,
+  then an HMAC-SHA256 over the header and ciphertext (encrypt-then-MAC, a separate derived key). The file has a version
+  and the key's fingerprint in clear so a restore can say whose key it is before asking for the passphrase.
+- Restore: reads the file, checks the MAC before decrypting, shows the fingerprint, and replaces the current key only
+  after a confirm; the replaced key is moved aside (`player_key.json.replaced-<unix time>`, owner-only) as an unreadable
+  key is today, never deleted. A wrong passphrase, a tampered file or an unknown version is refused with a reason key.
+- #863: the cached pre-228 id is stored with the fingerprint of the host that minted it (`save_client_identity` gains
+  it; an old cache with no fingerprint is bound to the first host whose fingerprint was recorded for it, or kept
+  unbound and sent nowhere); `_answer_key_challenge` sends `legacy_id` only to that host.
+- The sealing code lives in one helper (`src/networking/key_backup.gd`) with no UI, so the suite drives it directly.
+  All texts are keys in both locales.
+
+**Closes:** #863
+
+**Acceptance criteria**
+- Suite: a backup made and restored with the same passphrase gives the same seed and fingerprint; a wrong passphrase,
+  one flipped ciphertext byte, a flipped header byte and an unknown version are each refused with their reason key and
+  leave the current key in place.
+- Suite: the backup file contains no byte run of the seed (source and output audit), and the iteration count below the
+  floor is refused on restore.
+- Suite: a restore moves the old key aside, owner-only, and the next `load_or_create` returns the restored key.
+- Suite (#863): a `key_proof` to a host whose fingerprint differs from the minting host carries an empty `legacy_id`;
+  to the minting host it carries the id; an old-format cache loads without error.
+- Suite: every new key exists in `en` and `pt_BR`.
+- The headless suite is green on both boot paths; `tools/net_harness.sh` passes.
+
+## Phase 338 — Farming: tilled soil, seeds and a harvest
+
+Deferred since 2026-11-14 ("Fishing and Farming join with their systems"); Fishing joined in Phase 322 and
+`gathering.js` still says "Farming joins with its system". Two PRs, like Phase 322 was planned: the fabric first,
+then the runtime.
+
+- Fabric: a `hoe` equipment category (one hand, the hand slot of Phase 315) and a `till` work in `WORK_TRAITS`; a hoe
+  recipe at the early tier; a `crop` entity (seed item, produce item, growth stages, stage length in in-game days from
+  the world clock of Phase 54, the biomes and soil materials it grows in); three starting crops whose seeds come from
+  wild plants (a seed drop in the loose items or harvest tables of the biomes that grow them); produce edible or
+  cookable through the existing food rules; a `Farming` gathering skill with its XP curve and tier bonus (`yield`);
+  work times and sound events. A validator rule and `tools/check_farming.js` (with its CI step) reject a crop with no
+  biome, a seed with no source and a stage length of zero.
+- Runtime: with a hoe in the hand, E on soil in reach tills it (host-validated: soil material per the fabric, not
+  claimed by another clan, reach, the hoe held; an edit like a dig, so it follows the stable-world rule); with a seed
+  in the hand, E on tilled soil plants it. The host advances growth from the world clock (no per-frame work: a stage
+  is computed from the planting time), syncs the stage to peers in range, and saves crops with the region store.
+  A ripe crop harvested with E yields produce and seeds rolled with the Farming tier and grants XP through
+  `WorkSkills.grant`. Placeholder meshes per stage in `assets/` (the placeholder rule).
+- The tutorial gains no step; every name and toast is a content or UI key in both locales.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_farming.js` passes in CI.
+- Suite (host): tilling with a hoe on soil in reach succeeds; without a hoe, on rock, on another clan's ground, out of
+  reach or over the rate limit it is refused with a reason key.
+- Suite (host): a planted seed reaches each stage at the in-game time the fabric gives (clock injected) and a save and
+  load keeps the stage; harvesting an unripe crop is refused; a ripe one yields produce, seeds and Farming XP, and a
+  higher tier raises the expected yield (seeded rolls); `WorkSkills.UNWIRED` stays empty.
+- Suite: every crop's stage meshes have placeholders at their keys (asset audit).
+- Net harness step: a client tills, plants, the host clock is advanced, and the client harvests the produce into its pack.
+- The headless suite is green on both boot paths.
+
+## Phase 339 — Ruins: small deterministic ruins found in the wild
+
+From the Deferred list (GDVoxelPlayground, evaluated 2026-10): wave function collapse for ruins, CPU-side and
+deterministic. The world has terrain, trees, boulders and loose items, but nothing that says someone was here before.
+Two PRs: the fabric first, then the runtime.
+
+- Fabric: a `ruin_tile` entity (a 4 m × 4 m × 4 m block pattern from the existing materials, its socket per face, a
+  weight) and a `ruin_style` per biome group (tile set, footprint range in tiles, frequency per 1 km cell, minimum
+  distance from newcomer grounds and spawn); a chest loot table for ruins in `loot.js`. A validator rule and
+  `tools/check_ruins.js` (in CI) reject a tile set with an unmatched socket, a style with no tile set and a frequency
+  that would place a ruin inside a newcomer ground.
+- Runtime: `src/world/ruin_gen.gd`, a seeded WFC over the footprint (seed from the world seed and the cell, fixed
+  iteration cap; a contradiction restarts with the next seed up to a cap, then the cell has no ruin), placed on
+  levelled ground beside the cell's chosen point. Ruins are generated only for unrecorded chunks and written as placed
+  blocks into the chunk record when the host records the chunk, so the stable-world rule holds; `WORLDGEN_VERSION` is
+  bumped with a history line and the golden values updated. One chest per ruin rolls the ruin loot table once, on the
+  host, the first time it is opened. Ruin blocks are dismantled like any unowned placed block.
+- Creatures never spawn inside a ruin's footprint (the Phase 213 structure-circle rule extended to ruins).
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_ruins.js` passes in CI.
+- Suite: the same world seed and cell give the same ruin, block for block, on two runs; a different seed gives a
+  different one; every placed tile's sockets match its neighbours'; a contradiction cap leaves the cell empty, not a
+  partial ruin.
+- Suite: no ruin is placed inside a newcomer ground or at spawn; a recorded chunk never gains or loses a ruin block
+  after a `WORLDGEN_VERSION` change (stable-world test).
+- Suite (host): a ruin chest rolls its loot once; a second open gets the same contents; creatures do not spawn inside
+  a ruin's footprint.
+- `_test_worldgen_golden` updated; the headless suite is green on both boot paths.
 
 ## Phase 340 — Fighting teaches: combat skills earn XP, and every skill's XP source is audited
 
