@@ -54,7 +54,7 @@ func _init() -> void:
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 	_tabs = TabContainer.new()
-	_tabs.custom_minimum_size = Vector2(0, 360)
+	_tabs.custom_minimum_size = Vector2(0, 400)   # Phase 336: the Game tab gained the friend presence toggle
 	box.add_child(_tabs)
 	for t in TABS:
 		var page := VBoxContainer.new()

@@ -167,4 +167,7 @@ func answer(accept: bool) -> void:
 	var id := _request_id
 	_request_id = ""
 	_card.visible = false
-	sl.friend_slice.answer(id, "player", accept)
+	var r: Dictionary = sl.friend_slice.answer(id, "player", accept)
+	var why := str(r.get("reason", ""))
+	if not bool(r.get("success", false)) and why != "" and why != "forwarded":
+		sl.push_toast(sl.I18n.t(why))   # Phase 336: e.g. the two-sided write failed

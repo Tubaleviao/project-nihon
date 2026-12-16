@@ -2,12 +2,30 @@ extends Node
 ## Phase 330 — friend requests, from the player menu (right-click another player). Host-authoritative: a client sends
 ## only the target (a peer token, never a player id it cannot know); the host checks the target is another player in
 ## range, records a pending request, and tells the target, who accepts or declines. An accepted request is recorded on
-## both characters only (`friends_of`); the friends list itself is a later phase.
+## both characters (`friends_of`).
+##
+## Phase 336 — the friends list. A friendship lives in `store`: in memory when unbound, on the host's player records
+## once bound (`RecordFriendStore`; both sides written in one transaction, so a crash between them cannot split it).
+## A listed friend counts when its character still exists and, if its record is in memory, lists the owner back; an
+## offline friend's list is not read back from disk (one connect would otherwise parse hundreds of records). `list_for`
+## is the owner's view (name, online, last seen, the friend's public handle) and is synced to the owner's peer alone.
+## Unfriend (`remove`) is an owner intent, validated and rate-limited; a friend's connect and disconnect resync the
+## lists and tell the other side (`friend_presence_notify`).
 
 const RequestRules := preload("res://src/social/request_rules.gd")
 const REQUEST_TTL := RequestRules.REQUEST_TTL
 const REQUEST_RANGE := RequestRules.REQUEST_RANGE
 const PEER_PREFIX := RequestRules.PEER_PREFIX
+const FriendStore := preload("res://src/social/friend_store.gd")
+const RecordFriendStore := preload("res://src/social/record_friend_store.gd")
+const RecordSanitize := preload("res://src/persistence/record_sanitize.gd")
+
+## Phase 336 — seconds between two unfriend (or list) intents from one party; a faster one is refused.
+const INTENT_INTERVAL := 1.0
+## Most parties the per-party intent clock remembers (it starts over past it).
+const MAX_INTENT_ENTRIES := 4096
+## Most entries one synced list carries (the record keeps at most `RecordSanitize.MAX_FRIENDS`).
+const MAX_LIST := RecordSanitize.MAX_FRIENDS
 
 var is_authoritative: bool = true
 var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
@@ -27,14 +45,26 @@ var canon: Callable = func(party: String) -> String: return party
 ## This machine's own player id (the registry's), so a host-asker's notice is not broadcast.
 var local_id: Callable = func() -> String: return "player"
 
+## Phase 336 — party id -> the public handle another player may see (never the raw id). Identity when unbound.
+var handle_of: Callable = func(party: String) -> String: return party
+
+## Phase 336 — where friendships are kept (see `FriendStore`). The host's `bind` swaps in a `RecordFriendStore`.
+var store: RefCounted = FriendStore.new()
+
+## Phase 336 — client and UI: the owner's list as last synced by the host (`list_for` rows).
+var synced_list: Array = []
+
 var _requests: Dictionary = {}   # id -> { id, from, to, at }
-var _friends: Dictionary = {}    # party -> { other: true }
+var _intent_at: Dictionary = {}   # party -> now_fn time of the last unfriend / list intent
 var _next_id: int = 0
 var _bound: Array = []   # [signal, callable] pairs connected by bind()
 
 func _ready() -> void:
 	GameBus.friend_request_intent.connect(_on_request_intent)
 	GameBus.friend_answer_intent.connect(_on_answer_intent)
+	GameBus.friend_remove_intent.connect(_on_remove_intent)
+	GameBus.friends_list_intent.connect(_on_list_intent)
+	GameBus.friends_list_synced.connect(_on_list_synced)
 
 func _process(_delta: float) -> void:
 	if is_authoritative:
@@ -88,15 +118,126 @@ func answer(id: String, party: String, accept: bool) -> Dictionary:
 		return _no("friend.refused.not_target")
 	_requests.erase(id)
 	if accept:
-		_link(r["from"], r["to"])
+		var why := _link(r["from"], r["to"])
+		if why != "":
+			# Phase 336: a full list, or the two-sided write failed and changed nothing; both are told.
+			GameBus.system_message.emit(why, [], _notice_target(r["from"]))
+			return _no(why)
 		GameBus.system_message.emit("friend.accepted", [_name(party)], _notice_target(r["from"]))
+		sync_list(r["from"])
+		sync_list(r["to"])
 	return { "success": true, "reason": "", "accepted": accept }
 
+## Both characters list each other (Phase 336: one side alone is not a friendship).
 func are_friends(a: String, b: String) -> bool:
-	return (_friends.get(_canon(a), {}) as Dictionary).has(_canon(b))
+	a = _canon(a)
+	b = _canon(b)
+	return a != b and store.friends_of(a).has(b) and store.friends_of(b).has(a)
 
+## The party's friends: the ids its record lists whose character exists and, when loaded, lists it back.
 func friends_of(party: String) -> Array:
-	return (_friends.get(_canon(party), {}) as Dictionary).keys()
+	party = _canon(party)
+	var out: Array = []
+	for f in store.friends_of(party):
+		var fid := str(f)
+		if store.has_record(fid) and (not store.is_loaded(fid) or store.friends_of(fid).has(party)):
+			out.append(fid)
+	return out
+
+## Phase 336 — the owner's friends list: per friend { handle, name, online, last_seen } (last_seen: unix seconds of
+## the last disconnect, 0 while online or unknown), online first, then by name. Host-side; the handle is the public
+## one (`handle_of`), never a player id.
+func list_for(party: String) -> Array:
+	var rows: Array = []
+	for f: String in friends_of(party):
+		var online: bool = bool(store.is_online(f))
+		rows.append({ "handle": str(handle_of.call(f)) if handle_of.is_valid() else f, "name": _name(f),
+				"online": online, "last_seen": 0.0 if online else float(store.last_seen(f)) })
+	return sort_rows(rows).slice(0, MAX_LIST)
+
+## Pure: friend rows online first, then by name (case-insensitive), then by handle.
+static func sort_rows(rows: Array) -> Array:
+	var out := rows.duplicate(true)
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		if bool(x["online"]) != bool(y["online"]):
+			return bool(x["online"])
+		var nx := str(x["name"]).to_lower()
+		var ny := str(y["name"]).to_lower()
+		if nx != ny:
+			return nx < ny
+		return str(x["handle"]) < str(y["handle"]))
+	return out
+
+## Phase 336 — host: send `party` its own list (the host's body gets it on the bus, a remote party through
+## `friends_list_notify`, which `bind` turns into a packet to that party's peer alone).
+func sync_list(party: String) -> void:
+	if not is_authoritative:
+		return
+	party = _canon(party)
+	if party == "":
+		return
+	var rows := list_for(party)
+	if is_local.call(party):
+		GameBus.friends_list_synced.emit(rows)
+	elif store.is_online(party):
+		GameBus.friends_list_notify.emit(party, rows)
+
+## Phase 336 — the owner asks to stop being friends with the friend whose public handle is `handle`. Returns
+## { success, reason }; a refusal is a `friend.refused.*` key. Both records change together; the other side is told if
+## online, and both lists are resynced. A client forwards the intent.
+func remove(party: String, handle: String) -> Dictionary:
+	if not is_authoritative:
+		GameBus.friend_remove_intent.emit(party, handle)
+		return { "success": false, "reason": "forwarded" }
+	party = _canon(party)
+	if party == "":
+		return _no("friend.refused.nobody")
+	if not _take_intent(party):
+		return _no("friend.refused.rate")
+	var other := ""
+	for f: String in friends_of(party):
+		if handle != "" and str(handle_of.call(f) if handle_of.is_valid() else f) == handle:
+			other = f
+			break
+	if other == "":
+		return _no("friend.refused.not_friend")
+	var mine: Array = store.friends_of(party).filter(func(x: Variant) -> bool: return str(x) != other)
+	var theirs: Array = store.friends_of(other).filter(func(x: Variant) -> bool: return str(x) != party)
+	if not store.write_pair(party, mine, other, theirs):
+		return _no("friend.refused.save")
+	if store.is_online(other):
+		GameBus.system_message.emit("friend.removed_by", [_name(party)], _notice_target(other))
+	sync_list(party)
+	sync_list(other)
+	return { "success": true, "reason": "" }
+
+## Phase 336 — host: `party` connected (`online`) or left. Its friends who are online get their list resynced and a
+## presence notice; the party gets its own list on joining.
+func note_presence(party: String, online: bool) -> void:
+	if not is_authoritative:
+		return
+	party = _canon(party)
+	if party == "":
+		return
+	store.note_online(party, online)
+	for f: String in friends_of(party):
+		if not store.is_online(f):
+			continue
+		sync_list(f)
+		if is_local.call(f):
+			GameBus.friend_presence_changed.emit(_name(party), online)
+		else:
+			GameBus.friend_presence_notify.emit(f, _name(party), online)
+	if online:
+		sync_list(party)
+
+## Client or host UI: ask for the own list again (opening the Friends window). The host answers at once; a client
+## asks the host, which rate-limits it.
+func refresh_own() -> void:
+	if is_authoritative:
+		sync_list("player")
+	else:
+		GameBus.friends_list_intent.emit("player")
 
 ## Host: a party left (disconnect). Its pending requests, asked or received, are dropped at once instead of waiting out
 ## REQUEST_TTL (#887). Friendships stay: they belong to the character, not to the session (#888, see Phase 334).
@@ -106,6 +247,8 @@ func drop_for(party: String) -> void:
 		var r: Dictionary = _requests[id]
 		if r["from"] == party or r["to"] == party:
 			_requests.erase(id)
+	_intent_at.erase(party)
+	_intent_at.erase("list:" + party)
 
 func _canon(party: String) -> String:
 	if party == "" or not canon.is_valid():
@@ -126,11 +269,27 @@ func _notice_target(asker: String) -> String:
 		return str(local_id.call())
 	return asker
 
-func _link(a: String, b: String) -> void:
-	if not _friends.has(a): _friends[a] = {}
-	if not _friends.has(b): _friends[b] = {}
-	_friends[a][b] = true
-	_friends[b][a] = true
+## Record a friendship on both characters at once. "" when it landed, else the refusal key: a list is full, or the
+## write failed (nothing changed). Ids of characters that no longer exist are pruned from both lists on the way.
+func _link(a: String, b: String) -> String:
+	var la: Array = store.friends_of(a).filter(func(x: Variant) -> bool: return str(x) != b and store.has_record(str(x)))
+	var lb: Array = store.friends_of(b).filter(func(x: Variant) -> bool: return str(x) != a and store.has_record(str(x)))
+	if la.size() >= RecordSanitize.MAX_FRIENDS or lb.size() >= RecordSanitize.MAX_FRIENDS:
+		return "friend.refused.full"
+	la.append(b)
+	lb.append(a)
+	return "" if bool(store.write_pair(a, la, b, lb)) else "friend.refused.save"
+
+## One unfriend (key: the party) or list request (key: "list:" + party) per INTENT_INTERVAL. True when this one may go ahead.
+func _take_intent(party: String) -> bool:
+	var now := float(now_fn.call())
+	var last: float = float(_intent_at.get(party, -1.0e12))
+	if now - last < INTENT_INTERVAL and now >= last:
+		return false
+	if _intent_at.size() >= MAX_INTENT_ENTRIES:
+		_intent_at.clear()
+	_intent_at[party] = now
+	return true
 
 func _no(reason: String) -> Dictionary:
 	return { "success": false, "reason": reason, "id": "" }
@@ -150,13 +309,49 @@ func _on_request_intent(from: String, to: String) -> void:
 
 func _on_answer_intent(id: String, party: String, accept: bool) -> void:
 	if is_authoritative:
-		answer(id, party, accept)
+		answer(id, party, accept)   # a failed write was already told to both parties
+
+func _on_remove_intent(party: String, handle: String) -> void:
+	if not is_authoritative:
+		return
+	var r: Dictionary = remove(party, handle)
+	# A rate-limited intent gets no reply: a client spamming the intent must not get a packet back for each.
+	if not bool(r["success"]) and not is_local.call(party) and str(r["reason"]) != "friend.refused.rate":
+		GameBus.system_message.emit(str(r["reason"]), [], party)
+
+func _on_list_intent(party: String) -> void:
+	if is_authoritative and not is_local.call(party) and _take_intent("list:" + _canon(party)):
+		sync_list(party)
+
+## Client and host UI: keep the last list the host sent.
+func _on_list_synced(rows: Array) -> void:
+	synced_list = sanitize_rows(rows)
+
+## Pure: a synced list as the client keeps it — well-formed rows only, bounded strings, at most MAX_LIST, sorted.
+static func sanitize_rows(raw: Variant) -> Array:
+	var out: Array = []
+	if not (raw is Array):
+		return out
+	for r in raw:
+		if out.size() >= MAX_LIST:
+			break
+		if not (r is Dictionary) or not (r.get("handle", null) is String) or str(r["handle"]) == "":
+			continue
+		var seen: Variant = r.get("last_seen", 0.0)
+		out.append({ "handle": str(r["handle"]).left(32), "name": str(r.get("name", "")).left(64),
+				"online": bool(r.get("online", false)),
+				"last_seen": maxf(0.0, float(seen)) if (seen is int or seen is float) else 0.0 })
+	return sort_rows(out)
 
 ## Wire the slice into the game: who is who (registry, networking), where they are, and the packets. A client forwards
 ## intents to the host; the host sends a request to a remote target.
 func bind(player: Node, registry: Node, networking: Node) -> void:
 	var host_peer: int = 1
-	name_of = func(party: String) -> String: return registry.character_name(registry.local_player_id if party == "player" else party)
+	name_of = func(party: String) -> String:
+		var pid: String = registry.local_player_id if party == "player" else party
+		var n: String = registry.character_name(pid)
+		return n if n != "" else str(registry.public_handle(pid))
+	handle_of = func(party: String) -> String: return str(registry.public_handle(party))
 	local_id = func() -> String: return str(registry.local_player_id)
 	is_local = func(party: String) -> bool: return party == "player" or (party != "" and party == registry.local_player_id)
 	canon = func(party: String) -> String:
@@ -184,8 +379,32 @@ func bind(player: Node, registry: Node, networking: Node) -> void:
 	_bound.append([GameBus.friend_answer_intent, func(id: String, _party: String, accept: bool) -> void:
 		if not is_authoritative and is_instance_valid(networking) and networking.is_client():
 			GameBus.packet_send_requested.emit(host_peer, { "type": "friend_answer_intent", "request_id": id, "accept": accept })])
+	# Phase 336 — the owner's list and a friend's presence reach that party's peer alone; a client's unfriend and
+	# list intents go to the host.
+	_bound.append([GameBus.friends_list_notify, func(to: String, rows: Array) -> void:
+		if not is_instance_valid(registry):
+			return
+		var peer: int = registry.get_peer_id(to)
+		if peer > host_peer:
+			GameBus.packet_send_requested.emit(peer, { "type": "friends_list", "list": rows })])
+	_bound.append([GameBus.friend_presence_notify, func(to: String, friend_name: String, online: bool) -> void:
+		if not is_instance_valid(registry):
+			return
+		var peer: int = registry.get_peer_id(to)
+		if peer > host_peer:
+			GameBus.packet_send_requested.emit(peer, { "type": "friend_presence", "name": friend_name, "online": online })])
+	_bound.append([GameBus.friend_remove_intent, func(_party: String, handle: String) -> void:
+		if not is_authoritative and is_instance_valid(networking) and networking.is_client():
+			GameBus.packet_send_requested.emit(host_peer, { "type": "friend_remove_intent", "handle": handle })])
+	_bound.append([GameBus.friends_list_intent, func(_party: String) -> void:
+		if not is_authoritative and is_instance_valid(networking) and networking.is_client():
+			GameBus.packet_send_requested.emit(host_peer, { "type": "friends_list_intent" })])
 	for b in _bound:
 		(b[0] as Signal).connect(b[1])
+
+## Phase 336 — host: keep friendships on the player records. `before_write` joins the threaded autosave first.
+func bind_records(registry: Node, persistence: Node, before_write: Callable = Callable()) -> void:
+	store = RecordFriendStore.new(registry, persistence, before_write)
 
 ## The bind() lambdas capture the registry and networking nodes; drop them with the slice so a later emit on the
 ## global bus never calls into a freed capture.

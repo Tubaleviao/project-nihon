@@ -174,8 +174,10 @@ func collect_save_job(incremental: bool) -> Dictionary:
 	# written, so rewriting every long-gone player on every autosave was pure churn —
 	# the write cost grew with the number of players who had EVER joined.
 	root._combat_wiring.refresh_status_records()
+	var now_unix := Time.get_unix_time_from_system()
 	for pid in root._registry.get_online_player_ids():
 		var player_id := str(pid)
+		root._registry.record_last_seen(player_id, now_unix)   # Phase 336: a shutdown or crash still leaves a "last seen"
 		players[player_id] = root._registry.get_player_data(player_id)
 	# The clear happens HERE, on the main thread, in the same synchronous step that
 	# read the dirty set: an edit made while the worker writes re-marks its chunk and

@@ -24,6 +24,7 @@ const TABLE: Array = [
 	{"window": "map", "keycode": KEY_M},
 	{"window": "settlement", "keycode": KEY_L},
 	{"window": "admin", "keycode": KEY_O},
+	{"window": "friends", "keycode": KEY_F},   # Phase 336
 ]
 
 ## The window an Alt+key press opens, or "". Matches on `keycode` only (never `unicode`, which holds the Option

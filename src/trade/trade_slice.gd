@@ -348,10 +348,13 @@ func expire_requests() -> void:
 
 ## Phase 331 — wire the local body, the registry (online ids) and the networking slice (live positions of remote peers).
 ## The registry's records are durability artifacts (spawn or last save), never a live feed.
-func bind(player: Node, registry: Node, networking: Node = null) -> void:
+## Phase 336 — with `persistence`, a host keeps friendships on the player records (`before_write` joins the autosave).
+func bind(player: Node, registry: Node, networking: Node = null, persistence: Node = null, before_write: Callable = Callable()) -> void:
 	friends.is_authoritative = is_authoritative
 	if networking != null:
 		friends.bind(player, registry, networking)
+	if is_authoritative and persistence != null:
+		friends.bind_records(registry, persistence, before_write)
 	player_slice = player
 	_registry = registry
 	party_of_peer = func(peer: int) -> String:

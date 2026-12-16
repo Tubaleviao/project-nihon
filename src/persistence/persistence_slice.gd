@@ -240,12 +240,17 @@ func recover_interrupted_save() -> int:
 	_recovered_dir = server_save_dir
 	# The region store commits through its own journal (chunk-record writes); undo that one first.
 	var touched := SaveTxn.recover(region_store.journal_path(), [], [journal_path()])
-	touched += SaveTxn.recover(journal_path(), [server_save_dir, region_store.dir], [region_store.journal_path()])
+	touched += SaveTxn.recover(players_journal_path(), [], [journal_path(), region_store.journal_path()])   # Phase 336
+	touched += SaveTxn.recover(journal_path(), [server_save_dir, region_store.dir], [region_store.journal_path(), players_journal_path()])
 	_recover_mutex.unlock()
 	return touched
 
 func journal_path() -> String:
 	return server_save_dir + "save.journal"
+
+## Phase 336 — the journal of a write that must land on several player records together (a friendship's two sides).
+func players_journal_path() -> String:
+	return server_save_dir + "players.journal"
 
 ## Phase 121 — test hook, see `SaveTxn`; also handed to the region store. Unset in production.
 var fault: Callable = Callable():
@@ -367,7 +372,7 @@ func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
 	elif region_err != OK:
 		# World record untouched: commit the regions that staged, report the failure.
 		if not ops.is_empty():
-			var partial := SaveTxn.commit(ops, journal_path(), fault, [region_store.journal_path()])
+			var partial := SaveTxn.commit(ops, journal_path(), fault, [region_store.journal_path(), players_journal_path()])
 			if partial != OK:
 				region_store.last_failed_chunk_keys = []
 		return region_err
@@ -382,7 +387,7 @@ func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
 		region_store.last_failed_chunk_keys = []
 		return stage_err
 	ops.append({ "path": world_path(), "tmp": world_tmp, "kind": "world" })
-	var commit_err := SaveTxn.commit(ops, journal_path(), fault, [region_store.journal_path()]) as Error
+	var commit_err := SaveTxn.commit(ops, journal_path(), fault, [region_store.journal_path(), players_journal_path()]) as Error
 	if commit_err != OK:
 		region_store.last_failed_chunk_keys = []   # rolled back: every chunk of this save stays dirty
 		return commit_err
@@ -490,6 +495,42 @@ func save_player(player_id: String, data: Dictionary) -> Error:
 	if err == OK:
 		GameBus.player_saved.emit(player_id)
 	return err
+
+## Phase 336 — write several player records as one transaction (`SaveTxn`): every file lands, or none changes. A
+## friendship is written on both characters this way, so a failed second write (or a crash between the two) never
+## leaves one character listing a friend who does not list them back. `fault` steps: "journal", "backup",
+## "player_rename". Returns OK or the first error, with every record as it was.
+func save_players_together(records: Dictionary) -> Error:
+	# A journal left by an earlier write whose rollback did not finish: settle it first, so its `.bak` (the only old
+	# copy) is restored rather than overwritten by this commit's backup step.
+	if SaveTxn.in_flight(players_journal_path()):
+		SaveTxn.recover(players_journal_path(), [], [journal_path(), region_store.journal_path()])
+		if SaveTxn.in_flight(players_journal_path()):
+			return ERR_BUSY
+	var ops: Array = []
+	for pid in records:
+		var player_id := str(pid)
+		var data: Variant = records[pid]
+		if player_id.is_empty() or sanitize_player_id(player_id) != player_id or not (data is Dictionary):
+			SaveTxn.discard(ops)
+			return ERR_INVALID_PARAMETER
+		var path := player_path(player_id)
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		var tmp := path + SaveTxn.TMP_EXT
+		var file := FileAccess.open(tmp, FileAccess.WRITE)
+		if file == null:
+			SaveTxn.discard(ops)
+			return FileAccess.get_open_error()
+		file.store_string(JSON.stringify(data, "\t"))
+		file.close()
+		ops.append({ "path": path, "tmp": tmp, "kind": "player" })
+	var err := SaveTxn.commit(ops, players_journal_path(), fault, [journal_path(), region_store.journal_path()])
+	if err != OK:
+		SaveTxn.discard(ops)   # nothing retries a friend write: a deferred commit's staged files go now
+	if err == OK:
+		for pid in records:
+			GameBus.player_saved.emit(str(pid))
+	return err as Error
 
 ## One player record from disk, or an empty dict when absent. A non-canonical id
 ## is refused: `player_path` sanitizes, so reading with one would silently read a

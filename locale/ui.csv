@@ -1192,3 +1192,22 @@ friend.refused.already,You are already friends.,Vocês já são amigos.
 friend.refused.busy,A friend request is already pending.,Já existe um pedido de amizade pendente.
 friend.refused.range,That player is too far away.,Esse jogador está longe demais.
 friend.refused.not_target,Only the invited player can answer this request.,Só o jogador convidado pode responder a este pedido.
+friend.refused.not_friend,That player is not on your friends list.,Esse jogador não está na sua lista de amigos.
+friend.refused.rate,Wait a moment before trying again.,Espere um momento antes de tentar de novo.
+friend.refused.save,The friendship could not be saved. Try again.,Não foi possível salvar a amizade. Tente de novo.
+friend.refused.full,A friends list is full.,Uma lista de amigos está cheia.
+friend.removed_by,{0} removed you from their friends.,{0} removeu você dos amigos.
+friends.empty,No friends yet.,Nenhum amigo ainda.
+friends.online,Online,Online
+friends.offline,Offline,Offline
+friends.last_seen,Last seen {0},Visto por último em {0}
+friends.whisper,Whisper,Sussurrar
+friends.remove,Remove,Remover
+friends.remove_confirm,Remove {0}?,Remover {0}?
+friends.remove_yes,Yes,Sim
+friends.remove_no,No,Não
+friends.came_online,{0} is online.,{0} está online.
+friends.went_offline,{0} went offline.,{0} ficou offline.
+win.friends,Friends,Amigos
+dock.friends,Friends,Amigos
+options.friend_toasts,Show when friends come online or leave,Avisar quando amigos entram ou saem
