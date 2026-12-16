@@ -189,6 +189,9 @@ func run() -> void:
 	var opened := await _until(func(): return (live().get("world", {}).get("trade_ids", []) as Array).size() > ids_before.size(), 10.0)
 	if opened and not held.is_empty():
 		var tid := str((live().get("world", {}).get("trade_ids", []) as Array).back())
+		# Phase 331: a trade is a request; the invited side accepts it to open the trade before anything is offered.
+		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+		await get_tree().create_timer(0.6).timeout
 		_slice(giver).send_trade("propose", { "trade_id": tid, "party": "x", "give": held, "want": {} })
 		await get_tree().create_timer(0.6).timeout
 		_slice(taker).send_trade("propose", { "trade_id": tid, "party": "x", "give": {}, "want": {} })
@@ -555,6 +558,8 @@ func _gift(giver: int, taker: int, item: String, qty: int) -> void:
 	if ids.is_empty():
 		return
 	var tid := str(ids.back())
+	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })   # Phase 331: the invited side opens the trade
+	await get_tree().create_timer(0.6).timeout
 	_slice(giver).send_trade("propose", { "trade_id": tid, "party": "x", "give": { item: qty }, "want": {} })
 	await get_tree().create_timer(0.6).timeout
 	_slice(taker).send_trade("propose", { "trade_id": tid, "party": "x", "give": {}, "want": {} })
