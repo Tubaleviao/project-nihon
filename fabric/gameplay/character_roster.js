@@ -63,6 +63,8 @@ const OWNERSHIP = {
   clanMembership:  'character',
   ownedStructures: 'character',
   spawnBed:        'character',
+  friends:         'character',   // Phase 336: a friendship is between characters (Phase 330 records it on both)
+  lastSeen:        'character',   // Phase 336: when the character last left, for its friends' lists
   // The player: who the person is, the same for every character.
   friendCode:      'player',
   settings:        'player',
@@ -109,6 +111,9 @@ const RECORD_KEYS = {
   bed_station:       'spawnBed',
   inventory:         'inventory',
   inventory_durability: 'inventory',
+  record_version:    'characterId',   // Phase 336: the record's schema, part of the record itself
+  friends:           'friends',
+  last_seen:         'lastSeen',
 }
 
 const WORLD_KEYS = {
