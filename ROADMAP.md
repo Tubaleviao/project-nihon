@@ -44,8 +44,12 @@ work in order.
 | 2 | 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host |
 | 3 | 338 | Farming: tilled soil, seeds and a harvest |
 | 4 | 339 | Ruins: small deterministic ruins found in the wild |
-| 5 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 6 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 5 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 6 | 341 | Eating, drinking and cooking: food and potions do something |
+| 7 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 8 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 9 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 10 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -54,6 +58,10 @@ Why this order:
   code that 338 (tilled soil, crops on the drawn ground) and 339 (ruin blocks in chunk records) build on. 336 and 337
   are the social and identity follow-ons of 330 and 228. 338 and 339 are two-PR phases (fabric, then runtime) and
   change world content, so they come last; 339 bumps `WORLDGEN_VERSION`.
+- **340–343 added (autopilot, 2026-12-16).** They come after 335–339 (PR #892, merged). 338's fabric PR can go first, but 341 should land
+  before 338's runtime PR, whose crops are eaten and cooked through 341's consumables table. 340 is first among them: it adds
+  the combat XP and the `SKILLS_WITHOUT_SOURCE` audit that 342 and 343 each shrink. 343 comes last, as a two-PR phase
+  (fabric, then runtime) that adds a new host-simulated projectile.
 - **334 done.** A second follow-up burn-down: 11 `autopilot-followup` issues were open (cap 10). #887 and #888 (friend
   and trade requests) and #844 (loose items, the planet bake, the snapshot wait) are resolved, every item fixed or kept
   with a recorded reason (see the phase section).
@@ -548,6 +556,23 @@ ruins).
 | 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host | Open |
 | 338 | Farming: tilled soil, seeds and a harvest | Open |
 | 339 | Ruins: small deterministic ruins found in the wild | Open |
+
+### Next: skills that can be earned, and things to eat (Phases 340–343)
+
+Filed by autopilot on 2026-12-16. Every runtime XP grant goes through `WorkSkills.grant` from `fabric/gameplay/work.js`,
+and 17 of the 29 skills have no row there: every combat skill, every exploration and social skill, the magic skills
+and VoidSmithing. Some of those tiers gate things (Phase 229's abilities, guild formation, the broker fee), so the
+gates can never open. 340 adds combat XP and an audit that lists every skill without a source; 342 and 343 add
+sources for the exploration, social and Archery skills; 341 makes food and potions usable, which 338's crops expect
+to exist. The magic skills, Tracking, Stealth, Speechcraft, Diplomacy and VoidSmithing stay in 340's
+`SKILLS_WITHOUT_SOURCE` table, each with its reason, until systems exist for them.
+
+| Phase | Title | Status |
+|---|---|---|
+| 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited | Open |
+| 341 | Eating, drinking and cooking: food and potions do something | Open |
+| 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership | Open |
+| 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP | Open |
 
 ## Phase 225 — The options window
 
@@ -1709,6 +1734,151 @@ Two PRs: the fabric first, then the runtime.
 - Suite (host): a ruin chest rolls its loot once; a second open gets the same contents; creatures do not spawn inside
   a ruin's footprint.
 - `_test_worldgen_golden` updated; the headless suite is green on both boot paths.
+
+## Phase 340 — Fighting teaches: combat skills earn XP, and every skill's XP source is audited
+
+Filed by autopilot on 2026-12-16. Every runtime XP grant goes through `WorkSkills.grant` from the `WORK` table in
+`fabric/gameplay/work.js`, and that table has no combat row: Swordsmanship, Shieldcraft and Unarmed are read
+(`combat_wiring.gd` `_skill_tier_of` gates Phase 229's abilities) but nothing ever grants them, so every ability above
+novice is out of reach except through character import or an admin grant. The same is true of 13 more skills (see
+341–343); this phase adds the audit that keeps it from happening again.
+
+- Fabric: a `combat` block in `WORK` mapping each melee equipment category to its skill (sword, longsword, knife →
+  Swordsmanship; bare hands → Unarmed; shield worn in the off hand → Shieldcraft), with XP per landed hit scaled by the
+  target creature's level band and a kill bonus; a per-target cap (XP from one creature instance stops after its kill
+  or after N hits, whichever is first) so a creature that cannot die is not a farm. A validator rule (in
+  `tools/check_work.js`, with its CI step) rejects a category with no skill,
+  a skill that is not a combat skill and a zero or negative XP.
+- Runtime (host only): the impact that resolves a hit on a creature (`combat_round_resolved` / the impact queue) grants
+  the wielder's skill through `WorkSkills.grant` with the fabric row; a kill adds the bonus; a hit taken by a player
+  wearing a shield with wear left grants Shieldcraft. Hits on other players, on a creature inside a newcomer ground
+  the attacker is not new to, and refused or rate-limited swings grant nothing. A client never reports its own XP.
+- The skill-XP source audit: a suite test walks every skill entity in `fabric/gameplay/skills/` and fails unless it is
+  granted by a `WORK` row the runtime wires (the existing `WorkSkills.UNWIRED` check) or listed in a new fabric table
+  `SKILLS_WITHOUT_SOURCE` with a reason and the phase meant to add its source. The table starts with the skills 341–343
+  have not reached yet and every later phase removes its rows; a listed skill that gains a source fails the test until
+  the row is removed.
+- The skill page (Phase 272) shows how a combat skill is earned, from a content key per row, in both locales.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; the new validator check rejects its three bad tables in CI.
+- Suite (host): a landed sword hit on a creature grants Swordsmanship by the fabric row; bare hands grant Unarmed; a
+  kill adds the bonus once; a hit on a player, a refused swing and hits past the per-target cap grant nothing; a
+  client-side grant call does nothing (`is_authoritative` false).
+- Suite (host): a hit taken while a shield with wear left is worn grants Shieldcraft; a broken shield grants none.
+- Suite: a character granted enough Swordsmanship XP for apprentice passes the Phase 229 ability gate that refused it
+  before (end to end through `on_ability_intent`).
+- Suite: the skill-XP source audit passes, and fails (fixture) for a skill with neither a wired row nor a
+  `SKILLS_WITHOUT_SOURCE` entry, and for a listed skill that is granted.
+- Net harness step: a client fights a creature to the kill and its synced Swordsmanship XP rises by the expected amount.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 341 — Eating, drinking and cooking: food and potions do something
+
+Filed by autopilot on 2026-12-16. The fabric has food and potions (`FieldRations` and `AlchemyPotion` in
+`items/food.js`, the three fish of Phase 322, which are "edible, and good cooked"), Alchemy recipes grant XP for
+brewing potions, and Phase 338's crops are to be "edible or cookable through the existing food rules", but no runtime
+code eats, drinks or cooks anything: no use intent, no effect, no cooking recipe. A catch or a potion is only weight.
+
+- Fabric: a `consumables` table (`fabric/gameplay/consumables.js`): per edible item its effect (`heal` an amount, or
+  `heal_over_time` an amount over seconds, or a `regen` factor on the Phase 159 rest regeneration (`GestureRules.regen_amount`) for a duration), a
+  shared cooldown per effect kind (the potions brewed by `RecipeHealthPotion`, `RecipeStaminaPotion` and
+  `RecipeVoidResistPotion` included; an effect with no runtime system yet, such as stamina or void resistance, is listed
+  in the table with a reason instead of a made-up effect), and what a spoiled or broken item does (refused for food; the poison the
+  `AlchemyPotion` rule names, as a damage over time, for a broken potion). Cooking recipes at the hearth station
+  (raw fish → cooked fish with a better effect; rations from grass and duskfiber already craftable stay as they are)
+  with a `cooking` craft domain mapped to an existing skill row or listed in Phase 340's `SKILLS_WITHOUT_SOURCE` table
+  with a reason. Sound events for eat and drink. A validator rule and `tools/check_consumables.js` (in CI) reject an
+  edible item with no effect, an effect on a non-edible item, a zero duration and a cooking recipe whose station is
+  not a hearth.
+- Runtime: `src/inventory/consumable_rules.gd` (pure: the effect of one use from the fabric row, the item's condition
+  and the cooldown state) and a host `use_item_intent` (hotbar: the selected item's use key; inventory: a Use entry on
+  right click): the host checks the item is in the user's pack, edible, not on cooldown, rate-limited like every
+  intent, consumes one unit with `consume_items`, applies the effect to its own health record and syncs health; the
+  client shows a toast from a key. An effect over time ends on death and is not saved across a restart (stated in the
+  rules).
+- The fight HUD shows an active effect's remaining time (key + locale-formatted seconds).
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_consumables.js` rejects its four bad tables in CI.
+- Suite: `consumable_rules` gives each fabric row's effect; a spoiled food is refused with its key; a broken potion
+  applies the poison; a second use inside the cooldown is refused.
+- Suite (host): a use intent for an item not in the pack, a non-edible item, over the rate limit or from a dead
+  character is refused with a reason key and consumes nothing; an accepted one removes exactly one unit and raises
+  health by the fabric amount (capped at the maximum); a heal over time ends on death.
+- Suite (host): cooking a raw fish at a hearth gives the cooked fish; away from a hearth it is refused with the
+  Phase 332 station refusal pattern.
+- Net harness step: a hurt client eats a cooked fish and its synced health rises; a second bite inside the cooldown is
+  refused.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 342 — Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership
+
+Filed by autopilot on 2026-12-16. Four more skills are read or shown but never granted. Leadership is the worst case:
+`ProposalSlice.can_form_guild` gates guild formation on an apprentice Leadership tier that no player can reach. Trade's
+tier sets the broker fee (`TradeSystem.brokerFee`), so every player pays the novice fee for ever. Navigation and
+Cartography have no source at all, and the explored-chunk set is client-only (`revealed_store.gd`), so it cannot be
+the host's record.
+
+- Fabric: `WORK` rows for `discover` (Cartography: the first time a character's authoritative position enters a coarse
+  discovery cell, e.g. 256 m), `voyage` (Navigation: per kilometre crossed driving a Phase 234 vehicle, capped per
+  in-game hour), `trade` (Trade: a completed trade or a market sale, with a per-partner daily cap so two friends
+  trading one stone back and forth earn little) and `lead` (Leadership: a clan member recruited, a proposal of the
+  character's ratified). Each row has its cap in the fabric; the validator rejects a row with no cap.
+- Runtime (host): a per-character discovered-cell set kept with the character record (bounded, persisted with a schema
+  bump and a migration that starts old saves empty) and fed from the host's own positions, never from the client's
+  revealed set; vehicle distance from the host's mount simulation; `trade_completed` and `market_listing_purchased`
+  grant Trade to both sides / the seller; `proposal_ratified` and clan joins grant Leadership to the proposer / the
+  inviter. All through `WorkSkills.grant`. The four skills leave Phase 340's `SKILLS_WITHOUT_SOURCE` table.
+- Exploit closes: no Cartography from a teleport, a waystone jump or a respawn into a never-visited cell (only walked,
+  ridden or flown entry counts); no Trade XP from a trade whose two sides are the same player's characters (same key
+  fingerprint); no Leadership XP for a recruit who leaves and rejoins within the cap window.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; the validator rejects a row with no cap (CI check script).
+- Suite (host): walking into a new discovery cell grants Cartography once; re-entering, a waystone jump and a respawn
+  grant none; the set survives a save and load, an old save loads empty, and the set's size is bounded.
+- Suite (host): a vehicle voyage grants Navigation per kilometre up to the cap; walking grants none.
+- Suite (host): a completed trade grants Trade to both sides; a second trade with the same partner past the daily cap
+  and a trade between two characters of one key grant none; a market sale grants the seller.
+- Suite (host): a ratified proposal grants its proposer Leadership; enough Leadership makes `can_form_guild` true end
+  to end; a leave-and-rejoin recruit grants nothing the second time.
+- Suite: the Phase 340 audit passes with the four skills removed from `SKILLS_WITHOUT_SOURCE`.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 343 — Bows that shoot: arrows, a host-simulated flight and Archery XP
+
+Filed by autopilot on 2026-12-16. A bow is an equipment category (`equipment.js`: two-handed, `Piercing`), but "a bow
+has no melee chain of its own yet; struck with, it swings one-handed (ranged fire is its own system)". Archery's tier is
+in the combat rules (`combat.js`: accuracy, critical chance, wind) and nothing grants it. Two PRs: the fabric first,
+then the runtime.
+
+- Fabric: an `Arrow` item (recipe at the carpentry bench from a branch and a loose stone, stackable) and a `ranged`
+  table: per bow tier the draw time, the arrow speed, the maximum range, the damage multiplier, the gravity drop, the
+  wind factor `combat.js` already describes and the Archery XP row (per hit, kill bonus, per-target cap like 340).
+  A validator rule and `tools/check_ranged.js` (in CI) reject a bow tier with a zero speed, a range past the host's
+  interest radius and a missing XP row.
+- Runtime: `src/battle/projectile_rules.gd` (pure: an arrow's position at time t from origin, aim, speed and gravity,
+  and the first creature capsule or terrain cell the segment between two ticks crosses) and a host `fire_intent`
+  (aim direction only; the host takes the origin from the shooter's authoritative position, checks the bow is held
+  with wear left, an arrow is in the pack, the draw time has passed and the rate limit, then consumes the arrow and
+  steps the projectile on its tick). A hit goes through the existing damage and impact path; a miss drops nothing
+  (arrows are spent). Archery XP through `WorkSkills.grant`; Archery leaves `SKILLS_WITHOUT_SOURCE`. Clients draw the
+  arrow from a synced `projectile_spawned` (origin, velocity, server time), interpolated, never deciding a hit.
+- The bow's held clip draws and releases; a placeholder arrow mesh in `assets/` (the placeholder rule); fire and hit
+  sound events; the hold-to-draw bind in `controls_rows()`.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_ranged.js` rejects its three bad tables in CI.
+- Suite: `projectile_rules` gives the analytic position at t; a segment through a creature capsule hits it; one through
+  a terrain cell first stops at the ground; past the maximum range it ends.
+- Suite (host): a fire intent with no bow, no arrow, before the draw time or over the rate limit is refused with a
+  reason key and consumes nothing; an accepted one consumes one arrow; a client-sent origin is ignored (the host's
+  position is used); a hit deals the fabric damage and grants Archery once per hit up to the per-target cap.
+- Suite: the arrow placeholder exists at its key (asset audit); the Phase 340 audit passes with Archery removed.
+- Net harness step: a client shoots a creature with a bow, the host resolves the hit and the client's synced Archery XP
+  and the creature's health change.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
 ## Phase 251 — A human playtest: what would make the game fun
 
