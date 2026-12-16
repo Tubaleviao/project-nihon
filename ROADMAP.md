@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -45,6 +45,9 @@ work in order.
 
 Why this order:
 
+- **334 done.** A second follow-up burn-down: 11 `autopilot-followup` issues were open (cap 10). #887 and #888 (friend
+  and trade requests) and #844 (loose items, the planet bake, the snapshot wait) are resolved, every item fixed or kept
+  with a recorded reason (see the phase section).
 - **332 done.** A `WritingStation` item (built at a carpentry bench from three planks and two duskfiber, placed like any
   station, no gear tier) is where books and blueprints are written (`Writing.Book.station` and `Writing.Blueprint.station`
   are `writing station`; the blueprint moved with the book so no writing is left without a window). The technology window
@@ -1378,6 +1381,33 @@ Every item of six issues is resolved (fixed, or kept with a reason recorded on t
 - **#646 and #634:** already fixed on main (#751 forage grant and yield bonus; Phase 267 item names; persisted
   `looseTaken`; refusal keys to the asking peer). The newcomer-ground prime stays on the main thread: cached per seed,
   10–21 ms once per world.
+
+**Acceptance criteria**
+- The full suite passes; each fixed item has a registered test named with its issue number.
+- At most 10 `autopilot-followup` issues are open when the PR merges.
+
+## Phase 334 — Follow-up burn-down under the debt cap, again (done)
+
+Filed by autopilot on 2026-12-16: 11 `autopilot-followup` issues were open (cap 10) and the remaining open phases are
+claimed (332), parked (236) or the owner's (251). Every item of three issues is resolved (fixed, or kept with a reason
+recorded on the issue):
+
+- **#887 (player menu, PR #886):** trade and friend requests share `src/social/request_rules.gd` (`REQUEST_TTL`,
+  `REQUEST_RANGE`, the `@peer:` token, `in_range`); a bound position source that knows no position for a party refuses
+  the request (and declines a waiting trade request) instead of skipping the range check; the host's own body is keyed
+  by its registry id in `FriendSlice` (`canon`, so "player" and the id are one party); a disconnect drops the party's
+  pending friend requests (`FriendSlice.drop_for`, from `peer_wiring`).
+- **#888 (PR #883):** pending requests are dropped on disconnect (above). Friendships are kept: they are the character's
+  record, not the session's, and the friends-list phase will persist them; clearing them on disconnect would forget a
+  friendship every time someone logs out.
+- **#844 (PR #843):** `LooseItemSlice._evict_oldest_gen` evicts any stored tile when its order queue is empty, so the table
+  never passes `MAX_GENS`; `PlanetBake.save` writes the checksum through a temp file and renames the data first (a
+  failed rename leaves the old matching pair), and `ensure` sweeps a crashed writer's temps older than 10 minutes; a held
+  snapshot remembers the bake hash it fetches and ignores another hash's fetch callback; `GameSettings.SPEC` is const
+  again; the raft harness step reports the worst per-frame excess and frame count when `notele` fails. Kept with a
+  reason: E picks the item nearest the screen centre (the Phase 311 rule; preferring the item underfoot is an owner
+  design call); `_send_hit_figure` no longer exists; the `chunk: an edit dispatches its rebuild` flake was the unpinned
+  seed fixed by #885.
 
 **Acceptance criteria**
 - The full suite passes; each fixed item has a registered test named with its issue number.

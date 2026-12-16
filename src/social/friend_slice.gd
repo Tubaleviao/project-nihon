@@ -4,14 +4,14 @@ extends Node
 ## range, records a pending request, and tells the target, who accepts or declines. An accepted request is recorded on
 ## both characters only (`friends_of`); the friends list itself is a later phase.
 
-const REQUEST_TTL := 30.0
-const REQUEST_RANGE := 16.0
-## A client names a target by the peer id it sees on the wire: "@peer:<id>".
-const PEER_PREFIX := "@peer:"
+const RequestRules := preload("res://src/social/request_rules.gd")
+const REQUEST_TTL := RequestRules.REQUEST_TTL
+const REQUEST_RANGE := RequestRules.REQUEST_RANGE
+const PEER_PREFIX := RequestRules.PEER_PREFIX
 
 var is_authoritative: bool = true
 var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
-## party id -> Vector3 or null (set by game_root; null skips the range check).
+## party id -> Vector3 or null (set by game_root). Unset skips the range check; a null position refuses (#887).
 var position_of: Callable = Callable()
 ## peer id -> party id ("player" for the host's own body), "" when unknown.
 var party_of_peer: Callable = Callable()
@@ -19,6 +19,10 @@ var party_of_peer: Callable = Callable()
 var name_of: Callable = Callable()
 ## True for the party that is this machine's own body.
 var is_local: Callable = func(party: String) -> bool: return party == "player"
+
+## #887: one key per character. The host's own body is "player" to the UI and the menu, but its registry id to
+## everyone else; `canon` maps the first to the second so a friendship is recorded under one id (identity when unbound).
+var canon: Callable = func(party: String) -> String: return party
 
 ## This machine's own player id (the registry's), so a host-asker's notice is not broadcast.
 var local_id: Callable = func() -> String: return "player"
@@ -42,8 +46,8 @@ func request(from: String, to: String) -> Dictionary:
 	if not is_authoritative:
 		GameBus.friend_request_intent.emit(from, to)
 		return { "success": false, "reason": "forwarded", "id": "" }
-	if to.begins_with(PEER_PREFIX):
-		to = party_of_peer.call(int(to.substr(PEER_PREFIX.length()))) if party_of_peer.is_valid() else ""
+	to = _canon(RequestRules.resolve_target(to, party_of_peer))
+	from = _canon(from)
 	if to == "" or from == "":
 		return _no("friend.refused.nobody")
 	if from == to:
@@ -67,6 +71,7 @@ func request(from: String, to: String) -> Dictionary:
 
 ## The pending request addressed to `party`, or {}.
 func request_for(party: String) -> Dictionary:
+	party = _canon(party)
 	for id in _requests:
 		if _requests[id]["to"] == party:
 			return (_requests[id] as Dictionary).duplicate()
@@ -77,6 +82,7 @@ func answer(id: String, party: String, accept: bool) -> Dictionary:
 	if not is_authoritative:
 		GameBus.friend_answer_intent.emit(id, party, accept)
 		return { "success": false, "reason": "forwarded" }
+	party = _canon(party)
 	var r: Variant = _requests.get(id, null)
 	if not (r is Dictionary) or r["to"] != party:
 		return _no("friend.refused.not_target")
@@ -87,10 +93,24 @@ func answer(id: String, party: String, accept: bool) -> Dictionary:
 	return { "success": true, "reason": "", "accepted": accept }
 
 func are_friends(a: String, b: String) -> bool:
-	return (_friends.get(a, {}) as Dictionary).has(b)
+	return (_friends.get(_canon(a), {}) as Dictionary).has(_canon(b))
 
 func friends_of(party: String) -> Array:
-	return (_friends.get(party, {}) as Dictionary).keys()
+	return (_friends.get(_canon(party), {}) as Dictionary).keys()
+
+## Host: a party left (disconnect). Its pending requests, asked or received, are dropped at once instead of waiting out
+## REQUEST_TTL (#887). Friendships stay: they belong to the character, not to the session (#888, see Phase 334).
+func drop_for(party: String) -> void:
+	party = _canon(party)
+	for id in _requests.keys():
+		var r: Dictionary = _requests[id]
+		if r["from"] == party or r["to"] == party:
+			_requests.erase(id)
+
+func _canon(party: String) -> String:
+	if party == "" or not canon.is_valid():
+		return party
+	return str(canon.call(party))
 
 func expire() -> void:
 	var now := float(now_fn.call())
@@ -119,13 +139,7 @@ func _name(party: String) -> String:
 	return str(name_of.call(party)) if name_of.is_valid() else party
 
 func _in_range(a: String, b: String) -> bool:
-	if not position_of.is_valid():
-		return true
-	var pa: Variant = position_of.call(a)
-	var pb: Variant = position_of.call(b)
-	if not (pa is Vector3) or not (pb is Vector3):
-		return true
-	return (pa as Vector3).distance_to(pb as Vector3) <= REQUEST_RANGE
+	return RequestRules.in_range(position_of, a, b)
 
 func _on_request_intent(from: String, to: String) -> void:
 	if not is_authoritative:
@@ -145,6 +159,8 @@ func bind(player: Node, registry: Node, networking: Node) -> void:
 	name_of = func(party: String) -> String: return registry.character_name(registry.local_player_id if party == "player" else party)
 	local_id = func() -> String: return str(registry.local_player_id)
 	is_local = func(party: String) -> bool: return party == "player" or (party != "" and party == registry.local_player_id)
+	canon = func(party: String) -> String:
+		return str(registry.local_player_id) if party == "player" and str(registry.local_player_id) != "" else party
 	party_of_peer = func(peer: int) -> String:
 		if peer == host_peer:
 			return "player" if networking.is_host() else ""

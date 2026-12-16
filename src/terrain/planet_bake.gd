@@ -459,6 +459,9 @@ static func biome_field(b: Dictionary, seed_v: int, circumference_m: float, keys
 	return out
 
 
+## A save's temp files older than this are a crashed writer's (a bake save takes well under a second).
+const STALE_TMP_S := 600.0
+
 ## Write the bake and its hash (`<path>` and `<path>.sha256`); false on an I/O error.
 static func save(b: Dictionary, path: String) -> bool:
 	var bytes := to_bytes(b)
@@ -469,9 +472,12 @@ static func save(b: Dictionary, path: String) -> bool:
 		return false
 	f.store_buffer(bytes)
 	f.close()
-	# The checksum lands before the data is renamed into place: a crash between the two leaves a checksum that
-	# does not match the old data (the load rejects it and rebuilds), never data without its checksum.
-	var hf := FileAccess.open(path + ".sha256", FileAccess.WRITE)
+	# #844: both files are written under temp names and renamed into place, the data first. A failed data rename
+	# leaves the old bake and its old checksum untouched (still a matching pair); a crash or failure between the two
+	# renames leaves new data beside the old checksum, which the load rejects and rebuilds. The checksum file is never
+	# written in place, so it is never truncated.
+	var htmp := "%s.sha256.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
+	var hf := FileAccess.open(htmp, FileAccess.WRITE)
 	if hf == null:
 		DirAccess.remove_absolute(tmp)
 		return false
@@ -479,8 +485,31 @@ static func save(b: Dictionary, path: String) -> bool:
 	hf.close()
 	if DirAccess.rename_absolute(tmp, path) != OK:
 		DirAccess.remove_absolute(tmp)
+		DirAccess.remove_absolute(htmp)
+		return false
+	if DirAccess.rename_absolute(htmp, path + ".sha256") != OK:
+		DirAccess.remove_absolute(htmp)
 		return false
 	return true
+
+
+## #844: temp files of `path` (`save`) left by a crashed writer, older than `min_age_s` so a live writer's are kept.
+## Returns how many were removed.
+static func sweep_stale_tmp(path: String, min_age_s: float = STALE_TMP_S) -> int:
+	var dir := path.get_base_dir()
+	var stem := path.get_file()
+	var d := DirAccess.open(dir)
+	if d == null:
+		return 0
+	var now := Time.get_unix_time_from_system()
+	var removed := 0
+	for f in d.get_files():
+		if not (f.begins_with(stem + ".") and f.ends_with(".tmp")):
+			continue
+		var full := dir.path_join(f)
+		if now - float(FileAccess.get_modified_time(full)) >= min_age_s and DirAccess.remove_absolute(full) == OK:
+			removed += 1
+	return removed
 
 
 ## Read a saved bake: empty when the file or hash is missing, or the hash does not match.
@@ -501,6 +530,7 @@ static func file_path(dir: String, seed_v: int, worldgen_version: int, w: int, h
 ## (`profile`) a fresh bake runs; `path` should name the same version (`file_path`).
 static func ensure(path: String, seed_v: int, w: int, h: int, circumference_m: float, river_flow: int, expected_hash: String = "", progress: Callable = Callable(), version: int = BAKE_VERSION) -> Dictionary:
 	_report(progress, &"load", 0.0)
+	sweep_stale_tmp(path)
 	var b := load_file(path, version)
 	if not b.is_empty():
 		var hash_now := FileAccess.get_file_as_string(path + ".sha256").strip_edges()   # from_bytes already checked it

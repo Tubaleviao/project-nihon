@@ -72,15 +72,16 @@ var _party_inventory: Dictionary = {}
 ## Phase 331 — a trade starts as a REQUEST (state "request"): pending host state between two players that holds
 ## nobody's movement. It expires after REQUEST_TTL seconds (removed) and is declined when the parties drift past
 ## REQUEST_RANGE metres. Accepting by the target opens the trade (state "pending") and holds both bodies.
-const REQUEST_TTL := 30.0
-const REQUEST_RANGE := 16.0
+const RequestRules := preload("res://src/social/request_rules.gd")
+const REQUEST_TTL := RequestRules.REQUEST_TTL
+const REQUEST_RANGE := RequestRules.REQUEST_RANGE
 const STATE_REQUEST := "request"
 ## A client names no counterparty id it cannot know: this token asks the host for the nearest other player.
 const NEAREST := "@nearest"
 
 ## Clock in seconds (tests replace it).
 var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
-## party id -> Vector3 or null (set by game_root; null skips the range check).
+## party id -> Vector3 or null (set by game_root). Unset skips the range check; a null position refuses (#887).
 var position_of: Callable = Callable()
 ## Phase 330 — peer id -> party id ("player" for the host body), "" when unknown.
 var party_of_peer: Callable = Callable()
@@ -260,8 +261,8 @@ func request_trade(from: String, to: String) -> Dictionary:
 		to = nearest_to(from)
 		if to == "":
 			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
-	elif to.begins_with("@peer:"):   # Phase 330: the player menu names its target by peer; the host resolves it
-		to = party_of_peer.call(int(to.substr(6))) if party_of_peer.is_valid() else ""
+	elif to.begins_with(RequestRules.PEER_PREFIX):   # Phase 330: the player menu names its target by peer; the host resolves it
+		to = RequestRules.resolve_target(to, party_of_peer)
 		if to == "":
 			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
 	if from == to or from == "" or to == "":
@@ -327,13 +328,7 @@ func request_for(party: String) -> Dictionary:
 	return {}
 
 func _in_range(a: String, b: String) -> bool:
-	if not position_of.is_valid():
-		return true
-	var pa: Variant = position_of.call(a)
-	var pb: Variant = position_of.call(b)
-	if not (pa is Vector3) or not (pb is Vector3):
-		return true
-	return (pa as Vector3).distance_to(pb as Vector3) <= REQUEST_RANGE
+	return RequestRules.in_range(position_of, a, b)
 
 ## Drop requests past their time; decline those whose parties moved out of range. Host only.
 func expire_requests() -> void:
@@ -369,7 +364,7 @@ func bind(player: Node, registry: Node, networking: Node = null) -> void:
 		var peer: int = _registry.get_peer_id(party)
 		if peer > 0 and networking != null and networking.has_last_known_state(peer):
 			return networking.get_last_known_state(peer)
-		return null   # unknown (a client sees no remote positions): the range rule is the host's
+		return null   # unknown: the host refuses (#887); a client forwards the request and the range rule is the host's
 
 ## The nearest other online player to `party` (a party id, "player" for the local body), "" when alone or unbound.
 func nearest_to(party: String) -> String:
