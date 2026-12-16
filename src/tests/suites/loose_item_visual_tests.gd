@@ -6,6 +6,8 @@ const StoneTools := preload("res://src/world/stone_tools.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const TreeSliceScript := preload("res://src/world/tree_slice.gd")
 
+const ChunkSurfaceScript := preload("res://src/terrain/chunk_surface.gd")
+
 const SEED := 7
 
 func register() -> void:
@@ -17,6 +19,10 @@ func register() -> void:
 	_run_test("loose items: a tree change drops only the cached tiles near its chunk", _test_tile_drop)
 	_run_test("loose items: the drawn-height read stops at its budget, asks for a continuation and reads only the missing items (#789)", _test_item_y_budget)
 	_run_test("loose items: #801 a continuation calls height_fn at most its budget allows and a redraw without height_fn reads nothing", _test_continue_budget_801)
+	_run_test("loose items: #836 a tree in and a tree out in one frame still invalidates the nearby tiles", _test_tree_swap_836)
+	_run_test("loose items: #836 host and client agree on a branch whatever trees each has loaded", _test_branch_agree_836)
+	_run_test("loose items: #836 a save from before the placement version keeps its taken items taken", _test_old_save_836)
+	_run_test("loose items: #786 the draw height follows a moved drawn surface", _test_follows_surface_786)
 	_run_test("loose items: #786 a slice removed and added again still redraws on a new mesh", _test_reenter_786)
 	_run_test("loose items: the tree version counter moves on a reset and a take reports every chunk", _test_tree_version)
 
@@ -202,4 +208,106 @@ func _test_reenter_786() -> void:
 	assert_true(GameBus.ground_drawn.is_connected(l._on_ground_drawn), "connected again on re-entry")
 	assert_true(l._ground_stale, "re-placed on the next frame")
 	remove_child(l)
+	l.free()
+
+## #786 — items are drawn on the drawn mesh, and a surface drawn over it (the ground dug or raised) moves them.
+func _test_follows_surface_786() -> void:
+	var h := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, h)
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	l.height_fn = h
+	l.origin_fn = func() -> Vector3: return Vector3.ZERO
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	var p := Vector3(c.x, 100.0, c.y)
+	l.local_position = func() -> Vector3: return p
+	add_child(l)
+	var surfaces: Array = []
+	for y in [101.5, 103.0]:
+		var s := ChunkSurfaceScript.new()
+		var half := 300.0
+		var v := PackedVector3Array([Vector3(0, y, 0), Vector3(2 * half, y, 0), Vector3(2 * half, y, 2 * half), Vector3(0, y, 2 * half)])
+		var arrays := { "vertices": v, "normals": PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]),
+			"colors": PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]), "indices": PackedInt32Array([0, 2, 1, 0, 3, 2]) }
+		assert_true(s.setup(arrays, null), "the surface took its arrays")
+		add_child(s)
+		s.position = Vector3(c.x - half, 0.0, c.y - half)
+		surfaces.append(s)
+		if surfaces.size() == 1:
+			l.redraw()
+		else:
+			l._on_ground_drawn(s)
+			l._reread_ground()
+		# (headless multimeshes keep no transforms: the kept draw height is what each instance is placed at)
+		assert_true(l._draw_y.size() > 0, "items were drawn")
+		for id in l._draw_y.keys():
+			var ty := float((l._draw_y[id] as Dictionary)["y"])
+			assert_true(absf(ty - float(y)) < 0.05, "item %s at %.2f follows the surface at %.1f" % [id, ty, y])
+	for s in surfaces:
+		s.free()
+	remove_child(l)
+	l.free()
+
+## #836 — one tree in and one out in a frame leave the count unchanged; the version counter still moves.
+func _test_tree_swap_836() -> void:
+	var dry := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, dry)
+	var ts := TreeSliceScript.new()
+	var l := LooseItemSlice.new()
+	l.world_seed = SEED
+	l.height_fn = dry
+	l.tree_slice = ts
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	l.items_near(c, 40.0)
+	var near_tile := Vector2i(floori(c.x / LooseItemSlice.TILE), floori(c.y / LooseItemSlice.TILE))
+	l._tile_entry(SEED, near_tile.x, near_tile.y)
+	assert_true(l._tile_cache.has(near_tile), "the tile is cached")
+	l._trees_seen = ts.changes.version
+	var chunk := Vector2i(floori(c.x / TerrainSlice.CHUNK_METERS), floori(c.y / TerrainSlice.CHUNK_METERS))
+	ts.changes.touch(chunk)   # a tree in ...
+	ts.changes.touch(chunk)   # ... and another out: the tree count is what it was
+	l._since_trees = LooseItemSlice.TREES_CHECK_S
+	l._process(0.0)
+	assert_false(l._tile_cache.has(near_tile), "the tile near the changed chunk was dropped")
+	l.free()
+	ts.free()
+
+## #836 — a branch's existence reads the tree slice's pure per-chunk roll, not the trees each side has streamed in.
+func _test_branch_agree_836() -> void:
+	var dry := func(_p: Vector2) -> float: return 100.0
+	SpawnFinderScript.prime_grounds(SEED, dry)
+	var host_trees := TreeSliceScript.new()
+	var client_trees := TreeSliceScript.new()
+	var host := LooseItemSlice.new()
+	var client := LooseItemSlice.new()
+	host.tree_slice = host_trees
+	client.tree_slice = client_trees
+	# the host holds a tree at the spot, the client has none streamed in
+	host_trees._trees["t1"] = { "position": Vector3(10.0, 0.0, 10.0) }
+	host_trees._by_chunk[Vector2i(0, 0)] = ["t1"]
+	var c: Vector2 = NewcomerGrounds.centres(SEED)[0]
+	var tx0 := floori(c.x / LooseItemSlice.TILE)
+	var tz0 := floori(c.y / LooseItemSlice.TILE)
+	var branches := 0
+	for dx in range(-20, 20):
+		for dz in range(-20, 20):
+			var a := LooseItemSlice.placed_item(SEED, tx0 + dx, tz0 + dz, 0, "TemperateForest", host._tree_near)
+			var b := LooseItemSlice.placed_item(SEED, tx0 + dx, tz0 + dz, 0, "TemperateForest", client._tree_near)
+			assert_eq(a, b, "tile %d,%d is the same item on both sides" % [dx, dz])
+			if not a.is_empty() and a["kind"] == StoneTools.BRANCH:
+				branches += 1
+	assert_true(branches > 0, "the sample holds branches (%d)" % branches)
+	for n in [host, client, host_trees, client_trees]:
+		n.free()
+
+## #836 — a save with no placement version (made before it was recorded) keeps its taken tiles taken.
+func _test_old_save_836() -> void:
+	var l := LooseItemSlice.new()
+	l.is_authoritative = true
+	l.render_visuals = false
+	var later := l._now() + 1000.0
+	l.load_taken({ LooseItemSlice.tile_id(3, 4): later })   # the old save: ids only, no `loosePlacement`
+	assert_true(l.is_taken(LooseItemSlice.tile_id(3, 4)), "the tile stays taken until its regrow time")
+	assert_eq(l.taken_data().size(), 1, "and is saved again")
+	assert_eq(LooseItemSlice.PLACEMENT_VERSION, 3, "the placement version the save records")
 	l.free()

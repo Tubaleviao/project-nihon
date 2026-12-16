@@ -17,6 +17,7 @@ var _overall := 0.0
 var _done := false
 var _result: Dictionary = {}
 var _thread: Thread = null
+var _cancel := false
 
 
 ## Where and how a world of `circumference_m` and `seed_v` bakes: { seed, path, w, h, circ, version }, or an empty
@@ -69,10 +70,24 @@ func start() -> bool:
 	return true
 
 
-func _run() -> void:
-	var r := PlanetBake.ensure(str(plan.path), int(plan.seed), int(plan.w), int(plan.h), float(plan.circ), PlanetBake.RIVER_FLOW, "", report, int(plan.get("version", PlanetBake.BAKE_VERSION)))
+## #841: ask the worker to stop at its next check (`PlanetBake.ensure` polls `is_cancelled`); `finish` then returns soon.
+func cancel() -> void:
 	_mutex.lock()
-	_result = { "hash": r.hash, "loaded": r.loaded }
+	_cancel = true
+	_mutex.unlock()
+
+
+func is_cancelled() -> bool:
+	_mutex.lock()
+	var c := _cancel
+	_mutex.unlock()
+	return c
+
+
+func _run() -> void:
+	var r := PlanetBake.ensure(str(plan.path), int(plan.seed), int(plan.w), int(plan.h), float(plan.circ), PlanetBake.RIVER_FLOW, "", report, int(plan.get("version", PlanetBake.BAKE_VERSION)), is_cancelled)
+	_mutex.lock()
+	_result = { "hash": r.hash, "loaded": r.loaded, "cancelled": bool(r.get("cancelled", false)) }
 	_overall = 1.0
 	_done = true
 	_mutex.unlock()

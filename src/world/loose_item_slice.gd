@@ -12,7 +12,6 @@ extends Node
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
-const TreeProximity := preload("res://src/world/tree_proximity.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const LooseTable := preload("res://src/world/loose_table.gd")
 const Diag := preload("res://src/core/diag.gd")
@@ -108,6 +107,9 @@ var _ground_stale := false
 var _since_redraw := 0.0
 const REDRAW_MIN_SECONDS := 1.0
 ## A redraw that ran out of its time budget goes on after this long.
+## #836: the version of the placement rule (the "loose3" hash keys). A save records it beside `looseTaken`; tile ids
+## are the same in every version, so a save from an older one keeps its taken tiles taken until their regrow time.
+const PLACEMENT_VERSION := 3
 const CONTINUE_SECONDS := 0.0   # next frame (#789): a continuation re-reads only the missing items, within DRAW_BUDGET_US
 
 func _ready() -> void:
@@ -261,12 +263,14 @@ static func placed_item(seed_v: int, tx: int, tz: int, gen: int, biome: String, 
 		return {}
 	return { "id": tile_id(tx, tz), "kind": kind, "xz": xz, "tile": Vector2i(tx, tz), "jitter": Vector2(jx, jz), "gen": gen }
 
-## Whether a tree stands within the branch radius of `xz` (the wired tree slice's chunk records; true with no tree
-## slice wired, a rig with no trees at all, so a branch is not refused for want of a tree it could never have).
+## Whether a branch can lie at `xz` (#836): the chunk there grows trees, by the tree slice's own roll
+## (`tree_count_for`, pure in the world seed, the chunk and the biome), so the host and a client agree whatever trees each
+## has streamed in, felled or cleared. True with no tree slice wired (a rig with no trees at all).
 func _tree_near(xz: Vector2) -> bool:
-	if tree_slice == null or not ("_by_chunk" in tree_slice):
+	if tree_slice == null or not tree_slice.has_method("tree_count_for"):
 		return true
-	return TreeProximity.within(tree_slice._trees, tree_slice._by_chunk, TerrainSlice.CHUNK_METERS, xz, LooseTable.branch_radius())
+	var chunk := Vector2i(floori(xz.x / TerrainSlice.CHUNK_METERS), floori(xz.y / TerrainSlice.CHUNK_METERS))
+	return int(tree_slice.tree_count_for(chunk, _biome_at(xz))) > 0
 
 func _biome_at(xz: Vector2) -> String:
 	if terrain_slice != null and terrain_slice.has_method("get_biome_at"):
@@ -293,9 +297,9 @@ func _next_gen(id: String) -> int:
 		if g >= MAX_GEN:
 			break
 		g += 1
-		# Trees may not be streamed in around a far tile, so the next generation is judged as if one stood beside it.
+		# #836: branch existence is deterministic (`_tree_near`), so the next generation is judged as the tile will be.
 		var biome := _biome_of(seed_v, (t as Vector2i).x, (t as Vector2i).y, g)
-		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, func(_xz: Vector2) -> bool: return true).is_empty():
+		if not placed_item(seed_v, (t as Vector2i).x, (t as Vector2i).y, g, biome, _tree_near).is_empty():
 			break
 	return g
 

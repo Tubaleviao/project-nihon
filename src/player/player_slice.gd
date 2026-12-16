@@ -444,13 +444,6 @@ func _update_camera_clearance() -> void:
 	_cam_arm_len = CameraClearance.smooth(_cam_arm_len, target, get_process_delta_time())
 	_camera.position.z = _cam_arm_len
 
-## The camera's distance along its arm: the zoom `distance`, or short of terrain `hit_m` along the arm (negative
-## when nothing is in the way) by CAMERA_GROUND_CLEARANCE, never closer than a tenth of a metre.
-static func camera_arm_length(distance: float, hit_m: float) -> float:
-	if hit_m < 0.0 or hit_m >= distance:
-		return distance
-	return maxf(hit_m - CAMERA_GROUND_CLEARANCE, 0.1)
-
 ## One frame of the camera's height smoothing: `current` eased toward `target` over `delta`
 ## seconds. Snaps when `current` is unset (NAN) or further than CAMERA_SNAP_DISTANCE away.
 static func follow_height(current: float, target: float, delta: float) -> float:

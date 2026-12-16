@@ -423,6 +423,7 @@ func enable_disk() -> void:
 	var args := OS.get_cmdline_user_args()
 	if disk_cache != null or gen_cache != null or sl.voxel_slice == null or "--run-tests" in args or "--net-harness" in args:
 		return
+	DiskChunkCache.mesher_digest()   # #841: hashed here at boot, not on the main thread at the first dispatch
 	if sl.keeps_render():
 		disk_cache = DiskChunkCache.new(mesh_cache_dir(args), DiskChunkCache.DEFAULT_MAX_BYTES, true)
 	var store = sl.record_store

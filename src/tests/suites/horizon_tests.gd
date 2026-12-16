@@ -254,7 +254,3 @@ func _test_horizon_camera_can_look_level() -> void:
 	assert_true(PlayerSlice.CAMERA_PITCH_MAX >= 0.0, "the pitch reaches level, so the horizon can sit mid-screen")
 	var half_fov := PlayerSlice.CAMERA_FOV * 0.5
 	assert_true(-PlayerSlice.CAMERA_PITCH < half_fov, "at the default pitch the horizon is inside the frame (%.0f° down, %.0f° half view)" % [-PlayerSlice.CAMERA_PITCH, half_fov])
-	assert_eq(PlayerSlice.camera_arm_length(12.0, -1.0), 12.0, "a clear arm keeps the zoom distance")
-	assert_eq(PlayerSlice.camera_arm_length(12.0, 20.0), 12.0, "terrain past the camera does not pull it in")
-	assert_eq(PlayerSlice.camera_arm_length(12.0, 5.0), 5.0 - PlayerSlice.CAMERA_GROUND_CLEARANCE, "terrain in the way pulls it short of the hit")
-	assert_eq(PlayerSlice.camera_arm_length(12.0, 0.2), 0.1, "never onto the pivot")

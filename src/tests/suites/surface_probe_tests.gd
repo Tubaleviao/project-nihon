@@ -8,6 +8,8 @@ func register() -> void:
 	_run_test("surface probe: a tree stands on the drawn mesh, follows a newer level and a dug surface, its logical position unchanged", _test_tree_on_drawn_ground)
 	_run_test("surface probe: the drawn height matches the mesh at each level of detail and undoes the scene offset", _test_lod_levels_probe)
 	_run_test("surface probe: a snapshot of nearby surfaces reads the same height as the whole group", _test_snapshot_matches_group)
+	_run_test("surface probe: #786 a tree slice removed and re-added re-wires its ground_drawn handler, one connection", _test_786_rewire)
+	_run_test("surface probe: #786 height_at is the surface's sample and an out-of-tree surface has no logical rect or re-place", _test_786_height_and_guards)
 	_run_test("surface probe: the cell index answers as the group walk and rebuilds only on a change (#787)", _test_cell_index)
 	_run_test("surface probe: a far LOD surface holds no vertex grid and stays out of the drawn ground (#787)", _test_far_lod_no_grid)
 	_run_test("surface probe: a pending worker index reads nothing, is skipped and then answers; a node without index_pending is skipped (#789)", _test_pending_index)
@@ -204,3 +206,35 @@ func _test_orphan_job() -> void:
 	assert_true(absf(t.local_rect().size.x - 8.0) < 0.01, "local_rect reflects the new mesh")
 	moved.free()
 	t.free()
+
+## #786 — the handler is connected in `_enter_tree`, so a slice taken out of the tree and put back still re-places.
+func _test_786_rewire() -> void:
+	var trees := _tree_rig()
+	var handler := TreeGround.replace_under.bind(trees)
+	assert_true(GameBus.ground_drawn.is_connected(handler), "wired on entering the tree")
+	remove_child(trees)
+	assert_false(GameBus.ground_drawn.is_connected(handler), "unwired on leaving")
+	add_child(trees)
+	assert_true(GameBus.ground_drawn.is_connected(handler), "wired again on re-entry")
+	TreeGround.wire(trees)
+	var n := 0
+	for c in GameBus.ground_drawn.get_connections():
+		if c["callable"] == handler:
+			n += 1
+	assert_eq(n, 1, "wiring twice keeps one connection")
+	trees.free()
+
+func _test_786_height_and_guards() -> void:
+	var s := _flat_surface(32.0, 3.7, Vector2(0, 0))
+	var origin := Vector3(100.0, 5.0, -50.0)
+	s.position = Vector3(100.0, 0.0, -50.0)
+	var xz := Vector2(10.0, 10.0)
+	assert_true(absf(DrawnGround.height_at(get_tree(), origin, xz) - (3.7 - 5.0)) < 0.001, "height_at returns the sampled surface height in logical y")
+	assert_eq(DrawnGround.height_at(get_tree(), origin, xz), DrawnGround.height_in(DrawnGround.surfaces_near(get_tree(), origin, xz, 8.0), origin, xz), "same as the snapshot read")
+	remove_child(s)
+	assert_false(DrawnGround.logical_rect(s, origin).has_area(), "a surface outside the tree has no logical rect")
+	var trees := _tree_rig()
+	TreeGround.replace_under(s, trees)   # must not read global_position of a detached node
+	assert_true(true, "replace_under tolerates a detached surface")
+	s.free()
+	trees.free()

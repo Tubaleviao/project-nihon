@@ -101,9 +101,14 @@ static func cast_length(arm: Node3D, from: Vector3, basis: Basis, distance: floa
 	params.motion = basis.z.normalized() * distance
 	var fractions := arm.get_world_3d().direct_space_state.cast_motion(params)
 	if fractions.size() == 2 and fractions[0] < 1.0:
-		var hit := fractions[0] * distance + RADIUS
-		return minf(distance, maxf(hit - ground_clearance, MIN_ARM))
+		return arm_from_fraction(fractions[0], distance, ground_clearance)
 	return distance
+
+## The arm length for a sphere cast's safe `fraction` of `distance`. The sphere centre at the safe fraction already
+## stands RADIUS off the surface, so the fraction is used as it is (no RADIUS added back, which put an overlapping
+## start, fraction 0, a RADIUS inside the ground): only the clearance beyond RADIUS is backed off. (#786)
+static func arm_from_fraction(fraction: float, distance: float, ground_clearance: float) -> float:
+	return minf(distance, maxf(fraction * distance - maxf(ground_clearance - RADIUS, 0.0), MIN_ARM))
 
 ## The voxel-field arm length for an arm at scene position `from` with `basis` (+Z the way back), or `distance` when
 ## there is no voxel slice. `shift` is the scene origin offset: the walk runs in logical positions (`from - shift`),

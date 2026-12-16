@@ -4,7 +4,7 @@ extends RefCounted
 ## Reads the `ChunkSurface` nodes in the `drawn_ground` group (full-detail chunks and LOD chunks alike). Where two
 ## cover the point (a level change cross-fading), the newest one is used: the level being faded in.
 
-## Extent (m) a rect cache is trusted at; the rect of each surface is cached in its meta.
+## Meta key under which each surface caches its local xz extent (`local_rect`), read once by `surface_rect`.
 const RECT_META := "ground_rect"
 
 const ChunkSurface := preload("res://src/terrain/chunk_surface.gd")
@@ -122,7 +122,8 @@ static func height_at(tree: SceneTree, origin: Vector3, xz: Vector2) -> float:
 	if s == null:
 		return NAN
 	var gp := (s as Node3D).global_position
-	return height_in([{ "node": s, "rect": surface_rect(s as Node3D), "pos": Vector2(gp.x, gp.z), "y": gp.y }], origin, xz)
+	var r: Dictionary = s.call("ground_at", scene_xz - Vector2(gp.x, gp.z))   # surface_at already proved it non-empty
+	return float(r["y"]) + gp.y - origin.y if not r.is_empty() else NAN
 
 ## The logical xz extent of a surface (what a `ground_drawn` handler compares positions with).
 static func logical_rect(s: Node3D, origin: Vector3) -> Rect2:

@@ -86,6 +86,7 @@ const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const Frontier := preload("res://src/terrain/frontier.gd")
+const GroundCoverRules := preload("res://src/terrain/ground_cover_rules.gd")
 const RegionStore := preload("res://src/persistence/region_store.gd")
 
 ## Chunk size is owned by TerrainSlice; world_to_chunk() delegates to it.
@@ -518,6 +519,27 @@ func stop() -> void:
 
 func refresh(unload_now: bool = true) -> void:
 	_m1.refresh(unload_now)
+	plan_cover_in_range()
+
+## #841 — chunks built past the cover fade (`GroundCoverRules.ring_in_range`) carry no cover plan and draw no cover.
+## `_cover_pending` holds them ("cx,cz" -> chunk); a window move that brings one into range rebuilds it so the worker
+## plans its cover. Returns the number of chunks queued for a rebuild.
+var _cover_pending: Dictionary = {}
+
+func plan_cover_in_range() -> int:
+	if _cover_pending.is_empty() or _near == null:
+		return 0
+	var fade := GroundCoverRules.fade_metres()
+	var queued := 0
+	for key in _cover_pending.keys():
+		if not _loaded.has(key):
+			_cover_pending.erase(key)
+		elif fade > 0.0 and GroundCoverRules.ring_in_range(_near.ring_from_player(_cover_pending[key]), fade):
+			var c: Vector2i = _cover_pending[key]
+			_cover_pending.erase(key)
+			request_rebuild(c)
+			queued += 1
+	return queued
 
 ## Phase 52 — a region released while its chunks were dirty stays resident until a save has
 ## cleaned them. A stationary window never reaches `RegionStreamer.sync`, so retry here,
@@ -1256,6 +1278,11 @@ func _attach_built(key: String, chunk: Vector2i, heightmap: Array, arrays: Dicti
 	built_rev += 1
 	var lod := int(arrays.get("lod", 1))
 	_near.note_built(key, lod)
+	if keeps_render() and not arrays.is_empty() and GroundCoverRules.fade_metres() > 0.0:
+		if GroundCoverRules.ring_in_range(_near.ring_from_player(chunk), GroundCoverRules.fade_metres()):
+			_cover_pending.erase(key)
+		else:
+			_cover_pending[key] = chunk   # #841: planned when the ring shrinks into range
 	if keeps_render() and not arrays.is_empty() and not bool(entry.get("stale", false)):   # a stale edit attach is never cached
 		_cache.put(key, cache_signature(chunk, lod), arrays, heightmap)
 		_m1.disk_note(chunk, lod, arrays, heightmap, entry)   # Phase 244
@@ -1381,6 +1408,7 @@ func unload_chunk(chunk_pos: Vector2i) -> void:
 	_loaded.erase(key)
 	_seam_revision.erase(key)
 	_rebuild_requests.erase(key)
+	_cover_pending.erase(key)
 	_built.erase(key)
 	built_rev += 1
 	_build_attempts.erase(key)
