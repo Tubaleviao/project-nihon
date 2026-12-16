@@ -1118,7 +1118,7 @@ func trade_request_moves(h: Node) -> void:
 ## Phase 330 — a friend request from the player menu: the host asks the client, the client's card shows it, the client
 ## accepts, and the host records both characters.
 func friend_request_received(h: Node) -> void:
-	var friend: Node = h._root._friend
+	var friend: Node = h._root._trade.friends
 	if h._role == "host":
 		var pid: String = h._live_bound_id()
 		if pid == "":
