@@ -173,6 +173,8 @@ func _host(h: Node) -> void:
 			detail = "%s_at_%.1f_%.1f" % [DETAIL, end.x, end.z]
 		else:
 			detail = "boarded%d-off%d-moved%d-beached%d-ignored%d-notele%d" % [int(boarded), int(off), int(moved), int(beached), int(ignored), int(no_teleport)]
+			if not no_teleport:   # #844: the worst per-frame excess and the frame count, to tell a hitch from a teleport
+				detail += "-excess%.2fm-frames%d" % [float(track["excess"]), int(track["frames"])]
 	else:
 		detail = "came%d-crafted%d" % [int(came), int(crafted)]
 	slice.depth_at = real_depth

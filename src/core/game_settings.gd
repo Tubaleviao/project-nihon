@@ -41,8 +41,8 @@ const GROUND_COVER_SETTING := "nihon/graphics/ground_cover_distance"
 const WORLD_KEYS := ["view_distance", "terrain_quality", "ground_cover"]
 
 ## key → rule, grouped by the tab that shows it. The label key of each is `options.<key>`.
-## Not const: the ground cover choices come from GROUND_COVER_CHOICES.
-static var SPEC := {
+## Const (#844): nothing may change the rules at runtime; the ground cover choices are the const GROUND_COVER_CHOICES.
+const SPEC := {
 	"volume_master": { "tab": "sound", "type": "float", "default": 1.0, "min": 0.0, "max": 1.0 },
 	"volume_music": { "tab": "sound", "type": "float", "default": 0.8, "min": 0.0, "max": 1.0 },
 	"volume_effects": { "tab": "sound", "type": "float", "default": 1.0, "min": 0.0, "max": 1.0 },

@@ -277,6 +277,9 @@ var _held_plan: Dictionary = {}
 ## so an older waiter that resumes after a newer snapshot arrived drops itself instead of overwriting the world.
 var _snapshot_serial := 0
 var _held_serial := 0
+## #844: the bake hash the held snapshot fetches. A fetch callback for another hash (an older snapshot's fetch that ends
+## after a newer snapshot replaced the held one) must not apply the newer snapshot on the older bake.
+var _held_hash := ""
 
 ## Phase 302 — true when the host's bake is one this client does not hold (so the world must not start on its own
 ## bake, which would then be swapped under the chunk workers).
@@ -295,6 +298,7 @@ func _hold_for_bake_fetch(data: Dictionary) -> bool:
 	_held_snapshot = data
 	_held_plan = plan
 	_held_serial = _snapshot_serial
+	_held_hash = host_hash
 	root._networking._m3.bake.start_fetch(host_hash, int(plan.w), int(plan.h))
 	return true
 
@@ -304,11 +308,14 @@ func _hold_for_bake_fetch(data: Dictionary) -> bool:
 func _on_planet_bake_fetched(ok: bool, bytes: PackedByteArray, expected_hash: String) -> void:
 	if not root._is_client or _held_snapshot.is_empty():
 		return
+	if expected_hash != _held_hash:
+		return   # #844: another snapshot's fetch; the held one waits for its own
 	var data := _held_snapshot
 	var plan := _held_plan
 	var superseded := _held_serial != _snapshot_serial
 	_held_snapshot = {}
 	_held_plan = {}
+	_held_hash = ""
 	if ok and root._terrain != null and root._terrain.store_fetched_bake(plan, bytes, expected_hash):
 		print("[World] planet bake %s (host's copy)" % expected_hash.substr(0, 12))
 	else:

@@ -580,6 +580,16 @@ func _evict_oldest_gen() -> String:
 		_gens.erase(id)
 		_tile_cache.erase(parse_id(id))
 		return id
+	# #844: the queue ran dry while the table is still full (its entries were dropped as dead, or the table was filled
+	# around the queue): evict any stored key so the table never grows past MAX_GENS.
+	_gen_order = []
+	_gen_head = 0
+	for key in _gens:
+		var id: String = key
+		_gen_seq.erase(id)
+		_gens.erase(id)
+		_tile_cache.erase(parse_id(id))
+		return id
 	return ""
 
 ## Client: the host's regrowth generation of a tile (from a `loose_regrown` message), before the regrown signal.

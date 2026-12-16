@@ -15,6 +15,7 @@ func register() -> void:
 	_run_test("trade request: a restored request from a past clock expires", _test_restored_request_expires)
 	_run_test("trade request: @nearest picks the closest other party", _test_nearest_token)
 	_run_test("trade request: trade_hold is written only by the trade slice", _test_hold_source_audit)
+	_run_test("trade request #887: an unknown position refuses the request and declines a waiting one", _test_unknown_pos_887)
 
 
 func _rig() -> Dictionary:
@@ -223,3 +224,19 @@ func _test_hold_source_audit() -> void:
 	var trade_src := FileAccess.get_file_as_string("res://src/trade/trade_slice.gd")
 	assert_false(trade_src.find("window_focus_hold") != -1, "trade code never touches window_focus_hold")
 	assert_true(dir != null, "src readable")
+
+
+## #887: a remote party with no known position (its state has not reached the host) is not taken to be in range.
+func _test_unknown_pos_887() -> void:
+	var rig := _rig()
+	var t: TradeSlice = rig["t"]
+	var pos := { "p": Vector3.ZERO }
+	t.position_of = func(party: String) -> Variant: return pos.get(party)
+	assert_eq(str(t.request_trade("p", "q")["reason"]), "trade.refused.range", "refused while q's position is unknown")
+	pos["q"] = Vector3(2, 0, 0)
+	var id := str(t.request_trade("p", "q")["trade_id"])
+	assert_false(t.get_trade(id).is_empty(), "known and near: recorded")
+	pos.erase("q")
+	t.expire_requests()
+	assert_true(t.get_trade(id).is_empty(), "a waiting request is declined once the position is lost")
+	_free(rig)
