@@ -67,7 +67,7 @@ function fabricRefs() {
   }
   // The stations placed without a recipe naming them (StationSlice.placeable_station_types).
   const rules = (n) => dv(e[n], 'rules') || {};
-  for (const s of [rules('WaystoneTravel').stationType, rules('Settlement').hearthStation, rules('BedSpawn').stationType, ...Object.keys(rules('ChestsAndDoors').stations || {})]) {
+  for (const s of [rules('WaystoneTravel').stationType, rules('Settlement').hearthStation, rules('BedSpawn').stationType, ...Object.keys(rules('ChestsAndDoors').stations || {}), ...Object.keys(rules('StationPlacement').stations || {})]) {
     if (s) stations.add(s);
   }
   // Every item id a table names (creature drops, recipe inputs, costs...) can sit in a pack too.

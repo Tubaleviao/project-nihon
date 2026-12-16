@@ -33,7 +33,6 @@ const I18n := preload("res://src/core/i18n.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const PauseMenuScript := preload("res://src/ui/pause_menu.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
-
 const WINDOW_INVENTORY  := "inventory"
 const WINDOW_TECHNOLOGY := "technology"
 const WINDOW_CRAFTING   := "crafting"
@@ -50,6 +49,7 @@ const WINDOW_CLAN       := "clan"   # Phase 204
 const WINDOW_CHEST      := "chest"  # Phase 208 — opened by using a chest or door (U), never by a hotkey
 const WINDOW_GESTURES  := "gestures"
 const WINDOW_ADMIN     := "admin"   # Phase 182 — admins only (`is_admin`)
+const WINDOW_WRITING   := "writing" # Phase 332 — opened with E at a writing station, like WINDOW_STATION
 const WINDOW_STATION   := "station" # Phase 269 — opened by using a placed crafting station (U), never by a hotkey
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
@@ -58,7 +58,7 @@ const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
 const WINDOW_SHORTCUTS: Array = WindowShortcuts.TABLE
 const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 const WINDOW_KEYS := [WINDOW_INVENTORY, WINDOW_TECHNOLOGY, WINDOW_CRAFTING, WINDOW_TRADE, WINDOW_MARKET, WINDOW_PROPOSALS,
-	WINDOW_CONTROLS, WINDOW_ATTRIBUTES, WINDOW_EQUIPMENT, WINDOW_SKILLS, WINDOW_MAP, WINDOW_SETTLEMENT, WINDOW_CLAN, WINDOW_CHEST, WINDOW_GESTURES, WINDOW_ADMIN, WINDOW_STATION]
+	WINDOW_CONTROLS, WINDOW_ATTRIBUTES, WINDOW_EQUIPMENT, WINDOW_SKILLS, WINDOW_MAP, WINDOW_SETTLEMENT, WINDOW_CLAN, WINDOW_CHEST, WINDOW_GESTURES, WINDOW_ADMIN, WINDOW_STATION, WINDOW_WRITING]
 
 const MouseIconScript := preload("res://src/ui/mouse_icon.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")

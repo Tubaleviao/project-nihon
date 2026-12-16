@@ -114,6 +114,7 @@ const ITEMS: Dictionary = {
 		"BlueprintRecipeMasterForge": preload("res://godot/items/blueprintrecipemasterforge.tres"),
 		"BlueprintRecipeVoidShieldedWorkshop": preload("res://godot/items/blueprintrecipevoidshieldedworkshop.tres"),
 		"BlueprintRecipeWaystone": preload("res://godot/items/blueprintrecipewaystone.tres"),
+		"BlueprintRecipeWritingStation": preload("res://godot/items/blueprintrecipewritingstation.tres"),
 		"BlueprintStorehouse": preload("res://godot/items/blueprintstorehouse.tres"),
 		"BlueprintWatchtower": preload("res://godot/items/blueprintwatchtower.tres"),
 		"BlueprintWorkshop": preload("res://godot/items/blueprintworkshop.tres"),
@@ -175,7 +176,8 @@ const ITEMS: Dictionary = {
 		"VoidShieldedWorkshop": preload("res://godot/items/voidshieldedworkshop.tres"),
 		"VoiditeEdge": preload("res://godot/items/voiditeedge.tres"),
 		"Waystone": preload("res://godot/items/waystone.tres"),
-		"WoodenRod": preload("res://godot/items/woodenrod.tres")
+		"WoodenRod": preload("res://godot/items/woodenrod.tres"),
+		"WritingStation": preload("res://godot/items/writingstation.tres")
 }
 
 const LOOTS: Dictionary = {
@@ -277,7 +279,8 @@ const RECIPES: Dictionary = {
 		"RecipeVoidRuneTablet": preload("res://godot/recipes/recipevoidrunetablet.tres"),
 		"RecipeVoidShieldedWorkshop": preload("res://godot/recipes/recipevoidshieldedworkshop.tres"),
 		"RecipeWaystone": preload("res://godot/recipes/recipewaystone.tres"),
-		"RecipeWoodenRod": preload("res://godot/recipes/recipewoodenrod.tres")
+		"RecipeWoodenRod": preload("res://godot/recipes/recipewoodenrod.tres"),
+		"RecipeWritingStation": preload("res://godot/recipes/recipewritingstation.tres")
 }
 
 const SKELETONS: Dictionary = {

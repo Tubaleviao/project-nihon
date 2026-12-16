@@ -2123,6 +2123,9 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "mount_dismount",
 		"after a tamed wolf mounted and left (Phase 216)")
 	steps = steps.slice(0, steps.size() - 2) + [steps[steps.size() - 1]]
+	assert_eq(str(steps[steps.size() - 2].get("name", "")), "write_book_at_station",
+		"after a book written at a writing station and received (Phase 332)")
+	steps = steps.slice(0, steps.size() - 2) + [steps[steps.size() - 1]]
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "book_teaches_client",
 		"after a book handed to the client teaching the client, not the host (Phase 209)")
 	steps = steps.slice(0, steps.size() - 2) + [steps[steps.size() - 1]]

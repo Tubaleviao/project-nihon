@@ -25,6 +25,7 @@ const STATIONS = {
     'carpentry bench':        { placementItem: 'CarpentryBench' },
     forge:                    { placementItem: 'Forge' },
     'masonry bench':          { placementItem: 'MasonryBench' },
+    'writing station':        { placementItem: 'WritingStation' },
     'alchemy bench':          { placementItem: 'AlchemyBench' },
     'master forge':           { placementItem: 'MasterForge' },
     'arcane forge':           { placementItem: 'ArcaneForge' },

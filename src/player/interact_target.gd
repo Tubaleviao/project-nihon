@@ -23,7 +23,7 @@ static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array 
 			continue
 		if ChestRules.is_lock_type(type):
 			out.append({ "kind": "lock", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
-		elif CraftCatalog.is_crafting_station(type):
+		elif CraftCatalog.opens_window(type):
 			out.append({ "kind": "station", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
 	for it in loose:
 		out.append({ "kind": "loose", "id": str(it.get("id", "")), "pos": it["pos"], "name_key": "interact.pick_up" })

@@ -82,6 +82,9 @@ func writing_actions(item_id: String) -> Array:
 	return [{"action": "read", "label": sl.I18n.t("ui.read")}] if WritingRules.is_writing(item_id) else []
 
 ## Phase 209 — write a book or blueprint; the host checks what the writer knows, the station and the cost.
+## Phase 332 — the Writing Station window's content (`WritingWindow`), built with the windows.
+var writing_window: Control = null
+
 func write_pressed(item_id: String) -> void:
 	GameBus.writing_intent.emit("write", item_id, "")
 
@@ -113,7 +116,7 @@ func writing_rows() -> Array:
 func on_research_points_synced(player_id: String) -> void:
 	if not (player_id == "" or sl.technology_slice == null or player_id == sl.technology_slice.local_player_id()):
 		return
-	if sl._technology_box != null and sl._technology_box.is_visible_in_tree():
+	if (sl._technology_box != null and sl._technology_box.is_visible_in_tree()) or sl.is_window_open(sl.WINDOW_WRITING):
 		sl.refresh_technology()
 	if sl.is_window_open(sl.WINDOW_CRAFTING) or sl.is_window_open(sl.WINDOW_STATION):
 		sl.refresh_crafting()
@@ -546,6 +549,8 @@ func refresh_technology() -> void:
 	if sl._tech_tree != null:
 		sl._tech_tree.set_rows(tech_tree_rows(sl.technology_rows()))
 	refresh_tech_detail()
+	if writing_window != null:
+		writing_window.refresh()
 	if sl._technology_box == null:
 		return
 	for child in sl._technology_box.get_children():
@@ -559,11 +564,7 @@ func refresh_technology() -> void:
 			continue
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 8)
-		var btn := Button.new()
-		btn.text = sl.I18n.t("ui.write")
-		btn.pressed.connect(write_pressed.bind(str(w["id"])))
-		hbox.add_child(btn)
-		sl._add_row_icon(hbox, sl.item_icon_key(str(w["id"])))
+		sl._add_row_icon(hbox, sl.item_icon_key(str(w["id"])))   # Phase 332 — read-only: writing is done at a Writing Station
 		var lbl := Label.new()
 		lbl.text = sl.I18n.t("ui.writing_line", [writing_name(w), w["cost"], station_name(str(w["station"]))])
 		hbox.add_child(lbl)

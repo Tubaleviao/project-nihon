@@ -55,6 +55,7 @@ const BedStore := preload("res://src/world/bed_store.gd")
 const LateSteps := preload("res://src/tests/net_harness_steps.gd")
 const VehicleSteps := preload("res://src/tests/net_harness_vehicle.gd")   # Phase 234
 const TlsSteps := preload("res://src/tests/net_harness_tls.gd")   # Phase 323
+const WritingSteps := preload("res://src/tests/net_harness_writing.gd")   # Phase 332
 const KeySteps := preload("res://src/tests/net_harness_key.gd")   # Phase 228
 const DigSteps := preload("res://src/tests/net_harness_dig.gd")   # Phase 325
 const PortabilitySteps := preload("res://src/tests/net_harness_portability.gd")   # Phase 230
@@ -211,7 +212,7 @@ static func steps() -> Array:
 		{ "name": "world_regen_synced", "compare": true },
 		{ "name": "structure_damage", "compare": true },
 		{ "name": "chest_take_refused", "compare": true },
-		{ "name": "book_teaches_client", "compare": true },
+		{ "name": "book_teaches_client", "compare": true }, { "name": "write_book_at_station", "compare": true },
 		{ "name": "mount_dismount", "compare": true },
 		{ "name": "self_respawn", "compare": true },
 		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true },
@@ -480,6 +481,7 @@ func run(root: Node, role: String) -> void:
 	await NetHarnessDamage.run_structure_damage(self)
 	await LateSteps.new().chest_take_refused(self)
 	await LateSteps.new().book_teaches_client(self)
+	await WritingSteps.new().write_book_at_station(self)   # Phase 332
 	await LateSteps.new().mount_dismount(self)
 	await _step_self_respawn()
 	await LateSteps.new().loose_pick_synced(self)
