@@ -184,6 +184,14 @@ func run() -> void:
 				break
 	var giver := _bot_of(pid0)
 	var taker := 1 if giver != 1 else 0
+	# Phase 331: the host refuses a request between players more than REQUEST_RANGE apart, and the work beat leaves
+	# the two bots wandering apart. Both stop where they stand; the giver walks beside the taker, and back after.
+	get_parent().hold_here(bots[giver])   # where each one stands now: a bare `hold` snaps it onto its anchor
+	get_parent().hold_here(bots[taker])
+	var giver_home := WorldPos.to_scene((bots[giver] as Dictionary)["anchor"], Vector2i.ZERO)
+	var tp := WorldPos.to_scene((bots[taker] as Dictionary)["anchor"], Vector2i.ZERO)
+	await _walk(giver, Vector2(tp.x + 2.0, tp.z))
+	await get_tree().create_timer(0.6).timeout   # the host holds the giver's new position before the request
 	var ids_before: Array = live().get("world", {}).get("trade_ids", [])
 	_slice(giver).send_trade("start", { "party_b": str(_slice(taker).claimed_handle) })
 	var opened := await _until(func(): return (live().get("world", {}).get("trade_ids", []) as Array).size() > ids_before.size(), 10.0)
@@ -200,6 +208,7 @@ func run() -> void:
 		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
 	var traded := await _until(func(): return _seen("trade"), 10.0)
 	_beat("trade", "host completed %d trade(s); offered %s" % [int(live().get("world", {}).get("trades", 0)), JSON.stringify(held)], traded)
+	await _walk(giver, Vector2(giver_home.x, giver_home.z))
 	# build: bot 0 builds as the clan (`/buildas clan`) and stacks soil beside the dug column.
 	var builder := FOUNDER
 	_slice(builder).send_chat("/buildas clan")
