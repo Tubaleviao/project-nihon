@@ -1943,7 +1943,12 @@ func _test_chunk_edit_dispatches_rebuild() -> void:
 	# Phase 263 — with the native mesher the edited chunk is built on the main thread at once (`EditRemesh`,
 	# predicted_edit_tests); this pins the worker route every other build takes.
 	cm._m1.remesh.sync_enabled = false
-	assert_true(voxel.mine_block(Vector3(16.0, 2.0, 16.0)).get("success", false), "mine succeeds")
+	# The rig's world seed is not pinned: dig at the column's own surface so the edit always lands
+	# (a fixed y = 2 missed whenever the seed put a mountain or a lake there).
+	voxel._edit.pick_only = false
+	var runs: Array = voxel.get_column_runs_at(Vector2(16.0, 16.0))
+	var top := float(runs.back()["top"])
+	assert_true(voxel.mine_block(Vector3(16.0, top, 16.0)).get("success", false), "mine succeeds")
 	assert_true(voxel._chunks["0,0"] == before, "the mesh is NOT rebuilt in the edit's own frame")
 	assert_eq(cm._builds.size(), 1, "the rebuild went to a worker instead")
 	_wait_for_builds(cm)
