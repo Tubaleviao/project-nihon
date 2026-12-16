@@ -32,6 +32,8 @@ const Diag := preload("res://src/core/diag.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const PauseMenuScript := preload("res://src/ui/pause_menu.gd")
+const TradeRequestCard := preload("res://src/ui/trade_request_card.gd")
+const PlayerMenu := preload("res://src/ui/player_menu.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const WINDOW_INVENTORY  := "inventory"
 const WINDOW_TECHNOLOGY := "technology"
@@ -107,6 +109,7 @@ var technology_slice: Node = null
 var market_slice: Node = null
 var proposal_slice: Node = null
 var trade_slice: Node = null
+var friend_slice: Node = null   # Phase 330
 var party_name_of: Callable   ## Phase 292 — host: a player's character name (registry), for rows its own blobs leave unnamed
 ## The voxel slice owns the place-material selection the hotbar drives.
 var voxel_slice: Node = null
@@ -234,6 +237,7 @@ func _ready() -> void:
 	GameBus.research_points_synced.connect(_on_research_points_synced)
 	GameBus.technology_unlocked.connect(_on_technology_unlocked)
 	GameBus.own_skill_tier_gained.connect(_announce_tier); GameBus.skill_tier_recorded.connect(_on_skill_tier_recorded); GameBus.title_unlocked.connect(_m1.on_title_unlocked)   # Phase 272: a new tier toasts and opens its page; Phase 273: a new title toasts
+	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request())   # Phase 331
 	GameBus.system_message.connect(_on_system_notice)   # Phase 260: a notice is also a toast
 	GameBus.item_picked_up.connect(_on_item_picked_up)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
@@ -271,6 +275,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _world_input_frozen or is_creation_open():
+		return
+	if _ui != null and player_menu.handle_input(event):   # Phase 330: a right-click on another player's body
+		get_viewport().set_input_as_handled()
 		return
 	# Phase 224 — the Esc menu holds the keyboard: Esc closes it, nothing else reaches a window or the hotbar.
 	if is_pause_menu_open():
@@ -453,7 +460,7 @@ func open_window(panel: String) -> void:
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():
 		if other != panel and _panels[other].visible: close_window(other)
-	p.visible = true
+	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
 	focus_window(panel)   # Phase 317
@@ -471,6 +478,7 @@ func close_window(panel: String) -> void:
 	_drag_key = ""
 	if panel == focused_window: clear_window_focus()   # Phase 317
 	if panel == WINDOW_STATION or panel == WINDOW_WRITING: station_id = ""
+	if panel == WINDOW_TRADE: _trade_request_card.window_closed()   # Phase 331: closing the window is the way out of an open trade
 	refresh_hud()
 
 func toggle_window(panel: String) -> void:
@@ -1233,23 +1241,13 @@ func _on_market_buy_pressed(listing_id: String) -> void:
 	refresh_market()
 	refresh_inventory()
 
-func _on_trade_start_pressed() -> void:
-	if trade_slice == null:
-		return
-	_active_trade_id = trade_slice.start_trade("player", "merchant")
-	# The merchant proposes a fixed offer (10 hawk feathers, wants nothing) and
-	# accepts; the player completes the exchange with "Accept trade".
-	trade_slice.propose(_active_trade_id, "merchant", { "hawk_feather": 10 }, {})
-	trade_slice.accept(_active_trade_id, "merchant")
-	refresh_trade()
+## Phase 331 — the request card (no window, no movement hold) lives in `TradeRequestCard`.
+var _trade_request_card: RefCounted = TradeRequestCard.new(self)
+var player_menu: RefCounted = PlayerMenu.new(self)   # Phase 330: right-click another player
+func refresh_trade_request() -> void: _trade_request_card.refresh()
 
-func _on_trade_accept_pressed() -> void:
-	if trade_slice == null or _active_trade_id == "":
-		return
-	trade_slice.propose(_active_trade_id, "player", {}, { "hawk_feather": 10 })
-	trade_slice.accept(_active_trade_id, "player")
-	refresh_trade()
-	refresh_inventory()
+func _on_trade_start_pressed() -> void: _trade_request_card.start_pressed()
+func _on_trade_accept_pressed() -> void: _trade_request_card.accept_pressed()
 
 func _on_market_list_pressed() -> void:
 	if market_slice == null or _market_item_select == null:

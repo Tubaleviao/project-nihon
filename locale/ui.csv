@@ -77,7 +77,6 @@ dock.proposals,Proposals,Propostas
 dock.skills,Skills,Habilidades
 dock.technology,Technology,Tecnologia
 dock.tip,Show or hide the window shortcuts,Mostra ou oculta os atalhos das janelas
-dock.trade,Trade,Troca
 dock.windows,Windows,Janelas
 gesture.bow,Bow,Reverência
 gesture.cheer,Cheer,Comemorar
@@ -153,7 +152,17 @@ trade.ended,Trade session ended.,Sessão de troca encerrada.
 trade.entry,{0} {1} {2} ×{3},{0} {1} {2} ×{3}
 trade.none,No active trade.,Nenhuma troca ativa.
 trade.open,Trade {0} open.,Troca {0} aberta.
+trade.refused.busy,That player is already in a trade.,Esse jogador já está em uma troca.
+trade.refused.not_target,Only the invited player can accept this request.,Só o jogador convidado pode aceitar este pedido.
+trade.refused.nobody,Nobody is near enough to trade with.,Ninguém está perto o bastante para trocar.
+trade.refused.not_open,This trade is not open yet.,Esta troca ainda não foi aberta.
+trade.refused.range,That player is too far away to trade.,Esse jogador está longe demais para trocar.
+trade.refused.self,You cannot trade with yourself.,Você não pode trocar consigo mesmo.
 trade.rejected,Trade rejected.,Troca rejeitada.
+trade.request.accept,Accept,Aceitar
+trade.request.decline,Decline,Recusar
+trade.request.sent,Trade request sent.,Pedido de troca enviado.
+trade.request.text,{0} wants to trade.,{0} quer trocar.
 trade.side_give,offers,oferece
 trade.side_want,wants,quer
 trade.start,Start trade,Iniciar troca
@@ -1172,3 +1181,14 @@ menu.world.import.trusted,Accept progress from listed hosts,Aceitar progresso de
 menu.world.import.open,Accept progress from any host (unsafe),Aceitar progresso de qualquer host (inseguro)
 menu.world.import.tip,"Which progress earned in other worlds this world adds. Any host can sign any count, so 'any host' trusts anyone who runs a server; keep it off unless you accept that.","Qual progresso ganho em outros mundos este mundo soma. Qualquer host pode assinar qualquer valor, então 'qualquer host' confia em quem roda um servidor; deixe desligado se não aceitar isso."
 menu.world.import.hosts,Trusted host fingerprints (space separated),Impressões digitais dos hosts confiáveis (separadas por espaço)
+playermenu.trade,Trade,Troca
+playermenu.friend,Friend request,Pedido de amizade
+friend.request.sent,Friend request sent.,Pedido de amizade enviado.
+friend.request.text,{0} wants to be your friend.,{0} quer ser seu amigo.
+friend.accepted,{0} accepted your friend request.,{0} aceitou seu pedido de amizade.
+friend.refused.nobody,Nobody is there to ask.,Não há ninguém para pedir.
+friend.refused.self,You cannot befriend yourself.,Você não pode ser amigo de si mesmo.
+friend.refused.already,You are already friends.,Vocês já são amigos.
+friend.refused.busy,A friend request is already pending.,Já existe um pedido de amizade pendente.
+friend.refused.range,That player is too far away.,Esse jogador está longe demais.
+friend.refused.not_target,Only the invited player can answer this request.,Só o jogador convidado pode responder a este pedido.

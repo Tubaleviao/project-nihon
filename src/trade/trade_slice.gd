@@ -69,11 +69,33 @@ var _skill_tiers: Dictionary = {}
 ## Party id → inventory node override (used by tests to model both sides).
 var _party_inventory: Dictionary = {}
 
+## Phase 331 — a trade starts as a REQUEST (state "request"): pending host state between two players that holds
+## nobody's movement. It expires after REQUEST_TTL seconds (removed) and is declined when the parties drift past
+## REQUEST_RANGE metres. Accepting by the target opens the trade (state "pending") and holds both bodies.
+const REQUEST_TTL := 30.0
+const REQUEST_RANGE := 16.0
+const STATE_REQUEST := "request"
+## A client names no counterparty id it cannot know: this token asks the host for the nearest other player.
+const NEAREST := "@nearest"
+
+## Clock in seconds (tests replace it).
+var now_fn: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
+## party id -> Vector3 or null (set by game_root; null skips the range check).
+var position_of: Callable = Callable()
+## Phase 330 — peer id -> party id ("player" for the host body), "" when unknown.
+var party_of_peer: Callable = Callable()
+## Phase 330 — the friend-request slice rides on this one (a child), so the player menu's two actions share one binding.
+var friends: Node = preload("res://src/social/friend_slice.gd").new()
+## The local body: its `trade_hold` is assigned ONLY from here (Phase 331).
+var player_slice: Node = null
+var _registry: Node = null
+
 ## Active trades keyed by trade id.
 var _trades: Dictionary = {}
 var _next_id: int = 0
 
 func _ready() -> void:
+	add_child(friends)
 	for skill_key in GameData.SKILLS:
 		_skill_tiers[skill_key] = "novice"
 	_load_trade_config()
@@ -82,6 +104,11 @@ func _ready() -> void:
 	GameBus.trade_accept_intent.connect(_on_accept_intent)
 	GameBus.trade_reject_intent.connect(_on_reject_intent)
 	GameBus.trade_synced.connect(_on_trade_synced)
+	set_process(true)
+
+func _process(_delta: float) -> void:
+	if is_authoritative:
+		expire_requests()
 
 ## Load the broker-fee table and fee skill from the fabric TradeSystem entity so
 ## balance numbers stay fabric-first (single source of truth in GameData).
@@ -154,6 +181,8 @@ func propose(trade_id: String, party: String, give: Dictionary, want: Dictionary
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
+	if str(t.get("state", "")) == STATE_REQUEST:
+		return _fail(trade_id, "trade.refused.not_open")   # nothing is offered before the invited side accepts
 	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
 	_emit_synced()
 	return _state(trade_id)
@@ -169,6 +198,8 @@ func counter_offer(trade_id: String, party: String, give: Dictionary, want: Dict
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
+	if str(t.get("state", "")) == STATE_REQUEST:
+		return _fail(trade_id, "trade.refused.not_open")
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
 	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
@@ -186,6 +217,15 @@ func accept(trade_id: String, party: String) -> Dictionary:
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
+	if str(t.get("state", "")) == STATE_REQUEST:
+		# Only the invited side opens the trade; the asker cannot accept their own request.
+		if t["parties"][1] != party:
+			return _fail(trade_id, "trade.refused.not_target")
+		if in_trade(t["parties"][0]) or in_trade(party):
+			return _fail(trade_id, "trade.refused.busy")
+		t["state"] = "pending"
+		_emit_synced()
+		return _state(trade_id)
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
 	t["accepted"][party] = true
@@ -203,9 +243,166 @@ func reject(trade_id: String, party: String) -> Dictionary:
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
-	t["state"] = "rejected"
+	if str(t.get("state", "")) == STATE_REQUEST:
+		_trades.erase(trade_id)   # a declined request leaves no record: ask/decline loops must not grow the broadcast
+	else:
+		t["state"] = "rejected"
 	_emit_synced()
 	return { "trade_id": trade_id, "success": false, "reason": "rejected", "state": "rejected" }
+
+## Phase 331 — ask `to` for a trade. Refused with a reason key when either side is already in a trade, the
+## parties are the same, or they are out of range. Returns { success, reason, trade_id }.
+func request_trade(from: String, to: String) -> Dictionary:
+	if not is_authoritative:
+		GameBus.trade_start_intent.emit(from, to)
+		return { "trade_id": "", "success": false, "reason": "forwarded", "state": STATE_REQUEST }
+	if to == NEAREST:
+		to = nearest_to(from)
+		if to == "":
+			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
+	elif to.begins_with("@peer:"):   # Phase 330: the player menu names its target by peer; the host resolves it
+		to = party_of_peer.call(int(to.substr(6))) if party_of_peer.is_valid() else ""
+		if to == "":
+			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
+	if from == to or from == "" or to == "":
+		return { "trade_id": "", "success": false, "reason": "trade.refused.self", "state": "failed" }
+	if in_trade(from) or in_trade(to) or _has_request_between(from, to):
+		return { "trade_id": "", "success": false, "reason": "trade.refused.busy", "state": "failed" }
+	if not _in_range(from, to):
+		return { "trade_id": "", "success": false, "reason": "trade.refused.range", "state": "failed" }
+	var id := "trade_%d" % _next_id
+	_next_id += 1
+	_trades[id] = {
+		"id": id, "parties": [from, to], "offers": {}, "accepted": {},
+		"state": STATE_REQUEST, "requested_at": float(now_fn.call()),
+	}
+	_emit_synced()
+	return { "trade_id": id, "success": true, "reason": "", "state": STATE_REQUEST }
+
+## True while `party` is in an OPEN trade with another player (a request holds nobody; the merchant NPC's offer is
+## a local exchange that never holds a body or blocks requests).
+func in_trade(party: String) -> bool:
+	return not open_trade_for(party).is_empty()
+
+## The open (pending) player-to-player trade `party` is in, as a record, or {}.
+func open_trade_for(party: String) -> Dictionary:
+	for id in _trades:
+		var t: Dictionary = _trades[id]
+		if str(t.get("state", "")) == "pending" and party in t["parties"] and not ("merchant" in t["parties"]):
+			return t.duplicate(true)
+	return {}
+
+## A request from `a` is already waiting, or one between the pair in the other direction: one at a time per asker,
+## so spam cannot grow the broadcast.
+func _has_request_between(a: String, b: String) -> bool:
+	for id in _trades:
+		var t: Dictionary = _trades[id]
+		if str(t.get("state", "")) == STATE_REQUEST and (t["parties"][0] == a or (t["parties"][0] == b and t["parties"][1] == a)):
+			return true
+	return false
+
+## Host: a party left (disconnect). Close its open trades and requests so nobody stays held waiting on them.
+func reject_open_for(party: String) -> void:
+	if not is_authoritative:
+		return
+	var changed := false
+	for id in _trades.keys():
+		var t: Dictionary = _trades[id]
+		var st := str(t.get("state", ""))
+		if party in t["parties"] and st == STATE_REQUEST:
+			_trades.erase(id)   # a request leaves no record (see `reject`)
+			changed = true
+		elif party in t["parties"] and st == "pending":
+			t["state"] = "rejected"
+			changed = true
+	if changed:
+		_emit_synced()
+
+## The pending request addressed to `party`, as a trade record, or {}.
+func request_for(party: String) -> Dictionary:
+	for id in _trades:
+		var t: Dictionary = _trades[id]
+		if str(t.get("state", "")) == STATE_REQUEST and t["parties"][1] == party:
+			return t.duplicate(true)
+	return {}
+
+func _in_range(a: String, b: String) -> bool:
+	if not position_of.is_valid():
+		return true
+	var pa: Variant = position_of.call(a)
+	var pb: Variant = position_of.call(b)
+	if not (pa is Vector3) or not (pb is Vector3):
+		return true
+	return (pa as Vector3).distance_to(pb as Vector3) <= REQUEST_RANGE
+
+## Drop requests past their time; decline those whose parties moved out of range. Host only.
+func expire_requests() -> void:
+	var changed := false
+	var now: float = float(now_fn.call())
+	for id in _trades.keys():
+		var t: Dictionary = _trades[id]
+		if str(t.get("state", "")) != STATE_REQUEST:
+			continue
+		var age: float = now - float(t.get("requested_at", now))
+		# A negative age is a request restored from a save made before a restart: the tick clock began again.
+		if age >= REQUEST_TTL or age < 0.0 or not _in_range(t["parties"][0], t["parties"][1]):
+			_trades.erase(id)   # expired or declined for range: no record, so ask/decline loops cannot grow the broadcast
+			changed = true
+	if changed:
+		_emit_synced()
+
+## Phase 331 — wire the local body, the registry (online ids) and the networking slice (live positions of remote peers).
+## The registry's records are durability artifacts (spawn or last save), never a live feed.
+func bind(player: Node, registry: Node, networking: Node = null) -> void:
+	friends.is_authoritative = is_authoritative
+	if networking != null:
+		friends.bind(player, registry, networking)
+	player_slice = player
+	_registry = registry
+	party_of_peer = func(peer: int) -> String:
+		if peer == 1:
+			return "player" if networking != null and networking.is_host() else ""
+		return networking.get_player_id(peer) if networking != null else ""
+	position_of = func(party: String) -> Variant:
+		if _is_local(party):
+			return player_slice.get_position() if player_slice != null and is_instance_valid(player_slice) else null
+		var peer: int = _registry.get_peer_id(party)
+		if peer > 0 and networking != null and networking.has_last_known_state(peer):
+			return networking.get_last_known_state(peer)
+		return null   # unknown (a client sees no remote positions): the range rule is the host's
+
+## The nearest other online player to `party` (a party id, "player" for the local body), "" when alone or unbound.
+func nearest_to(party: String) -> String:
+	if _registry == null or not position_of.is_valid():
+		return ""
+	var best := ""
+	var best_d := INF
+	var me: Variant = position_of.call(party)
+	for pid in _registry.get_online_player_ids():
+		var other := str(pid)
+		if other == party or (_is_local(other) and _is_local(party)):
+			continue
+		var pp: Variant = position_of.call(other)
+		if not (me is Vector3 and pp is Vector3):
+			continue   # an unknown position must not beat a real distance
+		var d: float = (me as Vector3).distance_to(pp as Vector3)
+		if d < best_d:
+			best_d = d
+			best = "player" if _is_local(other) else other   # the host's own body is the party "player"
+	return best
+
+func _is_local(party: String) -> bool:
+	return party == "player" or (party != "" and _registry != null and party == _registry.local_player_id)
+
+## The nearest other online player to the local body (host UI), "" when alone or unbound.
+func nearest_other() -> String:
+	return nearest_to("player")
+
+## Phase 331 — the local body is held while it is a party to an open trade. The only writer of `trade_hold`.
+func _refresh_hold() -> void:
+	if player_slice == null or not is_instance_valid(player_slice):
+		return
+	player_slice.trade_hold = in_trade(PARTY_PLAYER)
 
 func get_trade(trade_id: String) -> Dictionary:
 	return _trades.get(trade_id, {}).duplicate(true)
@@ -364,6 +561,7 @@ func apply_trade_data(data: Dictionary) -> void:
 	if trades is Dictionary:
 		_trades = trades.duplicate(true)
 	_next_id = int(data.get("next_id", _next_id))
+	_refresh_hold()
 
 # ---------------------------------------------------------------------------
 # Authority (Phase 24) — intent forwarding + authoritative broadcast
@@ -371,7 +569,9 @@ func apply_trade_data(data: Dictionary) -> void:
 
 func _on_start_intent(party_a: String, party_b: String) -> void:
 	if is_authoritative:
-		start_trade(party_a, party_b)
+		var r: Dictionary = request_trade(party_a, party_b)   # Phase 331: an invite is a request, not an open trade
+		if not bool(r.get("success", false)) and party_a != "player":
+			GameBus.system_message.emit(str(r.get("reason", "")), [], party_a)   # a client's refusal reaches that client
 
 func _on_propose_intent(trade_id: String, party: String, give: Dictionary, want: Dictionary) -> void:
 	if is_authoritative:
@@ -390,5 +590,6 @@ func _on_trade_synced(data: Dictionary) -> void:
 		apply_trade_data(data)
 
 func _emit_synced() -> void:
+	_refresh_hold()
 	if is_authoritative:
 		GameBus.trade_synced.emit(get_trade_data())

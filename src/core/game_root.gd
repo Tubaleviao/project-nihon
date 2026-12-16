@@ -477,7 +477,7 @@ func _build_and_boot() -> void:
 		_ui.technology_slice      = _technology
 		_ui.market_slice          = _market
 		_ui.proposal_slice        = _proposal
-		_ui.trade_slice           = _trade; _ui.party_name_of = func(p: String) -> String: return _registry.character_name(_registry.local_player_id if p == "player" else p)   # Phase 292
+		_ui.trade_slice           = _trade; _ui.friend_slice = _trade.friends; _ui.party_name_of = func(p: String) -> String: return _registry.character_name(_registry.local_player_id if p == "player" else p)   # Phase 292
 		_ui.voxel_slice           = _voxel
 		_ui.player_slice          = _player; _ui.station_slice = _station   # Phase 269: the station window's stations
 		_ui.map_window.minimap       = _minimap
@@ -521,6 +521,7 @@ func _build_and_boot() -> void:
 	_tree.is_authoritative      = not _is_client; _loose.is_authoritative = not _is_client; _loot.is_authoritative = not _is_client
 	_market.is_authoritative    = not _is_client
 	_trade.is_authoritative     = not _is_client
+	_trade.bind(_player, _registry, _networking)   # Phase 331: the body whose trade_hold it writes, the registry its range check reads
 	_proposal.is_authoritative  = not _is_client
 	# Phase 33 — a client owns no player records: the host mints ids, keeps the
 	# records, and ships the client only its own state. Crafting follows the same

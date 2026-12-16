@@ -2100,6 +2100,8 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "menu_join", "after a client re-joining through the main menu's join path (Phase 223)")
 	assert_eq(str(steps.pop_back().get("name", "")), "planet_bake_fetch", "after a client fetching the host's planet bake, refusing a corrupted one (Phase 302)")
 	assert_eq(str(steps.pop_back().get("name", "")), "character_roster", "after a client listing, making and entering its characters (Phase 226)")
+	assert_eq(str(steps.pop_back().get("name", "")), "friend_request_received", "after a friend request the invited client sees its card, accepts, and the host records both (Phase 330)")
+	assert_eq(str(steps.pop_back().get("name", "")), "trade_request_moves", "after a request the invited client moves through, is held once it accepts, and is freed on cancel (Phase 331)")
 	assert_eq(str(steps.pop_back().get("name", "")), "market_names_seller", "after each side's market naming the other seller (Phase 292)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_ferrite_full", "after a client digging ferrite for the whole hold, kept on both sides (Phase 325)")
 	assert_eq(str(steps.pop_back().get("name", "")), "pick_mines_rock", "after a client mining rock with the pick it selected, held by the host with no needs-pick notice (Phase 314)")

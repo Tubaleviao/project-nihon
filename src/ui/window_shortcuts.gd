@@ -19,7 +19,6 @@ const TABLE: Array = [
 	{"window": "clan", "keycode": KEY_G},
 	{"window": "crafting", "keycode": KEY_C},
 	{"window": "technology", "keycode": KEY_T},
-	{"window": "trade", "keycode": KEY_Y},
 	{"window": "market", "keycode": KEY_P},
 	{"window": "proposals", "keycode": KEY_V},
 	{"window": "map", "keycode": KEY_M},
