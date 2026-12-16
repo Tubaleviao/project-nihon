@@ -22,6 +22,7 @@ func register() -> void:
 	_run_test("ground cover: a stored plan counts only when its signature matches, and sway uses a shared material", _test_stored_plan)
 	_run_test("ground cover: plan_signature is stable for equal inputs and differs with seed, biome or table", _test_plan_signature)
 	_run_test("ground cover: a chunk beyond the fade plans nothing on the main thread (#779)", _test_beyond_fade)
+	_run_test("ground cover: a chunk built past the fade is planned when the ring shrinks into range (#841)", _test_cover_when_ring_shrinks)
 	_run_test("ground cover: bands fade over a margin and one kind shares one material (#779)", _test_fade_margin_and_material)
 	_run_test("ground cover: a tuft is not placed where a dug or edge layer weight passes the filter (#779)", _test_layer_share)
 	_run_test("ground cover: the graphics choices come from the table and \"normal\" from the fabric base (#779)", _test_settings_from_table)
@@ -297,3 +298,21 @@ func _test_settings_from_table() -> void:
 	assert_eq(GameSettingsScript.ground_cover_metres("normal"), Rules.fade_base(), "normal is the fabric base")
 	assert_eq(GameSettingsScript.ground_cover_metres("off"), 0.0, "off is zero")
 	assert_eq(GameSettingsScript.ground_cover_metres("nonsense"), Rules.fade_base(), "an unknown choice falls back to the fabric base")
+
+## #841 - a chunk attached past the fade carries no cover; once the window moves it into range it is queued for a rebuild.
+func _test_cover_when_ring_shrinks() -> void:
+	var old: Variant = ProjectSettings.get_setting("nihon/graphics/ground_cover_distance", null)
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", 60.0)
+	var cm := preload("res://src/terrain/chunk_manager.gd").new()
+	cm._last_centers = [Vector2i(0, 0)]
+	cm._loaded["6,0"] = true
+	cm._cover_pending["6,0"] = Vector2i(6, 0)
+	cm._cover_pending["7,0"] = Vector2i(7, 0)   # not loaded any more: dropped
+	assert_eq(cm.cover_ready_chunks().size(), 0, "six chunks out stays pending")
+	assert_false(cm._cover_pending.has("7,0"), "a chunk no longer loaded is dropped")
+	cm._last_centers = [Vector2i(5, 0)]
+	var ready: Array = cm.cover_ready_chunks()
+	assert_eq(ready, [Vector2i(6, 0)], "one chunk out is in range and ready for its cover plan")
+	assert_true(cm._cover_pending.is_empty(), "and no longer pending")
+	cm.free()
+	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old)

@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("bake transfer: a fetched bake is stored under the world's own plan and never swapped into a running world", _test_store_fetched)
 	_run_test("bake transfer: the plan version follows the world's recorded worldgen version (Phase 232 review)", _test_plan_version_by_world)
 	_run_test("bake transfer: the world waits for a fetch only when the host's bake is one this client lacks", _test_needs_fetch)
+	_run_test("bake transfer: the snapshot serial is bumped at the top of every snapshot call (#841)", _test_serial_top)
 	_run_test("bake transfer: the host answers joined peers only and never keeps an empty answer", _test_host_gate)
 	_run_test("bake transfer: a fetch keeps four pieces in flight and ends with the host's bytes", _test_window)
 	_run_test("bake transfer #844: a fetch that ends for another hash leaves the held snapshot waiting", _test_fetch_other_hash_844)
@@ -261,3 +262,16 @@ func _test_fetch_other_hash_844() -> void:
 	w._on_planet_bake_fetched(false, PackedByteArray(), "bbbb")
 	assert_true(w._held_snapshot.is_empty(), "its own fetch's end releases it")
 	gr.free()
+
+## #841 - a seedless or held snapshot arriving during a bake wait still supersedes the older waiter.
+func _test_serial_top() -> void:
+	var w := SnapshotWiring.new()
+	var r := preload("res://src/core/game_root.gd").new()
+	w.root = r
+	assert_eq(w._snapshot_serial, 0, "no snapshot yet")
+	w.on_world_snapshot_received({})
+	assert_eq(w._snapshot_serial, 1, "a snapshot without a seed bumps the serial")
+	w.on_world_snapshot_received({ "players": [] })
+	assert_eq(w._snapshot_serial, 2, "so does every other call, before anything else runs")
+	w.root = null
+	r.free()

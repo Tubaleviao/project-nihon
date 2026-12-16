@@ -20,7 +20,7 @@ func register() -> void:
 	_run_test("options: the window's controls write through and a pause menu opens it", _test_window)
 	_run_test("options: boot applies every volume, saved or default, even from a file older than the option", _test_startup_volumes)
 	_run_test("options: every label is a key in both en and pt_BR", _test_catalog)
-	_run_test("options: the ground cover choices are exactly the keys of GROUND_COVER", _test_ground_cover_choices)
+	_run_test("options: the ground cover choices are exactly the keys of GROUND_COVER (#841)", _test_ground_cover_choices)
 	_run_test("options #844: the settings rules are a const, so nothing changes them at runtime", _test_spec_const_844)
 
 func _with_settings(fn: Callable) -> void:
