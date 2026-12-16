@@ -4,7 +4,8 @@ extends RefCounted
 
 ## Seconds an unanswered request waits before it is dropped.
 const REQUEST_TTL := 30.0
-## Metres between the two parties, at the request and while it waits.
+## Metres between the two parties when asked (a waiting trade request is also declined past it; a friend request only
+## expires).
 const REQUEST_RANGE := 16.0
 ## A client names a target by the peer id it sees on the wire: "@peer:<id>". It cannot know the target's player id.
 const PEER_PREFIX := "@peer:"
