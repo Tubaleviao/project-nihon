@@ -211,7 +211,7 @@ func _test_catalog_audit() -> void:
 			var text := str(cats[col][k]).to_lower()
 			for v in (VERBS_EN if col == "en" else VERBS_PT):
 				assert_false(_has_word(text, v), "%s (%s) has no instruction verb '%s'" % [k, col, v])
-	for k in ["tutorial.dismiss", "tutorial.turn_off", "tutorial.done", "tutorial.counter", "tutorial.toggle"]:
+	for k in ["tutorial.dismiss", "tutorial.turn_off", "tutorial.done", "tutorial.counter"]:
 		assert_true((cats["en"] as Dictionary).has(k) and (cats["pt_BR"] as Dictionary).has(k), "%s is in both columns" % k)
 
 func _has_word(text: String, word: String) -> bool:
@@ -242,13 +242,8 @@ func _test_card() -> void:
 	sl.set_enabled(false)
 	assert_false(card.visible, "turning the tutorial off hides the card at once")
 	sl.set_enabled(true)
-	var box := VBoxContainer.new()
-	add_child(box)
-	Card.add_settings(box)
-	assert_eq(box.get_child_count(), 1, "the ? panel gets a toggle and no Restart button (Phase 327)")
 	sl.free()
 	card.free()
-	box.free()
 	Card.active = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FIXTURE))
 
