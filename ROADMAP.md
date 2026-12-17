@@ -33,33 +33,35 @@ Reordered by the owner on 2026-12-17 (the phases filed before autopilot's 2026-1
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
 comes next. A phase that needs an earlier one still waits for it. The list is renumbered from 1 whenever
-it changes, and done phases leave it. Phases 231, 233, 236 and 246 are parked (see
-[Parked phases](#parked-phases)). Phase 236 keeps a place for when it is un-parked; the others are not
-in it. Phase 251 is last: it is a standing checkpoint played when the owner has time, not a phase to
+it changes, and done phases leave it. Phases 231, 233 and 246 are parked (see
+[Parked phases](#parked-phases)) and are not in it; Phase 236 was un-parked on 2026-12-17. Phase 251 is last: it is a standing checkpoint played when the owner has time, not a phase to
 work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 2 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 3 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 4 | 341 | Eating, drinking and cooking: food and potions do something |
-| 5 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 6 | 338 | Farming: tilled soil, seeds and a harvest |
-| 7 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 8 | 348 | Creatures keep hours: day, night and dusk activity |
-| 9 | 350 | Light in the dark: torches, campfires and lanterns |
-| 10 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 11 | 345 | Blocking players and letters to offline friends |
-| 12 | 346 | Rebind every control from the controls window |
-| 13 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 14 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 15 | 351 | Signs: placed boards that carry a short text |
-| 16 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 2 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 3 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 4 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 5 | 341 | Eating, drinking and cooking: food and potions do something |
+| 6 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 7 | 338 | Farming: tilled soil, seeds and a harvest |
+| 8 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 9 | 348 | Creatures keep hours: day, night and dusk activity |
+| 10 | 350 | Light in the dark: torches, campfires and lanterns |
+| 11 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 12 | 345 | Blocking players and letters to offline friends |
+| 13 | 346 | Rebind every control from the controls window |
+| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 15 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 16 | 351 | Signs: placed boards that carry a short text |
 | 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
+- **236 un-parked (owner, 2026-12-17).** It comes second, after 277, as the other phase filed before the autopilot
+  batches. The owner added a station: changing the hair style needs a placed Stylist Bench in reach as well as
+  scissors (see the phase section).
 - **Owner reorder, 2026-12-17.** Phase 277, filed from the owner's third playtest set (2026-11-19) before the
   autopilot batches, comes first. The autopilot phases follow in this order: 347 (backups: a world lost to a bad
   write cannot be played again, and only one generation of the save exists), 340 and 341 (skill tiers that gate
@@ -280,9 +282,9 @@ deferred fast-travel item names. Phase 236 is the hair and dye screen the owner 
 | 233 | Flowing water: a bounded cellular automaton on edited chunks | Parked |
 | 234 | Boats: crossing lakes, rivers and the sea | Done |
 | 235 | Roads: built paths that speed travel on foot and on a mount | Done ([phases-235.md](docs/roadmap-history/phases-235.md)) |
-| 236 | Changing hair style and colour: scissors and dye | Parked |
+| 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench | Open |
 
-Phases 233 and 236 were parked by the owner on 2026-11-10.
+Phases 233 and 236 were parked by the owner on 2026-11-10; 236 was un-parked on 2026-12-17.
 
 ### Arc: terrain that looks, flies and streams well (Phases 237–247)
 
@@ -2212,6 +2214,45 @@ this phase lets it keep animals.
   grown and collects produce into its pack.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
+## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench
+
+Decided by the owner on 2026-11-06 (Deferred): not the creation screen, but a separate screen, open
+only to a player who has crafted scissors (style) or dye (colour). Un-parked on 2026-12-17, when the owner added
+that a hair style is changed only at a **Stylist Bench**, a placed station like the Writing Station (Phase 332).
+
+- **Fabric first** (separate PR): scissors (smithing, worn on use, durability) and dyes (alchemy,
+  one per colour family, consumed on use), with their recipes, technologies and the hair styles and
+  colours each unlocks. Styles and colours are the ones the creation screen already offers (Phase
+  181); no new art. A `StylistBench` item, built at a carpentry bench (recipe, technology and its writing in
+  the same shape as `RecipeWritingStation`) and a `stylist bench` entry in `fabric/gameplay/stations.js`, placed
+  like any station, no gear tier. A placeholder model at its key lands with it (placeholder rule).
+- **Runtime:** a **Barber** window, opened from the Character window, shows the styles and colours. A style
+  needs scissors in the inventory **and** a placed Stylist Bench within station reach; a colour needs the
+  matching dye. E at a Stylist Bench also opens the Barber window. The client sends the choice; the host checks
+  the item and, for a style, the bench in reach (the host's own station lookup, never a client claim), wears the
+  scissors or consumes the dye, updates the character's appearance and syncs it to peers in range. A choice
+  without the item, a style away from a bench, or a style or colour not in the table, is refused. Away from a
+  bench the style list is shown greyed with the reason.
+- The doll in the Character window and the player's body in the world show the change at once.
+- Labels and refusals (`needs_scissors`, `needs_dye`, `needs_stylist_bench`) are `I18n.t()` keys in `en` and
+  `pt_BR`; the bench refusal uses `writing.refused.station_required`'s pattern (`{0}` = the station's content key).
+
+**Acceptance criteria**
+- `npm run validate` and `check-drift` pass; a `tools/check_barber.js` rejects a dye whose colour is
+  not a creation colour and a fabric without a `stylist bench` station and its placement item, and CI runs it.
+- A suite test changes the hair style with scissors at a Stylist Bench (durability drops by one) and the colour
+  with a dye (one dye consumed), and asserts the appearance saved on the character is the new one.
+- A suite test asserts the host refuses a style change without scissors, a style change with scissors but no
+  Stylist Bench in reach (nothing worn, appearance unchanged), a colour change without the matching dye, and a
+  style or colour id not in the table.
+- A suite test asserts the Stylist Bench is built at a carpentry bench and placed like the other stations.
+- A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
+- A net harness step: a client changes its hair colour and a second client sees the new colour on
+  that body.
+
+Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
+regions a dye changes.
+
 ## Phase 251 — A human playtest: what would make the game fun
 
 The owner plays the game, as a new player would, to find what keeps it from being fun. Per the rule
@@ -3025,8 +3066,8 @@ pose as its other family until Phase 299 signs entries.
 ## Parked phases
 
 Parked by the owner on 2026-11-10 (Phases 227, 228 and 230 were un-parked on 2026-12-11 and moved above). Their specs are
-kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 also keeps a
-place near the end of the priority order (before Phase 251) for when it is un-parked.
+kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 was un-parked on
+2026-12-17 and its spec moved above.
 
 ## Phase 231 — Cosmetics bound to the key
 
@@ -3093,37 +3134,6 @@ dam does nothing.
   in the flooded pit reports the swimming state.
 - A net harness step: the host floods a pit and a client in range receives the water cells; a client
   out of range receives none.
-
-## Phase 236 — Changing hair style and colour: scissors and dye
-
-Decided by the owner on 2026-11-06 (Deferred): not the creation screen, but a separate screen, open
-only to a player who has crafted scissors (style) or dye (colour).
-
-- **Fabric first** (separate PR): scissors (smithing, worn on use, durability) and dyes (alchemy,
-  one per colour family, consumed on use), with their recipes, technologies and the hair styles and
-  colours each unlocks. Styles and colours are the ones the creation screen already offers (Phase
-  181); no new art.
-- **Runtime:** a **Barber** window, opened from the Character window, shows the styles (needs
-  scissors in the inventory) and colours (needs the matching dye). The client sends the choice; the
-  host checks the item, wears the scissors or consumes the dye, updates the character's appearance
-  and syncs it to peers in range. A choice without the item, or a style or colour not in the table,
-  is refused.
-- The doll in the Character window and the player's body in the world show the change at once.
-- Labels and refusals (`needs_scissors`, `needs_dye`) are `I18n.t()` keys in `en` and `pt_BR`.
-
-**Acceptance criteria**
-- `npm run validate` and `check-drift` pass; a `tools/check_barber.js` rejects a dye whose colour is
-  not a creation colour, and CI runs it.
-- A suite test changes the hair style with scissors (durability drops by one) and the colour with a
-  dye (one dye consumed), and asserts the appearance saved on the character is the new one.
-- A suite test asserts the host refuses a style change without scissors, a colour change without the
-  matching dye, and a style or colour id not in the table.
-- A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
-- A net harness step: a client changes its hair colour and a second client sees the new colour on
-  that body.
-
-Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
-regions a dye changes.
 
 ## Phase 246 — The regional bake: 2 m erosion detail in 4 km regions
 
