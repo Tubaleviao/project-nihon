@@ -52,8 +52,13 @@ work in order.
 | 10 | 346 | Rebind every control from the controls window |
 | 11 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
 | 12 | 348 | Creatures keep hours: day, night and dusk activity |
-| 13 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 14 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 13 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 15 | 350 | Light in the dark: torches, campfires and lanterns |
+| 16 | 351 | Signs: placed boards that carry a short text |
+| 17 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 18 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 19 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -68,6 +73,11 @@ Why this order:
   code that 338 (tilled soil, crops on the drawn ground) and 339 (ruin blocks in chunk records) build on. 336 and 337
   are the social and identity follow-ons of 330 and 228. 338 and 339 are two-PR phases (fabric, then runtime) and
   change world content, so they come last; 339 bumps `WORLDGEN_VERSION`.
+- **277 re-listed, 349–352 added (autopilot, 2026-12-17).** Phase 277 was open since 2026-11-18 but had dropped out of
+  this list; nothing blocks it, so it comes back right after 344–348. 349 (accessibility) touches only the options
+  window, the `Sound` call and colour picks, so it can go any time. 350's campfire is a cooking station once 341 has
+  landed, and its creature avoidance waits for 348; 351's admin clear waits for 344; 352 can feed
+  animals 338's crops when it has landed (any fabric food item otherwise) and builds on the 340 XP audit.
 - **340–343 added (autopilot, 2026-12-16).** They come after 335–339 (PR #892, merged). 338's fabric PR can go first, but 341 should land
   before 338's runtime PR, whose crops are eaten and cooked through 341's consumables table. 340 is first among them: it adds
   the combat XP and the `SKILLS_WITHOUT_SOURCE` audit that 342 and 343 each shrink. 343 comes last, as a two-PR phase
@@ -583,6 +593,21 @@ to exist. The magic skills, Tracking, Stealth, Speechcraft, Diplomacy and VoidSm
 | 341 | Eating, drinking and cooking: food and potions do something | Open |
 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership | Open |
 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP | Open |
+
+### Next: playing at night, playing with any eyes and ears, and settling in (Phases 349–352)
+
+Filed by autopilot on 2026-12-17, when every listed phase was done, claimed or already filed. Night is only darker
+(nothing a player makes gives light); the options window has no interface scale, captions or colour-blind palette;
+nothing written can be left in the world; and tame animals cannot be kept. No `autopilot-followup` cluster was large
+enough for a sweep: the two open ones (#880, #882) and the other open issues are visual checks for a person or need
+an owner's decision (#658's two options), so none is filed as a step.
+
+| Phase | Title | Status |
+|---|---|---|
+| 349 | Accessibility: interface scale, sound captions and colour-safe markers | Open |
+| 350 | Light in the dark: torches, campfires and lanterns | Open |
+| 351 | Signs: placed boards that carry a short text | Open |
+| 352 | Husbandry: tamed animals that stay, breed and give | Open |
 
 ## Phase 225 — The options window
 
@@ -2058,6 +2083,147 @@ to the day-night cycle (`creatures/twilight.js`) without any runtime reading it.
 - Playtest bot: the gated steps keep their verdicts on the pinned seed (the bot's clock is fixed, or its creature
   counts are re-checked in the PR).
 - The headless suite is green on both boot paths.
+
+## Phase 349 — Accessibility: interface scale, sound captions and colour-safe markers
+
+Filed by autopilot on 2026-12-17. The options window (Phase 225, Game tab since Phase 327) has graphics, audio and
+language settings but nothing for a player who cannot read small text, cannot hear, or cannot tell red from green.
+Every sound already goes through one call (`Sound.play`, `src/audio/sound_player.gd`, with a `trace` for tests),
+so captions need no per-system work; the fight readout (Phase 312/321), the friends list's online dot (Phase 336)
+and the health and stamina bars all pick their colours in code.
+
+- **Interface scale.** A `nihon/ui/scale` setting (0.75–2.0, step 0.25, default 1.0) in the Game tab, saved with the
+  other settings and applied through the root window's `content_scale_factor`, so every window, the HUD and the
+  tutorial panel scale together. Phase 328's "windows fit the game window" clamp runs on the scaled size: at 2.0 in a
+  1280×720 window no window is cut off.
+- **Sound captions.** A `nihon/ui/captions` toggle (off by default). When on, a caption strip lists recent sounds the
+  listener can hear: each fabric sound event gains an optional `caption` content key (`caption.<event>`, in both
+  locales; footsteps and UI clicks have none and are never captioned) and a direction arrow (left, right, behind) from
+  the emitter's position relative to the camera. Captions of one event merge with a count, fade after a few seconds,
+  and at most five show at once. `tools/check_sounds.js` rejects a caption key missing from either locale column.
+- **Colour-safe markers.** A `nihon/ui/palette` setting (`default`, `deuteranopia`, `protanopia`, `tritanopia`) read by
+  one `src/ui/ui_palette.gd` (pure: role → colour) that the health, stamina and creature HP bars, damage numbers,
+  the friends list's online dot and the trade and friend request cards ask instead of hard-coded colours. Each
+  palette's roles that must be told apart (hostile/friendly, damage dealt/taken, online/offline) differ by a
+  minimum contrast checked in the suite, and every role is also told by shape or text (an icon or a label), not by
+  colour alone.
+- Every new label is a UI key in `en` and `pt_BR`; the dedicated server and headless boots build no caption strip.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_sounds.js` rejects a caption key missing from a locale
+  (its check script proves it).
+- Suite: the scale setting saves, reloads and sets `content_scale_factor`; at every scale step in a 1280×720 window
+  each window's rect fits the visible area (the Phase 328 clamp test, run per scale).
+- Suite (through `Sound.trace`): with captions on, a captioned event within hearing range adds one caption with the
+  right key and direction, a repeat merges into a count, an uncaptioned event (a footstep) and one beyond
+  `maxDistance` add none, and a sixth caption drops the oldest; with captions off nothing is built.
+- Suite: `UiPalette` returns a colour for every role in every palette; the told-apart pairs meet the contrast
+  minimum in each palette; a grep audit finds no hard-coded `Color(` in the bar, damage-number and online-dot code.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 350 — Light in the dark: torches, campfires and lanterns
+
+Filed by autopilot on 2026-12-17. The sun follows the world clock and night lowers the sky and ambient light
+(`WeatherWiring.apply_sun`, Phase 54/164), but the only lights in the game are the sun and the character sheet's
+preview light: nothing a player makes gives light, so night is a wait. Phase 348 makes night more dangerous; this
+phase gives the player something to do about it.
+
+- Fabric: a `light` table (light radius in metres, colour, energy, flicker amount, burn time in in-game hours or
+  none) on three items: a `Torch` (held in the hand slot of Phase 315 or placed on a wall or the ground; burns out),
+  a `Campfire` station (placed like any station in `stations.js`; burns while fuelled with branches or logs, and
+  counts as a cooking station for Phase 341's cooking where that phase's table names it) and a `Lantern` (a later
+  tier, placed or hung, does not burn out). Recipes at the right tiers, work times and sound events (`fire.crackle`
+  loop, `torch.light`). A validator rule and `tools/check_light.js` (with its CI step) reject a light with no radius,
+  a radius over a cap and a burning light with no fuel item.
+- Runtime (client): `src/world/light_pool.gd` keeps at most N `OmniLight3D` nodes (N from a `nihon/graphics/lights`
+  setting) for the light sources nearest the camera; farther sources draw only their emissive mesh. Lights fade in
+  with the night (from the same daylight level the sun uses) so a torch at noon costs nothing. The held torch lights
+  the holder for every peer that sees the holder (its state is in the existing held-item sync).
+- Runtime (host): placing, fuelling and the burn-out are host-validated and host-timed from the world clock (no
+  per-frame work: burn-out is computed from the light time); placed lights save with their structure or chunk like
+  other placed stations. Creatures whose Phase 348 activity is nocturnal avoid the radius of a lit fire (a flee
+  weight in `creature_ai.gd`) when 348 has landed; until then this bullet is skipped and recorded in the phase.
+- The dedicated server and headless boots build no light nodes; placeholders for every new model and sound key.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_light.js` passes in CI.
+- Suite (host): placing a torch or campfire in reach succeeds; out of reach, on another owner's structure or over the
+  rate limit it is refused with a reason key; a campfire burns for the fabric time per fuel item (clock injected) and
+  goes out, and adding fuel extends it; a save and load keeps a lit campfire's remaining time.
+- Suite (client): with more sources than the light budget, the pool lights the N nearest the camera and moves a light
+  when the camera moves; at full daylight the light energy is zero; a server boot builds no `OmniLight3D`.
+- Suite: every new model and sound key has a placeholder (asset audit).
+- Net harness step: a client places a campfire and fuels it; the second client sees it lit, and sees it out after the
+  host clock is advanced past its burn time.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 351 — Signs: placed boards that carry a short text
+
+Filed by autopilot on 2026-12-17. Players can write books at a Writing Station (Phase 332) and read them, but nothing
+they write can be left in the world for others: a settlement cannot name itself at its gate, a road cannot say where
+it goes, and a shop cannot say what it sells. A sign is the smallest piece of that.
+
+- Fabric: a `Sign` item (wood, early tier, placed on the ground or a wall like a door or a chest) with a text limit
+  (lines and characters per line) in a `signs` table next to `writing.js`; a validator rule and `tools/check_signs.js`
+  (with its CI step) reject a limit of zero or one above the book's.
+- Runtime (host): E on a sign the player owns (or their clan owns, by the structure ownership of Phase 205/213)
+  opens an edit box; the host checks the owner, reach, the text limit, strips control and bidi-override characters,
+  rate-limits edits per player, and stores the text with the placed block. Editing or dismantling someone else's
+  sign is refused with a reason key. When Phase 344 (moderation) has landed, an admin can clear a sign's text and
+  the clear goes to its audit log, and a muted player cannot edit a sign; until then this bullet is recorded as
+  skipped in the phase.
+- Runtime (client): the text draws on the board as a `Label3D` visible within a fixed distance, sent only to peers
+  whose interest area holds the sign (the existing chunk-scoped sync, never a world-wide broadcast). E on a sign
+  the player does not own reads it in a small window. Player text is shown as written, never passed through
+  `I18n.t()`.
+- Placeholders for the sign model; every label, button and refusal is a UI key in both locales.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_signs.js` passes in CI.
+- Suite (host): the owner sets a sign's text; a non-owner, an out-of-reach edit, a text over the limit and an edit
+  over the rate limit are refused with reason keys; control and bidi-override characters are removed; the text
+  survives a save and load and is removed with the sign when it is dismantled.
+- Suite (host): a sign's text is sent to a peer whose interest area holds its chunk and not to one far away.
+- Suite: the sign placeholder exists at its key (asset audit).
+- Net harness step: a client places a sign and writes on it; the second client receives the text; the second client's
+  edit of the first client's sign is refused.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 352 — Husbandry: tamed animals that stay, breed and give
+
+Filed by autopilot on 2026-12-17. Taming (`src/creature/taming_slice.gd`) turns a creature into a companion, a
+mount (Phase 216) or a shed source (the GlimmerFox's fur on feeding), but a tame animal cannot be told to stay, never
+has young, and only one creature gives anything without dying. With farming (Phase 338) a settlement grows plants;
+this phase lets it keep animals.
+
+- Fabric: a `husbandry` block on tameable creatures (the food it eats, the produce it gives and its interval in
+  in-game hours, e.g. wool, eggs or milk, the breeding cooldown and the young's growth time) on at least three
+  temperate creatures, plus their produce items and a `Husbandry` skill or a rule granting an existing gathering
+  skill (whichever the Phase 340 audit table expects, so `SKILLS_WITHOUT_SOURCE` does not grow). A validator rule and
+  `tools/check_husbandry.js` (with its CI step) reject a husbandry block on an untameable creature, a produce item
+  that does not exist and an interval of zero.
+- Runtime (host): the owner can set a tame animal to **stay** (it holds within a small radius of where it was told,
+  the existing wander bounded) or **follow**; the choice saves with the creature. Feeding two tame adults of the same
+  kind within reach of each other, both off cooldown, makes a young one owned by the feeder that grows to an adult
+  over the fabric time (computed from the world clock, no per-frame work). A fed animal whose produce is due gives it
+  on E (host-timed from the clock, owner or clan only). A per-owner and per-settlement cap on tame animals bounds
+  memory and the creature budget; over the cap breeding is refused with a reason key.
+- Runtime (client): the creature's existing interaction menu gains Stay/Follow, Feed and Collect, enabled from the
+  host-synced state; young draw at a smaller scale of the adult's mesh (no new art needed).
+- The GlimmerFox's shed rule is expressed in the new block so there is one path for produce, not two.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_husbandry.js` passes in CI.
+- Suite (host): stay keeps a tame animal within its radius over many AI ticks and survives a save and load; follow
+  restores the old behaviour; a non-owner's command is refused.
+- Suite (host): feeding two adults off cooldown makes one young owned by the feeder; a cooldown, a missing food item,
+  an animal out of reach and the cap each refuse with a reason key; the young becomes an adult at the fabric time
+  (clock injected).
+- Suite (host): produce is given once per interval to the owner, refused early and to a non-owner; the GlimmerFox's
+  shed fur still works through the new path; the Phase 340 audit passes with no new skill without a source.
+- Net harness step: a client feeds two of its tame animals, the host clock is advanced, and the client sees the young
+  grown and collects produce into its pack.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
 ## Phase 251 — A human playtest: what would make the game fun
 
