@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 356, 357, 358, 359 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 356, 357, 358, 359, 362 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -43,24 +43,23 @@ work in order.
 | 2 | 355 | Every tutorial step that opens a window names its shortcut |
 | 3 | 360 | Bigger ferrita boulders, and stone boulders that look different |
 | 4 | 361 | Fewer animals in the world |
-| 5 | 362 | A progress bar for the research under way |
-| 6 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 7 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 8 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 9 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 10 | 341 | Eating, drinking and cooking: food and potions do something |
-| 11 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 12 | 338 | Farming: tilled soil, seeds and a harvest |
-| 13 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 14 | 348 | Creatures keep hours: day, night and dusk activity |
-| 15 | 350 | Light in the dark: torches, campfires and lanterns |
-| 16 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 17 | 345 | Blocking players and letters to offline friends |
-| 18 | 346 | Rebind every control from the controls window |
-| 19 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 20 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 21 | 351 | Signs: placed boards that carry a short text |
-| 22 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 5 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 6 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 7 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 8 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 9 | 341 | Eating, drinking and cooking: food and potions do something |
+| 10 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 11 | 338 | Farming: tilled soil, seeds and a harvest |
+| 12 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 13 | 348 | Creatures keep hours: day, night and dusk activity |
+| 14 | 350 | Light in the dark: torches, campfires and lanterns |
+| 15 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 16 | 345 | Blocking players and letters to offline friends |
+| 17 | 346 | Rebind every control from the controls window |
+| 18 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 19 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 20 | 351 | Signs: placed boards that carry a short text |
+| 21 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -2464,6 +2463,13 @@ long is left.
   research runs; reopening the window shows the same value.
 - Locale check: the time-left text is a key with params in every locale.
 - The look is a visual check, filed as an issue.
+
+**Done (2026-12-17).** `TechnologySlice.research_progress` / `research_seconds_left` read the deadline the host set; the status
+snapshot carries `_research_left` (`{ tech: seconds left }`, bounded to the duration on apply), so a reload or a client
+shows the host's clock instead of a restarted one. The detail panel draws `ResearchProgress` and `ResearchLeft`
+(`ui.tech_time_left`, en and pt-BR), the tree node a thin `Progress` bar, and the open window redraws each second while a
+research runs. A finished research shows as learned. Checks: `tech tree (362)`.
+Phases 360 and 361 (world generation and spawn values, each needing a rendered playtest-bot check) are left for the next run.
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench
 

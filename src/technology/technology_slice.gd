@@ -64,6 +64,9 @@ const CRAFTED_KEY := "_first_crafts"
 const DEFAULT_RULES := { "craft": 1, "gather": 1, "firstCraftOfRecipe": 3, "maxPoints": 5000, "windowSeconds": 600, "windowCap": 60 }
 ## Phase 260 — the reserved snapshot key for the discovery inputs a player has held.
 const SEEN_KEY := "_seen"
+## Phase 362 — reserved key: `{ tech_id: seconds left }` for the research under way, so a client (or a reload) shows the
+## host's clock, not a restarted one.
+const LEFT_KEY := "_research_left"
 ## Phase 209 — the reserved snapshot key for the station recipes and settlement projects a player learnt from a
 ## blueprint (a technology learnt from a book is simply "unlocked").
 const LEARNT_KEY := "_learnt"
@@ -483,7 +486,28 @@ func get_statuses(player_id: String = "") -> Dictionary:
 		var seen: Array = _seen[pid].keys()
 		seen.sort()
 		snap[SEEN_KEY] = seen
+	var left: Dictionary = {}
+	for tech_id in _deadlines_for(pid):
+		if str(_status_for(pid).get(tech_id, "")) == STATE_RESEARCHING:
+			left[tech_id] = snappedf(research_seconds_left(str(tech_id), pid), 0.1)
+	if not left.is_empty():
+		snap[LEFT_KEY] = left
 	return snap
+
+## Phase 362 — seconds until `tech_id`'s research ends (0 when it is not under way).
+func research_seconds_left(tech_id: String, player_id: String = "") -> float:
+	var pid := resolve_player(player_id)
+	if str(_status_for(pid).get(tech_id, "")) != STATE_RESEARCHING or not _deadlines_for(pid).has(tech_id):
+		return 0.0
+	return maxf(0.0, float(_deadlines_for(pid)[tech_id]) - Time.get_unix_time_from_system())
+
+## Phase 362 — how far the research of `tech_id` has come, 0..1: (duration - left) / duration. 0 when none runs.
+func research_progress(tech_id: String, player_id: String = "") -> float:
+	var duration: float = float(_get_tech_data(tech_id).get("researchDuration", 0.0))
+	var pid := resolve_player(player_id)
+	if duration <= 0.0 or str(_status_for(pid).get(tech_id, "")) != STATE_RESEARCHING:
+		return 0.0
+	return clampf((duration - research_seconds_left(tech_id, pid)) / duration, 0.0, 1.0)
 
 # ---------------------------------------------------------------------------
 # Research points (Phase 124)
@@ -640,11 +664,18 @@ func apply_statuses(statuses: Dictionary, player_id: String = "") -> void:
 	# Re-schedule auto-completion for any tech restored mid-research so it does not
 	# stay stuck in "researching" forever after a reload (elapsed time is not
 	# persisted).
+	var left_v: Variant = statuses.get(LEFT_KEY, {})
 	for tech_id in bucket:
 		if bucket[tech_id] == STATE_RESEARCHING:
 			var duration: float = float(_get_tech_data(tech_id).get("researchDuration", 0.0))
 			if duration > 0.0:
-				_deadlines_for(pid)[tech_id] = Time.get_unix_time_from_system() + duration
+				# Phase 362 — the host's remaining time when the snapshot carries it (bounded to the duration).
+				var remain := duration
+				if left_v is Dictionary and (left_v as Dictionary).has(tech_id):
+					var lv: Variant = (left_v as Dictionary)[tech_id]
+					if (lv is float or lv is int) and is_finite(float(lv)):
+						remain = clampf(float(lv), 0.0, duration)
+				_deadlines_for(pid)[tech_id] = Time.get_unix_time_from_system() + remain
 	# Emitted last: the host's listener records a snapshot of the now-complete state.
 	GameBus.research_points_synced.emit(pid, int(_points[pid]))
 

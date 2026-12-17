@@ -68,6 +68,8 @@ func technology_rows() -> Array:
 			"status": status,
 			"state": tech_state(status, prereqs_met),
 			"can_research": prereqs_met and not short,
+			"progress": sl.technology_slice.research_progress(tid) if status == "researching" else 0.0,   # Phase 362
+			"left": int(ceil(sl.technology_slice.research_seconds_left(tid))) if status == "researching" else 0,
 			"unlocks": data.get("unlocks", []),
 			"points_cost": points_cost,
 			"reason": "needs_points:%d" % points_cost if short else "",
@@ -471,6 +473,7 @@ func tech_tree_rows(rows: Array) -> Array:
 			"state_text": tech_state_text(str(r["state"])),
 			"icon": sl._load_item_icon(key) if key != "" else null,
 			"tooltip": sl.I18n.content("tech", id, "desc"),
+			"progress": float(r.get("progress", 0.0)) if str(r["state"]) == TechTreeView.STATE_RESEARCHING else -1.0,   # Phase 362
 		})
 	return out
 
@@ -501,6 +504,19 @@ func refresh_tech_detail() -> void:
 	_detail_label(sl.I18n.content("tech", id, "desc")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_label(sl.I18n.t("ui.tech_cost", [sl.I18n.number(int(r["points_cost"])), r["cost"] if str(r["cost"]) != "" else "—"]))
 	_detail_label(sl.I18n.t("ui.tech_time", [sl.I18n.number(int(r["duration"]))]))
+	if str(r["state"]) == TechTreeView.STATE_RESEARCHING:
+		# Phase 362 — the research under way: a bar and the time left, read from the host's clock.
+		var bar := ProgressBar.new()
+		bar.name = "ResearchProgress"
+		bar.min_value = 0.0
+		bar.max_value = 1.0
+		bar.step = 0.0
+		bar.value = float(r.get("progress", 0.0))
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 14)
+		sl._tech_detail.add_child(bar)
+		var left_lbl := _detail_label(sl.I18n.t("ui.tech_time_left", [sl.I18n.number(int(r.get("left", 0)))]))
+		left_lbl.name = "ResearchLeft"
 	var req_arr: Array = r.get("requires", [])
 	# Phase 359 — no required technologies and no materials: no Requires line at all, no empty space. (The materials
 	# are the Cost line's; a technology that needs only materials has nothing to name here.)

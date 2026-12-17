@@ -190,6 +190,7 @@ var station_id: String = ""
 var station_type: String = ""
 var _repair_feedback: Label = null
 var _technology_feedback: Label = null
+var _tech_bar_clock := 0.0   # Phase 362
 ## Phase 359 — the last research refusal: { tech: id, text } shown beside that technology's Research button; {} = none.
 var _tech_notice: Dictionary = {}
 # Phase 270 — the technology tree (zoom canvas), its toolbar balance and the selected node's details.
@@ -1015,6 +1016,14 @@ func _show_next_toast() -> void:
 		_toast_label.text = _toast_shown
 
 func _process(delta: float) -> void:
+	_tech_bar_clock += delta
+	if _tech_bar_clock >= 1.0:
+		_tech_bar_clock = 0.0
+		if technology_slice != null and is_window_open(WINDOW_TECHNOLOGY) and technology_slice.has_method("research_progress"):
+			for row: Dictionary in technology_rows():
+				if str(row["status"]) == "researching":
+					refresh_technology()   # Phase 362 — the bar and the time left follow the clock once a second
+					break
 	if _toast_shown != "":
 		advance_toasts(delta)
 	if station_id != "" and player_slice != null and (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING)):

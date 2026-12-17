@@ -23,6 +23,7 @@ func register() -> void:
 	_run_test("tech tree: fit and centre on the newest available technology", _test_fit_and_centre)
 	_run_test("tech tree (359): a refusal is told beside the Research button in the error colour; another selection clears it", _test_research_notice)
 	_run_test("tech tree (359): no Requires line for a technology with no requirements", _test_requires_line)
+	_run_test("tech tree (362): the research under way has a bar (read from the host's clock) and a time left; none when no research runs", _test_research_bar)
 	_run_test("tech tree: a node's state follows the player's research", _test_state_follows_research)
 	_run_test("tech tree: the detail panel shows cost, time, unlocks and a Research button when available", _test_detail_panel)
 	_run_test("tech tree: the books list is gone from the technology window (358) and the tree row has the room", _test_writing_list_height)
@@ -197,6 +198,54 @@ func _test_fit_and_centre() -> void:
 	assert_true(int(tree.layout["column"][newest]) >= 1, "researching a root makes a deeper technology the newest (%s)" % newest)
 	tree.center_on_newest()
 	assert_true((tree.to_canvas(tree.node_center(newest)) as Vector2).is_equal_approx(Vector2(250, 160)), "the view centres on it")
+	_free_all(parts)
+
+## Phase 362 — a research started at t0 for d seconds reads (now - t0) / d, clamped; hidden when none runs; the same
+## value after reopening the window or a snapshot round trip (a reconnect).
+func _test_research_bar() -> void:
+	var parts := _new_tree_ui()
+	var ui = parts[0]
+	var tech = parts[3]
+	var tree = ui._tech_tree
+	var id := "TechBasicSmithing"
+	var d := float(tech.get_tech_data(id).get("researchDuration", 0.0))
+	assert_true(d > 0.0, "the technology has a research time")
+	ui.open_window(ui.WINDOW_TECHNOLOGY)
+	tree.select(id)
+	assert_true(ui._tech_detail.find_child("ResearchProgress", true, false) == null, "no bar when no research runs")
+	assert_eq(tech.research_progress(id), 0.0, "progress is 0 with no research")
+	var pid: String = tech.resolve_player("")
+	tech._status_for(pid)[id] = "researching"
+	tech._deadlines_for(pid)[id] = Time.get_unix_time_from_system() + d * 0.25
+	assert_true(absf(tech.research_progress(id) - 0.75) < 0.02, "the bar reads (d - left) / d (%.3f)" % tech.research_progress(id))
+	ui.refresh_technology()
+	var bar := ui._tech_detail.find_child("ResearchProgress", true, false) as ProgressBar
+	assert_true(bar != null and absf(bar.value - 0.75) < 0.02, "the detail panel shows the bar")
+	var left_txt := ""
+	for t: String in _texts(ui._tech_detail):
+		if t.begins_with(I18n.t("ui.tech_time_left", ["§"]).get_slice("§", 0)):
+			left_txt = t
+	assert_true(left_txt != "", "and the time left")
+	var node_bar := (tree.nodes[id] as Button).get_node("Progress") as ProgressBar
+	assert_true(node_bar.visible and absf(node_bar.value - 0.75) < 0.02, "the node in the tree shows it too")
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
+	ui.open_window(ui.WINDOW_TECHNOLOGY)
+	var again := ui._tech_detail.find_child("ResearchProgress", true, false) as ProgressBar
+	assert_true(again != null and absf(again.value - bar.value) < 0.02, "reopening the window shows the same value")
+	# A reconnect: the snapshot carries the host's time left, not a restarted clock.
+	var snap: Dictionary = tech.get_statuses()
+	var other := TechnologySlice.new()
+	add_child(other)
+	other.apply_statuses(snap)
+	assert_true(absf(other.research_progress(id) - tech.research_progress(id)) < 0.05, "a snapshot round trip keeps the progress")
+	other.free()
+	tech._deadlines_for(pid)[id] = Time.get_unix_time_from_system() - 5.0
+	assert_eq(tech.research_progress(id), 1.0, "past its end the bar is full (clamped)")
+	tech._deadlines_for(pid).erase(id)
+	tech._status_for(pid)[id] = "locked"
+	ui.refresh_technology()
+	assert_true(ui._tech_detail.find_child("ResearchProgress", true, false) == null, "hidden again when no research runs")
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
 	_free_all(parts)
 
 func _test_research_notice() -> void:
