@@ -47,8 +47,18 @@ work in order.
 | 5 | 341 | Eating, drinking and cooking: food and potions do something |
 | 6 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
 | 7 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 8 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 9 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 8 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 9 | 345 | Blocking players and letters to offline friends |
+| 10 | 346 | Rebind every control from the controls window |
+| 11 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 12 | 348 | Creatures keep hours: day, night and dusk activity |
+| 13 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 15 | 350 | Light in the dark: torches, campfires and lanterns |
+| 16 | 351 | Signs: placed boards that carry a short text |
+| 17 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 18 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
+| 19 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -60,11 +70,21 @@ Why this order:
   is a rate-limited owner intent by public handle. The Friends window (Alt + F, dock box) lists online first, with
   Whisper (`/msg <handle> `) and Remove (confirm). The checks: the `friends list` suite and the `friends_list_offline`
   harness step.
+- **344–348 added (autopilot, 2026-12-17).** They come after 336–343. 344 first: public servers (298) and key identity
+  (228) have no way to remove a disruptive player. 345 needs 336's persisted friends list and is the player-side half of
+  344. 346 (rebinding) and 347 (rotating backups) are independent of the others and can be taken in any order. 348 changes
+  creature spawns, so the playtest bot's pinned-seed verdicts are re-checked in its PR. No sweep this batch: the three
+  open `autopilot-followup` issues (#875, #880, #882) are visual checks for a person, not code work.
 - **335 done.** The cleanup sweep of #841, #786, #836 and #801 (see the phase section for what was fixed and what was kept).
 - **335–339 added (autopilot, 2026-12-16).** 335 first: its four issues touch the cache, drawn-ground and loose-item
   code that 338 (tilled soil, crops on the drawn ground) and 339 (ruin blocks in chunk records) build on. 336 and 337
   are the social and identity follow-ons of 330 and 228. 338 and 339 are two-PR phases (fabric, then runtime) and
   change world content, so they come last; 339 bumps `WORLDGEN_VERSION`.
+- **277 re-listed, 349–352 added (autopilot, 2026-12-17).** Phase 277 was open since 2026-11-18 but had dropped out of
+  this list; nothing blocks it, so it comes back right after 344–348. 349 (accessibility) touches only the options
+  window, the `Sound` call and colour picks, so it can go any time. 350's campfire is a cooking station once 341 has
+  landed, and its creature avoidance waits for 348; 351's admin clear waits for 344; 352 can feed
+  animals 338's crops when it has landed (any fabric food item otherwise) and builds on the 340 XP audit.
 - **340–343 added (autopilot, 2026-12-16).** They come after 335–339 (PR #892, merged). 338's fabric PR can go first, but 341 should land
   before 338's runtime PR, whose crops are eaten and cooked through 341's consumables table. 340 is first among them: it adds
   the combat XP and the `SKILLS_WITHOUT_SOURCE` audit that 342 and 343 each shrink. 343 comes last, as a two-PR phase
@@ -580,6 +600,21 @@ to exist. The magic skills, Tracking, Stealth, Speechcraft, Diplomacy and VoidSm
 | 341 | Eating, drinking and cooking: food and potions do something | Open |
 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership | Open |
 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP | Open |
+
+### Next: playing at night, playing with any eyes and ears, and settling in (Phases 349–352)
+
+Filed by autopilot on 2026-12-17, when every listed phase was done, claimed or already filed. Night is only darker
+(nothing a player makes gives light); the options window has no interface scale, captions or colour-blind palette;
+nothing written can be left in the world; and tame animals cannot be kept. No `autopilot-followup` cluster was large
+enough for a sweep: the two open ones (#880, #882) and the other open issues are visual checks for a person or need
+an owner's decision (#658's two options), so none is filed as a step.
+
+| Phase | Title | Status |
+|---|---|---|
+| 349 | Accessibility: interface scale, sound captions and colour-safe markers | Open |
+| 350 | Light in the dark: torches, campfires and lanterns | Open |
+| 351 | Signs: placed boards that carry a short text | Open |
+| 352 | Husbandry: tamed animals that stay, breed and give | Open |
 
 ## Phase 225 — The options window
 
@@ -1886,6 +1921,314 @@ then the runtime.
 - Suite: the arrow placeholder exists at its key (asset audit); the Phase 340 audit passes with Archery removed.
 - Net harness step: a client shoots a creature with a bow, the host resolves the hit and the client's synced Archery XP
   and the creature's health change.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 344 — Moderation: kick, ban by key, mute, and an audit log
+
+Filed by autopilot on 2026-12-17. A host has admins (`ChatSlice.is_admin`, the admins file) and admin commands
+(`ChatCommands.ADMIN_COMMANDS`: `say`, `tp`, `bring`, `give`, `kill`, `weather`, `time`, `speed`, `fly`, `heal`,
+`regen`), but no way to remove a disruptive player: no kick, no ban, no mute. With public servers (Phase 298) and
+keypair identity (Phase 228) a ban can finally be bound to something a player cannot change by renaming.
+
+- Fabric: a `moderation` table (`fabric/gameplay/moderation.js`): the commands (`kick`, `ban`, `unban`, `mute`,
+  `unmute`, `bans`), the duration grammar (`30m`, `12h`, `7d`, `perm`) with its maximum, the ban-list and audit-log
+  bounds, and the locale keys for every refusal and notice. A validator rule and `tools/check_moderation.js` (in CI)
+  reject a duration unit not in the grammar, a zero or negative bound and a command with no usage key.
+- Runtime (host): `src/admin/moderation_rules.gd` (pure: parse a duration, decide whether a ban or mute is active at
+  a time, choose what a ban binds: the key fingerprint of the target's account, plus the legacy id for a pre-228
+  account) and `src/admin/moderation_store.gd` (the ban and mute lists in the save, written through `SaveTxn`, bounded,
+  expired entries dropped on load). `/kick <name> [reason]` disconnects the peer with a reason key; `/ban` kicks and
+  refuses every later join by the same key fingerprint at the challenge-response step, before any intent is accepted,
+  with `moderation.refused.banned` and the remaining time (locale-formatted on the client); `/mute` drops the target's
+  plain chat and whispers on the host (the muted player is told once, with the remaining time). An admin cannot ban or
+  mute another admin or themselves. Every moderation action is appended to a bounded audit log
+  (`user://server/moderation.log`, JSON lines: time, actor, action, target fingerprint, duration, reason).
+- `/help` lists the new commands for admins only; usage lines are keys in both locales.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_moderation.js` rejects its three bad tables in CI.
+- Suite: `moderation_rules` parses every grammar form, refuses an unknown unit and a duration past the maximum, and
+  answers active/expired correctly around the boundary.
+- Suite (host): a non-admin `/kick`, `/ban` or `/mute` is refused and changes nothing; an admin banning another admin
+  or themselves is refused; a ban survives a save and load; an expired ban is dropped on load; the ban list and the
+  audit log never exceed their bounds.
+- Suite (host): a banned key is refused at the join challenge and no intent from that peer is accepted; a renamed
+  character of the same key is still refused; another key on the same machine is not.
+- Suite (host): a muted player's plain chat and `/msg` reach nobody; `/unmute` restores them; a mute expires on time.
+- Net harness step: an admin client bans a second client, which is disconnected and refused on reconnect with the
+  banned key; `/unban` lets it in again.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 345 — Blocking players and letters to offline friends
+
+Filed by autopilot on 2026-12-17. Needs Phase 336 (the persisted friends list). Phase 330's right-click menu offers
+Trade and Friend request; a player has no way to stop another player's whispers, trade requests or friend requests,
+and a whisper (`/msg`) to someone offline is simply lost. This phase adds the player-side half of moderation (344 is
+the admin half) and a small, bounded mailbox between friends.
+
+- Fabric: a `social` table entry (`fabric/gameplay/character_roster.js` record keys, or a new `social.js`): the block
+  list as a record key of the character's account (bounded, e.g. 200), and a `letters` block: maximum letters held per
+  recipient, maximum length, time to live, and that only friends may send one. A validator rule (in an existing or new
+  `tools/check_*.js`, with its CI step) rejects a zero bound, a letter length over the chat line limit and a time to
+  live of zero.
+- Runtime (host): `src/social/block_rules.gd` (pure: is `a` blocked by `b`, either direction counted where the spec
+  says so) consulted by `FriendSlice.request`, `TradeSlice.request_trade`, the `/msg` path and the plain-chat relay:
+  a blocked sender's request is refused with a neutral key (`social.refused.unavailable`, never revealing the block)
+  and their chat lines are not sent to the blocker's peer. Blocking removes an existing friendship. The list persists
+  with the account and is synced only to its owner.
+- Letters: `/msg` to an offline friend (or a Write letter entry in the friends list) is stored on the host in the
+  recipient's mailbox (bounded per recipient and per sender, persisted with a schema bump and a migration that starts
+  old saves empty, expired letters dropped on load) and delivered on the recipient's next join as chat lines from a
+  key + the sender's name + the locale-formatted send time. A letter from someone the recipient has since blocked is
+  dropped. Rate-limited like every intent; the host never trusts a client's sender field.
+- UI: Block / Unblock in the Phase 330 player menu and the Phase 336 friends list; a Blocked tab in the friends
+  window with Unblock; every string a key in both locales.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; the new validator check rejects its three bad tables in CI.
+- Suite (host): after A blocks B, B's friend request, trade request and `/msg` to A are refused with the neutral key,
+  B's plain chat is not relayed to A's peer, and an A–B friendship is removed; unblocking restores all of it.
+- Suite (host): the block list survives a save and load, is bounded, and is sent only to its owner's peer.
+- Suite (host): a `/msg` to an offline friend is stored and delivered once on their join; a non-friend's letter is
+  refused; the mailbox bounds and the time to live hold; an old save loads with empty mailboxes.
+- Net harness step: client A blocks client B, B's whisper and trade request to A are refused; A unblocks, B whispers
+  while A is disconnected, and A receives the letter on reconnect.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 346 — Rebind every control from the controls window
+
+Filed by autopilot on 2026-12-17. Phase 327 made the controls window a generated two-column list
+(`InputLabels.controls_rows()`), and the hotbar (Phase 196) and the gesture wheel (Phase 159) can already take a new key,
+but every other action in `project.godot`'s input map is fixed (`input_labels.gd`: "rebindable later from an options
+window"). Players on other keyboard layouts (AZERTY, ABNT2) cannot move comfortably.
+
+- `src/ui/input_binds.gd` (pure): the default binds read from `project.godot`'s input map at boot, the player's
+  overrides from `user://settings.json` (`input.binds`), the merged map, and a conflict check (a key already bound to
+  another action in the same context is refused with a key naming the other action, unless the player confirms a
+  swap). Reserved keys (Esc, the hotbar's `RESERVED_KEYS`) cannot be taken. Applying writes through
+  `InputMap.action_erase_events` / `action_add_event` once, at boot and on change, so every reader of the input map
+  (and `InputLabels.action_keys`) follows without its own code.
+- The controls window: each row gets a Change button that waits for the next key or mouse button (Esc cancels), a
+  Reset button per row and a Reset all; the Phase 196 hotbar rebind and the gesture key move into the same store so
+  there is one place the binds live. Labels that name a key (tutorial, toasts, tooltips) re-render on change.
+- Gamepad binds stay as they are (out of scope; stated in the file).
+
+**Acceptance criteria**
+- Suite: `input_binds` merges defaults and overrides; a conflicting bind is refused with the other action's key; a
+  swap moves both; a reserved key is refused; an override for an action that no longer exists is dropped on load
+  without error.
+- Suite: after a rebind, `InputLabels.action_keys` and every `controls_rows()` entry for that action name the new key,
+  and `is_bare_action_press` answers for the new key and not the old one.
+- Suite: binds survive a settings save and load; Reset all restores the `project.godot` defaults; the old hotbar and
+  gesture settings keys migrate into `input.binds` once.
+- Suite: no new hard-coded strings (the Phase 148 literal audit passes); every new key exists in `en` and `pt_BR`.
+- The headless suite is green on both boot paths.
+
+## Phase 347 — World backups: rotating snapshots, a verified restore, and an integrity check at boot
+
+Filed by autopilot on 2026-12-17. A save is written atomically (`SaveTxn`: temp file, `.bak`, journal, recovery), so a
+crash mid-write is safe, but there is only ever one generation of the world: a bad admin command, a griefer's night or
+a bug that writes wrong data is permanent. The only copy the server ever keeps aside is the regions folder
+`/regenerate` moves away (`AdminWiring._move_regions_aside`).
+
+- `src/persistence/backup_rules.gd` (pure: which snapshots to keep from a list of timestamps under a policy of N
+  hourly, N daily and N weekly; the snapshot folder name from a time) and `src/persistence/backup_store.gd` (host:
+  copy the save's player, account, settlement and region files into `user://server/backups/<stamp>/` after a
+  completed autosave, never during a `SaveTxn`, off the main thread for region files, with a manifest of every file's
+  size and SHA-256; then prune by policy). The policy and the disk cap are server settings (`--backup-policy`,
+  defaults in the file) with a refusal to start a snapshot that would pass the cap.
+- `--restore-backup <stamp>` (a boot flag, dedicated server only): verifies the manifest, moves the current save aside
+  like `/regenerate` does, copies the snapshot in and boots; a manifest mismatch refuses the restore and changes
+  nothing. `--list-backups` prints the snapshots with their sizes and whether each verifies.
+- At boot the host checks each player and account file parses and each region file's header is valid; a broken file
+  is reported with its path and, when a verified snapshot has the same file, the log names the restore command.
+  It never repairs silently.
+- An admin `/backup` command takes a snapshot now (rate-limited); its reply is a key.
+
+**Acceptance criteria**
+- Suite: `backup_rules` keeps exactly the policy's hourly, daily and weekly picks from a fixture of timestamps and
+  never deletes the newest snapshot.
+- Suite (host, temp dir): a snapshot after an autosave copies every save file and its manifest verifies; a snapshot is
+  not taken while a `SaveTxn` journal is in flight; pruning respects the policy and the disk cap.
+- Suite (host, temp dir): restoring a snapshot gives back byte-identical files and moves the current save aside; a
+  snapshot with one altered byte fails verification and the restore changes nothing.
+- Suite (host): the boot integrity check reports a truncated player file and a region file with a bad header, and
+  names the newest verified snapshot holding it.
+- `tools/net_harness.sh` or a boot check in CI: `--server -- --list-backups` exits 0 on an empty save.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 348 — Creatures keep hours: day, night and dusk activity
+
+Filed by autopilot on 2026-12-17. The sun follows the world clock (`WeatherWiring.apply_sun`, `WorldClock.sun_elevation_at`)
+and spawns follow the season (`CreatureSlice.season_spawn_multiplier`, fabric `seasonSpawn`), but every creature spawns
+and behaves the same at noon and at midnight, so night is only darker. The fabric already describes creatures that react
+to the day-night cycle (`creatures/twilight.js`) without any runtime reading it.
+
+- Fabric: an `activity` field per creature (`diurnal`, `nocturnal`, `crepuscular`, `always`; default `always` so no
+  creature changes unless its file says so) and per activity a spawn multiplier curve over the sun's elevation, plus an
+  aggression-radius factor for nocturnal hunters at night. The temperate, twilight, volcanic and void creatures get
+  values that fit their descriptions. A validator rule and `tools/check_creature_activity.js` (in CI) reject an unknown
+  activity, a negative multiplier and a curve that is zero at every elevation.
+- Runtime (host): `src/creature/activity_rules.gd` (pure: the spawn multiplier and the aggression factor for an
+  activity at a sun elevation) multiplied into `spawn_for_chunk` next to the season multiplier, from the host clock at
+  the chunk's latitude (never the client's). A creature whose hours end while no player is within its interest
+  radius is despawned like an unobserved chunk's creatures; one in view walks to cover (the existing flee path) and
+  despawns out of sight, so nothing pops away on screen. Tamed creatures and mounts are exempt.
+- The day-night freeze behaviour `twilight.js` describes is either implemented through `activity_rules` or its
+  description is changed in the fabric, so no description promises behaviour the runtime lacks.
+- `WORLDGEN_VERSION` is not bumped (spawns are not world-gen); the stable-world rule is untouched.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_creature_activity.js` rejects its three bad tables in CI.
+- Suite: `activity_rules` gives each activity's multiplier at noon, dusk and midnight from the fabric curve; `always`
+  is 1 at every elevation.
+- Suite (host): with the clock set to noon, a nocturnal-only fixture chunk spawns none of its nocturnal packs and a
+  diurnal one spawns at its full chance; at midnight the reverse; a tamed creature is never despawned by its hours.
+- Suite (host): a creature whose hours end with no player in range is despawned; one in a player's view is not
+  despawned on the spot.
+- Playtest bot: the gated steps keep their verdicts on the pinned seed (the bot's clock is fixed, or its creature
+  counts are re-checked in the PR).
+- The headless suite is green on both boot paths.
+
+## Phase 349 — Accessibility: interface scale, sound captions and colour-safe markers
+
+Filed by autopilot on 2026-12-17. The options window (Phase 225, Game tab since Phase 327) has graphics, audio and
+language settings but nothing for a player who cannot read small text, cannot hear, or cannot tell red from green.
+Every sound already goes through one call (`Sound.play`, `src/audio/sound_player.gd`, with a `trace` for tests),
+so captions need no per-system work; the fight readout (Phase 312/321), the friends list's online dot (Phase 336)
+and the health and stamina bars all pick their colours in code.
+
+- **Interface scale.** A `nihon/ui/scale` setting (0.75–2.0, step 0.25, default 1.0) in the Game tab, saved with the
+  other settings and applied through the root window's `content_scale_factor`, so every window, the HUD and the
+  tutorial panel scale together. Phase 328's "windows fit the game window" clamp runs on the scaled size: at 2.0 in a
+  1280×720 window no window is cut off.
+- **Sound captions.** A `nihon/ui/captions` toggle (off by default). When on, a caption strip lists recent sounds the
+  listener can hear: each fabric sound event gains an optional `caption` content key (`caption.<event>`, in both
+  locales; footsteps and UI clicks have none and are never captioned) and a direction arrow (left, right, behind) from
+  the emitter's position relative to the camera. Captions of one event merge with a count, fade after a few seconds,
+  and at most five show at once. `tools/check_sounds.js` rejects a caption key missing from either locale column.
+- **Colour-safe markers.** A `nihon/ui/palette` setting (`default`, `deuteranopia`, `protanopia`, `tritanopia`) read by
+  one `src/ui/ui_palette.gd` (pure: role → colour) that the health, stamina and creature HP bars, damage numbers,
+  the friends list's online dot and the trade and friend request cards ask instead of hard-coded colours. Each
+  palette's roles that must be told apart (hostile/friendly, damage dealt/taken, online/offline) differ by a
+  minimum contrast checked in the suite, and every role is also told by shape or text (an icon or a label), not by
+  colour alone.
+- Every new label is a UI key in `en` and `pt_BR`; the dedicated server and headless boots build no caption strip.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_sounds.js` rejects a caption key missing from a locale
+  (its check script proves it).
+- Suite: the scale setting saves, reloads and sets `content_scale_factor`; at every scale step in a 1280×720 window
+  each window's rect fits the visible area (the Phase 328 clamp test, run per scale).
+- Suite (through `Sound.trace`): with captions on, a captioned event within hearing range adds one caption with the
+  right key and direction, a repeat merges into a count, an uncaptioned event (a footstep) and one beyond
+  `maxDistance` add none, and a sixth caption drops the oldest; with captions off nothing is built.
+- Suite: `UiPalette` returns a colour for every role in every palette; the told-apart pairs meet the contrast
+  minimum in each palette; a grep audit finds no hard-coded `Color(` in the bar, damage-number and online-dot code.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 350 — Light in the dark: torches, campfires and lanterns
+
+Filed by autopilot on 2026-12-17. The sun follows the world clock and night lowers the sky and ambient light
+(`WeatherWiring.apply_sun`, Phase 54/164), but the only lights in the game are the sun and the character sheet's
+preview light: nothing a player makes gives light, so night is a wait. Phase 348 makes night more dangerous; this
+phase gives the player something to do about it.
+
+- Fabric: a `light` table (light radius in metres, colour, energy, flicker amount, burn time in in-game hours or
+  none) on three items: a `Torch` (held in the hand slot of Phase 315 or placed on a wall or the ground; burns out),
+  a `Campfire` station (placed like any station in `stations.js`; burns while fuelled with branches or logs, and
+  counts as a cooking station for Phase 341's cooking where that phase's table names it) and a `Lantern` (a later
+  tier, placed or hung, does not burn out). Recipes at the right tiers, work times and sound events (`fire.crackle`
+  loop, `torch.light`). A validator rule and `tools/check_light.js` (with its CI step) reject a light with no radius,
+  a radius over a cap and a burning light with no fuel item.
+- Runtime (client): `src/world/light_pool.gd` keeps at most N `OmniLight3D` nodes (N from a `nihon/graphics/lights`
+  setting) for the light sources nearest the camera; farther sources draw only their emissive mesh. Lights fade in
+  with the night (from the same daylight level the sun uses) so a torch at noon costs nothing. The held torch lights
+  the holder for every peer that sees the holder (its state is in the existing held-item sync).
+- Runtime (host): placing, fuelling and the burn-out are host-validated and host-timed from the world clock (no
+  per-frame work: burn-out is computed from the light time); placed lights save with their structure or chunk like
+  other placed stations. Creatures whose Phase 348 activity is nocturnal avoid the radius of a lit fire (a flee
+  weight in `creature_ai.gd`) when 348 has landed; until then this bullet is skipped and recorded in the phase.
+- The dedicated server and headless boots build no light nodes; placeholders for every new model and sound key.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_light.js` passes in CI.
+- Suite (host): placing a torch or campfire in reach succeeds; out of reach, on another owner's structure or over the
+  rate limit it is refused with a reason key; a campfire burns for the fabric time per fuel item (clock injected) and
+  goes out, and adding fuel extends it; a save and load keeps a lit campfire's remaining time.
+- Suite (client): with more sources than the light budget, the pool lights the N nearest the camera and moves a light
+  when the camera moves; at full daylight the light energy is zero; a server boot builds no `OmniLight3D`.
+- Suite: every new model and sound key has a placeholder (asset audit).
+- Net harness step: a client places a campfire and fuels it; the second client sees it lit, and sees it out after the
+  host clock is advanced past its burn time.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 351 — Signs: placed boards that carry a short text
+
+Filed by autopilot on 2026-12-17. Players can write books at a Writing Station (Phase 332) and read them, but nothing
+they write can be left in the world for others: a settlement cannot name itself at its gate, a road cannot say where
+it goes, and a shop cannot say what it sells. A sign is the smallest piece of that.
+
+- Fabric: a `Sign` item (wood, early tier, placed on the ground or a wall like a door or a chest) with a text limit
+  (lines and characters per line) in a `signs` table next to `writing.js`; a validator rule and `tools/check_signs.js`
+  (with its CI step) reject a limit of zero or one above the book's.
+- Runtime (host): E on a sign the player owns (or their clan owns, by the structure ownership of Phase 205/213)
+  opens an edit box; the host checks the owner, reach, the text limit, strips control and bidi-override characters,
+  rate-limits edits per player, and stores the text with the placed block. Editing or dismantling someone else's
+  sign is refused with a reason key. When Phase 344 (moderation) has landed, an admin can clear a sign's text and
+  the clear goes to its audit log, and a muted player cannot edit a sign; until then this bullet is recorded as
+  skipped in the phase.
+- Runtime (client): the text draws on the board as a `Label3D` visible within a fixed distance, sent only to peers
+  whose interest area holds the sign (the existing chunk-scoped sync, never a world-wide broadcast). E on a sign
+  the player does not own reads it in a small window. Player text is shown as written, never passed through
+  `I18n.t()`.
+- Placeholders for the sign model; every label, button and refusal is a UI key in both locales.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_signs.js` passes in CI.
+- Suite (host): the owner sets a sign's text; a non-owner, an out-of-reach edit, a text over the limit and an edit
+  over the rate limit are refused with reason keys; control and bidi-override characters are removed; the text
+  survives a save and load and is removed with the sign when it is dismantled.
+- Suite (host): a sign's text is sent to a peer whose interest area holds its chunk and not to one far away.
+- Suite: the sign placeholder exists at its key (asset audit).
+- Net harness step: a client places a sign and writes on it; the second client receives the text; the second client's
+  edit of the first client's sign is refused.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 352 — Husbandry: tamed animals that stay, breed and give
+
+Filed by autopilot on 2026-12-17. Taming (`src/creature/taming_slice.gd`) turns a creature into a companion, a
+mount (Phase 216) or a shed source (the GlimmerFox's fur on feeding), but a tame animal cannot be told to stay, never
+has young, and only one creature gives anything without dying. With farming (Phase 338) a settlement grows plants;
+this phase lets it keep animals.
+
+- Fabric: a `husbandry` block on tameable creatures (the food it eats, the produce it gives and its interval in
+  in-game hours, e.g. wool, eggs or milk, the breeding cooldown and the young's growth time) on at least three
+  temperate creatures, plus their produce items and a `Husbandry` skill or a rule granting an existing gathering
+  skill (whichever the Phase 340 audit table expects, so `SKILLS_WITHOUT_SOURCE` does not grow). A validator rule and
+  `tools/check_husbandry.js` (with its CI step) reject a husbandry block on an untameable creature, a produce item
+  that does not exist and an interval of zero.
+- Runtime (host): the owner can set a tame animal to **stay** (it holds within a small radius of where it was told,
+  the existing wander bounded) or **follow**; the choice saves with the creature. Feeding two tame adults of the same
+  kind within reach of each other, both off cooldown, makes a young one owned by the feeder that grows to an adult
+  over the fabric time (computed from the world clock, no per-frame work). A fed animal whose produce is due gives it
+  on E (host-timed from the clock, owner or clan only). A per-owner and per-settlement cap on tame animals bounds
+  memory and the creature budget; over the cap breeding is refused with a reason key.
+- Runtime (client): the creature's existing interaction menu gains Stay/Follow, Feed and Collect, enabled from the
+  host-synced state; young draw at a smaller scale of the adult's mesh (no new art needed).
+- The GlimmerFox's shed rule is expressed in the new block so there is one path for produce, not two.
+
+**Acceptance criteria**
+- `npm run validate` / `check-drift` pass; `node tools/check_husbandry.js` passes in CI.
+- Suite (host): stay keeps a tame animal within its radius over many AI ticks and survives a save and load; follow
+  restores the old behaviour; a non-owner's command is refused.
+- Suite (host): feeding two adults off cooldown makes one young owned by the feeder; a cooldown, a missing food item,
+  an animal out of reach and the cap each refuse with a reason key; the young becomes an adult at the fabric time
+  (clock injected).
+- Suite (host): produce is given once per interval to the owner, refused early and to a non-owner; the GlimmerFox's
+  shed fur still works through the new path; the Phase 340 audit passes with no new skill without a source.
+- Net harness step: a client feeds two of its tame animals, the host clock is advanced, and the client sees the young
+  grown and collects produce into its pack.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
 ## Phase 251 — A human playtest: what would make the game fun
