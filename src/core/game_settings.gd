@@ -64,6 +64,7 @@ const SPEC := {
 	"fight_bars": { "tab": "game", "type": "bool", "default": true },     # Phase 312 — a health bar over the creature being fought
 	"fight_numbers": { "tab": "game", "type": "bool", "default": true },  # Phase 312 — floating damage numbers
 	"hit_stop": { "tab": "game", "type": "bool", "default": true },       # Phase 287 — a landed hit freezes the attacker 40 ms
+	"friend_toasts": { "tab": "game", "type": "bool", "default": true },  # Phase 336 — a friend came online or left
 }
 
 ## The values in effect; `load_values` replaces them from the file.

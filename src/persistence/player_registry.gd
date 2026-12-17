@@ -1003,18 +1003,13 @@ func record_cooldowns(player_id: String, cooldowns: Dictionary) -> void:
 func get_cooldowns(player_id: String) -> Dictionary:
 	return live_cooldowns(get_record(player_id).get("cooldowns", {}))
 
-## Pure: the entries of a cooldown table whose deadline is still in the future,
-## measured against wall-clock Unix seconds — the same clock every other deadline in
-## the project uses. Static so the pruning rule is testable on its own.
+## Phase 336 — host: when the player last left (unix seconds), for the friends list's "last seen".
+func record_last_seen(player_id: String, unix: float) -> void:
+	if _players.has(player_id): _players[player_id]["last_seen"] = maxf(0.0, unix)
+
+## Pure: the live entries of a cooldown table (see `RecordSanitize.live_cooldowns`).
 static func live_cooldowns(cooldowns: Variant, now: float = -1.0) -> Dictionary:
-	var out := {}
-	if not (cooldowns is Dictionary):
-		return out
-	var at: float = Time.get_unix_time_from_system() if now < 0.0 else now
-	for iid in cooldowns:
-		if float(cooldowns[iid]) > at:
-			out[str(iid)] = float(cooldowns[iid])
-	return out
+	return RecordSanitize.live_cooldowns(cooldowns, now)
 
 # ---------------------------------------------------------------------------
 # Phase 181 — character creation
@@ -1266,6 +1261,7 @@ func get_player_data(player_id: String) -> Dictionary:
 		"cooldowns":  live_cooldowns(rec.get("cooldowns", {})),
 		"equipment":  get_equipment(player_id),
 		"creation":   creation_of(player_id),
+		"record_version": RecordSanitize.RECORD_VERSION, "friends": RecordSanitize.sanitize_friends(rec.get("friends", []), player_id), "last_seen": float(rec.get("last_seen", 0.0)),   # Phase 336
 		"inventory": {},
 		"inventory_durability": {},
 	}
@@ -1282,6 +1278,7 @@ func get_player_data(player_id: String) -> Dictionary:
 func apply_player_data(player_id: String, data: Dictionary) -> void:
 	if player_id.is_empty() or data.is_empty():
 		return
+	data = RecordSanitize.migrate_record(data)   # Phase 336: a record from before the friends list reads as no friends
 	var rec := ensure_player(player_id)
 	# Phase 50 — chunk + local is authoritative (and rebuilds `position`); an old `position`-only payload migrates.
 	var wp := world_pos_of(data)
@@ -1345,6 +1342,7 @@ func apply_player_data(player_id: String, data: Dictionary) -> void:
 	rec["equipment"]  = EquipmentRules.sanitize(data.get("equipment", {}), GameData.ITEMS)
 	# Phase 181: a pre-181 payload has no creation and restores to "none", so the screen is offered once.
 	rec["creation"]   = CreationRules.sanitize_state(data.get("creation", {}))
+	rec["friends"] = RecordSanitize.sanitize_friends(data["friends"], player_id); rec["last_seen"] = float(data["last_seen"])   # Phase 336
 	# Phase 196 — a (hand-edited) record never takes a name skeleton another player holds.
 	if CreationRules.is_created(rec["creation"]) and _name_free_for(player_id, str(rec["creation"]["name"])):
 		note_name(player_id, str(rec["creation"]["name"]))

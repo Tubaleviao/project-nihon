@@ -317,6 +317,12 @@ static func number(value: float, decimals: int = 0) -> String:
 	var negative := value < 0.0 and grouped.replace(",", "").replace(".", "").lstrip("0") != ""
 	return ("-" if negative else "") + grouped
 
+## Phase 336 — a date and the time of day (24-hour, the system's time zone) in the active locale's date order.
+static func date_time(unix: int) -> String:
+	var local := unix + int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var d := Time.get_datetime_dict_from_unix_time(local)
+	return "%s %02d:%02d" % [date(local), d["hour"], d["minute"]]
+
 static func date(unix: int) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(unix)
 	if TranslationServer.get_locale().begins_with("pt"):

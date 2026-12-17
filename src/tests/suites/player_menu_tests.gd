@@ -152,7 +152,7 @@ func _test_friend_canon_887() -> void:
 	assert_true(bool(f.answer(id, "player", true)["success"]), "and answers it as \"player\"")
 	assert_eq(f.friends_of("a"), ["b"], "the friendship is keyed by the registry id")
 	assert_eq(f.friends_of("player"), ["b"], "the same record under \"player\"")
-	assert_false(f._friends.has("player"), "no second key for the same character")
+	assert_false(f.store._friends.has("player"), "no second key for the same character")
 	assert_eq(str(f.request("player", "b")["reason"]), "friend.refused.already", "\"player\" and \"a\" are one party")
 	f.free()
 

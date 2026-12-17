@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:d80ad89b43b0aff33d56d166e22d2c6e0de1fcd3eddc0a41aa6b2cb2ef306796",
+  "schemaHash": "sha256:af2c2d71c79ce688ecb0d431dcb777b905c3f7ca1f81bfb24b18a15b7285cfae",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -59215,7 +59215,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "Several characters per player (Phase 226). The player is the account that connects; a character is who walks the world. A player keeps up to 4 characters on a server, picked from a list after choosing a world or joining a server. A new character starts from scratch: no items, base attributes, no skills, research, books or clan, and nothing from the player's other characters. Names are unique on the server across every character. Deleting a character asks for its name typed out; its structures go to its clan, or become ownerless when it had none. The character owns: characterId, body, name, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skills, skillXp, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed. The player owns: friendCode, settings, admin, lastCharacter.",
+        "description": "Several characters per player (Phase 226). The player is the account that connects; a character is who walks the world. A player keeps up to 4 characters on a server, picked from a list after choosing a world or joining a server. A new character starts from scratch: no items, base attributes, no skills, research, books or clan, and nothing from the player's other characters. Names are unique on the server across every character. Deleting a character asks for its name typed out; its structures go to its clan, or become ownerless when it had none. The character owns: characterId, body, name, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skills, skillXp, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed, friends, lastSeen. The player owns: friendCode, settings, admin, lastCharacter.",
         "goal": "A player can start over as someone new without losing the character they already have",
         "fields": {
           "id": {
@@ -59260,6 +59260,8 @@
               "clanMembership": "character",
               "ownedStructures": "character",
               "spawnBed": "character",
+              "friends": "character",
+              "lastSeen": "character",
               "friendCode": "player",
               "settings": "player",
               "admin": "player",
@@ -59337,7 +59339,10 @@
               "bed": "spawnBed",
               "bed_station": "spawnBed",
               "inventory": "inventory",
-              "inventory_durability": "inventory"
+              "inventory_durability": "inventory",
+              "record_version": "characterId",
+              "friends": "friends",
+              "last_seen": "lastSeen"
             }
           },
           "worldKeys": {
@@ -59495,7 +59500,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "What of a character travels between worlds (Phase 227; runtime Phase 230). Only knowledge moves, and only as evidence the host can verify. Portable: body, name, skills, skillXp. World-bound: characterId, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed. Skill XP travels only in progress deltas signed by the host that counted it, never as a total the client holds; name and appearance are presented by the client. A world's import policy decides which deltas it adds: local (the default; every character starts from scratch), trusted (deltas signed by listed host keys) or open (deltas signed by any host; never the default). An import is bounded: at most 256 deltas and 262144 bytes, 1000 XP per skill per delta, 5000 XP per key per day and 6 imports per key per hour. Skills stay capped by the gear (GearTiers, Phase 229), so an imported master still climbs the new world's gear ladder.",
+        "description": "What of a character travels between worlds (Phase 227; runtime Phase 230). Only knowledge moves, and only as evidence the host can verify. Portable: body, name, skills, skillXp. World-bound: characterId, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed, friends, lastSeen. Skill XP travels only in progress deltas signed by the host that counted it, never as a total the client holds; name and appearance are presented by the client. A world's import policy decides which deltas it adds: local (the default; every character starts from scratch), trusted (deltas signed by listed host keys) or open (deltas signed by any host; never the default). An import is bounded: at most 256 deltas and 262144 bytes, 1000 XP per skill per delta, 5000 XP per key per day and 6 imports per key per hour. Skills stay capped by the gear (GearTiers, Phase 229), so an imported master still climbs the new world's gear ladder.",
         "goal": "A character can level up in a friend's world and keep that progress at home, without one world flooding another's economy",
         "fields": {
           "id": {
@@ -59539,7 +59544,9 @@
               "waystones": "world_bound",
               "clanMembership": "world_bound",
               "ownedStructures": "world_bound",
-              "spawnBed": "world_bound"
+              "spawnBed": "world_bound",
+              "friends": "world_bound",
+              "lastSeen": "world_bound"
             }
           },
           "importPolicies": {

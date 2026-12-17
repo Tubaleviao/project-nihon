@@ -682,6 +682,12 @@ func _route_h2c(payload: Dictionary) -> void:
 		"friend_request":
 			# Phase 330 — the host tells this player someone asked to be friends; the UI shows Accept / Decline.
 			GameBus.friend_request_received.emit(str(payload.get("id", "")).left(32), str(payload.get("from_name", "")).left(64))
+		"friends_list":
+			# Phase 336 — this player's own friends list (the host sends it to the owner's peer alone); rows are
+			# re-validated and bounded by FriendSlice.sanitize_rows.
+			GameBus.friends_list_synced.emit(sl.FriendSlice.sanitize_rows(payload.get("list", [])))
+		"friend_presence":
+			GameBus.friend_presence_changed.emit(str(payload.get("name", "")).left(64), bool(payload.get("online", false)))
 		"system_message":
 			# Phase 131 — a keyed host line; an unknown key, too many args or an oversize arg becomes the
 			# generic fallback line, never the raw input.

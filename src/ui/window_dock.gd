@@ -26,6 +26,7 @@ const ENTRIES: Array = [
 	{"key": "proposals",  "name": "dock.proposals"},
 	{"key": "settlement", "name": "dock.settlement"},
 	{"key": "clan",       "name": "dock.clan"},
+	{"key": "friends",    "name": "dock.friends"},   # Phase 336
 	{"key": "controls",   "name": "dock.controls"},
 	{"key": "admin",      "name": "dock.admin"},
 ]

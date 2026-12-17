@@ -89,6 +89,7 @@ func _on_player_joined(peer_id: int, player_id: String, reconnected: bool) -> vo
 	TickProbe.begin("snapshots")
 	root._snapshot_wiring.send_snapshot(peer_id, root._snapshot_wiring.build_snapshot(peer_id))
 	TickProbe.end()
+	root._trade.friends.note_presence(player_id, true)   # Phase 336: its list to it, and its friends see it online
 
 ## Phase 53 — the local (host / offline) player's placement on a boot with no saved position:
 ## the friend named by `--friend` if any, else habitable land away from colonized regions. Cached,
@@ -215,6 +216,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if root._status != null:
 		root._status.clear(player_id)
 		root._status.take_dirty()
+	root._registry.record_last_seen(player_id, Time.get_unix_time_from_system())   # Phase 336: the friends list's "last seen"
 	root._persistence.save_player(player_id, root._registry.get_player_data(player_id))
 	root._registry.unbind_peer(peer_id)
 	# A stale AOI cell for a peer_id ENet may hand to the next connection would
@@ -233,6 +235,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	# record it claims (see _on_player_joined).
 	root._taming.forget_player_id(player_id)
 	root._professions.forget_player_id(player_id)
+	root._trade.friends.note_presence(player_id, false)   # Phase 336: after the save, so "last seen" reads from disk
 	GameBus.player_left.emit(player_id)
 
 ## Fold everything the host knows about a LIVE remote peer into its registry record:

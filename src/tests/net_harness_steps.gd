@@ -1115,9 +1115,15 @@ func trade_request_moves(h: Node) -> void:
 	var detail := "pending-free-held-freed" if (free_while_pending and held and freed) else "free=%s held=%s freed=%s" % [free_while_pending, held, freed]
 	h._report("trade_request_moves", h.verdict(detail == "pending-free-held-freed", true), detail)
 
-## Phase 330 — a friend request from the player menu: the host asks the client, the client's card shows it, the client
-## accepts, and the host records both characters.
+## Phase 330 — a friend request from the player menu, then (Phase 336) the friends list step, which starts from the
+## friendship the request made. Both are dispatched from here because `net_harness.gd` is at its line cap.
 func friend_request_received(h: Node) -> void:
+	await _friend_request(h)
+	await friends_list_offline(h)
+
+## Phase 330 — the host asks the client, the client's card shows it, the client accepts, and the host records both
+## characters.
+func _friend_request(h: Node) -> void:
 	var friend: Node = h._root._trade.friends
 	if h._role == "host":
 		var pid: String = h._live_bound_id()
@@ -1140,6 +1146,10 @@ func friend_request_received(h: Node) -> void:
 	menu.answer(true)
 	await h._await_settle(2.0 * h._time_scale)
 	h._report("friend_request_received", h.verdict(true, true), "request-seen-accepted-recorded")
+
+## Phase 336 — see `net_harness_friends.gd`.
+func friends_list_offline(h: Node) -> void:
+	await preload("res://src/tests/net_harness_friends.gd").new().friends_list_offline(h)
 
 ## The text of the market window's rows as `UISlice.refresh_market` draws them (rows queued for deletion skipped).
 static func market_window_text(ui: Node) -> String:

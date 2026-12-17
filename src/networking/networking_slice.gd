@@ -95,6 +95,7 @@ const EnetTransport := preload("res://src/networking/enet_transport.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const RosterView := preload("res://src/character/roster_view.gd")   # Phase 226
+const FriendSlice := preload("res://src/social/friend_slice.gd")   # Phase 336: a synced friends list is sanitized by it
 
 const DEFAULT_PORT    := 7777
 const DEFAULT_CHANNEL := 0

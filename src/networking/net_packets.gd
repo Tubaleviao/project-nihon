@@ -1164,6 +1164,17 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				sl._refuse_unhandshaked(sender, "friend_answer_intent")
 				return
 			GameBus.friend_answer_intent.emit(str(payload.get("request_id", "")).left(32), answerer, bool(payload.get("accept", false)))
+		"friend_remove_intent", "friends_list_intent":
+			# Phase 336 — the owner is the connection's own player; the friend is named by public handle and must be a
+			# current friend (`FriendSlice.remove`, which also rate-limits both intents).
+			var owner = sl._actor_id(sender)
+			if owner == "":
+				sl._refuse_unhandshaked(sender, str(payload.get("type", "")))
+				return
+			if str(payload.get("type", "")) == "friends_list_intent":
+				GameBus.friends_list_intent.emit(owner)
+			else:
+				GameBus.friend_remove_intent.emit(owner, str(payload.get("handle", "")).left(24))
 		_:
 			# Clients may not send host-authoritative types (block_changed,
 			# inventory_synced, etc.) — drop anything else and log it.

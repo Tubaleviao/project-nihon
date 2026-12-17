@@ -869,6 +869,16 @@ signal friend_answer_intent(request_id: String, party: String, accept: bool)
 signal friend_request_received(request_id: String, from_name: String)
 ## Host: a request addressed to a REMOTE player — networking sends it to that peer.
 signal friend_request_notify(request_id: String, to_party: String, from_name: String)
+## Phase 336 — the friends list. Client → host: stop being friends with the friend whose public handle is `handle` /
+## send me my list again.
+signal friend_remove_intent(party: String, handle: String)
+signal friends_list_intent(party: String)
+## Host: a REMOTE party's list / a friend's presence — networking sends it to that party's peer alone.
+signal friends_list_notify(to_party: String, rows: Array)
+signal friend_presence_notify(to_party: String, friend_name: String, online: bool)
+## The LOCAL body's list ({ handle, name, online, last_seen } rows) / a friend of the local body came online or left.
+signal friends_list_synced(rows: Array)
+signal friend_presence_changed(friend_name: String, online: bool)
 
 ## Client → host: a non-authoritative slice wants to set or replace an offer
 ## (covers both propose and counter-offer).

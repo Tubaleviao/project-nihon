@@ -521,7 +521,7 @@ func _build_and_boot() -> void:
 	_tree.is_authoritative      = not _is_client; _loose.is_authoritative = not _is_client; _loot.is_authoritative = not _is_client
 	_market.is_authoritative    = not _is_client
 	_trade.is_authoritative     = not _is_client
-	_trade.bind(_player, _registry, _networking)   # Phase 331: the body whose trade_hold it writes, the registry its range check reads
+	_trade.bind(_player, _registry, _networking, _persistence, _persistence_wiring.flush_save)   # Phase 331; Phase 336: friends on the records
 	_proposal.is_authoritative  = not _is_client
 	# Phase 33 — a client owns no player records: the host mints ids, keeps the
 	# records, and ships the client only its own state. Crafting follows the same
