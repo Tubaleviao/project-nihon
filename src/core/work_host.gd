@@ -5,12 +5,24 @@ extends RefCounted
 
 const WorkTime := preload("res://src/core/work_time.gd")
 const WorkSession := preload("res://src/core/work_session.gd")
+const WorkMarks := preload("res://src/world/work_marks.gd")
 const Diag := preload("res://src/core/diag.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 
 var sessions := WorkSession.new()
+## Phase 357 — seconds, for a cancel (a start and a claim carry their own `now`); the suite sets a fake clock.
+var clock: Callable = func() -> float: return Time.get_ticks_msec() * 0.001
+## Phase 357 — set by the wiring: does the chunk of a block tile (Vector2i) stay streamed? Invalid = always.
+var chunk_loaded: Callable = Callable()
+
+func _init() -> void:
+	# Phase 357 — how long a half-done job is kept comes from the fabric `WorkClips` world system.
+	var res: Resource = GameData.WORLD_SYSTEMS.get("WorkClips", null)
+	var d: Variant = res.get("keptDecaySeconds") if res != null else null
+	if d is float or d is int:
+		sessions.decay_seconds = float(d)
 var tree_slice: Node = null
 var voxel_slice: Node = null
 ## Off only for a test that must probe the wire with bare intents; production always enforces.
@@ -31,6 +43,7 @@ static func tree_key(tree_id: String) -> String:
 func start(player_id: String, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary, now: float) -> Dictionary:
 	var t := resolve(player_id, kind, tree_id, pos, normal, exact)
 	var before := str(sessions.session(player_id).get("target", ""))
+	sessions.prune(now, _target_live)
 	if t.is_empty() or not sessions.start(player_id, str(t["key"]), str(t["action"]), float(t["duration"]), now, str(t.get("plan", ""))):
 		var why := last_refusal if t.is_empty() else ""
 		if kind == "block" and why != "" and why != "nothing":
@@ -38,8 +51,8 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 		return { "ok": false, "reason": why }
 	if before != str(t["key"]):
 		if before != "":
-			GameBus.work_mark_changed.emit(player_id, before, 0.0)
-		GameBus.work_mark_changed.emit(player_id, str(t["key"]), float(t["duration"]))
+			GameBus.work_mark_changed.emit(player_id, before, 0.0, 0.0)
+		GameBus.work_mark_changed.emit(player_id, str(t["key"]), float(t["duration"]), sessions.resumed(player_id))
 	t["ok"] = true
 	return t
 
@@ -141,7 +154,7 @@ func claim(player_id: String, key: String, now: float, in_reach: bool = true, pl
 	var target := str(sessions.session(player_id).get("target", ""))
 	var done := sessions.try_complete(player_id, key, now, true, in_reach, plan)
 	if target != "" and not sessions.has_session(player_id):
-		GameBus.work_mark_changed.emit(player_id, target, 0.0)
+		GameBus.work_mark_changed.emit(player_id, target, 0.0, 0.0)
 	return done
 
 ## Phase 325 — reasons a start check gives that mean the land or a block's structure is closed to the actor: found
@@ -176,7 +189,20 @@ func log_refusal(seq: int, player_id: String, why: String, pos: Vector3, normal:
 
 func cancel(player_id: String) -> bool:
 	var target := str(sessions.session(player_id).get("target", ""))
-	if not sessions.cancel(player_id):
+	if not sessions.cancel(player_id, clock.call()):
 		return false
-	GameBus.work_mark_changed.emit(player_id, target, 0.0)   # #629
+	GameBus.work_mark_changed.emit(player_id, target, 0.0, 0.0)   # #629
 	return true
+
+## Phase 357 — whether a kept target still exists on this host: a tree that stands; a block key is live while its chunk
+## is loaded (an unloaded chunk drops its progress, which keeps the table bounded by the loaded world).
+func _target_live(key: String) -> bool:
+	if key.begins_with("tree:"):
+		if tree_slice == null:
+			return false
+		var rec: Dictionary = tree_slice.get_tree_record(key.substr(5))
+		return not rec.is_empty() and str(rec.get("state", "")) == "standing"
+	var parsed := WorkMarks.parse_key(key)
+	if parsed.is_empty():
+		return false
+	return not chunk_loaded.is_valid() or bool(chunk_loaded.call(parsed["tile"]))

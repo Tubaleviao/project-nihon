@@ -2003,3 +2003,19 @@ func fish_catch_synced(h: Node) -> void:
 		await h._await_until(func() -> bool: return inv.get_item_count("RiverTrout") >= 1, 3.0)
 	var got: bool = inv.get_item_count("RiverTrout") >= 1
 	h._report("fish_catch_synced", h.verdict(got, true), "caught" if got else "never_caught")
+
+## Phase 357 — client: chop `tree` to half, stop, chop again. The host kept the work, so the second answer is about half
+## the first. Reports a failing `chop_in_reach` itself and returns false; leaves `h._work_dur` at the second answer.
+func chop_resumed(h: Node, tree: String, first_dur: float) -> bool:
+	await h._await_settle(first_dur * 0.5)
+	GameBus.work_cancel_requested.emit("")
+	await h._await_settle(0.5)
+	h._work_dur = 0.0
+	GameBus.work_start_requested.emit("tree", tree, Vector3.ZERO, Vector3.UP, {}, "")
+	if not await h._await_until(func(): return h._work_dur > 0.0, h._step_timeout()):
+		h._report("chop_in_reach", "fail", "no_work_restarted")
+		return false
+	if h._work_dur > first_dur * 0.65:
+		h._report("chop_in_reach", "fail", "work_not_kept-%.1f-of-%.1f" % [h._work_dur, first_dur])
+		return false
+	return true

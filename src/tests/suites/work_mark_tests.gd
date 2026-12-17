@@ -6,6 +6,7 @@ extends "res://src/tests/test_support.gd"
 const WorkMarks := preload("res://src/world/work_marks.gd")
 const WorkMarksView := preload("res://src/world/work_marks_view.gd")
 const WorkHost := preload("res://src/core/work_host.gd")
+const WorkSession := preload("res://src/core/work_session.gd")
 const TreeFall := preload("res://src/world/tree_fall.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 
@@ -35,6 +36,8 @@ func register() -> void:
 	_run_test("work marks: the store starts, stops, restarts, is bounded and expires a lost mark", _test_store)
 	_run_test("work marks: the crack goes through its stages and the shake stays within its tilt", _test_stages)
 	_run_test("work marks: the host announces a new target, a retarget, a cancel and a finished claim, once each", _test_host_announces)
+	_run_test("work marks (357): a stopped job resumes where it was, for any worker, decays, and is bounded", _test_kept_progress)
+	_run_test("work marks (357): the crack stage shown on a resume matches the kept progress", _test_resume_crack)
 	_run_test("work marks: the view cracks a block on its top face and drops it on the stop", _test_view_block)
 	_run_test("work marks: the view sways a tree about its foot and stands it back up on the stop", _test_view_tree)
 	_run_test("work marks: the client takes the host's packet and refuses a malformed one", _test_client_packet)
@@ -124,12 +127,78 @@ class HostTrees extends Node:
 	func inventory_for(_player_id: String) -> Node:
 		return null
 
+## Phase 357 — host: work a tree to 50 %, stop, start again: the job completes after half the full time.
+func _test_kept_progress() -> void:
+	var trees := HostTrees.new()
+	var host := WorkHost.new()
+	host.tree_slice = trees
+	var clock := [0.0]
+	host.clock = func() -> float: return clock[0]
+	var r: Dictionary = host.start("p1", "tree", "t1", Vector3.ZERO, Vector3.UP, {}, 0.0)
+	var full := float(r["duration"])
+	assert_true(full > 0.0, "the chop has a duration")
+	clock[0] = full * 0.5
+	assert_true(host.cancel("p1"), "the chop stops at half")
+	assert_eq(host.sessions.kept_count(), 1, "the half is kept")
+	assert_true(absf(host.sessions.kept_fraction("tree:t1", clock[0]) - 0.5) < 0.001, "the kept fraction is a half")
+	var t0 := full * 0.5 + 10.0
+	r = host.start("p1", "tree", "t1", Vector3.ZERO, Vector3.UP, {}, t0)
+	assert_true(absf(host.sessions.resumed("p1") - 0.5) < 0.001, "the restart resumes from a half")
+	assert_false(host.claim("p1", "tree:t1", t0 + full * 0.5 - 0.1), "not before the other half has run")
+	assert_true(host.claim("p1", "tree:t1", t0 + full * 0.5 + 0.1), "complete after half the full time")
+	assert_eq(host.sessions.kept_count(), 0, "a finished job leaves no entry")
+	# A second player continues the first's progress.
+	host.start("p1", "tree", "t2", Vector3.ZERO, Vector3.UP, {}, 100.0)
+	clock[0] = 100.0 + full * 0.25
+	host.cancel("p1")
+	host.start("p2", "tree", "t2", Vector3.ZERO, Vector3.UP, {}, 110.0)
+	assert_true(absf(host.sessions.resumed("p2") - 0.25) < 0.001, "another player resumes the first's progress")
+	clock[0] = 110.0 + full * 0.25
+	host.cancel("p2")
+	# After the decay time it starts from zero.
+	var late: float = clock[0] + host.sessions.decay_seconds + 1.0
+	host.start("p1", "tree", "t2", Vector3.ZERO, Vector3.UP, {}, late)
+	assert_eq(host.sessions.resumed("p1"), 0.0, "a decayed job starts from zero")
+	host.cancel("p1")
+	# A tree that is gone leaves no entry (prune with the host's own liveness check).
+	clock[0] = late + full * 0.3
+	host.start("p1", "tree", "t3", Vector3.ZERO, Vector3.UP, {}, late + 1.0)
+	clock[0] = late + 1.0 + full * 0.3
+	host.cancel("p1")
+	assert_true(host.sessions.kept_count() >= 1, "t3 kept")
+	host.sessions.prune(clock[0], func(key: String) -> bool: return key != "tree:t3")
+	assert_eq(host.sessions.kept_fraction("tree:t3", clock[0]), 0.0, "a felled tree leaves no entry")
+	# The table never grows past MAX_KEPT.
+	for i in range(WorkSession.MAX_KEPT + 40):
+		var key := "tree:b%d" % i
+		host.sessions.start("pz", key, "chop", 10.0, 0.0)
+		host.sessions.cancel("pz", 5.0)
+	assert_true(host.sessions.kept_count() <= WorkSession.MAX_KEPT, "the table is bounded")
+	# A dropped-out chunk drops its blocks' entries.
+	host.sessions.start("pz", "block:1,1,0.00", "dig", 10.0, 0.0)
+	host.sessions.cancel("pz", 5.0)
+	host.chunk_loaded = func(_t: Vector2i) -> bool: return false
+	host.start("p1", "tree", "t1", Vector3.ZERO, Vector3.UP, {}, 6.0)
+	assert_eq(host.sessions.kept_fraction("block:1,1,0.00", 6.0), 0.0, "an unloaded chunk's entry is dropped")
+	trees.free()
+
+## Phase 357 — the mark shows the kept progress when the work resumes.
+func _test_resume_crack() -> void:
+	var m := WorkMarks.new()
+	m.apply("tree:t1", 10.0, 100.0, 0.5)
+	assert_eq(WorkMarks.crack_stage(m.progress("tree:t1", 100.0)), WorkMarks.crack_stage(0.5), "the crack stage on resume is the kept one")
+	assert_true(absf(m.progress("tree:t1", 100.0) - 0.5) < 0.001, "the mark starts at the kept progress")
+	m.apply("tree:t2", 10.0, 100.0)
+	assert_eq(m.progress("tree:t2", 100.0), 0.0, "a fresh job starts at zero")
+	m.apply("tree:t3", 10.0, 100.0, 7.0)
+	assert_true(m.progress("tree:t3", 100.0) <= 1.0, "a kept fraction past one is bounded")
+
 func _test_host_announces() -> void:
 	var trees := HostTrees.new()
 	var host := WorkHost.new()
 	host.tree_slice = trees
 	var heard: Array = []
-	var cb := func(pid: String, key: String, d: float) -> void: heard.append([pid, key, d > 0.0])
+	var cb := func(pid: String, key: String, d: float, _done: float) -> void: heard.append([pid, key, d > 0.0])
 	GameBus.work_mark_changed.connect(cb)
 	var r: Dictionary = host.start("p1", "tree", "t1", Vector3.ZERO, Vector3.UP, {}, 0.0)
 	assert_true(bool(r["ok"]), "the chop starts")
@@ -238,7 +307,7 @@ func _test_client_packet() -> void:
 	add_child(n)
 	n._role = NetworkingSlice.Role.CLIENT
 	var got: Array = []
-	var cb := func(key: String, d: float) -> void: got.append([key, d])
+	var cb := func(key: String, d: float, _done: float) -> void: got.append([key, d])
 	GameBus.work_mark_synced.connect(cb)
 	n._route_h2c({ "type": "work_mark", "k": "tree:t1", "d": 2.5 })
 	n._route_h2c({ "type": "work_mark", "k": "tree:t1", "d": 0 })

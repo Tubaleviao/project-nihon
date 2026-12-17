@@ -4,6 +4,7 @@ extends Resource
 
 
 @export var id: String
+@export var keptDecaySeconds: float
 @export var fallbackClip: String
 @export var rigClips: Array
 @export var clips: Dictionary

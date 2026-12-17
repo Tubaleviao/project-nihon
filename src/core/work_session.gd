@@ -8,6 +8,15 @@ extends RefCounted
 ## `{ player_id: { target: String, action: String, started: float, duration: float } }`
 var _sessions: Dictionary = {}
 
+## Phase 357 — the work done on each target, kept past the job: `{ target: { frac: float, at: float } }` (the fraction of
+## the full job done, and when it was last touched), oldest first. Keyed by the target, never by the worker, so a second
+## player resumes the first's progress. Bounded by `MAX_KEPT`; a target untouched for `decay_seconds` is dropped (the
+## fabric `WorkClips.keptDecaySeconds`), and so is one whose target is gone (`prune`) or whose job completed.
+## Not saved: a restart starts every target from zero.
+const MAX_KEPT := 256
+var _kept: Dictionary = {}
+var decay_seconds := 180.0
+
 ## Begins work for `player_id` on `target`. A session on another target is dropped (retarget cancels). A
 ## repeated start on the same target keeps the original start time, so re-sending a start never shortens it.
 ## `duration` <= 0 is refused (an unknown material has no time).
@@ -19,8 +28,61 @@ func start(player_id: String, target: String, action: String, duration: float, n
 	var cur: Dictionary = _sessions.get(player_id, {})
 	if not cur.is_empty() and cur["target"] == target and cur["action"] == action and str(cur.get("plan", "")) == plan:
 		return true
-	_sessions[player_id] = { "target": target, "action": action, "started": now, "duration": duration, "plan": plan }
+	if not cur.is_empty():
+		_bank(cur, now)   # a retarget keeps what was done on the target left
+	# Phase 357 — a target worked before resumes: the clock starts as if the kept fraction had already run, at THIS
+	# worker's duration (a better tool or skill finishes the rest faster). A brush plan times another job: no carry-over.
+	var done := 0.0
+	if plan == "" and _kept.has(target):
+		var k: Dictionary = _kept[target]
+		if now - float(k["at"]) <= decay_seconds:
+			done = float(k["frac"])
+		_kept.erase(target)
+	_sessions[player_id] = { "target": target, "action": action, "started": now - done * duration, "duration": duration, "plan": plan, "resumed": done }
 	return true
+
+## The fraction (0..1) of its job a session had already done when it began (a resume), 0 when none or fresh.
+func resumed(player_id: String) -> float:
+	return float((_sessions.get(player_id, {}) as Dictionary).get("resumed", 0.0))
+
+## Phase 357 — keep the work a session had done on its target when it ends unfinished.
+func _bank(s: Dictionary, now: float) -> void:
+	if str(s.get("plan", "")) != "":
+		return
+	var frac := clampf((now - float(s["started"])) / float(s["duration"]), 0.0, 1.0)
+	var target: String = s["target"]
+	if frac <= 0.0 or frac >= 1.0:
+		_kept.erase(target)
+		return
+	_kept.erase(target)   # re-inserted last: the oldest entry is the one dropped when full
+	while _kept.size() >= MAX_KEPT:
+		_kept.erase(_kept.keys()[0])
+	_kept[target] = { "frac": frac, "at": now }
+
+## The kept fraction of `target` (0 when none or decayed).
+func kept_fraction(target: String, now: float) -> float:
+	var k: Dictionary = _kept.get(target, {})
+	if k.is_empty() or now - float(k["at"]) > decay_seconds:
+		return 0.0
+	return float(k["frac"])
+
+func kept_count() -> int:
+	return _kept.size()
+
+## Drop the targets that decayed, and those `is_live` (a Callable taking the target key) says are gone: a felled tree,
+## a block removed, a chunk that unloaded. Returns how many were dropped.
+func prune(now: float, is_live: Callable = Callable()) -> int:
+	var drop: Array = []
+	for t in _kept:
+		if now - float(_kept[t]["at"]) > decay_seconds or (is_live.is_valid() and not bool(is_live.call(t))):
+			drop.append(t)
+	for t in drop:
+		_kept.erase(t)
+	return drop.size()
+
+## A target is gone for good (completed elsewhere, felled): nothing of it is kept.
+func forget_target(target: String) -> void:
+	_kept.erase(target)
 
 func has_session(player_id: String) -> bool:
 	return _sessions.has(player_id)
@@ -36,7 +98,10 @@ func progress(player_id: String, now: float) -> float:
 	return clampf((now - float(s["started"])) / float(s["duration"]), 0.0, 1.0)
 
 ## Cancels a session; always accepted. Returns whether one existed.
-func cancel(player_id: String) -> bool:
+func cancel(player_id: String, now: float = -1.0) -> bool:
+	var s: Dictionary = _sessions.get(player_id, {})
+	if not s.is_empty() and now >= 0.0:
+		_bank(s, now)
 	return _sessions.erase(player_id)
 
 ## Asks to complete. True (and the session ends) only when the target matches, the duration has passed, the
@@ -48,9 +113,11 @@ func try_complete(player_id: String, target: String, now: float, held: bool, in_
 	if s.is_empty() or s["target"] != target or str(s.get("plan", "")) != plan:
 		return false
 	if not held or not in_reach:
+		_bank(s, now)
 		_sessions.erase(player_id)
 		return false
 	if now < float(s["started"]) + float(s["duration"]):
 		return false
 	_sessions.erase(player_id)
+	_kept.erase(target)
 	return true
