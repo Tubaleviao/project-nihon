@@ -579,8 +579,15 @@ func list_player_records() -> Array:
 ## always stays on the host.
 const CLIENT_ID_FILE := "user://identity.json"
 
-func save_client_identity(player_id: String) -> Error:
-	return _write_json(CLIENT_ID_FILE, { "player_id": player_id })
+## Phase 337 (#863): the id is stored with the fingerprint of the host that minted it; `load_client_identity_host`
+## reads that fingerprint back. A cache from before that has none: it is unbound, and no host is sent the id.
+func save_client_identity(player_id: String, host_fingerprint: String = "") -> Error:
+	return _write_json(CLIENT_ID_FILE, { "player_id": player_id, "host_fp": host_fingerprint })
+
+func load_client_identity_host() -> String:
+	if not FileAccess.file_exists(CLIENT_ID_FILE):
+		return ""
+	return str(_read_json(CLIENT_ID_FILE).get("host_fp", ""))
 
 func load_client_identity() -> String:
 	# A client with no cache is the normal first-join case, not an error.

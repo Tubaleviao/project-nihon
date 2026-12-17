@@ -21,6 +21,7 @@ var _labels: Array = []   # [{ node, key }] re-localized on a language switch
 var _language_button: Button = null
 var _close_button: Button = null
 var _controls_button: Button = null
+var _key_ui: VBoxContainer = null   # Phase 337: Back up key / Restore key
 var _choices := {}   # setting key → OptionButton, its items re-localized on a language switch
 var _world_note: Label = null
 var _dragging := ""   # the slider key being dragged: applied live, saved when the drag ends
@@ -155,6 +156,8 @@ func _build_game_extras(page: VBoxContainer) -> void:
 	_controls_button.pressed.connect(func() -> void: controls_requested.emit())
 	page.add_child(_controls_button)
 	_labels.append({ "node": _controls_button, "key": "controls" })
+	_key_ui = preload("res://src/ui/key_backup_ui.gd").new()   # Phase 337
+	page.add_child(_key_ui)
 
 ## Write one option and apply it; the live tutorial slice (when there is one) keeps its own state in step.
 ## A slider mid-drag applies without writing the file; WORLD_KEYS in a live world are saved, not applied.
@@ -194,6 +197,8 @@ func relocalize() -> void:
 	for i in TABS.size():
 		_tabs.set_tab_title(i, I18n.t("options.tab." + str(TABS[i])))
 	_language_button.text = _language_text()
+	if _key_ui != null:
+		_key_ui.relocalize()
 	_close_button.text = I18n.t("options.close")
 	for key in _choices:
 		var o: OptionButton = _choices[key]

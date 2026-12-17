@@ -981,6 +981,21 @@ options.language,Language,Idioma
 options.tutorial_reset,Reset tutorial,Reiniciar o tutorial
 options.close,Close,Fechar
 options.controls,Controls,Controles
+options.key_backup,Back up key,Copiar a chave
+options.key_restore,Restore key,Restaurar a chave
+options.key.backup_title,Back up your player key,Copiar a sua chave de jogador
+options.key.restore_title,Restore a player key,Restaurar uma chave de jogador
+options.key.passphrase,Passphrase,Senha
+options.key.restore_ask,"This backup holds key {0}. Restoring replaces your current key (a copy is kept aside). Enter its passphrase.","Esta cópia guarda a chave {0}. Restaurar substitui a sua chave atual (uma cópia fica guardada). Digite a senha."
+options.key.backup_done,Key backed up. Keep the file and the passphrase safe.,Chave copiada. Guarde o arquivo e a senha em segurança.
+options.key.restore_done,Key restored: {0}. It is used the next time you join a host.,Chave restaurada: {0}. Ela vale na próxima vez que você entrar em um servidor.
+options.key.fail_format,This is not a player key backup.,Este arquivo não é uma cópia de chave de jogador.
+options.key.fail_version,This backup is from a version this game cannot read.,Esta cópia é de uma versão que o jogo não consegue ler.
+options.key.fail_iterations,This backup's key stretching is below the safe minimum.,O reforço da senha desta cópia está abaixo do mínimo seguro.
+options.key.fail_passphrase,Wrong passphrase or the file was changed.,Senha errada ou o arquivo foi alterado.
+options.key.fail_write,The key file could not be written.,Não foi possível gravar o arquivo da chave.
+options.key.fail_empty,Enter a passphrase.,Digite uma senha.
+options.key.fail_unreadable,The key file could not be read.,Não foi possível ler o arquivo da chave.
 controls.cat.move,Moving,Movimento
 controls.cat.world,Working the world,Agir no mundo
 controls.cat.interface,Windows and chat,Janelas e conversa
