@@ -135,6 +135,7 @@ func parse_host_args(args: PackedStringArray) -> void:
 			"--identity-dir":
 				if valid_save_dir(v):
 					identity_dir = v
+					preload("res://src/networking/key_backup.gd").identity_dir = v   # Phase 337: the options window uses it
 				else:
 					Diag.warn("[Networking] invalid --identity-dir '%s' — it must be a folder under user:// ending in /" % v)
 			"--save-dir":

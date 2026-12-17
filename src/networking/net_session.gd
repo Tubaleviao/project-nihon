@@ -29,6 +29,8 @@ const PlayerKey := preload("res://src/networking/player_key.gd")
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 var player_key: Dictionary = {}
 var legacy_id: String = ""
+## Phase 337 (#863): the fingerprint of the host that minted `legacy_id`; "" (an old cache) means no host gets it.
+var legacy_host_fp: String = ""
 var key_accepted: bool = false
 ## Phase 228 — client: the host key (hex) this join expects, from the public list's signed row; "" for a typed
 ## address (trust on first use). A challenge naming another key is not signed. Host fingerprints that refused our
@@ -1030,7 +1032,13 @@ func _answer_key_challenge(payload: Dictionary) -> void:
 	_challenge_host_fp = host_fp
 	_deliver(1, { "type": "key_proof", "host_fp": host_fp, "nonce": nonce,
 		"signature": JoinAuth.sign(player_key, host_fp, nonce, pinned_cert_hash),   # Phase 228 review: bound to the pinned certificate
-		"legacy_id": "" if _legacy_refused_by.has(host_fp) else legacy_id })
+		"legacy_id": legacy_id_for(host_fp) })
+
+## Phase 337 — the cached pre-228 id, only for the host that minted it and not after that host refused it.
+func legacy_id_for(host_fp: String) -> String:
+	if legacy_host_fp == "" or host_fp != legacy_host_fp or _legacy_refused_by.has(host_fp):
+		return ""
+	return legacy_id
 
 ## Phase 226 — client: one action on this account's character list (`list`, `create`, or `delete` with the
 ## character's id and the name as typed). The host answers with a `roster` message.
