@@ -769,10 +769,13 @@ func redraw() -> void:
 			var dx := float(t.x) * TILE + float(jit.x) - ax
 			var dz := float(t.y) * TILE + float(jit.y) - az
 			var id := str(it["id"])
-			var y := _item_y(id, xz, p.y, float(list[i][2]))
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
-			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + 0.09, dz)))
-			var rec := [mm2, i, id, xz, basis, dx, dz]
+			var bb: AABB = mm2.mesh.get_aabb()
+			var foot := foot_of(basis, bb)
+			var lift := seat_lift(basis, bb)
+			var y := _item_y(id, xz, p.y, float(list[i][2]), foot)
+			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + lift, dz)))
+			var rec := [mm2, i, id, xz, basis, dx, dz, foot, lift]
 			_drawn.append(rec)
 			if not _draw_y.has(id) and not _surfaces.is_empty():
 				_unread.append(rec)
@@ -812,19 +815,19 @@ func _continue_reads() -> void:
 			continue
 		var mm: MultiMesh = e[0]
 		var id: String = e[2]
-		var y := _item_y(id, e[3], 0.0)
+		var y := _item_y(id, e[3], 0.0, NAN, e[7] if e.size() > 7 else Vector2.ZERO)
 		if not _draw_y.has(id):
 			left.append(e)
 			continue
 		if int(e[1]) < mm.instance_count:
-			mm.set_instance_transform(int(e[1]), Transform3D(e[4], Vector3(float(e[5]), y + 0.09, float(e[6]))))
+			mm.set_instance_transform(int(e[1]), Transform3D(e[4], Vector3(float(e[5]), y + (float(e[8]) if e.size() > 8 else 0.09), float(e[6]))))
 	_unread = left
 	_more_to_read = not _unread.is_empty()
 
 ## The y an item is drawn at (Phase 305): the drawn ground when a mesh is there, else the generator. Reading the
 ## drawn surface costs ~0.6 ms an item, so the heights are kept per item until a surface is drawn, and a redraw
 ## reads at most DRAW_BUDGET_US of them: the rest stand on the generator's height until the next redraw.
-func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NAN) -> float:
+func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NAN, foot: Vector2 = Vector2.ZERO) -> float:
 	if not height_fn.is_valid():
 		return fallback
 	if _draw_y.has(id):
@@ -835,9 +838,27 @@ func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NA
 			_more_to_read = true
 		return logical
 	var h := DrawnGround.height_in(_surfaces, _origin, xz)
+	if not is_nan(h) and foot != Vector2.ZERO:   # Phase 354: the lowest sample under the footprint, so a slope is touched at both ends
+		for sgn in [-1.0, 1.0]:
+			var h2 := DrawnGround.height_in(_surfaces, _origin, xz + foot * sgn)
+			if not is_nan(h2):
+				h = minf(h, h2)
 	var y := h if not is_nan(h) and absf(h - logical) <= 16.0 else logical   # a mesh far off the ground (an overhang) is not it
 	_draw_y[id] = { "xz": xz, "y": y }
 	return y
+
+## Phase 354: seat depth, m: an instance's lowest point sits this far under the lowest drawn ground under it.
+const SEAT_SINK := 0.03
+
+## Half of the mesh's long horizontal axis, in scene xz, after the instance's basis (the footprint's two ends).
+static func foot_of(basis: Basis, bb: AABB) -> Vector2:
+	var axis := Vector3.RIGHT if bb.size.x >= bb.size.z else Vector3.BACK
+	var half: Vector3 = basis * (axis * maxf(bb.size.x, bb.size.z) * 0.5)
+	return Vector2(half.x, half.z)
+
+## Height added to the seated ground y so the mesh's bottom ends SEAT_SINK under it.
+static func seat_lift(basis: Basis, bb: AABB) -> float:
+	return -bb.position.y * basis.y.length() - SEAT_SINK
 
 ## The multimesh instances now drawn, by "kind#variant" (tests read the meshes through these).
 func drawn_multimeshes() -> Dictionary:
@@ -856,7 +877,7 @@ static func _fallback_color(kind: String) -> Color:
 static func look_at_tile(tile: Vector2i, kind: String, variant_count: int) -> Dictionary:
 	var h := hash([tile.x, tile.y, kind, "loose_look"])
 	var yaw := float(posmod(h & 0xFFFF, 36000)) / 36000.0 * TAU
-	var sc := LOOK_SCALE_MIN + float(posmod((h >> 16) & 0xFFFF, 1000)) / 999.0 * (LOOK_SCALE_MAX - LOOK_SCALE_MIN)
+	var sc := LooseTable.base_scale(kind) * (LOOK_SCALE_MIN + float(posmod((h >> 16) & 0xFFFF, 1000)) / 999.0 * (LOOK_SCALE_MAX - LOOK_SCALE_MIN))
 	var v := posmod(hash([tile.x, tile.y, kind, "loose_variant"]), maxi(variant_count, 1))
 	return { "yaw": yaw, "scale": sc, "variant": v }
 
