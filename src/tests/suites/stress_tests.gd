@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("stress: percentiles, phase shares and per-peer rates from fixed samples", _test_stress_report_statistics)
 	_run_test("stress: hot spots rank a fixed set of growth curves", _test_stress_hot_spot_ranking)
 	_run_test("stress: the largest passing size is the last size that met every budget", _test_stress_largest_passing)
+	_run_test("stress: STRESS_TICK_BUDGET_MS widens only the host tick budget", _test_stress_tick_budget_override)
 	_run_test("stress: hard failures name a crash, a long frame, a drop and an orphan", _test_stress_hard_failures)
 	_run_test("stress: relay lag joins sends and arrivals; the report names sizes and hot spots", _test_stress_lag_and_report)
 	_run_test("stress: the same seed walks the same paths", _test_stress_paths_deterministic)
@@ -95,6 +96,23 @@ func _test_stress_largest_passing() -> void:
 	assert_eq(int(s["largest_passing"]), 16, "the report's series carry their largest passing size")
 	assert_eq(int(s["ladder_stopped_at"]), 32, "and the size whose tick p95 passed the ladder ceiling")
 	assert_eq(int(s["runs"][0]["size"]), 16, "runs are listed by size")
+
+func _test_stress_tick_budget_override() -> void:
+	var before := OS.get_environment("STRESS_TICK_BUDGET_MS")
+	OS.unset_environment("STRESS_TICK_BUDGET_MS")
+	assert_eq(StressRules.host_tick_budget_ms(), 16.0, "no override keeps the strict budget")
+	OS.set_environment("STRESS_TICK_BUDGET_MS", "24")
+	assert_eq(StressRules.host_tick_budget_ms(), 24.0, "a positive number overrides it")
+	assert_true(bool(StressRules.budgets_met(_row(16, 20.0, 1.0, 1.0, 1.0))["host_tick_p95_ms"]), "20 ms meets a 24 ms budget")
+	assert_eq(float(StressRules.active_budgets()["relay_lag_ms"]), 250.0, "the other budgets are untouched")
+	OS.set_environment("STRESS_TICK_BUDGET_MS", "junk")
+	assert_eq(StressRules.host_tick_budget_ms(), 16.0, "a non-number is ignored")
+	OS.set_environment("STRESS_TICK_BUDGET_MS", "-3")
+	assert_eq(StressRules.host_tick_budget_ms(), 16.0, "a non-positive number is ignored")
+	if before == "":
+		OS.unset_environment("STRESS_TICK_BUDGET_MS")
+	else:
+		OS.set_environment("STRESS_TICK_BUDGET_MS", before)
 
 func _test_stress_hard_failures() -> void:
 	var host := { "frame_gap_max_ms": 10.0, "orphans": { "player_ids": 0 } }
