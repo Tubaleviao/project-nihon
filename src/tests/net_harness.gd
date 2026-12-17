@@ -72,7 +72,6 @@ const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const Frontier := preload("res://src/terrain/frontier.gd")
 const RegionStore := preload("res://src/persistence/region_store.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
-
 ## The id the client presents on its FIRST join, well-formed but owned by nobody: the
 ## shape `PlayerRegistry.looks_like_player_id` accepts, minted by no registry. The
 ## host must ignore the claim and bind the connection to its own freshly minted id.
@@ -648,19 +647,7 @@ func _step_chop_in_reach() -> void:
 	if not await _await_until(func(): return _work_dur > 0.0, _step_timeout()):
 		_report("chop_in_reach", "fail", "no_work_started")
 		return
-	# Phase 357 — chop to half, stop, chop again: the host kept the work, so the second answer is about half the first.
-	var first_dur := _work_dur
-	await _await_settle(first_dur * 0.5)
-	GameBus.work_cancel_requested.emit("")
-	await _await_settle(0.5)
-	_work_dur = 0.0
-	GameBus.work_start_requested.emit("tree", t, Vector3.ZERO, Vector3.UP, {}, "")
-	if not await _await_until(func(): return _work_dur > 0.0, _step_timeout()):
-		_report("chop_in_reach", "fail", "no_work_restarted")
-		return
-	if _work_dur > first_dur * 0.65:
-		_report("chop_in_reach", "fail", "work_not_kept-%.1f-of-%.1f" % [_work_dur, first_dur])
-		return
+	if not await LateSteps.new().chop_resumed(self, t, _work_dur): return   # Phase 357: the host kept the work
 	GameBus.tree_chop_requested.emit(t, "")   # forged early completion
 	await _await_settle(_work_dur + 1.0)
 	GameBus.tree_chop_requested.emit(t, "")
