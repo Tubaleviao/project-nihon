@@ -7,6 +7,7 @@ extends "res://src/tests/test_support.gd"
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const ShelterRule := preload("res://src/world/shelter_rule.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
+const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const TutorialRules := preload("res://src/tutorial/tutorial_rules.gd")
 const TutorialWiring := preload("res://src/tutorial/tutorial_wiring.gd")
@@ -32,6 +33,7 @@ const STEP_IDS := [
 func register() -> void:
 	_run_test("tutorial: GameData exposes the steps in fabric order, each chapter's steps together", _test_steps_in_order)
 	_run_test("tutorial: every requires names an earlier step and every input names a controls row", _test_requires_and_inputs)
+	_run_test("tutorial: a step that opens a window lists its shortcut in inputs and the card shows it in every locale; no locale string writes a window key (Phase 355)", _test_window_shortcuts_named)
 	_run_test("tutorial: every completion trigger resolves to a known item, tag, station type, window, slot or technology", _test_triggers_resolve)
 	_run_test("tutorial: every step and chapter has a title and body in every locale, and so do the bed notices", _test_catalog_keys)
 	_run_test("bed: placeable through the station path as type bed, consuming one Bed", _test_bed_station)
@@ -86,7 +88,10 @@ func _test_requires_and_inputs() -> void:
 		for r in s["requires"]:
 			assert_true(seen.has(str(r)), "%s requires %s, an earlier step" % [s["id"], r])
 		for a in s["inputs"]:
-			assert_true(actions.has(str(a)), "%s names input %s, a controls row" % [s["id"], a])
+			if str(a).begins_with(TutorialCard.WINDOW_INPUT):   # Phase 355: a window's shortcut
+				assert_true(UiSlice.WINDOW_KEYS.has(str(a).substr(TutorialCard.WINDOW_INPUT.length())), "%s names window input %s" % [s["id"], a])
+			else:
+				assert_true(actions.has(str(a)), "%s names input %s, a controls row" % [s["id"], a])
 		seen[str(s["id"])] = true
 
 
@@ -105,6 +110,32 @@ func _tag_members(tag: String) -> Array:
 			out.append(key)
 	return out
 
+
+func _test_window_shortcuts_named() -> void:
+	var WS := preload("res://src/ui/window_shortcuts.gd")
+	var rows := UiSlice.controls_rows()
+	var old := TranslationServer.get_locale()
+	var checked := 0
+	for s in _steps():
+		var t: Dictionary = s["trigger"]
+		if str(t["kind"]) != "window_opened":
+			continue
+		var w := str(t["window"])
+		if WS.keycode_of(w) == 0:
+			continue   # controls (`?`), gestures and trade have no Alt+letter; the controls step names its own action
+		checked += 1
+		assert_true((s["inputs"] as Array).has("window:" + w), "%s: inputs hold window:%s" % [s["id"], w])
+		for loc in ["en", "pt_BR"]:
+			TranslationServer.set_locale(loc)
+			var text: String = TutorialCard.full_text(s, rows)
+			assert_true(text.contains(WS.label_of(w)), "%s/%s: the card text names %s" % [s["id"], loc, WS.label_of(w)])
+	TranslationServer.set_locale(old)
+	assert_true(checked >= 7, "the audit covered the window steps (%d)" % checked)
+	# No tutorial locale string writes an Alt+letter or a window key.
+	var csv := FileAccess.get_file_as_string("res://locale/ui.csv")
+	for line in csv.split("\n"):
+		if line.begins_with("tutorial."):
+			assert_true(not RegEx.create_from_string("Alt ?\\+ ?[A-Za-z]\\b").search(line), "no hard-coded Alt+letter: %s" % line.substr(0, 40))
 
 func _test_triggers_resolve() -> void:
 	var kinds: Dictionary = _tutorial().get("triggerKinds")
