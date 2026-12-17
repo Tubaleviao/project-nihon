@@ -60,6 +60,10 @@ const WINDOWS = [
   'skills', 'map', 'settlement', 'gestures',
 ]
 
+// Phase 355 — an input `window:<key>` names a UI window's shortcut (WindowShortcuts.TABLE); the card prints the
+// player's own key for it, so a step that opens a window carries the key without a letter in a locale string.
+const WINDOW_INPUT = 'window:'
+
 const step = (id, chapter, inputs, requires, trigger, marker) => (marker ? { id, chapter, inputs, requires, trigger, marker } : { id, chapter, inputs, requires, trigger })
 
 // Phase 290 — a step's optional target marker: where in the world the step's work is, found by the client round
@@ -84,10 +88,10 @@ const STEPS = [
   // Gathering (Phase 262: a new character carries nothing; branches and loose stones lie on the ground)
   step('pick_branch', 'gathering', ['interact'], ['move'], { kind: 'item_gathered', item: 'Branch', count: 1 }),
   step('pick_stone', 'gathering', ['interact'], ['move'], { kind: 'item_gathered', item: 'LooseStone', count: 1 }),
-  step('inventory', 'gathering', [], ['pick_branch'], { kind: 'window_opened', window: 'inventory' }),
+  step('inventory', 'gathering', ['window:inventory'], ['pick_branch'], { kind: 'window_opened', window: 'inventory' }),
   step('hotbar', 'gathering', ['drag', 'hotbar_expand', 'hotbar_use'], ['inventory'], { kind: 'hotbar_bound' }),
   // First tools: stone tools lashed by hand (no station), a tree, soil and rock
-  step('crafting', 'first_tools', [], ['pick_branch', 'pick_stone'], { kind: 'window_opened', window: 'crafting' }),
+  step('crafting', 'first_tools', ['window:crafting'], ['pick_branch', 'pick_stone'], { kind: 'window_opened', window: 'crafting' }),
   step('craft_axe', 'first_tools', [], ['crafting'], { kind: 'item_crafted', item: 'StoneAxe' }),
   step('chop', 'first_tools', ['attack'], ['craft_axe'], { kind: 'item_gathered', item: 'Thornwood', count: 4 }),
   step('craft_pick', 'first_tools', [], ['craft_axe'], { kind: 'item_crafted', item: 'StonePick' }),
@@ -99,7 +103,7 @@ const STEPS = [
   step('mine_stone', 'first_tools', ['mine'], ['craft_pick'], { kind: 'item_gathered', tag: 'rock', count: 1 },
     { kind: 'rock_near', radiusMetres: 30 }),
   // First stations: research, the carpentry bench and its first recipe, then the forge and the first metal pick
-  step('technology', 'first_stations', [], ['chop'], { kind: 'window_opened', window: 'technology' }),
+  step('technology', 'first_stations', ['window:technology'], ['chop'], { kind: 'window_opened', window: 'technology' }),
   step('research_carpentry', 'first_stations', [], ['technology'], { kind: 'technology_researched', technology: 'TechBasicCarpentry' }),
   // Phase 268: a station is an item, crafted first and placed from the hotbar.
   step('craft_bench', 'first_stations', [], ['pick_branch', 'pick_stone'], { kind: 'item_crafted', item: 'CarpentryBench' }),
@@ -123,16 +127,16 @@ const STEPS = [
   // Staying alive
   step('respawn', 'staying_alive', [], ['place_bed'], { kind: 'respawned' }),
   // Finding your way
-  step('map', 'finding_way', [], ['move'], { kind: 'window_opened', window: 'map' }),
+  step('map', 'finding_way', ['window:map'], ['move'], { kind: 'window_opened', window: 'map' }),
   step('waystone', 'finding_way', [], ['map'], { kind: 'waystone_discovered' }),
   // Growing
-  step('skills', 'growing', [], ['chop'], { kind: 'window_opened', window: 'skills' }),
+  step('skills', 'growing', ['window:skills'], ['chop'], { kind: 'window_opened', window: 'skills' }),
   step('tier_up', 'growing', [], ['skills'], { kind: 'skill_tier_up' }),
-  step('character', 'growing', [], ['skills'], { kind: 'window_opened', window: 'attributes' }),
+  step('character', 'growing', ['window:attributes'], ['skills'], { kind: 'window_opened', window: 'attributes' }),
   // Other people
   step('chat', 'other_people', ['chat'], ['controls'], { kind: 'chat_sent' }),
   step('trade', 'other_people', [], ['chat'], { kind: 'window_opened', window: 'trade' }),
-  step('settlement', 'other_people', [], ['build_shelter'], { kind: 'window_opened', window: 'settlement' }),
+  step('settlement', 'other_people', ['window:settlement'], ['build_shelter'], { kind: 'window_opened', window: 'settlement' }),
   // Your first village (Phase 198): found, start a project, bring it something. Like every chapter it can be
   // dismissed; a player who never founds a village is never held by it.
   step('found_village', 'first_village', ['station'], ['settlement'], { kind: 'station_placed', type: 'hearth' }),
@@ -186,7 +190,11 @@ function tutorialProblems(data, refs) {
     else if (seen.has(s.id)) p.push(`${at}: duplicate id "${s.id}"`)
     if (!data.chapters.includes(s.chapter)) p.push(`${at}: unknown chapter "${s.chapter}"`)
     else chapterUsed.add(s.chapter)
-    for (const a of s.inputs || []) if (!actions.includes(a)) p.push(`${at}: unknown input action "${a}"`)
+    for (const a of s.inputs || []) {
+      if (typeof a === 'string' && a.startsWith(WINDOW_INPUT)) {   // Phase 355: a window's own shortcut
+        if (!windows.includes(a.slice(WINDOW_INPUT.length))) p.push(`${at}: input "${a}" names an unknown window`)
+      } else if (!actions.includes(a)) p.push(`${at}: unknown input action "${a}"`)
+    }
     if (!Array.isArray(s.inputs)) p.push(`${at}: inputs must be a list`)
     if (!Array.isArray(s.requires)) p.push(`${at}: requires must be a list`)
     for (const r of s.requires || []) {

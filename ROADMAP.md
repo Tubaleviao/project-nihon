@@ -41,31 +41,30 @@ work in order.
 |---|---|---|
 | 1 | 353 | The controls window lists controls only: no tutorial switch, no language button |
 | 2 | 354 | Bigger loose stones and branches, lying on the ground |
-| 3 | 355 | Every tutorial step that opens a window names its shortcut |
-| 4 | 356 | The tool in the hand, and the hand that strikes |
-| 5 | 357 | A resource keeps its work: a half-chopped tree stays half chopped |
-| 6 | 358 | Books leave the technology window |
-| 7 | 359 | Research feedback beside the button, and no empty Requires line |
-| 8 | 360 | Bigger ferrita boulders, and stone boulders that look different |
-| 9 | 361 | Fewer animals in the world |
-| 10 | 362 | A progress bar for the research under way |
-| 11 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 12 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 13 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 14 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 15 | 341 | Eating, drinking and cooking: food and potions do something |
-| 16 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 17 | 338 | Farming: tilled soil, seeds and a harvest |
-| 18 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 19 | 348 | Creatures keep hours: day, night and dusk activity |
-| 20 | 350 | Light in the dark: torches, campfires and lanterns |
-| 21 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 22 | 345 | Blocking players and letters to offline friends |
-| 23 | 346 | Rebind every control from the controls window |
-| 24 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 25 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 26 | 351 | Signs: placed boards that carry a short text |
-| 27 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 356 | The tool in the hand, and the hand that strikes |
+| 4 | 357 | A resource keeps its work: a half-chopped tree stays half chopped |
+| 5 | 358 | Books leave the technology window |
+| 6 | 359 | Research feedback beside the button, and no empty Requires line |
+| 7 | 360 | Bigger ferrita boulders, and stone boulders that look different |
+| 8 | 361 | Fewer animals in the world |
+| 9 | 362 | A progress bar for the research under way |
+| 10 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 11 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 12 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 13 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 14 | 341 | Eating, drinking and cooking: food and potions do something |
+| 15 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 16 | 338 | Farming: tilled soil, seeds and a harvest |
+| 17 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 18 | 348 | Creatures keep hours: day, night and dusk activity |
+| 19 | 350 | Light in the dark: torches, campfires and lanterns |
+| 20 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 21 | 345 | Blocking players and letters to offline friends |
+| 22 | 346 | Rebind every control from the controls window |
+| 23 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 24 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 25 | 351 | Signs: placed boards that carry a short text |
+| 26 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -657,7 +656,7 @@ how long a research still needs.
 |---|---|---|
 | 353 | The controls window lists controls only: no tutorial switch, no language button | Open |
 | 354 | Bigger loose stones and branches, lying on the ground | Open |
-| 355 | Every tutorial step that opens a window names its shortcut | Open |
+| 355 | Every tutorial step that opens a window names its shortcut | Done (PR pending archive) |
 | 356 | The tool in the hand, and the hand that strikes | Open |
 | 357 | A resource keeps its work: a half-chopped tree stays half chopped | Open |
 | 358 | Books leave the technology window | Open |
@@ -2290,6 +2289,8 @@ jitter) at a logical position that does not always match the drawn ground.
 - Playtest bot `tutorial` step still picks up a branch and a stone.
 
 ## Phase 355 — Every tutorial step that opens a window names its shortcut
+
+**Done.** Steps list `window:<key>` in `inputs`; `TutorialCard.keys_for` reads the key from `WindowShortcuts`; audits in `tutorial_tests.gd`.
 
 Owner's playtest, 2026-12-17: tutorial steps that ask the player to open a window, the inventory among them, do not
 say which key opens it.
