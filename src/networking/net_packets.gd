@@ -1316,7 +1316,7 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 	var r: Dictionary = host.start(actor, kind, tree_id, pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact, Time.get_ticks_msec() * 0.001)
 	if bool(r["ok"]):
 		GameBus.work_anim_changed.emit(sender, str(r["action"]))   # Phase 281: the host's copy, then peers in range
-		sl._deliver(sender, { "type": "work_started", "key": r["key"], "duration": r["duration"], "action": r["action"], "material": r["material"] })
+		sl._deliver(sender, { "type": "work_started", "key": r["key"], "duration": float(r["duration"]) * (1.0 - host.sessions.resumed(actor)), "action": r["action"], "material": r["material"] })
 	else:
 		_refuse_work(sender, kind, str(r.get("reason", "")), pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact)
 
