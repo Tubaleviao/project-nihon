@@ -28,38 +28,49 @@ introductions of the arcs they belonged to, are archived in
 
 ### Priority order
 
-Reordered by the owner on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
+Reordered by the owner on 2026-12-17 (the phases filed before autopilot's 2026-12-16/17 batches first, the batches reordered after them, Phase 339 deferred), earlier on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
 (first set on 2026-11-10, revised on 2026-11-12 after the
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
 comes next. A phase that needs an earlier one still waits for it. The list is renumbered from 1 whenever
-it changes, and done phases leave it. Phases 231, 233, 236 and 246 are parked (see
-[Parked phases](#parked-phases)). Phase 236 keeps a place for when it is un-parked; the others are not
-in it. Phase 251 is last: it is a standing checkpoint played when the owner has time, not a phase to
+it changes, and done phases leave it. Phases 231, 233 and 246 are parked (see
+[Parked phases](#parked-phases)) and are not in it; Phase 236 was un-parked on 2026-12-17. Phase 251 is last: it is a standing checkpoint played when the owner has time, not a phase to
 work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 338 | Farming: tilled soil, seeds and a harvest |
-| 2 | 339 | Ruins: small deterministic ruins found in the wild |
-| 3 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 4 | 341 | Eating, drinking and cooking: food and potions do something |
-| 5 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 6 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 7 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 8 | 345 | Blocking players and letters to offline friends |
-| 9 | 346 | Rebind every control from the controls window |
-| 10 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 11 | 348 | Creatures keep hours: day, night and dusk activity |
-| 12 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 13 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 14 | 350 | Light in the dark: torches, campfires and lanterns |
-| 15 | 351 | Signs: placed boards that carry a short text |
-| 16 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 17 | 236 | Changing hair style and colour (parked: picked up only when un-parked) |
-| 18 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 2 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 3 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 4 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 5 | 341 | Eating, drinking and cooking: food and potions do something |
+| 6 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 7 | 338 | Farming: tilled soil, seeds and a harvest |
+| 8 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 9 | 348 | Creatures keep hours: day, night and dusk activity |
+| 10 | 350 | Light in the dark: torches, campfires and lanterns |
+| 11 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 12 | 345 | Blocking players and letters to offline friends |
+| 13 | 346 | Rebind every control from the controls window |
+| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 15 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 16 | 351 | Signs: placed boards that carry a short text |
+| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **236 un-parked (owner, 2026-12-17).** It comes second, after 277, as the other phase filed before the autopilot
+  batches. The owner added a station: changing the hair style needs a placed Stylist Bench in reach as well as
+  scissors (see the phase section).
+- **Owner reorder, 2026-12-17.** Phase 277, filed from the owner's third playtest set (2026-11-19) before the
+  autopilot batches, comes first. The autopilot phases follow in this order: 347 (backups: a world lost to a bad
+  write cannot be played again, and only one generation of the save exists), 340 and 341 (skill tiers that gate
+  abilities can never be reached, and food exists in the fabric but cannot be eaten; 341 lands before 338's runtime
+  PR), 344 (a public server cannot remove a disruptive player), 338 (farming, on 341's food rules), 342 (the
+  remaining XP sources), 348 then 350 (night activity, then the light that keeps creatures off), 343 (bows), then the
+  social and interface phases 345, 346 and 349, and last 352 and 351, which build on earlier ones. **339 (ruins) is
+  deferred by the owner:** ruins make no sense without a history of the world for them to come from, so it waits in
+  the Deferred list until such a system exists. Autopilot must not re-file it.
 
 - **336 done.** Friendships ride the player record (schema 2: `friends`, `last_seen`; `RecordSanitize.migrate_record`
   reads a version-1 record as no friends) and both sides are written in one `SaveTxn` transaction
@@ -271,9 +282,9 @@ deferred fast-travel item names. Phase 236 is the hair and dye screen the owner 
 | 233 | Flowing water: a bounded cellular automaton on edited chunks | Parked |
 | 234 | Boats: crossing lakes, rivers and the sea | Done |
 | 235 | Roads: built paths that speed travel on foot and on a mount | Done ([phases-235.md](docs/roadmap-history/phases-235.md)) |
-| 236 | Changing hair style and colour: scissors and dye | Parked |
+| 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench | Open |
 
-Phases 233 and 236 were parked by the owner on 2026-11-10.
+Phases 233 and 236 were parked by the owner on 2026-11-10; 236 was un-parked on 2026-12-17.
 
 ### Arc: terrain that looks, flies and streams well (Phases 237–247)
 
@@ -582,7 +593,7 @@ ruins).
 | 336 | The friends list: kept across restarts, online at a glance, a whisper away | Open |
 | 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host | Open |
 | 338 | Farming: tilled soil, seeds and a harvest | Open |
-| 339 | Ruins: small deterministic ruins found in the wild | Open |
+| 339 | Ruins: small deterministic ruins found in the wild | Deferred (owner, 2026-12-17) |
 
 ### Next: skills that can be earned, and things to eat (Phases 340–343)
 
@@ -1750,36 +1761,6 @@ then the runtime.
 - Net harness step: a client tills, plants, the host clock is advanced, and the client harvests the produce into its pack.
 - The headless suite is green on both boot paths.
 
-## Phase 339 — Ruins: small deterministic ruins found in the wild
-
-From the Deferred list (GDVoxelPlayground, evaluated 2026-10): wave function collapse for ruins, CPU-side and
-deterministic. The world has terrain, trees, boulders and loose items, but nothing that says someone was here before.
-Two PRs: the fabric first, then the runtime.
-
-- Fabric: a `ruin_tile` entity (a 4 m × 4 m × 4 m block pattern from the existing materials, its socket per face, a
-  weight) and a `ruin_style` per biome group (tile set, footprint range in tiles, frequency per 1 km cell, minimum
-  distance from newcomer grounds and spawn); a chest loot table for ruins in `loot.js`. A validator rule and
-  `tools/check_ruins.js` (in CI) reject a tile set with an unmatched socket, a style with no tile set and a frequency
-  that would place a ruin inside a newcomer ground.
-- Runtime: `src/world/ruin_gen.gd`, a seeded WFC over the footprint (seed from the world seed and the cell, fixed
-  iteration cap; a contradiction restarts with the next seed up to a cap, then the cell has no ruin), placed on
-  levelled ground beside the cell's chosen point. Ruins are generated only for unrecorded chunks and written as placed
-  blocks into the chunk record when the host records the chunk, so the stable-world rule holds; `WORLDGEN_VERSION` is
-  bumped with a history line and the golden values updated. One chest per ruin rolls the ruin loot table once, on the
-  host, the first time it is opened. Ruin blocks are dismantled like any unowned placed block.
-- Creatures never spawn inside a ruin's footprint (the Phase 213 structure-circle rule extended to ruins).
-
-**Acceptance criteria**
-- `npm run validate` / `check-drift` pass; `node tools/check_ruins.js` passes in CI.
-- Suite: the same world seed and cell give the same ruin, block for block, on two runs; a different seed gives a
-  different one; every placed tile's sockets match its neighbours'; a contradiction cap leaves the cell empty, not a
-  partial ruin.
-- Suite: no ruin is placed inside a newcomer ground or at spawn; a recorded chunk never gains or loses a ruin block
-  after a `WORLDGEN_VERSION` change (stable-world test).
-- Suite (host): a ruin chest rolls its loot once; a second open gets the same contents; creatures do not spawn inside
-  a ruin's footprint.
-- `_test_worldgen_golden` updated; the headless suite is green on both boot paths.
-
 ## Phase 340 — Fighting teaches: combat skills earn XP, and every skill's XP source is audited
 
 Filed by autopilot on 2026-12-16. Every runtime XP grant goes through `WorkSkills.grant` from the `WORK` table in
@@ -2232,6 +2213,45 @@ this phase lets it keep animals.
 - Net harness step: a client feeds two of its tame animals, the host clock is advanced, and the client sees the young
   grown and collects produce into its pack.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench
+
+Decided by the owner on 2026-11-06 (Deferred): not the creation screen, but a separate screen, open
+only to a player who has crafted scissors (style) or dye (colour). Un-parked on 2026-12-17, when the owner added
+that a hair style is changed only at a **Stylist Bench**, a placed station like the Writing Station (Phase 332).
+
+- **Fabric first** (separate PR): scissors (smithing, worn on use, durability) and dyes (alchemy,
+  one per colour family, consumed on use), with their recipes, technologies and the hair styles and
+  colours each unlocks. Styles and colours are the ones the creation screen already offers (Phase
+  181); no new art. A `StylistBench` item, built at a carpentry bench (recipe, technology and its writing in
+  the same shape as `RecipeWritingStation`) and a `stylist bench` entry in `fabric/gameplay/stations.js`, placed
+  like any station, no gear tier. A placeholder model at its key lands with it (placeholder rule).
+- **Runtime:** a **Barber** window, opened from the Character window, shows the styles and colours. A style
+  needs scissors in the inventory **and** a placed Stylist Bench within station reach; a colour needs the
+  matching dye. E at a Stylist Bench also opens the Barber window. The client sends the choice; the host checks
+  the item and, for a style, the bench in reach (the host's own station lookup, never a client claim), wears the
+  scissors or consumes the dye, updates the character's appearance and syncs it to peers in range. A choice
+  without the item, a style away from a bench, or a style or colour not in the table, is refused. Away from a
+  bench the style list is shown greyed with the reason.
+- The doll in the Character window and the player's body in the world show the change at once.
+- Labels and refusals (`needs_scissors`, `needs_dye`, `needs_stylist_bench`) are `I18n.t()` keys in `en` and
+  `pt_BR`; the bench refusal uses `writing.refused.station_required`'s pattern (`{0}` = the station's content key).
+
+**Acceptance criteria**
+- `npm run validate` and `check-drift` pass; a `tools/check_barber.js` rejects a dye whose colour is
+  not a creation colour and a fabric without a `stylist bench` station and its placement item, and CI runs it.
+- A suite test changes the hair style with scissors at a Stylist Bench (durability drops by one) and the colour
+  with a dye (one dye consumed), and asserts the appearance saved on the character is the new one.
+- A suite test asserts the host refuses a style change without scissors, a style change with scissors but no
+  Stylist Bench in reach (nothing worn, appearance unchanged), a colour change without the matching dye, and a
+  style or colour id not in the table.
+- A suite test asserts the Stylist Bench is built at a carpentry bench and placed like the other stations.
+- A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
+- A net harness step: a client changes its hair colour and a second client sees the new colour on
+  that body.
+
+Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
+regions a dye changes.
 
 ## Phase 251 — A human playtest: what would make the game fun
 
@@ -3046,8 +3066,8 @@ pose as its other family until Phase 299 signs entries.
 ## Parked phases
 
 Parked by the owner on 2026-11-10 (Phases 227, 228 and 230 were un-parked on 2026-12-11 and moved above). Their specs are
-kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 also keeps a
-place near the end of the priority order (before Phase 251) for when it is un-parked.
+kept as written so a phase can be picked up again; check each against the phases done since before un-parking it. Phase 236 was un-parked on
+2026-12-17 and its spec moved above.
 
 ## Phase 231 — Cosmetics bound to the key
 
@@ -3115,37 +3135,6 @@ dam does nothing.
 - A net harness step: the host floods a pit and a client in range receives the water cells; a client
   out of range receives none.
 
-## Phase 236 — Changing hair style and colour: scissors and dye
-
-Decided by the owner on 2026-11-06 (Deferred): not the creation screen, but a separate screen, open
-only to a player who has crafted scissors (style) or dye (colour).
-
-- **Fabric first** (separate PR): scissors (smithing, worn on use, durability) and dyes (alchemy,
-  one per colour family, consumed on use), with their recipes, technologies and the hair styles and
-  colours each unlocks. Styles and colours are the ones the creation screen already offers (Phase
-  181); no new art.
-- **Runtime:** a **Barber** window, opened from the Character window, shows the styles (needs
-  scissors in the inventory) and colours (needs the matching dye). The client sends the choice; the
-  host checks the item, wears the scissors or consumes the dye, updates the character's appearance
-  and syncs it to peers in range. A choice without the item, or a style or colour not in the table,
-  is refused.
-- The doll in the Character window and the player's body in the world show the change at once.
-- Labels and refusals (`needs_scissors`, `needs_dye`) are `I18n.t()` keys in `en` and `pt_BR`.
-
-**Acceptance criteria**
-- `npm run validate` and `check-drift` pass; a `tools/check_barber.js` rejects a dye whose colour is
-  not a creation colour, and CI runs it.
-- A suite test changes the hair style with scissors (durability drops by one) and the colour with a
-  dye (one dye consumed), and asserts the appearance saved on the character is the new one.
-- A suite test asserts the host refuses a style change without scissors, a colour change without the
-  matching dye, and a style or colour id not in the table.
-- A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
-- A net harness step: a client changes its hair colour and a second client sees the new colour on
-  that body.
-
-Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
-regions a dye changes.
-
 ## Phase 246 — The regional bake: 2 m erosion detail in 4 km regions
 
 The planet bake decides the large shapes. Carved ridges, gullies and sediment fans need erosion at
@@ -3194,6 +3183,10 @@ metres, which a whole planet cannot afford (about 250 TB at 2 m).
   not fit an unbounded streamed world with a headless server. Worth borrowing later, CPU-side and
   deterministic: **WFC** for ruins, villages and dungeons, and a **brick occupancy map** if meshing
   becomes the bottleneck.
+- **Ruins (was Phase 339)** (deferred by the owner, 2026-12-17) — deterministic WFC ruins stored in chunk records
+  with a loot chest. Ruins only make sense once the game has a history of the world (who lived where, and what
+  happened to them) for them to come from; filed again after such a system exists, built on it. Its spec is in git
+  history (ROADMAP.md before this change).
 - **Raids** (dropped 2026-10-31, was Phase 200) — a warned, bounded creature attack on a village. Not wanted for now. Its spec is in git history (ROADMAP.md before PR #540).
 - **Clan skills** — abilities (such as teleporting every member to one place) for the two or three members who contribute most to a clan. Contribution is to be defined, probably as a share of members' experience given to the clan. Clan tiers (Phase 210) give nothing until then.
 - **Elder buildings** — buildings only a clan's top contributors can build. To be designed.
