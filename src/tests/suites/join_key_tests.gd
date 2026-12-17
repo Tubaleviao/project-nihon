@@ -345,6 +345,7 @@ func _test_client_answer() -> void:
 	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": "xyz" })
 	assert_eq(n._pending.size(), 1, "nor a malformed nonce")
 	n._m3.legacy_id = "player_1_1_" + "c".repeat(32)
+	n._m3.legacy_host_fp = str(host["fingerprint"])   # Phase 337: the id goes to the host that minted it
 	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
 	assert_eq(n._pending.size(), 2, "the host's own challenge is answered")
 	var proof: Dictionary = JSON.parse_string(n._pending[1]["payload"])
@@ -353,6 +354,11 @@ func _test_client_answer() -> void:
 	assert_true(Ed25519.verify(n._m3.player_key["public_key"], JoinAuth.message(str(host["fingerprint"]), nonce, cert_hash), sig),
 		"signed over join | host fingerprint | nonce | pinned certificate hash")
 	assert_eq(str(proof.get("legacy_id", "")), n._m3.legacy_id, "carrying the old cached id once")
+	n._m3.legacy_host_fp = str(other["fingerprint"])   # Phase 337 (#863): minted by another host, so not sent to this one
+	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
+	assert_eq(str(JSON.parse_string(n._pending[2]["payload"]).get("legacy_id", "x")), "", "a proof to another host carries no legacy id")
+	n._m3.legacy_host_fp = ""   # an old cache with no fingerprint is sent nowhere
+	assert_eq(n._m3.legacy_id_for(str(host["fingerprint"])), "", "an unbound cached id goes to no host")
 	n._m3.cert_verified = false
 	n._route_h2c({ "type": "key_accepted" })
 	assert_false(n._m3.key_accepted, "an acceptance on a link no server_hello vouched for is ignored")

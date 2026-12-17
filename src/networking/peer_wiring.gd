@@ -711,6 +711,7 @@ func prepare_client_key() -> void:
 	var m3: RefCounted = root._networking._m3
 	m3.player_key = preload("res://src/networking/player_key.gd").load_or_create(root._boot_wiring.identity_dir)
 	m3.legacy_id = root._persistence.load_client_identity()
+	m3.legacy_host_fp = root._persistence.load_client_identity_host()   # Phase 337: the id goes to this host only
 	m3.expected_host_key = str(root._menu_wiring._expected_host_key) if root._menu_wiring != null else ""
 
 func _on_server_disconnected() -> void:
