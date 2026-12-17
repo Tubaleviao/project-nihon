@@ -15,6 +15,8 @@ var slice: Node = null
 static var active: Node = null
 ## Under the windows (30), above the minimap (20) and the horizon markers (10).
 const LAYER := 25
+## Phase 355 — an `inputs` entry `window:<key>` names that window's shortcut.
+const WINDOW_INPUT := "window:"
 ## Phase 326 — layout: right-aligned, below the minimap (`game_root` puts it at x -180..-12, y 12..180).
 const MARGIN := 12.0
 const MINIMAP_BOTTOM := 180.0
@@ -138,6 +140,11 @@ func bind(tutorial: Node) -> void:
 static func keys_for(step: Dictionary, rows: Array) -> String:
 	var out: Array = []
 	for action in step["inputs"]:
+		if str(action).begins_with(WINDOW_INPUT):   # Phase 355: a window's shortcut, from the shortcut table
+			var label := WindowShortcuts.label_of(str(action).substr(WINDOW_INPUT.length()))
+			if label != "":
+				out.append(label)
+			continue
 		for row in rows:
 			if str(row["action"]) == str(action) and str(row["keys"]) != "":
 				out.append(str(row["keys"]))
@@ -151,6 +158,11 @@ static func body_text(step: Dictionary) -> String:
 	var kind := "block" if (step.get("inputs", []) as Array).has("mine") else "tree"
 	var hold := I18n.t("tutorial.hold_hint", [InputLabels.work_input(kind)])
 	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold, InputLabels.action_keys(InputLabels.INTERACT), WindowShortcuts.label_of("crafting")])
+
+## The body with the player's keys for the step's inputs on a line under it.
+static func full_text(step: Dictionary, rows: Array) -> String:
+	var keys := keys_for(step, rows)
+	return body_text(step) + ("\n" + keys if keys != "" else "")
 
 ## Redraw for the current step (a completed one keeps its check for CHECK_SECONDS first).
 func refresh() -> void:
@@ -174,8 +186,7 @@ func refresh() -> void:
 	var rows: Array = load("res://src/ui/ui_slice.gd").controls_rows()
 	_chapter.text = I18n.t("tutorial.chapter.%s" % step["chapter"])
 	_title.text = I18n.t("tutorial.%s.title" % id)
-	var keys := keys_for(step, rows)
-	_body.text = body_text(step) + ("\n" + keys if keys != "" else "")
+	_body.text = full_text(step, rows)
 	if is_inside_tree():
 		fit_to(get_viewport().get_visible_rect().size)
 	var steps: Array = slice.steps()
@@ -192,25 +203,3 @@ func _process(delta: float) -> void:
 		_check_left -= delta
 		if _check_left <= 0.0:
 			refresh()
-
-## The `?` panel's tutorial toggle. Restart lives only in the options window's Game tab (Phase 327). It is in the
-## "tutorial_settings" group so a rebuild of the key rows keeps it.
-static func add_settings(box: Control) -> void:
-	var toggle := CheckButton.new()
-	toggle.focus_mode = Control.FOCUS_NONE
-	toggle.add_to_group("tutorial_settings")
-	toggle.name = "TutorialToggle"
-	box.add_child(toggle)
-	toggle.text = I18n.t("tutorial.toggle")
-	toggle.toggled.connect(func(on: bool) -> void: if is_instance_valid(active): active.set_enabled(on))
-	var sync := func() -> void:
-		if is_instance_valid(active):
-			toggle.set_pressed_no_signal(bool(active.state["enabled"]))
-		toggle.text = I18n.t("tutorial.toggle")
-	GameBus.tutorial_changed.connect(sync)
-	var on_locale := func(_l: String) -> void: sync.call()
-	GameBus.locale_changed.connect(on_locale)
-	toggle.tree_exiting.connect(func() -> void:
-		GameBus.tutorial_changed.disconnect(sync)
-		GameBus.locale_changed.disconnect(on_locale))
-	sync.call()

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:8890020cef2129c5a159a7acc931bf14853fbf1893b59299199541de6b04c07d",
+  "schemaHash": "sha256:39e9fc98bc0d1cf83857b918036d272ed1a4a6c8b1d7127b8d92d5a2fc924686",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -62844,7 +62844,9 @@
               {
                 "id": "inventory",
                 "chapter": "gathering",
-                "inputs": [],
+                "inputs": [
+                  "window:inventory"
+                ],
                 "requires": [
                   "pick_branch"
                 ],
@@ -62871,7 +62873,9 @@
               {
                 "id": "crafting",
                 "chapter": "first_tools",
-                "inputs": [],
+                "inputs": [
+                  "window:crafting"
+                ],
                 "requires": [
                   "pick_branch",
                   "pick_stone"
@@ -62969,7 +62973,9 @@
               {
                 "id": "technology",
                 "chapter": "first_stations",
-                "inputs": [],
+                "inputs": [
+                  "window:technology"
+                ],
                 "requires": [
                   "chop"
                 ],
@@ -63215,7 +63221,9 @@
               {
                 "id": "map",
                 "chapter": "finding_way",
-                "inputs": [],
+                "inputs": [
+                  "window:map"
+                ],
                 "requires": [
                   "move"
                 ],
@@ -63238,7 +63246,9 @@
               {
                 "id": "skills",
                 "chapter": "growing",
-                "inputs": [],
+                "inputs": [
+                  "window:skills"
+                ],
                 "requires": [
                   "chop"
                 ],
@@ -63261,7 +63271,9 @@
               {
                 "id": "character",
                 "chapter": "growing",
-                "inputs": [],
+                "inputs": [
+                  "window:attributes"
+                ],
                 "requires": [
                   "skills"
                 ],
@@ -63298,7 +63310,9 @@
               {
                 "id": "settlement",
                 "chapter": "other_people",
-                "inputs": [],
+                "inputs": [
+                  "window:settlement"
+                ],
                 "requires": [
                   "build_shelter"
                 ],

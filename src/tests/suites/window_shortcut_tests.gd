@@ -158,9 +158,9 @@ func _test_crafting_alt_c() -> void:
 	var old := TranslationServer.get_locale()
 	for loc in ["en", "pt_BR"]:
 		TranslationServer.set_locale(loc)
-		var text: String = TutorialCard.body_text({ "id": "crafting", "inputs": [] })
+		var text: String = TutorialCard.full_text({ "id": "crafting", "inputs": ["window:crafting"] }, [])
 		assert_true(text.find(WindowShortcuts.label_of("crafting")) >= 0, "%s: the crafting hint names %s" % [loc, WindowShortcuts.label_of("crafting")])
-		assert_true(text.ends_with("+C") == false and text.find("+C") >= 0, "%s: and it is the C key" % loc)
+		assert_true(text.find("+C") >= 0, "%s: and it is the C key" % loc)
 	TranslationServer.set_locale(old)
 
 func _test_hotbar() -> void:
