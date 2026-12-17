@@ -62,4 +62,4 @@ func _chunk_loaded(tile: Vector2i) -> bool:
 	if cm == null:
 		return true
 	var size: int = root._voxel.CHUNK_SIZE if root._voxel != null else 64
-	return cm._loaded.has("%d,%d" % [floori(float(tile.x) / size), floori(float(tile.y) / size)])
+	return cm._loaded.has(cm._chunk_key(Vector2i(floori(float(tile.x) / size), floori(float(tile.y) / size))))   # wrapped like the loader
