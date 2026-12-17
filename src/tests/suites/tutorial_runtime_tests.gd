@@ -16,7 +16,7 @@ func register() -> void:
 	_run_test("tutorial runtime: the slice completes only the current step, counts metres and gathers, and restart resets", _test_slice)
 	_run_test("tutorial runtime: replaying a session history completes the steps its events would", _test_replay)
 	_run_test("tutorial runtime: the removed UI instructions are gone and no catalog key outside tutorial.* and controls.* instructs", _test_catalog_audit)
-	_run_test("tutorial runtime: the card shows the step, the player's keys and the controls; the ? panel has the toggle and restart", _test_card)
+	_run_test("tutorial runtime: the card shows the step, the player's keys and the controls, and hides when the tutorial is off", _test_card)
 	_run_test("tutorial runtime: the slice sends no intent and no network message", _test_listens_only)
 	_run_test("tutorial runtime: every event kind the wiring notes is a fabric trigger kind", _test_wiring_kinds)
 
@@ -211,7 +211,7 @@ func _test_catalog_audit() -> void:
 			var text := str(cats[col][k]).to_lower()
 			for v in (VERBS_EN if col == "en" else VERBS_PT):
 				assert_false(_has_word(text, v), "%s (%s) has no instruction verb '%s'" % [k, col, v])
-	for k in ["tutorial.dismiss", "tutorial.turn_off", "tutorial.done", "tutorial.counter", "tutorial.toggle"]:
+	for k in ["tutorial.dismiss", "tutorial.turn_off", "tutorial.done", "tutorial.counter"]:
 		assert_true((cats["en"] as Dictionary).has(k) and (cats["pt_BR"] as Dictionary).has(k), "%s is in both columns" % k)
 
 func _has_word(text: String, word: String) -> bool:
@@ -242,13 +242,8 @@ func _test_card() -> void:
 	sl.set_enabled(false)
 	assert_false(card.visible, "turning the tutorial off hides the card at once")
 	sl.set_enabled(true)
-	var box := VBoxContainer.new()
-	add_child(box)
-	Card.add_settings(box)
-	assert_eq(box.get_child_count(), 1, "the ? panel gets a toggle and no Restart button (Phase 327)")
 	sl.free()
 	card.free()
-	box.free()
 	Card.active = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FIXTURE))
 

@@ -606,7 +606,6 @@ tutorial.expand,Show the description,Mostrar a descrição
 tutorial.collapse,Hide the description,Ocultar a descrição
 tutorial.done,✓ Done,✓ Feito
 tutorial.counter,Step {0} of {1},Passo {0} de {1}
-tutorial.toggle,Tutorial,Tutorial
 hotbar.more_boxes,More boxes,Mais caixas
 chat.field,Chat,Conversa
 settlement.specialty.woodworker,woodworker,carpinteiro

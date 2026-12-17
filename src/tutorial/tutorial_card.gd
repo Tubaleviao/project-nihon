@@ -203,25 +203,3 @@ func _process(delta: float) -> void:
 		_check_left -= delta
 		if _check_left <= 0.0:
 			refresh()
-
-## The `?` panel's tutorial toggle. Restart lives only in the options window's Game tab (Phase 327). It is in the
-## "tutorial_settings" group so a rebuild of the key rows keeps it.
-static func add_settings(box: Control) -> void:
-	var toggle := CheckButton.new()
-	toggle.focus_mode = Control.FOCUS_NONE
-	toggle.add_to_group("tutorial_settings")
-	toggle.name = "TutorialToggle"
-	box.add_child(toggle)
-	toggle.text = I18n.t("tutorial.toggle")
-	toggle.toggled.connect(func(on: bool) -> void: if is_instance_valid(active): active.set_enabled(on))
-	var sync := func() -> void:
-		if is_instance_valid(active):
-			toggle.set_pressed_no_signal(bool(active.state["enabled"]))
-		toggle.text = I18n.t("tutorial.toggle")
-	GameBus.tutorial_changed.connect(sync)
-	var on_locale := func(_l: String) -> void: sync.call()
-	GameBus.locale_changed.connect(on_locale)
-	toggle.tree_exiting.connect(func() -> void:
-		GameBus.tutorial_changed.disconnect(sync)
-		GameBus.locale_changed.disconnect(on_locale))
-	sync.call()
