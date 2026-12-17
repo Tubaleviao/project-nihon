@@ -211,6 +211,7 @@ ui.tech_fit,Show whole tree,Ver a árvore toda
 ui.tech_select_hint,Select a technology to see its details.,Selecione uma tecnologia para ver os detalhes.
 ui.tech_cost,"Cost: {0} research points, {1}","Custo: {0} pontos de pesquisa, {1}"
 ui.tech_time,Time: {0} s,Tempo: {0} s
+ui.tech_time_left,Time left: {0} s,Tempo restante: {0} s
 ui.tech_requires,Requires: {0},Requer: {0}
 ui.tech_unlocks,Unlocks:,Libera:
 ui.tip_category,"

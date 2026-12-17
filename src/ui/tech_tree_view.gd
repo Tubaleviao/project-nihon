@@ -59,6 +59,11 @@ func set_rows(rows: Array, tree_layout: Dictionary = {}) -> void:
 		btn.self_modulate = STATE_TINT.get(states[id], Color.WHITE)
 		btn.button_pressed = id == selected
 		(btn.get_node("State") as Label).text = str(row["state_text"])
+		# Phase 362 — the research under way fills a thin bar along the node's foot; any other node hides it.
+		var pbar := btn.get_node("Progress") as ProgressBar
+		var prog := float(row.get("progress", -1.0))
+		pbar.visible = prog >= 0.0
+		pbar.value = clampf(prog, 0.0, 1.0)
 	segments.clear()
 	for e: Array in layout["edges"]:
 		if not (nodes.has(e[0]) and nodes.has(e[1])):
@@ -138,6 +143,18 @@ func _make_node(id: String) -> Button:
 	state.position = Vector2(8, NODE_SIZE.y - 22)
 	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(state)
+	var pbar := ProgressBar.new()
+	pbar.name = "Progress"
+	pbar.min_value = 0.0
+	pbar.max_value = 1.0
+	pbar.step = 0.0
+	pbar.show_percentage = false
+	pbar.position = Vector2(6, NODE_SIZE.y - 8)
+	pbar.size = Vector2(NODE_SIZE.x - 12, 5)
+	pbar.custom_minimum_size = Vector2(NODE_SIZE.x - 12, 5)
+	pbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pbar.visible = false
+	btn.add_child(pbar)
 	content.add_child(btn)
 	nodes[id] = btn
 	return btn
