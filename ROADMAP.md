@@ -2252,7 +2252,7 @@ this phase lets it keep animals.
   grown and collects produce into its pack.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
-## Phase 353 — The controls window lists controls only: no tutorial switch, no language button
+## Phase 353 — The controls window lists controls only: no tutorial switch, no language button (done)
 
 Owner's playtest, 2026-12-17: the controls window (opened from the Game options tab since Phase 327; built in
 `src/ui/ui_slice.gd` `_build_controls_content` / `_refill_controls`, opened by `ui_windows.gd`

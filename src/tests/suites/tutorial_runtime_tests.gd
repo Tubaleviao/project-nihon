@@ -16,7 +16,7 @@ func register() -> void:
 	_run_test("tutorial runtime: the slice completes only the current step, counts metres and gathers, and restart resets", _test_slice)
 	_run_test("tutorial runtime: replaying a session history completes the steps its events would", _test_replay)
 	_run_test("tutorial runtime: the removed UI instructions are gone and no catalog key outside tutorial.* and controls.* instructs", _test_catalog_audit)
-	_run_test("tutorial runtime: the card shows the step, the player's keys and the controls; the ? panel has the toggle and restart", _test_card)
+	_run_test("tutorial runtime: the card shows the step, the player's keys and the controls, and hides when the tutorial is off", _test_card)
 	_run_test("tutorial runtime: the slice sends no intent and no network message", _test_listens_only)
 	_run_test("tutorial runtime: every event kind the wiring notes is a fabric trigger kind", _test_wiring_kinds)
 
