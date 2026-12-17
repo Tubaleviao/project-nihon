@@ -33,6 +33,7 @@ func _init() -> void:
 	row.add_child(_restore_button)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.visible = false
 	add_child(_status)
 	_file_dialog = FileDialog.new()
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -61,7 +62,7 @@ func relocalize() -> void:
 
 func _pick(restoring: bool) -> void:
 	_restoring = restoring
-	_status.text = ""
+	_say("")
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE if restoring else FileDialog.FILE_MODE_SAVE_FILE
 	_file_dialog.title = I18n.t("options.key.restore_title" if restoring else "options.key.backup_title")
 	_file_dialog.popup_centered_ratio(0.6)
@@ -73,7 +74,7 @@ func _on_file(path: String) -> void:
 	if _restoring:
 		var info := KeyBackup.inspect(FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else "")
 		if str(info["error"]) != "":
-			_status.text = I18n.t(str(info["error"]))
+			_say(I18n.t(str(info["error"])))
 			return
 		_pass_note.text = I18n.t("options.key.restore_ask", [str(info["fingerprint"])])
 	else:
@@ -85,8 +86,12 @@ func _on_confirm() -> void:
 	_pass_edit.text = ""
 	if _restoring:
 		var res := KeyBackup.restore(identity_dir, _path, pass_text)
-		_status.text = I18n.t(str(res["error"])) if str(res["error"]) != "" \
-				else I18n.t("options.key.restore_done", [str(res["fingerprint"])])
+		_say(I18n.t(str(res["error"])) if str(res["error"]) != "" \
+				else I18n.t("options.key.restore_done", [str(res["fingerprint"])]))
 	else:
 		var err := KeyBackup.back_up(identity_dir, _path, pass_text)
-		_status.text = I18n.t(err) if err != "" else I18n.t("options.key.backup_done")
+		_say(I18n.t(err) if err != "" else I18n.t("options.key.backup_done"))
+
+func _say(text: String) -> void:
+	_status.text = text
+	_status.visible = text != ""

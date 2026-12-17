@@ -359,14 +359,15 @@ func _test_client_answer() -> void:
 	assert_eq(str(JSON.parse_string(n._pending[2]["payload"]).get("legacy_id", "x")), "", "a proof to another host carries no legacy id")
 	n._m3.legacy_host_fp = ""   # an old cache with no fingerprint is sent nowhere
 	assert_eq(n._m3.legacy_id_for(str(host["fingerprint"])), "", "an unbound cached id goes to no host")
+	n._m3.legacy_host_fp = str(host["fingerprint"])
 	n._m3.cert_verified = false
 	n._route_h2c({ "type": "key_accepted" })
 	assert_false(n._m3.key_accepted, "an acceptance on a link no server_hello vouched for is ignored")
 	n._m3.cert_verified = true
 	n._route_h2c({ "type": "key_accepted" })
 	assert_true(n._m3.key_accepted, "the host's acceptance is kept")
-	assert_eq(n._pending.size(), 3, "and the join goes on at once")
-	var join: Dictionary = JSON.parse_string(n._pending[2]["payload"])
+	assert_eq(n._pending.size(), 4, "and the join goes on at once")
+	var join: Dictionary = JSON.parse_string(n._pending[3]["payload"])
 	assert_eq(str(join.get("type", "")), "join_intent", "as a join intent")
 	assert_false(join.has("claimed_id"), "that claims no id")
 	var refused: Array = []
@@ -387,7 +388,7 @@ func _test_client_answer() -> void:
 	n._m3.hello_host_key = ""
 	n._route_h2c({ "type": "key_challenge", "host_key": (other["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
 	var to_other: Dictionary = JSON.parse_string(n._pending[before + 1]["payload"])
-	assert_eq(str(to_other.get("legacy_id", "")), n._m3.legacy_id, "another host still is")
+	assert_eq(str(to_other.get("legacy_id", "x")), "", "another host never is (Phase 337, #863)")
 	# A public-list join expects the listed key: a challenge naming another is never signed.
 	n._m3.expected_host_key = (host["public_key"] as PackedByteArray).hex_encode()
 	n._role = NetworkingSlice.Role.CLIENT
