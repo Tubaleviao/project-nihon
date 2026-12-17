@@ -70,8 +70,8 @@ work in order.
 Why this order:
 
 - **353–362 added first (owner, 2026-12-17).** The eighth playtest set, filed from Telegram at high priority, in the
-  owner's order. Phase 356 takes over Phase 280's held-item spec (280 was never listed) and adds the strike on the
-  tree; 280's section stays as its design reference.
+  owner's order. Phase 356 is a regression of Phase 280 (done: `src/character/held_item.gd`): the owner saw no axe in
+  the hand, so it finds why first, then adds the strike on the tree.
 
 - **236 un-parked (owner, 2026-12-17).** It comes second, after 277, as the other phase filed before the autopilot
   batches. The owner added a station: changing the hair style needs a placed Stylist Bench in reach as well as
@@ -2255,8 +2255,9 @@ this phase lets it keep animals.
 
 ## Phase 353 — The controls window lists controls only: no tutorial switch, no language button
 
-Owner's playtest, 2026-12-17: the controls window (opened from the Game options tab since Phase 327) still shows the
-tutorial on/off switch and the language buttons. Both live in the Game tab of the options window
+Owner's playtest, 2026-12-17: the controls window (opened from the Game options tab since Phase 327; built in
+`src/ui/ui_slice.gd` `_build_controls_content` / `_refill_controls`, opened by `ui_windows.gd`
+`_on_controls_requested`) still shows the tutorial on/off switch and the language buttons. Both live in the Game tab of the options window
 (`src/ui/options_window.gd`), so the controls window repeats them.
 
 - The controls window shows only the controls list (Phase 327's two columns under `controls.cat.*`) and its close
@@ -2296,23 +2297,26 @@ say which key opens it.
 - Every tutorial step whose goal is opening a window (or using one) shows the window's shortcut, read from the
   input map through `src/ui/input_labels.gd` as a param of the step's text (never a letter written into a locale
   string), so a later rebind (Phase 346) changes the text too.
-- The step data names the window it asks for (a field on the step, e.g. `opens: "inventory"`), and the card renders
-  the key from that field, so a new step gets the shortcut without new code.
+- The fabric step table (`GameData.TUTORIALS["Tutorial"]`, read by `src/tutorial/tutorial_rules.gd`; steps already
+  carry `inputs`) lists the window's action in the step's `inputs`, and the card (`src/tutorial/tutorial_card.gd`)
+  renders the key from it, so a new step gets the shortcut without new code.
 
 **Acceptance criteria**
-- Suite: for every tutorial step with an `opens` field, the rendered text contains the label of that window's
-  action in `en` and `pt-BR`; a step that names a window in its text but has no `opens` field fails an audit.
+- Suite: for every tutorial step whose trigger is opening a window, the step's `inputs` hold that window's action
+  and the rendered text contains its label in `en` and `pt-BR`; a step that opens a window without it fails an audit.
 - Suite: no tutorial locale string contains a hard-coded key letter for a window shortcut (an audit like Phase 279's).
 - Locale check: every locale has the same keys.
 
 ## Phase 356 — The tool in the hand, and the hand that strikes
 
 Owner's playtest, 2026-12-17: with an axe selected in the hotbar, the character's hand is empty, and chopping a tree
-shows no axe hitting it. Phase 309 made the selected slot the one that works, but its model is not drawn in the hand.
-Phase 280's spec (never listed) is the held-item half of this phase and is done here.
+shows no axe hitting it. Phase 280 (done: `src/character/held_item.gd`, `src/tests/suites/held_item_tests.gd`)
+attaches the selected item's mesh to `socket_weapon_r`, and its suite passes, so this is a regression or a gap the
+suite does not cover (the axe's model key, the socket on the current body rig, a grip or scale that hides the mesh,
+or the path from the hotbar to the held item in a real session).
 
-- Phase 280 as written: the selected hotbar item's model attaches to `socket_weapon_r`, seen by other players
-  through a host-checked held-item id; `RigTree.attack_clip_for` and the work swing read it.
+- Find why a selected axe is not drawn in a real session and fix it; add the missing case to the held-item suite
+  or a playtest-bot step so it cannot come back. Phase 280's host checks and sync stay as they are.
 - Working a resource (chop, mine, dig) plays a swing of the held tool that lands on the target: the swing is timed
   to the work strikes (the same strike events that step the crack stage and shake the tree in
   `src/world/work_marks.gd` / `work_marks_view.gd`), the character faces the target, and the strike frame lines up
@@ -2320,8 +2324,8 @@ Phase 280's spec (never listed) is the held-item half of this phase and is done 
 - With bare hands, the existing bare-hand work clip is kept.
 
 **Acceptance criteria**
-- Suite: Phase 280's held-item criteria (mesh under the socket, empty slot, fallback, no orphans, `grip` node; the
-  host refuses an item not held, an unknown id or a skill entry; rate limit; empty after the last one leaves).
+- A test that failed before the fix: with a stone axe selected in the hotbar of a spawned player on the current
+  rig, a visible axe mesh is under `socket_weapon_r` (the real model, not the box fallback).
 - Suite: during a chop, each work strike starts one swing whose impact time matches the strike within one frame;
   stopping the chop stops the swing.
 - Net harness step: client B sees client A's held axe and A's swing while A chops.
@@ -2352,7 +2356,8 @@ job (`src/world/work_marks.gd`), and the job ends when the player stops.
 ## Phase 358 — Books leave the technology window
 
 Owner's playtest, 2026-12-17: the technology window still lists books and blueprints under the tree (the
-books-and-blueprints list in `src/ui/ui_windows.gd`, ~427–431), though Phase 332 moved writing them to the Writing
+books-and-blueprints list built under the tree in `src/ui/ui_windows.gd`, next to the details panel at ~427–442,
+fed by `writing_rows()` and `writing_actions()`), though Phase 332 moved writing them to the Writing
 Station (`src/ui/writing_window.gd`).
 
 - The technology window shows the tree and the selected technology's details only; the books-and-blueprints list
