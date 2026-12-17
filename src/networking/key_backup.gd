@@ -21,6 +21,8 @@ const SALT_BYTES := 16
 const IV_BYTES := 16
 const MAC_BYTES := 32
 const MAX_FILE_BYTES := 4096
+## The folder the running game keeps its key in (`--identity-dir` sets it at boot); the options window backs up and restores this one.
+static var identity_dir: String = "user://identity/"
 const REASONS := ["options.key.fail_format", "options.key.fail_version", "options.key.fail_iterations",
 	"options.key.fail_passphrase", "options.key.fail_write", "options.key.fail_empty", "options.key.fail_unreadable"]
 

@@ -6,7 +6,6 @@ extends VBoxContainer
 const KeyBackup := preload("res://src/networking/key_backup.gd")
 const I18n := preload("res://src/core/i18n.gd")
 
-var identity_dir: String = "user://identity/"
 var _backup_button: Button = null
 var _restore_button: Button = null
 var _status: Label = null
@@ -85,11 +84,11 @@ func _on_confirm() -> void:
 	var pass_text := _pass_edit.text
 	_pass_edit.text = ""
 	if _restoring:
-		var res := KeyBackup.restore(identity_dir, _path, pass_text)
+		var res := KeyBackup.restore(KeyBackup.identity_dir, _path, pass_text)
 		_say(I18n.t(str(res["error"])) if str(res["error"]) != "" \
 				else I18n.t("options.key.restore_done", [str(res["fingerprint"])]))
 	else:
-		var err := KeyBackup.back_up(identity_dir, _path, pass_text)
+		var err := KeyBackup.back_up(KeyBackup.identity_dir, _path, pass_text)
 		_say(I18n.t(err) if err != "" else I18n.t("options.key.backup_done"))
 
 func _say(text: String) -> void:
