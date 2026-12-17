@@ -120,7 +120,7 @@ func answer(id: String, party: String, accept: bool) -> Dictionary:
 	if accept:
 		var why := _link(r["from"], r["to"])
 		if why != "":
-			# Phase 336: a full list, or the two-sided write failed and changed nothing; both are told.
+			# Phase 336: a full list, or the two-sided write failed and changed nothing; the asker is told by `answer`, a remote answerer by the answer handler.
 			GameBus.system_message.emit(why, [], _notice_target(r["from"]))
 			return _no(why)
 		GameBus.system_message.emit("friend.accepted", [_name(party)], _notice_target(r["from"]))
@@ -247,8 +247,8 @@ func drop_for(party: String) -> void:
 		var r: Dictionary = _requests[id]
 		if r["from"] == party or r["to"] == party:
 			_requests.erase(id)
-	_intent_at.erase(party)
-	_intent_at.erase("list:" + party)
+	# The intent clocks stay: erasing them would let a reconnect loop skip the unfriend / list rate limits
+	# (they expire by time, and `_take_intent` bounds the table).
 
 func _canon(party: String) -> String:
 	if party == "" or not canon.is_valid():
@@ -309,7 +309,10 @@ func _on_request_intent(from: String, to: String) -> void:
 
 func _on_answer_intent(id: String, party: String, accept: bool) -> void:
 	if is_authoritative:
-		answer(id, party, accept)   # a failed write was already told to both parties
+		var r: Dictionary = answer(id, party, accept)
+		# The asker was told by `answer`; a remote answerer is told here (the host's own UI toasts the return).
+		if not bool(r["success"]) and not is_local.call(party) and str(r["reason"]) != "friend.refused.rate":
+			GameBus.system_message.emit(str(r["reason"]), [], party)
 
 func _on_remove_intent(party: String, handle: String) -> void:
 	if not is_authoritative:

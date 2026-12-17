@@ -349,6 +349,14 @@ func _test_full_and_pruned() -> void:
 	var r: Dictionary = f.answer(id, "b", true)
 	assert_eq(str(r["reason"]), "friend.refused.full", "a full list is refused with its own key, not a save failure")
 	assert_false(f.are_friends("a", "b"), "nothing recorded")
+	# A remote answerer is told too, not only the asker.
+	var seen: Array = []
+	var cb := func(key: String, _args: Array, target: String) -> void: seen.append([key, target])
+	GameBus.system_message.connect(cb)
+	var id2 := str(f.request("a", "b")["id"])
+	GameBus.friend_answer_intent.emit(id2, "b", true)
+	GameBus.system_message.disconnect(cb)
+	assert_true(seen.has(["friend.refused.full", "b"]), "the remote answerer hears the refusal")
 	f.free()
 	# A friend whose character was deleted: not listed, and pruned on the next write.
 	var rig := _friend_records("friends336_pruned", 3)
