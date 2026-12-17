@@ -10,6 +10,8 @@ const RIG_CLIPS = ['chop', 'mine', 'dig', 'build', 'dissect', 'attack_tool']
 const MODES = ['loop', 'once']
 const FALLBACK_CLIP = 'attack_tool'
 const IMPACT = 0.4
+/** Phase 357 — seconds a half-done job on a target is kept untouched before it decays back to zero. */
+const KEPT_DECAY_SECONDS = 180
 
 /** work kind -> { clip, mode, impact }. Holds: chop, mine, dig, dissect. Singles (WorkSkills SINGLE_KINDS): build,
  * dismantle, repair all play `build` once until art splits them; lockpick has no work motion yet. */
@@ -25,12 +27,13 @@ const WORK_CLIPS = {
 const REQUIRED_KINDS = ['chop', 'mine', 'dig', 'dissect', 'build', 'dismantle', 'repair']
 
 function workClipsData() {
-  return { fallbackClip: FALLBACK_CLIP, rigClips: RIG_CLIPS.slice(), clips: JSON.parse(JSON.stringify(WORK_CLIPS)) }
+  return { keptDecaySeconds: KEPT_DECAY_SECONDS, fallbackClip: FALLBACK_CLIP, rigClips: RIG_CLIPS.slice(), clips: JSON.parse(JSON.stringify(WORK_CLIPS)) }
 }
 
 function workClipsProblems(d) {
   const p = []
   const rig = d.rigClips || []
+  if (typeof d.keptDecaySeconds !== 'number' || !(d.keptDecaySeconds >= 10 && d.keptDecaySeconds <= 3600)) p.push('keptDecaySeconds must be 10..3600 seconds')
   if (!rig.includes(d.fallbackClip)) p.push(`fallbackClip "${d.fallbackClip}" is not on the rig contract`)
   for (const kind of REQUIRED_KINDS) {
     if (!d.clips || !d.clips[kind]) p.push(`work kind "${kind}" has no clip`)
@@ -55,6 +58,7 @@ const WorkClips = defineEntity({
   goal: 'Make work visible: every kind of work has its own motion, and other players see it (Phase 281)',
   fields: {
     id:           { type: 'uuid', primaryKey: true },
+    keptDecaySeconds: { type: 'number', description: 'Seconds a half-done job on a target is kept untouched before it decays to zero (Phase 357)', defaultValue: KEPT_DECAY_SECONDS },
     fallbackClip: { type: 'string', description: 'Clip a rig without the work clip plays', defaultValue: FALLBACK_CLIP },
     rigClips:     { type: 'json', description: 'Clip names the player rig contract carries for work', defaultValue: RIG_CLIPS },
     clips:        { type: 'json', description: '{ <work kind>: { clip, mode: loop|once, impact } }', defaultValue: WORK_CLIPS },

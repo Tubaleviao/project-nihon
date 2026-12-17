@@ -269,10 +269,10 @@ func send_work_anim(subject_peer: int, kind: String, position: Vector3) -> void:
 
 ## #629 — host → clients in range of `position` (the worker): the work mark on target `key` started for `duration`
 ## seconds, or stopped (0). Presentation only; the viewer validates both fields.
-func send_work_mark(key: String, duration: float, position: Vector3) -> void:
+func send_work_mark(key: String, duration: float, position: Vector3, done: float = 0.0) -> void:
 	if sl._role != sl.Role.HOST:
 		return
-	sl._broadcast_aoi({ "type": "work_mark", "k": key, "d": duration }, position)
+	sl._broadcast_aoi({ "type": "work_mark", "k": key, "d": duration, "f": done }, position)
 
 ## Phase 159 — host → clients in range of `position`: peer `subject_peer` (the host's own body is peer 1)
 ## started `gesture_id`, or stood up (""). Animation only; the actor's own client is in range of itself.

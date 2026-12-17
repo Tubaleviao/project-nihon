@@ -44,8 +44,8 @@ var chips: Array = []
 static var _textures: Array = []
 
 ## Apply a host message (see `WorkMarks.apply`) and redraw at once. Returns whether it was taken.
-func apply(key: Variant, duration: Variant) -> bool:
-	if not marks.apply(key, duration, clock.call()):
+func apply(key: Variant, duration: Variant, done: float = 0.0) -> bool:
+	if not marks.apply(key, duration, clock.call(), done):
 		return false
 	_struck.erase(str(key))   # a restart (or a stop) begins a new beat
 	if not marks.has(str(key)):
