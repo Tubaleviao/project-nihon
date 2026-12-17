@@ -28,7 +28,7 @@ introductions of the arcs they belonged to, are archived in
 
 ### Priority order
 
-Reordered by the owner on 2026-12-17 (the phases filed before autopilot's 2026-12-16/17 batches first, the batches reordered after them, Phase 339 deferred), earlier on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
+Reordered by the owner on 2026-12-17 (the eighth playtest set, 353–362, placed first; the phases filed before autopilot's 2026-12-16/17 batches first, the batches reordered after them, Phase 339 deferred), earlier on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
 (first set on 2026-11-10, revised on 2026-11-12 after the
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
@@ -39,25 +39,39 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 2 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 3 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 4 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 5 | 341 | Eating, drinking and cooking: food and potions do something |
-| 6 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 7 | 338 | Farming: tilled soil, seeds and a harvest |
-| 8 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 9 | 348 | Creatures keep hours: day, night and dusk activity |
-| 10 | 350 | Light in the dark: torches, campfires and lanterns |
-| 11 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 12 | 345 | Blocking players and letters to offline friends |
-| 13 | 346 | Rebind every control from the controls window |
-| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 15 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 16 | 351 | Signs: placed boards that carry a short text |
-| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 353 | The controls window lists controls only: no tutorial switch, no language button |
+| 2 | 354 | Bigger loose stones and branches, lying on the ground |
+| 3 | 355 | Every tutorial step that opens a window names its shortcut |
+| 4 | 356 | The tool in the hand, and the hand that strikes |
+| 5 | 357 | A resource keeps its work: a half-chopped tree stays half chopped |
+| 6 | 358 | Books leave the technology window |
+| 7 | 359 | Research feedback beside the button, and no empty Requires line |
+| 8 | 360 | Bigger ferrita boulders, and stone boulders that look different |
+| 9 | 361 | Fewer animals in the world |
+| 10 | 362 | A progress bar for the research under way |
+| 11 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 12 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 13 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 14 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 15 | 341 | Eating, drinking and cooking: food and potions do something |
+| 16 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 17 | 338 | Farming: tilled soil, seeds and a harvest |
+| 18 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 19 | 348 | Creatures keep hours: day, night and dusk activity |
+| 20 | 350 | Light in the dark: torches, campfires and lanterns |
+| 21 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 22 | 345 | Blocking players and letters to offline friends |
+| 23 | 346 | Rebind every control from the controls window |
+| 24 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 25 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 26 | 351 | Signs: placed boards that carry a short text |
+| 27 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **353–362 added first (owner, 2026-12-17).** The eighth playtest set, filed from Telegram at high priority, in the
+  owner's order. Phase 356 is a regression of Phase 280 (done: `src/character/held_item.gd`): the owner saw no axe in
+  the hand, so it finds why first, then adds the strike on the tree.
 
 - **236 un-parked (owner, 2026-12-17).** It comes second, after 277, as the other phase filed before the autopilot
   batches. The owner added a station: changing the hair style needs a placed Stylist Bench in reach as well as
@@ -626,6 +640,31 @@ an owner's decision (#658's two options), so none is filed as a step.
 | 350 | Light in the dark: torches, campfires and lanterns | Open |
 | 351 | Signs: placed boards that carry a short text | Open |
 | 352 | Husbandry: tamed animals that stay, breed and give | Open |
+
+### Next: the eighth playtest set (Phases 353–362)
+
+Filed by the owner on 2026-12-17 after playing `main`, at high priority. What was found: the controls window still
+has the tutorial switch and the language button, which the Game options tab already has; loose stones and branches
+are small and some float above the ground; tutorial steps that ask to open a window (the inventory among them) do
+not say which key opens it; a selected axe is not seen in the character's hand, and chopping shows no strike on the
+tree; stopping a chop halfway and starting again starts from zero; the technology window still lists books though
+the Writing Station (Phase 332) now writes them; the "missing materials" notice of a research shows under the
+window's title, far from the button, and "Requires" shows even when nothing is required; ferrita boulders are small,
+and there are no plain stone boulders that look different from them; animals are met too often; and nothing shows
+how long a research still needs.
+
+| Phase | Title | Status |
+|---|---|---|
+| 353 | The controls window lists controls only: no tutorial switch, no language button | Open |
+| 354 | Bigger loose stones and branches, lying on the ground | Open |
+| 355 | Every tutorial step that opens a window names its shortcut | Open |
+| 356 | The tool in the hand, and the hand that strikes | Open |
+| 357 | A resource keeps its work: a half-chopped tree stays half chopped | Open |
+| 358 | Books leave the technology window | Open |
+| 359 | Research feedback beside the button, and no empty Requires line | Open |
+| 360 | Bigger ferrita boulders, and stone boulders that look different | Open |
+| 361 | Fewer animals in the world | Open |
+| 362 | A progress bar for the research under way | Open |
 
 ## Phase 225 — The options window
 
@@ -2213,6 +2252,191 @@ this phase lets it keep animals.
 - Net harness step: a client feeds two of its tame animals, the host clock is advanced, and the client sees the young
   grown and collects produce into its pack.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Phase 353 — The controls window lists controls only: no tutorial switch, no language button
+
+Owner's playtest, 2026-12-17: the controls window (opened from the Game options tab since Phase 327; built in
+`src/ui/ui_slice.gd` `_build_controls_content` / `_refill_controls`, opened by `ui_windows.gd`
+`_on_controls_requested`) still shows the tutorial on/off switch and the language buttons. Both live in the Game tab of the options window
+(`src/ui/options_window.gd`), so the controls window repeats them.
+
+- The controls window shows only the controls list (Phase 327's two columns under `controls.cat.*`) and its close
+  button. The tutorial switch and the language row are removed from it; the Game tab keeps them unchanged.
+- Locale keys used only by the removed rows are deleted from every catalog (no orphan keys).
+
+**Acceptance criteria**
+- Suite: the built controls window has no tutorial toggle and no language button (searched by node name and by
+  catalog key); the Game options tab still has both and they still work (toggling the tutorial, switching locale).
+- Locale check: every locale has the same keys; no key left unused.
+
+## Phase 354 — Bigger loose stones and branches, lying on the ground
+
+Owner's playtest, 2026-12-17: loose stones and branches are a little small, and some float in the air.
+`src/world/loose_item_slice.gd` draws them (Phase 278: one MultiMesh per kind, a seeded yaw and 0.85–1.15 scale
+jitter) at a logical position that does not always match the drawn ground.
+
+- A per-kind base scale in the fabric (the loose kind's row), raised so a stone and a branch read clearly at
+  walking distance (start near 1.5× today's size and judge it in play). No size constant in code.
+- Each instance is placed on the drawn surface: its height is the ground height under its own footprint (the
+  lowest of the samples under the mesh's bounds, so a branch on a slope touches at both ends rather than hanging
+  from one), then sunk a few centimetres so no gap shows. The same height is used by the pick-up ray and the E
+  prompt (Phase 311), and it is recomputed when the chunk under it is remeshed or dug.
+- Host and client agree: the height comes from the same terrain data on both sides, not from a client-only probe.
+
+**Acceptance criteria**
+- Suite: every loose kind has a base scale in the fabric and the renderer applies it with the jitter on top.
+- Suite: over a seeded field on flat, sloped and stepped ground, no instance's lowest point is above the drawn
+  surface under it, and none is buried more than a set depth; after a dig under an instance it is re-seated.
+- Playtest bot `tutorial` step still picks up a branch and a stone.
+
+## Phase 355 — Every tutorial step that opens a window names its shortcut
+
+Owner's playtest, 2026-12-17: tutorial steps that ask the player to open a window, the inventory among them, do not
+say which key opens it.
+
+- Every tutorial step whose goal is opening a window (or using one) shows the window's shortcut, read from the
+  input map through `src/ui/input_labels.gd` as a param of the step's text (never a letter written into a locale
+  string), so a later rebind (Phase 346) changes the text too.
+- The fabric step table (`GameData.TUTORIALS["Tutorial"]`, read by `src/tutorial/tutorial_rules.gd`; steps already
+  carry `inputs`) lists the window's action in the step's `inputs`, and the card (`src/tutorial/tutorial_card.gd`)
+  renders the key from it, so a new step gets the shortcut without new code.
+
+**Acceptance criteria**
+- Suite: for every tutorial step whose trigger is opening a window, the step's `inputs` hold that window's action
+  and the rendered text contains its label in `en` and `pt-BR`; a step that opens a window without it fails an audit.
+- Suite: no tutorial locale string contains a hard-coded key letter for a window shortcut (an audit like Phase 279's).
+- Locale check: every locale has the same keys.
+
+## Phase 356 — The tool in the hand, and the hand that strikes
+
+Owner's playtest, 2026-12-17: with an axe selected in the hotbar, the character's hand is empty, and chopping a tree
+shows no axe hitting it. Phase 280 (done: `src/character/held_item.gd`, `src/tests/suites/held_item_tests.gd`)
+attaches the selected item's mesh to `socket_weapon_r`, and its suite passes, so this is a regression or a gap the
+suite does not cover (the axe's model key, the socket on the current body rig, a grip or scale that hides the mesh,
+or the path from the hotbar to the held item in a real session).
+
+- Find why a selected axe is not drawn in a real session and fix it; add the missing case to the held-item suite
+  or a playtest-bot step so it cannot come back. Phase 280's host checks and sync stay as they are.
+- Working a resource (chop, mine, dig) plays a swing of the held tool that lands on the target: the swing is timed
+  to the work strikes (the same strike events that step the crack stage and shake the tree in
+  `src/world/work_marks.gd` / `work_marks_view.gd`), the character faces the target, and the strike frame lines up
+  with the shake and the hit sound. Other players see the same swing.
+- With bare hands, the existing bare-hand work clip is kept.
+
+**Acceptance criteria**
+- A test that failed before the fix: with a stone axe selected in the hotbar of a spawned player on the current
+  rig, a visible axe mesh is under `socket_weapon_r` (the real model, not the box fallback).
+- Suite: during a chop, each work strike starts one swing whose impact time matches the strike within one frame;
+  stopping the chop stops the swing.
+- Net harness step: client B sees client A's held axe and A's swing while A chops.
+- The look is a visual check, filed as an issue.
+
+## Phase 357 — A resource keeps its work: a half-chopped tree stays half chopped
+
+Owner's playtest, 2026-12-17: stopping a chop halfway and starting again starts from zero. Work progress is held per
+job (`src/world/work_marks.gd`), and the job ends when the player stops.
+
+- The host keeps the work done on each target (tree, boulder, ore, dug cell), keyed by the target, not by the job or
+  the player: starting again on the same target resumes from what is left, so stopping at half takes half the
+  time. Another player who works the same target continues the same progress.
+- The crack stage and shake (Phase 281 marks) show the kept progress when work resumes.
+- Kept progress fades: after a set time untouched (a fabric value, minutes) it decays back to zero, and it is
+  dropped when the target is gone or its chunk unloads, so the table stays bounded. Whether it survives a server
+  restart is decided in the phase (default: no, it is not saved).
+- The work time remaining is computed from the progress and the worker's current tool and skill, so a better tool
+  finishes the rest faster.
+
+**Acceptance criteria**
+- Suite (host): work a tree to 50 %, stop, start again: the job completes after half the full time (within one tick);
+  a second player resumes the first's progress; after the decay time it starts from zero; a felled tree leaves no
+  entry; the table never grows past the targets in loaded chunks.
+- Suite: the crack stage shown on resume matches the kept progress.
+- Net harness step: client A chops to half, stops, chops again and the tree falls in half the time.
+
+## Phase 358 — Books leave the technology window
+
+Owner's playtest, 2026-12-17: the technology window still lists books and blueprints under the tree (the
+books-and-blueprints list built under the tree in `src/ui/ui_windows.gd`, next to the details panel at ~427–442,
+fed by `writing_rows()` and `writing_actions()`), though Phase 332 moved writing them to the Writing
+Station (`src/ui/writing_window.gd`).
+
+- The technology window shows the tree and the selected technology's details only; the books-and-blueprints list
+  and its Write and Read actions are removed from it. Writing stays at the Writing Station; reading a book stays
+  where Phase 332 put it.
+- The space the list used goes to the tree. Locale keys and code used only by the removed list are deleted.
+
+**Acceptance criteria**
+- Suite: the built technology window has no books list and no Write/Read buttons; the Writing Station still lists
+  and writes books.
+- Locale check: every locale has the same keys; no key left unused.
+
+## Phase 359 — Research feedback beside the button, and no empty Requires line
+
+Owner's playtest, 2026-12-17: when a research is started without its materials, the notice shows under the window's
+title, far from the Research button; and the details show "Requires" (`ui.tech_requires`) even when the technology
+requires nothing.
+
+- The refusal notice (missing materials, and any other research refusal) shows next to the Research button, in pink
+  (a `WindowStyle` colour for errors, not a literal colour in the window code), and clears when the selection
+  changes or the research starts.
+- The Requires line is not drawn at all when the technology has no required technologies and no materials (no
+  label, no empty space).
+
+**Acceptance criteria**
+- Suite: a refused research puts the notice in the node beside the Research button, coloured with the error colour,
+  and not under the title; selecting another technology clears it.
+- Suite: a technology with no requirements has no Requires node; one with requirements shows it as before.
+
+## Phase 360 — Bigger ferrita boulders, and stone boulders that look different
+
+Owner's playtest, 2026-12-17: ferrita boulders could be bigger, and there should be plain stone boulders too, each
+looking different from the other. Boulders come from `src/terrain/boulders_rules.gd` (Phase 303: size, radius,
+`height = size * 0.6`, material ore or the biome's host rock).
+
+- Ferrita boulders get a larger size range, set in the `Boulders` fabric table (per material), not in code.
+- Stone boulders are a material of their own in the scatter, with their own share per biome, and give stone when
+  mined.
+- The two look different at a glance: their own terrain material layers (colour and texture; ferrita keeps its ore
+  look, stone is plain grey rock) and a different shape (stone rounder, ferrita blockier or more jagged), seeded so
+  the host and client agree.
+- The newcomer minimum (`newcomer`: minCount, minOreCount) keeps at least the same ferrita near the spawn.
+
+**Acceptance criteria**
+- Suite: the scatter's ferrita boulders fall in the new fabric size range; stone boulders appear at their share and
+  are laid with the stone material; the same seed gives the same boulders on two builds.
+- Suite: the newcomer minimum still holds; mining a stone boulder gives stone and a ferrita one gives ferrita.
+- The look is a visual check, filed as an issue.
+
+## Phase 361 — Fewer animals in the world
+
+Owner's playtest, 2026-12-17: animals are met too often. Population is a per-chunk chance, a density field and a
+host-only cap (`src/world/spawn_roll.gd`, Phase 44).
+
+- Lower the creature spawn chance per chunk (and the global cap to match) in the fabric, not in code, so animals
+  are noticeably rarer: start near half today's average count per loaded area and judge it in play.
+- Hunting and taming still work: the newcomer grounds (`src/world/newcomer_grounds.gd`) keep the creatures the
+  tutorial needs near the spawn.
+
+**Acceptance criteria**
+- Suite: over a seeded set of chunks, the average creature count is at most the new target and above zero; the
+  spawn values are read from the fabric.
+- Playtest bot `tutorial` step still finds the creature it needs.
+
+## Phase 362 — A progress bar for the research under way
+
+Owner's playtest, 2026-12-17: while a technology is being researched, nothing in the technology window shows how
+long is left.
+
+- The technology window shows a progress bar for the research under way, with the time left formatted for the
+  active locale, on the researching technology's details and on its node in the tree. It follows the host's research
+  state (start time and duration), so it is right after reopening the window or reconnecting.
+- When the research ends, the bar fills and the node shows as learned.
+
+**Acceptance criteria**
+- Suite: with a research started at t0 for d seconds, the bar reads (now − t0) / d, clamped; it is hidden when no
+  research runs; reopening the window shows the same value.
+- Locale check: the time-left text is a key with params in every locale.
+- The look is a visual check, filed as an issue.
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench
 
