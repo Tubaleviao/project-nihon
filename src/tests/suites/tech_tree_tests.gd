@@ -12,6 +12,7 @@ const ContentLocaleTests := preload("res://src/tests/suites/content_locale_tests
 const NEW_KEYS := ["ui.tech_state_researched", "ui.tech_state_researching", "ui.tech_state_available",
 	"ui.tech_state_locked", "ui.tech_fit", "ui.tech_select_hint", "ui.tech_cost", "ui.tech_time",
 	"ui.tech_requires", "ui.tech_unlocks"]
+const WindowStyle := preload("res://src/ui/window_style.gd")
 
 func register() -> void:
 	_run_test("tech tree: every technology's column is greater than each prerequisite's", _test_columns)
@@ -20,6 +21,8 @@ func register() -> void:
 	_run_test("tech tree: each requires edge is drawn exactly once, lit when researched", _test_edges_once)
 	_run_test("tech tree: zoom stays within its clamp and zooms around the cursor", _test_zoom)
 	_run_test("tech tree: fit and centre on the newest available technology", _test_fit_and_centre)
+	_run_test("tech tree (359): a refusal is told beside the Research button in the error colour; another selection clears it", _test_research_notice)
+	_run_test("tech tree (359): no Requires line for a technology with no requirements", _test_requires_line)
 	_run_test("tech tree: a node's state follows the player's research", _test_state_follows_research)
 	_run_test("tech tree: the detail panel shows cost, time, unlocks and a Research button when available", _test_detail_panel)
 	_run_test("tech tree: the books list is gone from the technology window (358) and the tree row has the room", _test_writing_list_height)
@@ -196,6 +199,56 @@ func _test_fit_and_centre() -> void:
 	assert_true((tree.to_canvas(tree.node_center(newest)) as Vector2).is_equal_approx(Vector2(250, 160)), "the view centres on it")
 	_free_all(parts)
 
+func _test_research_notice() -> void:
+	var parts := _new_tree_ui()
+	var ui = parts[0]
+	var tech = parts[3]
+	var tree = ui._tech_tree
+	tech.grant_points("", "craft", tech.research_cost("TechBasicSmithing"))
+	ui.open_window(ui.WINDOW_TECHNOLOGY)   # the refusal redraws the open window
+	ui.refresh_technology()
+	tree.select("TechBasicSmithing")
+	assert_true(ui._tech_detail.find_child("ResearchNotice", true, false) == null, "no notice before a refusal")
+	GameBus.research_resolved.emit({ "tech_id": "TechBasicSmithing", "success": false, "reason": "missing_materials", "status": "", "player_id": "" })
+	var notice := ui._tech_detail.find_child("ResearchNotice", true, false) as Label
+	assert_true(notice != null, "the refusal is shown")
+	if notice != null:
+		var btn: Button = ui._tech_detail.find_child("Research", true, false)
+		assert_true(btn != null and notice.get_parent() == btn.get_parent(), "in the node beside the Research button")
+		assert_eq(notice.get_theme_color("font_color"), WindowStyle.ERROR_COLOR, "in the error colour")
+		assert_eq(notice.text, I18n.reason_text("missing_materials"), "with the refusal's text")
+	assert_eq(ui._technology_feedback.text, "", "and not under the window's title")
+	tree.select("TechAlchemy")
+	assert_true(ui._tech_detail.find_child("ResearchNotice", true, false) == null, "selecting another technology clears it")
+	tree.select("TechBasicSmithing")
+	assert_true(ui._tech_detail.find_child("ResearchNotice", true, false) == null, "and it does not come back")
+	GameBus.research_resolved.emit({ "tech_id": "TechBasicSmithing", "success": false, "reason": "missing_materials", "status": "", "player_id": "" })
+	GameBus.research_resolved.emit({ "tech_id": "TechBasicSmithing", "success": true, "reason": "", "status": "researching", "player_id": "" })
+	assert_true(ui._tech_detail.find_child("ResearchNotice", true, false) == null, "a research that starts clears it")
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
+	_free_all(parts)
+
+func _test_requires_line() -> void:
+	var parts := _new_tree_ui()
+	var ui = parts[0]
+	var tech = parts[3]
+	var tree = ui._tech_tree
+	var none := ""
+	var some := ""
+	for id: String in GameData.TECHNOLOGIES:
+		var req: Array = tech.get_tech_data(id).get("requires", [])
+		if none == "" and req.is_empty():
+			none = id
+		if some == "" and not req.is_empty():
+			some = id
+	tree.select(none)
+	assert_true(ui._tech_detail.find_child("Requires", true, false) == null, "%s requires nothing: no Requires node" % none)
+	for t: String in _texts(ui._tech_detail):
+		assert_false(t.begins_with(I18n.t("ui.tech_requires", ["§"]).get_slice("§", 0)), "no Requires text either")
+	tree.select(some)
+	assert_true(ui._tech_detail.find_child("Requires", true, false) != null, "%s requires something: the line is drawn" % some)
+	_free_all(parts)
+
 func _test_state_follows_research() -> void:
 	var parts := _new_tree_ui()
 	var ui = parts[0]
@@ -255,7 +308,7 @@ func _test_detail_panel() -> void:
 	assert_true(cost_line, "its cost in research points")
 	for rid in data.get("unlocks", []):
 		assert_true(texts.has(I18n.content("recipe", str(rid))), "the unlocked recipe %s is shown (icon tooltip or name)" % rid)
-	var btn: Button = ui._tech_detail.get_node_or_null("Research")
+	var btn: Button = ui._tech_detail.find_child("Research", true, false)
 	assert_true(btn != null and not btn.disabled, "an available technology has a Research button")
 	var asked: Array = []
 	var on_req := func(id: String) -> void: asked.append(id)
@@ -264,7 +317,7 @@ func _test_detail_panel() -> void:
 	GameBus.research_requested.disconnect(on_req)
 	assert_eq(asked, ["TechBasicSmithing"], "it sends the research request (the host checks it)")
 	tree.select("TechMasterForge")
-	assert_true(ui._tech_detail.get_node_or_null("Research") == null, "a locked technology has no Research button")
+	assert_true(ui._tech_detail.find_child("Research", true, false) == null, "a locked technology has no Research button")
 	_free_all(parts)
 
 ## Lays the Technology content out at its minimum size (no frames run in the suite) and returns the tree row's height.

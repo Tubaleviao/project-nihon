@@ -7,6 +7,8 @@ const MARGIN := 16.0
 const BODY_FONT := 15
 const BG := Color(0.11, 0.12, 0.15, 1.0)
 const BORDER := Color(0.32, 0.34, 0.40, 1.0)
+## Phase 359 — the colour of a refusal or an error shown in a window (pink), never a literal in the window code.
+const ERROR_COLOR := Color(1.0, 0.55, 0.62, 1.0)
 ## The window chrome, built by `_build_window` from these: inner margin on every side, gap between title bar and body,
 ## and the room reserved for the title bar (its real height is checked against this by the window rules tests).
 const PAD := 12

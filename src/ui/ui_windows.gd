@@ -8,6 +8,7 @@ const AdminPanelScript := preload("res://src/ui/admin_panel.gd")
 const WritingRules := preload("res://src/technology/writing_rules.gd")
 const TechTreeView := preload("res://src/ui/tech_tree_view.gd")
 const ItemTooltip := preload("res://src/ui/item_tooltip.gd")
+const WindowStyle := preload("res://src/ui/window_style.gd")
 
 func _init(slice: Node) -> void:
 	sl = slice
@@ -485,6 +486,8 @@ func refresh_tech_detail() -> void:
 		sl._tech_detail.remove_child(child)
 		sl._retire(child)
 	var id: String = "" if sl._tech_tree == null else str(sl._tech_tree.selected)
+	if str(sl._tech_notice.get("tech", id)) != id:
+		sl._tech_notice = {}   # Phase 359 — another selection clears the refusal
 	var r: Dictionary = {}
 	for row: Dictionary in sl.technology_rows():
 		if str(row["id"]) == id:
@@ -499,7 +502,11 @@ func refresh_tech_detail() -> void:
 	_detail_label(sl.I18n.t("ui.tech_cost", [sl.I18n.number(int(r["points_cost"])), r["cost"] if str(r["cost"]) != "" else "—"]))
 	_detail_label(sl.I18n.t("ui.tech_time", [sl.I18n.number(int(r["duration"]))]))
 	var req_arr: Array = r.get("requires", [])
-	_detail_label(sl.I18n.t("ui.tech_requires", [sl.I18n.content_list("tech", req_arr) if req_arr.size() > 0 else "—"]))
+	# Phase 359 — no required technologies and no materials: no Requires line at all, no empty space. (The materials
+	# are the Cost line's; a technology that needs only materials has nothing to name here.)
+	if req_arr.size() > 0:
+		var req := _detail_label(sl.I18n.t("ui.tech_requires", [sl.I18n.content_list("tech", req_arr)]))
+		req.name = "Requires"
 	var unlocks := HBoxContainer.new()
 	unlocks.add_theme_constant_override("separation", 4)
 	var head := Label.new()
@@ -522,12 +529,26 @@ func refresh_tech_detail() -> void:
 		unlocks.add_child(rect)
 	sl._tech_detail.add_child(unlocks)
 	if str(r["state"]) == TechTreeView.STATE_AVAILABLE:
+		var btn_row := HBoxContainer.new()
+		btn_row.name = "ResearchRow"
+		btn_row.add_theme_constant_override("separation", 8)
 		var btn := Button.new()
 		btn.name = "Research"
 		btn.text = sl.I18n.t("ui.research")
 		btn.disabled = not bool(r["can_research"])
 		btn.pressed.connect(sl._on_research_pressed.bind(id))
-		sl._tech_detail.add_child(btn)
+		btn_row.add_child(btn)
+		# Phase 359 — the refusal of this technology's research is told right beside the button, in the error colour;
+		# another selection clears it.
+		if str(sl._tech_notice.get("tech", "")) == id:
+			var notice := Label.new()
+			notice.name = "ResearchNotice"
+			notice.text = str(sl._tech_notice["text"])
+			notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			notice.add_theme_color_override("font_color", WindowStyle.ERROR_COLOR)
+			btn_row.add_child(notice)
+		sl._tech_detail.add_child(btn_row)
 		if str(r["reason"]) != "":
 			_detail_label(sl.I18n.reason_text(str(r["reason"])))
 

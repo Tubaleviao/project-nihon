@@ -190,6 +190,8 @@ var station_id: String = ""
 var station_type: String = ""
 var _repair_feedback: Label = null
 var _technology_feedback: Label = null
+## Phase 359 — the last research refusal: { tech: id, text } shown beside that technology's Research button; {} = none.
+var _tech_notice: Dictionary = {}
 # Phase 270 — the technology tree (zoom canvas), its toolbar balance and the selected node's details.
 var _tech_tree: Control = null
 var _tech_balance: Label = null
@@ -1170,7 +1172,13 @@ func _on_research_resolved(result: Dictionary) -> void:
 			var key := "ui.tech_unlocked" if str(result.get("status", "")) == "unlocked" else "ui.researching"  # Phase 209: a read book
 			_technology_feedback.text = I18n.t(key, [I18n.content("tech", str(result.get("tech_id", "")))])
 		else:
-			_technology_feedback.text = "%s: %s" % [I18n.content("tech", str(result.get("tech_id", ""))), I18n.reason_text(str(result.get("reason", "?")))]
+			_technology_feedback.text = ""
+	if _belongs_to_local_player(result) and str(result.get("reason", "")) != "discovered":
+		# Phase 359 — a refusal is told beside the Research button of its technology; a start clears it.
+		if result.get("success", false):
+			_tech_notice = {}
+		else:
+			_tech_notice = { "tech": str(result.get("tech_id", "")), "text": I18n.reason_text(str(result.get("reason", "?"))) }
 	if is_window_open(WINDOW_TECHNOLOGY): refresh_technology()   # a closed window is redrawn when it opens (`refresh_all`)
 
 func _on_research_points_synced(player_id: String, _points: int) -> void:
