@@ -189,7 +189,6 @@ var station_slice: Node = null
 var station_id: String = ""
 var station_type: String = ""
 var _repair_feedback: Label = null
-var _technology_box: VBoxContainer = null
 var _technology_feedback: Label = null
 # Phase 270 — the technology tree (zoom canvas), its toolbar balance and the selected node's details.
 var _tech_tree: Control = null
@@ -1433,16 +1432,7 @@ func _build_technology_content() -> Control:
 	_technology_feedback.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(_technology_feedback)
 	_m2.build_tech_tree(vbox)
-	var scroll := ScrollContainer.new()
-	scroll.name = "TechWritingScroll"
-	scroll.custom_minimum_size = Vector2(0, _m2.TECH_WRITING_MIN_HEIGHT)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_technology_box = VBoxContainer.new()
-	_technology_box.add_theme_constant_override("separation", 4)
-	_technology_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_technology_box)
-	vbox.add_child(scroll)
-	return vbox
+	return vbox   # Phase 358 — the tree and its details only; books are written at the Writing Station
 
 func _build_trade_content() -> Control:
 	return _m2.build_trade_content()
