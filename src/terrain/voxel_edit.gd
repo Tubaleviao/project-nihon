@@ -11,6 +11,7 @@ const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
+const ToolRefusal := preload("res://src/core/tool_refusal.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
@@ -31,6 +32,10 @@ var _fill_memo: Variant = null
 
 ## Phase 303: false lets bare hands take natural rock (a fixture of tests about something else than tools).
 var pick_only := true
+## Phase 363: false lets bare hands (or a pick) dig soil. The unit suite starts every slice with it off
+## (`shovel_only_default`), so only the tests about the rule turn it on; the game never changes it.
+static var shovel_only_default := true
+var shovel_only := shovel_only_default
 
 func _init(slice: Node) -> void:
 	s = slice
@@ -97,9 +102,11 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		quantity = int(yielded["quantity"])
 		vein = yielded["vein"]
 		host_rock = bool(yielded.get("host", false))
-		if needs_pick(true, material, inventory):   # Phase 303: bare hands and a shovel do not take rock or ore
+		# Phase 303: bare hands and a shovel do not take rock or ore. Phase 363: only a shovel digs soil.
+		var missing_tool := tool_refusal(true, material, inventory)
+		if missing_tool != "":
 			if not s._is_remote_actor(player_id):
-				GameBus.system_message.emit(BouldersRules.needs_pick_key(), [], player_id)
+				GameBus.system_message.emit(ToolRefusal.notice_key(missing_tool), [], player_id)
 			return { "success": false, "material": "", "quantity": 0, "position": world_pos, "player_id": player_id }
 
 	# Tool durability: mining consumes the held pick. A broken pick blocks the
@@ -1184,6 +1191,7 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 ##                    is that clan's
 ##   no_permission    a placed block whose structure lets the actor edit but not take apart (`plan_mine`)
 ##   needs_pick       natural rock or ore with no working pick in hand (Phase 303)
+##   needs_shovel     natural soil with no working shovel in hand (Phase 363: no bare-hands digging, nor with a pick)
 ## A placed block of someone else's is not refused here: a hit on it damages it (Phase 205), however long it takes.
 ## A brush checks every tile it would cut, so a dig beside a circle never reaches into it. A dig never claims land.
 func dig_refusal(player_id: String, world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> String:
@@ -1212,8 +1220,9 @@ func dig_refusal(player_id: String, world_pos: Vector3, normal: Vector3, exact: 
 	var where := land_refusal(player_id, tiles)
 	if where != "":
 		return where
-	if needs_pick(true, str(tgt["material"]), inventory):
-		return "needs_pick"
+	var missing_tool := tool_refusal(true, str(tgt["material"]), inventory)
+	if missing_tool != "":
+		return missing_tool
 	return "pack_full" if no_room(inventory, str(tgt["material"])) else ""
 
 ## A pack with no room for even one unit of `material`: a dig or mine is refused at its start, before any time is
@@ -1246,6 +1255,19 @@ func dig_context(player_id: String, world_pos: Vector3, normal: Vector3, exact: 
 	return "tile=%d,%d aim_y=%.2f top=%.2f newcomer_zone=%s foreign_circle=%d target=%s" % [tile.x, tile.y, world_pos.y,
 		s.column_top_at_tile(tile), str(NewcomerGrounds.in_claim_zone(s._world_seed(), xz.x, xz.y)), circle,
 		"none" if tgt.is_empty() else "%s:%s" % ["natural" if bool(tgt["natural"]) else "placed", str(tgt["material"])]]
+
+## Phase 363 — the tool a natural `material` wants and `inventory` does not hold: "needs_pick" (rock or ore, Phase 303),
+## "needs_shovel" (soil: only a shovel digs it, never bare hands or a pick), else "". Placed blocks keep their own rules.
+func tool_refusal(natural: bool, material: String, inventory: Node) -> String:
+	if needs_pick(natural, material, inventory):
+		return "needs_pick"
+	if needs_shovel(natural, material, inventory):
+		return "needs_shovel"
+	return ""
+
+## Phase 363 — true when a natural `material` is soil (the table's `dig` action) and `inventory` holds no shovel.
+func needs_shovel(natural: bool, material: String, inventory: Node) -> bool:
+	return shovel_only and natural and WorkTime.action_for_material(material) == "dig" and _held_shovel(inventory) == ""
 
 ## Phase 303 — only a pick takes natural rock or ore: true when the yield of a natural `material` is rock or ore
 ## and `inventory` holds no working pick. Placed blocks keep their own rules (`StructureSlice.plan_mine`).

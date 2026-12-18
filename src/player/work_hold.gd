@@ -288,6 +288,7 @@ func _on_started(key: String, duration: float, action: String, material: String)
 ## Phase 325 — the host refused the start: the hold stops before any bar fills and restarts only on a fresh press
 ## (or a chained dig's next target). An answer that comes once the bar runs belongs to a start already left.
 ## Review: an answer naming another tile than the current target's belongs to a start already left.
+## Phase 363 — a tree start refused for its tool names the tree; only the tree still aimed at stops.
 func _on_refused(_reason: String, at: Dictionary) -> void:
 	if _target.is_empty() or _started:
 		return

@@ -372,7 +372,9 @@ combat.refuse.weapon_tier,Needs a weapon of {0} tier.,Exige uma arma de nível {
 combat.refuse.skill_tier,Needs {0} at {1} tier.,Exige {0} no nível {1}.
 hud.carcass.harvest,X: harvest {0} · Z: carry,X: coletar {0} · Z: carregar
 hud.carcass.needs,Needs a {0} in hand to work this body · Z: carry,Precisa de {0} na mão para trabalhar este corpo · Z: carregar
+hold.needs_axe,Needs an axe in hand to chop a tree,Precisa de um machado na mão para cortar uma árvore
 hold.needs_pick,Needs a pick in hand to mine rock,Precisa de uma picareta na mão para minerar rocha
+hold.needs_shovel,Needs a shovel in hand to dig the ground,Precisa de uma pá na mão para cavar o chão
 hud.carcass.carrying,Z: put the body down,Z: largar o corpo
 hud.carcass.empty,Nothing left to take · Z: carry,Nada mais a aproveitar · Z: carregar
 hud.carcass.refused.out_of_range,Too far from the body.,Longe demais do corpo.

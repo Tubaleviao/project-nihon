@@ -67,9 +67,10 @@ const MATERIAL_TRAITS = {
 }
 
 const WORK_TRAITS = {
-  fell:     { bareHands: true,  ways: [{ traits: { Sharp: {}, Blunt: { grade: 'heavy' } }, speed: 1.0 }] },
-  mine:     { bareHands: true,  ways: [{ traits: { Piercing: {}, Blunt: {} }, speed: 1.0 }] },
-  dig:      { bareHands: true,  ways: [{ traits: { Broad: {} }, speed: 1.0 }] },
+  // Phase 363 — gathering needs the right tool: no bare-hands felling, mining or digging (an axe, a pick, a shovel).
+  fell:     { bareHands: false, ways: [{ traits: { Sharp: {}, Blunt: { grade: 'heavy' } }, speed: 1.0 }] },
+  mine:     { bareHands: false, ways: [{ traits: { Piercing: {}, Blunt: {} }, speed: 1.0 }] },
+  dig:      { bareHands: false, ways: [{ traits: { Broad: {} }, speed: 1.0 }] },
   build:    { bareHands: false, ways: [{ category: 'hammer', traits: {}, speed: 1.0 }] },
   pave:     { bareHands: false, ways: [{ category: 'shovel', traits: { Broad: {} }, speed: 1.0 }] }, // Phase 235: lays a road
   fish:     { bareHands: false, ways: [{ category: 'rod', traits: {}, speed: 1.0 }] }, // Phase 322: a rod, never bare hands

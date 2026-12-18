@@ -22,6 +22,9 @@ func register() -> void:
 	_run_test("stone tools: digging soil wears a held shovel, mining rock wears the pick, host rock drops loose stones", _test_dig_wear_and_stones)
 	_run_test("stone tools: a loose stone is decided by the span's position at the fabric chance", _test_loose_stone_rate)
 	_run_test("stone tools: a felled tree drops branches beside its wood, bare-handed too", _test_fell_branches)
+	_run_test("stone tools: only a shovel digs soil: bare hands and a pick are refused with needs_shovel (Phase 363)", _test_shovel_only)
+	_run_test("stone tools: only an axe fells a tree: bare hands and a sword are refused with needs_axe (Phase 363)", _test_axe_only)
+	_run_test("stone tools: a missing-tool refusal has its notice in every locale and a tree refusal names the tree (Phase 363)", _test_tool_refusal_lines)
 	_run_test("stone tools: with a stone pick and a ferrite pick held, the ferrite one is used", _test_fastest_tool)
 	_run_test("stone tools: a discovery technology cannot be researched, so holding its inputs still discovers it", _test_discovery_not_researched)
 
@@ -442,3 +445,93 @@ func _test_chained_dig_host() -> void:
 	host.cancel("")
 	v.free()
 	inv.free()
+
+## Phase 363 — the host refuses a soil dig without a shovel at the start (with its notice) and at the completion; a
+## pick does not dig soil either. The suite turns the rule off for other tests; this one turns it back on.
+func _test_shovel_only() -> void:
+	var WorkHost := preload("res://src/core/work_host.gd")
+	var v := _make_voxel()
+	v.is_authoritative = true
+	v._edit.shovel_only = true
+	var inv := InventorySlice.new()
+	add_child(inv)
+	inv._max_weight = 1.0e9
+	v.inventory_slice = inv
+	var hand := _rig_hand(inv)
+	var host := WorkHost.new()
+	host.voxel_slice = v
+	var told: Array = []
+	var cb := func(key: String, _params: Array, _pid: String) -> void: told.append(key)
+	GameBus.system_message.connect(cb)
+	var top := Vector3(16.25, 2.0, 16.25)
+	assert_true(host.resolve("", "block", "", top, Vector3.UP, {}).is_empty(), "bare hands cannot dig soil")
+	assert_eq(host.last_refusal, "needs_shovel", "the reason is the missing shovel")
+	assert_true(told.has("hold.needs_shovel"), "the host tells the worker a shovel is needed")
+	inv.add_item("StonePick", 1)
+	hand["item"] = "StonePick"
+	assert_true(host.resolve("", "block", "", top, Vector3.UP, {}).is_empty(), "a pick does not dig soil")
+	assert_eq(v._edit.dig_refusal("", top, Vector3.UP), "needs_shovel", "the start check names the shovel for a pick too")
+	assert_false(bool(v.mine_block(top, Vector3.UP, "")["success"]), "the completion refuses a pick on soil too")
+	assert_eq(v.column_top_at_tile(Vector2i(32, 32)), 2.0, "and the ground is untouched")
+	inv.add_item("StoneShovel", 1)
+	hand["item"] = "StoneShovel"
+	var t := host.resolve("", "block", "", top, Vector3.UP, {})
+	assert_eq(str(t.get("action", "")), "dig", "a shovel digs soil")
+	assert_eq(host.last_refusal, "", "with no refusal")
+	assert_true(bool(v.mine_block(top, Vector3.UP, "")["success"]), "and the completion digs it")
+	GameBus.system_message.disconnect(cb)
+	v.free()
+	inv.free()
+
+## Phase 363 — the host refuses a tree start without an axe (with its notice); `chop_tree` refuses too, so no path fells
+## a tree by hand. A sword is not an axe.
+func _test_axe_only() -> void:
+	var WorkHost := preload("res://src/core/work_host.gd")
+	var reg := PlayerRegistry.new()
+	add_child(reg)
+	reg.set_local_player("host")
+	reg.ensure_player("p1")
+	var t := _make_tree_slice()
+	t.player_registry = reg
+	t.axe_only = true
+	t.spawn_for_chunk(Vector2i(0, 0))
+	var tid := str(t.get_all_trees()[0]["tree_id"])
+	var inv: Node = reg.get_inventory("p1")
+	var hand := _rig_hand(inv)
+	var host := WorkHost.new()
+	host.tree_slice = t
+	var told: Array = []
+	var cb := func(key: String, _params: Array, _pid: String) -> void: told.append(key)
+	GameBus.system_message.connect(cb)
+	assert_false(bool(host.start("p1", "tree", tid, Vector3.ZERO, Vector3.UP, {}, 0.0)["ok"]), "bare hands cannot start a chop")
+	assert_eq(host.last_refusal, "needs_axe", "the reason is the missing axe")
+	assert_true(told.has("hold.needs_axe"), "the host tells the worker an axe is needed")
+	assert_eq(str(t.chop_tree(tid, "p1")["reason"]), "needs_axe", "the completion refuses bare hands too")
+	inv.add_item("FerriteShortSword", 1)
+	hand["item"] = "FerriteShortSword"
+	assert_true(host.resolve("p1", "tree", tid, Vector3.ZERO, Vector3.UP, {}).is_empty(), "a sword does not fell a tree")
+	assert_eq(str(t.get_tree_record(tid)["state"]), "standing", "the tree still stands")
+	inv.add_item("StoneAxe", 1)
+	hand["item"] = "StoneAxe"
+	assert_eq(str(host.resolve("p1", "tree", tid, Vector3.ZERO, Vector3.UP, {}).get("action", "")), "chop", "an axe starts the chop")
+	assert_true(bool(t.chop_tree(tid, "p1")["success"]), "and fells the tree")
+	GameBus.system_message.disconnect(cb)
+	t.free()
+	reg.free()
+
+## Phase 363 — every missing-tool notice is a catalog line in both locales, the reasons are silent `work.refused`
+## lines (the notice tells them), and a refused tree start round-trips its tree id through the packet.
+func _test_tool_refusal_lines() -> void:
+	var WorkRefusal := preload("res://src/core/work_refusal.gd")
+	var I18n := preload("res://src/core/i18n.gd")
+	for reason in WorkRefusal.TOOL_REASONS:
+		var key := WorkRefusal.notice_key(reason)
+		assert_true(key != "", "%s has a notice" % reason)
+		assert_eq(WorkRefusal.key(reason), "", "%s has no work.refused line of its own" % reason)
+		for loc in ["en", "pt_BR"]:
+			TranslationServer.set_locale(loc)
+			assert_true(I18n.t(key) != key, "%s reads in %s" % [key, loc])
+	TranslationServer.set_locale("en")
+	var p := WorkRefusal.packet("needs_axe", Vector3.ZERO, Vector3.UP, {}, "tree-7")
+	assert_eq(WorkRefusal.at_of(p), { "tree": "tree-7" }, "a tree refusal names its tree")
+	assert_eq(WorkRefusal.at_of({ "tree": 5 }), {}, "a malformed tree id reads as nothing")

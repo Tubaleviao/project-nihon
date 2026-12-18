@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:9b93892c0f97590ff1709e7e0d252daac730b85d83db21715b9cd6294916f6f0",
+  "schemaHash": "sha256:6e813642ab27bfa3876611ec4e0f1c87a6c338f93c3620c0faf6771b6be3239b",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -48537,7 +48537,7 @@
             "pii": false,
             "defaultValue": {
               "fell": {
-                "bareHands": true,
+                "bareHands": false,
                 "ways": [
                   {
                     "traits": {
@@ -48551,7 +48551,7 @@
                 ]
               },
               "mine": {
-                "bareHands": true,
+                "bareHands": false,
                 "ways": [
                   {
                     "traits": {
@@ -48563,7 +48563,7 @@
                 ]
               },
               "dig": {
-                "bareHands": true,
+                "bareHands": false,
                 "ways": [
                   {
                     "traits": {
@@ -49053,7 +49053,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "How long gathering takes: a base time per material, the work each action wants (the held item's speed at it comes from Equipment.workTraits), and the slow factor of bare hands (also the speed of an item that cannot do the work).",
+        "description": "How long gathering takes: a base time per material, the work each action wants (the held item's speed at it comes from Equipment.workTraits), and the slow factor every tool must beat. Since Phase 363 no action can be done by bare hands: digging needs a shovel, mining a pick, chopping an axe.",
         "goal": "Make better equipment a felt step: timed, held work instead of one-click gathering (Phase 259)",
         "fields": {
           "id": {

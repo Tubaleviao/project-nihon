@@ -63,8 +63,9 @@ func _test_fell_rule() -> void:
 	assert_eq(EquipmentRules.spec_work_speed(sharp_light, "fell"), 0.0, "Sharp with light Blunt fells nothing")
 	var sharp_only := { "category": "knife", "traits": { "Sharp": { "strength": 1.0 } }, "material": "" }
 	assert_eq(EquipmentRules.spec_work_speed(sharp_only, "fell"), 0.0, "Sharp alone fells nothing")
-	assert_true(EquipmentRules.bare_hands_can("fell"), "and it chops at bare-hands speed instead")
-	assert_eq(WorkTime.speed("chop", "FerriteShortSword"), WorkTime.bare_hands_speed(), "a sword chops like bare hands")
+	# Phase 363 — no gathering work is done by bare hands, so an item that cannot fell cannot chop at all.
+	for w in ["fell", "mine", "dig"]:
+		assert_false(EquipmentRules.bare_hands_can(w), "bare hands cannot %s (Phase 363)" % w)
 
 func _test_mine_rule() -> void:
 	for item in GameData.ITEMS:

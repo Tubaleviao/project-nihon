@@ -21,7 +21,7 @@ expect('a material with no time fails', (d) => { delete d.workSeconds.Soil; }, /
 expect('a zero time fails', (d) => { d.workSeconds.Ashite = 0; }, /workSeconds\.Ashite is missing/);
 expect('an item no faster than bare hands fails', (d, r) => { d.bareHandsSpeed = 0.99; r.itemWorks.FerritePick = { mine: 0.5 }; }, /FerritePick does mine at 0\.5: it must beat bare hands/);
 expect('an action naming no work fails', (d) => { d.actions.mine.work = 'spoon'; }, /actions\.mine\.work "spoon" is not a work/);
-expect('an action whose work bare hands cannot do fails', (d) => { d.actions.mine.work = 'dissect'; }, /cannot be done by bare hands/);
+expect('an action whose work bare hands can do fails (Phase 363)', (d, r) => { r.works.mine.bareHands = true; }, /actions\.mine\.work "mine" can be done by bare hands/);
 expect('a family no action works fails', (d) => { delete d.actions.chop; }, /no action works the wood family/);
 expect('the stone shovel unable to dig fails', (d, r) => { delete r.itemWorks.StoneShovel; }, /StoneShovel cannot dig/);
 // Phase 290 — a digger slower than the stone shovel is rejected (a made-up forged shovel stands in for the next one).

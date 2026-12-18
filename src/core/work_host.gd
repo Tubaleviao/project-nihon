@@ -8,8 +8,9 @@ const WorkSession := preload("res://src/core/work_session.gd")
 const WorkMarks := preload("res://src/world/work_marks.gd")
 const Diag := preload("res://src/core/diag.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
-const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
+const ToolRefusal := preload("res://src/core/tool_refusal.gd")
+const TreeSlice := preload("res://src/world/tree_slice.gd")
 
 var sessions := WorkSession.new()
 ## Phase 357 — seconds, for a cancel (a start and a claim carry their own `now`); the suite sets a fake clock.
@@ -78,6 +79,11 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		skill_action = action
 		inventory = tree_slice.inventory_for(player_id)
 		registry = tree_slice.player_registry
+		# Phase 363 — only an axe fells a tree: no work bar starts for bare hands or an item that cannot fell.
+		if bool(tree_slice.get("axe_only") if "axe_only" in tree_slice else TreeSlice.axe_only_default) and WorkTime.held_tool(inventory, action) == "":
+			last_refusal = "needs_axe"
+			GameBus.system_message.emit(ToolRefusal.notice_key(last_refusal), [], player_id)
+			return {}
 		# A pack with no room for the wood is refused before any time is spent (`chop_tree` would refuse the felling).
 		if inventory != null and inventory.has_method("can_add_items") and not inventory.can_add_items({ material: tree_slice.CHOP_YIELD }):
 			last_refusal = "pack_full"
@@ -99,12 +105,12 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		registry = voxel_slice.player_registry
 		# Phase 325 — every check a dig can fail is made here, before any time is spent (and again at the completion,
 		# which resolves the same way): the land, the block's structure, the tool. Phase 303: only a pick takes natural
-		# rock or ore; no work bar starts for hands or a shovel.
+		# rock or ore; no work bar starts for hands or a shovel. Phase 363: only a shovel digs soil.
 		var why: String = voxel_slice._edit.dig_refusal(player_id, pos, normal, exact)
 		if why != "":
 			last_refusal = why
-			if why == "needs_pick":
-				GameBus.system_message.emit(BouldersRules.needs_pick_key(), [], player_id)
+			if ToolRefusal.REASONS.has(why):
+				GameBus.system_message.emit(ToolRefusal.notice_key(why), [], player_id)
 			return {}
 		# `mine_block` spends the held pick on any block and the axe only when no pick is held, so a wood block
 		# is timed with the pick when one is held.
@@ -177,7 +183,7 @@ func claim_refusal(session: Dictionary, t: Dictionary, kind: String = "block") -
 	if t.is_empty():
 		if CLAIM_REFUSALS.has(last_refusal):
 			return "claimed"
-		return "changed" if kind == "block" and last_refusal != "needs_pick" else "refused"
+		return "changed" if kind == "block" and not ToolRefusal.REASONS.has(last_refusal) else "refused"
 	if str(session.get("target", "")) != str(t["key"]) or str(session.get("plan", "")) != str(t.get("plan", "")):
 		return "changed"
 	return "refused"

@@ -41,6 +41,8 @@ static func action_work(action: String) -> String:
 	return str((_dict("actions").get(action, {}) as Dictionary).get("work", ""))
 
 ## Speed of `tool_item` ("" = bare hands) at `action`: its speed at the action's work, else bare hands.
+## Phase 363 — no gathering work is done by hand: the host refuses it before timing it (`VoxelEdit.tool_refusal`,
+## `WorkHost.resolve` for trees), so the bare-hands speed times only what a test fixture lets hands do.
 static func speed(action: String, tool_item: String) -> float:
 	var work := action_work(action)
 	if tool_item != "" and work != "":
