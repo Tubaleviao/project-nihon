@@ -15,6 +15,7 @@ const NativeBuilder := preload("res://src/terrain/native_builder.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
 const RecentServers := preload("res://src/menu/recent_servers.gd")
+const CreationRules := preload("res://src/character/creation_rules.gd")
 
 ## The explored map of a boot that is not a menu world (a client, the pre-menu save): one folder, per seed.
 const SHARED_REVEALED_DIR := "user://saves/client"
@@ -31,6 +32,9 @@ const MENU_JOIN_ARG := "--menu-join"
 const MENU_JOINED_LINE := "[Menu] joined from the main menu"
 const MENU_JOIN_TIMEOUT := 120.0
 const MENU_JOIN_SETTLE := 6.0
+## Phase 364 — the harness menu join's profile name, and the line it prints when the host still owed a creation.
+const MENU_JOIN_PROFILE_NAME := "Menuka"
+const MENU_JOIN_CREATION_LINE := "[Menu] menu join was offered the creation screen"
 var _menu_join_active: bool = false
 var _menu_join_done: bool = false
 
@@ -102,6 +106,9 @@ func _menu_join(addr: String) -> void:
 		root.get_tree().quit(1)
 		return
 	menu.recent_path = MENU_JOIN_RECENT   # Phase 364: the harness's login never lands in the player's own list
+	# Phase 364 — the menu join plays a character profile: the host maps it to a created character, no screen.
+	choice["profile"] = { "id": Crypto.new().generate_random_bytes(16).hex_encode(), "name": MENU_JOIN_PROFILE_NAME,
+		"gender": "feminine", "hair": "hair_f_bob", "hairColor": 129 }
 	_arm_menu_join(MENU_JOIN_TIMEOUT)
 	menu.start_requested.emit(choice)
 
@@ -122,7 +129,13 @@ func _arm_menu_join(timeout_s: float) -> void:
 			return
 		_menu_join_done = true
 		print(MENU_JOINED_LINE)
-		tree.create_timer(MENU_JOIN_SETTLE).timeout.connect(func() -> void: tree.quit(0)), CONNECT_ONE_SHOT)
+		tree.create_timer(MENU_JOIN_SETTLE).timeout.connect(func() -> void:
+			# Phase 364 — the profile's character entered created: no creation screen was owed.
+			if root._menu_profile.is_empty() or CreationRules.is_created(root._creation_wiring.own_state()):
+				tree.quit(0)
+			else:
+				print(MENU_JOIN_CREATION_LINE)
+				tree.quit(1)), CONNECT_ONE_SHOT)
 
 ## Phase 298 — `--menu-public-join`: the registry harness's client. It opens the Join page's Public servers tab
 ## (registries from `--registries`) and plays the tab as a player would:

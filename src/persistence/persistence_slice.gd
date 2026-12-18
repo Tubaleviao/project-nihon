@@ -89,8 +89,10 @@ const DEFAULT_SHUTDOWN_PATH   := "user://shutdown_requested"
 ## founder as a Hearth item. Phase 208 bumped it to 5: the record carries `chests` (chests and doors), and a
 ## record without them has each migrated settlement's stockpile turned into a clan chest at its hearth. Phase 226
 ## bumped it to 6: the record carries `roster` (each account's characters) and `local_character`, and a record
-## without them has every player id adopted as an account whose first character is itself.
-const WORLD_FORMAT_VERSION := 6
+## without them has every player id adopted as an account whose first character is itself. Phase 364 bumped it to 7:
+## each roster account may carry `profiles` (client profile id → character id) and the record a `world_id` (the id a
+## listen host signs its progress deltas with); a record without them maps profiles on first use and mints the id.
+const WORLD_FORMAT_VERSION := 7
 ## Where the region files live, relative to `server_save_dir`.
 const REGIONS_SUBDIR := "regions/"
 ## The version a record written before Phase 41 has: identifiable by the absence

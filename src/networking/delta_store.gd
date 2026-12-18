@@ -38,13 +38,19 @@ static var _presented_from := ""
 ## Keeps `delta` for its character; false when it is malformed, badly signed, issued to another key, names a
 ## character other than `own_character` (the one the host assigned us, when known) or would pass MAX_CHARACTERS.
 ## `current.json` is rewritten only for the character we play (`own_character`).
-static func store(delta: Variant, own_fingerprint: String, root: String = "", own_character: String = "") -> bool:
+## Phase 364 — `profile`: the active character profile's id; the delta is kept in that profile's folder, whatever host
+## character id it was issued to (every check above still applies), so a join presents the profile's deltas.
+static func store(delta: Variant, own_fingerprint: String, root: String = "", own_character: String = "", profile: String = "") -> bool:
 	if ProgressDelta.verify(delta) != "" or str(delta["playerKey"]) != own_fingerprint:
 		return false
 	root = _root(root)
 	var cid := _safe_id(str(delta["characterId"]))
 	if cid == "" or (own_character != "" and cid != own_character):
 		return false
+	if profile != "":
+		cid = _safe_id(profile)
+		if cid == "":
+			return false
 	var dir := root.path_join(cid)
 	if not DirAccess.dir_exists_absolute(dir) and DirAccess.get_directories_at(root).size() >= MAX_CHARACTERS:
 		return false

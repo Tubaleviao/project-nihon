@@ -135,6 +135,8 @@ func snapshot_own_record(player_id: String) -> Dictionary:
 	snapshot["equipment"] = own.get("equipment", {})
 	# Phase 181 — the creation state: the client offers the screen while it is "none".
 	snapshot["creation"] = own.get("creation", {})
+	# Phase 364 — why the join's profile could not create this character here (the screen opens prefilled with it).
+	snapshot["creation_refusal"] = root._registry.accounts.profile_refusal(player_id)
 	# The stored exact {chunk, local} goes out as stored, no float round trip (Phase 78); a legacy
 	# float-array record is re-encoded, and a record with no position stays empty so the client
 	# leaves its spawn alone.

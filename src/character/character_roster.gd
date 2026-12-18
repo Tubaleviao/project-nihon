@@ -27,8 +27,12 @@ const FALLBACK_REFUSALS := {
 const IN_PLAY_REFUSAL := "characters.refuse.in_play"
 ## Most accounts a world record may restore (a hand-edited record cannot grow the table without bound).
 const MAX_ACCOUNTS := 100000
+## Phase 364 — most character profiles one account may map on this server (a profile id is the client's to mint, so
+## the map is bounded like the character list; a profile past it is refused like a character past the limit).
+const MAX_PROFILES := 64
 
-## account -> { "characters": [character id, …] (oldest first), "last": character id, "played": { id: unix s } }
+## account -> { "characters": [character id, …] (oldest first), "last": character id, "played": { id: unix s },
+##              "profiles": { profile id: character id } (Phase 364, world format 7; absent in older records) }
 var _accounts: Dictionary = {}
 ## character id -> account
 var _owner: Dictionary = {}
@@ -100,6 +104,46 @@ func played_at(character_id: String) -> int:
 	var account := account_of(character_id)
 	return int((_accounts[account]["played"] as Dictionary).get(character_id, 0)) if account != "" else 0
 
+## Phase 364 — a client profile id: 32 lower-case hex digits (`ProfileStore` mints them).
+static func valid_profile_id(id: Variant) -> bool:
+	if not (id is String) or (id as String).length() != 32:
+		return false
+	for c in (id as String):
+		if not ((c >= "0" and c <= "9") or (c >= "a" and c <= "f")):
+			return false
+	return true
+
+## Phase 364 — the character of `account` the client profile `profile_id` is mapped to on this server, "" for none.
+## Only ever one of the account's own characters: a profile id is per account, never a way into another's.
+func character_of_profile(account: String, profile_id: String) -> String:
+	if not _accounts.has(account):
+		return ""
+	var cid := str((_accounts[account].get("profiles", {}) as Dictionary).get(profile_id, ""))
+	return cid if account_of(cid) == account else ""
+
+## Phase 364 — the profile a character of `account` is mapped from, "" for none.
+func profile_of_character(account: String, character_id: String) -> String:
+	if not _accounts.has(account):
+		return ""
+	var profiles: Dictionary = _accounts[account].get("profiles", {})
+	for p: String in profiles:
+		if str(profiles[p]) == character_id:
+			return p
+	return ""
+
+## Phase 364 — map `profile_id` to `character_id` of `account`, once: false when the id is malformed, the character
+## is not the account's, either side is already mapped, or the account is at MAX_PROFILES.
+func map_profile(account: String, profile_id: String, character_id: String) -> bool:
+	if not valid_profile_id(profile_id) or account_of(character_id) != account or account == "":
+		return false
+	if not _accounts[account].has("profiles"):
+		_accounts[account]["profiles"] = {}
+	var profiles: Dictionary = _accounts[account]["profiles"]
+	if profiles.has(profile_id) or profile_of_character(account, character_id) != "" or profiles.size() >= MAX_PROFILES:
+		return false
+	profiles[profile_id] = character_id
+	return true
+
 func account_count() -> int:
 	return _accounts.size()
 
@@ -158,6 +202,9 @@ func remove_character(character_id: String) -> String:
 	(a["played"] as Dictionary).erase(character_id)
 	if str(a["last"]) == character_id:
 		a["last"] = ""
+	var profile := profile_of_character(account, character_id)
+	if profile != "":
+		(a["profiles"] as Dictionary).erase(profile)   # Phase 364: the profile gets a fresh character next time
 	_owner.erase(character_id)
 	return account
 
@@ -226,6 +273,13 @@ func from_data(raw: Variant, valid_id: Callable = Callable()) -> void:
 		var last := str((a as Dictionary).get("last", ""))
 		if account_of(last) == account:
 			_accounts[account]["last"] = last
+		var profiles: Variant = (a as Dictionary).get("profiles", {})   # Phase 364 (world format 7)
+		if profiles is Dictionary:
+			var pids: Array = (profiles as Dictionary).keys()
+			pids.sort()
+			for p: Variant in pids:
+				if p is String and profiles[p] is String:
+					map_profile(account, p, profiles[p])   # malformed, foreign, doubled or past the cap: dropped
 		var key: Variant = (a as Dictionary).get("key", "")
 		if key is String and key != "":
 			set_key(account, key)   # a malformed or duplicate key is dropped: that account is claimable again by id only

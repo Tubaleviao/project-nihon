@@ -19,6 +19,9 @@ var _own_state: Dictionary = { "state": CreationRules.STATE_NONE }
 var _own_known: bool = false
 ## The screen is offered at most once per session (it stays reachable from the character sheet).
 var offered: bool = false
+## Phase 364 — why the host refused the menu profile's creation for this character ("" for none): the offered screen
+## opens prefilled with the profile and shows it. A listen host sets it at boot; a client reads it from the snapshot.
+var profile_refusal: String = ""
 
 func _connect_all() -> void:
 	connect_bus(GameBus.character_creation_intent, _on_creation_intent)
@@ -84,7 +87,22 @@ func maybe_offer() -> bool:
 		return false
 	offered = true
 	root._ui.show_creation(own_state())
+	prefill_from_profile()
 	return true
+
+## Phase 364 — the screen offered for a menu profile the host refused starts from the profile (name and choices) with
+## the refusal shown, so the player changes only what was refused. No-op without a profile or a screen.
+func prefill_from_profile() -> void:
+	var profile: Dictionary = root._menu_profile
+	var screen: Control = root._ui.creation_screen if root._ui != null else null
+	if profile.is_empty() or screen == null:
+		return
+	var c := CreationRules.intent_fields(profile)
+	screen.set_gender(str(c["gender"]))
+	screen.set_hair(str(c["hair"]))
+	screen.set_hair_color(int(c["hairColor"]))
+	screen.set_name_text(str(c["name"]))
+	screen.show_refusal(profile_refusal)
 
 ## Host: resolve a creation or skip for the local player ("") or a peer bound to its connection.
 func _on_creation_intent(action: String, creation: Dictionary, player_id: String) -> void:
@@ -117,6 +135,8 @@ func _on_creation_intent(action: String, creation: Dictionary, player_id: String
 func apply_own(data: Dictionary) -> void:
 	if not root._is_client:
 		return
+	if data.get("creation_refusal", null) is String:   # Phase 364
+		profile_refusal = str(data["creation_refusal"]).left(32)
 	if data.has("creation"):
 		_own_known = true
 		_own_state = CreationRules.sanitize_state(data["creation"])

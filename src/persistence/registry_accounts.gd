@@ -17,6 +17,12 @@ var _peer_accounts: Dictionary = {}
 var _peer_characters: Dictionary = {}
 ## Phase 228 — peer_id -> the player key fingerprint the connection proved it holds (`JoinAuth`).
 var _peer_keys: Dictionary = {}
+## Phase 364 — peer_id -> the client profile its join intent carried (`clean_profile`), consumed by `resolve`.
+var _peer_profiles: Dictionary = {}
+## Phase 364 — character id -> the refusal its profile's creation got here ("name_taken", …), for the screen it opens.
+var _profile_refusals: Dictionary = {}
+## Most refusals kept (one per character whose profile creation failed; cleared on success).
+const MAX_PROFILE_REFUSALS := 4096
 
 func _init(registry: Node) -> void:
 	reg = registry
@@ -31,6 +37,10 @@ func _init(registry: Node) -> void:
 func resolve(peer_id: int, claimed_id: String) -> Dictionary:
 	var wanted := str(_peer_characters.get(peer_id, ""))
 	_peer_characters.erase(peer_id)
+	var profile: Dictionary = _peer_profiles.get(peer_id, {})
+	_peer_profiles.erase(peer_id)
+	if not profile.is_empty():
+		wanted = ""   # Phase 364: the profile names the character, through this account's own map
 	var fp := str(_peer_keys.get(peer_id, ""))
 	var account := ""
 	if fp != "":
@@ -46,6 +56,12 @@ func resolve(peer_id: int, claimed_id: String) -> Dictionary:
 			GameBus.character_roster_synced.emit(peer_id, roster_view(account, "play", "unknown", wanted))
 			return {}
 		player_id = wanted if wanted != "" else reg.roster.last_of(account)
+		if not profile.is_empty():
+			var made := profile_character(account, profile)
+			if made.has("reason"):
+				GameBus.character_roster_synced.emit(peer_id, roster_view(account, "play", str(made["reason"])))
+				return {}
+			player_id = str(made["id"])
 		if player_id == "":
 			# Every character was deleted: a join with no choice makes a fresh one.
 			player_id = reg.mint_player_id()
@@ -59,9 +75,15 @@ func resolve(peer_id: int, claimed_id: String) -> Dictionary:
 		reg.roster.add_character(account, player_id)
 		if fp != "":
 			reg.roster.set_key(account, fp)
+		if not profile.is_empty():
+			player_id = str(profile_character(account, profile).get("id", player_id))   # the fresh first character
 	_peer_accounts[peer_id] = account
 	reg.roster.note_played(player_id, int(Time.get_unix_time_from_system()))
-	return { "player_id": player_id, "account": account, "reconnected": reg.has_player(player_id) }
+	var reconnected: bool = reg.has_player(player_id)
+	if not profile.is_empty():
+		reg.ensure_player(player_id)
+		apply_profile_creation(player_id, profile)
+	return { "player_id": player_id, "account": account, "reconnected": reconnected }
 
 ## Phase 228 — a connection proved it holds the key `fingerprint`. A key no account is bound to may bring the id a
 ## pre-Phase-228 client cached (`legacy_id`, `bindOnFirstKey`): an account no key is bound to yet is bound to this
@@ -98,9 +120,87 @@ func note_character_choice(peer_id: int, character_id: String) -> void:
 	else:
 		_peer_characters.erase(peer_id)
 
+## Phase 364 — remember the client profile a connection's join intent carried (untrusted: see `clean_profile`). A
+## malformed one is dropped, so the join goes on as one without a profile.
+func note_profile_choice(peer_id: int, raw: Variant) -> void:
+	var clean := clean_profile(raw)
+	if clean.is_empty():
+		_peer_profiles.erase(peer_id)
+	else:
+		_peer_profiles[peer_id] = clean
+
+## Phase 364 — a profile as the wire or the menu carries it ({ id, name, gender, hair, hairColor }), checked: the id is
+## 32 lower-case hex digits, every text field a string of at most `CreationRules.MAX_FIELD_LEN`, no more than 8 keys;
+## the choice fields go through `CreationRules.intent_fields`. {} when any check fails. Whether the name and choice
+## pass is `create_character`'s call, so a refused one still names its character.
+static func clean_profile(raw: Variant) -> Dictionary:
+	if not (raw is Dictionary) or (raw as Dictionary).size() > 8:
+		return {}
+	var d: Dictionary = raw
+	if not CharacterRoster.valid_profile_id(d.get("id", null)):
+		return {}
+	for k in ["name", "gender", "hair"]:
+		if not (d.get(k, null) is String) or str(d[k]).length() > CreationRules.MAX_FIELD_LEN:
+			return {}
+	var c := CreationRules.intent_fields(d)
+	c["name"] = CreationRules.normalize_name(str(c["name"]))
+	c["id"] = str(d["id"])
+	return c
+
+## Phase 364 — the character of `account` that `profile` enters as, mapped once and for good: the one it is mapped
+## to; else (a profile this server has not seen) a created character of the account with the profile's name that no
+## profile maps yet (a character made before profiles); else an unmapped character never entered and never created
+## (a fresh account's first); else a new one. { id } or { reason } (`limit`, `unknown`).
+func profile_character(account: String, profile: Dictionary) -> Dictionary:
+	var pid := str(profile.get("id", ""))
+	if account == "" or not CharacterRoster.valid_profile_id(pid):
+		return { "reason": "unknown" }
+	var mapped: String = reg.roster.character_of_profile(account, pid)
+	if mapped != "":
+		return { "id": mapped }
+	var skel := CreationRules.skeleton(CreationRules.normalize_name(str(profile.get("name", ""))))
+	var fresh := ""
+	for c: String in reg.roster.characters_of(account):
+		if reg.roster.profile_of_character(account, c) != "":
+			continue
+		var state := _creation_for_list(c)
+		if CreationRules.is_created(state) and skel != "" and CreationRules.skeleton(str(state["name"])) == skel:
+			return { "id": c } if reg.roster.map_profile(account, pid, c) else { "reason": "limit" }
+		if fresh == "" and CreationRules.should_offer(state) and reg.roster.played_at(c) == 0:
+			fresh = c
+	if fresh == "":
+		var made := create_character(account)
+		if made.has("reason"):
+			return made
+		fresh = str(made["id"])
+	return { "id": fresh } if reg.roster.map_profile(account, pid, fresh) else { "reason": "limit" }
+
+## Phase 364 — a profile's character that has no creation yet takes the profile's, through the host's own
+## validation (`PlayerRegistry.create_character`: name rules, names taken on this server, the choice table, the rate
+## limit, the starting kit). Returns "" or the refusal, kept for the creation screen (`profile_refusal`). The record
+## must be resident. A created or skipped character is left as it is.
+func apply_profile_creation(player_id: String, profile: Dictionary) -> String:
+	if not CreationRules.should_offer(reg.creation_of(player_id)):
+		_profile_refusals.erase(player_id)
+		return ""
+	var reason: String = reg.create_character(player_id, profile)
+	if reason == "":
+		_profile_refusals.erase(player_id)
+	else:
+		if _profile_refusals.size() >= MAX_PROFILE_REFUSALS:
+			_profile_refusals.clear()
+		_profile_refusals[player_id] = reason
+	return reason
+
+## Phase 364 — why the profile's creation was refused for this character ("" for none): the creation screen opens
+## with it, prefilled with the profile.
+func profile_refusal(player_id: String) -> String:
+	return str(_profile_refusals.get(player_id, ""))
+
 func forget_peer(peer_id: int) -> void:
 	_peer_accounts.erase(peer_id)
 	_peer_characters.erase(peer_id)
+	_peer_profiles.erase(peer_id)
 	_peer_keys.erase(peer_id)
 
 ## The account bound to a connection ("" when none).

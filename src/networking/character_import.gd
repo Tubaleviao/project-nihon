@@ -43,6 +43,13 @@ var policy := POLICY_LOCAL
 ## Fingerprints of the host keys whose deltas a `trusted` policy accepts.
 var trusted: Array = []
 var own_fingerprint := ""
+## Phase 364 — the world id this host signs with: only its own deltas FOR THIS WORLD are skipped as its own ("" keeps
+## the Phase 230 rule, every delta it signed). A listen host's key is shared by every local world on the machine.
+var own_world_id := ""
+## Phase 364 — a listen host: deltas its own key signed in the machine's other local worlds count whatever the policy
+## (the player's own worlds share progress), past the XP caps (the key is the player's own; the ledger still counts each
+## once). A dedicated server leaves it off and keeps its policy for them.
+var own_worlds := false
 var bounds := {}
 ## { player key: { "s:<hash of issuer and character>": highest applied sequence } }. Deltas are applied in ascending
 ## (source, sequence) order and a source stops at its first daily-cap refusal, so every sequence at or under the
@@ -72,7 +79,7 @@ static func default_bounds() -> Dictionary:
 ## Records the applied pairs and counters itself, only for deltas it accepts; a whole-import refusal changes nothing.
 func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int) -> Dictionary:
 	var out := { "reason": "", "xp": {}, "applied": 0, "refused": [] }
-	if policy == POLICY_LOCAL:
+	if policy == POLICY_LOCAL and not own_worlds:
 		out["reason"] = R_POLICY
 		return out
 	if not deltas is Array or (deltas as Array).is_empty():
@@ -123,7 +130,8 @@ func evaluate(player_key: String, deltas: Variant, payload_bytes: int, now: int)
 			xp[s] = int(xp.get(s, 0)) + int(d["skillXp"][s])
 			total += int(d["skillXp"][s])
 		ledger[src] = int(d["sequence"])
-		daily["xp"] = int(daily["xp"]) + total
+		if not _own_world_delta(d):
+			daily["xp"] = int(daily["xp"]) + total
 		out["applied"] += 1
 	if ledger.is_empty():   # nothing applied, nothing to remember: a key that never imported takes no ledger slot
 		return out
@@ -168,9 +176,12 @@ func _refusal(player_key: String, d: Variant, ledger: Dictionary, daily: Diction
 	if str(d["playerKey"]) != player_key:
 		return R_OTHER_KEY
 	var issuer := str(d["issuerKey"])
-	if issuer == own_fingerprint:
+	if issuer == own_fingerprint and (own_world_id == "" or str(d["worldId"]) == own_world_id):
 		return R_OWN
-	if policy == POLICY_TRUSTED and not issuer in trusted:
+	var own_world := _own_world_delta(d)
+	if policy == POLICY_LOCAL and not own_world:
+		return R_POLICY
+	if policy == POLICY_TRUSTED and not own_world and not issuer in trusted:
 		return R_ISSUER
 	var seq := int(d["sequence"])
 	if seq <= int(ledger.get(_source(d), -1)) or ledger.has("%s#%d" % [issuer, seq]):
@@ -179,15 +190,19 @@ func _refusal(player_key: String, d: Variant, ledger: Dictionary, daily: Diction
 	for s in d["skillXp"]:
 		if not GameData.SKILLS.has(str(s)):
 			return R_MALFORMED   # only the game's own skills; junk names would bloat the record
-		if int(d["skillXp"][s]) > int(bounds["maxXpPerDelta"]):
+		if int(d["skillXp"][s]) > int(bounds["maxXpPerDelta"]) and not own_world:
 			return R_CAP_DELTA
 		total += int(d["skillXp"][s])
-	if int(daily["xp"]) + total > int(bounds["maxXpPerKeyPerDay"]):
+	if int(daily["xp"]) + total > int(bounds["maxXpPerKeyPerDay"]) and not own_world:
 		return R_CAP_DAY
 	var bad := ProgressDelta.verify(d)
 	if bad != "":
 		return bad
 	return ""
+
+## Phase 364 — a delta this listen host's own key signed in another of the machine's local worlds.
+func _own_world_delta(d: Dictionary) -> bool:
+	return own_worlds and own_world_id != "" and str(d["issuerKey"]) == own_fingerprint and str(d["worldId"]) != own_world_id
 
 ## Adds an evaluated import's XP to `registry` for `player_id`; only skill XP, nothing else.
 static func apply_to(registry: Object, player_id: String, result: Dictionary) -> void:

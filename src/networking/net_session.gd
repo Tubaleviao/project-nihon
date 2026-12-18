@@ -28,6 +28,9 @@ var hello_host_key: String = ""
 const PlayerKey := preload("res://src/networking/player_key.gd")
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 var player_key: Dictionary = {}
+## Phase 364 — client: the menu's character profile ({ id, name, gender, hair, hairColor }; {} for none). The join
+## intent carries it (the host maps it to one of this account's characters there) and presents its deltas.
+var profile: Dictionary = {}
 var legacy_id: String = ""
 ## Phase 337 (#863): the fingerprint of the host that minted `legacy_id`; "" (an old cache) means no host gets it.
 var legacy_host_fp: String = ""
@@ -105,8 +108,15 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	dtls_cert_hash = HostTls.cert_hash(pair["cert"])
 	sl._attach_peer()
 	host_key = HostKey.load_or_create(str(opts.get("key_dir", opts.get("tls_dir", "user://"))))   # Phase 299
-	portability = PortabilityHost.new(host_key, str(opts.get("import_policy", "local")), opts.get("trusted_hosts", []),
-			str(opts.get("key_dir", opts.get("tls_dir", "user://"))))   # Phase 230
+	# Phase 364 — a menu world's listen host signs its deltas with this world's own id and keeps its portability state
+	# in the world's folder: the key is shared by every local world, and each world's ledger is its own.
+	var own_world := str(opts.get("world_id", ""))
+	var signing := host_key.duplicate()
+	if HostKey.hex_bytes(own_world, HostKey.WORLD_ID_BYTES).size() == HostKey.WORLD_ID_BYTES:
+		signing["world_id"] = own_world
+	portability = PortabilityHost.new(signing, str(opts.get("import_policy", "local")), opts.get("trusted_hosts", []),
+			str(opts.get("portability_dir", opts.get("key_dir", opts.get("tls_dir", "user://")))),   # Phase 230
+			own_world != "" and signing["world_id"] == own_world, str(opts.get("key_dir", "")) if opts.has("portability_dir") else "")
 	_max_clients = max_clients
 	_game_port = port
 	status_world_name = str(opts.get("world_name", status_world_name))
@@ -942,7 +952,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 230 — a delta the host signed for us: kept only when it verifies and names our own key.
 			# #866: only on a vouched-for connection that accepted our key, and only for the character it assigned us.
 			if not player_key.is_empty() and cert_verified and key_accepted and sl.own_character_id != "":
-				DeltaStore.store(payload.get("delta", null), str(player_key.get("fingerprint", "")), "", sl.own_character_id)
+				DeltaStore.store(payload.get("delta", null), str(player_key.get("fingerprint", "")), "", sl.own_character_id,
+						str(profile.get("id", "")))   # Phase 364: kept under the active profile
 		"key_accepted":
 			if not key_accepted and cert_verified:   # a link no server_hello vouched for cannot key the join
 				key_accepted = true
@@ -1054,6 +1065,19 @@ func send_roster_intent(op: String, id: String = "", confirm: String = "") -> vo
 		return
 	_deliver(1, { "type": "roster_intent", "op": op, "id": id, "confirm": confirm,
 		"protocol": ServerStatus.PROTOCOL_VERSION, "game_version": ServerStatus.game_version() })
+
+## Phase 364 — client: the deltas a join presents: the active profile's (whatever host character ids they were
+## issued to), else `character`'s (else the last played one's).
+func join_deltas(character: String) -> Array:
+	var pid := str(profile.get("id", ""))
+	return DeltaStore.to_present(str(player_key.get("fingerprint", "")), "", pid if pid != "" else character)
+
+## Phase 364 — client: the profile the join intent carries, {} for none.
+func join_profile() -> Dictionary:
+	if profile.is_empty():
+		return {}
+	return { "id": str(profile.get("id", "")), "name": str(profile.get("name", "")), "gender": str(profile.get("gender", "")),
+		"hair": str(profile.get("hair", "")), "hairColor": int(profile.get("hairColor", -1)) }
 
 ## Phase 226 — client: the list chose a character; the join goes on with it.
 func choose_character(character_id: String) -> void:

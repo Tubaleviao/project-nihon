@@ -12,6 +12,8 @@ const ChunkRecords     := preload("res://src/terrain/chunk_records.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
 const PlayerRegistry   := preload("res://src/persistence/player_registry.gd")
+const ProfileHost := preload("res://src/character/profile_host.gd")   # Phase 364
+const HostKey := preload("res://src/networking/host_key.gd")
 
 func _connect_all() -> void:
 	connect_bus(GameBus.player_teleport, _on_player_teleport)
@@ -80,6 +82,7 @@ func save_everything(incremental: bool) -> void:
 	root._peer_wiring.snapshot_remote_players()
 	if root._networking._m3.portability != null:
 		root._networking._m3.portability.issue_all(root._networking)   # Phase 230
+	ProfileHost.issue_local(root)   # Phase 364: the local player's new XP, kept under its profile
 	_start_save_thread(collect_save_job(incremental))
 
 ## Fold the local player's LIVE state into its registry record before a write.
@@ -164,6 +167,7 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		# Phase 226 — which characters each account keeps (world format 6). A record without it is from before
 		# characters: each player id is adopted as an account whose first character is itself, on first use.
 		"roster":          root._registry.roster.to_data(),
+		"world_id":        world_id,   # Phase 364 (world format 7)
 	}
 	# NOTE: no `dirty_chunks` key. It used to ride the record, but nothing ever read
 	# it back — dirty tracking lives in memory (VoxelSlice) and is reset by the save
@@ -516,15 +520,11 @@ func load_world_records() -> void:
 	root._registry.set_record_loader(root._persistence.load_player)
 	root._registry.roster.from_data(root._loaded_world.get("roster", {}), root._registry.looks_like_player_id)
 	bind_local_account()
-	# Phase 226 — a world opened from the menu that already has a player waits for its character list; a fresh
-	# world (no record yet) has nothing to choose from and enters as its first character.
-	root._roster_wiring.local_pending = root._roster_wiring.pick and not root._loaded_world.is_empty()
-	if not root._roster_wiring.local_pending:
-		_bind_local_identity()
+	world_id = _world_id_of(root._loaded_world)   # Phase 364
+	var by_profile := bind_local_for_boot()
 	root._registry.set_spawn_placer(root._peer_wiring.place_new_player)
 	root._registry.set_friend_locator(root._peer_wiring.locate_friend_on_disk)
 	root._registry.set_ground_dropper(_drop_at_feet)
-	root._registry.names_from_data(root._loaded_world.get("names", {}))
 	root._colonization.from_data(root._loaded_world.get("colonization", {}))
 	root._clock.from_data(root._loaded_world.get("clock", {}))
 	if root._creature != null:
@@ -596,6 +596,31 @@ func load_world_records() -> void:
 	# _bind_local_identity() ran first.
 	if not root._roster_wiring.local_pending:
 		_load_local_player_record()
+		if by_profile:
+			ProfileHost.create_local(root)   # Phase 364: the profile's name and look, or the screen with the refusal
+
+## The local player's bind at world load (the roster and the local account already read). Phase 364: the menu's
+## character profile names the character itself (no list; true is returned). Phase 226: without one, a world opened
+## from the menu that already has a player waits for its character list (`local_pending`); a fresh world (no record
+## yet) has nothing to choose from and enters as its first character.
+func bind_local_for_boot() -> bool:
+	# Before the bind: a profile is matched to a character by its created name.
+	root._registry.names_from_data(root._loaded_world.get("names", {}))
+	var by_profile := ProfileHost.choose_local(root)
+	root._roster_wiring.local_pending = root._roster_wiring.pick and not by_profile and not root._loaded_world.is_empty()
+	if not root._roster_wiring.local_pending:
+		_bind_local_identity()
+	return by_profile
+
+## Phase 364 — the id this world signs its progress deltas with (a listen host's key is shared by every local world):
+## the record's, else a fresh one, saved with the record from then on.
+var world_id := ""
+
+static func _world_id_of(record: Dictionary) -> String:
+	var id: Variant = record.get("world_id", "")
+	if id is String and HostKey.hex_bytes(id, HostKey.WORLD_ID_BYTES).size() == HostKey.WORLD_ID_BYTES:
+		return id
+	return Crypto.new().generate_random_bytes(HostKey.WORLD_ID_BYTES).hex_encode()
 
 ## Phase 226 — the menu's character list chose who the local player is: bind it and load its record, as the
 ## world load would have (`load_world_records`), then the host boot goes on.
