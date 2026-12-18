@@ -92,12 +92,63 @@ func set_held(instance_id: String, item_id: String) -> bool:
 		var forward: float = sl._socket_offset(rig, SOCKET, props).z
 		grip = { "pos": Vector3(0.0, 0.0, forward) - mesh.get_aabb().get_center() * s, "rot": Vector3.ZERO }
 	mesh.rotation_degrees = grip["rot"]
-	rig.attach(socket, mesh, "SKINNED", offset + grip["pos"])
-	mesh.rotation_degrees = grip["rot"]
+	# Phase 356 fix — a rig scene (the glTF body, public placeholder included) hides the procedural body and its
+	# skeleton: the item hangs on the scene's own bone, so it shows and follows the clips. The procedural rig
+	# is the fallback for a body with no rig scene (or a scene without the bone).
+	if not _attach_to_scene(inst, mesh, socket, bone, offset + grip["pos"]):
+		rig.attach(socket, mesh, "SKINNED", offset + grip["pos"])
+		mesh.rotation_degrees = grip["rot"]
 	if carried:
 		mesh.set_meta("carried", true)
 	_held[instance_id] = { "node": mesh, "item": item_id }
 	return true
+
+## Name of the bone attachment a held item hangs from on a rig scene's skeleton.
+const SCENE_ATTACH := "HeldSocket"
+
+## Phase 356 fix — the skeleton of the instance's rig scene (`inst["rig_node"]`, set by `attach_rig`), null when the body
+## has no rig scene or the scene no skeleton.
+static func scene_skeleton(inst: Dictionary) -> Skeleton3D:
+	var scene: Variant = inst.get("rig_node", null)
+	if scene == null or not is_instance_valid(scene):
+		return null
+	for n in (scene as Node).find_children("*", "Skeleton3D", true, false):
+		return n as Skeleton3D
+	return null
+
+## Phase 356 fix — hang `mesh` from `bone` of the rig scene's skeleton. `local` is the offset the procedural rig would give
+## it from that bone (its bones carry no rotation, so the offset and the mesh's rotation are in the body root's axes):
+## the mesh keeps that offset from the scene's own bone and that orientation at rest, whatever the scene bone's axes
+## or the scene's import scale. False (nothing attached) when there is no scene skeleton or it lacks the bone.
+func _attach_to_scene(inst: Dictionary, mesh: MeshInstance3D, socket: String, bone: String, local: Vector3) -> bool:
+	var skel := scene_skeleton(inst)
+	if skel == null or bone == "":
+		return false
+	var idx := skel.find_bone(bone)
+	if idx == -1:
+		return false
+	var bone_rest: Transform3D = to_root(skel, inst["root"]) * skel.get_bone_global_rest(idx)
+	var want := Transform3D(mesh.transform.basis, bone_rest.origin + local)
+	var att := BoneAttachment3D.new()
+	att.name = SCENE_ATTACH
+	att.bone_name = bone
+	skel.add_child(att)
+	att.add_child(mesh)
+	mesh.transform = bone_rest.affine_inverse() * want
+	mesh.set_meta("deformation_mode", "SKINNED")
+	mesh.set_meta("socket", socket)
+	mesh.set_meta("attached_bone", bone)
+	return true
+
+## The transform from `node`'s space to `root`'s, by walking the parents (no scene tree needed).
+static func to_root(node: Node, root: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != root:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
 
 ## Uniform scale that shrinks a carried station whose bounds are `size` so its longest edge is CARRY_EXTENT (never grows it).
 static func carry_scale(size: Vector3) -> float:
@@ -137,6 +188,10 @@ func _clear_mesh(instance_id: String) -> void:
 		if parent != null:
 			parent.remove_child(node)
 		(node as Node).free()
+		# The bone attachment made for the held item goes too, so switching items never piles up empty sockets.
+		if parent is BoneAttachment3D and parent.get_child_count() == 0 and parent.get_parent() != null:
+			parent.get_parent().remove_child(parent)
+			parent.free()
 	_held.erase(instance_id)
 
 ## The instance is going away: its held mesh goes with the rig, only the record is dropped.
