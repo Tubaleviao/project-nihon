@@ -54,8 +54,13 @@ func set_held(instance_id: String, item_id: String) -> bool:
 	var inst: Dictionary = sl._instances[instance_id]
 	var main: Dictionary = inst["equipment"].get("MainHand", {})
 	var main_node: Node3D = main.get("node", null)
-	# The held item replaces the equipped main hand only while it is something else.
-	var replaces: bool = item_id != "" and item_id != str(main.get("item_id", ""))
+	var main_item := str(main.get("item_id", ""))
+	# Phase 356 fix — worn gear hangs on the procedural skeleton, which a rig scene hides: on a rig body this view
+	# draws whatever is in the hand itself, the worn main hand included (an empty box shows the main hand, Phase 309).
+	var on_scene := scene_skeleton(inst) != null
+	var shown := main_item if item_id == "" and on_scene else item_id
+	# The held item replaces the equipped main hand only while it is something else (on a rig body, always).
+	var replaces: bool = shown != "" and (shown != main_item or on_scene)
 	if main_node != null and is_instance_valid(main_node):
 		# Only a mesh this view hid is shown again: LOD or a rig may keep the worn mesh hidden for its own reasons.
 		if replaces and main_node.visible:
@@ -70,17 +75,17 @@ func set_held(instance_id: String, item_id: String) -> bool:
 		return true
 	var rig = inst["rig"]
 	var props: Dictionary = inst["appearance"].get("proportions", {})
-	var model: Mesh = sl._item_model(item_id) if sl.render_visuals else null
+	var model: Mesh = sl._item_model(shown) if sl.render_visuals else null
 	var mesh: MeshInstance3D
 	if model != null:
 		mesh = MeshInstance3D.new()
 		mesh.mesh = model
 		sl._finish_part(mesh, 0, {})
-		mesh.set_meta("item_model", item_id)
+		mesh.set_meta("item_model", shown)
 	else:
 		mesh = sl._make_box(Vector3(FALLBACK_BOX, FALLBACK_BOX, FALLBACK_BOX), 0)
 	mesh.name = "Held"
-	var carried := StationRules.is_station_item(item_id)
+	var carried := StationRules.is_station_item(shown)
 	var socket: String = CARRY_SOCKET if carried else SOCKET
 	var bone: String = rig.socket_to_bone(socket)
 	var offset: Vector3 = sl._socket_offset(rig, socket, props) - rig.get_bone_global_rest(bone)
@@ -168,11 +173,10 @@ static func grip_of(model: Mesh) -> Dictionary:
 			rot = r
 	return { "pos": pos, "rot": rot }
 
-## The worn main hand changed under a held item: show the right mesh again (the new worn mesh starts visible).
+## The worn main hand or the body changed: show the right mesh again (the new worn mesh starts visible). An empty hand
+## is redrawn too: on a rig body it shows the worn main hand.
 func refresh(instance_id: String) -> void:
-	var item := held_item_of(instance_id)
-	if item != "":
-		set_held(instance_id, item)
+	set_held(instance_id, held_item_of(instance_id))
 
 func held_item_of(instance_id: String) -> String:
 	return str(_held.get(instance_id, {}).get("item", ""))

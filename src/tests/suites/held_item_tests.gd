@@ -20,6 +20,7 @@ func register() -> void:
 	_run_test("held item (356 fix): on a rig scene the item hangs on the scene's hand bone and is drawn", _test_rig_scene_hand)
 	_run_test("held item (356 fix): an item held before the rig attaches moves onto the rig's hand", _test_held_before_rig)
 	_run_test("held item: an empty slot restores the main-hand mesh and switching frees the old mesh", _test_restore_and_free)
+	_run_test("held item (356 fix): on a rig body the worn main hand is drawn on the rig's hand, also with an empty box", _test_rig_draws_worn_main)
 	_run_test("held item: a grip on the model offsets the mesh", _test_grip)
 	_run_test("held item: a main hand worn or cleared under a held item keeps one mesh in the hand", _test_equip_under_held)
 	_run_test("held item: the swing reads the held item", _test_attack_clip)
@@ -141,8 +142,39 @@ func _test_held_before_rig() -> void:
 	ch.free()
 
 
-func _test_restore_and_free() -> void:
+## A character on the procedural body (no rig scene): worn gear is drawn on its own skeleton.
+func _proc_fixture() -> Dictionary:
+	var ch := CharacterSlice.new()
+	add_child(ch)
+	var iid := ch.create_character_from_recipe({"skeleton": "HumanoidSkeleton"}, Vector3.ZERO)
+	ch.set_player_character(iid)
+	return {"ch": ch, "iid": iid}
+
+
+## Phase 356 fix — equipping a tool makes it the held item (Phase 315), and the worn mesh hangs on the procedural
+## skeleton the rig scene hides: the held view draws it on the rig's hand, and an empty box shows the main hand.
+func _test_rig_draws_worn_main() -> void:
 	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	var skel := HeldItem.scene_skeleton(ch._instances[iid])
+	assert_true(ch.apply_equipment(iid, "MainHand", AXE), "the axe is worn")
+	ch.set_held_item(iid, AXE)
+	var node := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(node != null and node.is_visible_in_tree(), "the worn axe, held, is drawn")
+	assert_true(node != null and skel.is_ancestor_of(node), "on the rig scene's hand")
+	assert_true(node != null and not node.mesh is BoxMesh, "as its model")
+	ch.set_held_item(iid, "")
+	var main := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(main != null and main.is_visible_in_tree(), "an empty box shows the worn main hand")
+	assert_eq(ch.held_item_of(iid), "", "the hotbar holds nothing")
+	ch.clear_equipment(iid, "MainHand")
+	assert_true(ch.held_node_of(iid) == null, "taking the main hand off empties the hand")
+	ch.free()
+
+
+func _test_restore_and_free() -> void:
+	var f := _proc_fixture()
 	var ch: CharacterSlice = f["ch"]
 	var iid: String = f["iid"]
 	assert_true(ch.apply_equipment(iid, "MainHand", MAIN), "a main hand is worn")
