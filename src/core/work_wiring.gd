@@ -13,6 +13,7 @@ func _connect_all() -> void:
 	host.voxel_slice = root._voxel
 	if root._networking != null:
 		root._networking.set_meta("work_host", host)
+		host.chunk_loaded = _chunk_loaded
 	connect_bus(GameBus.work_start_requested, _on_start)
 	connect_bus(GameBus.work_refused, _on_refused)
 	connect_bus(GameBus.work_cancel_requested, _on_cancel)
@@ -31,7 +32,8 @@ func _on_start(kind: String, tree_id: String, position: Vector3, normal: Vector3
 		return
 	var r := host.start(player_id, kind, tree_id, position, normal, exact, Time.get_ticks_msec() * 0.001)
 	if bool(r["ok"]):
-		GameBus.work_started.emit(str(r["key"]), float(r["duration"]), str(r["action"]), str(r["material"]))
+		# Phase 357 — a resumed job tells the worker the time left, so the client's own hold claims when the host's does.
+		GameBus.work_started.emit(str(r["key"]), float(r["duration"]) * (1.0 - host.sessions.resumed(player_id)), str(r["action"]), str(r["material"]))
 	elif kind == "block":
 		GameBus.work_refused.emit(str(r.get("reason", "")), {})   # Phase 325: refused before any time is spent
 
@@ -53,3 +55,11 @@ func _on_cancel(player_id: String) -> void:
 ## Being hit cancels the work (the progress is lost, nothing is spent).
 func _on_damaged(_damage: float, _attacker: String, target_id: String) -> void:
 	host.cancel("" if target_id == "player" else target_id)
+
+## Phase 357 — whether the chunk of block tile `tile` is in the streamed set (a kept job on an unloaded chunk is dropped).
+func _chunk_loaded(tile: Vector2i) -> bool:
+	var cm: Variant = root._chunk_manager
+	if cm == null:
+		return true
+	var size: int = root._voxel.CHUNK_SIZE if root._voxel != null else 64
+	return cm._loaded.has(cm._chunk_key(Vector2i(floori(float(tile.x) / size), floori(float(tile.y) / size))))   # wrapped like the loader

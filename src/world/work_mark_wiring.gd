@@ -35,24 +35,24 @@ func unwire() -> void:
 
 ## Host: a session on `key` started (`duration` > 0) or ended (0) for `player_id` ("" or the local id: this machine's
 ## player, peer 1).
-func on_mark_changed(player_id: String, key: String, duration: float) -> void:
+func on_mark_changed(player_id: String, key: String, duration: float, done: float = 0.0) -> void:
 	if root._is_client:
 		return
 	_note_peer_key(_peer_of(player_id), key, duration)
-	_draw(key, duration)
+	_draw(key, duration, done)
 	if root._networking == null or not root._networking.is_host():
 		return
 	var at: Variant = _worker_position(player_id)
 	if at == null:
 		return
-	root._networking._m2.send_work_mark(key, duration, at)
+	root._networking._m2.send_work_mark(key, duration, at, done)
 	sent += 1
 
 ## Client: the host's mark. Anything malformed is dropped by `WorkMarks`.
-func on_mark_synced(key: String, duration: float) -> void:
+func on_mark_synced(key: String, duration: float, done: float = 0.0) -> void:
 	if not root._is_client:
 		return
-	_draw(key, duration)
+	_draw(key, duration, done)
 
 ## The local player's work answer names its target: its strikes take that mark.
 func _on_own_work_started(key: String, duration: float, _action: String, _material: String) -> void:
@@ -84,10 +84,10 @@ func on_work_strike(peer: int, kind: String) -> void:
 	if at is Vector3:
 		view.strike(at, kind, str(peer_keys.get(peer, "")))
 
-func _draw(key: String, duration: float) -> void:
+func _draw(key: String, duration: float, done: float = 0.0) -> void:
 	var v := ensure_view()
 	if v != null:
-		v.apply(key, duration)
+		v.apply(key, duration, done)
 
 ## The view, made on first use; null on a dedicated server or before the root is in the tree.
 func ensure_view() -> WorkMarksView:

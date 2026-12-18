@@ -52,6 +52,8 @@ func apply_appearance(instance_id: String, recipe: Dictionary) -> bool:
 			rig_key = pick
 		sl.attach_rig(instance_id, rig_key)
 	sl._apply_lod(instance_id)
+	# Phase 356 — the rebuilt body is a new tree: the old root took the held mesh with it, so the hotbar item is drawn again.
+	sl.refresh_held_item(instance_id)
 
 	GameBus.character_appearance_changed.emit(instance_id, normalized)
 	return true

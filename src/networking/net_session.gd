@@ -741,7 +741,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			var md: Variant = payload.get("d", null)
 			if sl._role == sl.Role.CLIENT and mk is String and (mk as String).length() <= sl.COMBAT_KEY_MAX \
 					and (md is float or md is int):
-				GameBus.work_mark_synced.emit(mk, float(md))
+				var mf: Variant = payload.get("f", 0.0)   # Phase 357 — the kept fraction; a bad one is 0
+				GameBus.work_mark_synced.emit(mk, float(md), clampf(float(mf), 0.0, 1.0) if (mf is float or mf is int) and is_finite(float(mf)) else 0.0)
 		"remote_player_state":
 			sl._route_remote_player_state(payload)
 		"player_states":

@@ -77,7 +77,9 @@ static func block_top(tile: Vector2i, bottom: float, tile_size: float, step_heig
 
 ## Apply a host message: a start records (or restarts) the mark, a stop drops it. Returns false (and changes
 ## nothing) for a malformed key or duration.
-func apply(key: Variant, duration: Variant, now: float) -> bool:
+## Phase 357 — `done` (0..1) is the kept fraction of a resumed job: its clock starts that far in, so the crack stage and
+## shake show the kept progress at once.
+func apply(key: Variant, duration: Variant, now: float, done: float = 0.0) -> bool:
 	if parse_key(key).is_empty():
 		return false
 	var d := parse_duration(duration)
@@ -89,7 +91,7 @@ func apply(key: Variant, duration: Variant, now: float) -> bool:
 	_marks.erase(key)   # a restart moves the mark to the newest end
 	while _marks.size() >= MAX_MARKS:
 		_marks.erase(_marks.keys()[0])
-	_marks[key] = { "started": now, "duration": d }
+	_marks[key] = { "started": now - clampf(done, 0.0, 1.0) * d, "duration": d }
 	return true
 
 func has(key: String) -> bool:

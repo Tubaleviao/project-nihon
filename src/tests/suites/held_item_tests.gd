@@ -16,6 +16,7 @@ const AXE := "StoneAxe"
 
 func register() -> void:
 	_run_test("held item: a hotbar item attaches its mesh under socket_weapon_r and a missing model is a box", _test_attach_and_fallback)
+	_run_test("held item (356): a selected stone axe is the real model under socket_weapon_r, not the box", _test_axe_is_real_model)
 	_run_test("held item: an empty slot restores the main-hand mesh and switching frees the old mesh", _test_restore_and_free)
 	_run_test("held item: a grip on the model offsets the mesh", _test_grip)
 	_run_test("held item: a main hand worn or cleared under a held item keeps one mesh in the hand", _test_equip_under_held)
@@ -61,6 +62,31 @@ func _test_attach_and_fallback() -> void:
 	assert_true(box != null and (box as MeshInstance3D).mesh is BoxMesh, "a missing model key gives the box fallback")
 	assert_false(ch.set_held_item("nobody", TOOL), "an unknown instance holds nothing")
 	CharacterSlice._item_models.erase("NoSuchItemForHeldTest")
+	ch.free()
+
+
+func _test_axe_is_real_model() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	CharacterSlice._item_models.erase(AXE)
+	assert_true(ch.set_held_item(iid, AXE), "the axe is held")
+	var node := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(node != null, "the held axe mesh exists")
+	if node != null:
+		assert_false(node.mesh is BoxMesh, "the axe is its model, not the box fallback")
+		assert_eq(str(node.get_meta("item_model", "")), AXE, "the mesh is tagged with the axe model")
+		assert_eq(str(node.get_meta("socket", "")), "socket_weapon_r", "under the right-hand weapon socket")
+		assert_true(node.mesh != null and node.mesh.get_aabb().size.length() > 0.05, "the model has size")
+		assert_true(node.is_visible_in_tree() or node.visible, "the mesh is visible")
+	# A new look rebuilds the body (the creation screen's confirm does): the axe must be in the new body's hand.
+	var old := node
+	assert_true(ch.apply_appearance(iid, {"skeleton": "HumanoidSkeleton"}), "a new look is applied")
+	var again := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(again != null and again != old, "the axe is drawn again on the rebuilt body")
+	if again != null:
+		assert_false(again.mesh is BoxMesh, "still the model after a rebuild")
+		assert_true(again.is_inside_tree() and again.get_parent() != null, "the axe hangs in the new body")
 	ch.free()
 
 

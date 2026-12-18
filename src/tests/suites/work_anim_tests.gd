@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("work anim: the five placeholder clips differ from each other and from attack_tool", _test_p281_clips_differ)
 	_run_test("work anim: holds play their clip, release stops it, a placed block plays build once", _test_p281_wiring)
 	_run_test("work anim: one strike per cycle at the impact marker", _test_p281_strike_timing)
+	_run_test("work anim (356): a chop with an axe in hand swings it, one strike per cycle at the impact time, and stopping ends the swing", _test_p356_axe_swing)
 	_run_test("work anim: the body turns to face the work target", _test_p281_face_target)
 	_run_test("work anim: another peer's work plays on its copy", _test_p281_peer_copy)
 	_run_test("work anim: a peer's copy with no rig still plays the kind's own clip", _test_p281_rigless_copy)
@@ -139,6 +140,44 @@ func _test_p281_strike_timing() -> void:
 	w.tick(length)
 	w.tick(impact + 0.01)
 	assert_eq(int(w.strikes.get(1, 0)), 2, "the next cycle strikes again")
+	_free_fixture(f)
+
+## Phase 356 — the held axe is in the hand through a chop; each strike is one `work_strike` at the clip's impact time
+## (within one frame), and releasing the hold stops the swing but keeps the axe drawn.
+func _test_p356_axe_swing() -> void:
+	var f := _fixture()
+	var w = f["w"]
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	var loco = f["loco"]
+	assert_true(ch.set_held_item(iid, "StoneAxe"), "an axe is held")
+	var axe := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(axe != null and not (axe.mesh is BoxMesh), "the real axe model is in the hand")
+	var strikes_seen := [0]
+	var cb := func(_peer: int, _kind: String) -> void: strikes_seen[0] += 1
+	GameBus.work_strike.connect(cb)
+	GameBus.work_started.emit("k", 1.0, "chop", "")
+	assert_eq(loco.attack_clip, "chop", "the chop swing starts with the hold")
+	var length: float = w._active[1]["length"]
+	var impact := WorkAnim.impact_time("chop", length)
+	var frame := 1.0 / 60.0
+	var t := 0.0
+	while t + frame < impact - frame:
+		w.tick(frame)
+		t += frame
+	assert_eq(strikes_seen[0], 0, "no strike a frame before the impact time")
+	w.tick(2.0 * frame + 0.001)
+	assert_eq(strikes_seen[0], 1, "the strike lands within one frame of the impact time")
+	assert_true(ch.held_node_of(iid) == axe, "the axe stays in the hand through the swing")
+	w.tick(length)
+	w.tick(impact + 0.001)
+	assert_eq(strikes_seen[0], 2, "each cycle is one swing and one strike")
+	GameBus.work_cancel_requested.emit("")
+	assert_false(w.is_working(1), "stopping the chop stops the swing")
+	w.tick(length * 3.0)
+	assert_eq(strikes_seen[0], 2, "no strike after the stop")
+	assert_true(ch.held_node_of(iid) == axe, "the axe is still drawn after the stop")
+	GameBus.work_strike.disconnect(cb)
 	_free_fixture(f)
 
 func _test_p281_peer_copy() -> void:

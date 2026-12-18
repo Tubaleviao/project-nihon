@@ -117,7 +117,7 @@ func writing_rows() -> Array:
 func on_research_points_synced(player_id: String) -> void:
 	if not (player_id == "" or sl.technology_slice == null or player_id == sl.technology_slice.local_player_id()):
 		return
-	if (sl._technology_box != null and sl._technology_box.is_visible_in_tree()) or sl.is_window_open(sl.WINDOW_WRITING):
+	if sl.is_window_open(sl.WINDOW_TECHNOLOGY) or sl.is_window_open(sl.WINDOW_WRITING):
 		sl.refresh_technology()
 	if sl.is_window_open(sl.WINDOW_CRAFTING) or sl.is_window_open(sl.WINDOW_STATION):
 		sl.refresh_crafting()
@@ -421,11 +421,9 @@ func tech_state_text(state: String) -> String:
 
 ## Width of the technology detail column beside the tree.
 const TECH_DETAIL_WIDTH := 240.0
-## Minimum height of the books-and-blueprints list under the tree, so its Write and Read actions stay reachable.
-const TECH_WRITING_MIN_HEIGHT := 140.0
 
 ## Phase 270 — the Technology window's tree: a toolbar (balance, fit button), the zoom canvas and the
-## selected technology's details, added to `parent` above the books-and-blueprints list.
+## selected technology's details, added to `parent` (Phase 358: they take all the room).
 func build_tech_tree(parent: VBoxContainer) -> void:
 	var bar := HBoxContainer.new()
 	sl._tech_balance = Label.new()
@@ -436,12 +434,10 @@ func build_tech_tree(parent: VBoxContainer) -> void:
 	bar.add_child(fit)
 	parent.add_child(bar)
 	# The tree and the selected technology's details sit side by side; the details scroll in a
-	# fixed-width column, so a long description never pushes the books-and-blueprints list below
-	# out of the (unresizable, content-sized) window.
+	# fixed-width column, so a long description never grows the (unresizable, content-sized) window.
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.size_flags_stretch_ratio = 3.0
 	var tree: Control = TechTreeView.new()
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -549,24 +545,6 @@ func refresh_technology() -> void:
 	refresh_tech_detail()
 	if writing_window != null:
 		writing_window.refresh()
-	if sl._technology_box == null:
-		return
-	for child in sl._technology_box.get_children():
-		child.queue_free()
-	var header := Label.new()
-	header.text = sl.I18n.t("ui.writing_header")
-	sl._technology_box.add_child(header)
-	for row in writing_rows():
-		var w: Dictionary = row
-		if not bool(w["can_write"]):
-			continue
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		sl._add_row_icon(hbox, sl.item_icon_key(str(w["id"])))   # Phase 332 — read-only: writing is done at a Writing Station
-		var lbl := Label.new()
-		lbl.text = sl.I18n.t("ui.writing_line", [writing_name(w), w["cost"], station_name(str(w["station"]))])
-		hbox.add_child(lbl)
-		sl._technology_box.add_child(hbox)
 
 func build_trade_content() -> Control:
 	var vbox := VBoxContainer.new()

@@ -731,12 +731,18 @@ func title_choice(h: Node) -> void:
 ## `work_anim` packet to peers in range and the client plays the table's clip. #714 — the host waits for the client
 ## to say it reached the step (so the first packet is not sent before it listens), and plays `build` as a
 ## `work_anim_changed` of its own instead of placing a real block at the origin to trigger it.
+const WORK_AXE := "StoneAxe"
+
 func work_anim_synced(h: Node) -> void:
 	if h._role == "host":
 		var pid: String = h._root._networking.get_player_id(h._peer_id())
 		if pid == "" or not await h._await_client_ready("work_anim", pid):
 			h._report("work_anim_synced", "fail", "client_never_ready")
 			return
+		# Phase 356 — the host holds an axe while it chops: the client sees the axe in the copy's hand and the swing.
+		h._root._inventory.add_item(WORK_AXE, 1)
+		GameBus.held_item_intent.emit(WORK_AXE, "")
+		await h._await_settle(1.5)
 		GameBus.work_anim_changed.emit(1, "chop")
 		await h._await_settle(1.5)
 		GameBus.work_anim_changed.emit(1, "")
@@ -750,7 +756,14 @@ func work_anim_synced(h: Node) -> void:
 		h._announce_ready("work_anim", ready_state)
 		return "chop" in w.clip_history.get(1, []), h._step_timeout() * 4.0)
 	var built: bool = await h._await_until(func(): return w.clip_history.get(1, []).slice(maxi(w.clip_history.get(1, []).rfind("chop"), 0)).has("build"), h._step_timeout())
-	h._report("work_anim_synced", h.verdict(chopped and built, true), "synced" if chopped and built else ("no_chop" if not chopped else "no_build"))
+	# Phase 356 — the axe in the host copy's hand (the real model once that body is drawn; a headless client has none).
+	var axe: bool = await h._await_until(func(): return h._root._held_item_wiring._pending.get(1, "") == WORK_AXE, h._step_timeout())
+	var avatar: String = h._root._character.get_peer_character(1)
+	if axe and avatar != "":
+		axe = await h._await_until(func():
+			var n: Node3D = h._root._character.held_node_of(avatar)
+			return h._root._character.held_item_of(avatar) == WORK_AXE and n is MeshInstance3D and not (n as MeshInstance3D).mesh is BoxMesh, h._step_timeout())
+	h._report("work_anim_synced", h.verdict(chopped and built and axe, true), "synced" if chopped and built and axe else ("no_chop" if not chopped else ("no_build" if not built else "no_axe")))
 
 ## A client's own swing reaches the host. The host stands a probe creature beside the peer's reported body; the
 ## client swings with the player's real input path (`PlayerSlice._try_attack`), which on a client forwards an
@@ -1990,3 +2003,19 @@ func fish_catch_synced(h: Node) -> void:
 		await h._await_until(func() -> bool: return inv.get_item_count("RiverTrout") >= 1, 3.0)
 	var got: bool = inv.get_item_count("RiverTrout") >= 1
 	h._report("fish_catch_synced", h.verdict(got, true), "caught" if got else "never_caught")
+
+## Phase 357 — client: chop `tree` to half, stop, chop again. The host kept the work, so the second answer is about half
+## the first. Reports a failing `chop_in_reach` itself and returns false; leaves `h._work_dur` at the second answer.
+func chop_resumed(h: Node, tree: String, first_dur: float) -> bool:
+	await h._await_settle(first_dur * 0.5)
+	GameBus.work_cancel_requested.emit("")
+	await h._await_settle(0.5)
+	h._work_dur = 0.0
+	GameBus.work_start_requested.emit("tree", tree, Vector3.ZERO, Vector3.UP, {}, "")
+	if not await h._await_until(func(): return h._work_dur > 0.0, h._step_timeout()):
+		h._report("chop_in_reach", "fail", "no_work_restarted")
+		return false
+	if h._work_dur > first_dur * 0.65:
+		h._report("chop_in_reach", "fail", "work_not_kept-%.1f-of-%.1f" % [h._work_dur, first_dur])
+		return false
+	return true

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,30 +39,27 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 356 | The tool in the hand, and the hand that strikes |
-| 2 | 357 | A resource keeps its work: a half-chopped tree stays half chopped |
-| 3 | 358 | Books leave the technology window |
-| 4 | 359 | Research feedback beside the button, and no empty Requires line |
-| 5 | 360 | Bigger ferrita boulders, and stone boulders that look different |
-| 6 | 361 | Fewer animals in the world |
-| 7 | 362 | A progress bar for the research under way |
-| 8 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 9 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 10 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 11 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 12 | 341 | Eating, drinking and cooking: food and potions do something |
-| 13 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 14 | 338 | Farming: tilled soil, seeds and a harvest |
-| 15 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 16 | 348 | Creatures keep hours: day, night and dusk activity |
-| 17 | 350 | Light in the dark: torches, campfires and lanterns |
-| 18 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 19 | 345 | Blocking players and letters to offline friends |
-| 20 | 346 | Rebind every control from the controls window |
-| 21 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 22 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 23 | 351 | Signs: placed boards that carry a short text |
-| 24 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 359 | Research feedback beside the button, and no empty Requires line |
+| 2 | 360 | Bigger ferrita boulders, and stone boulders that look different |
+| 3 | 361 | Fewer animals in the world |
+| 4 | 362 | A progress bar for the research under way |
+| 5 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
+| 6 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 7 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 8 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 9 | 341 | Eating, drinking and cooking: food and potions do something |
+| 10 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 11 | 338 | Farming: tilled soil, seeds and a harvest |
+| 12 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 13 | 348 | Creatures keep hours: day, night and dusk activity |
+| 14 | 350 | Light in the dark: torches, campfires and lanterns |
+| 15 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 16 | 345 | Blocking players and letters to offline friends |
+| 17 | 346 | Rebind every control from the controls window |
+| 18 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 19 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 20 | 351 | Signs: placed boards that carry a short text |
+| 21 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -2337,6 +2334,16 @@ or the path from the hotbar to the held item in a real session).
 - Net harness step: client B sees client A's held axe and A's swing while A chops.
 - The look is a visual check, filed as an issue.
 
+**Done (2026-12-17).** Cause: `apply_appearance` (the creation screen's confirm, any look change) rebuilds the body and frees
+the old root, which took the held mesh with it; nothing drew it again, so the hotbar item vanished until the next
+selection. `CharacterAppearance.apply_appearance` now calls `refresh_held_item`. The swing already existed (Phase 281:
+the `chop`/`mine`/`dig` clip loops on every body, one `work_strike` per cycle at the clip's impact marker, which steps
+the crack and shakes the tree and plays the hit sound, the body faces the target, and peers see it through
+`work_anim`); the held tool rides the hand bone, bare hands keep their clip. Checks: `held item (356)` (the real
+model under `socket_weapon_r`, and again after a rebuild; failed before the fix), `work anim (356)` (one strike per
+cycle within a frame of the impact time, stopping ends the swing, the axe stays drawn), the `work_anim_synced`
+harness step (the client sees the host's axe while it chops). Visual check: #906.
+
 ## Phase 357 — A resource keeps its work: a half-chopped tree stays half chopped
 
 Owner's playtest, 2026-12-17: stopping a chop halfway and starting again starts from zero. Work progress is held per
@@ -2359,6 +2366,15 @@ job (`src/world/work_marks.gd`), and the job ends when the player stops.
 - Suite: the crack stage shown on resume matches the kept progress.
 - Net harness step: client A chops to half, stops, chops again and the tree falls in half the time.
 
+**Done (2026-12-17).** `WorkSession` keeps `{ target: { frac, at } }` (`_kept`, key = the target, never the worker; bounded
+by `MAX_KEPT` = 256, oldest dropped; not saved). An unfinished session (release, retarget, hit, a claim out of reach)
+banks its fraction; a start on the same target begins with the clock that far in at the new worker's own duration, so a
+better tool finishes the rest faster. Decay is the fabric `WorkClips.keptDecaySeconds` (180 s). `WorkHost` prunes on every
+start: decayed entries, a tree no longer standing, a block whose chunk left the streamed set. The worker is told the time
+left (`work_started`), and the work mark carries the kept fraction (`work_mark_changed` / `work_mark_synced` gained
+`done`, wire key `f`) so the crack stage and shake show it at once. Checks: `work marks (357)` (two tests), and the
+`chop_in_reach` harness step (the client stops at half and the second answer is under 65 % of the first).
+
 ## Phase 358 — Books leave the technology window
 
 Owner's playtest, 2026-12-17: the technology window still lists books and blueprints under the tree (the
@@ -2375,6 +2391,13 @@ Station (`src/ui/writing_window.gd`).
 - Suite: the built technology window has no books list and no Write/Read buttons; the Writing Station still lists
   and writes books.
 - Locale check: every locale has the same keys; no key left unused.
+
+**Done (2026-12-17).** `_build_technology_content` builds the toolbar, the tree and the details only; the books scroll,
+`_technology_box`, `TECH_WRITING_MIN_HEIGHT` and the list loop in `refresh_technology` are gone, and the tree row takes
+the room. Write/Read: the Read action stays in the pack (`writing_actions`), Write at the Writing Station. No locale key
+was left unused: `ui.writing_header` and `ui.writing_line` are the Writing Station window's own. Checks: `ui` suite
+(no `TechWritingScroll`, no Write/Read button, the Writing Station window exists), `tech tree` suite (the tree row
+expands), `writing` suite (the station still lists and writes).
 
 ## Phase 359 — Research feedback beside the button, and no empty Requires line
 

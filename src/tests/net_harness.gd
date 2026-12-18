@@ -72,7 +72,6 @@ const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const Frontier := preload("res://src/terrain/frontier.gd")
 const RegionStore := preload("res://src/persistence/region_store.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
-
 ## The id the client presents on its FIRST join, well-formed but owned by nobody: the
 ## shape `PlayerRegistry.looks_like_player_id` accepts, minted by no registry. The
 ## host must ignore the claim and bind the connection to its own freshly minted id.
@@ -648,6 +647,7 @@ func _step_chop_in_reach() -> void:
 	if not await _await_until(func(): return _work_dur > 0.0, _step_timeout()):
 		_report("chop_in_reach", "fail", "no_work_started")
 		return
+	if not await LateSteps.new().chop_resumed(self, t, _work_dur): return   # Phase 357: the host kept the work
 	GameBus.tree_chop_requested.emit(t, "")   # forged early completion
 	await _await_settle(_work_dur + 1.0)
 	GameBus.tree_chop_requested.emit(t, "")

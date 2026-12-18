@@ -782,7 +782,7 @@ func _test_ui_window_toggle() -> void:
 ## between it and the window must expand vertically, or the list draws 0 px tall.
 func _test_ui_window_lists_fill() -> void:
 	var ui := _new_test_ui()
-	for box in [ui._crafting_box, ui._technology_box]:
+	for box in [ui._crafting_box]:
 		var node: Control = (box as Control).get_parent()
 		assert_true(node is ScrollContainer, "the list scrolls")
 		while node != null and not (node.get_parent() is MarginContainer):
@@ -884,22 +884,31 @@ func _test_ui_inventory_grid_closed() -> void:
 	ui.free()
 	inv.free()
 
+## Phase 358 — the technology window is the tree and the selected technology's details only: no books list and no
+## Write or Read button (writing is done at the Writing Station); an unlock redraws the tree, open or closed.
 func _test_ui_tech_unlock_closed() -> void:
 	var ui := _new_test_ui()
 	ui.close_window(ui.WINDOW_TECHNOLOGY)
-	for c in ui._technology_box.get_children():
-		c.free()
 	GameBus.technology_unlocked.emit("TechStoneTools", "")
 	GameBus.research_resolved.emit({ "tech_id": "TechStoneTools", "success": true, "reason": "", "status": "unlocked", "player_id": "" })
-	assert_eq(ui._technology_box.get_child_count(), 0, "closed: the unlock does not rebuild the list")
 	ui.open_window(ui.WINDOW_TECHNOLOGY)
-	assert_true(ui._technology_box.get_child_count() > 0, "opening it draws the list")
-	for c in ui._technology_box.get_children():
-		c.free()
+	var content: Control = ui._tech_tree.get_parent().get_parent()
+	assert_true(content.find_child("TechWritingScroll", true, false) == null, "no books-and-blueprints list in the technology window")
+	for n in _all_descendants(content):
+		if n is Button:
+			var t := (n as Button).text
+			assert_false(t == ui.I18n.t("ui.read") or t == ui.I18n.t("ui.write"), "no Write or Read button: %s" % t)
+	assert_true(ui._m2.writing_window != null, "the Writing Station window still exists")
 	GameBus.technology_unlocked.emit("TechStoneTools", "")
-	assert_true(ui._technology_box.get_child_count() > 0, "open: an unlock redraws it at once")
 	ui.close_window(ui.WINDOW_TECHNOLOGY)
 	ui.free()
+
+func _all_descendants(n: Node) -> Array:
+	var out: Array = []
+	for c in n.get_children():
+		out.append(c)
+		out.append_array(_all_descendants(c))
+	return out
 
 func _test_ui_inventory_rows() -> void:
 	var ui := _new_test_ui()

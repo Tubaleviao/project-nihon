@@ -728,9 +728,10 @@ signal work_started(key: String, duration: float, action: String, material: Stri
 signal work_refused(reason: String, at: Dictionary)
 ## #629 — host: `player_id`'s work on target `key` (a `WorkHost` key) began, lasting `duration` seconds, or ended
 ## (`duration` 0). Drives the crack / shake mark every player in range sees (`WorkMarkWiring`).
-signal work_mark_changed(player_id: String, key: String, duration: float)
+## Phase 357 — `done` is the fraction of the job already done when it resumes (0 for a fresh job).
+signal work_mark_changed(player_id: String, key: String, duration: float, done: float)
 ## #629 — client: the host's work mark for target `key` (`duration` 0 = stop). Not yet validated: the wiring is.
-signal work_mark_synced(key: String, duration: float)
+signal work_mark_synced(key: String, duration: float, done: float)
 
 ## Emitted by TreeSlice with the authoritative result of a chop. A client applies
 ## this instead of chopping locally.

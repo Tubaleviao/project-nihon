@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:39e9fc98bc0d1cf83857b918036d272ed1a4a6c8b1d7127b8d92d5a2fc924686",
+  "schemaHash": "sha256:bd477c6fd1651939bca305fce8d09d15e56b952a1895a786a7c0f0ec0848ca54",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -49677,6 +49677,15 @@
             "nullable": false,
             "primaryKey": true,
             "pii": false
+          },
+          "keptDecaySeconds": {
+            "name": "keptDecaySeconds",
+            "type": "number",
+            "description": "Seconds a half-done job on a target is kept untouched before it decays to zero (Phase 357)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 180
           },
           "fallbackClip": {
             "name": "fallbackClip",

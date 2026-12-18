@@ -12,6 +12,7 @@ Which rig clip each kind of work plays (loop for a hold, once for a single actio
 | Name | Type | Required | Description |
 | ---- | ---- | -------- | ----------- |
 | `id` | uuid | yes |  |
+| `keptDecaySeconds` | number | yes | Seconds a half-done job on a target is kept untouched before it decays to zero (Phase 357) |
 | `fallbackClip` | string | yes | Clip a rig without the work clip plays |
 | `rigClips` | json | yes | Clip names the player rig contract carries for work |
 | `clips` | json | yes | { <work kind>: { clip, mode: loop\|once, impact } } |

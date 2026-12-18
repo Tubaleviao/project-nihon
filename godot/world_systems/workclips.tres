@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = ""
+keptDecaySeconds = 180.0
 fallbackClip = "attack_tool"
 rigClips = ["chop","mine","dig","build","dissect","attack_tool"]
 clips = {"chop":{"clip":"chop","mode":"loop","impact":0.4},"mine":{"clip":"mine","mode":"loop","impact":0.4},"dig":{"clip":"dig","mode":"loop","impact":0.4},"dissect":{"clip":"dissect","mode":"loop","impact":0.4},"build":{"clip":"build","mode":"once","impact":0.4},"dismantle":{"clip":"build","mode":"once","impact":0.4},"repair":{"clip":"build","mode":"once","impact":0.4}}
