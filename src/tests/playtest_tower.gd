@@ -78,6 +78,36 @@ static func mine_top(bot: Node, tile: Vector2i) -> bool:
 	_DigPit.slab(v, func(): GameBus.block_mine_requested.emit(exact_xyz(exact), Vector3.UP, "", exact))   # one column only
 	return float(v.column_top_at_tile(tile)) < top - 0.001
 
+## Phase 363: mine every footprint column down to `ground`. Only a shovel digs soil, so the bot holds one, a
+## fresh one whenever the last wore out, then goes back to the hammer the courses are built with.
+## [true, blocks mined], or [false, why].
+static func level_footprint(bot: Node, tiles: Array, ground: float) -> Array:
+	var v = bot._root._voxel
+	var inv: Node = bot._root._inventory
+	var pid: String = bot._root._registry.local_player_id
+	var mined := 0
+	for t: Vector2i in tiles:
+		while float(v.column_top_at_tile(t)) > ground + 0.001:
+			if inv.held_for_work("dig") == "":
+				var worn: int = inv.get_item_count("StoneShovel")   # a stone shovel wears out over a footprint's worth of soil
+				if worn > 0:
+					inv.drop_item("StoneShovel", worn)
+				inv.add_item("StoneShovel", 1)
+				_DigPit.hold(bot, "StoneShovel")
+				# The hand's rate limit can defer the wish (the dismantle before just held the hammer): wait for it.
+				await bot._until(func(): return inv.held_for_work("dig") != "", 3.0)
+			if not mine_top(bot, t):
+				var ex := tile_exact(t, v.column_top_at_tile(t))
+				return [false, "the footprint could not be levelled at %s (refusal %s, held %s, shovels %d)" % [
+					str(t), str(v._edit.dig_refusal(pid, exact_xyz(ex), Vector3.UP, ex)), str(inv.held_for_work("dig")), inv.get_item_count("StoneShovel")]]
+			mined += 1
+		await bot.get_tree().process_frame
+	inv.replace_contents({})
+	inv.add_item("StoneHammer", 1)
+	_DigPit.hold(bot, "StoneHammer")
+	await bot._until(func(): return inv.held_for_work(v._edit.build_work()) != "", 3.0)
+	return [true, mined]
+
 ## Print the tower step's latest note with the step's wall time so far: a slow or hung phase shows in the log.
 static func tower_note(bot: Node, notes: Array) -> void:
 	print("[Playtest] tower %.1f s: %s" % [float(Time.get_ticks_msec() - bot._tower_started_ms) / 1000.0, str(notes.back())])
