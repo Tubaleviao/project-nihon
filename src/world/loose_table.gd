@@ -5,6 +5,7 @@ extends RefCounted
 
 const FALLBACK := {
 	"branchRadiusMetres": 12.0,
+	"scale": { "LooseStone": 1.5, "Branch": 1.5 },
 	"biomes": {
 		"TemperateForest": { "density": 1.0, "stone": 0.3, "branch": 0.7 },
 		"TemperateGrassland": { "density": 1.0, "stone": 0.5, "branch": 0.5 },
@@ -25,6 +26,9 @@ static func table() -> Dictionary:
 		var r: Variant = res.get("branchRadiusMetres")
 		if r != null:
 			out["branchRadiusMetres"] = float(r)
+		var sc: Variant = res.get("scale")
+		if sc is Dictionary:
+			out["scale"] = sc
 		var b: Variant = res.get("biomes")
 		if b is Dictionary:
 			out["biomes"] = b
@@ -41,6 +45,11 @@ static func row(biome: String) -> Dictionary:
 	if b.has(biome) and b[biome] is Dictionary:
 		return b[biome]
 	return DEFAULT_ROW
+
+## Base drawn scale of a kind (fabric `LooseItems.scale`); the renderer's jitter goes on top.
+static func base_scale(kind: String) -> float:
+	var sc: Dictionary = table()["scale"]
+	return float(sc.get(kind, 1.0))
 
 static func clear_cache() -> void:
 	_table = {}

@@ -113,6 +113,9 @@ jobs:
           GODOT: /tmp/godot/Godot_v4.7-stable_linux.x86_64
           NET_HARNESS_LOGDIR: ${{ runner.temp }}/net-harness-wan-bad
           NET_PROFILE: wan_bad
+          # The plan grew until the scaled default (300 s x 3.08 = 924 s) was the run's own length: the
+          # 2026-12-17 failure had every step ok and both done lines 8 s after the deadline.
+          NET_HARNESS_TIMEOUT: "480"
         run: tools/net_harness.sh
 
       - name: Upload harness logs
@@ -203,6 +206,9 @@ jobs:
           GODOT: /tmp/godot/Godot_v4.7-stable_linux.x86_64
           STRESS_MAX: ${{ github.event.inputs.stress_max || '64' }}
           STRESS_PROFILES: ${{ github.event.inputs.stress_profiles || 'lan' }}
+          # Shared runners vary by CPU model: the same tree gave lan/cross/16 p95 13.8 ms on an EPYC 9V45 and 17.7 ms
+          # on a Xeon 8573C, failing the strict 16 ms and so the baseline gate. CI gates at 24 ms; a local run is strict.
+          STRESS_TICK_BUDGET_MS: "24"
         run: |
           # Every pattern up to STRESS_MAX bots. Budgets are a report; the driver exits non-zero on a hard
           # failure (a crash, a host or watcher frame over 2 s, a bot dropped by the host without a reason,
@@ -232,6 +238,7 @@ jobs:
         if: always()
         env:
           GODOT: /tmp/godot/Godot_v4.7-stable_linux.x86_64
+          STRESS_TICK_BUDGET_MS: "24"   # see the stress ladder step
         run: |
           # The control channel's own round trip, then both roles on this runner over the real TCP side
           # channel: one small pattern, a report with the machine fields filled for both roles.

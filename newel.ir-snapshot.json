@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:3c0e091a026c661255ad3682949bde79565af6e82b014a2b281261bf9fc80267",
+  "schemaHash": "sha256:bd477c6fd1651939bca305fce8d09d15e56b952a1895a786a7c0f0ec0848ca54",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -51747,6 +51747,18 @@
             "pii": false,
             "defaultValue": 12
           },
+          "scale": {
+            "name": "scale",
+            "type": "json",
+            "description": "Base drawn scale per loose kind (the renderer jitter goes on top)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "LooseStone": 1.5,
+              "Branch": 1.5
+            }
+          },
           "biomes": {
             "name": "biomes",
             "type": "json",
@@ -62841,7 +62853,9 @@
               {
                 "id": "inventory",
                 "chapter": "gathering",
-                "inputs": [],
+                "inputs": [
+                  "window:inventory"
+                ],
                 "requires": [
                   "pick_branch"
                 ],
@@ -62868,7 +62882,9 @@
               {
                 "id": "crafting",
                 "chapter": "first_tools",
-                "inputs": [],
+                "inputs": [
+                  "window:crafting"
+                ],
                 "requires": [
                   "pick_branch",
                   "pick_stone"
@@ -62966,7 +62982,9 @@
               {
                 "id": "technology",
                 "chapter": "first_stations",
-                "inputs": [],
+                "inputs": [
+                  "window:technology"
+                ],
                 "requires": [
                   "chop"
                 ],
@@ -63212,7 +63230,9 @@
               {
                 "id": "map",
                 "chapter": "finding_way",
-                "inputs": [],
+                "inputs": [
+                  "window:map"
+                ],
                 "requires": [
                   "move"
                 ],
@@ -63235,7 +63255,9 @@
               {
                 "id": "skills",
                 "chapter": "growing",
-                "inputs": [],
+                "inputs": [
+                  "window:skills"
+                ],
                 "requires": [
                   "chop"
                 ],
@@ -63258,7 +63280,9 @@
               {
                 "id": "character",
                 "chapter": "growing",
-                "inputs": [],
+                "inputs": [
+                  "window:attributes"
+                ],
                 "requires": [
                   "skills"
                 ],
@@ -63295,7 +63319,9 @@
               {
                 "id": "settlement",
                 "chapter": "other_people",
-                "inputs": [],
+                "inputs": [
+                  "window:settlement"
+                ],
                 "requires": [
                   "build_shelter"
                 ],

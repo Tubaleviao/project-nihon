@@ -18,6 +18,21 @@ const BUDGETS := {
 	"watch_frame_p95_ms": 33.0,
 	"relay_lag_ms": 250.0,
 }
+## The host tick budget in force: `STRESS_TICK_BUDGET_MS` (a positive number) overrides BUDGETS' 16 ms. CI's shared
+## runners differ by CPU model (the same tree measured `lan/cross/16` p95 13.8 ms on one and 17.7 ms on another, p50
+## 2.4 vs 3.8 ms), so the Perf workflow sets a wider budget; a local run keeps the strict one.
+static func host_tick_budget_ms() -> float:
+	var v := OS.get_environment("STRESS_TICK_BUDGET_MS")
+	if v.is_valid_float() and float(v) > 0.0:
+		return float(v)
+	return float(BUDGETS["host_tick_p95_ms"])
+
+## BUDGETS with the environment's host tick override applied.
+static func active_budgets() -> Dictionary:
+	var b: Dictionary = BUDGETS.duplicate()
+	b["host_tick_p95_ms"] = host_tick_budget_ms()
+	return b
+
 ## The ladder stops climbing once a run's host tick p95 passes this (a size that slow tells nothing new).
 const LADDER_STOP_TICK_P95_MS := 50.0
 ## A frame (host or watcher) longer than this is a hard failure.
@@ -332,7 +347,7 @@ static func _type_bytes(out_type: Dictionary) -> Dictionary:
 ## samples (no watcher, or a crowd out of its sight) is not a failure: there was nothing to lag.
 static func budgets_met(row: Dictionary) -> Dictionary:
 	return {
-		"host_tick_p95_ms": float(row.get("host_tick_p95_ms", INF)) <= float(BUDGETS["host_tick_p95_ms"]),
+		"host_tick_p95_ms": float(row.get("host_tick_p95_ms", INF)) <= host_tick_budget_ms(),
 		"down_kbps_per_peer": float(row.get("down_kbps_per_peer", INF)) <= float(BUDGETS["down_kbps_per_peer"]),
 		"watch_frame_p95_ms": float(row.get("watch_frame_p95_ms", INF)) <= float(BUDGETS["watch_frame_p95_ms"]),
 		"relay_lag_ms": float(row.get("relay_lag_ms", INF)) <= float(BUDGETS["relay_lag_ms"]),
@@ -397,7 +412,7 @@ static func rank_hot_spots(phase_curves: Dictionary, message_curves: Dictionary,
 		out.append({
 			"kind": "phase", "name": str(phase), "label": str(PHASE_LABELS.get(phase, phase)),
 			"growth_per_bot": p.x, "projected": p.y, "unit": "ms/tick",
-			"budget_share": p.y / float(BUDGETS["host_tick_p95_ms"]),
+			"budget_share": p.y / host_tick_budget_ms(),
 		})
 	for t in message_curves:
 		var m := _project(message_curves[t], at_size)
@@ -478,7 +493,7 @@ static func build_report(rows: Array, meta: Dictionary = {}) -> Dictionary:
 	return {
 		"phase": 162,
 		"meta": meta,
-		"budgets": BUDGETS,
+		"budgets": active_budgets(),
 		"series": out_series,
 		"hot_spots": rank_hot_spots(phase_curves, message_curves, top_size),
 		"hard_failures": failures,

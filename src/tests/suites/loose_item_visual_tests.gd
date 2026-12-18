@@ -5,6 +5,7 @@ const LooseItemSlice := preload("res://src/world/loose_item_slice.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const TreeSliceScript := preload("res://src/world/tree_slice.gd")
+const LooseTable := preload("res://src/world/loose_table.gd")
 
 const ChunkSurfaceScript := preload("res://src/terrain/chunk_surface.gd")
 
@@ -14,6 +15,8 @@ func register() -> void:
 	_run_test("loose items: one multimesh per kind present, with the kind's model mesh and no box", _test_model_meshes)
 	_run_test("loose items: a missing model key falls back to a box with a vertex-colour material", _test_fallback)
 	_run_test("loose items: the same tile gives the same yaw, scale and variant, within bounds", _test_look_deterministic)
+	_run_test("loose items: Phase 354 every loose kind has a fabric base scale above 1 that the look applies with the jitter on top", _test_base_scale_354)
+	_run_test("loose items: Phase 354 an instance is seated on the lowest ground under its footprint, sunk a little, and re-seated after a dig", _test_seated_354)
 	_run_test("loose items: an absent variant key is never picked and every loose kind has placeholder models", _test_variants)
 	_run_test("loose items: the tile cache answers as the generator does and drops itself when the height function changes", _test_tile_cache)
 	_run_test("loose items: a tree change drops only the cached tiles near its chunk", _test_tile_drop)
@@ -65,7 +68,8 @@ func _test_look_deterministic() -> void:
 		var a := LooseItemSlice.look_at_tile(Vector2i(tx, 5), "Branch", 3)
 		var b := LooseItemSlice.look_at_tile(Vector2i(tx, 5), "Branch", 3)
 		assert_eq(a, b, "tile %d builds the same look twice" % tx)
-		assert_true(float(a["scale"]) >= 0.85 and float(a["scale"]) <= 1.15, "scale %.3f in 0.85..1.15" % float(a["scale"]))
+		var base := LooseTable.base_scale("Branch")
+		assert_true(float(a["scale"]) >= base * 0.85 - 0.0001 and float(a["scale"]) <= base * 1.15 + 0.0001, "scale %.3f in the base %.2f jitter band" % [float(a["scale"]), base])
 		assert_true(int(a["variant"]) >= 0 and int(a["variant"]) < 3, "variant in range")
 		yaws[snappedf(float(a["yaw"]), 0.01)] = true
 	assert_true(yaws.size() > 30, "yaws vary across tiles")
@@ -311,3 +315,41 @@ func _test_old_save_836() -> void:
 	assert_eq(l.taken_data().size(), 1, "and is saved again")
 	assert_eq(LooseItemSlice.PLACEMENT_VERSION, 3, "the placement version the save records")
 	l.free()
+
+func _test_base_scale_354() -> void:
+	for kind in LooseItemSlice.KINDS:
+		var base := LooseTable.base_scale(kind)
+		assert_true(base > 1.0, "%s: a fabric base scale above 1 (%.2f)" % [kind, base])
+		for tx in 40:
+			var sc := float(LooseItemSlice.look_at_tile(Vector2i(tx, 9), kind, 1)["scale"])
+			assert_true(sc >= base * LooseItemSlice.LOOK_SCALE_MIN - 0.0001 and sc <= base * LooseItemSlice.LOOK_SCALE_MAX + 0.0001, "%s tile %d: jitter on top of the base" % [kind, tx])
+
+## Surface heights under a footprint: flat, sloped and stepped. The instance's lowest point is never above the
+## lowest ground sample under its two ends and never buried more than SEAT_SINK past it.
+func _test_seated_354() -> void:
+	var grounds := {
+		"flat": func(x: float) -> float: return 2.0,
+		"slope": func(x: float) -> float: return 2.0 + 0.5 * x,
+		"step": func(x: float) -> float: return 2.0 if x < 0.0 else 3.0,
+	}
+	for gname in grounds.keys():
+		var f: Callable = grounds[gname]
+		for kind in LooseItemSlice.KINDS:
+			var mesh: Mesh = LooseItemSlice.loose_mesh(LooseItemSlice.variant_keys(kind)[0], kind)
+			var bb: AABB = mesh.get_aabb() if mesh != null else LooseItemSlice.fallback_box().get_aabb()
+			for yaw_i in 12:
+				var basis := Basis(Vector3.UP, float(yaw_i) * TAU / 12.0).scaled(Vector3.ONE * LooseTable.base_scale(kind))
+				var foot := LooseItemSlice.foot_of(basis, bb)
+				var lowest := minf(f.call(-foot.x), minf(f.call(foot.x), f.call(0.0)))
+				var y := lowest + LooseItemSlice.seat_lift(basis, bb)
+				var bottom := y + bb.position.y * basis.y.length()
+				assert_true(bottom <= lowest + 0.0001, "%s %s yaw %d: lowest point not above the ground" % [gname, kind, yaw_i])
+				assert_true(bottom >= lowest - LooseItemSlice.SEAT_SINK - 0.0001, "%s %s yaw %d: buried no more than the sink" % [gname, kind, yaw_i])
+	# a dig under an instance: the cached height is dropped with the surface and the item reads the new ground
+	var slice := LooseItemSlice.new()
+	slice.height_fn = func(_xz: Vector2) -> float: return 5.0
+	slice._draw_y["t"] = { "xz": Vector2.ZERO, "y": 9.0 }
+	assert_eq(slice._item_y("t", Vector2.ZERO, 0.0), 9.0, "a cached seat is kept")
+	slice._draw_y.clear()
+	assert_eq(slice._item_y("t", Vector2.ZERO, 0.0), 5.0, "after the cache drops, the instance re-seats on the new ground")
+	slice.free()

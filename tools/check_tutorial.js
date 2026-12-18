@@ -60,6 +60,8 @@ expect('a cycle (a requires b requires a) fails', check(withStep((s) => { s[0].r
 expect('a non-snake_case id fails', check(withStep((s) => { s[0].id = 'Move-Step' })), /snake_case/);
 expect('an unknown chapter fails', check(withStep((s) => { s[0].chapter = 'endgame' })), /unknown chapter "endgame"/);
 expect('a split chapter fails', check(withStep((s) => { s.push({ ...s[0], id: 'late_move', requires: [] }) })), /chapter "moving" is split/);
+expect('an unknown window input fails', check(withStep((s) => { s[0].inputs = ['window:nowhere'] })), /unknown window/);
+expect('a window input passes', check(withStep((s) => { s[0].inputs = ['window:inventory'] })), null);
 expect('an unknown input action fails', check(withStep((s) => { s[0].inputs = ['teleport'] })), /unknown input action "teleport"/);
 expect('a chapter with no step fails', check({ ...fresh(), chapters: [...fresh().chapters, 'endgame'] }), /chapter "endgame" has no step/);
 
