@@ -357,6 +357,7 @@ const TERRAIN_MATERIALS: Dictionary = {
 		"TerrainGrass": preload("res://godot/terrain_materials/terraingrass.tres"),
 		"TerrainMoss": preload("res://godot/terrain_materials/terrainmoss.tres"),
 		"TerrainMud": preload("res://godot/terrain_materials/terrainmud.tres"),
+		"TerrainOre": preload("res://godot/terrain_materials/terrainore.tres"),
 		"TerrainRock": preload("res://godot/terrain_materials/terrainrock.tres"),
 		"TerrainSand": preload("res://godot/terrain_materials/terrainsand.tres"),
 		"TerrainSnow": preload("res://godot/terrain_materials/terrainsnow.tres")

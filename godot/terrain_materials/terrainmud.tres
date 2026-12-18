@@ -13,6 +13,7 @@ slopeMin = -1.0
 aboveSnowLine = false
 nearWater = 3.0
 dugGround = false
+fills = []
 heightFloor = 0.2
 minMeanLuminance = 0.08
 minDarkLuminance = 0.015

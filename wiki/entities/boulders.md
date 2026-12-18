@@ -7,7 +7,7 @@ title: "Boulders"
 
 `world-system`
 
-Natural rock at hand: small boulders on the ground per biome (density per hectare, size range, host rock, ore share), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil. Only a pick takes rock or ore.
+Natural rock at hand: boulders on the ground per biome (density per hectare, host rock, ore and stone shares), two kinds with their own size range and shape (Ferrite ore bigger and blocky, plain stone rounder), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil. Only a pick takes rock or ore.
 
 > A new player finds rock to mine without digging a pit to a vein (Phase 303)
 
@@ -20,5 +20,6 @@ Natural rock at hand: small boulders on the ground per biome (density per hectar
 | oreMaterial | string | The ore a boulder's ore share is made of |
 | needsPickKey | string | Catalog key shown when hands or a shovel hold on rock or ore |
 | newcomer | json | { minCount, minOreCount, radiusMetres }: at least minCount boulders (minOreCount of them Ferrite) within radiusMetres of a newcomer spawn point |
-| biomes | json | { <biome>: { density per hectare, sizeMinMetres, sizeMaxMetres, oreShare 0..1, host stone, rockyAboveMetres\|null } } |
+| kinds | json | { ore\|stone: { sizeMinMetres, sizeMaxMetres, heightRatio, shape round\|blocky, jagSteps } }: each kind's size range (diameter), height and shape (Phase 360) |
+| biomes | json | { <biome>: { density per hectare, oreShare 0..1, stoneShare 0..1 (summing to 1), host stone, rockyAboveMetres\|null } } |
 

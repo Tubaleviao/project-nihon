@@ -381,7 +381,7 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 	return true
 
 ## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: dome-shaped natural-ground fills
-## (`fill` edits of the host rock, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
+## (`fill` edits of the biome's plain stone, `BouldersRules.stone_material`, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
 ## ground. Idempotent (a column that already holds any edit is left alone, so re-laying after a crash is a no-op) and
 ## bounded by the plan's size. Columns (tiles) that already hold any edit (dug, built, flattened) are skipped, so near
 ## built-up spawn ground the laid count can fall below the newcomer `minCount`. Returns the boulders laid.
@@ -389,7 +389,7 @@ func lay_newcomer_boulders(centre: Vector2, player_id: String) -> int:
 	if s.terrain_slice == null:
 		return 0
 	var biome: String = s.terrain_slice.get_biome_at(centre)
-	return lay_boulders(BouldersRules.newcomer_plan(int(s.terrain_slice.get_world_seed()), player_id, centre, s.OreField.host_material(biome), BouldersRules.row(biome)))
+	return lay_boulders(BouldersRules.newcomer_plan(int(s.terrain_slice.get_world_seed()), player_id, centre, BouldersRules.stone_material(biome), BouldersRules.row(biome)))
 
 ## Phase 303 — set by the host's root: `(chunk, record)` stores a record (`ChunkManager.update_record`).
 var record_writer: Callable = Callable()
@@ -414,7 +414,7 @@ func lay_chunk_boulders(chunk: Vector2i) -> void:
 	var extent: float = float(s.CHUNK_SIZE) * s.TILE_SIZE
 	var biome := str(rec["b"])
 	var dirty: Dictionary = {}
-	lay_boulders(BouldersRules.chunk_plan(int(s.terrain_slice.get_world_seed()), canon, Vector2(chunk) * extent, extent, s.OreField.host_material(biome), BouldersRules.row(biome)), dirty)
+	lay_boulders(BouldersRules.chunk_plan(int(s.terrain_slice.get_world_seed()), canon, Vector2(chunk) * extent, extent, BouldersRules.stone_material(biome), BouldersRules.row(biome)), dirty)   # Phase 360: stone is the fabric's host stone
 	if dirty.is_empty():
 		_write_laid_mark(canon)   # nothing was added, so nothing can be lost
 		return
@@ -450,7 +450,7 @@ func lay_boulders(plan: Array, dirty_out: Dictionary = {}) -> int:
 	var laid := 0
 	var chunks: Dictionary = {}
 	for b: Dictionary in plan:
-		var r: float = b["radius"]
+		var r: float = BouldersRules.reach(b)   # Phase 360: a blocky boulder's corners reach past its radius
 		var c: Vector2 = b["xz"]
 		var t0: Vector2i = s._world_to_tile(c - Vector2(r, r))
 		var t1: Vector2i = s._world_to_tile(c + Vector2(r, r))
@@ -458,12 +458,11 @@ func lay_boulders(plan: Array, dirty_out: Dictionary = {}) -> int:
 		for tz in range(t0.y, t1.y + 1):
 			for tx in range(t0.x, t1.x + 1):
 				var tile := Vector2i(tx, tz)
-				var d := (Vector2((float(tx) + 0.5) * s.TILE_SIZE, (float(tz) + 0.5) * s.TILE_SIZE) - c).length()
-				if tile == s._world_to_tile(c):
-					d = minf(d, r * 0.5)   # the middle tile always holds rock, however small the boulder
-				if d >= r or not (s._edits.get(s._tile_key(tile), []) as Array).is_empty():
+				var off := Vector2((float(tx) + 0.5) * s.TILE_SIZE, (float(tz) + 0.5) * s.TILE_SIZE) - c
+				# Phase 360: the kind's shape (a round dome for stone, blocky and jagged for ore); the middle tile always holds rock
+				var steps := BouldersRules.profile_steps(b, off, tile, tile == s._world_to_tile(c), s.STEP_HEIGHT)
+				if steps <= 0 or not (s._edits.get(s._tile_key(tile), []) as Array).is_empty():
 					continue   # #808: a tile with any edit (a laid or mined boulder, a dig) is never laid on again, so a re-lay after a crash before the `o` mark is a no-op
-				var steps := maxi(1, roundi(float(b["height"]) * sqrt(1.0 - (d / r) * (d / r)) / s.STEP_HEIGHT))
 				var bottom := _natural_ground(s.get_runs_at_tile(tile))
 				_append_edit(tile, { "op": "add", "bottom": bottom, "top": bottom + steps * s.STEP_HEIGHT, "material": "", "fill": str(b["material"]) })
 				s._mark_dirty(tile)

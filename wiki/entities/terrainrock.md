@@ -7,7 +7,7 @@ title: "TerrainRock"
 
 `terrain_material`
 
-Bare grey rock: cliffs and steep slopes everywhere, and the floor of the void rift.
+Bare grey rock: cliffs and steep slopes everywhere, the floor of the void rift, and the plain stone boulders.
 
 > Read steep ground as stone, not as stretched grass
 
@@ -23,6 +23,7 @@ Bare grey rock: cliffs and steep slopes everywhere, and the floor of the void ri
 | aboveSnowLine | boolean | Whether this material covers ground above the biome's snowLine (Phase 242) |
 | nearWater | decimal | Metres from open water within which this material covers wet ground; -1 = never (Phase 242) |
 | dugGround | boolean | Whether this material covers ground dug below the natural surface, whatever else holds there (Phase 300) |
+| fills | json | Block materials whose natural-ground fill (a laid boulder) is drawn with this material (Phase 360) |
 | heightFloor | decimal | Least blend height (0..1) of this layer: its albedo luminance is clamped up to it in the height blend (Phase 285) |
 | minMeanLuminance | decimal | Floor (0..1) for the mean luminance of this material's albedo map; a darker map is refused and the placeholder used (Phase 285) |
 | minDarkLuminance | decimal | Floor (0..1) for the luminance of the darkest 1% of this material's albedo texels (Phase 285) |

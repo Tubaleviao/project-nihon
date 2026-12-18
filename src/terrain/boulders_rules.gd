@@ -90,44 +90,84 @@ static func newcomer() -> Dictionary:
 	var n: Variant = r.get("newcomer") if r != null else null
 	return n if n is Dictionary else {}
 
+## Phase 360 — the plain stone of `biome`'s stone boulders: its row's `host` (Ashite, Lumenfite in the twilight grove).
+## Not `OreField.host_material`, which is Ferrite in most biomes (what a deep dig yields), so every boulder was ore.
+static func stone_material(biome: String) -> String:
+	var h: Variant = row(biome).get("host")
+	return str(h) if h != null and str(h) != "" else "Ashite"
+
+## Phase 360 — the fabric row of a boulder kind (`ore` or `stone`): size range (diameter), heightRatio, shape, jagSteps.
+## An absent table falls back to the Phase 303 sizes, so a stripped test fixture still scatters.
+static func kind(name: String) -> Dictionary:
+	var r := _res()
+	var k: Variant = r.get("kinds") if r != null else null
+	if k is Dictionary and (k as Dictionary).get(name) is Dictionary:
+		return (k as Dictionary)[name]
+	return { "sizeMinMetres": 0.5, "sizeMaxMetres": 1.5, "heightRatio": 0.6, "shape": "round", "jagSteps": 0 }
+
+## The largest diameter of either kind: the newcomer ring and the chunk edge keep this far.
+static func size_max() -> float:
+	return maxf(float(kind("ore")["sizeMaxMetres"]), float(kind("stone")["sizeMaxMetres"]))
+
+static func _ore() -> String:
+	var r := _res()
+	var o: Variant = r.get("oreMaterial") if r != null else null
+	return str(o) if o != null else "Ferrite"
+
+## One planned boulder of kind `k` (`ore` / `stone`) at `p`: size rolled from the kind's range, height by its ratio,
+## material Ferrite or the biome's `host` rock, its shape and jag, and a `seed` that fixes its jag and turn
+## (from `rng`, so the same world seed gives the same boulder on every build).
+static func _boulder(rng: RandomNumberGenerator, k: String, p: Vector2, host: String) -> Dictionary:
+	var row := kind(k)
+	var size := rng.randf_range(float(row["sizeMinMetres"]), float(row["sizeMaxMetres"]))
+	return { "xz": p, "radius": size * 0.5, "height": size * float(row["heightRatio"]), "kind": k,
+		"material": _ore() if k == "ore" else host, "shape": str(row.get("shape", "round")),
+		"jag": int(row.get("jagSteps", 0)), "seed": rng.randi() }
+
+## Phase 360 — how far from its centre a boulder's footprint reaches: its radius, or for a blocky one the corner of
+## its superellipse (|x|^4 + |y|^4 = 1 reaches 2^0.25 ≈ 1.19 of the radius along a diagonal).
+const BLOCKY_REACH := 1.19
+
+static func reach(b: Dictionary) -> float:
+	return float(b["radius"]) * (BLOCKY_REACH if str(b.get("shape", "round")) == "blocky" else 1.0)
+
+static func _clear(out: Array, b: Dictionary) -> bool:
+	for o in out:
+		if (b["xz"] as Vector2).distance_to(o["xz"]) < reach(b) + reach(o) + 0.5:
+			return false
+	return true
+
 ## Phase 303 — the boulders laid round a newcomer's spawn `centre` (world XZ): `minCount` of them within
 ## `radiusMetres`, `minOreCount` of those Ferrite and the rest `host` rock (the biome's host rock). Pure and
 ## deterministic in `world_seed` and `player_id`; the footprints never overlap (the fabric's packing rule bounds the
-## ring, so a seeded scatter always finds room). Each is `{ xz: Vector2, radius: float, height: float, material }`.
-static func newcomer_plan(world_seed: int, player_id: String, centre: Vector2, host: String, biome_row: Dictionary) -> Array:
+## ring, so a seeded scatter always finds room). Each is `_boulder`'s `{ xz, radius, height, kind, material, shape, jag, seed }`.
+## Phase 360: each kind keeps its own size range and shape (`kind`).
+static func newcomer_plan(world_seed: int, player_id: String, centre: Vector2, host: String, _biome_row: Dictionary) -> Array:
 	var n := newcomer()
 	if n.is_empty():
 		return []
 	var count := int(n["minCount"])
 	var ores := int(n["minOreCount"])
 	var ring := float(n["radiusMetres"])
-	var smin := float(biome_row.get("sizeMinMetres", 0.5))
-	var smax := float(biome_row.get("sizeMaxMetres", 1.5))
-	var ore := str((_res().get("oreMaterial")) if _res() != null else "Ferrite")
+	var smax := size_max()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d#%s#boulders" % [world_seed, player_id])
 	var out: Array = []
 	var guard := 0
 	while out.size() < count and guard < 4000:
 		guard += 1
-		var d := 2.0 + sqrt(rng.randf()) * (ring - 2.0 - smax * 0.5)   # not on top of the spawn point itself
+		var d := 2.0 + sqrt(rng.randf()) * (ring - 2.0 - smax * 0.5 * BLOCKY_REACH)   # not on top of the spawn point itself; the footprint stays in the ring
 		var p := centre + Vector2.from_angle(rng.randf() * TAU) * d
-		var size := rng.randf_range(smin, smax)
-		var clear := true
-		for b in out:
-			if p.distance_to(b["xz"]) < (size + float(b["radius"]) * 2.0) * 0.5 + 0.5:
-				clear = false
-				break
-		if not clear:
-			continue
-		out.append({ "xz": p, "radius": size * 0.5, "height": size * 0.6,
-			"material": ore if out.size() < ores else host })
+		var b := _boulder(rng, "ore" if out.size() < ores else "stone", p, host)
+		if _clear(out, b):
+			out.append(b)
 	return out
 
 ## Phase 303 — the boulders of one freshly recorded chunk: `density` per hectare of the biome's row, a fixed number
-## from the seed and chunk (fractional part by a roll), each at least `sizeMax` from the chunk's edge so the build
-## never reaches a neighbour that is not loaded. `chunk_origin` and `extent` are world metres of the chunk.
-## Pure and deterministic in `world_seed` and `chunk`. Each is `{ xz, radius, height, material }`.
+## from the seed and chunk (fractional part by a roll), each at least the largest size from the chunk's edge so the
+## build never reaches a neighbour that is not loaded. `chunk_origin` and `extent` are world metres of the chunk.
+## Phase 360: each boulder is ore by the row's `oreShare`, else plain stone (`stoneShare`, the rest), with its kind's
+## size and shape. Pure and deterministic in `world_seed` and `chunk`. Each is `_boulder`'s dictionary.
 static func chunk_plan(world_seed: int, chunk: Vector2i, chunk_origin: Vector2, extent: float, host: String, biome_row: Dictionary) -> Array:
 	var density := float(biome_row.get("density", 0.0))
 	if density <= 0.0:
@@ -136,21 +176,48 @@ static func chunk_plan(world_seed: int, chunk: Vector2i, chunk_origin: Vector2, 
 	rng.seed = hash("%d#%d,%d#chunk_boulders" % [world_seed, chunk.x, chunk.y])
 	var expected := density * extent * extent / 10000.0
 	var count := int(floor(expected)) + (1 if rng.randf() < expected - floor(expected) else 0)
-	var smin := float(biome_row.get("sizeMinMetres", 0.5))
-	var smax := float(biome_row.get("sizeMaxMetres", 1.5))
+	var smax := size_max()
 	var share := float(biome_row.get("oreShare", 0.0))
-	var ore := str((_res().get("oreMaterial")) if _res() != null else "Ferrite")
 	var out: Array = []
 	var guard := 0
 	while out.size() < count and guard < count * 20 + 20:
 		guard += 1
 		var p := chunk_origin + Vector2(rng.randf_range(smax, extent - smax), rng.randf_range(smax, extent - smax))
-		var size := rng.randf_range(smin, smax)
-		var clear := true
-		for b in out:
-			if p.distance_to(b["xz"]) < (size + float(b["radius"]) * 2.0) * 0.5 + 0.5:
-				clear = false
-				break
-		if clear:
-			out.append({ "xz": p, "radius": size * 0.5, "height": size * 0.6, "material": ore if rng.randf() < share else host })
+		var b := _boulder(rng, "ore" if rng.randf() < share else "stone", p, host)
+		if _clear(out, b):
+			out.append(b)
 	return out
+
+## An integer mix of a boulder seed and a tile (the string `hash` leaves neighbouring tiles equal modulo small numbers).
+static func _mix(seed: int, tile: Vector2i) -> int:
+	var h := seed * 0x9E3779B1 + tile.x * 0x85EBCA77 + tile.y * 0xC2B2AE3D
+	h = (h ^ (h >> 15)) * 0x2C1B3C6D
+	return h ^ (h >> 12)
+
+## Phase 360 — how many steps (`step` metres each) a boulder rises over the tile centred `d_xz` (world metres from its
+## centre) away, 0 when the tile is outside it. `round`: a dome over a circle. `blocky`: a squarish footprint
+## (a superellipse turned by the boulder's seed) with steep sides and a flat top, each tile's top jagged by up to
+## `jag` steps (seeded by the boulder and the tile, so every build lays the same rock). The middle tile always holds
+## at least one step, however small the boulder.
+static func profile_steps(b: Dictionary, d_xz: Vector2, tile: Vector2i, middle: bool, step: float) -> int:
+	var r := float(b["radius"])
+	var h := float(b["height"])
+	var q: float
+	if str(b.get("shape", "round")) == "blocky":
+		var turned := d_xz.rotated(float(int(b.get("seed", 0)) % 360) * PI / 180.0) / r
+		q = pow(pow(absf(turned.x), 4.0) + pow(absf(turned.y), 4.0), 0.25)
+		if middle:
+			q = minf(q, 0.5)
+		if q >= 1.0:
+			return 0
+		var steps := roundi(h * pow(1.0 - pow(q, 6.0), 1.0 / 6.0) / step)
+		var jag := int(b.get("jag", 0))
+		if jag > 0:
+			steps += posmod(_mix(int(b.get("seed", 0)), tile) >> 8, 2 * jag + 1) - jag
+		return maxi(1, steps)
+	q = d_xz.length() / r
+	if middle:
+		q = minf(q, 0.5)
+	if q >= 1.0:
+		return 0
+	return maxi(1, roundi(h * sqrt(1.0 - q * q) / step))

@@ -52,6 +52,7 @@ const FOOTSTEPS = {
   terrain: {
     TerrainGrass: 'grass', TerrainMoss: 'grass', TerrainDirt: 'grass', TerrainMud: 'grass',
     TerrainRock: 'stone',
+    TerrainOre: 'stone',
     TerrainSand: 'sand', TerrainSnow: 'sand',
   },
   block: 'stone',

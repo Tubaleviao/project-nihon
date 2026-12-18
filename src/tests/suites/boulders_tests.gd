@@ -23,6 +23,12 @@ func register() -> void:
 	_run_test("boulders: the laid mark waits for the boulder edits to be saved", _test_laid_mark_waits_for_save)
 	_run_test("boulders: laying a chunk again after a crash before its mark changes nothing", _test_relay_after_crash_is_noop)
 	_run_test("boulders: thins_at memoises its record lookup per chunk", _test_thins_memo)
+	_run_test("boulders: ferrite boulders fall in the fabric ore size range, bigger than stone (Phase 360)", _test_kind_sizes)
+	_run_test("boulders: stone boulders come at their biome share, laid with the host stone (Phase 360)", _test_stone_share)
+	_run_test("boulders: stone and ferrite fills draw with their own terrain layers (Phase 360)", _test_kind_layers)
+	_run_test("boulders: a blocky ferrite profile is not a round stone dome (Phase 360)", _test_kind_shapes)
+	_run_test("boulders: the same seed lays the same boulders on two builds (Phase 360)", _test_same_seed_two_builds)
+	_run_test("boulders: mining a stone boulder gives stone, a ferrite one ferrite (Phase 360)", _test_kind_yields)
 
 func _test_rocky_topsoil() -> void:
 	var row := BouldersRules.row("Alpine")
@@ -44,11 +50,13 @@ func _test_newcomer_plan() -> void:
 	for i in plan.size():
 		var b: Dictionary = plan[i]
 		assert_true((b["xz"] as Vector2).distance_to(centre) <= float(n["radiusMetres"]), "boulder %d is inside the newcomer radius" % i)
-		assert_true(float(b["radius"]) * 2.0 >= float(row["sizeMinMetres"]) - 0.001 and float(b["radius"]) * 2.0 <= float(row["sizeMaxMetres"]) + 0.001, "its size is the biome's")
+		var k := BouldersRules.kind(str(b["kind"]))
+		assert_true(float(b["radius"]) * 2.0 >= float(k["sizeMinMetres"]) - 0.001 and float(b["radius"]) * 2.0 <= float(k["sizeMaxMetres"]) + 0.001, "its size is its kind's")
+		assert_true((b["xz"] as Vector2).distance_to(centre) + BouldersRules.reach(b) <= float(n["radiusMetres"]) + 0.001, "boulder %d's footprint stays in the ring" % i)
 		if str(b["material"]) == "Ferrite":
 			ores += 1
 		for j in i:
-			assert_true((b["xz"] as Vector2).distance_to(plan[j]["xz"]) > float(b["radius"]) + float(plan[j]["radius"]), "footprints %d and %d do not overlap" % [i, j])
+			assert_true((b["xz"] as Vector2).distance_to(plan[j]["xz"]) > BouldersRules.reach(b) + BouldersRules.reach(plan[j]), "footprints %d and %d do not overlap" % [i, j])
 	assert_true(ores >= int(n["minOreCount"]), "at least the fabric's Ferrite share")
 	assert_eq(BouldersRules.newcomer_plan(7, "p1", centre, "Ashite", row), plan, "the same seed and player lay the same boulders")
 	assert_true(BouldersRules.newcomer_plan(7, "p2", centre, "Ashite", row) != plan, "another player gets another ring")
@@ -140,7 +148,8 @@ func _test_chunk_plan() -> void:
 		total += plan.size()
 		for b in plan:
 			var xz: Vector2 = b["xz"]
-			assert_true(xz.x - cx * 32.0 >= 1.4 and xz.x - cx * 32.0 <= 30.6 and xz.y >= 1.4 and xz.y <= 30.6, "a boulder keeps off the chunk's edge")
+			var m := BouldersRules.reach(b)
+			assert_true(xz.x - cx * 32.0 >= m and xz.x - cx * 32.0 <= 32.0 - m and xz.y >= m and xz.y <= 32.0 - m, "a boulder keeps off the chunk's edge")
 	var expect := float(row["density"]) * 32.0 * 32.0 / 10000.0 * 40.0
 	assert_true(absf(float(total) - expect) < expect * 0.5, "the count follows the biome density (%d vs %.1f)" % [total, expect])
 	assert_eq(BouldersRules.chunk_plan(5, Vector2i(0, 0), Vector2.ZERO, 32.0, "Ashite", BouldersRules.row("Ocean")), [], "an ocean chunk has none")
@@ -349,3 +358,134 @@ func _test_thins_memo() -> void:
 	assert_true(not BouldersRules.thins_at(xz, memo), "the memo answers without a lookup")
 	assert_true(BouldersRules.thins_at(xz), "no memo: the live record answers")
 	ChunkRecords.clear()
+
+## Many chunks of one biome's scatter (Phase 360 tests).
+func _scatter(biome: String, chunks: int) -> Array:
+	var out: Array = []
+	for cx in chunks:
+		out.append_array(BouldersRules.chunk_plan(11, Vector2i(cx, 3), Vector2(cx * 32.0, 96.0), 32.0, "Ashite", BouldersRules.row(biome)))
+	return out
+
+func _test_kind_sizes() -> void:
+	var ore := BouldersRules.kind("ore")
+	var stone := BouldersRules.kind("stone")
+	assert_true(float(ore["sizeMaxMetres"]) > float(stone["sizeMaxMetres"]) and float(ore["sizeMinMetres"]) > float(stone["sizeMinMetres"]),
+		"the fabric gives Ferrite boulders a larger size range than stone")
+	var ores := 0
+	for b: Dictionary in _scatter("Alpine", 60):
+		var k := BouldersRules.kind(str(b["kind"]))
+		var size := float(b["radius"]) * 2.0
+		assert_true(size >= float(k["sizeMinMetres"]) - 0.001 and size <= float(k["sizeMaxMetres"]) + 0.001, "a %s boulder's size %.2f is in its fabric range" % [b["kind"], size])
+		assert_true(absf(float(b["height"]) - size * float(k["heightRatio"])) < 0.001, "its height follows the kind's ratio")
+		if str(b["kind"]) == "ore":
+			ores += 1
+			assert_eq(str(b["material"]), "Ferrite", "an ore boulder is Ferrite")
+			assert_eq(str(b["shape"]), str(ore["shape"]), "with the ore kind's shape")
+	assert_true(ores > 0, "the scatter laid some Ferrite boulders")
+
+func _test_stone_share() -> void:
+	var row := BouldersRules.row("Alpine")
+	assert_true(absf(float(row["oreShare"]) + float(row["stoneShare"]) - 1.0) < 0.001, "the fabric shares sum to 1")
+	var plan := _scatter("Alpine", 120)
+	var stones := 0
+	for b: Dictionary in plan:
+		if str(b["kind"]) == "stone":
+			stones += 1
+			assert_eq(str(b["material"]), "Ashite", "a stone boulder is the biome's host stone")
+			assert_eq(str(b["shape"]), str(BouldersRules.kind("stone")["shape"]), "with the stone kind's shape")
+	var share := float(stones) / float(maxi(1, plan.size()))
+	assert_true(plan.size() > 100, "enough boulders to judge the share (%d)" % plan.size())
+	assert_true(absf(share - float(row["stoneShare"])) < 0.08, "stone boulders come at the biome's stoneShare (%.2f vs %.2f)" % [share, float(row["stoneShare"])])
+	assert_eq(BouldersRules.stone_material("TemperateForest"), "Ashite", "a temperate stone boulder is Ashite, not the Ferrite a deep dig yields")
+	assert_eq(BouldersRules.stone_material("TwilightGrove"), str(BouldersRules.row("TwilightGrove")["host"]), "each biome's stone is its fabric host")
+	var n := BouldersRules.newcomer()
+	var ring := BouldersRules.newcomer_plan(7, "p9", Vector2.ZERO, BouldersRules.stone_material("TemperateGrassland"), BouldersRules.row("TemperateGrassland"))
+	var ring_ores := 0
+	for b: Dictionary in ring:
+		if str(b["material"]) == "Ferrite":
+			ring_ores += 1
+		else:
+			assert_eq(str(b["material"]), "Ashite", "the newcomer ring's other boulders are plain stone")
+	assert_eq(ring.size(), int(n["minCount"]), "the newcomer minimum still holds")
+	assert_true(ring_ores >= int(n["minOreCount"]), "with at least the fabric's Ferrite near the spawn")
+	var v := _make_voxel()
+	var b0: Dictionary = BouldersRules.chunk_plan(11, Vector2i(0, 0), Vector2.ZERO, 32.0, "Ashite", { "density": 30.0, "oreShare": 0.0, "stoneShare": 1.0 })[0]
+	v._edit.lay_boulders([b0])
+	var spans: Array = v._edit.fill_spans_of(v._world_to_tile(b0["xz"]))
+	assert_true(not spans.is_empty() and str(spans[0][2]) == "Ashite", "a laid stone boulder is a fill of the stone material")
+	v.free()
+
+func _test_kind_layers() -> void:
+	var t := TerrainWeights.table()
+	var rock := -1
+	var ferrite := -1
+	for l in t["layers"]:
+		if str(l["name"]) == "TerrainRock": rock = int(l["layer"])
+		if str(l["name"]) == "TerrainOre": ferrite = int(l["layer"])
+	assert_true(rock >= 0 and ferrite >= 0 and rock != ferrite, "rock and Ferrite are two terrain layers")
+	assert_eq(TerrainWeights.fill_layer(t, "Ashite", -1), rock, "a stone boulder draws as plain grey rock")
+	assert_eq(TerrainWeights.fill_layer(t, "Lumenfite", -1), rock, "so does a Lumenfite one")
+	assert_eq(TerrainWeights.fill_layer(t, "Ferrite", -1), ferrite, "a Ferrite boulder draws with its ore layer")
+	assert_eq(TerrainWeights.fill_layer(t, "Sand", -1), TerrainWeights.material_layer(t, "Sand", -1), "a material no terrain material fills keeps its Terrain<material> lookup")
+	assert_eq(TerrainWeights.host_layer(t, "TemperateForest", rock), rock, "dug Ferrite host rock still shows the rock layer, not the boulder's")
+	var edits := { "3,4": [{ "op": "add", "bottom": 2.0, "top": 2.5, "material": "", "fill": "Ferrite" }],
+		"5,4": [{ "op": "add", "bottom": 2.0, "top": 2.5, "material": "", "fill": "Ashite" }] }
+	var spans := TerrainWeights.fill_spans(edits, t)
+	assert_eq(int(spans["3,4"][0][2]), ferrite, "a Ferrite fill span is on the Ferrite layer")
+	assert_eq(int(spans["5,4"][0][2]), rock, "a stone fill span is on the rock layer, not the dug soil")
+
+func _test_kind_shapes() -> void:
+	var round := { "radius": 1.0, "height": 1.6, "shape": "round", "jag": 0, "seed": 0 }
+	var blocky := { "radius": 1.0, "height": 1.6, "shape": "blocky", "jag": 1, "seed": 0 }
+	var step := VoxelConsts.STEP_HEIGHT
+	var at := Vector2(0.7, 0.0)
+	assert_true(BouldersRules.profile_steps(blocky, at, Vector2i(1, 0), false, step) > BouldersRules.profile_steps(round, at, Vector2i(1, 0), false, step) + 1,
+		"at 0.7 of the radius a blocky top still stands near full height, a dome has fallen")
+	assert_eq(BouldersRules.profile_steps(round, Vector2(0.75, 0.75), Vector2i(1, 1), false, step), 0, "a round boulder leaves the diagonal corner bare")
+	assert_true(BouldersRules.profile_steps(blocky, Vector2(0.75, 0.75), Vector2i(1, 1), false, step) > 0, "a blocky one fills it")
+	assert_true(BouldersRules.reach(blocky) > BouldersRules.reach(round), "so its footprint reaches further")
+	assert_true(BouldersRules.profile_steps(round, Vector2(5.0, 0.0), Vector2i(9, 0), true, step) > 0 and BouldersRules.profile_steps(blocky, Vector2(5.0, 0.0), Vector2i(9, 0), true, step) > 0,
+		"the middle tile always holds rock")
+	var tops := {}
+	for i in 12:
+		tops[BouldersRules.profile_steps(blocky, Vector2(0.1, 0.0), Vector2i(i, 0), false, step)] = true
+	assert_true(tops.size() > 1, "a blocky top is jagged tile to tile")
+	assert_eq(BouldersRules.profile_steps(blocky, Vector2(0.1, 0.0), Vector2i(4, 0), false, step), BouldersRules.profile_steps(blocky, Vector2(0.1, 0.0), Vector2i(4, 0), false, step), "and the jag is seeded")
+	assert_true(str(BouldersRules.kind("ore")["shape"]) != str(BouldersRules.kind("stone")["shape"]), "the fabric gives the two kinds different shapes")
+
+func _test_same_seed_two_builds() -> void:
+	var a := _make_voxel()
+	var b := _make_voxel()
+	var row := BouldersRules.row("Alpine")
+	var pa := BouldersRules.chunk_plan(21, Vector2i(0, 0), Vector2.ZERO, 32.0, "Ashite", row)
+	var pb := BouldersRules.chunk_plan(21, Vector2i(0, 0), Vector2.ZERO, 32.0, "Ashite", row)
+	assert_eq(pa, pb, "the same seed plans the same boulders")
+	assert_true(not pa.is_empty(), "the chunk has boulders")
+	assert_true(a._edit.lay_boulders(pa) > 0, "they are laid")
+	b._edit.lay_boulders(pb)
+	assert_eq(a._edits, b._edits, "and the two builds lay the same edits, shape and jag included")
+	a.free()
+	b.free()
+
+func _test_kind_yields() -> void:
+	var v := _make_voxel()
+	v._edit.brush_enabled = false
+	var inv := InventorySlice.new()
+	add_child(inv)
+	v.inventory_slice = inv
+	var hand := _rig_hand(inv)
+	inv.add_item("StonePick", 1)
+	hand["item"] = "StonePick"
+	var plan := [
+		{ "xz": Vector2(8.25, 8.25), "radius": 0.5, "height": 0.6, "kind": "stone", "material": "Ashite", "shape": "round", "jag": 0, "seed": 1 },
+		{ "xz": Vector2(14.25, 8.25), "radius": 0.8, "height": 1.0, "kind": "ore", "material": "Ferrite", "shape": "blocky", "jag": 1, "seed": 2 },
+	]
+	assert_eq(v._edit.lay_boulders(plan), 2, "both boulders are laid")
+	for b: Dictionary in plan:
+		var tile: Vector2i = v._world_to_tile(b["xz"])
+		var aim := Vector3((b["xz"] as Vector2).x, float(v.get_runs_at_tile(tile)[-1]["top"]), (b["xz"] as Vector2).y)
+		var r := v.mine_block(aim, Vector3.UP, "")
+		assert_true(bool(r.get("success", false)), "a pick takes the %s boulder" % b["kind"])
+		assert_eq(str(r.get("material", "")), str(b["material"]), "and it yields %s" % b["material"])
+	inv.free()
+	v.free()

@@ -62,6 +62,7 @@ static func table() -> Dictionary:
 static func build_table(materials: Dictionary, biomes: Dictionary) -> Dictionary:
 	var layers: Array = []
 	var biome_layer := {}
+	var fill_layer := {}   # Phase 360: block material -> the layer its natural-ground fill is drawn with (`fills`)
 	var t := { "rock": -1, "rock_slope": 90.0, "snow": -1, "wet": -1, "wet_dist": 0.0, "dug": -1 }
 	for name in materials:
 		var m: Variant = materials[name]
@@ -73,6 +74,9 @@ static func build_table(materials: Dictionary, biomes: Dictionary) -> Dictionary
 			"min_dark": float(_field(m, "minDarkLuminance", 0.015)),
 			"roughness_min": float(_field(m, "roughnessMin", 0.0)),
 			"specular": float(_field(m, "specular", 0.5)) })
+		for f in _field(m, "fills", []):
+			if not fill_layer.has(str(f)):
+				fill_layer[str(f)] = layer
 		for b in _field(m, "biomes", []):
 			if not biome_layer.has(str(b)):
 				biome_layer[str(b)] = layer
@@ -94,6 +98,7 @@ static func build_table(materials: Dictionary, biomes: Dictionary) -> Dictionary
 		lines[str(b)] = float(_field(biomes[b], "snowLine", NO_LINE))
 	t["layers"] = layers
 	t["biome_layer"] = biome_layer
+	t["fill_layer"] = fill_layer
 	t["snow_line"] = lines
 	return t
 
@@ -317,7 +322,7 @@ static func apply_gd(built: Dictionary, chunk_pos: Vector2i, biomes: Dictionary,
 ## so what a pit looks like is what it gives. The topsoil depth is the shown biome's (`VoxelSlice.blended_biome`
 ## over `gathered["biomes"]`), the host rock the tile's own chunk biome's, as the yield picks them. Vein ore keeps the mesh's deposit
 ## tints (`voxel_mesh.gd`); the weights do not look a vein up. A filled span (an `add` op carrying `fill`)
-## shows its own material's layer (`material_layer`) on every natural vertex within `FILL_EPS` of it, over any
+## shows its own material's layer (`fill_layer`) on every natural vertex within `FILL_EPS` of it, over any
 ## dug depth (the spans the tile's log leaves after replay, `VoxelRuns.fill_spans`: fill dug out shows no
 ## more); a tile with only fill is touched too (no turf on it). Runs after `apply` (native or GDScript) on the few
 ## edited tiles, so the native weights stay as they are. `gathered` is the build input (`edits`,
@@ -404,7 +409,7 @@ static func apply_dug(built: Dictionary, chunk_pos: Vector2i, heightmap: Array, 
 
 ## `{ tile key: [[bottom, top, layer]] }` of the filled spans each tile's op log leaves (`VoxelRuns.fill_spans`:
 ## replayed in order, so a fill dug out again or built over is gone), each on its material's layer
-## (`material_layer`, falling back to the dug-ground soil).
+## (`fill_layer`, falling back to the dug-ground soil).
 static func fill_spans(edits: Dictionary, t: Dictionary) -> Dictionary:
 	var out := {}
 	var dug := int(t.get("dug", -1))
@@ -413,12 +418,20 @@ static func fill_spans(edits: Dictionary, t: Dictionary) -> Dictionary:
 		if not (ops is Array):
 			continue
 		for seg in VoxelRuns.fill_spans(ops):
-			var layer := material_layer(t, str(seg[2]), dug)
+			var layer := fill_layer(t, str(seg[2]), dug)
 			if layer >= 0:
 				if not out.has(str(key)):
 					out[str(key)] = []
 				out[str(key)].append([float(seg[0]), float(seg[1]), layer])
 	return out
+
+## Phase 360 — the layer a natural-ground fill of `material` (a laid boulder) is drawn with: the terrain material whose
+## `fills` name it (Ferrite -> TerrainOre, Ashite -> TerrainRock), else `material_layer`.
+static func fill_layer(t: Dictionary, material: String, fallback: int) -> int:
+	var fills: Dictionary = t.get("fill_layer", {})
+	if fills.has(material):
+		return int(fills[material])
+	return material_layer(t, material, fallback)
 
 ## The layer of the terrain material named `Terrain<material>` (Sand -> TerrainSand), else `fallback`.
 static func material_layer(t: Dictionary, material: String, fallback: int) -> int:
