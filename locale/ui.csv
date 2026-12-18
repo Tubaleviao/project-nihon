@@ -485,6 +485,7 @@ creation.randomize,Randomize,Aleatório
 creation.skip,Skip for now,Pular por enquanto
 creation.name,Name,Nome
 creation.enter,Enter the world,Entrar no mundo
+creation.save,Create,Criar
 creation.open,Create character,Criar personagem
 creation.back,Back,Voltar
 creation.welcome,"Welcome, {0}!","Bem-vindo(a), {0}!"
@@ -855,7 +856,19 @@ controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, f
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}
 menu.play,Play,Jogar
-menu.join,Join server,Entrar em servidor
+menu.character.title,Your characters,Seus personagens
+menu.character.play,Play,Jogar
+menu.character.create,Create character,Criar personagem
+menu.character.delete,Delete,Excluir
+menu.character.delete_confirm,Delete the character {0}? This cannot be undone.,Excluir o personagem {0}? Isso não pode ser desfeito.
+menu.character.delete_yes,"Yes, delete it","Sim, excluir"
+menu.character.none,No characters yet. Create one to play.,Nenhum personagem ainda. Crie um para jogar.
+menu.character.row,{0} · level {1} · played {2},{0} · nível {1} · jogou em {2}
+menu.character.row_never,{0} · level {1} · never played,{0} · nível {1} · nunca jogou
+menu.character.error_write,Could not save the character.,Não foi possível salvar o personagem.
+menu.servers.title,Servers,Servidores
+menu.servers.add,Add server,Adicionar servidor
+menu.servers.offline,offline,offline
 menu.options,Options,Opções
 menu.quit,Quit,Sair
 menu.back,Back,Voltar

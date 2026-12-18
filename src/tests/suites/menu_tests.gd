@@ -1,7 +1,7 @@
 extends "res://src/tests/test_support.gd"
 ## Phase 223 — the main menu: a boot with no boot user args opens it and builds no world, every CI flag
 ## skips it, local worlds are created, listed and deleted (with a confirmation), the Join form validates
-## its input and remembers servers, and a join started from the menu that fails asks to return to it.
+## its input (Phase 364: a server is remembered on login, see menu_character_tests), and a join started from the menu that fails asks to return to it.
 ## The socket half (a client started from the menu's join path connects) is the net harness `menu_join`.
 
 const GameRoot := preload("res://src/core/game_root.gd")
@@ -186,7 +186,7 @@ func _test_join_form() -> void:
 	var list := RecentServers.remember("a.example", "", path, 3)
 	assert_eq(list.size(), 2, "a server is remembered once")
 	assert_eq(str(RecentServers.load_list(path)[0]["address"]), "a.example", "the latest is first")
-	for i in 12:
+	for i in RecentServers.MAX_ENTRIES + 4:
 		RecentServers.remember("h%d.example" % i, "", path, 10 + i)
 	assert_eq(RecentServers.load_list(path).size(), RecentServers.MAX_ENTRIES, "the list is capped")
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -198,6 +198,7 @@ func _test_join_form() -> void:
 	f.store_string("not json")
 	f.close()
 	assert_eq(RecentServers.load_list(path), [], "a corrupt file reads as empty")
+	DirAccess.remove_absolute(path)
 	# The menu's own form.
 	var menu: MainMenu = MainMenu.new()
 	menu.recent_path = path
@@ -209,7 +210,7 @@ func _test_join_form() -> void:
 	assert_eq(chosen.size(), 0, "and boots nothing")
 	assert_eq(menu.request_join("10.0.0.5", ""), "", "a good address")
 	assert_true(chosen.size() == 1 and str(chosen[0]["mode"]) == "join" and str(chosen[0]["address"]) == "10.0.0.5", "asks the root to join it")
-	assert_eq(str(RecentServers.load_list(path)[0]["address"]), "10.0.0.5", "and remembers it")
+	assert_eq(RecentServers.load_list(path), [], "and does not remember it before a login (Phase 364)")
 	menu.free()
 	_remove(dir)
 
@@ -258,7 +259,7 @@ func _test_join_failed_returns() -> void:
 
 func _test_catalog() -> void:
 	var cats: Dictionary = I18n.parse_csv("res://locale/ui.csv")["catalog"]
-	var keys := ["menu.title", "menu.play", "menu.join", "menu.options", "menu.quit", "menu.world.new",
+	var keys := ["menu.title", "menu.play", "menu.options", "menu.quit", "menu.world.new",
 		"menu.world.delete_confirm", "menu.world.error_name", "menu.world.error_seed", "menu.world.error_write",
 		"menu.join.error_address", "menu.join.error_friend", "menu.join.fail_connect", "menu.join.fail_unreachable",
 		"menu.join.fail_disconnected", "menu.join.fail_timeout", "menu.world.legacy_name", "menu.world.row", "menu.world.row_never", "menu.version"]

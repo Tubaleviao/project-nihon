@@ -16,7 +16,7 @@ const NetAddress := preload("res://src/networking/net_address.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 
 const DEFAULT_PATH := "user://recent_servers.json"
-const MAX_ENTRIES := 8
+const MAX_ENTRIES := 16   # Phase 364: every server logged into, up to 16
 const ADDRESS_MAX := NetAddress.ADDRESS_MAX
 
 ## "" (no friend) or a well-formed friend code.

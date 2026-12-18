@@ -1,17 +1,19 @@
 extends CanvasLayer
 ## Phase 223 — the main menu a boot with no boot user args opens (see GameRoot.should_show_main_menu).
 ##
-## Home: Play, Join server, Options (greyed until Phase 225), Quit.
-##   Play — the local worlds (LocalWorlds: name, seed, last played), New world (name only; Phase 238: one fabric seed)
-##          and Delete with a confirmation. Choosing one asks the root to boot the listen host on it.
-##   Join — an address and an optional friend code, plus the recent servers (RecentServers) with their ping and,
-##          since Phase 297, the hosts "On this network" (LAN discovery through the status query). Asks the
-##          root to boot the client path; a failed join comes back here with a localized reason.
-##          Phase 298: a second tab, "Public servers", lists what the registries know (`PublicServers`), with each
-##          server's own status answer, sort, filter, "hide full" and the registry list itself.
+## Home: Play, Options, Quit (Phase 364: joining a server is part of the worlds page).
+##   Play — Phase 364: the Characters page first (`character_page.gd`: the player's profiles, Create, Delete), then
+##          the worlds page for the chosen profile:
+##          Local worlds — LocalWorlds (name, seed, last played), New world (name only; Phase 238: one fabric seed)
+##            and Delete with a confirmation. Choosing one asks the root to boot the listen host on it.
+##          Servers — every server logged into (RecentServers) with its ping, or "offline" when no status answer
+##            came within OFFLINE_MS (still joinable), and the hosts "On this network" (Phase 297, LAN discovery).
+##          Add server — the join page: an address and an optional friend code and, Phase 298, the "Public servers"
+##            tab (`PublicServers`). A failed join comes back to the home page with a localized reason.
 ##
 ## Presentation only. The menu never boots anything itself: it emits `start_requested(choice)` and the
-## root builds the world. A choice is `{mode: "host", dir, seed, name}` or `{mode: "join", address, friend}`.
+## root builds the world. A choice is `{mode: "host", dir, seed, name, ...}` or `{mode: "join", address, friend}`,
+## and since Phase 364 carries `profile` ({id, name, gender, hair, hairColor}, {} when none is selected).
 ## Every label goes through I18n.t(); world names and addresses are the player's own text.
 
 signal start_requested(choice: Dictionary)
@@ -28,12 +30,19 @@ const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
 const PublicServers := preload("res://src/menu/public_servers.gd")
 const RegistryList := preload("res://src/networking/registry_list.gd")
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
+const ProfileStoreScript := preload("res://src/character/profile_store.gd")
+const CharacterPage := preload("res://src/menu/character_page.gd")
 
 const LAYER := 40
 const PAGE_HOME := "home"
 const PAGE_PLAY := "play"
 const PAGE_CONFIRM := "confirm_delete"
 const PAGE_JOIN := "join"
+const PAGE_CHARACTERS := "characters"   # Phase 364
+const PAGE_CREATE := "create_character"
+const PAGE_CONFIRM_CHARACTER := "confirm_delete_character"
+## Phase 364 — a remembered server with no status answer this long after it was asked reads "offline".
+const OFFLINE_MS := 2000
 
 ## Where worlds live; the suite points these at a temp folder before adding the menu.
 var worlds_base: String = LocalWorlds.DEFAULT_BASE
@@ -90,6 +99,12 @@ var _trusted_edit: LineEdit = null     # Phase 230: host key fingerprints a `tru
 var _options_button: Button = null
 var _options_window: Control = null   # Phase 225 — built on first use
 var _version_label: Label = null
+var _menu_root: Control = null
+var _center: Control = null
+## Phase 364 — the Characters page (profiles, creation, delete). Built with the menu; tests set `characters.root`.
+var characters: CharacterPage = CharacterPage.new(self)
+var _recent_asked_ms: int = -1
+var _recent_answered: Dictionary = {}
 
 ## Phase 255 — the game's version (`application/config/version` in project.godot), "" when unset.
 static func game_version() -> String:
@@ -138,16 +153,23 @@ func show_page(p: String) -> void:
 	_page = p
 	for k in _pages:
 		(_pages[k] as Control).visible = k == p
-	if p == PAGE_PLAY:
+	if _center != null:
+		_center.visible = p != PAGE_CREATE   # the creation screen covers the menu
+	if p != PAGE_CREATE and characters.screen != null:
+		characters.close_create()
+	if p == PAGE_CHARACTERS:
+		characters.refresh()
+	elif p == PAGE_PLAY:
 		refresh_worlds()
-	elif p == PAGE_JOIN:
+	if p == PAGE_PLAY or p == PAGE_JOIN:   # Phase 364: the servers' ping runs while the worlds page shows
 		_refresh_recent()
-	if p == PAGE_JOIN:
-		search_servers()
-		if _join_tabs != null and _join_tabs.current_tab == TAB_PUBLIC:
-			open_public()
+		if _probe == null:
+			search_servers()
 	else:
 		_stop_probe()
+	if p == PAGE_JOIN and _join_tabs != null and _join_tabs.current_tab == TAB_PUBLIC:
+		open_public()
+	elif p != PAGE_JOIN:
 		public_servers.close()
 
 ## A line on the home page (a failed join's reason), already a catalog key; `args` are its params (#706).
@@ -208,8 +230,18 @@ func play_world(id: String) -> bool:
 	var policies := CharacterImport.POLICIES
 	choice["import_policy"] = str(policies[clampi(_import_pick.selected, 0, policies.size() - 1)]) if _import_pick != null else "local"   # Phase 230
 	choice["trusted_hosts"] = _trusted_list()
-	start_requested.emit(choice)
+	_emit_start(choice)
 	return true
+
+## Phase 364 — the selected character profile as the choice carries it ({} when none is selected).
+func profile_choice() -> Dictionary:
+	return ProfileStoreScript.choice_of(characters.selected_profile())
+
+func _emit_start(choice: Dictionary) -> void:
+	choice["profile"] = profile_choice()
+	if not (choice["profile"] as Dictionary).is_empty():
+		ProfileStoreScript.touch(str(choice["profile"]["id"]), characters.root)
+	start_requested.emit(choice)
 
 ## Phase 230 — the fingerprints typed in the trusted-hosts field (separated by spaces or commas), bounded.
 func _trusted_list() -> Array:
@@ -231,8 +263,7 @@ func request_join(raw_address: String, raw_friend: String, host_key: String = ""
 		_join_error.text = I18n.t(str(choice["error"]))
 		return str(choice["error"])
 	_join_error.text = ""
-	RecentServers.remember(str(choice["address"]), str(choice["friend"]), recent_path)
-	start_requested.emit(choice)
+	_emit_start(choice)   # Phase 364: the server is remembered on a successful login (MenuWiring), not here
 	return ""
 
 func _find(id: String) -> Dictionary:
@@ -257,6 +288,7 @@ func _build() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
+	_menu_root = root
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.06, 0.09, 1.0)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -264,6 +296,7 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
+	_center = center
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(480, 0)
 	center.add_child(panel)
@@ -276,6 +309,9 @@ func _build() -> void:
 	title.add_theme_font_size_override("font_size", 32)
 	stack.add_child(title)
 	_pages[PAGE_HOME] = _build_home(stack)
+	_pages[PAGE_CHARACTERS] = characters.build_list(stack)
+	_pages[PAGE_CONFIRM_CHARACTER] = characters.build_confirm(stack)
+	_pages[PAGE_CREATE] = _page_box(stack, PAGE_CREATE)   # empty: the creation screen covers the menu
 	_pages[PAGE_PLAY] = _build_play(stack)
 	_pages[PAGE_CONFIRM] = _build_confirm(stack)
 	_pages[PAGE_JOIN] = _build_join(stack)
@@ -303,6 +339,10 @@ func _open_options() -> void:
 		_options_window = OptionsWindow.new()
 		add_child(_options_window)
 	_options_window.open()
+
+## Phase 364 — where the creation screen is shown: over the whole menu.
+func overlay_parent() -> Control:
+	return _menu_root
 
 func options_window() -> Control:
 	return _options_window
@@ -332,8 +372,7 @@ func _build_home(parent: Control) -> Control:
 	var box := _page_box(parent, PAGE_HOME)
 	_notice = _error_label(box)
 	_notice.visible = false
-	_button(box, "menu.play", func() -> void: show_page(PAGE_PLAY))
-	_button(box, "menu.join", func() -> void: show_page(PAGE_JOIN))
+	_button(box, "menu.play", func() -> void: show_page(PAGE_CHARACTERS))
 	_options_button = _button(box, "menu.options", _open_options)
 	_button(box, "menu.quit", _quit)
 	return box
@@ -344,7 +383,7 @@ func _build_play(parent: Control) -> Control:
 	head.text = I18n.t("menu.play_title")
 	box.add_child(head)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.custom_minimum_size = Vector2(0, 160)
 	box.add_child(scroll)
 	_world_list = VBoxContainer.new()
 	_world_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -380,8 +419,37 @@ func _build_play(parent: Control) -> Control:
 	_trusted_edit.max_length = 2000
 	imp_row.add_child(_trusted_edit)
 	_button(box, "menu.world.create", func() -> void: create_world(_name_edit.text))
-	_button(box, "menu.back", func() -> void: show_page(PAGE_HOME))
+	_build_servers(box)
+	_button(box, "menu.back", func() -> void: show_page(PAGE_CHARACTERS))
 	return box
+
+## Phase 364 — the worlds page's Servers list: the servers logged into with their ping, the LAN hosts, Add server.
+func _build_servers(box: Control) -> void:
+	var head := Label.new()
+	head.text = I18n.t("menu.servers.title")
+	box.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 160)
+	box.add_child(scroll)
+	var inner := VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(inner)
+	_recent_list = VBoxContainer.new()
+	inner.add_child(_recent_list)
+	# Phase 297 — the hosts that answered the status query on this network.
+	var lan_head := HBoxContainer.new()
+	inner.add_child(lan_head)
+	var lan_label := Label.new()
+	lan_label.text = I18n.t("menu.join.lan")
+	lan_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lan_head.add_child(lan_label)
+	_button(lan_head, "menu.join.lan_refresh", search_servers)
+	_lan_none = Label.new()
+	_lan_none.text = I18n.t("menu.join.lan_none")
+	inner.add_child(_lan_none)
+	_lan_list = VBoxContainer.new()
+	inner.add_child(_lan_list)
+	_button(box, "menu.servers.add", func() -> void: show_page(PAGE_JOIN))
 
 func _build_confirm(parent: Control) -> Control:
 	var box := _page_box(parent, PAGE_CONFIRM)
@@ -417,25 +485,7 @@ func _build_join(parent: Control) -> Control:
 	_friend_edit = _line(box, "menu.join.friend", 32)
 	_join_error = _error_label(box)
 	_button(box, "menu.join.connect", func() -> void: request_join(_address_edit.text, _friend_edit.text))
-	var recent_head := Label.new()
-	recent_head.text = I18n.t("menu.join.recent")
-	box.add_child(recent_head)
-	_recent_list = VBoxContainer.new()
-	box.add_child(_recent_list)
-	# Phase 297 — the hosts that answered the status query on this network.
-	var lan_head := HBoxContainer.new()
-	box.add_child(lan_head)
-	var lan_label := Label.new()
-	lan_label.text = I18n.t("menu.join.lan")
-	lan_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lan_head.add_child(lan_label)
-	_button(lan_head, "menu.join.lan_refresh", search_servers)
-	_lan_none = Label.new()
-	_lan_none.text = I18n.t("menu.join.lan_none")
-	box.add_child(_lan_none)
-	_lan_list = VBoxContainer.new()
-	box.add_child(_lan_list)
-	_button(page, "menu.back", func() -> void: show_page(PAGE_HOME))
+	_button(page, "menu.back", func() -> void: show_page(PAGE_PLAY))
 	return page
 
 ## Phase 298 — the Public servers tab: filter, hide full, sort, refresh; the column headers; the rows; the registries.
@@ -569,6 +619,12 @@ func refresh_public_rows() -> void:
 func search_servers() -> void:
 	_lan_rows.clear()
 	_refresh_lan()
+	_recent_keys.clear()
+	_recent_answered.clear()
+	_recent_asked_ms = Time.get_ticks_msec()   # a server that cannot even be asked reads offline after OFFLINE_MS
+	for e in RecentServers.load_list(recent_path):
+		_recent_keys[str(e["address"])] = e
+	_refresh_ping_texts()
 	if _probe == null:
 		_probe = ServerProbe.new()
 		if _probe.open() != OK:
@@ -576,9 +632,7 @@ func search_servers() -> void:
 			return
 	_last_discover_ms = Time.get_ticks_msec()
 	_probe.discover(lan_status_port, "lan", lan_targets, _last_discover_ms)
-	_recent_keys.clear()
-	for e in RecentServers.load_list(recent_path):
-		_recent_keys[str(e["address"])] = e
+	for e in _recent_keys.values():
 		_probe.query_address(str(e["address"]), "recent:" + str(e["address"]), _last_discover_ms, RecentServers.key_bytes(e))
 
 func _stop_probe() -> void:
@@ -589,8 +643,10 @@ func _stop_probe() -> void:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	characters.flush()
 	if public_servers.poll(now):
 		refresh_public_rows()
+	expire_pings(now)
 	if _probe == null:
 		return
 	if now - _last_discover_ms >= LAN_REFRESH_MS:
@@ -601,6 +657,8 @@ func _process(_delta: float) -> void:
 		_refresh_lan()
 
 func _exit_tree() -> void:
+	characters.close_create()
+	characters.flush()
 	_stop_probe()
 	public_servers.close()
 
@@ -614,11 +672,35 @@ func apply_answers(answers: Array) -> void:
 			lan_changed = true
 		elif key.begins_with("recent:"):
 			var addr := key.substr(7)
+			_recent_answered[addr] = ans
 			var label: Label = _ping_labels.get(addr, null)
 			if label != null and is_instance_valid(label):
 				label.text = recent_answer_text(_recent_keys.get(addr, {}), ans)
 	if lan_changed:
 		_refresh_lan()
+
+## Phase 364 — a remembered server still unanswered OFFLINE_MS after it was asked reads "offline" (still joinable).
+## `now` is Time.get_ticks_msec() in play; the suite passes its own.
+func expire_pings(now: int) -> void:
+	if _recent_asked_ms < 0 or now - _recent_asked_ms < OFFLINE_MS:
+		return
+	for addr in _ping_labels:
+		if _recent_answered.has(addr):
+			continue
+		var label: Label = _ping_labels[addr]
+		if is_instance_valid(label) and label.text != I18n.t("menu.servers.offline"):
+			label.text = I18n.t("menu.servers.offline")
+
+## Phase 364 — the text beside a remembered server: its answer's ping, "" while it is being asked, else "offline".
+func ping_text(address: String) -> String:
+	var label: Label = _ping_labels.get(address, null)
+	return label.text if label != null and is_instance_valid(label) else ""
+
+func _refresh_ping_texts() -> void:
+	for addr in _ping_labels:
+		var label: Label = _ping_labels[addr]
+		if is_instance_valid(label):
+			label.text = recent_answer_text(_recent_keys.get(addr, {}), _recent_answered[addr]) if _recent_answered.has(addr) else ""
 
 ## Phase 299 — what a recent row shows beside it for a status answer: the ping, or the changed-key warning when the
 ## address does not answer for the key remembered from the last join.
@@ -703,11 +785,11 @@ func _refresh_recent() -> void:
 		var b := Button.new()
 		b.text = addr if friend == "" else I18n.t("menu.join.recent_row", [addr, friend])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void:
-			_address_edit.text = addr
-			_friend_edit.text = friend)
+		b.pressed.connect(func() -> void: request_join(addr, friend))   # Phase 364: joinable even when offline
 		row.add_child(b)
 		var ping := Label.new()   # Phase 297 — the status round trip, filled in when the host answers
 		row.add_child(ping)
 		_ping_labels[addr] = ping
 		_recent_list.add_child(row)
+	_refresh_ping_texts()
+	expire_pings(Time.get_ticks_msec())
