@@ -21,6 +21,8 @@ expect('an unknown biome fails', (d) => { d.biomes.Nowhere = { density: 0, stone
 expect('a density above 1 fails', (d) => { d.biomes.Beach.density = 2; }, /Beach: density must be/);
 expect('a negative weight fails', (d) => { d.biomes.Beach.stone = -1; }, /Beach: stone weight/);
 expect('density with no weight fails', (d) => { d.biomes.Beach.stone = 0; }, /every weight is 0/);
+expect('a scale of 0 fails', (d) => { d.scale.LooseStone = 0; }, /scale.LooseStone/);
+expect('a missing kind scale fails', (d) => { delete d.scale.Branch; }, /scale.Branch/);
 expect('a zero branch radius fails', (d) => { d.branchRadiusMetres = 0; }, /branchRadiusMetres/);
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log('all loose-items checks passed');

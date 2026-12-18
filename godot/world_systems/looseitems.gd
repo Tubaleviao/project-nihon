@@ -5,4 +5,5 @@ extends Resource
 
 @export var id: String
 @export var branchRadiusMetres: float
+@export var scale: Dictionary
 @export var biomes: Dictionary

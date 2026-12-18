@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:47edbe8e037f22b2287171d593b0577e2b67c02a63b1c14e205240084d0183be",
+  "schemaHash": "sha256:39e9fc98bc0d1cf83857b918036d272ed1a4a6c8b1d7127b8d92d5a2fc924686",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -51737,6 +51737,18 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 12
+          },
+          "scale": {
+            "name": "scale",
+            "type": "json",
+            "description": "Base drawn scale per loose kind (the renderer jitter goes on top)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "LooseStone": 1.5,
+              "Branch": 1.5
+            }
           },
           "biomes": {
             "name": "biomes",

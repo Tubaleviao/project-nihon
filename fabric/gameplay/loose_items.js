@@ -10,6 +10,8 @@ const KINDS = ['stone', 'branch']
 
 const LOOSE = {
   branchRadiusMetres: 12,       // a branch lies within this of a tree
+  // Phase 354: base drawn scale per kind (the renderer's 0.85-1.15 jitter goes on top); no size constant in code
+  scale: { LooseStone: 1.5, Branch: 1.5 },
   // weight per kind and a biome density factor (1 = the base density of the newcomer grounds table)
   biomes: {
     TemperateForest:    { density: 1.0,  stone: 0.3,  branch: 0.7 },
@@ -46,6 +48,7 @@ function looseItemsRefs() {
 function looseItemsProblems(d, refs) {
   const p = []
   if (!(d.branchRadiusMetres > 0 && d.branchRadiusMetres <= 32)) p.push('branchRadiusMetres must be in (0, 32]')
+  for (const k of ['LooseStone', 'Branch']) if (!(d.scale && d.scale[k] >= 0.5 && d.scale[k] <= 4)) p.push(`scale.${k} must be in [0.5, 4]`)
   const table = d.biomes || {}
   for (const b of Object.keys(refs.biomes)) {
     const row = table[b]
@@ -72,6 +75,7 @@ const LooseItems = defineEntity({
   fields: {
     id:                 { type: 'uuid', primaryKey: true },
     branchRadiusMetres: { type: 'decimal', description: 'A branch lies within this of a tree, m', defaultValue: LOOSE.branchRadiusMetres },
+    scale:              { type: 'json', description: 'Base drawn scale per loose kind (the renderer jitter goes on top)', defaultValue: LOOSE.scale },
     biomes:             { type: 'json', description: 'Per biome: density factor and weight per loose kind', defaultValue: LOOSE.biomes },
   },
 })
