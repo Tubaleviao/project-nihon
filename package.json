@@ -8,7 +8,9 @@
     "validate": "newel validate -s ./fabric/index.js",
     "inspect": "newel inspect  -s ./fabric/index.js",
     "generate": "newel generate -c ./newel.config.js && node ./tools/strip-generatedat.js",
-    "check-drift": "newel check-drift -c ./newel.config.js"
+    "check-drift": "newel check-drift -c ./newel.config.js",
+    "pck": "node ./tools/dev.js pck",
+    "native": "node ./tools/dev.js native"
   },
   "dependencies": {
     "@newel/core": "^0.3.1",

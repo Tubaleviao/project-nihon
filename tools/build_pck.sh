@@ -49,13 +49,21 @@ mkdir -p "$STAGE"
 # Only game files are packed: no dotfiles (.git, .github, .gdignore, ...), docs,
 # or the assets repo's sources (src/), palette swatches (palette/) and checker
 # (tools/) — see its STYLE.md.
-rsync -a \
-	--exclude='.*' \
-	--exclude='*.md' \
-	--exclude='/src/' \
-	--exclude='/palette/' \
-	--exclude='/tools/' \
-	"$ROOT/assets-prod/" "$STAGE/"
+if command -v rsync >/dev/null 2>&1; then
+	rsync -a \
+		--exclude='.*' \
+		--exclude='*.md' \
+		--exclude='/src/' \
+		--exclude='/palette/' \
+		--exclude='/tools/' \
+		"$ROOT/assets-prod/" "$STAGE/"
+else
+	# Git Bash on Windows ships no rsync; tar gives the same selection.
+	(cd "$ROOT/assets-prod" && tar -cf - \
+		--anchored --exclude='src' --exclude='palette' --exclude='tools' \
+		--no-anchored --exclude='.*' --exclude='*.md' \
+		-- *) | tar -xf - -C "$STAGE"
+fi
 
 if [ -z "$(ls -A "$STAGE" 2>/dev/null)" ]; then
 	echo "error: nothing to pack — assets-prod contains no production files (only metadata)" >&2
