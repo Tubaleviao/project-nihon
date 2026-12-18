@@ -2,10 +2,18 @@ extends RefCounted
 ## Phase 325 — the reasons a host gives for refusing a dig (or, `pack_full`, a chop too) at its start (`GameBus.work_refused`), and their catalog
 ## lines. The host decides (`VoxelEdit.dig_refusal`, the reach check); a client shows only a reason listed here.
 
-## `needs_pick` is told by the host's own Phase 303 notice and `nothing` (no span to dig) needs no line, so neither
+## The missing-tool reasons (`ToolRefusal.REASONS`: Phase 303's needs-pick, Phase 363's needs-shovel and needs-axe) are
+## told by the host's own notice (`ToolRefusal.notice_key`) and `nothing` (no span to dig) needs no line, so none of them
 ## has a `work.refused.*` key; every other reason has one in both locales.
-const REASONS := ["nothing", "needs_pick", "out_of_reach", "newcomer_ground", "foreign_circle", "no_permission", "pack_full"]
-const SILENT := ["", "nothing", "needs_pick"]
+const ToolRefusal := preload("res://src/core/tool_refusal.gd")
+const TOOL_REASONS := ToolRefusal.REASONS
+const REASONS := ["nothing", "needs_pick", "needs_shovel", "needs_axe", "out_of_reach", "newcomer_ground", "foreign_circle",
+	"no_permission", "pack_full"]
+const SILENT := ["", "nothing", "needs_pick", "needs_shovel", "needs_axe"]
+
+## The notice key of a missing-tool reason (`ToolRefusal.notice_key`), or "".
+static func notice_key(reason: String) -> String:
+	return ToolRefusal.notice_key(reason)
 
 ## Review of Phase 325 — a refusal names the tile of the start it answers (`work_hold.tile_of`, the host's own
 ## `_resolve_edit_tile` arithmetic), so a late answer for a start the hold has left never stops the next one.

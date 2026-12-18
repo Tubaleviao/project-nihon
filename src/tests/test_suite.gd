@@ -233,6 +233,10 @@ func run() -> void:
 	# Phase 131 — the suite reads English text and must not see the developer's saved language.
 	LocaleSettingsScript.settings_path = "user://test_settings_suite.json"
 	TranslationServer.set_locale("en")
+	# Phase 363 — most tests dig soil and fell trees by hand to test something else than tools; the tests of the
+	# tools-only rule turn it back on for their own slices.
+	preload("res://src/terrain/voxel_edit.gd").shovel_only_default = false
+	TreeSlice.axe_only_default = false
 	var filter := filter_from_args(OS.get_cmdline_user_args())
 	if filter != "":
 		print("Test filter: '%s'" % filter)

@@ -2665,14 +2665,10 @@ func _step_tower() -> Array:
 	var ground := INF
 	for t: Vector2i in tiles:
 		ground = minf(ground, v.column_top_at_tile(t))
-	var mined := 0
-	for t: Vector2i in tiles:
-		while float(v.column_top_at_tile(t)) > ground + 0.001:
-			if not _Tower.mine_top(self, t):
-				return [false, "the footprint could not be levelled at %s" % str(t)]
-			mined += 1
-		await get_tree().process_frame
-	inv.replace_contents({})
+	var level_res: Array = await _Tower.level_footprint(self, tiles, ground)
+	if not level_res[0]:
+		return level_res
+	var mined: int = level_res[1]
 	notes.append("levelled the footprint (spread %.2f m, %d blocks mined)" % [spread, mined])
 	_Tower.tower_note(self, notes)
 

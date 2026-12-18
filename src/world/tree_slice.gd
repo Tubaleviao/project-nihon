@@ -590,6 +590,9 @@ func trees_in_chunk(chunk_pos: Vector2i) -> Array:
 ## a chop of a tree standing on a structure the actor may not edit. Unset: no ownership.
 var structure_guard: Callable = Callable()
 
+## Phase 363 — only an axe fells a tree; off for the unit suite (`axe_only_default`) except tests of the rule.
+static var axe_only_default := true
+var axe_only := axe_only_default
 func chop_tree(tree_id: String, player_id: String = "") -> Dictionary:
 	if not is_authoritative:
 		GameBus.tree_chop_requested.emit(tree_id, player_id)
@@ -604,7 +607,8 @@ func chop_tree(tree_id: String, player_id: String = "") -> Dictionary:
 		return _fail("not_owner")
 	var inventory := inventory_for(player_id)
 	var axe := _held_axe(inventory)
-	# Phase 259 — bare hands chop too (slowly, on the host's timer); no axe means no wear to spend.
+	if axe_only and axe == "":   # Phase 363 — no bare-hands felling, checked again at the completion
+		return _fail("needs_axe")
 	var wood: String = str(tree["wood"])
 	# Refuse before spending durability so a full inventory never costs the axe.
 	if inventory != null and inventory.has_method("can_add_items"):

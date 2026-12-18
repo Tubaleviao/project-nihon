@@ -7,7 +7,7 @@ title: "WorkTimes"
 
 `world-system`
 
-How long gathering takes: a base time per material, the work each action wants (the held item's speed at it comes from Equipment.workTraits), and the slow factor of bare hands (also the speed of an item that cannot do the work).
+How long gathering takes: a base time per material, the work each action wants (the held item's speed at it comes from Equipment.workTraits), and the slow factor every tool must beat. Since Phase 363 no action can be done by bare hands: digging needs a shovel, mining a pick, chopping an axe.
 
 > Make better equipment a felt step: timed, held work instead of one-click gathering (Phase 259)
 

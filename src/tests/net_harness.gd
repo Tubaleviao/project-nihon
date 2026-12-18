@@ -404,14 +404,13 @@ func run(root: Node, role: String) -> void:
 			_failed = true
 			_finish()
 			return
+		preload("res://src/tests/bare_hands_fixture.gd").allow(_root)   # Phase 363: digs and chops by hand
 	else:
-		# The client's own `_broadcast_state()` is switched OFF for the run: it emits
-		# `player_state_sync_requested` every 30 physics ticks with wherever the local
-		# body happens to be standing, which would fight the ONE position report the
-		# scenario needs the host to hold (see `_report_position`). This is the same
-		# switch a headless boot uses, and it touches presentation only — the body's
-		# liveness and its respawn countdown, which the reconnect step asserts on, are
-		# unaffected.
+		# The client's own `_broadcast_state()` is switched OFF for the run: it emits `player_state_sync_requested` every 30
+		# physics ticks with wherever the local body happens to be standing, which would fight the ONE position report the
+		# scenario needs the host to hold (see `_report_position`). This is the same switch a headless boot uses, and it
+		# touches presentation only — the body's liveness and its respawn countdown, which the reconnect step asserts on,
+		# are unaffected.
 		_root._player.render_visuals = false
 		# Mirror `game_root._boot_client()`, with the SPOOFED id in place of the cached
 		# one. Deliberately not `_boot_client()`: that reads the persisted identity, and

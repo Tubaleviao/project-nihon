@@ -925,15 +925,13 @@ func _finish_host_boot() -> void:
 	# creature as "player" on every boot (a phantom kill on a dedicated server too). The suite and
 	# the net harness cover the combat pipeline.
 
-	# Mining & building — mine a surface block (biome material → inventory) and
-	# place one back, proving the voxel edit API and material flow end to end.
+	# Building — place a block, proving the voxel edit API and material flow end to end.
 	# Only for a new player: these go into the saved pack and the world's edit log, so running
-	# them on every boot added 4 Ashite and a Soil per launch until the pack hit its weight limit
-	# and every pickup and mining yield was refused.
+	# them on every boot added 4 Ashite per launch until the pack hit its weight limit
+	# and every pickup and mining yield was refused. Phase 363: no starter dig any more (a new
+	# player holds no shovel, so it was refused with a "needs a shovel" notice at the first boot).
 	_voxel.set_place_material("Ashite")
 	if not _local_player_returning:
-		var mine_spot := Vector3(spawn_xz.x + 6.0, ground_h, spawn_xz.y + 2.0)
-		_voxel.mine_block(mine_spot)
 		_inventory.add_item("Ashite", 4)
 		_voxel.place_block(Vector3(spawn_xz.x + 10.0, ground_h, spawn_xz.y + 2.0), Vector3.UP)
 

@@ -3,8 +3,10 @@ const work = require('./work')
 
 // Phase 259 — work takes time. Every gathering action (dig, mine, chop) is timed work: a material has a base
 // `workSeconds`; the action names the work of the equipment table (Phase 296: Equipment.workTraits) that suits it,
-// and the held item's speed at that work is its speed; bare hands (and an item that cannot do the work) work at
-// `bareHandsSpeed`. Seconds = workSeconds / speed.
+// and the held item's speed at that work is its speed. Seconds = workSeconds / speed.
+// Phase 363 — gathering needs the right tool: every action's work is one bare hands cannot do (`bareHands: false`
+// in Equipment.workTraits), so bare hands and an item that cannot do the work are refused before any time is spent.
+// `bareHandsSpeed` stays the bar every tool must beat.
 // The host computes the duration from this table, never from a client message.
 const BARE_HANDS_SPEED = 0.25 // about 4x the base time, so the first stone tool (Phase 260) is a real step
 
@@ -60,7 +62,7 @@ function workTimesProblems(d, refs) {
   for (const [a, row] of Object.entries(d.actions || {})) {
     const rule = (refs.works || {})[row.work]
     if (!rule) p.push(`actions.${a}.work "${row.work}" is not a work of the equipment table`)
-    else if (rule.bareHands !== true) p.push(`actions.${a}.work "${row.work}" cannot be done by bare hands, so an action without the right item would never end`)
+    else if (rule.bareHands !== false) p.push(`actions.${a}.work "${row.work}" can be done by bare hands: gathering needs the right tool (Phase 363)`)
   }
   const covered = new Set(Object.values(d.actions || {}).flatMap((r) => r.families || []))
   for (const m of refs.materials) {
@@ -97,7 +99,8 @@ const WorkTimes = defineEntity({
   tags: ['world-system'],
   description:
     'How long gathering takes: a base time per material, the work each action wants (the held item\'s speed at it comes ' +
-    'from Equipment.workTraits), and the slow factor of bare hands (also the speed of an item that cannot do the work).',
+    'from Equipment.workTraits), and the slow factor every tool must beat. Since Phase 363 no action can be done by bare ' +
+    'hands: digging needs a shovel, mining a pick, chopping an axe.',
   goal: 'Make better equipment a felt step: timed, held work instead of one-click gathering (Phase 259)',
   fields: {
     id:             { type: 'uuid', primaryKey: true },
