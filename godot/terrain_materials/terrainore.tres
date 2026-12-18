@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/terrain_materials/terrainore.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+layer = 7
+textureKey = "textures/terrain/ferrite"
+scale = 3.2
+biomes = []
+slopeMin = -1.0
+aboveSnowLine = false
+nearWater = -1.0
+dugGround = false
+fills = ["Ferrite"]
+heightFloor = 0.2
+minMeanLuminance = 0.08
+minDarkLuminance = 0.015
+roughnessMin = 0.0
+specular = 0.5
+description = "Rust-streaked dark ore rock: the Ferrite boulders on the ground."
+tags = ["terrain_material"]

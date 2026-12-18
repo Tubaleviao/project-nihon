@@ -1887,7 +1887,7 @@ func _bare_hands_tools() -> String:
 		if not await _until(func(): return _crafted.size() > n, 5.0) or not bool(_crafted.back().get("success", false)):
 			return "%s: %s" % [rid, str(_crafted.back().get("reason", "")) if _crafted.size() > n else "no craft_resolved"]
 	_root._ui.close_window("crafting")
-	# Phase 290 — where the `mine_stone` marker points, dig the soil, then mine the Ferrite, top face by top face.
+	# Phase 290 — where the `mine_stone` marker points, dig the soil, then mine the rock (Ferrite or a Phase 360 stone boulder), top face by top face.
 	await _settle_unharmed()
 	var had := [_root._inventory.get_item_count("Soil"), _root._inventory.get_item_count("Ferrite")]
 	await _until(func(): return _root._tutorial_wiring.marker != null, 20.0)   # the marker search runs a few microseconds a frame

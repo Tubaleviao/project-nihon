@@ -363,7 +363,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [TerrainGrass](entities/terraingrass.md) — Short green turf: the ground of the temperate belt, the taiga and the savanna
 - [TerrainMoss](entities/terrainmoss.md) — Mossy forest floor under the twilight canopy
 - [TerrainMud](entities/terrainmud.md) — Wet dark mud along lake shores and river banks
-- [TerrainRock](entities/terrainrock.md) — Bare grey rock: cliffs and steep slopes everywhere, and the floor of the void rift
+- [TerrainOre](entities/terrainore.md) — Rust-streaked dark ore rock: the Ferrite boulders on the ground
+- [TerrainRock](entities/terrainrock.md) — Bare grey rock: cliffs and steep slopes everywhere, the floor of the void rift, and the plain stone boulders
 - [TerrainSand](entities/terrainsand.md) — Pale sand: beaches, deserts and the sea floor
 - [TerrainSnow](entities/terrainsnow.md) — Packed snow: the tundra, the alpine peaks and any ground above its biome's snow line
 
@@ -374,7 +375,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 ## World-system
 
 - [BedSpawn](entities/bedspawn.md) — A bed a player places becomes where they come back after death
-- [Boulders](entities/boulders.md) — Natural rock at hand: small boulders on the ground per biome (density per hectare, size range, host rock, ore share), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil
+- [Boulders](entities/boulders.md) — Natural rock at hand: boulders on the ground per biome (density per hectare, host rock, ore and stone shares), two kinds with their own size range and shape (Ferrite ore bigger and blocky, plain stone rounder), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil
 - [CharacterPortability](entities/characterportability.md) — What of a character travels between worlds (Phase 227; runtime Phase 230)
 - [CharacterRoster](entities/characterroster.md) — Several characters per player (Phase 226)
 - [ChestsAndDoors](entities/chestsanddoors.md) — Chests and doors open for their owner only, their clan or everyone, as the owner sets
