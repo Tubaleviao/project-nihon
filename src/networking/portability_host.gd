@@ -24,11 +24,17 @@ var _issuer := {}
 ## { peer: [deltas, bytes] } presented at join, applied once the peer is bound to a player.
 var _pending := {}
 
-func _init(key: Dictionary, policy: String, trusted: Array, save_dir: String) -> void:
+## Phase 364 — `own_worlds`: a listen host on a menu world, whose `key` carries that world's own id and whose state
+## lives in the world's folder (`save_dir`); `legacy_dir` is read once when that folder has no state yet (the shared
+## `user://` file a menu world kept before), so its ledger still stops a delta from counting twice.
+func _init(key: Dictionary, policy: String, trusted: Array, save_dir: String, own_worlds: bool = false, legacy_dir: String = "") -> void:
 	host_key = key
 	dir = save_dir
 	importer = CharacterImport.new(str(key.get("fingerprint", "")), policy, trusted)
-	_load()
+	importer.own_world_id = str(key.get("world_id", ""))
+	importer.key_world_id = str(key.get("key_world_id", key.get("world_id", "")))   # Phase 364 review
+	importer.own_worlds = own_worlds
+	_load(legacy_dir)
 
 func note_presented(peer: int, deltas: Variant, bytes: int) -> void:
 	if deltas is Array and not (deltas as Array).is_empty():
@@ -38,7 +44,8 @@ func forget(peer: int) -> void:
 	_pending.erase(peer)
 
 ## The peer is bound to `pid` under join key `fp`: import what it presented, and start the baseline.
-func on_joined(registry: Object, peer: int, pid: String, fp: String) -> Dictionary:
+## `local`: the listen host's own player (`on_local_bound`); a connected peer never is.
+func on_joined(registry: Object, peer: int, pid: String, fp: String, local: bool = false) -> Dictionary:
 	var result := { "reason": "", "xp": {}, "applied": 0, "refused": [] }
 	if fp == "" or pid == "":
 		_pending.erase(peer)
@@ -49,7 +56,7 @@ func on_joined(registry: Object, peer: int, pid: String, fp: String) -> Dictiona
 	if _pending.has(peer):
 		var p: Array = _pending[peer]
 		_pending.erase(peer)
-		result = importer.evaluate(fp, p[0], int(p[1]), int(Time.get_unix_time_from_system()))
+		result = importer.evaluate(fp, p[0], int(p[1]), int(Time.get_unix_time_from_system()), local)
 		if int(result["applied"]) > 0:
 			CharacterImport.apply_to(registry, pid, result)
 			for s in result["xp"]:
@@ -57,6 +64,19 @@ func on_joined(registry: Object, peer: int, pid: String, fp: String) -> Dictiona
 			Diag.warn("[Portability] imported %d progress delta(s) for %s" % [int(result["applied"]), pid.left(8)])
 		_save()
 	return result
+
+## Phase 364 — a listen host's own player (no connection) entered `pid` under its player key `fp`, presenting its
+## profile's deltas. A character this state has not seen starts from a zero baseline (unlike a peer's): everything in
+## its record was earned in this world or imported (which joins the baseline), so its first delta carries it to the
+## player's other worlds.
+func on_local_bound(registry: Object, pid: String, fp: String, deltas: Array) -> Dictionary:
+	if fp == "" or pid == "":
+		return { "reason": "", "xp": {}, "applied": 0, "refused": [] }
+	var st := _state(fp)
+	if not (st["base"] as Dictionary).has(pid):
+		st["base"][pid] = {}
+	note_presented(0, deltas, JSON.stringify(deltas).length())
+	return on_joined(registry, 0, pid, fp, true)
 
 ## The delta for what `pid` gained since the last one; {} when it gained nothing.
 func issue(registry: Object, pid: String, fp: String) -> Dictionary:
@@ -123,10 +143,13 @@ func _save() -> void:
 	f.close()
 	DirAccess.rename_absolute(_path() + ".tmp", _path())
 
-func _load() -> void:
-	if dir == "" or not FileAccess.file_exists(_path()):
+func _load(legacy_dir: String = "") -> void:
+	var path := _path()
+	if dir != "" and not FileAccess.file_exists(path) and legacy_dir != "":
+		path = legacy_dir.path_join(FILE)
+	if dir == "" or not FileAccess.file_exists(path):
 		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path()))
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary:
 		return
 	var iss: Variant = data.get("issuer", {})

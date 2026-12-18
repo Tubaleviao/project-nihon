@@ -223,7 +223,7 @@ var clock_ticks_sent: int = 0
 var clock_ticks_received: int = 0
 var _last_clock_text: String = ""
 ## Phase 53 — a friend's handle given on the command line (`--friend p_…`), "" for none.
-var _friend_code_arg: String = ""
+var _friend_code_arg: String = ""; var _menu_profile: Dictionary = {}   # Phase 364: the menu choice's profile, {} for none
 ## Phase 53 — where the LOCAL player (host or offline) was placed on a first boot, or null.
 var _local_spawn: Variant = null
 ## Phase 53 — client: the respawn point was taken from the first snapshot's own position.

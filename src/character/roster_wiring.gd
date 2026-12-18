@@ -12,6 +12,7 @@ extends "res://src/core/wiring.gd"
 const CharacterRoster := preload("res://src/character/character_roster.gd")
 const RosterView := preload("res://src/character/roster_view.gd")
 const CharacterListPanel := preload("res://src/ui/character_list_panel.gd")
+const ProfileHost := preload("res://src/character/profile_host.gd")
 
 ## Shortest gap between two list actions of one connection (the host's rate limit).
 const RATE_LIMIT_MSEC := 250
@@ -144,7 +145,10 @@ func delete_character(id: String) -> void:
 # ── the screen ───────────────────────────────────────────────────────────
 
 ## Listen host, after the world loaded: when it waits for the local player's choice, open the list (true).
+## Phase 364 — the host is up by now (`_boot_host` calls this right after `_boot_server`): a menu profile's XP from
+## the player's other local worlds is imported first.
 func open_local() -> bool:
+	ProfileHost.import_local(root)
 	if not local_pending:
 		return false
 	open()
@@ -152,9 +156,11 @@ func open_local() -> bool:
 	return true
 
 ## Client: a menu join waits for the choice before its join intent; the list is asked for by the handshake.
+## Phase 364 — a join with the menu's character profile asks for no list: the host maps the profile to a character.
 func open_client() -> void:
-	root._networking.awaiting_character = pick
-	if pick:
+	root._networking._m3.profile = root._menu_profile.duplicate()
+	root._networking.awaiting_character = pick and root._menu_profile.is_empty()
+	if root._networking.awaiting_character:
 		open()
 
 ## The menu's character list chose the local player's character: bind it and load its record, then the host
@@ -205,6 +211,7 @@ func _on_roster_synced(peer_id: int, roster: Dictionary) -> void:
 			return
 		root._networking.awaiting_character = true
 		root._networking.chosen_character = ""
+		root._networking._m3.profile = {}   # Phase 364: the host found no character for the profile; the list picks
 		open()
 	panel.set_view(view)
 	var result: Dictionary = view["result"]

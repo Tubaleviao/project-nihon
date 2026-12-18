@@ -38,13 +38,19 @@ static var _presented_from := ""
 ## Keeps `delta` for its character; false when it is malformed, badly signed, issued to another key, names a
 ## character other than `own_character` (the one the host assigned us, when known) or would pass MAX_CHARACTERS.
 ## `current.json` is rewritten only for the character we play (`own_character`).
-static func store(delta: Variant, own_fingerprint: String, root: String = "", own_character: String = "") -> bool:
+## Phase 364 — `profile`: the active character profile's id; the delta is kept in that profile's folder, whatever host
+## character id it was issued to (every check above still applies), so a join presents the profile's deltas.
+static func store(delta: Variant, own_fingerprint: String, root: String = "", own_character: String = "", profile: String = "") -> bool:
 	if ProgressDelta.verify(delta) != "" or str(delta["playerKey"]) != own_fingerprint:
 		return false
 	root = _root(root)
 	var cid := _safe_id(str(delta["characterId"]))
 	if cid == "" or (own_character != "" and cid != own_character):
 		return false
+	if profile != "":
+		cid = _safe_id(profile)
+		if cid == "":
+			return false
 	var dir := root.path_join(cid)
 	if not DirAccess.dir_exists_absolute(dir) and DirAccess.get_directories_at(root).size() >= MAX_CHARACTERS:
 		return false
@@ -172,6 +178,22 @@ static func _round_robin(list: Array) -> Array:
 				out.append(by_issuer[k][depth])
 		depth += 1
 	return out
+
+## Phase 364 review — client: a joined host assigned the active profile `profile_id` its character `character_id`
+## (once per connection, on a pinned link). Deltas that host signed before profiles were kept under that id
+## (`<root>/<character_id>/deltas.json`); unless the folder is a profile's own, it becomes an origin of the profile, so
+## a join with the profile presents them from then on (MAX_ORIGINS still bounds it). True when it was recorded.
+static func adopt_origin(profile_id: String, character_id: String, root: String = "") -> bool:
+	root = _root(root)
+	var pid := _safe_id(profile_id)
+	var cid := _safe_id(character_id)
+	if pid == "" or cid == "" or pid == cid or not DirAccess.dir_exists_absolute(root.path_join(pid)):
+		return false
+	if not FileAccess.file_exists(root.path_join(cid).path_join(FILE)) or FileAccess.file_exists(root.path_join(cid).path_join("profile.json")):
+		return false
+	var before := origins_of(pid, root)
+	_add_origin(pid, cid, root)
+	return not cid in before and cid in origins_of(pid, root)
 
 static func _add_origin(cid: String, origin: String, root: String) -> void:
 	var list := origins_of(cid, root)

@@ -174,7 +174,15 @@ func host_options(menu_world: Dictionary, dedicated: bool) -> Dictionary:
 		"import_policy": str(menu_world.get("import_policy", "local")) if not menu_world.is_empty() and not dedicated else import_policy,   # Phase 230
 		"trusted_hosts": (menu_world.get("trusted_hosts", []) as Array) if not menu_world.is_empty() and not dedicated and menu_world.get("trusted_hosts", []) is Array else trusted_hosts,
 		"peer_list": peer_list and (dedicated or menu_world.is_empty()),
-	}
+		# Phase 364 — a menu world signs progress with its own world id and keeps its portability state in its folder.
+		"world_id": str(root._persistence_wiring.world_id) if menu_world_own(menu_world, dedicated) else "",
+	}.merged({ "portability_dir": str(root._persistence.server_save_dir) } if menu_world_own(menu_world, dedicated) else {})
+
+## Phase 364 — a listen host on a world the menu opened (not a CLI or dedicated boot) shares its player's progress
+## with the machine's other local worlds.
+func menu_world_own(menu_world: Dictionary, dedicated: bool) -> bool:
+	return not menu_world.is_empty() and not dedicated and root != null and root._persistence != null \
+			and root._persistence_wiring != null
 
 ## Phase 323 — where the host keeps its DTLS certificate: beside its data, the save folder of a dedicated server and
 ## `user://` for a listen host (whose save folder is one of several worlds).

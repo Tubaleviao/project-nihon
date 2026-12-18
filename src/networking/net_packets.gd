@@ -595,6 +595,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			# Phase 226 — the claim is the account; `character` names which of its characters to enter.
 			if sl.player_registry != null and "accounts" in sl.player_registry:
 				sl.player_registry.accounts.note_character_choice(sender, str(payload.get("character", "")).left(96))
+				sl.player_registry.accounts.note_profile_choice(sender, payload.get("profile", null))   # Phase 364: checked there
 			# Phase 230 — progress deltas the client presents; the host decides what they are worth once it is bound.
 			if sl._m3.portability != null and payload.get("deltas") is Array and (payload["deltas"] as Array).size() <= 300:
 				sl._m3.portability.note_presented(sender, payload["deltas"], JSON.stringify(payload["deltas"]).length())

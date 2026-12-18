@@ -11,10 +11,12 @@ const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const CharacterImport := preload("res://src/networking/character_import.gd")
 const MainMenu := preload("res://src/menu/main_menu.gd")
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
+const ProfileMigration := preload("res://src/character/profile_migration.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
 const RecentServers := preload("res://src/menu/recent_servers.gd")
+const CreationRules := preload("res://src/character/creation_rules.gd")
 
 ## The explored map of a boot that is not a menu world (a client, the pre-menu save): one folder, per seed.
 const SHARED_REVEALED_DIR := "user://saves/client"
@@ -31,6 +33,9 @@ const MENU_JOIN_ARG := "--menu-join"
 const MENU_JOINED_LINE := "[Menu] joined from the main menu"
 const MENU_JOIN_TIMEOUT := 120.0
 const MENU_JOIN_SETTLE := 6.0
+## Phase 364 — the harness menu join's profile name, and the line it prints when the host still owed a creation.
+const MENU_JOIN_PROFILE_NAME := "Menuka"
+const MENU_JOIN_CREATION_LINE := "[Menu] menu join was offered the creation screen"
 var _menu_join_active: bool = false
 var _menu_join_done: bool = false
 
@@ -70,6 +75,7 @@ func open_if_no_boot_args() -> bool:
 		return false
 	LocaleSettings.apply_startup()
 	GameSettings.apply_startup()   # Phase 225 — saved sound, graphics and look options
+	ProfileMigration.run_once()   # Phase 364 — existing local characters become profiles, once
 	root.set_process(false)
 	root.set_physics_process(false)
 	menu = MainMenu.new()
@@ -91,6 +97,9 @@ static func menu_join_address(args: Array) -> String:
 	var i := args.find(MENU_JOIN_ARG)
 	return str(args[i + 1]) if i >= 0 and i + 1 < args.size() else ""
 
+## Phase 364 — a `--menu-join` login is not remembered: the harness never lands in the player's own list.
+const MENU_JOIN_RECENT := ""
+
 ## `--menu-join`: what the Join form's Connect does, from the menu that is open now.
 func _menu_join(addr: String) -> void:
 	var choice := MainMenu.join_choice(addr, "")
@@ -98,6 +107,10 @@ func _menu_join(addr: String) -> void:
 		print("[Menu] menu join refused: %s" % addr)
 		root.get_tree().quit(1)
 		return
+	menu.recent_path = MENU_JOIN_RECENT   # Phase 364: the harness's login never lands in the player's own list
+	# Phase 364 — the menu join plays a character profile: the host maps it to a created character, no screen.
+	choice["profile"] = { "id": Crypto.new().generate_random_bytes(16).hex_encode(), "name": MENU_JOIN_PROFILE_NAME,
+		"gender": "feminine", "hair": "hair_f_bob", "hairColor": 129 }
 	_arm_menu_join(MENU_JOIN_TIMEOUT)
 	menu.start_requested.emit(choice)
 
@@ -118,7 +131,13 @@ func _arm_menu_join(timeout_s: float) -> void:
 			return
 		_menu_join_done = true
 		print(MENU_JOINED_LINE)
-		tree.create_timer(MENU_JOIN_SETTLE).timeout.connect(func() -> void: tree.quit(0)), CONNECT_ONE_SHOT)
+		tree.create_timer(MENU_JOIN_SETTLE).timeout.connect(func() -> void:
+			# Phase 364 — the profile's character entered created: no creation screen was owed.
+			if root._menu_profile.is_empty() or CreationRules.is_created(root._creation_wiring.own_state()):
+				tree.quit(0)
+			else:
+				print(MENU_JOIN_CREATION_LINE)
+				tree.quit(1)), CONNECT_ONE_SHOT)
 
 ## Phase 298 — `--menu-public-join`: the registry harness's client. It opens the Join page's Public servers tab
 ## (registries from `--registries`) and plays the tab as a player would:
@@ -147,6 +166,10 @@ var _find_name: String = ""
 var _join_address: String = ""
 ## Phase 299 — the host key a join from the public list expects its hello to name (hex), "" for any.
 var _expected_host_key: String = ""
+## Phase 364 — the friend code a menu join used and the menu's recent-servers file: the server is remembered there
+## once the login succeeds (the first world snapshot), not on Connect.
+var _join_friend: String = ""
+var recent_path: String = RecentServers.DEFAULT_PATH
 var _find_join: bool = false
 var _find_noticed: bool = false
 
@@ -242,6 +265,8 @@ func _public_join_step() -> void:
 ## and a host save folder must be one under `user://`.
 func apply_choice(choice: Dictionary) -> bool:
 	var mode := str(choice.get("mode", ""))
+	if mode == "join" or mode == "host":
+		root._menu_profile = choice.get("profile", {}) if choice.get("profile", {}) is Dictionary else {}   # Phase 364: the host side checks it
 	if mode == "join":
 		var checked := MainMenu.join_choice(str(choice.get("address", "")), str(choice.get("friend", "")))
 		if not bool(checked["ok"]):
@@ -273,8 +298,10 @@ func start(choice: Dictionary) -> void:
 		return
 	from_menu = true
 	if str(choice.get("mode", "")) == "join":
+		recent_path = menu.recent_path
+		_join_friend = str(choice.get("friend", ""))
 		_remember_host_key_on_join(str(choice.get("address", "")))
-	root._roster_wiring.pick = true   # Phase 226 — the character list comes before the world
+	root._roster_wiring.pick = root._menu_profile.is_empty()   # Phase 226 list only without a Phase 364 profile
 	root.remove_child(menu)
 	menu.queue_free()
 	menu = null
@@ -285,7 +312,8 @@ func start(choice: Dictionary) -> void:
 	await root._build_and_boot()
 
 ## Phase 299 — once the joined host's world arrives, its recent-server entry remembers the key its hello named, so the
-## Join screen can warn when the address later answers for another key.
+## Join screen can warn when the address later answers for another key. Phase 364: that is also when the server is
+## remembered at all (a successful login), up to RecentServers.MAX_ENTRIES.
 func _remember_host_key_on_join(address: String) -> void:
 	_join_address = address
 	connect_bus(GameBus.world_snapshot_received, _remember_host_key)
@@ -307,8 +335,11 @@ func _remember_host_key(_d: Dictionary) -> void:
 		if is_instance_valid(net):
 			net.disconnect_all()
 		return
+	if recent_path == MENU_JOIN_RECENT:
+		return
+	RecentServers.remember(address, _join_friend, recent_path)
 	if key != "":
-		RecentServers.remember_key(address, key)
+		RecentServers.remember_key(address, key, recent_path)
 
 ## The refusal a join gets when the host's hello named `hello_key` and the list named `expected` (both hex): "" when
 ## nothing was expected or they match.

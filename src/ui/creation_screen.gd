@@ -39,6 +39,8 @@ const HAIR_ICON_FORMAT := "icons/hair/%s.png.raw"
 const PANEL_MARGIN := 12
 ## Phase 221 — Back (or Esc) on a screen opened from the Character window; the UI hides it and frees the body.
 signal back_requested
+## Phase 364 — in the main menu the screen makes a character profile: `submit` emits this instead of the bus intent.
+signal created(choice: Dictionary)
 
 const FRAME_MARGIN := 16
 const BUTTON_MARGIN := 8
@@ -75,6 +77,8 @@ var _doll_key := ""
 ## said the character already exists). The first-join offer is left by entering or skipping.
 var closable: bool = false
 var _back: Button
+## Phase 364 — set before the screen enters the tree: no skip, "Create" instead of "Enter the world", `created` out.
+var menu_mode: bool = false
 
 
 func _init() -> void:
@@ -249,6 +253,7 @@ func _build() -> void:
 	_tr(skip_button, "text", "creation.skip")
 	_skin_button(skip_button)
 	skip_button.pressed.connect(skip)
+	skip_button.visible = not menu_mode
 	bottom.add_child(skip_button)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -269,7 +274,7 @@ func _build() -> void:
 	name_row.add_child(_name)
 	var enter := Button.new()
 	enter.name = "Enter"
-	_tr(enter, "text", "creation.enter")
+	_tr(enter, "text", "creation.save" if menu_mode else "creation.enter")
 	_skin_button(enter)
 	enter.pressed.connect(submit)
 	name_row.add_child(enter)
@@ -428,6 +433,9 @@ func submit() -> void:
 		show_refusal(reason)
 		return
 	show_refusal("")
+	if menu_mode:
+		created.emit(c)
+		return
 	GameBus.character_creation_intent.emit("create", c, "")
 
 
