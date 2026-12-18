@@ -22,6 +22,7 @@ func register() -> void:
 	_run_test("held item: an empty slot restores the main-hand mesh and switching frees the old mesh", _test_restore_and_free)
 	_run_test("held item (356 fix): on a rig body the worn main hand is drawn on the rig's hand, also with an empty box", _test_rig_draws_worn_main)
 	_run_test("held item: a grip on the model offsets the mesh", _test_grip)
+	_run_test("held item: a tool in the rig's hand leads with its head", _test_rig_tool_head)
 	_run_test("held item: a main hand worn or cleared under a held item keeps one mesh in the hand", _test_equip_under_held)
 	_run_test("held item: the swing reads the held item", _test_attack_clip)
 	_run_test("held item: the host refuses an item not in the pack, an unknown id and a skill entry", _test_host_refusals)
@@ -224,11 +225,32 @@ func _test_grip() -> void:
 	var base: Transform3D = _root_xf(ch, iid, ch.held_node_of(iid))
 	ch.set_held_item(iid, "HeldGripped")
 	var xf := _root_xf(ch, iid, ch.held_node_of(iid))
-	assert_true(xf.origin.distance_to(base.origin + Vector3(0.0, 0.0, -0.2)) < 0.0001, "the grip point goes to the hand")
+	assert_true((xf * Vector3(0.0, 0.0, 0.2)).distance_to(base.origin) < 0.0001, "the grip point goes to the hand")
 	var want := base.basis * Basis.from_euler(Vector3(0.0, deg_to_rad(90.0), 0.0))
 	assert_true(xf.basis.is_equal_approx(want), "the grip rotation applies")
 	CharacterSlice._item_models.erase("HeldGripPlain")
 	CharacterSlice._item_models.erase("HeldGripped")
+	ch.free()
+
+
+## Phase 356 fix — a tool is set in the rig hand bone's frame: in the rest pose (the arm hangs) its grip is at the hand, and
+## its head hangs below the grip and in front of the body (-Z), so a swing that brings the forearm forward leads with the
+## head, not the handle.
+func _test_rig_tool_head() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	ch.set_held_item(iid, AXE)
+	var node := ch.held_node_of(iid) as MeshInstance3D
+	var inst: Dictionary = ch._instances[iid]
+	var skel := HeldItem.scene_skeleton(inst)
+	var hand: Transform3D = HeldItem.to_root(skel, inst["root"]) * skel.get_bone_global_rest(skel.find_bone("Hand_R"))
+	var m: Transform3D = hand * node.transform
+	var head: Vector3 = m * Vector3(0.0, node.mesh.get_aabb().end.y, 0.0)
+	assert_true(m.origin.distance_to(hand.origin) < 0.15, "the grip is at the hand")
+	assert_true(head.y < m.origin.y, "the head hangs below the grip")
+	assert_true(head.z < m.origin.z, "the head is in front of the body")
+	assert_true(is_equal_approx(m.basis.get_scale().x, 1.0), "the tool keeps its size")
 	ch.free()
 
 
