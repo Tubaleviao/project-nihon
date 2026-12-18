@@ -144,6 +144,12 @@ func map_profile(account: String, profile_id: String, character_id: String) -> b
 	profiles[profile_id] = character_id
 	return true
 
+## Phase 364 review — drop `profile_id`'s mapping in `account` (its character stays the account's). False for none.
+func unmap_profile(account: String, profile_id: String) -> bool:
+	if not _accounts.has(account) or not (_accounts[account].get("profiles", null) is Dictionary):
+		return false
+	return (_accounts[account]["profiles"] as Dictionary).erase(profile_id)
+
 func account_count() -> int:
 	return _accounts.size()
 

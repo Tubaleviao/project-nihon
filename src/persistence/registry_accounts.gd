@@ -161,11 +161,16 @@ func profile_character(account: String, profile: Dictionary) -> Dictionary:
 	var skel := CreationRules.skeleton(CreationRules.normalize_name(str(profile.get("name", ""))))
 	var fresh := ""
 	for c: String in reg.roster.characters_of(account):
-		if reg.roster.profile_of_character(account, c) != "":
-			continue
+		var owner_profile: String = reg.roster.profile_of_character(account, c)
 		var state := _creation_for_list(c)
 		if CreationRules.is_created(state) and skel != "" and CreationRules.skeleton(str(state["name"])) == skel:
+			# Phase 364 review — the account's character of this name, even when an older profile of the SAME account
+			# maps it (a profile deleted and made again): the old mapping goes. Never another account's character.
+			if owner_profile != "":
+				reg.roster.unmap_profile(account, owner_profile)
 			return { "id": c } if reg.roster.map_profile(account, pid, c) else { "reason": "limit" }
+		if owner_profile != "":
+			continue
 		if fresh == "" and CreationRules.should_offer(state) and reg.roster.played_at(c) == 0:
 			fresh = c
 	if fresh == "":

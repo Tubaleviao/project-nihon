@@ -141,6 +141,18 @@ func _test_characters_page() -> void:
 		assert_eq(str(saved[0]["name"]), "Akira", "named as typed")
 	assert_false(menu.characters._play.disabled, "Play is enabled")
 	assert_eq(menu.characters._list.get_child_count(), 1, "one row")
+	# Phase 364 review — one name, one local profile (hosts map a profile to a character by its name).
+	menu.characters.open_create()
+	var dup = menu.characters.screen
+	dup.choice = VALID.duplicate()
+	dup.set_name_text("akira")
+	dup.submit()
+	assert_eq(ProfileStoreScript.list(dir).size(), 1, "a name another profile has (case aside) saves nothing")
+	assert_eq(dup.error_text(), I18n.t(CreationRules.refusal_key(ProfileStoreScript.R_NAME_PROFILE)), "and names the refusal")
+	assert_true(ProfileStoreScript.name_in_use("Akira", dir), "the name is in use")
+	assert_false(ProfileStoreScript.name_in_use("Akira", dir, str(saved[0]["id"]) if saved.size() == 1 else ""), "but not by the profile itself")
+	dup.back()
+	menu.characters.flush()
 	# Back from the screen saves nothing and frees it.
 	menu.characters.open_create()
 	menu.characters.screen.back()
@@ -263,7 +275,7 @@ func _test_catalog_364() -> void:
 	var keys := ["menu.character.title", "menu.character.play", "menu.character.create", "menu.character.delete",
 		"menu.character.delete_confirm", "menu.character.delete_yes", "menu.character.none", "menu.character.row",
 		"menu.character.row_never", "menu.character.error_write", "menu.servers.title", "menu.servers.add",
-		"menu.servers.offline", "creation.save"]
+		"menu.servers.offline", "creation.save", "creation.refuse.name_profile"]
 	for loc in ["en", "pt_BR"]:
 		for k in keys:
 			assert_true((cats.get(loc, {}) as Dictionary).has(k), "%s has %s" % [loc, k])

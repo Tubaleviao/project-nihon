@@ -179,6 +179,22 @@ static func _round_robin(list: Array) -> Array:
 		depth += 1
 	return out
 
+## Phase 364 review — client: a joined host assigned the active profile `profile_id` its character `character_id`
+## (once per connection, on a pinned link). Deltas that host signed before profiles were kept under that id
+## (`<root>/<character_id>/deltas.json`); unless the folder is a profile's own, it becomes an origin of the profile, so
+## a join with the profile presents them from then on (MAX_ORIGINS still bounds it). True when it was recorded.
+static func adopt_origin(profile_id: String, character_id: String, root: String = "") -> bool:
+	root = _root(root)
+	var pid := _safe_id(profile_id)
+	var cid := _safe_id(character_id)
+	if pid == "" or cid == "" or pid == cid or not DirAccess.dir_exists_absolute(root.path_join(pid)):
+		return false
+	if not FileAccess.file_exists(root.path_join(cid).path_join(FILE)) or FileAccess.file_exists(root.path_join(cid).path_join("profile.json")):
+		return false
+	var before := origins_of(pid, root)
+	_add_origin(pid, cid, root)
+	return not cid in before and cid in origins_of(pid, root)
+
 static func _add_origin(cid: String, origin: String, root: String) -> void:
 	var list := origins_of(cid, root)
 	if origin in list or list.size() >= MAX_ORIGINS:

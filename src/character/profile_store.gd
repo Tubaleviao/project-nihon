@@ -99,6 +99,20 @@ static func save(profile: Dictionary, root: String = "") -> bool:
 	f.close()
 	return true
 
+## Phase 364 review — another local profile already has `name` (or one that looks like it: the creation rules'
+## uniqueness key, after `normalize_name`). The menu refuses it (`R_NAME_PROFILE`): hosts map a profile to a character
+## by its name, so two profiles of one name would fight over one character.
+static func name_in_use(name: String, root: String = "", except_id: String = "") -> bool:
+	var sk := CreationRules.skeleton(CreationRules.normalize_name(name))
+	if sk == "":
+		return false
+	for p: Dictionary in list(root):
+		if str(p["id"]) != except_id and CreationRules.skeleton(str(p["name"])) == sk:
+			return true
+	return false
+
+const R_NAME_PROFILE := "name_profile"
+
 ## Delete a profile's folder and everything in it (its deltas too). False when there is no such profile.
 static func remove(id: String, root: String = "") -> bool:
 	if load_profile(id, root).is_empty():

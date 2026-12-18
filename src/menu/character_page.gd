@@ -83,6 +83,8 @@ func open_create() -> void:
 ## The screen's choice: checked, saved as a new profile and shown selected. Returns the refusal reason ("" saved).
 func save_creation(c: Dictionary) -> String:
 	var reason := CreationRules.creation_refusal(CreationRules.intent_fields(c))
+	if reason == "" and ProfileStoreScript.name_in_use(str(c.get("name", "")), root):
+		reason = ProfileStoreScript.R_NAME_PROFILE   # Phase 364 review: one name, one local profile
 	var p := ProfileStoreScript.make(CreationRules.intent_fields(c)) if reason == "" else {}
 	if reason == "" and not ProfileStoreScript.save(p, root):
 		reason = "write"

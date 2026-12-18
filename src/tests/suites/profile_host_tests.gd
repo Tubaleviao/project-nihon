@@ -31,6 +31,11 @@ func register() -> void:
 	_run_test("profiles (xp): a delta of local world A is imported once by local world B, ignored by a dedicated local server", _test_xp_local_worlds)
 	_run_test("profiles (xp): the client keeps deltas under the active profile and presents them", _test_xp_store_profile)
 	_run_test("profiles (migration): created local characters become profiles mapped to their ids, once", _test_migration)
+	_run_test("profiles (review): a delta signed with the shared key's own world id is never another local world's", _test_review_key_world)
+	_run_test("profiles (review): the own-world exemption is the local player's only, a guest keeps the policy and caps", _test_review_guest_policy)
+	_run_test("profiles (review): a record without a world id keeps the one minted for it across reloads", _test_review_world_id)
+	_run_test("profiles (review): a host's assigned character id with old deltas becomes the profile's origin", _test_review_adopt_origin)
+	_run_test("profiles (review): a profile made again with a deleted one's name maps the same account's character", _test_review_remap_name)
 
 # ── rig ──────────────────────────────────────────────────────────────────
 
@@ -380,3 +385,121 @@ func _test_migration() -> void:
 	assert_eq(DeltaStore.origins_of(str(by_name["Bento"]["id"]), profiles), [c2], "its delta folder is the profile's origin")
 	assert_eq(ProfileMigration.run_once(base, "", profiles).size(), 0, "it runs once")
 	_wipe_tree(DIR)
+
+# ── review ───────────────────────────────────────────────────────────────
+
+func _test_review_key_world() -> void:
+	var key := HostKey.ephemeral()   # its world_id K: what every local world signed with before Phase 364
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var old := PortabilityHost.new(key, "local", [], "", false)
+	var reg_old := _reg()
+	old.on_local_bound(reg_old, "po", fp, [])
+	reg_old.add_skill_xp("po", "Mining", 900)
+	var d := old.issue(reg_old, "po", fp)
+	assert_eq(str(d["worldId"]), str(key["world_id"]), "a pre-364 listen host signs with the key's world id")
+	var signing := _world_key(key, "b")
+	signing["key_world_id"] = str(key["world_id"])
+	var host_b := PortabilityHost.new(signing, "local", [], "", true)
+	var reg_b := _reg()
+	var r := host_b.on_local_bound(reg_b, "pb", fp, [d])
+	assert_eq(reg_b.get_skill_xp("pb", "Mining"), 0, "a menu world does not import the key's own-world delta again")
+	assert_eq(str(r["refused"][0]["reason"]), CharacterImport.R_OWN, "it is refused as this key's own")
+	var imp := CharacterImport.new(str(key["fingerprint"]))
+	imp.own_world_id = "b".repeat(32)
+	imp.own_worlds = true
+	assert_false(imp._other_own_world("xyz"), "a world id that is not well-formed is never another world's")
+	for reg in [reg_old, reg_b]:
+		reg.free()
+
+func _test_review_guest_policy() -> void:
+	var key := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var host_a := PortabilityHost.new(_world_key(key, "a"), "local", [], "", true)
+	var reg_a := _reg()
+	host_a.on_local_bound(reg_a, "pa", fp, [])
+	var big := int(CharacterImport.default_bounds()["maxXpPerDelta"]) + 100
+	reg_a.add_skill_xp("pa", "Mining", big)
+	var d := host_a.issue(reg_a, "pa", fp)
+	var host_b := PortabilityHost.new(_world_key(key, "b"), "local", [], "", true)
+	var reg_b := _reg()
+	host_b.note_presented(7, [d], 500)
+	var r := host_b.on_joined(reg_b, 7, "guest", fp)
+	assert_eq(reg_b.get_skill_xp("guest", "Mining"), 0, "a guest presenting the host key's other-world delta gets nothing under local")
+	assert_eq(str(r["reason"]), CharacterImport.R_POLICY, "by the policy")
+	var open_b := PortabilityHost.new(_world_key(key, "b"), "open", [], "", true)
+	var reg_c := _reg()
+	open_b.note_presented(8, [d], 500)
+	r = open_b.on_joined(reg_c, 8, "guest", fp)
+	assert_eq(reg_c.get_skill_xp("guest", "Mining"), 0, "and under open it is held to the per-delta cap")
+	assert_eq(str(r["refused"][0]["reason"]), CharacterImport.R_CAP_DELTA, "refused by the cap")
+	open_b.on_local_bound(reg_c, "local", fp, [d])
+	assert_eq(reg_c.get_skill_xp("local", "Mining"), big, "the host's own local player still imports it past the cap")
+	for reg in [reg_a, reg_b, reg_c]:
+		reg.free()
+
+func _test_review_world_id() -> void:
+	var dir := DIR + "wid/"
+	_wipe_tree(dir)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir + "world.json"
+	var PW := load("res://src/persistence/persistence_wiring.gd")
+	var fresh: String = PW.persist_world_id(path, {})
+	assert_eq(HostKey.hex_bytes(fresh, HostKey.WORLD_ID_BYTES).size(), HostKey.WORLD_ID_BYTES, "a fresh world mints a well-formed id")
+	assert_eq(PW.persist_world_id(path, {}), fresh, "a world with no record yet keeps it until its first save")
+	_write_json(path, { "version": 6, "seed": 77 })
+	var rec := { "version": 6, "seed": 77 }
+	var id: String = PW.persist_world_id(path, rec)
+	assert_eq(id, fresh, "the record adopts the id already kept for the world")
+	var on_disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_eq(str(on_disk.get("world_id", "")), id, "written into the record file at once")
+	assert_eq(int(on_disk["seed"]), 77, "the record otherwise unchanged")
+	assert_eq(PW.persist_world_id(path, on_disk), id, "a reload keeps the same id")
+	_wipe_tree(dir)
+	DirAccess.make_dir_recursive_absolute(dir)
+	_write_json(path, { "version": 6, "seed": 77 })
+	var minted: String = PW.persist_world_id(path, { "version": 6, "seed": 77 })
+	var reread: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_eq(PW.persist_world_id(path, reread), minted, "an old record's minted id survives a reload with no save between")
+	_wipe_tree(dir)
+
+func _test_review_adopt_origin() -> void:
+	var store := DIR + "adopt/"
+	_wipe_tree(store)
+	DirAccess.make_dir_recursive_absolute(store)
+	var key := HostKey.ephemeral()
+	var fp := str(PlayerKey.ephemeral()["fingerprint"])
+	var remote_char := "player_9_9_" + "e".repeat(32)
+	var old := ProgressDelta.make(key, fp, remote_char, { "Mining": 40 }, 1)
+	assert_true(DeltaStore.store(old, fp, store, remote_char), "a pre-364 delta kept under the remote host's character id")
+	assert_true(ProfileStore_.save(P1.merged({ "created": 1, "last_played": 0 }), store), "the active profile")
+	assert_eq(DeltaStore.to_present(fp, store, str(P1["id"])).size(), 0, "the profile does not present it yet")
+	assert_true(DeltaStore.adopt_origin(str(P1["id"]), remote_char, store), "the host assigns that id: it becomes an origin")
+	assert_eq(DeltaStore.origins_of(str(P1["id"]), store), [remote_char], "recorded")
+	assert_eq(DeltaStore.to_present(fp, store, str(P1["id"])).size(), 1, "and presented from then on")
+	assert_false(DeltaStore.adopt_origin(str(P1["id"]), remote_char, store), "once")
+	assert_true(ProfileStore_.save(P2.merged({ "created": 1, "last_played": 0 }), store), "another profile")
+	assert_false(DeltaStore.adopt_origin(str(P1["id"]), str(P2["id"]), store), "a profile's own folder is never an origin")
+	assert_false(DeltaStore.adopt_origin(str(P1["id"]), "player_1_1_nothing", store), "nor an id with no deltas")
+	_wipe_tree(store)
+
+const ProfileStore_ := preload("res://src/character/profile_store.gd")
+
+func _test_review_remap_name() -> void:
+	var reg := _reg()
+	var mine := _keyed_join(reg, 40, _fp(8), P1)
+	reg.unbind_peer(40)
+	reg.accounts.forget_peer(40)
+	var again := P1.duplicate()
+	again["id"] = "33333333333333333333333333333333"   # P1 deleted on the client, made again with its name
+	assert_eq(_keyed_join(reg, 41, _fp(8), again), mine, "the new profile maps the account's character of its name")
+	var account: String = reg.roster.account_of(mine)
+	assert_eq(reg.roster.character_of_profile(account, str(again["id"])), mine, "mapped to it")
+	assert_eq(reg.roster.character_of_profile(account, str(P1["id"])), "", "the old profile's mapping is dropped")
+	reg.unbind_peer(41)
+	reg.accounts.forget_peer(41)
+	var theirs_profile := P1.duplicate()
+	theirs_profile["id"] = "44444444444444444444444444444444"
+	var theirs := _keyed_join(reg, 42, _fp(9), theirs_profile)
+	assert_true(theirs != mine and reg.roster.account_of(theirs) != account, "another account never gets that character")
+	assert_eq(reg.roster.character_of_profile(account, str(again["id"])), mine, "and the mapping stays")
+	reg.free()

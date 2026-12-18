@@ -32,6 +32,7 @@ func _init(key: Dictionary, policy: String, trusted: Array, save_dir: String, ow
 	dir = save_dir
 	importer = CharacterImport.new(str(key.get("fingerprint", "")), policy, trusted)
 	importer.own_world_id = str(key.get("world_id", ""))
+	importer.key_world_id = str(key.get("key_world_id", key.get("world_id", "")))   # Phase 364 review
 	importer.own_worlds = own_worlds
 	_load(legacy_dir)
 
@@ -43,7 +44,8 @@ func forget(peer: int) -> void:
 	_pending.erase(peer)
 
 ## The peer is bound to `pid` under join key `fp`: import what it presented, and start the baseline.
-func on_joined(registry: Object, peer: int, pid: String, fp: String) -> Dictionary:
+## `local`: the listen host's own player (`on_local_bound`); a connected peer never is.
+func on_joined(registry: Object, peer: int, pid: String, fp: String, local: bool = false) -> Dictionary:
 	var result := { "reason": "", "xp": {}, "applied": 0, "refused": [] }
 	if fp == "" or pid == "":
 		_pending.erase(peer)
@@ -54,7 +56,7 @@ func on_joined(registry: Object, peer: int, pid: String, fp: String) -> Dictiona
 	if _pending.has(peer):
 		var p: Array = _pending[peer]
 		_pending.erase(peer)
-		result = importer.evaluate(fp, p[0], int(p[1]), int(Time.get_unix_time_from_system()))
+		result = importer.evaluate(fp, p[0], int(p[1]), int(Time.get_unix_time_from_system()), local)
 		if int(result["applied"]) > 0:
 			CharacterImport.apply_to(registry, pid, result)
 			for s in result["xp"]:
@@ -74,7 +76,7 @@ func on_local_bound(registry: Object, pid: String, fp: String, deltas: Array) ->
 	if not (st["base"] as Dictionary).has(pid):
 		st["base"][pid] = {}
 	note_presented(0, deltas, JSON.stringify(deltas).length())
-	return on_joined(registry, 0, pid, fp)
+	return on_joined(registry, 0, pid, fp, true)
 
 ## The delta for what `pid` gained since the last one; {} when it gained nothing.
 func issue(registry: Object, pid: String, fp: String) -> Dictionary:

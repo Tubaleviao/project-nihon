@@ -112,6 +112,7 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	# in the world's folder: the key is shared by every local world, and each world's ledger is its own.
 	var own_world := str(opts.get("world_id", ""))
 	var signing := host_key.duplicate()
+	signing["key_world_id"] = str(host_key.get("world_id", ""))   # review: the shared key's id is never another world's
 	if HostKey.hex_bytes(own_world, HostKey.WORLD_ID_BYTES).size() == HostKey.WORLD_ID_BYTES:
 		signing["world_id"] = own_world
 	portability = PortabilityHost.new(signing, str(opts.get("import_policy", "local")), opts.get("trusted_hosts", []),
@@ -982,6 +983,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			sl.claimed_player_id = account if account != "" else str(payload.get("player_id", ""))
 			if sl.own_character_id == "":   # #866 review: once per connection, so one host cannot fill the store with ids
 				sl.own_character_id = str(payload.get("player_id", ""))
+				if not player_key.is_empty() and cert_verified and key_accepted:   # Phase 364 review: pre-profile deltas
+					DeltaStore.adopt_origin(str(profile.get("id", "")), sl.own_character_id)
 			sl.claimed_handle = str(payload.get("handle", ""))
 			GameBus.player_identity_assigned.emit(sl.claimed_player_id)
 			var admin: Variant = payload.get("admin", false)

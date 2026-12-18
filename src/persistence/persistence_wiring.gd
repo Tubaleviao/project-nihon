@@ -520,7 +520,7 @@ func load_world_records() -> void:
 	root._registry.set_record_loader(root._persistence.load_player)
 	root._registry.roster.from_data(root._loaded_world.get("roster", {}), root._registry.looks_like_player_id)
 	bind_local_account()
-	world_id = _world_id_of(root._loaded_world)   # Phase 364
+	world_id = persist_world_id(root._persistence.world_path(), root._loaded_world)   # Phase 364
 	var by_profile := bind_local_for_boot()
 	root._registry.set_spawn_placer(root._peer_wiring.place_new_player)
 	root._registry.set_friend_locator(root._peer_wiring.locate_friend_on_disk)
@@ -620,7 +620,45 @@ static func _world_id_of(record: Dictionary) -> String:
 	var id: Variant = record.get("world_id", "")
 	if id is String and HostKey.hex_bytes(id, HostKey.WORLD_ID_BYTES).size() == HostKey.WORLD_ID_BYTES:
 		return id
-	return Crypto.new().generate_random_bytes(HostKey.WORLD_ID_BYTES).hex_encode()
+	return ""
+
+## Phase 364 review — the world's id, kept on disk before any delta is signed with it: a record without one gets a
+## fresh id written into the record file now (synchronously, through a temporary file); a world with no record yet
+## keeps it in `world_id.json` beside it until its first save carries it. A reload reads the same id back.
+static func persist_world_id(world_path: String, record: Dictionary) -> String:
+	var id := _world_id_of(record)
+	if id != "":
+		return id
+	var side := world_path.get_base_dir().path_join(WORLD_ID_FILE)
+	if FileAccess.file_exists(side):
+		id = _world_id_of(_parse_dict(FileAccess.get_file_as_string(side)))
+	if id == "":
+		id = Crypto.new().generate_random_bytes(HostKey.WORLD_ID_BYTES).hex_encode()
+	var on_disk := _parse_dict(FileAccess.get_file_as_string(world_path)) if FileAccess.file_exists(world_path) else {}
+	if not record.is_empty() and not on_disk.is_empty():
+		on_disk["world_id"] = id
+		record["world_id"] = id
+		_write_whole(world_path, on_disk)
+	elif not FileAccess.file_exists(side) or _world_id_of(_parse_dict(FileAccess.get_file_as_string(side))) != id:
+		DirAccess.make_dir_recursive_absolute(world_path.get_base_dir())
+		_write_whole(side, { "world_id": id })
+	return id
+
+const WORLD_ID_FILE := "world_id.json"
+
+static func _parse_dict(text: String) -> Dictionary:
+	var data: Variant = JSON.parse_string(text)
+	return data if data is Dictionary else {}
+
+## `data` written whole at full number precision through a temporary file renamed into place.
+static func _write_whole(path: String, data: Dictionary) -> void:
+	var tmp := path + ".id.tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(data, "\t", false, true))
+	f.close()
+	DirAccess.rename_absolute(tmp, path)
 
 ## Phase 226 — the menu's character list chose who the local player is: bind it and load its record, as the
 ## world load would have (`load_world_records`), then the host boot goes on.
