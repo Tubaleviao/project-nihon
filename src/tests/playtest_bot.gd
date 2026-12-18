@@ -2665,14 +2665,30 @@ func _step_tower() -> Array:
 	var ground := INF
 	for t: Vector2i in tiles:
 		ground = minf(ground, v.column_top_at_tile(t))
+	# Phase 363: only a shovel digs soil, so the bot holds one, a fresh one whenever the last wore out.
 	var mined := 0
 	for t: Vector2i in tiles:
 		while float(v.column_top_at_tile(t)) > ground + 0.001:
+			if inv.held_for_work("dig") == "":
+				var worn: int = inv.get_item_count("StoneShovel")   # a stone shovel wears out over a footprint's worth of soil
+				if worn > 0:
+					inv.drop_item("StoneShovel", worn)
+				inv.add_item("StoneShovel", 1)
+				_DigPit.hold(self, "StoneShovel")
+				# The hand's rate limit can defer the wish (the dismantle above just held the hammer): wait for it.
+				await _until(func(): return inv.held_for_work("dig") != "", 3.0)
 			if not _Tower.mine_top(self, t):
-				return [false, "the footprint could not be levelled at %s" % str(t)]
+				var top: float = v.column_top_at_tile(t)
+				var ex := _Tower.tile_exact(t, top)
+				return [false, "the footprint could not be levelled at %s (refusal %s, held %s, shovels %d)" % [
+					str(t), str(v._edit.dig_refusal(pid, _Tower.exact_xyz(ex), Vector3.UP, ex)), str(inv.held_for_work("dig")), inv.get_item_count("StoneShovel")]]
 			mined += 1
 		await get_tree().process_frame
 	inv.replace_contents({})
+	# Back to the hammer the courses are built with, once the hand's rate limit lets the change through.
+	inv.add_item("StoneHammer", 1)
+	_DigPit.hold(self, "StoneHammer")
+	await _until(func(): return inv.held_for_work(v._edit.build_work()) != "", 3.0)
 	notes.append("levelled the footprint (spread %.2f m, %d blocks mined)" % [spread, mined])
 	_Tower.tower_note(self, notes)
 
