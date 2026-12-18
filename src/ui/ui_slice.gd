@@ -468,6 +468,7 @@ func open_window(panel: String) -> void:
 	GameBus.tutorial_event.emit("window_opened", { "window": panel })   # Phase 186
 
 func close_window(panel: String) -> void:
+	if panel == WINDOW_TECHNOLOGY: _m2.tech_refusal = {}   # Phase 359: a refusal does not outlive the window
 	var p: Control = _panels.get(panel, null)
 	if p == null:
 		return
@@ -1166,11 +1167,7 @@ func _on_repair_resolved(result: Dictionary) -> void:
 func _on_research_resolved(result: Dictionary) -> void:
 	# Phase 260 — a discovery is announced by its notice toast; the panel label would say it twice.
 	if _technology_feedback != null and _belongs_to_local_player(result) and str(result.get("reason", "")) != "discovered":
-		if result.get("success", false):
-			var key := "ui.tech_unlocked" if str(result.get("status", "")) == "unlocked" else "ui.researching"  # Phase 209: a read book
-			_technology_feedback.text = I18n.t(key, [I18n.content("tech", str(result.get("tech_id", "")))])
-		else:
-			_technology_feedback.text = "%s: %s" % [I18n.content("tech", str(result.get("tech_id", ""))), I18n.reason_text(str(result.get("reason", "?")))]
+		_m2.on_research_feedback(result)   # Phase 359: a refusal sits beside the Research button
 	if is_window_open(WINDOW_TECHNOLOGY): refresh_technology()   # a closed window is redrawn when it opens (`refresh_all`)
 
 func _on_research_points_synced(player_id: String, _points: int) -> void:

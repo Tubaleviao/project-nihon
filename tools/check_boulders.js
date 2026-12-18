@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Phase 303 — proves the Boulders validator rejects bad tables: a negative density, a size over the dig brush radius
-// cap, a minimum size over the maximum, an ore share outside [0, 1], an unknown biome or host rock, a rocky threshold
+// Phase 303 — proves the Boulders validator rejects bad tables: a negative density, a kind's size over twice the dig
+// brush radius cap, a minimum size over the maximum, a missing kind, two kinds of one shape, shares not summing to 1 (Phase 360), an ore share outside [0, 1], an unknown biome or host rock, a rocky threshold
 // outside the world, a newcomer minimum the ring cannot hold, a non-pick brush that cuts rock, and a missing catalog
 // key; the shipped table passes.
 //   node tools/check_boulders.js
@@ -31,7 +31,7 @@ const refs = { ...b.bouldersRefs(), catalog: catalog() };
 let failed = 0;
 function expect(label, mutate, pattern) {
   const d = b.bouldersData();
-  const r = JSON.parse(JSON.stringify({ ...refs, catalog: undefined })); r.catalog = refs.catalog;
+  const r = JSON.parse(JSON.stringify({ ...refs, catalog: undefined, filled: undefined })); r.catalog = refs.catalog; r.filled = new Set(refs.filled);
   mutate(d, r);
   const problems = b.bouldersProblems(d, r);
   const ok = pattern === null ? problems.length === 0 : problems.some((p) => pattern.test(p));
@@ -41,9 +41,24 @@ function expect(label, mutate, pattern) {
 expect('the shipped table is valid', () => {}, null);
 expect('a negative density fails', (d) => { d.biomes.Alpine.density = -1; }, /Alpine\.density must be a number >= 0/);
 expect('a density over the max fails', (d) => { d.biomes.Alpine.density = d.densityMax + 1; }, /over densityMax/);
-expect('a size over the brush radius cap fails', (d, r) => { d.biomes.Alpine.sizeMaxMetres = r.brushRadiusCap + 0.1; }, /over the dig brush radius cap/);
-expect('min over max fails', (d) => { d.biomes.Taiga.sizeMinMetres = 2; d.biomes.Taiga.sizeMaxMetres = 1; }, /sizeMinMetres .* over sizeMaxMetres/);
-expect('a zero size fails', (d) => { d.biomes.Taiga.sizeMinMetres = 0; }, /must be numbers > 0/);
+expect('a kind reaching past the brush radius cap fails', (d, r) => { d.kinds.stone.sizeMaxMetres = 2 * r.brushRadiusCap + 0.1; }, /kinds\.stone\.sizeMaxMetres .* over the dig brush radius cap/);
+expect('a blocky kind whose corners reach past the cap fails', (d, r) => { d.kinds.ore.sizeMaxMetres = 2 * r.brushRadiusCap; d.kinds.ore.heightRatio = 0.1; }, /kinds\.ore\.sizeMaxMetres .*\(blocky\) reaches .* over the dig brush radius cap/);
+expect('a top taller than the cap fails', (d) => { d.kinds.ore.heightRatio = 1; }, /kinds\.ore: its tallest top .* over the dig brush radius cap/);
+expect('a blocky reach under 2^0.25 fails', (d) => { d.shapeReach.blocky = 1.1; }, /shapeReach\.blocky 1\.1 is under/);
+expect('a missing shape reach fails', (d) => { delete d.shapeReach.round; }, /shapeReach\.round must be a number >= 1/);
+expect('an unknown kind fails', (d) => { d.kinds.ores = { ...d.kinds.ore }; }, /kinds\.ores: unknown kind/);
+expect('a host stone no terrain material fills fails', (d, r) => { r.filled = new Set([...r.filled].filter((m) => m !== 'Ashite')); }, /host "Ashite" is in no terrain material's fills/);
+expect('an ore no terrain material fills fails', (d, r) => { r.filled = new Set([...r.filled].filter((m) => m !== 'Ferrite')); }, /oreMaterial "Ferrite" is in no terrain material's fills/);
+expect('a kind min over max fails', (d) => { d.kinds.stone.sizeMinMetres = 2; d.kinds.stone.sizeMaxMetres = 1; }, /kinds\.stone: sizeMinMetres .* over sizeMaxMetres/);
+expect('a zero kind size fails', (d) => { d.kinds.stone.sizeMinMetres = 0; }, /kinds\.stone: .*must be numbers > 0/);
+expect('a missing kind fails', (d) => { delete d.kinds.stone; }, /kinds\.stone is missing/);
+expect('an unknown shape fails', (d) => { d.kinds.ore.shape = 'star'; }, /kinds\.ore\.shape "star" is not one of/);
+expect('two kinds of one shape fail', (d) => { d.kinds.ore.shape = d.kinds.stone.shape; }, /share the shape .* must look different/);
+expect('a height ratio over 1 fails', (d) => { d.kinds.ore.heightRatio = 1.5; }, /kinds\.ore\.heightRatio must be in/);
+expect('a jag over the max fails', (d, r) => { d.kinds.ore.jagSteps = r.jagMax + 1; }, /kinds\.ore\.jagSteps must be an integer/);
+expect('shares that do not sum to 1 fail', (d) => { d.biomes.Desert.stoneShare = 0.5; }, /Desert: oreShare .* stoneShare .* must sum to 1/);
+expect('a stone share over 1 fails', (d) => { d.biomes.Desert.stoneShare = 1.5; }, /stoneShare must be in \[0, 1\]/);
+expect('a bigger ore kind makes a ring too small for the minimum fail', (d) => { d.newcomer.radiusMetres = 4; }, /the ring cannot hold them/);
 expect('an ore share over 1 fails', (d) => { d.biomes.Desert.oreShare = 1.5; }, /oreShare must be in \[0, 1\]/);
 expect('a negative ore share fails', (d) => { d.biomes.Desert.oreShare = -0.1; }, /oreShare must be in \[0, 1\]/);
 expect('an unknown biome fails', (d) => { d.biomes.Atlantis = { ...d.biomes.Desert }; }, /Atlantis: unknown biome/);

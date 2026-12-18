@@ -12,6 +12,7 @@ extends Resource
 @export var aboveSnowLine: bool
 @export var nearWater: float
 @export var dugGround: bool
+@export var fills: Array
 @export var heightFloor: float
 @export var minMeanLuminance: float
 @export var minDarkLuminance: float

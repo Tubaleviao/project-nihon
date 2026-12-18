@@ -13,6 +13,9 @@ const { defineEntity } = require('@newel/core')
 // - `nearWater`: metres from a lake, river or sea edge within which it covers wet ground.
 // - `dugGround`: it covers ground dug below the natural surface (Phase 300: a pit shows soil, not the turf
 //   that was on top), whatever the biome, slope or snow. Exactly one material says so.
+// - `fills`: block materials whose natural-ground fill (a laid boulder, Phase 360) is drawn with it. A block
+//   material is named by at most one terrain material; one named by none falls back to `Terrain<material>`,
+//   then to the dug-ground soil.
 //
 // The per-vertex weights are a pure function of these (src/terrain/terrain_weights.gd). Textures are
 // CC0 (credited in assets/README.md), so they are public and are also the placeholder for later
@@ -43,7 +46,7 @@ const GRASS_ROUGHNESS_MIN = 0.9
 const GRASS_SPECULAR = 0.1
 
 function terrainMaterial({ description, goal, layer, textureKey, scale, biomes = [], slopeMin = -1,
-  aboveSnowLine = false, nearWater = -1, dugGround = false, heightFloor = HEIGHT_FLOOR, minMeanLuminance = MIN_MEAN_LUMINANCE,
+  aboveSnowLine = false, nearWater = -1, dugGround = false, fills = [], heightFloor = HEIGHT_FLOOR, minMeanLuminance = MIN_MEAN_LUMINANCE,
   minDarkLuminance = MIN_DARK_LUMINANCE, roughnessMin = 0, specular = 0.5 }) {
   return defineEntity({
     tags: ['terrain_material'],
@@ -59,6 +62,7 @@ function terrainMaterial({ description, goal, layer, textureKey, scale, biomes =
       aboveSnowLine: { type: 'boolean', description: 'Whether this material covers ground above the biome\'s snowLine (Phase 242)', defaultValue: aboveSnowLine },
       nearWater:     { type: 'decimal', description: 'Metres from open water within which this material covers wet ground; -1 = never (Phase 242)', defaultValue: nearWater },
       dugGround:     { type: 'boolean', description: 'Whether this material covers ground dug below the natural surface, whatever else holds there (Phase 300)', defaultValue: dugGround },
+      fills:         { type: 'json', description: 'Block materials whose natural-ground fill (a laid boulder) is drawn with this material (Phase 360)', defaultValue: fills },
       heightFloor:   { type: 'decimal', description: 'Least blend height (0..1) of this layer: its albedo luminance is clamped up to it in the height blend (Phase 285)', defaultValue: heightFloor },
       minMeanLuminance: { type: 'decimal', description: 'Floor (0..1) for the mean luminance of this material\'s albedo map; a darker map is refused and the placeholder used (Phase 285)', defaultValue: minMeanLuminance },
       minDarkLuminance: { type: 'decimal', description: 'Floor (0..1) for the luminance of the darkest 1% of this material\'s albedo texels (Phase 285)', defaultValue: minDarkLuminance },
@@ -89,10 +93,11 @@ const TERRAIN_MATERIALS = {
     biomes: ['TwilightGrove'],
   }),
   TerrainRock: terrainMaterial({
-    description: 'Bare grey rock: cliffs and steep slopes everywhere, and the floor of the void rift.',
+    description: 'Bare grey rock: cliffs and steep slopes everywhere, the floor of the void rift, and the plain stone boulders.',
     goal: 'Read steep ground as stone, not as stretched grass',
     layer: 3, textureKey: 'textures/terrain/rock', scale: 6.4,
     biomes: ['VoidRift'], slopeMin: 40,
+    fills: ['Ashite', 'Lumenfite'],   // Phase 360: a stone boulder is plain grey rock
   }),
   TerrainSand: terrainMaterial({
     description: 'Pale sand: beaches, deserts and the sea floor.',
@@ -112,12 +117,21 @@ const TERRAIN_MATERIALS = {
     layer: 6, textureKey: 'textures/terrain/mud', scale: 3.2,
     nearWater: 3,
   }),
+  TerrainOre: terrainMaterial({
+    description: 'Rust-streaked dark ore rock: the Ferrite boulders on the ground.',
+    goal: 'Tell an ore boulder from a stone one at a glance (Phase 360)',
+    // Not named TerrainFerrite: `Terrain<material>` would make every dug pit whose host rock is Ferrite rust-brown.
+    layer: 7, textureKey: 'textures/terrain/ferrite', scale: 3.2,
+    fills: ['Ferrite'],
+  }),
 }
 
 // Returns the problems found; empty when every biome resolves to a material, layers are 0..n-1 with
 // no gap or repeat, every named biome exists and every map file is in assets/.
-function terrainMaterialProblems(materials, biomes, assetsDir = ASSETS) {
+// `blockMaterials` (names, optional): when given, every `fills` entry must be one of them.
+function terrainMaterialProblems(materials, biomes, assetsDir = ASSETS, blockMaterials = null) {
   const problems = []
+  const filled = new Map()
   const biomeNames = new Set(Object.keys(biomes))
   const covered = new Set()
   const layers = new Map()
@@ -149,6 +163,14 @@ function terrainMaterialProblems(materials, biomes, assetsDir = ASSETS) {
       if (!(typeof v === 'number' && v >= 0 && v <= 1)) problems.push(`terrain material ${name}: ${f} must be a number in 0..1`)
     }
     if (name === 'TerrainGrass' && !(value(m, 'roughnessMin') >= MATTE_MINIMUM)) problems.push(`terrain material ${name}: roughnessMin must be at least ${MATTE_MINIMUM} (grass is matte)`)
+    const fills = value(m, 'fills')
+    if (fills !== undefined && !Array.isArray(fills)) problems.push(`terrain material ${name}: fills must be a list`)
+    else for (const f of fills || []) {
+      if (typeof f !== 'string' || !f) { problems.push(`terrain material ${name}: fills names an empty material`); continue }
+      if (blockMaterials && !blockMaterials.has(f)) problems.push(`terrain material ${name}: fills names unknown block material "${f}"`)
+      if (filled.has(f)) problems.push(`terrain material ${name}: fill ${f} is also ${filled.get(f)}'s`)
+      else filled.set(f, name)
+    }
     const key = value(m, 'textureKey')
     if (typeof key !== 'string' || !key) problems.push(`terrain material ${name}: no textureKey`)
     else for (const map of MAPS) {
@@ -169,8 +191,8 @@ function terrainMaterialProblems(materials, biomes, assetsDir = ASSETS) {
   return problems
 }
 
-function validateTerrainMaterials(materials, biomes, assetsDir = ASSETS) {
-  const problems = terrainMaterialProblems(materials, biomes, assetsDir)
+function validateTerrainMaterials(materials, biomes, assetsDir = ASSETS, blockMaterials = null) {
+  const problems = terrainMaterialProblems(materials, biomes, assetsDir, blockMaterials)
   if (problems.length) throw new Error(`Terrain materials: ${problems.join('; ')}`)
 }
 

@@ -120,7 +120,7 @@ require('./world/materials/granular').validateGranular(require('./world/biomes')
 
 // Phase 242 — every biome resolves to a terrain material and every material's maps are in assets/.
 const terrainMaterials = require('./world/terrain_materials')
-terrainMaterials.validateTerrainMaterials(terrainMaterials.TERRAIN_MATERIALS, biomes)
+terrainMaterials.validateTerrainMaterials(terrainMaterials.TERRAIN_MATERIALS, biomes, undefined, new Set(Object.keys(require('./world/materials'))))
 
 // Phase 158 — the gesture table must be well formed (known kinds, unique chat commands, restRegen >= 1).
 gestures.validateGestures(gestures.gestureTable())

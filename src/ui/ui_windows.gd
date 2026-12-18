@@ -8,6 +8,12 @@ const AdminPanelScript := preload("res://src/ui/admin_panel.gd")
 const WritingRules := preload("res://src/technology/writing_rules.gd")
 const TechTreeView := preload("res://src/ui/tech_tree_view.gd")
 const ItemTooltip := preload("res://src/ui/item_tooltip.gd")
+const WindowStyle := preload("res://src/ui/window_style.gd")
+
+## Phase 359 — the last research refusal for the local player: `{tech_id, reason}` (rendered at draw time, so a
+## locale switch re-renders it), drawn beside that technology's Research button (`ResearchNotice`) and cleared when
+## the selection changes, a research starts or the window closes.
+var tech_refusal: Dictionary = {}
 
 func _init(slice: Node) -> void:
 	sl = slice
@@ -442,7 +448,10 @@ func build_tech_tree(parent: VBoxContainer) -> void:
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fit.pressed.connect(tree.fit_all)
-	tree.tech_selected.connect(func(_id: String) -> void: refresh_tech_detail())
+	tree.tech_selected.connect(func(id: String) -> void:
+		if id != str(tech_refusal.get("tech_id", "")):
+			tech_refusal = {}   # Phase 359: another technology clears the refusal
+		refresh_tech_detail())
 	row.add_child(tree)
 	sl._tech_tree = tree
 	var detail_scroll := ScrollContainer.new()
@@ -498,8 +507,10 @@ func refresh_tech_detail() -> void:
 	_detail_label(sl.I18n.content("tech", id, "desc")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_label(sl.I18n.t("ui.tech_cost", [sl.I18n.number(int(r["points_cost"])), r["cost"] if str(r["cost"]) != "" else "—"]))
 	_detail_label(sl.I18n.t("ui.tech_time", [sl.I18n.number(int(r["duration"]))]))
+	# Phase 359 — no Requires line at all (no label, no empty row) for a technology that requires nothing.
 	var req_arr: Array = r.get("requires", [])
-	_detail_label(sl.I18n.t("ui.tech_requires", [sl.I18n.content_list("tech", req_arr) if req_arr.size() > 0 else "—"]))
+	if req_arr.size() > 0:
+		_detail_label(sl.I18n.t("ui.tech_requires", [sl.I18n.content_list("tech", req_arr)])).name = "TechRequires"
 	var unlocks := HBoxContainer.new()
 	unlocks.add_theme_constant_override("separation", 4)
 	var head := Label.new()
@@ -521,15 +532,44 @@ func refresh_tech_detail() -> void:
 		rect.tooltip_text = sl.I18n.content("recipe", str(rid))
 		unlocks.add_child(rect)
 	sl._tech_detail.add_child(unlocks)
-	if str(r["state"]) == TechTreeView.STATE_AVAILABLE:
-		var btn := Button.new()
-		btn.name = "Research"
-		btn.text = sl.I18n.t("ui.research")
-		btn.disabled = not bool(r["can_research"])
-		btn.pressed.connect(sl._on_research_pressed.bind(id))
-		sl._tech_detail.add_child(btn)
-		if str(r["reason"]) != "":
+	# Phase 359 — the Research button and, beside it, the host's refusal of this technology in the error colour.
+	var refused := str(tech_refusal.get("tech_id", "")) == id
+	if str(r["state"]) == TechTreeView.STATE_AVAILABLE or refused:
+		var action_row := HBoxContainer.new()
+		action_row.name = "ResearchRow"
+		action_row.add_theme_constant_override("separation", 8)
+		if str(r["state"]) == TechTreeView.STATE_AVAILABLE:
+			var btn := Button.new()
+			btn.name = "Research"
+			btn.text = sl.I18n.t("ui.research")
+			btn.disabled = not bool(r["can_research"])
+			btn.pressed.connect(sl._on_research_pressed.bind(id))
+			action_row.add_child(btn)
+		if refused:
+			var notice := Label.new()
+			notice.name = "ResearchNotice"
+			notice.text = sl.I18n.reason_text(str(tech_refusal.get("reason", "?")))
+			notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			notice.add_theme_color_override("font_color", WindowStyle.ERROR)
+			action_row.add_child(notice)
+		sl._tech_detail.add_child(action_row)
+		if str(r["state"]) == TechTreeView.STATE_AVAILABLE and str(r["reason"]) != "" and not refused:   # said once
 			_detail_label(sl.I18n.reason_text(str(r["reason"])))
+
+## Phase 359 — a resolved research for the local player: a refusal goes beside the Research button (not the
+## line under the title), a started research clears it and is announced in that line as before.
+func on_research_feedback(result: Dictionary) -> void:
+	var tech_id := str(result.get("tech_id", ""))
+	if result.get("success", false):
+		tech_refusal = {}
+		var key := "ui.tech_unlocked" if str(result.get("status", "")) == "unlocked" else "ui.researching"  # Phase 209: a read book
+		sl._technology_feedback.text = sl.I18n.t(key, [sl.I18n.content("tech", tech_id)])
+	else:
+		sl._technology_feedback.text = ""
+		# Only for the technology on show (the one whose button was pressed); none is kept for another.
+		var shown: String = "" if sl._tech_tree == null else str(sl._tech_tree.selected)
+		tech_refusal = { "tech_id": tech_id, "reason": str(result.get("reason", "?")) } if tech_id != "" and tech_id == shown else {}
 
 func _detail_label(text: String) -> Label:
 	var lbl := Label.new()

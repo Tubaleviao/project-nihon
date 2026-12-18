@@ -16,7 +16,8 @@ used by the repository that comes from elsewhere, and the terms it comes under. 
 ## Textures
 
 The seven terrain material sets in `assets/textures/terrain/` (grass, dirt, moss, rock, sand, snow,
-mud) come from [ambientCG](https://ambientcg.com) and are released under
+mud) come from [ambientCG](https://ambientcg.com), and an eighth (ferrite, Phase 360) is a tinted derivative of the rock
+set; all are released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Each set's source page is listed in
 [assets/README.md](assets/README.md#terrain-textures-phase-242). They were re-encoded (JPEG, 1024×1024).
 

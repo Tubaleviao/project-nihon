@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Phase 242 — proves the terrain-material validator catches bad data: a biome no material covers, a
 // texture key with no file in assets/, a repeated or skipped layer, an unknown biome, a biome with no
-// snowLine, a table with no snow material and a scale that does not tile a chunk all fail, and the shipped fabric passes.
+// snowLine, a fill named twice or unknown (Phase 360), a table with no snow material and a scale that does not tile a chunk all fail, and the shipped fabric passes.
 //   node tools/check_terrain_materials.js
 'use strict';
 const tm = require('../fabric/world/terrain_materials');
@@ -9,7 +9,8 @@ const biomes = require('../fabric/world/biomes');
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const fresh = () => ({ materials: clone(tm.TERRAIN_MATERIALS), biomes: clone(biomes) });
-const problems = (d) => tm.terrainMaterialProblems(d.materials, d.biomes);
+const blocks = new Set(Object.keys(require('../fabric/world/materials')));
+const problems = (d) => tm.terrainMaterialProblems(d.materials, d.biomes, undefined, blocks);
 const set = (m, f, v) => { m.fields[f].defaultValue = v; };
 let failed = 0;
 function expect(label, found, pattern) {
@@ -25,6 +26,12 @@ expect('a biome with no terrain material fails', problems(bare), /biome Desert r
 
 const missing = fresh(); set(missing.materials.TerrainMud, 'textureKey', 'textures/terrain/swamp');
 expect('a texture key with no file fails', problems(missing), /swamp_albedo\.jpg\.raw has no file in assets/);
+
+const fillTwice = fresh(); set(fillTwice.materials.TerrainOre, 'fills', ['Ferrite', 'Ashite']);
+expect('a fill named by two materials fails', problems(fillTwice), /fill Ashite is also TerrainRock's/);
+
+const fillUnknown = fresh(); set(fillUnknown.materials.TerrainOre, 'fills', ['Mithril']);
+expect('a fill naming an unknown block material fails', problems(fillUnknown), /fills names unknown block material "Mithril"/);
 
 const twice = fresh(); set(twice.materials.TerrainMud, 'layer', 0);
 expect('a repeated layer fails', problems(twice), /layer 0 is also/);

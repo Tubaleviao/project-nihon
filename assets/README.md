@@ -215,6 +215,7 @@ ambientCG 1K-JPG downloads (colour, NormalGL and roughness maps; JPEG quality ~8
 | `sand` | ambientCG Ground054 — https://ambientcg.com/view?id=Ground054 | CC0 1.0 |
 | `snow` | ambientCG Snow006 — https://ambientcg.com/view?id=Snow006 | CC0 1.0 |
 | `mud` | ambientCG Ground036 — https://ambientcg.com/view?id=Ground036 | CC0 1.0 |
+| `ferrite` | Derived from `rock` (ambientCG Rock030) by Phase 360: albedo tinted rust-brown with ffmpeg (`eq=contrast=1.25:brightness=-0.04:saturation=1.4,colorchannelmixer=rr=1.0:gg=0.70:bb=0.52`), roughness darkened by 0.12, normal unchanged | CC0 1.0 |
 
 ## Regenerating a placeholder
 
