@@ -29,6 +29,8 @@ func register() -> void:
 	_run_test("dig refusal: a client rolls back with the host's reason, an unknown one as refused", _test_client_rollback_reason)
 	_run_test("dig refusal: a refused start stops the hold before any bar fills", _test_hold_stops_on_refusal)
 	_run_test("dig refusal: every refusal line exists in en and pt_BR", _test_keys_in_both_locales)
+	_run_test("dig refusal: a chop with a full pack is refused at the start, no progress", _test_chop_full_pack_refused)
+	_run_test("dig refusal: a chop's refusal names its tree and stops only that hold", _test_chop_refusal_stops_hold)
 
 # --- rig ---------------------------------------------------------------------------
 
@@ -311,7 +313,64 @@ func _test_keys_in_both_locales() -> void:
 			keys.append(WorkRefusal.key(why))
 	for why in EditPrediction.ROLLBACK_REASONS:
 		keys.append("edit.rolled_back.%s" % why)
-	assert_eq(keys.size(), 4 + 4, "four start lines, four rollback lines")
+	assert_eq(keys.size(), 5 + 4, "five start lines, four rollback lines")
 	for k in keys:
 		for loc in ["en", "pt_BR"]:
 			assert_true((I18n._catalog.get(loc, {}) as Dictionary).has(k), "%s has %s" % [loc, k])
+
+## A tree slice stand-in: one standing tree, and the pack a chop resolves against.
+class _Trees extends Node:
+	const CHOP_YIELD := 2
+	var player_registry: Object = null
+	var pack: Node = null
+	func get_tree_record(tree_id: String) -> Dictionary:
+		return { "state": "standing", "wood": "Oak" } if tree_id == "t1" else {}
+	func inventory_for(_player_id: String) -> Node:
+		return pack
+
+## A pack with no room for the wood refuses the chop before any time is spent (the felling would be refused anyway,
+## and the bar filled for nothing — the owner's 2026-12-18 report), and tells why; with room it starts.
+func _test_chop_full_pack_refused() -> void:
+	var trees := _Trees.new()
+	add_child(trees)
+	var inv := InventorySlice.new()
+	add_child(inv)
+	trees.pack = inv
+	var host = WorkHost.new()
+	host.tree_slice = trees
+	inv._max_slots = 0   # no room for a new stack
+	var r: Dictionary = host.start(PID, "tree", "t1", Vector3.ZERO, Vector3.UP, {}, 1.0)
+	assert_false(bool(r["ok"]), "a full pack refuses the chop")
+	assert_eq(str(r.get("reason", "")), "pack_full", "with the full-pack reason")
+	assert_false(host.sessions.has_session(PID), "no progress is created")
+	assert_eq(WorkRefusal.key("pack_full"), "work.refused.pack_full", "the player's line for it")
+	inv._max_slots = 30
+	assert_true(bool(host.start(PID, "tree", "t1", Vector3.ZERO, Vector3.UP, {}, 2.0)["ok"]), "with room the chop starts")
+	inv.free()
+	trees.free()
+
+func _test_chop_refusal_stops_hold() -> void:
+	var pk := WorkRefusal.packet("pack_full", Vector3.ZERO, Vector3.UP, {}, "t1")
+	assert_eq(WorkRefusal.at_of(pk), { "tree": "t1" }, "the refusal names the tree")
+	assert_eq(WorkRefusal.at_of({ "tree": "x".repeat(WorkRefusal.MAX_TREE_ID + 1) }), {}, "an overlong tree id is malformed")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child(vp)
+	var wh: Control = Hold.new()
+	vp.add_child(wh)
+	var tree := { "kind": "tree", "tree_id": "t1" }
+	wh.press(tree)
+	GameBus.work_refused.emit("pack_full", { "tree": "t2" })
+	assert_false((wh._target as Dictionary).is_empty(), "another tree's refusal leaves this hold waiting")
+	GameBus.work_refused.emit("pack_full", { "tile": Vector2i(0, 0) })
+	assert_false((wh._target as Dictionary).is_empty(), "a dig's refusal leaves it too")
+	GameBus.work_refused.emit("pack_full", { "tree": "t1" })
+	assert_true((wh._target as Dictionary).is_empty(), "this tree's refusal stops it")
+	wh.tick(0.5, "", tree)
+	assert_false(wh.bar().visible, "no bar fills")
+	wh.release()
+	wh.press(tree)
+	GameBus.work_refused.emit("pack_full", {})
+	assert_true((wh._target as Dictionary).is_empty(), "the listen host's own refusal (no packet) stops it too")
+	wh.release()
+	vp.free()

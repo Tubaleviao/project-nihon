@@ -289,9 +289,15 @@ func _on_started(key: String, duration: float, action: String, material: String)
 ## (or a chained dig's next target). An answer that comes once the bar runs belongs to a start already left.
 ## Review: an answer naming another tile than the current target's belongs to a start already left.
 func _on_refused(_reason: String, at: Dictionary) -> void:
-	if _target.is_empty() or _started or str(_target.get("kind", "")) != "block":
+	if _target.is_empty() or _started:
 		return
-	if at.has("tile") and at["tile"] != tile_of(_target):
+	var kind := str(_target.get("kind", ""))
+	if kind == "tree":
+		if at.has("tile") or (at.has("tree") and str(at["tree"]) != str(_target.get("tree_id", ""))):
+			return
+	elif kind != "block":
+		return
+	elif at.has("tree") or (at.has("tile") and at["tile"] != tile_of(_target)):
 		return
 	_target = {}
 	_chain_from = {}

@@ -34,7 +34,7 @@ func _on_start(kind: String, tree_id: String, position: Vector3, normal: Vector3
 	if bool(r["ok"]):
 		# Phase 357 — a resumed job tells the worker the time left, so the client's own hold claims when the host's does.
 		GameBus.work_started.emit(str(r["key"]), float(r["duration"]) * (1.0 - host.sessions.resumed(player_id)), str(r["action"]), str(r["material"]))
-	elif kind == "block":
+	elif kind == "block" or kind == "tree":
 		GameBus.work_refused.emit(str(r.get("reason", "")), {})   # Phase 325: refused before any time is spent
 
 ## Phase 325 — this player's refused start, told with its reason's line (a needs-pick refusal is told by the host's

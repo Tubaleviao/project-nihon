@@ -1318,12 +1318,14 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 		GameBus.work_anim_changed.emit(sender, str(r["action"]))   # Phase 281: the host's copy, then peers in range
 		sl._deliver(sender, { "type": "work_started", "key": r["key"], "duration": float(r["duration"]) * (1.0 - host.sessions.resumed(actor)), "action": r["action"], "material": r["material"] })
 	else:
-		_refuse_work(sender, kind, str(r.get("reason", "")), pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact)
+		_refuse_work(sender, kind, str(r.get("reason", "")), pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact, tree_id)
 
 ## Phase 325 — a dig that cannot be done is refused at its start, with its reason (`WorkRefusal`): no bar fills.
-func _refuse_work(sender: int, kind: String, reason: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:
+func _refuse_work(sender: int, kind: String, reason: String, pos: Vector3, normal: Vector3, exact: Dictionary, tree_id: String = "") -> void:
 	if kind == "block":
 		sl._deliver(sender, WorkRefusal.packet(reason, pos, normal, exact))
+	elif kind == "tree" and reason != "":
+		sl._deliver(sender, WorkRefusal.packet(reason, pos, normal, exact, tree_id))
 
 ## Phase 325 — a refused mine's log line (`WorkHost.log_refusal`): the edit number, actor, reason and the tile.
 func _log_refusal(sender: int, seq: int, action: String, why: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:
