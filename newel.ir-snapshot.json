@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2773c0acba743bd20512e8ee00aa0f77dffe48f9d1b6cc6e9fe6b9f6434a0897",
+  "schemaHash": "sha256:9b93892c0f97590ff1709e7e0d252daac730b85d83db21715b9cd6294916f6f0",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -49412,6 +49412,18 @@
               "radiusMetres": 30
             }
           },
+          "shapeReach": {
+            "name": "shapeReach",
+            "type": "json",
+            "description": "{ round|blocky: radii }: how far each boulder shape's footprint reaches from its centre (Phase 360)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "round": 1,
+              "blocky": 1.19
+            }
+          },
           "kinds": {
             "name": "kinds",
             "type": "json",
@@ -49422,8 +49434,8 @@
             "defaultValue": {
               "ore": {
                 "sizeMinMetres": 1.4,
-                "sizeMaxMetres": 2.6,
-                "heightRatio": 0.65,
+                "sizeMaxMetres": 2.5,
+                "heightRatio": 0.55,
                 "shape": "blocky",
                 "jagSteps": 1
               },

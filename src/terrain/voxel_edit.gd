@@ -380,7 +380,7 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 	GameBus.block_changed.emit("place", world_pos, normal, chosen)
 	return true
 
-## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: dome-shaped natural-ground fills
+## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: natural-ground fills (Phase 360: round domes of stone, blocky Ferrite)
 ## (`fill` edits of the biome's plain stone, `BouldersRules.stone_material`, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
 ## ground. Idempotent (a column that already holds any edit is left alone, so re-laying after a crash is a no-op) and
 ## bounded by the plan's size. Columns (tiles) that already hold any edit (dug, built, flattened) are skipped, so near

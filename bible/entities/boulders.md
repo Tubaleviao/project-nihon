@@ -17,6 +17,7 @@ Natural rock at hand: boulders on the ground per biome (density per hectare, hos
 | `oreMaterial` | string | yes | The ore a boulder's ore share is made of |
 | `needsPickKey` | string | yes | Catalog key shown when hands or a shovel hold on rock or ore |
 | `newcomer` | json | yes | { minCount, minOreCount, radiusMetres }: at least minCount boulders (minOreCount of them Ferrite) within radiusMetres of a newcomer spawn point |
+| `shapeReach` | json | yes | { round\|blocky: radii }: how far each boulder shape's footprint reaches from its centre (Phase 360) |
 | `kinds` | json | yes | { ore\|stone: { sizeMinMetres, sizeMaxMetres, heightRatio, shape round\|blocky, jagSteps } }: each kind's size range (diameter), height and shape (Phase 360) |
 | `biomes` | json | yes | { <biome>: { density per hectare, oreShare 0..1, stoneShare 0..1 (summing to 1), host stone, rockyAboveMetres\|null } } |
 

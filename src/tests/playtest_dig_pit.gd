@@ -63,12 +63,12 @@ static func hand_back(inventory: Node, before: Dictionary) -> void:
 	if not extra.is_empty():
 		inventory.consume_items(extra)
 
-## What the tutorial's bare-hands work left in the pack (ore, soil, spare loose items, the used stone tools; the
+## What the tutorial's bare-hands work left in the pack (ore, boulder stone, soil, spare loose items, the used stone tools; the
 ## knife stays for the harvest), as a `consume_items` map. Dropped on a failed dig too: a brush dig fills the pack
 ## with soil, and a pack at its weight cap makes `add_item` refuse the later steps' waystones and blocks.
 static func leftovers(inventory: Node) -> Dictionary:
 	var out := {}
-	for item in ["Ferrite", "Soil", StoneTools.BRANCH, StoneTools.LOOSE_STONE, "StoneAxe", "StonePick", "StoneShovel"]:
+	for item in ["Ferrite", "Ashite", "Lumenfite", "Soil", StoneTools.BRANCH, StoneTools.LOOSE_STONE, "StoneAxe", "StonePick", "StoneShovel"]:   # Phase 360: the ring's stone boulders bank Ashite (Lumenfite in the twilight grove)
 		if inventory.get_item_count(item) > 0:
 			out[item] = inventory.get_item_count(item)
 	return out
@@ -87,12 +87,17 @@ static func slab(voxel: Node, mine: Callable) -> void:
 static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
 	if bot._root._inventory.get_item_count("Soil") > had:
 		return 0.0
-	# The pick's brush banks several Ferrite and the pack sits at its weight cap: let the tutorial see the ore first, then
-	# hand most of it back so the Soil fits.
+	# The pick's brush banks several rock (Ferrite, or the stone of a Phase 360 stone boulder) and the pack sits at its
+	# weight cap: let the tutorial see the rock first, then hand most of it back so the Soil fits.
 	var pack: Node = bot._root._inventory
-	if pack.get_current_weight() > pack.get_max_weight() - 4.0 and pack.get_item_count("Ferrite") > 1:
-		await bot._until(func(): return false, 0.3)
-		pack.consume_items({ "Ferrite": pack.get_item_count("Ferrite") - 1 })
+	if pack.get_current_weight() > pack.get_max_weight() - 4.0:
+		var spare := {}
+		for rock in ["Ferrite", "Ashite", "Lumenfite"]:
+			if pack.get_item_count(rock) > 1:
+				spare[rock] = pack.get_item_count(rock) - 1
+		if not spare.is_empty():
+			await bot._until(func(): return false, 0.3)
+			pack.consume_items(spare)
 	var yield_fn := func(t: Vector2i, sp: Dictionary) -> Dictionary: return bot._root._voxel.natural_yield(t, sp)
 	for r in range(0, 5):
 		for dx in range(-r, r + 1):

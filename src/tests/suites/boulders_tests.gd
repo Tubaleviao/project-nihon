@@ -444,6 +444,12 @@ func _test_kind_shapes() -> void:
 	assert_eq(BouldersRules.profile_steps(round, Vector2(0.75, 0.75), Vector2i(1, 1), false, step), 0, "a round boulder leaves the diagonal corner bare")
 	assert_true(BouldersRules.profile_steps(blocky, Vector2(0.75, 0.75), Vector2i(1, 1), false, step) > 0, "a blocky one fills it")
 	assert_true(BouldersRules.reach(blocky) > BouldersRules.reach(round), "so its footprint reaches further")
+	for sd in [0, 45, 77, 200]:
+		var turned := blocky.duplicate()
+		turned["seed"] = sd
+		for i in 32:
+			var at_edge := Vector2.from_angle(TAU * i / 32.0) * BouldersRules.reach(turned) * 1.01
+			assert_eq(BouldersRules.profile_steps(turned, at_edge, Vector2i(i, 0), false, step), 0, "a blocky footprint stays inside its reach (seed %d, ray %d)" % [sd, i])
 	assert_true(BouldersRules.profile_steps(round, Vector2(5.0, 0.0), Vector2i(9, 0), true, step) > 0 and BouldersRules.profile_steps(blocky, Vector2(5.0, 0.0), Vector2i(9, 0), true, step) > 0,
 		"the middle tile always holds rock")
 	var tops := {}

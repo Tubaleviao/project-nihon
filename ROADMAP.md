@@ -2443,10 +2443,10 @@ looking different from the other. Boulders come from `src/terrain/boulders_rules
 - The look is a visual check, filed as an issue (#916).
 
 **Done (2026-12-18).** The `Boulders` table has two `kinds`, each with its size range (diameter), `heightRatio`,
-`shape` and `jagSteps`: `ore` (Ferrite, 1.4–2.6 m, `blocky`, jag 1) and `stone` (0.5–1.5 m, `round`); each biome row
+`shape` and `jagSteps`: `ore` (Ferrite, 1.4–2.5 m, `blocky`, jag 1) and `stone` (0.5–1.5 m, `round`), each shape's footprint reach in `shapeReach`; each biome row
 gives `oreShare` and `stoneShare` (summing to 1), and the per-biome size fields are gone. The validator refuses a missing
-kind, two kinds of one shape, shares not summing to 1 and a diameter over twice the dig brush radius cap
-(`tools/check_boulders.js`). Stone boulders are the row's `host` stone (`BouldersRules.stone_material`: Ashite,
+or unknown kind, two kinds of one shape, shares not summing to 1, a footprint reach or tallest top over the dig brush
+radius cap, and a host stone or ore no terrain material `fills` (`tools/check_boulders.js`). Stone boulders are the row's `host` stone (`BouldersRules.stone_material`: Ashite,
 Lumenfite in the twilight grove): before, the scatter took `OreField.host_material`, Ferrite in most biomes, so almost
 every boulder was ore. `BouldersRules.profile_steps` lays a round dome for stone and, for ore, a squarish superellipse
 turned by the boulder's seed with a flat top jagged per tile by an integer mix of seed and tile, so every build lays the

@@ -124,12 +124,18 @@ static func _boulder(rng: RandomNumberGenerator, k: String, p: Vector2, host: St
 		"material": _ore() if k == "ore" else host, "shape": str(row.get("shape", "round")),
 		"jag": int(row.get("jagSteps", 0)), "seed": rng.randi() }
 
-## Phase 360 — how far from its centre a boulder's footprint reaches: its radius, or for a blocky one the corner of
-## its superellipse (|x|^4 + |y|^4 = 1 reaches 2^0.25 ≈ 1.19 of the radius along a diagonal).
-const BLOCKY_REACH := 1.19
+## Phase 360 — how far from its centre a boulder's footprint reaches, in radii, by shape (the fabric `shapeReach`: a
+## blocky superellipse |x|^4 + |y|^4 = 1 reaches 2^0.25 ≈ 1.19 radii along a diagonal).
+static func shape_reach(shape: String) -> float:
+	var r := _res()
+	var m: Variant = r.get("shapeReach") if r != null else null
+	if m is Dictionary and (m as Dictionary).get(shape) != null:
+		return float((m as Dictionary)[shape])
+	return 1.19 if shape == "blocky" else 1.0
 
+## How far from its centre boulder `b`'s footprint reaches (its radius times its shape's reach).
 static func reach(b: Dictionary) -> float:
-	return float(b["radius"]) * (BLOCKY_REACH if str(b.get("shape", "round")) == "blocky" else 1.0)
+	return float(b["radius"]) * shape_reach(str(b.get("shape", "round")))
 
 static func _clear(out: Array, b: Dictionary) -> bool:
 	for o in out:
@@ -156,7 +162,7 @@ static func newcomer_plan(world_seed: int, player_id: String, centre: Vector2, h
 	var guard := 0
 	while out.size() < count and guard < 4000:
 		guard += 1
-		var d := 2.0 + sqrt(rng.randf()) * (ring - 2.0 - smax * 0.5 * BLOCKY_REACH)   # not on top of the spawn point itself; the footprint stays in the ring
+		var d := 2.0 + sqrt(rng.randf()) * (ring - 2.0 - smax * 0.5 * shape_reach("blocky"))   # not on top of the spawn point itself; the footprint stays in the ring
 		var p := centre + Vector2.from_angle(rng.randf() * TAU) * d
 		var b := _boulder(rng, "ore" if out.size() < ores else "stone", p, host)
 		if _clear(out, b):
@@ -177,7 +183,9 @@ static func chunk_plan(world_seed: int, chunk: Vector2i, chunk_origin: Vector2, 
 	var expected := density * extent * extent / 10000.0
 	var count := int(floor(expected)) + (1 if rng.randf() < expected - floor(expected) else 0)
 	var smax := size_max()
-	var share := float(biome_row.get("oreShare", 0.0))
+	var ore_share := float(biome_row.get("oreShare", 0.0))
+	var stone_share := float(biome_row.get("stoneShare", 1.0 - ore_share))
+	var share := ore_share / (ore_share + stone_share) if ore_share + stone_share > 0.0 else 0.0
 	var out: Array = []
 	var guard := 0
 	while out.size() < count and guard < count * 20 + 20:
@@ -189,6 +197,8 @@ static func chunk_plan(world_seed: int, chunk: Vector2i, chunk_origin: Vector2, 
 	return out
 
 ## An integer mix of a boulder seed and a tile (the string `hash` leaves neighbouring tiles equal modulo small numbers).
+## GDScript ints are 64-bit and their multiplication wraps, the same on every build, so the mix is deterministic; the
+## host lays the result as edits, which clients receive rather than recompute.
 static func _mix(seed: int, tile: Vector2i) -> int:
 	var h := seed * 0x9E3779B1 + tile.x * 0x85EBCA77 + tile.y * 0xC2B2AE3D
 	h = (h ^ (h >> 15)) * 0x2C1B3C6D

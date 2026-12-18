@@ -9,5 +9,6 @@ extends Resource
 @export var oreMaterial: String
 @export var needsPickKey: String
 @export var newcomer: Dictionary
+@export var shapeReach: Dictionary
 @export var kinds: Dictionary
 @export var biomes: Dictionary
