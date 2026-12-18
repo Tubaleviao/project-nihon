@@ -11,6 +11,7 @@ const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const CharacterImport := preload("res://src/networking/character_import.gd")
 const MainMenu := preload("res://src/menu/main_menu.gd")
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
+const ProfileMigration := preload("res://src/character/profile_migration.gd")
 const NativeBuilder := preload("res://src/terrain/native_builder.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
@@ -74,6 +75,7 @@ func open_if_no_boot_args() -> bool:
 		return false
 	LocaleSettings.apply_startup()
 	GameSettings.apply_startup()   # Phase 225 — saved sound, graphics and look options
+	ProfileMigration.run_once()   # Phase 364 — existing local characters become profiles, once
 	root.set_process(false)
 	root.set_physics_process(false)
 	menu = MainMenu.new()
@@ -299,7 +301,7 @@ func start(choice: Dictionary) -> void:
 		recent_path = menu.recent_path
 		_join_friend = str(choice.get("friend", ""))
 		_remember_host_key_on_join(str(choice.get("address", "")))
-	root._roster_wiring.pick = true   # Phase 226 — the character list comes before the world
+	root._roster_wiring.pick = root._menu_profile.is_empty()   # Phase 226 list only without a Phase 364 profile
 	root.remove_child(menu)
 	menu.queue_free()
 	menu = null
