@@ -10,8 +10,9 @@ const TechTreeView := preload("res://src/ui/tech_tree_view.gd")
 const ItemTooltip := preload("res://src/ui/item_tooltip.gd")
 const WindowStyle := preload("res://src/ui/window_style.gd")
 
-## Phase 359 — the last research refusal for the local player: `{tech_id, text}`, drawn beside that
-## technology's Research button (`ResearchNotice`) and cleared when the selection changes or a research starts.
+## Phase 359 — the last research refusal for the local player: `{tech_id, reason}` (rendered at draw time, so a
+## locale switch re-renders it), drawn beside that technology's Research button (`ResearchNotice`) and cleared when
+## the selection changes, a research starts or the window closes.
 var tech_refusal: Dictionary = {}
 
 func _init(slice: Node) -> void:
@@ -547,13 +548,13 @@ func refresh_tech_detail() -> void:
 		if refused:
 			var notice := Label.new()
 			notice.name = "ResearchNotice"
-			notice.text = str(tech_refusal.get("text", ""))
+			notice.text = sl.I18n.reason_text(str(tech_refusal.get("reason", "?")))
 			notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			notice.add_theme_color_override("font_color", WindowStyle.ERROR)
 			action_row.add_child(notice)
 		sl._tech_detail.add_child(action_row)
-		if str(r["state"]) == TechTreeView.STATE_AVAILABLE and str(r["reason"]) != "":
+		if str(r["state"]) == TechTreeView.STATE_AVAILABLE and str(r["reason"]) != "" and not refused:   # said once
 			_detail_label(sl.I18n.reason_text(str(r["reason"])))
 
 ## Phase 359 — a resolved research for the local player: a refusal goes beside the Research button (not the
@@ -565,8 +566,10 @@ func on_research_feedback(result: Dictionary) -> void:
 		var key := "ui.tech_unlocked" if str(result.get("status", "")) == "unlocked" else "ui.researching"  # Phase 209: a read book
 		sl._technology_feedback.text = sl.I18n.t(key, [sl.I18n.content("tech", tech_id)])
 	else:
-		tech_refusal = { "tech_id": tech_id, "text": sl.I18n.reason_text(str(result.get("reason", "?"))) }
 		sl._technology_feedback.text = ""
+		# Only for the technology on show (the one whose button was pressed); none is kept for another.
+		var shown: String = "" if sl._tech_tree == null else str(sl._tech_tree.selected)
+		tech_refusal = { "tech_id": tech_id, "reason": str(result.get("reason", "?")) } if tech_id != "" and tech_id == shown else {}
 
 func _detail_label(text: String) -> Label:
 	var lbl := Label.new()

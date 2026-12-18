@@ -2418,7 +2418,7 @@ requires nothing.
 **Done (2026-12-18).** A refused research is kept as `UiWindows.tech_refusal` (`on_research_feedback`) and drawn by
 `refresh_tech_detail` as `ResearchNotice` in an `HBoxContainer` (`ResearchRow`) beside the Research button, in
 `WindowStyle.ERROR` (pink); the line under the title no longer carries refusals (a started research is still announced
-there). Selecting another technology or a research that starts clears it. The Requires line (`TechRequires`) is
+there). Selecting another technology, a research that starts or closing the window clears it; the reason is kept as a key and rendered at draw time, and only for the technology on show (a listen host's remote peers are filtered as before). The Requires line (`TechRequires`) is
 built only when the technology has required technologies; materials stay on the cost line. Checks: `tech tree` suite
 (the notice's row, colour and clearing; no Requires node for a root technology, the same line as before for one with
 prerequisites).

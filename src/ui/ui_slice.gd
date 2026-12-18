@@ -468,6 +468,7 @@ func open_window(panel: String) -> void:
 	GameBus.tutorial_event.emit("window_opened", { "window": panel })   # Phase 186
 
 func close_window(panel: String) -> void:
+	if panel == WINDOW_TECHNOLOGY: _m2.tech_refusal = {}   # Phase 359: a refusal does not outlive the window
 	var p: Control = _panels.get(panel, null)
 	if p == null:
 		return
