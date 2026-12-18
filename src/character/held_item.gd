@@ -54,8 +54,13 @@ func set_held(instance_id: String, item_id: String) -> bool:
 	var inst: Dictionary = sl._instances[instance_id]
 	var main: Dictionary = inst["equipment"].get("MainHand", {})
 	var main_node: Node3D = main.get("node", null)
-	# The held item replaces the equipped main hand only while it is something else.
-	var replaces: bool = item_id != "" and item_id != str(main.get("item_id", ""))
+	var main_item := str(main.get("item_id", ""))
+	# Phase 356 fix — worn gear hangs on the procedural skeleton, which a rig scene hides: on a rig body this view
+	# draws whatever is in the hand itself, the worn main hand included (an empty box shows the main hand, Phase 309).
+	var on_scene := scene_skeleton(inst) != null
+	var shown := main_item if item_id == "" and on_scene else item_id
+	# The held item replaces the equipped main hand only while it is something else (on a rig body, always).
+	var replaces: bool = shown != "" and (shown != main_item or on_scene)
 	if main_node != null and is_instance_valid(main_node):
 		# Only a mesh this view hid is shown again: LOD or a rig may keep the worn mesh hidden for its own reasons.
 		if replaces and main_node.visible:
@@ -70,17 +75,17 @@ func set_held(instance_id: String, item_id: String) -> bool:
 		return true
 	var rig = inst["rig"]
 	var props: Dictionary = inst["appearance"].get("proportions", {})
-	var model: Mesh = sl._item_model(item_id) if sl.render_visuals else null
+	var model: Mesh = sl._item_model(shown) if sl.render_visuals else null
 	var mesh: MeshInstance3D
 	if model != null:
 		mesh = MeshInstance3D.new()
 		mesh.mesh = model
 		sl._finish_part(mesh, 0, {})
-		mesh.set_meta("item_model", item_id)
+		mesh.set_meta("item_model", shown)
 	else:
 		mesh = sl._make_box(Vector3(FALLBACK_BOX, FALLBACK_BOX, FALLBACK_BOX), 0)
 	mesh.name = "Held"
-	var carried := StationRules.is_station_item(item_id)
+	var carried := StationRules.is_station_item(shown)
 	var socket: String = CARRY_SOCKET if carried else SOCKET
 	var bone: String = rig.socket_to_bone(socket)
 	var offset: Vector3 = sl._socket_offset(rig, socket, props) - rig.get_bone_global_rest(bone)
@@ -92,12 +97,85 @@ func set_held(instance_id: String, item_id: String) -> bool:
 		var forward: float = sl._socket_offset(rig, SOCKET, props).z
 		grip = { "pos": Vector3(0.0, 0.0, forward) - mesh.get_aabb().get_center() * s, "rot": Vector3.ZERO }
 	mesh.rotation_degrees = grip["rot"]
-	rig.attach(socket, mesh, "SKINNED", offset + grip["pos"])
-	mesh.rotation_degrees = grip["rot"]
+	# Phase 356 fix — a rig scene (the glTF body, public placeholder included) hides the procedural body and its
+	# skeleton: the item hangs on the scene's own bone, so it shows and follows the clips. The procedural rig
+	# is the fallback for a body with no rig scene (or a scene without the bone).
+	if not _attach_to_scene(inst, mesh, socket, bone, offset + grip["pos"], grip["pos"]):
+		rig.attach(socket, mesh, "SKINNED", offset + grip["pos"])
+		mesh.rotation_degrees = grip["rot"]
 	if carried:
 		mesh.set_meta("carried", true)
 	_held[instance_id] = { "node": mesh, "item": item_id }
 	return true
+
+## Name of the bone attachment a held item hangs from on a rig scene's skeleton.
+const SCENE_ATTACH := "HeldSocket"
+
+## Phase 356 fix — the skeleton of the instance's rig scene (`inst["rig_node"]`, set by `attach_rig`), null when the body
+## has no rig scene or the scene no skeleton.
+static func scene_skeleton(inst: Dictionary) -> Skeleton3D:
+	var scene: Variant = inst.get("rig_node", null)
+	if scene == null or not is_instance_valid(scene):
+		return null
+	for n in (scene as Node).find_children("*", "Skeleton3D", true, false):
+		return n as Skeleton3D
+	return null
+
+## Phase 356 fix — hang `mesh` from `bone` of the rig scene's skeleton. A tool in the hand is set in the hand bone's own
+## frame (`in_hand`, with the model's `grip_pos`), so it turns with the hand. Anything else (a carried station on the
+## chest) keeps `local`, the offset the procedural rig would give it from that bone (its bones carry no rotation, so the
+## offset and the mesh's rotation are in the body root's axes), and that orientation at rest, whatever the scene bone's
+## axes or the scene's import scale. False (nothing attached) when there is no scene skeleton or it lacks the bone.
+func _attach_to_scene(inst: Dictionary, mesh: MeshInstance3D, socket: String, bone: String, local: Vector3,
+		grip_pos := Vector3.ZERO) -> bool:
+	var skel := scene_skeleton(inst)
+	if skel == null or bone == "":
+		return false
+	var idx := skel.find_bone(bone)
+	if idx == -1:
+		return false
+	var bone_rest: Transform3D = to_root(skel, inst["root"]) * skel.get_bone_global_rest(idx)
+	var att := BoneAttachment3D.new()
+	att.name = SCENE_ATTACH
+	att.bone_name = bone
+	skel.add_child(att)
+	att.add_child(mesh)
+	if socket == SOCKET:
+		mesh.transform = in_hand(mesh.transform.basis, grip_pos, bone_rest.basis.get_scale().x)
+	else:
+		mesh.transform = bone_rest.affine_inverse() * Transform3D(mesh.transform.basis, bone_rest.origin + local)
+	mesh.set_meta("deformation_mode", "SKINNED")
+	mesh.set_meta("socket", socket)
+	mesh.set_meta("attached_bone", bone)
+	return true
+
+## Tilt (degrees) of a held tool's shaft from the forearm line towards the back of the hand.
+const HAND_TILT := 40.0
+## Distance (metres, along the hand bone) from the wrist to the palm, where the grip sits.
+const PALM := 0.06
+
+## Phase 356 fix — where a tool sits in the rig scene's hand, in the hand bone's own frame (in the glTF rig +Y runs from
+## the wrist out past the fingers, and +Z faces forward while the arm hangs). The model's +Y (shaft, head end) leans
+## HAND_TILT from the forearm line towards +Z, and its +Z (the edge) faces the swing, so the chop and mine clips strike
+## with the head, not the handle, and a hanging hand carries the head low and forward. `grip` is the model's own grip
+## (rotation, and the offset that brings its grip point to the palm); `bone_scale` undoes the scene's import scale.
+static func in_hand(grip: Basis, grip_pos: Vector3, bone_scale: float) -> Transform3D:
+	var t := deg_to_rad(HAND_TILT)
+	var up := Vector3(0.0, cos(t), sin(t))
+	var edge := Vector3(0.0, sin(t), -cos(t))
+	var hold := Basis(up.cross(edge), up, edge)
+	var s := 1.0 / bone_scale if bone_scale > 0.0 else 1.0
+	return Transform3D(hold.scaled(Vector3(s, s, s)) * grip, (Vector3(0.0, PALM, 0.0) + hold * (grip * grip_pos)) * s)
+
+## The transform from `node`'s space to `root`'s, by walking the parents (no scene tree needed).
+static func to_root(node: Node, root: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != root:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
 
 ## Uniform scale that shrinks a carried station whose bounds are `size` so its longest edge is CARRY_EXTENT (never grows it).
 static func carry_scale(size: Vector3) -> float:
@@ -117,11 +195,10 @@ static func grip_of(model: Mesh) -> Dictionary:
 			rot = r
 	return { "pos": pos, "rot": rot }
 
-## The worn main hand changed under a held item: show the right mesh again (the new worn mesh starts visible).
+## The worn main hand or the body changed: show the right mesh again (the new worn mesh starts visible). An empty hand
+## is redrawn too: on a rig body it shows the worn main hand.
 func refresh(instance_id: String) -> void:
-	var item := held_item_of(instance_id)
-	if item != "":
-		set_held(instance_id, item)
+	set_held(instance_id, held_item_of(instance_id))
 
 func held_item_of(instance_id: String) -> String:
 	return str(_held.get(instance_id, {}).get("item", ""))
@@ -137,6 +214,10 @@ func _clear_mesh(instance_id: String) -> void:
 		if parent != null:
 			parent.remove_child(node)
 		(node as Node).free()
+		# The bone attachment made for the held item goes too, so switching items never piles up empty sockets.
+		if parent is BoneAttachment3D and parent.get_child_count() == 0 and parent.get_parent() != null:
+			parent.get_parent().remove_child(parent)
+			parent.free()
 	_held.erase(instance_id)
 
 ## The instance is going away: its held mesh goes with the rig, only the record is dropped.

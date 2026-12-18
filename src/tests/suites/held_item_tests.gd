@@ -17,8 +17,12 @@ const AXE := "StoneAxe"
 func register() -> void:
 	_run_test("held item: a hotbar item attaches its mesh under socket_weapon_r and a missing model is a box", _test_attach_and_fallback)
 	_run_test("held item (356): a selected stone axe is the real model under socket_weapon_r, not the box", _test_axe_is_real_model)
+	_run_test("held item (356 fix): on a rig scene the item hangs on the scene's hand bone and is drawn", _test_rig_scene_hand)
+	_run_test("held item (356 fix): an item held before the rig attaches moves onto the rig's hand", _test_held_before_rig)
 	_run_test("held item: an empty slot restores the main-hand mesh and switching frees the old mesh", _test_restore_and_free)
+	_run_test("held item (356 fix): on a rig body the worn main hand is drawn on the rig's hand, also with an empty box", _test_rig_draws_worn_main)
 	_run_test("held item: a grip on the model offsets the mesh", _test_grip)
+	_run_test("held item: a tool in the rig's hand leads with its head", _test_rig_tool_head)
 	_run_test("held item: a main hand worn or cleared under a held item keeps one mesh in the hand", _test_equip_under_held)
 	_run_test("held item: the swing reads the held item", _test_attack_clip)
 	_run_test("held item: the host refuses an item not in the pack, an unknown id and a skill entry", _test_host_refusals)
@@ -78,7 +82,7 @@ func _test_axe_is_real_model() -> void:
 		assert_eq(str(node.get_meta("item_model", "")), AXE, "the mesh is tagged with the axe model")
 		assert_eq(str(node.get_meta("socket", "")), "socket_weapon_r", "under the right-hand weapon socket")
 		assert_true(node.mesh != null and node.mesh.get_aabb().size.length() > 0.05, "the model has size")
-		assert_true(node.is_visible_in_tree() or node.visible, "the mesh is visible")
+		assert_true(node.is_visible_in_tree(), "the mesh is drawn (no hidden ancestor)")
 	# A new look rebuilds the body (the creation screen's confirm does): the axe must be in the new body's hand.
 	var old := node
 	assert_true(ch.apply_appearance(iid, {"skeleton": "HumanoidSkeleton"}), "a new look is applied")
@@ -87,11 +91,91 @@ func _test_axe_is_real_model() -> void:
 	if again != null:
 		assert_false(again.mesh is BoxMesh, "still the model after a rebuild")
 		assert_true(again.is_inside_tree() and again.get_parent() != null, "the axe hangs in the new body")
+		assert_true(again.is_visible_in_tree(), "the axe on the rebuilt body is drawn")
+	ch.free()
+
+
+## The node's transform in its character's root space (the body root, not the world).
+func _root_xf(ch: CharacterSlice, iid: String, node: Node) -> Transform3D:
+	return HeldItem.to_root(node, ch._instances[iid]["root"])
+
+
+## Phase 356 fix — the player rig scene hides the procedural body: the held item must hang on the scene's own
+## right hand (so it is drawn and follows the clips), and the bone attachment goes when the item does.
+func _test_rig_scene_hand() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	var skel := HeldItem.scene_skeleton(ch._instances[iid])
+	assert_true(skel != null, "the player rig scene has a skeleton")
+	assert_true(ch.set_held_item(iid, AXE), "the axe is held")
+	var node := ch.held_node_of(iid)
+	assert_true(node != null, "the held mesh exists")
+	if node == null or skel == null:
+		ch.free()
+		return
+	var att := node.get_parent() as BoneAttachment3D
+	assert_true(att != null and att.get_parent() == skel, "the item hangs from a bone attachment on the rig scene's skeleton")
+	if att != null:
+		assert_eq(att.bone_name, str(node.get_meta("attached_bone", "")), "on the socket's bone")
+		assert_true(skel.find_bone(att.bone_name) != -1, "a bone the scene has")
+	assert_true(node.is_visible_in_tree(), "the held item is drawn")
+	var hand: Vector3 = (HeldItem.to_root(skel, ch._instances[iid]["root"]) * skel.get_bone_global_rest(skel.find_bone(att.bone_name))).origin
+	assert_true(_root_xf(ch, iid, node).origin.distance_to(hand) < 0.6, "the item is at the scene's hand at rest")
+	var count := skel.find_children("*", "BoneAttachment3D", false, false).size()
+	ch.set_held_item(iid, TOOL)
+	ch.set_held_item(iid, AXE)
+	assert_eq(skel.find_children("*", "BoneAttachment3D", false, false).size(), count, "switching items leaves no empty attachment behind")
+	ch.set_held_item(iid, "")
+	assert_eq(skel.find_children("*", "BoneAttachment3D", false, false).size(), count - 1, "an empty hand removes the item's attachment")
+	ch.free()
+
+
+func _test_held_before_rig() -> void:
+	var ch := CharacterSlice.new()
+	add_child(ch)
+	var iid := ch.create_character_from_recipe({"skeleton": "HumanoidSkeleton"}, Vector3.ZERO)
+	assert_true(ch.set_held_item(iid, AXE), "the axe is held on the procedural body")
+	assert_true(ch.attach_rig(iid, "models/player_rig.glb.raw"), "the player rig attaches after")
+	var node := ch.held_node_of(iid)
+	assert_true(node != null and node.is_visible_in_tree(), "the axe is drawn on the rig")
+	assert_true(node != null and HeldItem.scene_skeleton(ch._instances[iid]).is_ancestor_of(node), "on the rig scene's skeleton")
+	ch.free()
+
+
+## A character on the procedural body (no rig scene): worn gear is drawn on its own skeleton.
+func _proc_fixture() -> Dictionary:
+	var ch := CharacterSlice.new()
+	add_child(ch)
+	var iid := ch.create_character_from_recipe({"skeleton": "HumanoidSkeleton"}, Vector3.ZERO)
+	ch.set_player_character(iid)
+	return {"ch": ch, "iid": iid}
+
+
+## Phase 356 fix — equipping a tool makes it the held item (Phase 315), and the worn mesh hangs on the procedural
+## skeleton the rig scene hides: the held view draws it on the rig's hand, and an empty box shows the main hand.
+func _test_rig_draws_worn_main() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	var skel := HeldItem.scene_skeleton(ch._instances[iid])
+	assert_true(ch.apply_equipment(iid, "MainHand", AXE), "the axe is worn")
+	ch.set_held_item(iid, AXE)
+	var node := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(node != null and node.is_visible_in_tree(), "the worn axe, held, is drawn")
+	assert_true(node != null and skel.is_ancestor_of(node), "on the rig scene's hand")
+	assert_true(node != null and not node.mesh is BoxMesh, "as its model")
+	ch.set_held_item(iid, "")
+	var main := ch.held_node_of(iid) as MeshInstance3D
+	assert_true(main != null and main.is_visible_in_tree(), "an empty box shows the worn main hand")
+	assert_eq(ch.held_item_of(iid), "", "the hotbar holds nothing")
+	ch.clear_equipment(iid, "MainHand")
+	assert_true(ch.held_node_of(iid) == null, "taking the main hand off empties the hand")
 	ch.free()
 
 
 func _test_restore_and_free() -> void:
-	var f := _char_fixture()
+	var f := _proc_fixture()
 	var ch: CharacterSlice = f["ch"]
 	var iid: String = f["iid"]
 	assert_true(ch.apply_equipment(iid, "MainHand", MAIN), "a main hand is worn")
@@ -138,13 +222,35 @@ func _test_grip() -> void:
 	gripped.set_meta("grip_rot", Vector3(0.0, 90.0, 0.0))
 	CharacterSlice._item_models["HeldGripped"] = gripped
 	ch.set_held_item(iid, "HeldGripPlain")
-	var base: Vector3 = ch.held_node_of(iid).position
+	var base: Transform3D = _root_xf(ch, iid, ch.held_node_of(iid))
 	ch.set_held_item(iid, "HeldGripped")
-	var node := ch.held_node_of(iid)
-	assert_true(node.position.distance_to(base + Vector3(0.0, 0.0, -0.2)) < 0.0001, "the grip point goes to the hand")
-	assert_true(absf(node.rotation_degrees.y - 90.0) < 0.01, "the grip rotation applies")
+	var xf := _root_xf(ch, iid, ch.held_node_of(iid))
+	assert_true((xf * Vector3(0.0, 0.0, 0.2)).distance_to(base.origin) < 0.0001, "the grip point goes to the hand")
+	var want := base.basis * Basis.from_euler(Vector3(0.0, deg_to_rad(90.0), 0.0))
+	assert_true(xf.basis.is_equal_approx(want), "the grip rotation applies")
 	CharacterSlice._item_models.erase("HeldGripPlain")
 	CharacterSlice._item_models.erase("HeldGripped")
+	ch.free()
+
+
+## Phase 356 fix — a tool is set in the rig hand bone's frame: in the rest pose (the arm hangs) its grip is at the hand, and
+## its head hangs below the grip and in front of the body (-Z), so a swing that brings the forearm forward leads with the
+## head, not the handle.
+func _test_rig_tool_head() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	ch.set_held_item(iid, AXE)
+	var node := ch.held_node_of(iid) as MeshInstance3D
+	var inst: Dictionary = ch._instances[iid]
+	var skel := HeldItem.scene_skeleton(inst)
+	var hand: Transform3D = HeldItem.to_root(skel, inst["root"]) * skel.get_bone_global_rest(skel.find_bone("Hand_R"))
+	var m: Transform3D = hand * node.transform
+	var head: Vector3 = m * Vector3(0.0, node.mesh.get_aabb().end.y, 0.0)
+	assert_true(m.origin.distance_to(hand.origin) < 0.15, "the grip is at the hand")
+	assert_true(head.y < m.origin.y, "the head hangs below the grip")
+	assert_true(head.z < m.origin.z, "the head is in front of the body")
+	assert_true(is_equal_approx(m.basis.get_scale().x, 1.0), "the tool keeps its size")
 	ch.free()
 
 
@@ -301,7 +407,7 @@ func _test_station_carried() -> void:
 	if node != null:
 		assert_eq(str(node.get_meta("socket", "")), HeldItem.CARRY_SOCKET, "a station sits at the chest socket")
 		assert_true(node.get_meta("carried", false), "the mesh is marked carried")
-		var size: Vector3 = node.get_aabb().size * node.scale
+		var size: Vector3 = node.get_aabb().size * _root_xf(ch, iid, node).basis.get_scale()
 		assert_true(maxf(size.x, maxf(size.y, size.z)) <= HeldItem.CARRY_EXTENT + 0.001, "carried size %s fits %s m" % [size, HeldItem.CARRY_EXTENT])
 	assert_true(ch.set_held_item(iid, TOOL), "a tool after the station")
 	assert_eq(str(ch.held_node_of(iid).get_meta("socket", "")), "socket_weapon_r", "a tool goes back to the right hand")

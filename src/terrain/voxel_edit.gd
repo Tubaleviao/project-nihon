@@ -1200,7 +1200,7 @@ func dig_refusal(player_id: String, world_pos: Vector3, normal: Vector3, exact: 
 				_method_of(s._held_pick(inventory), _held_axe(inventory)))
 			if str(plan["verdict"]) == "refused" and str(plan.get("reason", "")) == "no_permission":
 				return "no_permission"
-		return ""
+		return "pack_full" if no_room(inventory, str(tgt["material"])) else ""
 	var tiles: Array = [tile]
 	if brush_enabled:
 		var brush: Dictionary = _dig.plan(world_pos, normal, player_id, exact)
@@ -1214,7 +1214,13 @@ func dig_refusal(player_id: String, world_pos: Vector3, normal: Vector3, exact: 
 		return where
 	if needs_pick(true, str(tgt["material"]), inventory):
 		return "needs_pick"
-	return ""
+	return "pack_full" if no_room(inventory, str(tgt["material"])) else ""
+
+## A pack with no room for even one unit of `material`: a dig or mine is refused at its start, before any time is
+## spent. Only the start asks: a pack that fills during the hold still digs, keeping what fits (`VoxelDig._bank`).
+static func no_room(inventory: Node, material: String) -> bool:
+	return inventory != null and material != "" and inventory.has_method("can_add_items") \
+		and not inventory.can_add_items({ material: 1 })
 
 ## Phase 325 — "newcomer_ground" or "foreign_circle" when any of `tiles` lies on land `player_id` may not dig, else "".
 func land_refusal(player_id: String, tiles: Array) -> String:

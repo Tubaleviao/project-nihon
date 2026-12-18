@@ -721,7 +721,7 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 	# whatever level this instance already resolved to.
 	inst["lod"] = -1
 	inst.erase("_hidden")
-	_apply_lod(instance_id)
+	_apply_lod(instance_id); refresh_held_item(instance_id)   # Phase 356 fix: a held item moves onto the rig's hand
 	return true
 
 ## Body sheet keys the rig material binds (assets/README.md "Rig textures"); the production

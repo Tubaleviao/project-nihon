@@ -78,6 +78,10 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		skill_action = action
 		inventory = tree_slice.inventory_for(player_id)
 		registry = tree_slice.player_registry
+		# A pack with no room for the wood is refused before any time is spent (`chop_tree` would refuse the felling).
+		if inventory != null and inventory.has_method("can_add_items") and not inventory.can_add_items({ material: tree_slice.CHOP_YIELD }):
+			last_refusal = "pack_full"
+			return {}
 	elif kind == "block":
 		if voxel_slice == null:
 			return {}
