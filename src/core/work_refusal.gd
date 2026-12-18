@@ -1,5 +1,5 @@
 extends RefCounted
-## Phase 325 — the reasons a host gives for refusing a dig at its start (`GameBus.work_refused`), and their catalog
+## Phase 325 — the reasons a host gives for refusing a dig (or, `pack_full`, a chop too) at its start (`GameBus.work_refused`), and their catalog
 ## lines. The host decides (`VoxelEdit.dig_refusal`, the reach check); a client shows only a reason listed here.
 
 ## `needs_pick` is told by the host's own Phase 303 notice and `nothing` (no span to dig) needs no line, so neither

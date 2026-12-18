@@ -31,6 +31,7 @@ func register() -> void:
 	_run_test("dig refusal: every refusal line exists in en and pt_BR", _test_keys_in_both_locales)
 	_run_test("dig refusal: a chop with a full pack is refused at the start, no progress", _test_chop_full_pack_refused)
 	_run_test("dig refusal: a chop's refusal names its tree and stops only that hold", _test_chop_refusal_stops_hold)
+	_run_test("dig refusal: a dig with a full pack is refused at the start; one that fills during the hold still digs", _test_dig_full_pack_refused)
 
 # --- rig ---------------------------------------------------------------------------
 
@@ -374,3 +375,24 @@ func _test_chop_refusal_stops_hold() -> void:
 	assert_true((wh._target as Dictionary).is_empty(), "the listen host's own refusal (no packet) stops it too")
 	wh.release()
 	vp.free()
+
+## The same for a dig or a mine: no room for one unit of the block's material refuses the start, told to the asker.
+## The completion does not ask (a pack that filled during the hold digs and keeps what fits).
+func _test_dig_full_pack_refused() -> void:
+	var r := _rig(HOME, AIM + Vector3(1.0, 0.0, 0.0))
+	var inv: InventorySlice = r["inv"]
+	var room := inv._max_slots
+	inv._max_slots = inv.get_total_slots_used()   # no room for a new stack
+	_start(r, AIM)
+	var refused := _of_type(r, "work_refused")
+	assert_eq(refused.size(), 1, "the start is answered at once")
+	assert_eq(str(refused[0].get("reason", "")) if refused.size() == 1 else "", "pack_full", "with the full-pack reason")
+	assert_eq(_of_type(r, "work_started").size(), 0, "no work starts")
+	assert_false(r["host"].sessions.has_session(PID), "no progress is created")
+	var mined: Dictionary = (r["voxel"] as VoxelSlice).mine_block(AIM, Vector3.UP, PID)
+	assert_true(bool(mined.get("success", false)), "a completion with a full pack still digs")
+	inv._max_slots = room
+	r["transport"].outbox.clear()
+	_start(r, AIM + Vector3(0.5, 0.0, 0.0))
+	assert_eq(_of_type(r, "work_started").size(), 1, "with room the dig starts")
+	_free_rig(r)

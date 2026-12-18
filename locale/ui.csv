@@ -1051,7 +1051,7 @@ edit.rolled_back.claimed,"That land was claimed while you worked, so the dig was
 work.refused.out_of_reach,Too far away to dig there.,Longe demais para escavar ali.
 work.refused.newcomer_ground,Nothing may be dug on the heart of a newcomer ground. Dig a little further out.,Nada pode ser escavado no centro de um terreno de recém-chegados. Escave um pouco mais longe.
 work.refused.foreign_circle,Only that clan's members dig this close to its buildings.,Só os membros desse clã escavam tão perto das construções dele.
-work.refused.pack_full,"Your pack is full: there is no room for the wood. Drop or use something first.","Sua mochila está cheia: não há espaço para a madeira. Largue ou use algo antes."
+work.refused.pack_full,"Your pack is full: there is no room for what you would gather. Drop or use something first.","Sua mochila está cheia: não há espaço para o que você coletaria. Largue ou use algo antes."
 work.refused.no_permission,Your role in the clan does not let you take that block apart.,Seu papel no clã não permite desmontar esse bloco.
 equip.refused.not_item,That cannot be equipped.,Isso não pode ser equipado.
 equip.refused.not_equipment,{0} is not equipment.,{0} não é um equipamento.
