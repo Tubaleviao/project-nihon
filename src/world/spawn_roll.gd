@@ -12,7 +12,7 @@ extends RefCounted
 ## pack centre and size and the host's decision can be re-derived rather than trusted.
 ## Only the host spawns creatures today (`spawn_for_chunk` returns on a non-authoritative
 ## peer); a client path would reuse these rolls. The cap is NOT here: it is a host-only
-## quantity.
+## quantity, the fabric's `CreaturePopulation.populationCap` (`CreaturePopulation.cap()`, Phase 361).
 ##
 ## Public API (all static):
 ##   unit(seed, chunk, salt) -> float                 a hash roll in [0, 1)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/creaturepopulation.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+populationCap = 256
+maxSpawnChance = 0.35
+description = "How many animals live in the world: the host's cap on live creatures and the ceiling on every species' per-chunk spawn chance."
+tags = ["world-system"]
