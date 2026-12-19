@@ -18,6 +18,11 @@ func _connect_all() -> void:
 	connect_bus(GameBus.work_refused, _on_refused)
 	connect_bus(GameBus.work_cancel_requested, _on_cancel)
 	connect_bus(GameBus.player_damaged, _on_damaged)
+	connect_bus(GameBus.block_edit_resolved, _on_tile_edited)
+
+## #913 — the host edited a block tile: kept work on its blocks is dropped (a new block there starts from zero).
+func _on_tile_edited(tile: Vector2i, _edit_y: float) -> void:
+	host.on_tile_edited(tile)
 
 func _on_start(kind: String, tree_id: String, position: Vector3, normal: Vector3, exact: Dictionary, player_id: String) -> void:
 	if root._is_client:

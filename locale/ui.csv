@@ -1011,6 +1011,8 @@ options.key.fail_passphrase,Wrong passphrase or the file was changed.,Senha erra
 options.key.fail_write,The key file could not be written.,Não foi possível gravar o arquivo da chave.
 options.key.fail_empty,Enter a passphrase.,Digite uma senha.
 options.key.fail_unreadable,The key file could not be read.,Não foi possível ler o arquivo da chave.
+options.key.working_backup,"Sealing your key with the passphrase, this takes a moment…","Protegendo a sua chave com a senha, isso leva um momento…"
+options.key.working_restore,"Opening the backup with the passphrase, this takes a moment…","Abrindo a cópia com a senha, isso leva um momento…"
 controls.cat.move,Moving,Movimento
 controls.cat.world,Working the world,Agir no mundo
 controls.cat.interface,Windows and chat,Janelas e conversa

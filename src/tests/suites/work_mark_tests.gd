@@ -38,6 +38,10 @@ func register() -> void:
 	_run_test("work marks: the host announces a new target, a retarget, a cancel and a finished claim, once each", _test_host_announces)
 	_run_test("work marks (357): a stopped job resumes where it was, for any worker, decays, and is bounded", _test_kept_progress)
 	_run_test("work marks (357): the crack stage shown on a resume matches the kept progress", _test_resume_crack)
+	_run_test("work marks: #913 kept work resumes only on a block with the same stamp", _test_kept_stamp_913)
+	_run_test("work marks: #913 an edit of a tile drops what was kept on its blocks and what its sessions would bank", _test_forget_tile_913)
+	_run_test("work marks: #913 a block key's tile parses and anything else has none", _test_block_tile_913)
+	_run_test("work marks: #913 the host's block target carries its span top and an edit on the bus reaches the kept table", _test_tile_edit_bus_913)
 	_run_test("work marks: the view cracks a block on its top face and drops it on the stop", _test_view_block)
 	_run_test("work marks: the view sways a tree about its foot and stands it back up on the stop", _test_view_tree)
 	_run_test("work marks: the client takes the host's packet and refuses a malformed one", _test_client_packet)
@@ -437,3 +441,96 @@ func _test_strike_wiring() -> void:
 	ch.free()
 	gr._registry.free()
 	gr.free()
+
+## #913 — a half-done block is resumed only by a start that names the same block (same stamp): a block of another
+## material, or the same material with another top (a new block at the same key), starts from zero.
+func _test_kept_stamp_913() -> void:
+	var ws := WorkSession.new()
+	var key := "block:4,5,1.00"
+	var stone := WorkHost.block_stamp("Stone", 1.5)
+	assert_true(ws.start("p1", key, "mine", 10.0, 0.0, "", stone), "the job starts")
+	ws.cancel("p1", 5.0)
+	assert_true(absf(ws.kept_fraction(key, 5.0) - 0.5) < 0.001, "a half is kept")
+	ws.start("p1", key, "mine", 10.0, 6.0, "", WorkHost.block_stamp("Wood", 1.5))
+	assert_eq(ws.resumed("p1"), 0.0, "another material at the key starts from zero")
+	ws.cancel("p1", 6.0)
+	ws.start("p1", key, "mine", 10.0, 7.0, "", stone)
+	ws.cancel("p1", 12.0)
+	ws.start("p1", key, "mine", 10.0, 13.0, "", WorkHost.block_stamp("Stone", 2.0))
+	assert_eq(ws.resumed("p1"), 0.0, "the same material with another top starts from zero")
+	ws.cancel("p1", 13.0)
+	ws.start("p1", key, "mine", 10.0, 14.0, "", stone)
+	ws.cancel("p1", 17.0)
+	ws.start("p2", key, "mine", 10.0, 18.0, "", stone)
+	assert_true(absf(ws.resumed("p2") - 0.3) < 0.001, "the same block resumes, for another worker too")
+	# a repeated start whose stamp changed under the hold restarts the timer instead of keeping the old start
+	var before := ws.session("p2")
+	assert_true(ws.start("p2", key, "mine", 10.0, 19.0, "", stone), "a repeat with the same stamp is accepted")
+	assert_eq(ws.session("p2")["started"], before["started"], "and keeps its start")
+	ws.start("p2", key, "mine", 10.0, 19.0, "", WorkHost.block_stamp("Stone", 3.0))
+	assert_eq(float(ws.session("p2")["started"]), 19.0, "a swapped block restarts the timer")
+	assert_eq(ws.resumed("p2"), 0.0, "with nothing resumed")
+	# a tree has no stamp: Phase 357 resumes are unchanged
+	ws.start("p3", "tree:t1", "chop", 10.0, 0.0)
+	ws.cancel("p3", 4.0)
+	ws.start("p3", "tree:t1", "chop", 10.0, 5.0)
+	assert_true(absf(ws.resumed("p3") - 0.4) < 0.001, "a tree resumes without a stamp")
+
+## #913 — `forget_tile` drops every kept entry on the tile (any height) and none elsewhere; a session on the tile
+## banks nothing when it ends, and a repeated start on it restarts.
+func _test_forget_tile_913() -> void:
+	var ws := WorkSession.new()
+	var st := WorkHost.block_stamp("Stone", 1.0)
+	for k in ["block:1,1,0.00", "block:1,1,2.00", "block:2,1,0.00", "block:-1,1,0.00", "tree:t9"]:
+		ws.start("w", k, "mine", 10.0, 0.0, "", st if k.begins_with("block") else "")
+		ws.cancel("w", 5.0)
+	assert_eq(ws.kept_count(), 5, "five kept")
+	assert_eq(ws.forget_tile(Vector2i(1, 1)), 2, "both heights on the tile are dropped")
+	assert_eq(ws.kept_count(), 3, "the rest are kept")
+	assert_true(ws.kept_fraction("block:2,1,0.00", 5.0) > 0.0, "the next tile keeps its work")
+	assert_true(ws.kept_fraction("block:-1,1,0.00", 5.0) > 0.0, "a negative tile is its own")
+	assert_true(ws.kept_fraction("tree:t9", 5.0) > 0.0, "a tree is not a tile")
+	assert_eq(ws.forget_tile(Vector2i(7, 7)), 0, "a tile with nothing kept drops nothing")
+	# a live session on the edited tile
+	ws.start("a", "block:3,3,0.00", "mine", 10.0, 0.0, "", st)
+	ws.start("b", "block:4,4,0.00", "mine", 10.0, 0.0, "", st)
+	ws.forget_tile(Vector2i(3, 3))
+	assert_true(bool(ws.session("a").get("stale", false)), "the session on the tile is marked")
+	assert_false(bool(ws.session("b").get("stale", false)), "another tile's session is not")
+	ws.cancel("a", 5.0)
+	ws.cancel("b", 5.0)
+	assert_eq(ws.kept_fraction("block:3,3,0.00", 5.0), 0.0, "a session whose block was edited keeps nothing")
+	assert_true(absf(ws.kept_fraction("block:4,4,0.00", 5.0) - 0.5) < 0.001, "the other one keeps its half")
+	ws.start("c", "block:5,5,0.00", "mine", 10.0, 0.0, "", st)
+	ws.forget_tile(Vector2i(5, 5))
+	ws.start("c", "block:5,5,0.00", "mine", 10.0, 4.0, "", st)
+	assert_eq(float(ws.session("c")["started"]), 4.0, "a repeated start on an edited block restarts")
+	assert_false(bool(ws.session("c").get("stale", false)), "the new session is fresh")
+	ws.cancel("c", 6.0)
+	assert_true(absf(ws.kept_fraction("block:5,5,0.00", 6.0) - 0.2) < 0.001, "and banks its own work")
+
+func _test_block_tile_913() -> void:
+	assert_eq(WorkSession.block_tile("block:3,-4,1.50"), Vector2i(3, -4), "a block key's tile")
+	assert_eq(WorkSession.block_tile("tree:t1"), WorkSession.NO_TILE, "a tree has none")
+	assert_eq(WorkSession.block_tile("block:3,4"), WorkSession.NO_TILE, "a short key has none")
+	assert_eq(WorkSession.block_tile("block:a,4,1.0"), WorkSession.NO_TILE, "a malformed tile has none")
+	assert_eq(WorkSession.block_tile(""), WorkSession.NO_TILE, "an empty key has none")
+
+## #913 — `VoxelEdit.work_target` names the span top, which the host's resolve stamps into the target; an edit the
+## voxel host announces on the bus reaches a wired host's kept table.
+func _test_tile_edit_bus_913() -> void:
+	var v := _make_voxel()
+	var pos := Vector3(10.25, 2.0, 1.25)
+	var tgt: Dictionary = v.work_target(pos, Vector3.UP, {})
+	assert_false(tgt.is_empty(), "a block to work")
+	assert_true(tgt.has("top") and float(tgt["top"]) > -INF, "the target names its span top")
+	assert_eq(WorkHost.block_stamp(str(tgt["material"]), float(tgt["top"])), "%s|%.2f" % [tgt["material"], float(tgt["top"])], "the stamp is material and top")
+	v.free()
+	var w := preload("res://src/core/work_wiring.gd").new()
+	w.connect_bus(GameBus.block_edit_resolved, w._on_tile_edited)
+	w.host.sessions.start("p", "block:8,9,0.00", "mine", 10.0, 0.0, "", "Stone|1.00")
+	w.host.sessions.cancel("p", 5.0)
+	assert_eq(w.host.sessions.kept_count(), 1, "kept")
+	GameBus.block_edit_resolved.emit(Vector2i(8, 9), 1.0)
+	assert_eq(w.host.sessions.kept_count(), 0, "the bus edit dropped it")
+	w.unwire()

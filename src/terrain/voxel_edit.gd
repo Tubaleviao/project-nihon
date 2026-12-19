@@ -1180,7 +1180,8 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 	var natural := material == ""
 	if natural:
 		material = str(_natural_yield(tile, span)["material"])
-	return { "material": material, "natural": natural, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])] }
+	return { "material": material, "natural": natural, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])],
+		"top": float(span["top"]) }   # #913: the span top binds kept work to this block (`WorkHost.block_stamp`)
 
 ## Phase 325 — why `player_id` may not dig at the aim, decided before the hold is timed and again at its completion,
 ## or "" when the dig is allowed. Every reason is one the player can be told up front:

@@ -45,7 +45,8 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 	var t := resolve(player_id, kind, tree_id, pos, normal, exact)
 	var before := str(sessions.session(player_id).get("target", ""))
 	sessions.prune(now, _target_live)
-	if t.is_empty() or not sessions.start(player_id, str(t["key"]), str(t["action"]), float(t["duration"]), now, str(t.get("plan", ""))):
+	if t.is_empty() or not sessions.start(player_id, str(t["key"]), str(t["action"]), float(t["duration"]), now, str(t.get("plan", "")),
+			str(t.get("stamp", ""))):
 		var why := last_refusal if t.is_empty() else ""
 		if kind == "block" and why != "" and why != "nothing":
 			print("[Dig] start by %s refused: %s %s" % [player_id, why, dig_context(player_id, pos, normal, exact)])
@@ -57,12 +58,22 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 	t["ok"] = true
 	return t
 
-## The target a start or a claim names: `{ key, action, material, duration }` or `{}`.
+## #913 — what a kept job is bound to besides its key: the block's material and span top, so another block at the
+## same key (removed by other means, then placed again) does not resume the old one's progress.
+static func block_stamp(material: String, top: float) -> String:
+	return "%s|%.2f" % [material, top]
+
+## #913 — a host edit of block tile `tile` (`GameBus.block_edit_resolved`): what was kept on its blocks is dropped.
+func on_tile_edited(tile: Vector2i) -> int:
+	return sessions.forget_tile(tile)
+
+## The target a start or a claim names: `{ key, action, material, duration, plan, stamp }` or `{}`.
 func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> Dictionary:
 	last_refusal = ""
 	var material := ""
 	var key := ""
 	var plan := ""
+	var stamp := ""
 	var action := ""
 	var skill_action := ""
 	var inventory: Node = null
@@ -97,6 +108,7 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 			return {}
 		material = str(tgt["material"])
 		key = str(tgt["key"])
+		stamp = block_stamp(material, float(tgt.get("top", 0.0)))
 		action = WorkTime.action_for_material(material)
 		if action == "":
 			action = "mine"
@@ -154,7 +166,7 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		if not brush.is_empty():
 			duration = maxf(duration, float(brush["seconds"]))
 			plan = str(brush["key"]) + "|" + str(voxel_slice._edit._dig.plan(pos, normal, player_id, exact).get("tool", ""))
-	return { "key": key, "action": action, "material": material, "duration": duration, "plan": plan }
+	return { "key": key, "action": action, "material": material, "duration": duration, "plan": plan, "stamp": stamp }
 
 ## A completion claim for `key`: true once the host's own timer has run out with the work still held and in reach.
 ## `in_reach` is the caller's own check; a claim is "held" while its session exists (a release cancels it).
