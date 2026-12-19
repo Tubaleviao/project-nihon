@@ -64,7 +64,7 @@ controls.row2,Look around (the cursor hides while held),Olhar ao redor (o cursor
 controls.row3,Zoom,Zoom
 controls.row4,"Use the box on the bottom row (a block, gear or a skill)","Usar a caixa da barra inferior (um bloco, equipamento ou habilidade)"
 controls.row5,"Expand the bottom bar: drag items and skills in, right-click a box to choose its key","Expandir a barra inferior: arraste itens e habilidades, clique com o botão direito numa caixa para escolher a tecla"
-controls.row6,"Inventory item onto a box, or onto the ground to drop it (Shift: whole stack)","Item do inventário para uma caixa, ou para o chão para largá-lo (Shift: pilha inteira)"
+controls.row6,"Inventory item onto a box, or onto the ground to drop it (Shift: whole stack); Shift+click puts a whole stack into an open chest","Item do inventário para uma caixa, ou para o chão para largá-lo (Shift: pilha inteira); Shift+clique coloca a pilha inteira num baú aberto"
 controls.row7,Click: Attack / Pick up / Chop,Clique: Atacar / Pegar / Cortar
 controls.row8,Mine,Minerar
 controls.row9,Place,Colocar

@@ -699,6 +699,13 @@ func chest_transfer(action: String, item_id: String, qty: int, whole_stack: bool
 	_quantity_dialog().open(item_id, qty, sl._load_item_icon(sl.item_icon_key(item_id)), action)
 	return "dialog"
 
+## Shift+click on an inventory stack while a chest is open: the whole stack goes in at once, no quantity dialog.
+## Returns "sent", or "" when no chest that holds items is open (the click does what it did before).
+func quick_put(item_id: String, qty: int) -> String:
+	if item_id == "" or qty <= 0 or not chest_accepts_drop({ "kind": "item", "id": item_id, "quantity": qty }):
+		return ""
+	return chest_transfer("put", item_id, qty, true)
+
 func _chest_holds_items() -> bool:
 	if sl.chest_panel == null:
 		return false

@@ -13,6 +13,7 @@ func register() -> void:
 	_run_test("chest window (365): one slot per stack with its count, no text field, dragged out as a chest item", _test_slots)
 	_run_test("chest window (365): an inventory stack dropped on the chest puts one or Shift's whole stack at once, more asks how many", _test_put)
 	_run_test("chest window (365): a chest slot dropped on the inventory takes it out the same way; each side refuses its own kind", _test_take)
+	_run_test("chest window (365): Shift+click on an inventory stack puts it all in the open chest, no dialog", _test_quick_put)
 	_run_test("chest window (365): the quantity dialog names putting in and taking out in every locale", _test_dialog_text)
 
 func _ui(items: Dictionary = { "Ferrite": 12, "Thornwood": 1 }, type: String = "chest") -> UiSlice:
@@ -145,6 +146,35 @@ func _test_take() -> void:
 	ui._m1.drop_on_chest(from_chest)
 	assert_eq(seen.size(), 2, "a chest item dropped back on the chest does nothing")
 	GameBus.chest_intent.disconnect(t[1])
+	_free(ui)
+
+func _test_quick_put() -> void:
+	var ui := _ui()
+	var t := _intents()
+	var seen: Array = t[0]
+	assert_eq(ui._m1.quick_put("Ferrite", 20), "", "with the chest window shut a Shift+click moves nothing")
+	ui.open_window(UiSlice.WINDOW_CHEST)
+	assert_eq(ui._m1.quick_put("Ferrite", 20), "sent", "an open chest takes the whole stack at once")
+	assert_eq(ui._m1.quick_put("Thornwood", 1), "sent", "a single item too")
+	assert_eq(seen, [["put", "Ferrite", 20], ["put", "Thornwood", 1]], "as put intents of the full count")
+	assert_false(ui.is_drop_dialog_open(), "no quantity dialog")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.shift_pressed = true
+	ui._on_slot_gui_input(click, "Ferrite", [], 9)
+	assert_eq(seen[-1], ["put", "Ferrite", 9], "Shift+click on the slot sends it")
+	ui._on_slot_gui_input(click, "Ferrite", [])
+	assert_eq(seen.size(), 3, "a worn slot (no stack count) is not put")
+	click.shift_pressed = false
+	ui._on_slot_gui_input(click, "Ferrite", [], 9)
+	assert_eq(seen.size(), 3, "a plain click moves nothing")
+	assert_false(ui.is_drop_dialog_open(), "and opens no dialog")
+	var door := _ui({}, "door")
+	door.open_window(UiSlice.WINDOW_CHEST)
+	assert_eq(door._m1.quick_put("Ferrite", 5), "", "a door holds nothing")
+	GameBus.chest_intent.disconnect(t[1])
+	_free(door)
 	_free(ui)
 
 func _test_dialog_text() -> void:

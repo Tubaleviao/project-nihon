@@ -901,7 +901,7 @@ func _make_slot(row: Dictionary) -> Control:
 		slot.text = "%s\n×%d" % [item_glyph(str(row["id"])), int(row["quantity"])]
 	if str(row["durability"]).contains(" "):
 		slot.modulate = Color(1.0, 0.9, 0.8)
-	slot.gui_input.connect(_on_slot_gui_input.bind(str(row["id"]), row["actions"]))
+	slot.gui_input.connect(_on_slot_gui_input.bind(str(row["id"]), row["actions"], int(row["quantity"])))
 	slot.set_drag_forwarding(_inventory_drag.bind(str(row["id"]), int(row["quantity"]), slot), func(_at: Vector2, d: Variant) -> bool: return _m1.inventory_accepts_drop(d), func(_at: Vector2, d: Variant) -> void: _m1.drop_on_inventory(d))
 	return slot
 
@@ -915,8 +915,12 @@ func _load_item_icon(key: String) -> Texture2D:
 	_icon_cache[path] = tex
 	return tex
 
-func _on_slot_gui_input(event: InputEvent, item_id: String, actions: Array) -> void:
+## `qty` > 0: an inventory stack (a worn slot passes none), which Shift+click puts whole into an open chest.
+func _on_slot_gui_input(event: InputEvent, item_id: String, actions: Array, qty: int = 0) -> void:
 	if not (event is InputEventMouseButton) or not event.pressed:
+		return
+	if event.button_index == MOUSE_BUTTON_LEFT and event.shift_pressed and qty > 0 and _m1.quick_put(item_id, qty) == "sent":
+		if get_viewport() != null: get_viewport().set_input_as_handled()
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT and event.double_click:
 		dispatch_item_action(item_id, UiWindows.primary_action(actions))   # "" (nothing to do) is refused
