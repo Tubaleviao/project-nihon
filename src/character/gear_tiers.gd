@@ -90,6 +90,8 @@ static func wielded(character_slice: Node) -> String:
 	var char_id := str(character_slice.get_player_character())
 	if char_id == "":
 		return ""
+	if "_held" in character_slice:
+		return str(character_slice._held.hand_of(char_id))   # Phase 367: an empty box is bare hands
 	var held := str(character_slice.held_item_of(char_id))
 	return held if held != "" else str(character_slice.get_equipment_set(char_id).get("MainHand", ""))
 

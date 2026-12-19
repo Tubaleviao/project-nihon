@@ -26,6 +26,8 @@ var _deferred: Dictionary = {}
 var _wanted: Dictionary = {}
 ## Phase 314 — client: the item the host last said this machine's own player holds ("" = empty hands).
 var _own_held: String = ""
+## Phase 367 — whether the host has synced this client's hand since it joined ("" then means an empty box).
+var _own_chosen := false
 ## Peer id -> item id still to show on that peer's avatar (client, and a listen host's view of its clients).
 var _pending: Dictionary = {}
 ## Peer id -> "instance|item" already on the avatar.
@@ -83,16 +85,20 @@ func _bind_peer_pack(pid: String) -> void:
 func _hand_of_owner(owner_id: String) -> String:
 	if root._is_client:
 		return _own_hand()
-	var held := held_of(owner_id)
-	if held != "":
-		return held
-	var pid := _local_id() if _is_local(owner_id) else owner_id
+	return hand_of(owner_id)
+
+## Phase 367 — host: what a player has in the hand. A hand chosen from the hotbar is the hand ("" an empty box: bare
+## hands, even with a main hand worn); a player who never chose one falls back to the worn main hand.
+func hand_of(player_id: String) -> String:
+	var pid := _local_id() if _is_local(player_id) else player_id
+	if _held.has(pid):
+		return str(_held[pid])
 	return str(root._registry.get_equipment(pid).get("MainHand", ""))
 
 ## Phase 314 — a client's own hand: the item the host last synced (`held_own`), else the main hand it wears.
 func _own_hand() -> String:
-	if _own_held != "":
-		return _own_held
+	if _own_chosen:
+		return _own_held   # Phase 367: an empty box the host synced is bare hands
 	if root._character == null:
 		return ""
 	var cid := str(root._character.get_player_character())
@@ -124,6 +130,12 @@ func _on_intent(item_id: String, player_id: String) -> void:
 	var pid := _local_id() if _is_local(player_id) else player_id
 	_bind_peer_pack(pid)
 	_deferred.erase(pid)   # the newest selection supersedes any rate-limited wish, an empty box included
+	if item_id.begins_with(HeldItem.SKILL_PREFIX):
+		# Phase 367 — a skill box keeps the worn main hand in the hand (only an empty box empties it).
+		_wanted.erase(pid)
+		var main := str(root._registry.get_equipment(pid).get("MainHand", ""))
+		_hold(pid, main if main != "" and int(_contents_of(pid).get(main, 0)) >= 1 else "")
+		return
 	if item_id == "" or not HeldItem.holdable(item_id, GameData.ITEMS, GameData.MATERIALS):
 		_wanted.erase(pid)
 		_hold(pid, "")   # empty hands need no evidence; a box holding nothing usable must not keep the old item
@@ -140,12 +152,9 @@ func _on_intent(item_id: String, player_id: String) -> void:
 	_hold(pid, item_id)
 
 func _hold(pid: String, item_id: String) -> void:
-	if str(_held.get(pid, "")) == item_id:
+	if _held.has(pid) and str(_held[pid]) == item_id:
 		return
-	if item_id == "":
-		_held.erase(pid)
-	else:
-		_held[pid] = item_id
+	_held[pid] = item_id   # Phase 367: "" is kept, an empty box chosen (bare hands, not the worn main hand)
 	GameBus.held_item_synced.emit(pid, item_id)
 	var peer := _peer_of(pid)
 	if peer == 0:
@@ -222,9 +231,8 @@ func _on_aoi_pair_entered(viewer: int, subject: int) -> void:
 	if root._is_client or root._networking == null:
 		return
 	var pid: String = _local_id() if subject == 1 else root._networking.get_player_id(subject)
-	var item := str(_held.get(pid, "")) if pid != "" else ""
-	if item != "":
-		root._networking._m2.send_peer_held_to(viewer, { subject: item })
+	if pid != "" and _held.has(pid):   # Phase 367: an empty hand too, so the viewer does not draw the worn main hand
+		root._networking._m2.send_peer_held_to(viewer, { subject: str(_held[pid]) })
 
 ## A late joiner learns what the players inside its AOI hold.
 func _on_player_joined(peer_id: int, player_id: String, _reconnected: bool) -> void:
@@ -236,7 +244,7 @@ func _on_player_joined(peer_id: int, player_id: String, _reconnected: bool) -> v
 	var out := {}
 	for pid in _held:
 		var peer := _peer_of(str(pid))
-		if peer != 0 and peer != peer_id:
+		if peer != 0 and peer != peer_id:   # Phase 367: an empty hand too, so the worn main hand is not drawn
 			out[peer] = _held[pid]
 	if not out.is_empty():
 		root._networking._m2.send_peer_held_to(peer_id, out)
@@ -263,6 +271,7 @@ func _on_own_synced(item_id: String) -> void:
 	if not root._is_client:
 		return
 	_own_held = item_id
+	_own_chosen = true
 	var me := _own_peer()
 	if me != 0:
 		_show(me, item_id)   # out of the tree (suite) there is no own body to show it on
@@ -271,6 +280,7 @@ func _on_own_synced(item_id: String) -> void:
 func _on_identity_assigned(_player_id: String) -> void:
 	if root._is_client:
 		_own_held = ""
+		_own_chosen = false
 
 ## This machine's own peer id: 1 on a host, the unique id on a client (0 out of the tree, as in the suite).
 func _own_peer() -> int:

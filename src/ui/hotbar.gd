@@ -392,12 +392,16 @@ func _announce_selection() -> void:
 	slot_selected.emit(selected, selected_item())
 	GameBus.hotbar_station_selected.emit(selected_item() if kind_at(selected) == KIND_STATION else "")
 	GameBus.hotbar_vehicle_selected.emit(selected_item() if kind_at(selected) == KIND_VEHICLE else "")
-	# Phase 280 — the selected item is the held item (a skill box holds nothing).
-	GameBus.held_item_intent.emit("" if kind_at(selected) in [KIND_SKILL, KIND_NONE] else selected_item(), "")
+	# Phase 280 — the selected item is the held item. Phase 367: an empty box is an empty hand; a skill box sends its
+	# entry, for which the host holds the worn main hand (casting keeps the weapon in hand).
+	GameBus.held_item_intent.emit(_intent_item(), "")
 
 ## Phase 314 — a (re)join starts with empty hands on both sides: the selected box is held again without a re-select.
 func _on_identity_assigned(_player_id: String) -> void:
-	GameBus.held_item_intent.emit("" if kind_at(selected) in [KIND_SKILL, KIND_NONE] else selected_item(), "")
+	GameBus.held_item_intent.emit(_intent_item(), "")
+
+func _intent_item() -> String:
+	return "" if kind_at(selected) == KIND_NONE else selected_item()
 
 ## Select the box holding `item_id`, without re-announcing when it already is selected.
 func select_item(item_id: String) -> bool:
