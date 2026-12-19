@@ -450,12 +450,10 @@ func _registry_main_hand(attacker_id: String) -> String:
 		attacker_id = root._registry.local_player_id
 	if attacker_id == "":
 		return ""
-	var held: String = root._held_item_wiring.held_of(attacker_id)
-	return held if held != "" else str(root._registry.get_equipment(attacker_id).get("MainHand", ""))
+	return root._held_item_wiring.hand_of(attacker_id)   # Phase 367: an empty box is bare hands
 
 func _main_hand(iid: String) -> String:
-	var held: String = root._character.held_item_of(iid)
-	return held if held != "" else str(root._character.get_equipment_set(iid).get("MainHand", ""))
+	return root._character._held.hand_of(iid)
 
 ## The swing an attacker just started: plays its clip (advancing the combo) and reports weapon, step and the length
 ## of the clip that actually played. An attacker with no body here (a dedicated host draws none for a peer) takes

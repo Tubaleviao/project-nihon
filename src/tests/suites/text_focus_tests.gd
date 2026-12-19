@@ -101,11 +101,6 @@ func _fields(ui: UiSlice, chat: ChatSlice) -> Array:
 	return [
 		["chat", "", func() -> Control: return chat._field],
 		["clan", UiSlice.WINDOW_CLAN, func() -> Control: return ui.clan_panel._name_edit],
-		["chest", UiSlice.WINDOW_CHEST, func() -> Control:
-			# A chest that holds items shows its item row (no view hides it).
-			ui.chest_panel.source = func() -> Dictionary: return { "type": "chest", "mode": "public", "owner": true, "items": {} }
-			ui.chest_panel.refresh()
-			return ui.chest_panel._item_edit],
 		["settlement", UiSlice.WINDOW_SETTLEMENT, func() -> Control: return ui.settlement_panel._target_edit],
 		["map rename", UiSlice.WINDOW_MAP, func() -> Control:
 			var e: LineEdit = ui.map_window.rename_field()

@@ -40,6 +40,13 @@ const ARCHETYPES = {
   raft:       ['deck', 'lashing'],    // Phase 234
   boat:       ['hull', 'nails'],
   nails:      ['body'],
+  // Phase 366 — placed stations, each with its own look.
+  workbench:  ['top', 'feet'],
+  forge:      ['body', 'fuel'],
+  desk:       ['desk', 'shelf'],
+  masonry:    ['slab', 'frame'],
+  alchemy:    ['table', 'bowls'],
+  workshop:   ['cabinet', 'lining'],
 }
 
 // Materials an item's `hasOne` relations name but its shape deliberately does not draw (e.g. an

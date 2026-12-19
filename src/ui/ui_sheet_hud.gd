@@ -5,6 +5,7 @@ const WindowStyle := preload("res://src/ui/window_style.gd")
 const UiIcons := preload("res://src/ui/ui_icons.gd")
 const TitleRules := preload("res://src/character/title_rules.gd")
 const GearTiers := preload("res://src/character/gear_tiers.gd")
+const ChestPanel := preload("res://src/ui/chest_panel.gd")   # Phase 365
 
 var sl: Node
 var _sheet_title: OptionButton = null
@@ -647,12 +648,68 @@ func open_drop_dialog(item_id: String, qty: int) -> String:
 	var refused := _drop_refusal(item_id, 1)
 	if refused != "":
 		return refused
+	_quantity_dialog().open(item_id, qty, sl._load_item_icon(sl.item_icon_key(item_id)), "drop")
+	return "dialog"
+
+## The one quantity dialog (Phase 264), shared by the ground drop and the chest (Phase 365): what it confirms goes
+## where its `purpose` says.
+func _quantity_dialog() -> Control:
 	if sl.drop_dialog == null:
 		sl.drop_dialog = sl.DropQuantityDialog.new()
-		sl.drop_dialog.confirmed.connect(func(id: String, q: int) -> void: request_drop(id, q))
+		sl.drop_dialog.confirmed.connect(_on_quantity_confirmed)
 		(sl._ui if sl._ui != null else sl).add_child(sl.drop_dialog)
-	sl.drop_dialog.open(item_id, qty, sl._load_item_icon(sl.item_icon_key(item_id)))
+	return sl.drop_dialog
+
+func _on_quantity_confirmed(id: String, q: int) -> void:
+	var purpose := str(sl.drop_dialog.purpose)
+	if purpose == "put" or purpose == "take":
+		GameBus.chest_intent.emit(purpose, { "item": id, "qty": q }, "")
+	else:
+		request_drop(id, q)
+
+# ---------------------------------------------------------------------------
+# Phase 365 — the chest window and the inventory side by side: drag and drop moves items, no typing
+# ---------------------------------------------------------------------------
+
+## Whether the open chest window can take `data` (an inventory slot): only while a chest that holds items is open.
+func chest_accepts_drop(data: Variant) -> bool:
+	return data is Dictionary and str(data.get("kind", "")) == "item" and str(data.get("id", "")) != "" \
+		and sl.is_window_open(sl.WINDOW_CHEST) and _chest_holds_items()
+
+## Whether the inventory window can take `data`: a chest slot, while the chest window is open.
+func inventory_accepts_drop(data: Variant) -> bool:
+	return data is Dictionary and str(data.get("kind", "")) == ChestPanel.DRAG_KIND and str(data.get("id", "")) != "" \
+		and sl.is_window_open(sl.WINDOW_CHEST)
+
+func drop_on_chest(data: Variant) -> void:
+	if chest_accepts_drop(data):
+		chest_transfer("put", str(data["id"]), int(data.get("quantity", 1)), Input.is_key_pressed(KEY_SHIFT))
+
+func drop_on_inventory(data: Variant) -> void:
+	if inventory_accepts_drop(data):
+		chest_transfer("take", str(data["id"]), int(data.get("quantity", 1)), Input.is_key_pressed(KEY_SHIFT))
+
+## Move `qty` of `item_id` into ("put") or out of ("take") the open chest: one item or the whole stack (Shift) at
+## once, a bigger stack through the quantity dialog, as a ground drop. The host checks and clamps every move
+## (`ChestSlice`). Returns "sent" or "dialog", for tests.
+func chest_transfer(action: String, item_id: String, qty: int, whole_stack: bool) -> String:
+	if whole_stack or qty <= 1:
+		GameBus.chest_intent.emit(action, { "item": item_id, "qty": maxi(qty, 1) }, "")
+		return "sent"
+	_quantity_dialog().open(item_id, qty, sl._load_item_icon(sl.item_icon_key(item_id)), action)
 	return "dialog"
+
+## Shift+click on an inventory stack while a chest is open: the whole stack goes in at once, no quantity dialog.
+## Returns "sent", or "" when no chest that holds items is open (the click does what it did before).
+func quick_put(item_id: String, qty: int) -> String:
+	if item_id == "" or qty <= 0 or not chest_accepts_drop({ "kind": "item", "id": item_id, "quantity": qty }):
+		return ""
+	return chest_transfer("put", item_id, qty, true)
+
+func _chest_holds_items() -> bool:
+	if sl.chest_panel == null:
+		return false
+	return ChestPanel.ChestRules.holds_items(str(sl.chest_panel.view().get("type", "")))
 
 ## Ask for `quantity` of `item_id` to be dropped in front of the player. Returns "dropped",
 ## or the reason it was refused. The host clamps it to what the bag holds again (`InventorySlice`).

@@ -33,6 +33,7 @@ extends Node
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const ChestRules := preload("res://src/world/chest_rules.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
+const Diag := preload("res://src/core/diag.gd")
 
 var player_slice: Node = null
 
@@ -240,17 +241,23 @@ func show_preview(type: String, position: Vector3, rotation: int = 0, refusal: S
 	var ok := (placement_blocker(type, pos) if refusal == "?" else refusal) == ""
 	_preview_ok = ok
 	if _preview == null:
-		var mesh := BoxMesh.new()
-		mesh.size = MARKER_SIZE
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_preview = MeshInstance3D.new()
-		_preview.mesh = mesh
 		_preview.material_override = mat
 		_preview.name = "StationPreview"
 		add_child(_preview)
-	_preview.position = pos + _origin.value
+	# Phase 366 — the ghost has the station's own shape (its model, foot on the ground), else the marker box.
+	var model := station_model(type)
+	if model != null:
+		_preview.mesh = model
+	else:
+		if not (_preview.mesh is BoxMesh):
+			var box := BoxMesh.new()
+			box.size = MARKER_SIZE
+			_preview.mesh = box
+	_preview.position = pos + _origin.value + (MODEL_FOOT if model != null else Vector3.ZERO)
 	_preview.rotation = Vector3(0.0, rotation * PI * 0.5, 0.0)
 	_preview_pos = pos
 	_preview.visible = true
@@ -423,18 +430,59 @@ func _block_shape(id: String) -> CollisionShape3D:
 		return null
 	return m.get_node("Block/Shape") as CollisionShape3D
 
-## Spawn a small coloured box marker so a placed station is visible in-world.
-## The colour is derived deterministically from the type string, so every
-## station type gets a stable, distinct tint with no hardcoded palette.
+## False on the headless server: no station models are loaded, the marker box stays (set by GameRoot).
+var render_visuals: bool = true
+
+## Phase 366 — a station model's origin is at its foot; the marker's origin is the marker box's centre.
+const MODEL_FOOT := Vector3(0.0, -0.5, 0.0)
+const MODEL_NODE := "Model"
+
+## placement item -> Mesh, or null once its model is known missing (one warning per item).
+static var _station_models: Dictionary = {}
+static var _warned: Dictionary = {}
+
+## Phase 366 — the station type's own model: its placement item's (`AssetOverlay.item_model_key`, the same model the
+## hotbar carries, drawn full size). Null with no visuals, for a type with no placement item, or a model that does not
+## load (the caller keeps the coloured box).
+func station_model(type: String) -> Mesh:
+	if not render_visuals:
+		return null
+	var item := StationRules.placement_item(type)
+	if item == "":
+		return null
+	if _station_models.has(item):
+		return _station_models[item]
+	var mesh: Mesh = null
+	var key := AssetOverlay.item_model_key(item)
+	if AssetOverlay.has_key("meshes", key):
+		mesh = AssetOverlay.load_mesh(key)
+	if mesh == null:
+		if not _warned.has(item):
+			_warned[item] = true
+			Diag.warn("[Station] no usable model for %s (%s); using a box" % [type, key])
+		return null   # not cached: a pack mounted later still gives the model
+	_station_models[item] = mesh
+	return mesh
+
+## Spawn the marker of a placed station: its own model (Phase 366), foot on the ground, under a node at the marker
+## centre. A type with no model gets a coloured box, the colour derived deterministically from the type string.
 func _add_marker(id: String, type: String, position: Vector3, rotation: int = 0) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = MARKER_SIZE
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = _station_color(type)
-	mat.roughness = 0.5
 	var inst := MeshInstance3D.new()
-	inst.mesh = mesh
-	inst.material_override = mat
+	var model := station_model(type)
+	if model != null:
+		var part := MeshInstance3D.new()
+		part.name = MODEL_NODE
+		part.mesh = model
+		part.position = MODEL_FOOT
+		inst.add_child(part)
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = MARKER_SIZE
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = _station_color(type)
+		mat.roughness = 0.5
+		inst.mesh = mesh
+		inst.material_override = mat
 	inst.position = position + _origin.value
 	inst.rotation = Vector3(0.0, rotation * PI * 0.5, 0.0)
 	inst.name = "Station_%s" % id

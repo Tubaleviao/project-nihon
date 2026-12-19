@@ -232,7 +232,7 @@ func get_character_position(instance_id: String) -> Variant:
 func get_character_yaw(instance_id: String) -> Variant:
 	return _m2.get_character_yaw(instance_id)
 
-## Phase 280 — the hotbar item in the hand (see held_item.gd): set, read its id, read its mesh.
+## Phase 280 — the hotbar item in the hand (see held_item.gd): set, read its id, read its mesh. Phase 367: `_held.hand_of`.
 func set_held_item(instance_id: String, item_id: String) -> bool: return _held.set_held(instance_id, item_id)
 func refresh_held_item(instance_id: String) -> void: _held.refresh(instance_id)
 func held_item_of(instance_id: String) -> String: return _held.held_item_of(instance_id)

@@ -19,13 +19,14 @@ func register() -> void:
 	_run_test("held item (356): a selected stone axe is the real model under socket_weapon_r, not the box", _test_axe_is_real_model)
 	_run_test("held item (356 fix): on a rig scene the item hangs on the scene's hand bone and is drawn", _test_rig_scene_hand)
 	_run_test("held item (356 fix): an item held before the rig attaches moves onto the rig's hand", _test_held_before_rig)
-	_run_test("held item: an empty slot restores the main-hand mesh and switching frees the old mesh", _test_restore_and_free)
-	_run_test("held item (356 fix): on a rig body the worn main hand is drawn on the rig's hand, also with an empty box", _test_rig_draws_worn_main)
+	_run_test("held item (367): an empty slot empties the hand, the worn main hand hidden too, and switching frees the old mesh", _test_restore_and_free)
+	_run_test("held item (367): on a rig body the worn main hand is drawn until a box is chosen; an empty box empties the hand", _test_rig_draws_worn_main)
 	_run_test("held item: a grip on the model offsets the mesh", _test_grip)
 	_run_test("held item: a tool in the rig's hand leads with its head", _test_rig_tool_head)
 	_run_test("held item: a main hand worn or cleared under a held item keeps one mesh in the hand", _test_equip_under_held)
 	_run_test("held item: the swing reads the held item", _test_attack_clip)
 	_run_test("held item: the host refuses an item not in the pack, an unknown id and a skill entry", _test_host_refusals)
+	_run_test("held item (367): an empty box is bare hands on the host; a skill box and no choice yet keep the worn main hand", _test_empty_box_is_bare_on_host)
 	_run_test("held item: changes over the rate limit are dropped", _test_rate_limit)
 	_run_test("held item: a refused box clears the hand, a rate-limited change lands later", _test_refused_clears_and_defers)
 	_run_test("held item: using up the held item syncs empty", _test_pack_empties)
@@ -166,12 +167,24 @@ func _test_rig_draws_worn_main() -> void:
 	assert_true(node != null and skel.is_ancestor_of(node), "on the rig scene's hand")
 	assert_true(node != null and not node.mesh is BoxMesh, "as its model")
 	ch.set_held_item(iid, "")
-	var main := ch.held_node_of(iid) as MeshInstance3D
-	assert_true(main != null and main.is_visible_in_tree(), "an empty box shows the worn main hand")
+	assert_true(ch.held_node_of(iid) == null, "an empty box draws nothing in the hand, the worn axe neither")
 	assert_eq(ch.held_item_of(iid), "", "the hotbar holds nothing")
+	assert_eq(ch._held.hand_of(iid), "", "an empty box is bare hands, the axe still worn")
+	ch.refresh_held_item(iid)
+	assert_true(ch.held_node_of(iid) == null, "a redraw (a look change) keeps the chosen empty hand empty")
 	ch.clear_equipment(iid, "MainHand")
-	assert_true(ch.held_node_of(iid) == null, "taking the main hand off empties the hand")
+	assert_true(ch.held_node_of(iid) == null, "taking the main hand off keeps the hand empty")
 	ch.free()
+	# A body never given a hand (built before any selection) still shows its worn main hand on the rig.
+	var g := _char_fixture()
+	var ch2: CharacterSlice = g["ch"]
+	var iid2: String = g["iid"]
+	assert_true(ch2.apply_equipment(iid2, "MainHand", AXE), "the axe is worn on a fresh body")
+	ch2.refresh_held_item(iid2)
+	var worn := ch2.held_node_of(iid2) as MeshInstance3D
+	assert_true(worn != null and worn.is_visible_in_tree(), "with no box chosen the worn axe is drawn")
+	assert_eq(ch2._held.hand_of(iid2), AXE, "and it is the hand")
+	ch2.free()
 
 
 func _test_restore_and_free() -> void:
@@ -193,8 +206,11 @@ func _test_restore_and_free() -> void:
 	var held := ch.held_node_of(iid)
 	ch.set_held_item(iid, "")
 	assert_false(is_instance_valid(held), "an empty slot frees the held mesh")
-	assert_true(main_node.visible, "an empty slot restores the main-hand mesh")
+	assert_false(main_node.visible, "an empty slot hides the worn main-hand mesh: the hand is empty")
 	assert_eq(ch.held_item_of(iid), "", "nothing is held")
+	assert_eq(ch._held.hand_of(iid), "", "the hand reads bare")
+	ch.set_held_item(iid, MAIN)
+	assert_true(main_node.visible, "choosing the worn main hand's box shows it again")
 	ch.free()
 
 
@@ -293,7 +309,8 @@ func _test_host_refusals() -> void:
 	var gr: Node = f["gr"]
 	var seen: Array = f["seen"]
 	GameBus.held_item_intent.emit(TOOL, "p1")
-	assert_true(seen.is_empty(), "an item the player does not have is refused and syncs nothing")
+	assert_eq(seen, [["p1", ""]], "an item the player does not have is refused: the hand is synced empty once (367)")
+	seen.clear()
 	GameBus.held_item_intent.emit("", "p1")   # Phase 314: an empty box, so the item entering the pack below is not taken up
 	f["inv"].add_item(TOOL, 1)
 	assert_true(seen.is_empty(), "an item entering the pack while no box names it is not held")
@@ -305,6 +322,28 @@ func _test_host_refusals() -> void:
 	assert_eq(seen, [["p1", TOOL]], "an item the player has is held and synced")
 	GameBus.held_item_intent.emit("", "p1")
 	assert_eq(str(seen[-1][1]), "", "empty hands sync empty")
+	_free_host(f)
+
+
+## Phase 367 — an empty box is bare hands on the host, a main hand worn or not; a player who never chose a box keeps the
+## worn main hand as the hand.
+func _test_empty_box_is_bare_on_host() -> void:
+	var f := _host_fixture()
+	var gr: Node = f["gr"]
+	assert_true(gr._registry.record_equipment("p1", { "MainHand": MAIN }), "a main hand is worn")
+	assert_eq(gr._held_item_wiring.hand_of("p1"), MAIN, "no box chosen yet: the worn main hand is the hand")
+	GameBus.held_item_intent.emit("", "p1")
+	assert_eq(gr._held_item_wiring.hand_of("p1"), "", "an empty box empties the hand, the main hand still worn")
+	assert_eq(f["seen"], [["p1", ""]], "and the empty hand is synced, so no view draws the worn main hand")
+	gr._combat_wiring.root = gr
+	assert_eq(gr._combat_wiring._registry_main_hand("p1"), "", "a swing with an empty box is bare-handed")
+	gr._combat_wiring.root = null
+	f["inv"].add_item(MAIN, 1)
+	GameBus.held_item_intent.emit("skill:Mining", "p1")
+	assert_eq(gr._held_item_wiring.hand_of("p1"), MAIN, "a skill box keeps the worn main hand in the hand")
+	assert_eq(f["seen"][-1], ["p1", MAIN], "and syncs it")
+	GameBus.held_item_intent.emit("", "p1")
+	assert_eq(gr._held_item_wiring.hand_of("p1"), "", "only an empty box empties it")
 	_free_host(f)
 
 
@@ -348,7 +387,7 @@ func _test_pack_empties() -> void:
 	f["inv"].consume_items({TOOL: 1})
 	GameBus.inventory_changed.emit()
 	assert_eq(str((f["seen"] as Array)[-1][1]), "", "using up the last one syncs empty")
-	assert_false(f["gr"]._held_item_wiring._held.has("p1"), "and the host forgets it")
+	assert_eq(f["gr"]._held_item_wiring.hand_of("p1"), "", "and the host records an empty hand (367: not the worn main hand)")
 	# a peer's pack: the sync of its contents clears too
 	f["inv"].add_item(TOOL, 1)
 	GameBus.held_item_intent.emit(TOOL, "p1")
@@ -367,7 +406,7 @@ func _test_hotbar_emits() -> void:
 	hb.select_slot(1)
 	hb.select_slot(2)
 	GameBus.held_item_intent.disconnect(cb)
-	assert_eq(seen, ["Thornwood", "", ""], "a block is held, a skill box and an empty box hold nothing")
+	assert_eq(seen, ["Thornwood", "skill:Mining", ""], "a block is held, a skill box sends its entry (367), an empty box nothing")
 	hb.free()
 
 
@@ -625,7 +664,7 @@ func _test_item_entering_pack_is_held() -> void:
 	GameBus.held_item_intent.connect(count_intent)
 	r["n"]._route_c2h(4, { "type": "held_intent", "i": TOOL })
 	assert_eq(w.held_of(pid), "", "nothing to hold yet")
-	assert_eq(_own_held_packets(r).size(), 0, "and nothing to sync")
+	assert_eq(_own_held_packets(r).size(), 1, "the empty hand is synced once (367), the pick not yet")
 	assert_true(v._edit.needs_pick(true, "Ferrite", host_pack), "with nothing in hand the host would ask for a pick")
 	host_pack.add_item(TOOL, 1)
 	r["cinv"].add_item(TOOL, 1)   # the client's copy of the pack
@@ -633,7 +672,7 @@ func _test_item_entering_pack_is_held() -> void:
 	assert_eq(intents[0], 1, "no new intent was sent")
 	assert_eq(w.held_of(pid), TOOL, "the host holds the pick from the pack change")
 	var own := _own_held_packets(r)
-	assert_eq(own.size(), 1, "and tells the holder's own client")
+	assert_eq(own.size(), 2, "and tells the holder's own client")
 	r["cn"]._route_h2c((own[-1]["payload"] as Dictionary).duplicate())
 	assert_false(v._edit.needs_pick(true, "Ferrite", host_pack), "the host's mine check sees the pick in hand")
 	assert_false(v._edit.needs_pick(true, "Ferrite", r["cinv"]), "so does the client's")

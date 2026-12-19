@@ -338,10 +338,71 @@ func _build_clan_content() -> Control:
 	return panel
 
 ## Phase 208 — the chest window: what the open chest holds, put and take, and its access mode for an owner.
+## Phase 365: its slots show the item icons, and items move by drag and drop with the inventory beside it.
 func _build_chest_content() -> Control:
 	var panel = preload("res://src/ui/chest_panel.gd").new()
+	panel.icon_for = func(id: String) -> Texture2D: return sl._load_item_icon(sl.item_icon_key(id))
+	panel.accepts_drop = sl._m1.chest_accepts_drop
+	panel.on_drop = sl._m1.drop_on_chest
 	sl.chest_panel = panel
 	return panel
+
+# ---------------------------------------------------------------------------
+# Phase 365 — companion windows: the chest window opens the inventory beside it (the one exception to Phase 328's
+# one window at a time), so items are dragged between them. Closing the chest closes the inventory it opened.
+# ---------------------------------------------------------------------------
+
+const COMPANIONS := { "chest": "inventory" }
+## Gap in pixels between a window and its companion.
+const COMPANION_GAP := 8.0
+## The companion this window opened (closed with it); "" when the player had it open already or it is closed.
+var companion_opened: String = ""
+
+## Whether `a` and `b` may stay open together (either opened the other).
+func is_companion(a: String, b: String) -> bool:
+	return str(COMPANIONS.get(a, "")) == b or str(COMPANIONS.get(b, "")) == a
+
+## `panel` just opened: open its companion beside it, the pair centred side by side (the companion on the left). A
+## door's window (no items) opens none.
+func open_companion(panel: String) -> void:
+	var other := str(COMPANIONS.get(panel, ""))
+	if other == "" or not sl._panels.has(other):
+		return
+	if panel == sl.WINDOW_CHEST and not sl._m1._chest_holds_items():
+		return
+	var main: Control = sl._panels[panel]
+	var side: Control = sl._panels[other]
+	if side.visible and _pair_laid_out(side, main):
+		return   # already side by side (a chest used again): the player's own layout stays
+	if not side.visible:
+		sl.open_window(other)   # the one place a window is shown; it leaves `panel` open (a companion)
+		companion_opened = other
+		sl.focus_window(panel)   # the window the player opened keeps the focus
+	place_side_by_side(side, main)
+
+func _pair_laid_out(left: Control, right: Control) -> bool:
+	return not Rect2(left.position, left.size).intersects(Rect2(right.position, right.size))
+
+## Lay `left` and `right` out side by side, together centred in the viewport and kept on screen.
+func place_side_by_side(left: Control, right: Control) -> void:
+	var vp: Vector2 = sl._viewport_size()
+	var total := left.size.x + COMPANION_GAP + right.size.x
+	var x := maxf(0.0, (vp.x - total) * 0.5)
+	var y := maxf(0.0, (vp.y - maxf(left.size.y, right.size.y)) * 0.5)
+	left.position = sl.fit_window_position(Vector2(x, y), left.size, vp)
+	right.position = sl.fit_window_position(Vector2(left.position.x + left.size.x + COMPANION_GAP, y), right.size, vp)
+
+## `panel` closed: the companion it opened closes too.
+func close_companion(panel: String) -> void:
+	if panel == sl.WINDOW_CHEST and sl.drop_dialog != null and str(sl.drop_dialog.purpose) in ["put", "take"]:
+		sl.drop_dialog.cancel()   # a chest move asked for a closed chest is dropped with it
+	var other := str(COMPANIONS.get(panel, ""))
+	if other != "" and companion_opened == other:
+		companion_opened = ""
+		if sl.is_window_open(other):
+			sl.close_window(other)
+	elif COMPANIONS.values().has(panel) and companion_opened == panel:
+		companion_opened = ""   # the player closed the companion themselves
 
 ## Phase 182 — the Admin window: weather, time, speed, flying and healing, through the chat commands.
 func _build_admin_content() -> Control:

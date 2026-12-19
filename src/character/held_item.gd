@@ -46,8 +46,25 @@ static func admit(stamps: Array, now: int) -> Array:
 	kept.append(now)
 	return kept
 
-## Show `item_id` in the instance's hand ("" restores the main-hand equipment). False for an unknown instance.
+## Show `item_id` in the instance's hand. Phase 367: "" is an empty hand (an empty hotbar box), the worn main hand
+## hidden too. False for an unknown instance.
 func set_held(instance_id: String, item_id: String) -> bool:
+	return _show_hand(instance_id, item_id, true)
+
+## Whether the hand was chosen (`set_held`, from the hotbar or the host's sync): then `held_item_of` is the hand, "" an
+## empty one. An instance never given a hand (a body built before any selection) falls back to its worn main hand.
+func hand_chosen(instance_id: String) -> bool:
+	return bool(_held.get(instance_id, {}).get("chosen", false))
+
+## What the instance has in its hand: the chosen item ("" empty), else the worn main hand when none was chosen.
+func hand_of(instance_id: String) -> String:
+	if hand_chosen(instance_id):
+		return held_item_of(instance_id)
+	if not sl._instances.has(instance_id):
+		return ""
+	return str(sl._instances[instance_id]["equipment"].get("MainHand", {}).get("item_id", ""))
+
+func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 	if not sl._instances.has(instance_id):
 		return false
 	_clear_mesh(instance_id)
@@ -58,20 +75,22 @@ func set_held(instance_id: String, item_id: String) -> bool:
 	# Phase 356 fix — worn gear hangs on the procedural skeleton, which a rig scene hides: on a rig body this view
 	# draws whatever is in the hand itself, the worn main hand included (an empty box shows the main hand, Phase 309).
 	var on_scene := scene_skeleton(inst) != null
-	var shown := main_item if item_id == "" and on_scene else item_id
+	# Phase 367 — a chosen empty hand shows nothing; only a body never given a hand shows its worn main hand.
+	var shown := main_item if item_id == "" and on_scene and not chosen else item_id
 	# The held item replaces the equipped main hand only while it is something else (on a rig body, always).
 	var replaces: bool = shown != "" and (shown != main_item or on_scene)
+	var hides_worn: bool = replaces or (chosen and item_id == "")
 	if main_node != null and is_instance_valid(main_node):
 		# Only a mesh this view hid is shown again: LOD or a rig may keep the worn mesh hidden for its own reasons.
-		if replaces and main_node.visible:
+		if hides_worn and main_node.visible:
 			main_node.visible = false
 			main_node.set_meta("held_hid", true)
-		elif not replaces and main_node.has_meta("held_hid"):
+		elif not hides_worn and main_node.has_meta("held_hid"):
 			main_node.remove_meta("held_hid")
 			main_node.visible = true
 	if not replaces:
-		if item_id != "":
-			_held[instance_id] = { "node": null, "item": item_id }
+		if chosen:
+			_held[instance_id] = { "node": null, "item": item_id, "chosen": true }
 		return true
 	var rig = inst["rig"]
 	var props: Dictionary = inst["appearance"].get("proportions", {})
@@ -105,7 +124,7 @@ func set_held(instance_id: String, item_id: String) -> bool:
 		mesh.rotation_degrees = grip["rot"]
 	if carried:
 		mesh.set_meta("carried", true)
-	_held[instance_id] = { "node": mesh, "item": item_id }
+	_held[instance_id] = { "node": mesh, "item": item_id, "chosen": chosen }
 	return true
 
 ## Name of the bone attachment a held item hangs from on a rig scene's skeleton.
@@ -195,10 +214,10 @@ static func grip_of(model: Mesh) -> Dictionary:
 			rot = r
 	return { "pos": pos, "rot": rot }
 
-## The worn main hand or the body changed: show the right mesh again (the new worn mesh starts visible). An empty hand
-## is redrawn too: on a rig body it shows the worn main hand.
+## The worn main hand or the body changed: show the right mesh again (the new worn mesh starts visible). A chosen empty
+## hand stays empty (Phase 367); a body never given a hand shows its worn main hand (on a rig body, drawn by this view).
 func refresh(instance_id: String) -> void:
-	set_held(instance_id, held_item_of(instance_id))
+	_show_hand(instance_id, held_item_of(instance_id), hand_chosen(instance_id))
 
 func held_item_of(instance_id: String) -> String:
 	return str(_held.get(instance_id, {}).get("item", ""))

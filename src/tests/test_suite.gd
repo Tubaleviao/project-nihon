@@ -39,6 +39,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/pause_menu_tests.gd",
 	"res://src/tests/suites/window_focus_tests.gd",
 	"res://src/tests/suites/window_rules_tests.gd",   # Phase 328
+	"res://src/tests/suites/chest_window_tests.gd",   # Phase 365
 	"res://src/tests/suites/options_tests.gd",
 	"res://src/tests/suites/pointer_tests.gd",
 	"res://src/tests/suites/debt_burn_iv_tests.gd",

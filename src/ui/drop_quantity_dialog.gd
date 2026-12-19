@@ -16,6 +16,11 @@ signal cancelled
 
 var item_id: String = ""
 var count: int = 1
+## Phase 365 — what the chosen amount is for: "drop" (the ground), or "put" / "take" (the open chest). The caller
+## reads it on `confirmed`; the title and the confirm button name it.
+var purpose: String = "drop"
+const TITLE_KEYS := { "drop": "ui.drop_qty_title", "put": "chest.qty_put_title", "take": "chest.qty_take_title" }
+const CONFIRM_KEYS := { "drop": "ui.drop_qty_confirm", "put": "chest.put", "take": "chest.take" }
 
 var _icon: TextureRect = null
 var _name: Label = null
@@ -105,9 +110,12 @@ func _on_locale_changed(_locale: String) -> void:
 	relocalize()
 
 func relocalize() -> void:
-	_title.text = I18n.t("ui.drop_qty_title")
+	_title.text = I18n.t(str(TITLE_KEYS.get(purpose, TITLE_KEYS["drop"])))
 	for e in _texts:
-		(e["button"] as Button).text = I18n.t(str(e["key"]))
+		var key := str(e["key"])
+		if key == "ui.drop_qty_confirm":
+			key = str(CONFIRM_KEYS.get(purpose, key))
+		(e["button"] as Button).text = I18n.t(key)
 
 ## The name shown beside the icon. Phase 267 routes item names through the content catalog; until then the
 ## inventory shows the id, and so does this.
@@ -118,8 +126,11 @@ static func item_name(id: String) -> String:
 static func half_of(n: int) -> int:
 	return maxi(1, (n + 1) / 2)
 
-## Open for `qty` of `id`: the range is 1..qty and it starts at the whole stack.
-func open(id: String, qty: int, icon: Texture2D = null) -> void:
+## Open for `qty` of `id`: the range is 1..qty and it starts at the whole stack. `for_purpose` (Phase 365): "drop",
+## "put" or "take", which titles the dialog.
+func open(id: String, qty: int, icon: Texture2D = null, for_purpose: String = "drop") -> void:
+	purpose = for_purpose if TITLE_KEYS.has(for_purpose) else "drop"
+	relocalize()
 	item_id = id
 	count = maxi(1, qty)
 	_icon.texture = icon

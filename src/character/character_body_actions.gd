@@ -252,9 +252,7 @@ func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -
 ## (`ComboChain`), a pause or another weapon restarts the chain, a rig without a variant plays the base clip.
 ## `now` is the swing's time in seconds (the clock when negative); `inst["combo"]` keeps the chain's state.
 func combo_clip(inst: Dictionary, instance_id: String, lengths: Dictionary, now: float = -1.0) -> String:
-	var held: String = sl.held_item_of(instance_id)
-	if held == "":
-		held = str(sl.get_equipment_set(instance_id).get("MainHand", ""))
+	var held: String = sl._held.hand_of(instance_id)   # Phase 367: an empty box is bare hands
 	var weapon: String = ComboChain.weapon_class(held, GameData.ITEMS)
 	if now < 0.0:
 		now = Time.get_ticks_msec() / 1000.0
@@ -368,9 +366,7 @@ func gesture_clip_of(instance_id: String) -> String:
 ## chain (axe, pick, shovel, hammer; Phase 296) uses the work swing, any other held item swings one-handed.
 func attack_clip_of(instance_id: String) -> String:
 	# Phase 280 — a hotbar item in the hand swings in place of the equipped main hand.
-	var in_hand: String = sl.held_item_of(instance_id)
-	if in_hand == "":
-		in_hand = str(sl.get_equipment_set(instance_id).get("MainHand", ""))
+	var in_hand: String = sl._held.hand_of(instance_id)   # Phase 367: an empty box is bare hands
 	return sl.RigTree.attack_clip_for(in_hand, GameData.ITEMS)
 
 ## Phase 294 — one rendered frame of a remote player's body from its `RemoteMotion` track: stand it at `pos` (feet,

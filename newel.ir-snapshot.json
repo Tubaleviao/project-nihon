@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:6e813642ab27bfa3876611ec4e0f1c87a6c338f93c3620c0faf6771b6be3239b",
+  "schemaHash": "sha256:cc6e647e9277c775f7428d0e450cbd1945f07fab6e057d47ed3f65bc621c4d34",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -28858,10 +28858,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "chest",
+              "archetype": "workbench",
               "parts": {
-                "box": "Thornwood",
-                "band": "Ashite"
+                "top": "Thornwood",
+                "feet": "Ashite"
               },
               "scale": 1
             }
@@ -29078,9 +29078,9 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "hearth",
+              "archetype": "forge",
               "parts": {
-                "base": "Ashite",
+                "body": "Ashite",
                 "fuel": "Thornwood"
               },
               "scale": 1
@@ -29298,10 +29298,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "chest",
+              "archetype": "masonry",
               "parts": {
-                "box": "Ashite",
-                "band": "Thornwood"
+                "slab": "Ashite",
+                "frame": "Thornwood"
               },
               "scale": 1
             }
@@ -29518,10 +29518,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "chest",
+              "archetype": "desk",
               "parts": {
-                "box": "Thornwood",
-                "band": "Duskfiber"
+                "desk": "Thornwood",
+                "shelf": "Duskfiber"
               },
               "scale": 1
             }
@@ -29729,10 +29729,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "chest",
+              "archetype": "alchemy",
               "parts": {
-                "box": "Thornwood",
-                "band": "Aethermite"
+                "table": "Thornwood",
+                "bowls": "Aethermite"
               },
               "scale": 1
             }
@@ -29949,9 +29949,9 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "hearth",
+              "archetype": "forge",
               "parts": {
-                "base": "Ferrite",
+                "body": "Ferrite",
                 "fuel": "Ashite"
               },
               "scale": 1
@@ -30169,9 +30169,9 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "hearth",
+              "archetype": "forge",
               "parts": {
-                "base": "Ferrite",
+                "body": "Ferrite",
                 "fuel": "Aethermite"
               },
               "scale": 1
@@ -30389,10 +30389,10 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "archetype": "chest",
+              "archetype": "workshop",
               "parts": {
-                "box": "Veilsteel",
-                "band": "Voidite"
+                "cabinet": "Veilsteel",
+                "lining": "Voidite"
               },
               "scale": 1
             }
