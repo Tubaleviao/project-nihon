@@ -59,3 +59,11 @@ static func footsteps() -> Dictionary:
 	if t == null or not (t.get("footsteps") is Dictionary):
 		return {}
 	return t.footsteps
+
+
+## Phase 277 — the music table: `{ menu: <music event>, world: <music event> }`. {} without a table.
+static func music() -> Dictionary:
+	var t := _table()
+	if t == null or not (t.get("music") is Dictionary):
+		return {}
+	return t.music

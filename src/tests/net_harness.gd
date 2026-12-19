@@ -59,6 +59,7 @@ const WritingSteps := preload("res://src/tests/net_harness_writing.gd")   # Phas
 const KeySteps := preload("res://src/tests/net_harness_key.gd")   # Phase 228
 const DigSteps := preload("res://src/tests/net_harness_dig.gd")   # Phase 325
 const PortabilitySteps := preload("res://src/tests/net_harness_portability.gd")   # Phase 230
+const AudioSteps := preload("res://src/tests/net_harness_audio.gd")   # Phase 277
 const I18n := preload("res://src/core/i18n.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
@@ -205,7 +206,7 @@ static func steps() -> Array:
 		{ "name": "admin_moves_synced", "compare": true },
 		{ "name": "attributes_synced", "compare": true },
 		{ "name": "creation_skip_button", "compare": true },
-		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true },
+		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true },
 		{ "name": "title_choice", "compare": true },
 		{ "name": "creation_button_synced", "compare": true },
 		{ "name": "world_regen_synced", "compare": true },
@@ -473,6 +474,7 @@ func run(root: Node, role: String) -> void:
 	await _step_create_character()
 	await LateSteps.new().remote_player_body(self)
 	await LateSteps.new().remote_walk_smooth(self)
+	await AudioSteps.new().remote_footsteps(self)   # Phase 277
 	await LateSteps.new().title_choice(self)
 	await LateSteps.new().creation_button_synced(self)
 	await _step_world_regen_synced()

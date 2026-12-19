@@ -41,7 +41,14 @@ const EVENTS = {
   'creature.GraywolfPack.attack': { key: 'sounds/sfx/creatures/GraywolfPack/attack', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -2, pitchJitter: 0.06, loop: false, maxDistance: 40 },
   'ambience.TemperateForest':   { key: 'sounds/ambience/TemperateForest', bus: 'Ambience', spatial: '2d', variants: 1, volumeDb: -10, pitchJitter: 0, loop: true },
   'music.main_theme':           { key: 'sounds/music/main_theme', bus: 'Music', spatial: '2d', variants: 1, volumeDb: -6, pitchJitter: 0, loop: true },
+  'music.menu':                 { key: 'sounds/music/menu', bus: 'Music', spatial: '2d', variants: 1, volumeDb: -6, pitchJitter: 0, loop: true }, // Phase 277
 }
+
+/**
+ * Phase 277 — which music event plays where: `menu` on the main menu, `world` once a world is loaded. Loading a
+ * world cross-fades from one to the other on the Music bus, and leaving to the menu cross-fades back.
+ */
+const MUSIC = { menu: 'music.menu', world: 'music.main_theme' }
 
 /**
  * Phase 276 — what a footstep sounds like underfoot: natural ground by its terrain material
@@ -56,6 +63,9 @@ const FOOTSTEPS = {
     TerrainSand: 'sand', TerrainSnow: 'sand',
   },
   block: 'stone',
+  // Phase 277 — natural ground steeper than `maxDegrees` under the feet sounds like `surface` whatever the biome's
+  // ground material, so a cliff sounds like rock. A placed block keeps `block`.
+  slope: { maxDegrees: 35, surface: 'stone' },
 }
 
 const NAME = '[A-Za-z0-9_]+'
@@ -84,7 +94,7 @@ function soundFiles(row) {
 }
 
 function soundsData() {
-  return JSON.parse(JSON.stringify({ buses: BUSES, events: EVENTS, footsteps: FOOTSTEPS }))
+  return JSON.parse(JSON.stringify({ buses: BUSES, events: EVENTS, footsteps: FOOTSTEPS, music: MUSIC }))
 }
 
 function soundsRefs() {
@@ -122,6 +132,22 @@ function soundsProblems(d, refs) {
     if (row.spatial !== '3d' && 'maxDistance' in row) p.push(`event ${id}: maxDistance is for 3d sounds only`)
   }
   p.push(...footstepProblems(d, refs))
+  p.push(...musicProblems(d))
+  return p
+}
+
+/** Phase 277 — the menu and the world each name a music event. */
+function musicProblems(d) {
+  const p = []
+  const m = d.music || {}
+  for (const where of ['menu', 'world']) {
+    const id = m[where]
+    const ev = (d.events || {})[id]
+    if (typeof id !== 'string' || !ev) p.push(`music ${where}: "${id}" is not a sound event`)
+    else if (!String(ev.key).startsWith('sounds/music/')) p.push(`music ${where}: ${id} is not a music event`)
+    else if (ev.loop !== true || ev.bus !== 'Music') p.push(`music ${where}: ${id} must loop on the Music bus`)
+  }
+  for (const k of Object.keys(m)) if (k !== 'menu' && k !== 'world') p.push(`music: unknown place "${k}" (menu, world)`)
   return p
 }
 
@@ -141,6 +167,14 @@ function footstepProblems(d, refs) {
     surface(m, s)
   }
   surface('block', fs.block)
+  // Phase 277 — the cliff rule.
+  const slope = fs.slope
+  if (!slope || typeof slope !== 'object') p.push('footsteps: slope { maxDegrees, surface } is missing')
+  else {
+    if (!(typeof slope.maxDegrees === 'number' && slope.maxDegrees >= 0 && slope.maxDegrees <= 90)) p.push(`footsteps slope: maxDegrees must be in [0, 90], not ${slope.maxDegrees}`)
+    surface('slope', slope.surface)
+    for (const k of Object.keys(slope)) if (k !== 'maxDegrees' && k !== 'surface') p.push(`footsteps slope: unknown field "${k}"`)
+  }
   return p
 }
 
@@ -168,8 +202,9 @@ const SoundEvents = defineEntity({
     buses:  { type: 'json', description: 'The audio buses under Master, in layout order', defaultValue: BUSES },
     events: { type: 'json', description: '{ <event id>: { key, bus, spatial: 2d|3d, variants, volumeDb, pitchJitter, loop, maxDistance? } }', defaultValue: EVENTS },
     files:  { type: 'json', description: '{ <event id>: [asset keys] } — `<key>.ogg.raw`, or `<key>_01.ogg.raw`.. for sfx variants', defaultValue: eventFiles(EVENTS) },
-    footsteps: { type: 'json', description: '{ terrain: { <terrain material>: <surface> }, block: <surface> } — the footstep.<surface> event underfoot (Phase 276)', defaultValue: FOOTSTEPS },
+    footsteps: { type: 'json', description: '{ terrain: { <terrain material>: <surface> }, block: <surface>, slope: { maxDegrees, surface } } — the footstep.<surface> event underfoot (Phase 276; the slope rule, Phase 277)', defaultValue: FOOTSTEPS },
+    music:  { type: 'json', description: '{ menu: <music event>, world: <music event> } — the track the main menu plays and the one a loaded world plays (Phase 277)', defaultValue: MUSIC },
   },
 })
 
-module.exports = { BUSES, EVENTS, FOOTSTEPS, FOLDERS, MAX_VARIANTS, soundFiles, eventFiles, soundsData, soundsRefs, soundsProblems, footstepProblems, validateSounds, SoundEvents }
+module.exports = { BUSES, EVENTS, FOOTSTEPS, MUSIC, FOLDERS, MAX_VARIANTS, soundFiles, eventFiles, soundsData, soundsRefs, soundsProblems, footstepProblems, musicProblems, validateSounds, SoundEvents }

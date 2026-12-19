@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:7eaa0a6c8f0b0da19c2b6fd8534e9c2a0e0c58883766b3c53a3d389004683c6b",
+  "schemaHash": "sha256:85bb48880a35265554bd30d07df85b4fdcfc011f62abd4e036a3942b27c0444a",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -52381,6 +52381,15 @@
                 "volumeDb": -6,
                 "pitchJitter": 0,
                 "loop": true
+              },
+              "music.menu": {
+                "key": "sounds/music/menu",
+                "bus": "Music",
+                "spatial": "2d",
+                "variants": 1,
+                "volumeDb": -6,
+                "pitchJitter": 0,
+                "loop": true
               }
             }
           },
@@ -52442,13 +52451,16 @@
               ],
               "music.main_theme": [
                 "sounds/music/main_theme.ogg.raw"
+              ],
+              "music.menu": [
+                "sounds/music/menu.ogg.raw"
               ]
             }
           },
           "footsteps": {
             "name": "footsteps",
             "type": "json",
-            "description": "{ terrain: { <terrain material>: <surface> }, block: <surface> } — the footstep.<surface> event underfoot (Phase 276)",
+            "description": "{ terrain: { <terrain material>: <surface> }, block: <surface>, slope: { maxDegrees, surface } } — the footstep.<surface> event underfoot (Phase 276; the slope rule, Phase 277)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -52463,7 +52475,23 @@
                 "TerrainSand": "sand",
                 "TerrainSnow": "sand"
               },
-              "block": "stone"
+              "block": "stone",
+              "slope": {
+                "maxDegrees": 35,
+                "surface": "stone"
+              }
+            }
+          },
+          "music": {
+            "name": "music",
+            "type": "json",
+            "description": "{ menu: <music event>, world: <music event> } — the track the main menu plays and the one a loaded world plays (Phase 277)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "menu": "music.menu",
+              "world": "music.main_theme"
             }
           }
         },

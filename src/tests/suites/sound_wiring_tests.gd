@@ -32,6 +32,13 @@ func register() -> void:
 	_run_test("sound wiring: a failed ambience load is not retried and clears on a biome change", _test_ambience_failed)
 	_run_test("sound wiring: a strike resets the work action to mine", _test_work_action_reset)
 	_run_test("sound wiring: #714 a work strike is heard at the worker, the own tool's hit or a dig", _test_work_strike)
+	_run_test("sound wiring: Phase 277 a remote player walking fires its footsteps at its feet", _test_remote_footsteps)
+	_run_test("sound wiring: Phase 277 a remote player out of range or teleporting fires none", _test_remote_footsteps_skipped)
+	_run_test("sound wiring: Phase 277 a step on a slope above the fabric's threshold is stone", _test_slope_surface)
+	_run_test("sound wiring: Phase 277 the menu plays its track and cross-fades to and from the world's", _test_menu_music)
+	_run_test("sound wiring: Phase 277 a server root hears no remote footsteps", _test_remote_footsteps_server)
+	_run_test("sound wiring: Phase 277 a remote step under a shifted scene origin lands at world + offset", _test_remote_footsteps_offset)
+	_run_test("sound wiring: Phase 277 a remote rider on a client and a body off the ground make no steps", _test_remote_rider_silent)
 
 ## Events this phase wires, by where they are played.
 ## A player body the suite places by hand (a fixture PlayerSlice has no body: no position, never on the floor).
@@ -178,7 +185,8 @@ func _test_footstep_ambience_music() -> void:
 	assert_eq(AudioWiring.ambience_for("TemperateForest"), "ambience.TemperateForest", "the temperate forest has its ambience")
 	assert_eq(AudioWiring.ambience_for("Desert"), "", "a biome with no ambience row has none (the channel fades out)")
 	gr._audio_wiring.unwire()
-	assert_eq(Sound.channel_event(AudioWiring.CHANNEL_MUSIC), "", "unwiring stops the music")
+	assert_eq(Sound.channel_event(AudioWiring.CHANNEL_MUSIC), AudioWiring.menu_music(), "unwiring fades the music into the menu track (Phase 277)")
+	assert_eq(Sound.channel_event(AudioWiring.CHANNEL_AMBIENCE), "", "and the ambience out")
 	_free_root(gr, [player, terrain])
 	_end()
 
@@ -602,4 +610,215 @@ func _test_work_strike() -> void:
 	GameBus.work_strike.emit(7, "dig")
 	assert_eq(_traced(), [], "a peer with no body here is not placed")
 	_free_root(gr, [bag, ch, gr._registry])
+	_end()
+
+
+# ---------------------------------------------------------------------------
+# Phase 277 — sound gaps
+# ---------------------------------------------------------------------------
+
+## A root with a forest under every chunk and a listener standing at the origin, its audio wired.
+func _remote_root() -> Array:
+	var gr := _root()
+	var terrain: Node = _script(BIOME_STUB_SRC).new()
+	var player = _script(STUB_PLAYER_SRC).new()
+	gr._terrain = terrain
+	gr._player = player
+	gr._audio_wiring.wire(gr)
+	return [gr, terrain, player]
+
+
+## Feed the wiring `n` remote updates of `peer`, `step` metres apart along x from `from`.
+func _walk_remote(aw, peer: int, from: Vector3, step: float, n: int) -> void:
+	for i in n + 1:
+		aw._on_remote_player_state(peer, from + Vector3(step * i, 0.0, 0.0))
+
+
+func _test_remote_footsteps() -> void:
+	_begin()
+	var parts := _remote_root()
+	var aw = parts[0]._audio_wiring
+	assert_eq(AudioWiring.surface_for("", "TemperateForest"), "grass", "the stub biome's ground is grass")
+	_walk_remote(aw, 7, Vector3(2.0, 0.0, 1.0), 0.4, 8)   # 3.2 m in eight updates
+	assert_eq(_traced(), ["footstep.grass", "footstep.grass"], "3.2 m walked on grass: two steps, one per 1.6 m stride")
+	for p in Sound.trace:
+		assert_eq(p["spatial"], "3d", "a remote step is positional")
+		var at: Vector3 = p["position"]
+		assert_true(at.z == 1.0 and at.x > 2.0 and at.x <= 5.2, "at the remote player's feet (%s)" % at)
+	Sound.trace.clear()
+	_walk_remote(aw, 8, Vector3(0.0, 0.0, -3.0), 0.0, 6)
+	assert_eq(_traced(), [], "a remote player standing still makes no step")
+	assert_eq(aw._remote_steps.size(), 2, "each remote player has its own stride")
+	aw._forget_remote(7)
+	assert_false(aw._remote_steps.has(7), "a disconnected peer's stride is dropped")
+	_free_root(parts[0], [parts[1], parts[2]])
+	assert_eq(aw._remote_steps.size(), 0, "unwiring drops every stride")
+	_end()
+
+
+func _test_remote_footsteps_skipped() -> void:
+	_begin()
+	var parts := _remote_root()
+	var aw = parts[0]._audio_wiring
+	var reach := AudioWiring.footstep_reach()
+	assert_true(reach > 0.0, "footsteps have a range (%s m)" % reach)
+	_walk_remote(aw, 3, Vector3(reach + 10.0, 0.0, 0.0), 0.4, 16)
+	assert_eq(_traced(), [], "a remote player walking beyond the footstep's maxDistance fires none")
+	Sound.trace.clear()
+	aw._on_remote_player_state(4, Vector3(1.0, 0.0, 0.0))
+	aw._on_remote_player_state(4, Vector3(1.0, 0.0, 15.0))   # one update, 15 m: a teleport
+	aw._on_remote_player_state(4, Vector3(1.0, 0.0, 1.0))    # and a correction snap back
+	assert_eq(_traced(), [], "a teleport or a snap is not distance walked")
+	assert_eq(AudioWiring.remote_step(1.5, Vector3.ZERO, Vector3(AudioWiring.SNAP_METRES + 0.1, 0, 0), true),
+		[AudioWiring.STRIDE_METRES * 0.5, false], "a jump past SNAP_METRES resets the stride")
+	assert_eq(AudioWiring.remote_step(1.5, Vector3.ZERO, Vector3(0.4, 0, 0), false),
+		[AudioWiring.STRIDE_METRES * 0.5, false], "off the ground: no step")
+	assert_true(bool(AudioWiring.remote_step(1.5, Vector3.ZERO, Vector3(0.4, 0, 0), true)[1]), "a stride crossed on the ground steps")
+	Sound.enabled = false
+	_walk_remote(aw, 5, Vector3(1.0, 0.0, 0.0), 0.4, 8)
+	assert_false(aw._remote_steps.has(5), "with Sound off nothing is even tracked")
+	Sound.enabled = true
+	_free_root(parts[0], [parts[1], parts[2]])
+	_end()
+
+
+## A voxel world whose column tops rise `grade` metres per metre along x (a hillside), with no placed blocks.
+const SLOPE_VOXEL_SRC := "extends \"res://src/terrain/voxel_slice.gd\"\nvar grade := 0.0\nfunc get_runs_at_tile(_t: Vector2i) -> Array:\n\treturn []\nfunc get_voxel_height_at(w: Vector2) -> float:\n\treturn w.x * grade\nvar edited := false\nfunc has_edit_near(_t: Vector2i, _r: int) -> bool:\n\treturn edited\n"
+
+
+func _test_slope_surface() -> void:
+	var slope: Dictionary = SoundEvents.footsteps().get("slope", {})
+	var limit := float(slope.get("maxDegrees", -1.0))
+	assert_true(limit >= 0.0 and limit <= 90.0, "the fabric sets the slope threshold (%s°)" % limit)
+	assert_eq(str(slope.get("surface", "")), "stone", "and a cliff sounds like rock")
+	assert_eq(AudioWiring.surface_for("", "TemperateForest", limit + 1.0), "stone", "a step on a slope above the threshold is stone")
+	assert_eq(AudioWiring.surface_for("", "TemperateForest", limit - 1.0), "grass", "one below keeps the biome surface")
+	assert_eq(AudioWiring.surface_for("", "Desert", limit + 1.0), "stone", "whatever the biome")
+	assert_eq(AudioWiring.surface_for("Thornwood", "Desert", 80.0), "stone", "a placed block keeps the block surface")
+	assert_true(is_equal_approx(AudioWiring.slope_degrees(0.0, 2.0, 0.0, 0.0, 1.0), 45.0), "a rise of 1 m per metre is 45°")
+	assert_eq(AudioWiring.slope_degrees(3.0, 3.0, 3.0, 3.0, 1.0), 0.0, "flat ground is 0°")
+	_begin()
+	var gr := _root()
+	var terrain: Node = _script(BIOME_STUB_SRC).new()
+	var voxel: Node = _script(SLOPE_VOXEL_SRC).new()
+	gr._terrain = terrain
+	gr._voxel = voxel
+	voxel.grade = tan(deg_to_rad(limit + 10.0))
+	assert_eq(gr._audio_wiring.footstep_event_at(Vector3(4.0, 0.0, 0.0), Vector3.ZERO, Vector2i.ZERO), "footstep.stone", "a cliff in a forest sounds like rock")
+	voxel.grade = tan(deg_to_rad(maxf(limit - 10.0, 0.0)))
+	assert_eq(gr._audio_wiring.footstep_event_at(Vector3(4.0, 0.0, 0.0), Vector3.ZERO, Vector2i.ZERO), "footstep.grass", "a gentle slope keeps the grass")
+	voxel.grade = tan(deg_to_rad(limit + 10.0))
+	voxel.edited = true   # a placed block, a pit or a tunnel near the feet: the column tops are not the ground's
+	assert_eq(gr._audio_wiring.footstep_event_at(Vector3(4.0, 0.0, 0.0), Vector3.ZERO, Vector2i.ZERO), "footstep.grass", "beside an edit the biome surface is kept")
+	gr._voxel = null
+	_free_root(gr, [voxel, terrain])
+	_end()
+
+
+func _test_menu_music() -> void:
+	_begin()
+	var menu_track := AudioWiring.menu_music()
+	var world_track := AudioWiring.world_music()
+	assert_eq(menu_track, "music.menu", "the fabric names the menu's track")
+	assert_eq(world_track, AudioWiring.MUSIC_EVENT, "and the world's")
+	var gr := _root()
+	var terrain: Node = _script(BIOME_STUB_SRC).new()
+	var player := PlayerSlice.new()
+	gr._terrain = terrain
+	gr._player = player
+	gr._audio_wiring.start_menu_music()
+	assert_eq(Sound.channel_event(AudioWiring.CHANNEL_MUSIC), menu_track, "the menu starts its track")
+	var on_menu: Node = Sound.playing(menu_track)[0]
+	assert_eq((on_menu as AudioStreamPlayer).bus, "Music", "on the Music bus")
+	Sound.step_fades(AudioWiring.MUSIC_FADE)
+	gr._audio_wiring.wire(gr)   # a world loads
+	gr._audio_wiring.refresh_surroundings()
+	assert_eq(Sound.channel_event(AudioWiring.CHANNEL_MUSIC), world_track, "loading a world switches to the world track")
+	assert_eq(Sound.playing(menu_track).size(), 1, "the menu track is still fading out: a cross-fade, not a cut")
+	assert_true(Sound.fading_count() >= 2, "one fades out while the other fades in")
+	Sound.step_fades(AudioWiring.MUSIC_FADE)
+	assert_eq(Sound.playing(menu_track).size(), 0, "the menu track is gone once the fade ends")
+	gr._audio_wiring.unwire()   # back to the main menu
+	assert_eq(Sound.channel_event(AudioWiring.CHANNEL_MUSIC), menu_track, "leaving to the menu fades back to its track")
+	assert_eq(Sound.playing(world_track).size(), 1, "the world track fades out instead of being cut")
+	gr._audio_wiring.start_menu_music()   # the fresh menu asks for it again
+	assert_eq(Sound.playing(menu_track).size(), 1, "the menu's own start carries on the same player")
+	Sound.step_fades(AudioWiring.MUSIC_FADE)
+	assert_eq(Sound.playing(world_track).size(), 0, "the world track is freed when its fade ends")
+	_free_root(gr, [player, terrain])
+	_end()
+
+
+func _test_remote_footsteps_server() -> void:
+	_begin()
+	var gr := _root()
+	gr._is_server = true
+	gr._audio_wiring.wire(gr)
+	assert_false(GameBus.remote_player_state.is_connected(gr._audio_wiring._on_remote_player_state), "a server root does not listen for remote steps")
+	gr._audio_wiring.unwire()
+	assert_eq(Sound.trace.size(), 0, "and leaving a server root starts no menu music")
+	gr.free()
+	_end()
+
+
+## A listener whose scene is shifted from the world (a rebased client).
+const OFFSET_PLAYER_SRC := "extends \"res://src/player/player_slice.gd\"\nvar stub_scene := Vector3.ZERO\nvar stub_off := Vector3.ZERO\nfunc get_scene_position() -> Vector3:\n\treturn stub_scene\nfunc scene_offset() -> Vector3:\n\treturn stub_off\n"
+## Creatures whose positions the suite pins: instance id -> {chunk, local}.
+const PINNED_CREATURE_SRC := "extends \"res://src/creature/creature_slice.gd\"\nvar pinned := {}\nfunc get_instance_pos(iid: String) -> Dictionary:\n\treturn pinned.get(iid, {})\n"
+## Ground at y = 0 everywhere, no edits (the support sampler is all `_remote_grounded` reads).
+const FLAT_VOXEL_SRC := "extends \"res://src/terrain/voxel_slice.gd\"\nfunc get_runs_at_tile(_t: Vector2i) -> Array:\n\treturn []\nfunc get_voxel_height_at(_w: Vector2) -> float:\n\treturn 0.0\nfunc sample_support_height_at(_w: Vector2, _y: float) -> float:\n\treturn 0.0\nfunc has_edit_near(_t: Vector2i, _r: int) -> bool:\n\treturn false\n"
+
+
+func _test_remote_footsteps_offset() -> void:
+	_begin()
+	var gr := _root()
+	var terrain: Node = _script(BIOME_STUB_SRC).new()
+	var player = _script(OFFSET_PLAYER_SRC).new()
+	var off := Vector3(-4096.0, 0.0, 2048.0)
+	var world := Vector3(4100.0, 0.0, -2045.0)   # a remote player 4 m / 3 m from the listener, in world metres
+	player.stub_off = off
+	player.stub_scene = Vector3(world.x + off.x - 4.0, 0.0, world.z + off.z - 3.0)
+	gr._terrain = terrain
+	gr._player = player
+	gr._audio_wiring.wire(gr)
+	_walk_remote(gr._audio_wiring, 9, world, 0.4, 4)   # 1.6 m: one step
+	assert_eq(_traced(), ["footstep.grass"], "a remote step is heard near a rebased listener")
+	var at: Vector3 = Sound.trace[0]["position"]
+	assert_true(at.distance_to(player.stub_scene) < 8.0, "placed in the listener's scene (world + offset), not at world (%s)" % at)
+	assert_true(absf(at.z - (world.z + off.z)) < 0.001, "at the remote's feet + the offset")
+	_free_root(gr, [player, terrain])
+	_end()
+
+
+func _test_remote_rider_silent() -> void:
+	_begin()
+	var gr := _root()
+	gr._is_client = true
+	var terrain: Node = _script(BIOME_STUB_SRC).new()
+	var player = _script(STUB_PLAYER_SRC).new()
+	var creature: Node = _script(PINNED_CREATURE_SRC).new()
+	var voxel: Node = _script(FLAT_VOXEL_SRC).new()
+	gr._terrain = terrain
+	gr._player = player
+	gr._creature = creature
+	gr._voxel = voxel
+	gr._audio_wiring.wire(gr)
+	var aw = gr._audio_wiring
+	# The host says another player (a redacted handle) rides wolf w1, which walks beside the remote body.
+	aw._on_mount_changed("ab12", "w1")
+	for i in 9:   # the wolf carries its rider: both move together
+		var at := Vector3(2.0 + 0.4 * i, 0.0, 1.0)
+		creature.pinned["w1"] = WorldPos.from_world(at.x, at.y, at.z)
+		aw._on_remote_player_state(6, at)
+	assert_eq(_traced(), [], "a remote rider on a client makes no human steps")
+	aw._on_mount_changed("ab12", "")
+	assert_true(aw._client_mounts.is_empty(), "a dismount forgets the mount")
+	_walk_remote(aw, 7, Vector3(2.0, 0.0, 1.0), 0.4, 8)
+	assert_eq(_traced().size(), 2, "on foot again, the same walk steps")
+	Sound.trace.clear()
+	_walk_remote(aw, 11, Vector3(2.0, 1.5, 4.0), 0.4, 8)   # 1.5 m above the ground: flying, jumping, falling
+	assert_eq(_traced(), [], "a body off the ground makes no steps")
+	gr._voxel = null
+	gr._creature = null
+	_free_root(gr, [player, terrain, creature, voxel])
 	_end()

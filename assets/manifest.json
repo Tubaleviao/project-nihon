@@ -469,6 +469,7 @@
   "sounds": {
     "sounds/ambience/TemperateForest.ogg.raw": "sounds/ambience/TemperateForest.ogg.raw",
     "sounds/music/main_theme.ogg.raw": "sounds/music/main_theme.ogg.raw",
+    "sounds/music/menu.ogg.raw": "sounds/music/menu.ogg.raw",
     "sounds/sfx/creatures/GraywolfPack/attack_01.ogg.raw": "sounds/sfx/creatures/GraywolfPack/attack_01.ogg.raw",
     "sounds/sfx/creatures/GraywolfPack/attack_02.ogg.raw": "sounds/sfx/creatures/GraywolfPack/attack_02.ogg.raw",
     "sounds/sfx/items/StonePick/hit_01.ogg.raw": "sounds/sfx/items/StonePick/hit_01.ogg.raw",

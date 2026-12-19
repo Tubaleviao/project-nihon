@@ -18,5 +18,6 @@ The sound event table: gameplay plays an event id, which names the asset key, th
 | buses | json | The audio buses under Master, in layout order |
 | events | json | { <event id>: { key, bus, spatial: 2d\|3d, variants, volumeDb, pitchJitter, loop, maxDistance? } } |
 | files | json | { <event id>: [asset keys] } — \`<key>.ogg.raw\`, or \`<key>_01.ogg.raw\`.. for sfx variants |
-| footsteps | json | { terrain: { <terrain material>: <surface> }, block: <surface> } — the footstep.<surface> event underfoot (Phase 276) |
+| footsteps | json | { terrain: { <terrain material>: <surface> }, block: <surface>, slope: { maxDegrees, surface } } — the footstep.<surface> event underfoot (Phase 276; the slope rule, Phase 277) |
+| music | json | { menu: <music event>, world: <music event> } — the track the main menu plays and the one a loaded world plays (Phase 277) |
 
