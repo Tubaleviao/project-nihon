@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 133 — the creature tests, moved unchanged from the old single-file suite.
 
 const SnapshotWiringScript := preload("res://src/persistence/snapshot_wiring.gd")
+const CreaturePopulation := preload("res://src/creature/creature_population.gd")
 
 func register() -> void:
 	# Phase 131 — the suite reads English text and must not see the developer's saved language.

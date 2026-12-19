@@ -1,4 +1,3 @@
-class_name CreaturePopulation
 extends RefCounted
 
 ## How many animals live in the world (Phase 361), read from the fabric's `CreaturePopulation` world system.
