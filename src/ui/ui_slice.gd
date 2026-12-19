@@ -458,13 +458,14 @@ func open_window(panel: String) -> void:
 	if not p.visible: Sound.play("ui.window_open")   # Phase 276 — every window opens through here
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():
-		if other != panel and _panels[other].visible: close_window(other)
+		if other != panel and _panels[other].visible and not _m2.is_companion(panel, other): close_window(other)   # Phase 365
 	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
 	focus_window(panel)   # Phase 317
 	refresh_all()
 	_m1.place_on_open(panel, p)   # Phase 222 — kept on screen; some wholly
+	_m2.open_companion(panel)   # Phase 365 — the chest opens the inventory beside it
 	GameBus.tutorial_event.emit("window_opened", { "window": panel })   # Phase 186
 
 func close_window(panel: String) -> void:
@@ -479,6 +480,7 @@ func close_window(panel: String) -> void:
 	if panel == focused_window: clear_window_focus()   # Phase 317
 	if panel == WINDOW_STATION or panel == WINDOW_WRITING: station_id = ""
 	if panel == WINDOW_TRADE: _trade_request_card.window_closed()   # Phase 331: closing the window is the way out of an open trade
+	_m2.close_companion(panel)   # Phase 365 — the inventory the chest opened goes with it
 	refresh_hud()
 
 func toggle_window(panel: String) -> void:
@@ -490,6 +492,7 @@ func _close_all_windows() -> void:
 	for panel in _panels:
 		_panels[panel].visible = false
 	_open_order.clear()
+	_m2.companion_opened = ""   # Phase 365
 	_drag_key = ""
 	clear_window_focus()   # Phase 317
 	refresh_hud()
@@ -899,7 +902,7 @@ func _make_slot(row: Dictionary) -> Control:
 	if str(row["durability"]).contains(" "):
 		slot.modulate = Color(1.0, 0.9, 0.8)
 	slot.gui_input.connect(_on_slot_gui_input.bind(str(row["id"]), row["actions"]))
-	slot.set_drag_forwarding(_inventory_drag.bind(str(row["id"]), int(row["quantity"]), slot), Callable(), Callable())
+	slot.set_drag_forwarding(_inventory_drag.bind(str(row["id"]), int(row["quantity"]), slot), func(_at: Vector2, d: Variant) -> bool: return _m1.inventory_accepts_drop(d), func(_at: Vector2, d: Variant) -> void: _m1.drop_on_inventory(d))
 	return slot
 
 func _load_item_icon(key: String) -> Texture2D:
@@ -1401,6 +1404,8 @@ func _build_inventory_content() -> Control:
 	_inventory_grid = GridContainer.new()
 	_inventory_grid.columns = INVENTORY_COLUMNS
 	scroll.add_child(_inventory_grid)
+	for c: Control in [vbox, scroll, _inventory_grid]:   # Phase 365 — a chest slot dropped on the bag is taken out
+		c.set_drag_forwarding(Callable(), func(_at: Vector2, d: Variant) -> bool: return _m1.inventory_accepts_drop(d), func(_at: Vector2, d: Variant) -> void: _m1.drop_on_inventory(d))
 	return vbox
 
 func _build_skills_content() -> Control:

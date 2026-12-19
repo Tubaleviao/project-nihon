@@ -659,6 +659,17 @@ how long a research still needs.
 | 361 | Fewer animals in the world | Open |
 | 362 | A progress bar for the research under way | Open |
 
+### Next: the ninth playtest set (Phases 365–367)
+
+Filed by the owner on 2026-12-18: the chest window is not useful (an item is put in or taken out by typing its name
+and a count); placed benches are coloured boxes; and selecting an empty hotbar box leaves the last item in the hand.
+
+| Phase | Title | Status |
+|---|---|---|
+| 365 | The chest window: the inventory beside it, items moved by drag and drop | Done |
+| 366 | Placed stations with a look of their own | Done |
+| 367 | An empty hotbar box is an empty hand | Done |
+
 ## Phase 225 — The options window
 
 Settings exist in scattered places (language since Phase 131, the tutorial switch since Phase 186,
@@ -2571,6 +2582,69 @@ chosen first, the world second, and no creation screen on entering a world.
 - Suite: the migration turns created local characters into profiles mapped to their ids.
 - Net harness: `menu_join` joins with a profile and gets no creation screen.
 - Locale check: every new key in every locale.
+
+## Phase 365 — The chest window: the inventory beside it, items moved by drag and drop
+
+Owner's request, 2026-12-18: the chest window is not useful. Opening a chest opens the inventory beside it, and items
+move by dragging between them, as dropping on the ground does (a small quantity window for a stack of more than one),
+instead of typing the item's name and a count.
+
+- Using a chest opens its window and the inventory beside it, side by side and inside the game window (the one
+  exception to Phase 328's one window at a time). Closing the chest closes the inventory it opened; an inventory the
+  player had open already stays. A door's window (no items) opens no inventory.
+- The chest's stacks are slots (icon and count). An inventory slot dropped on the chest window puts it in; a chest
+  slot dropped on the inventory takes it out. One item, or a whole stack with Shift, moves at once; a bigger stack
+  opens the quantity dialog (Phase 264), titled for putting in or taking out. The host's checks are unchanged
+  (`ChestSlice.put` / `take`).
+
+**Acceptance criteria**
+- Suite (`chest_window_tests.gd`): the pair opens and closes together, side by side inside the viewport; a door opens
+  none; the panel has no text field and one slot per stack; put and take send one intent at once for one item or
+  Shift, and the dialog's chosen amount otherwise; each side refuses its own kind; the dialog's title and button name
+  the move in every locale.
+- The look is a visual check (owner playtest).
+
+**Done (2026-12-18).** `chest_panel.gd` (slots, drag source and drop target), `UiSheetHud.chest_accepts_drop` /
+`drop_on_chest` / `inventory_accepts_drop` / `drop_on_inventory` / `chest_transfer`, companion windows in
+`ui_windows.gd` (`COMPANIONS`), the shared quantity dialog's `purpose`. The typed item and count fields are gone.
+
+## Phase 366 — Placed stations with a look of their own
+
+Owner's request, 2026-12-18: placed benches are coloured squares.
+
+- A placed station is drawn with its placement item's model (`AssetOverlay.item_model_key`, the model the hotbar
+  carries), full size, foot on the ground; the placement ghost has the same shape. The coloured box stays for a type
+  without a model and on the headless server.
+- Each crafting station gets an archetype of its own in the fabric (`workbench`, `forge`, `desk`, `masonry`,
+  `alchemy`, `workshop`) and its placeholder model and icon from `tools/gen_item_assets.py`; the carpentry bench,
+  masonry bench, writing station, alchemy bench and void-shielded workshop no longer share the chest's shape, nor
+  the forges the hearth's.
+
+**Acceptance criteria**
+- Suite: every crafting station type placed draws a model under its marker, none a box, no two the same, foot at the
+  marker's floor; the ghost has the bench's shape; a slice without visuals keeps the box.
+- `npm run validate`, `check-drift`, `gen_item_assets.py --check`.
+- The look is a visual check (owner playtest).
+
+**Done (2026-12-18).**
+
+## Phase 367 — An empty hotbar box is an empty hand
+
+Owner's request, 2026-12-18: selecting an empty hotbar box leaves the item in the character's hand. Since Phase 315,
+equipping the main hand is holding it, and an empty box fell back to the worn main hand (Phase 309), so the hand
+never emptied.
+
+- A chosen empty box is an empty hand: no mesh in the hand, the worn main hand hidden too, and work and combat read
+  bare hands (host `HeldItemWiring.hand_of`, client `_own_hand`, `CharacterSlice.hand_of` for the swing and combo
+  clips, `GearTiers.wielded`). The host records and syncs the empty hand to the holder and to viewers.
+- A body never given a hand (built before any selection) still shows and uses its worn main hand.
+
+**Acceptance criteria**
+- Suite: an empty box after a held axe on a rig body draws nothing and reads bare; a redraw keeps it empty; a body
+  with no choice shows the worn axe; the host's `hand_of` is "" after an empty box with a main hand worn, and the
+  swing is bare-handed.
+
+**Done (2026-12-18).**
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench
 
