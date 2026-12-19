@@ -1786,22 +1786,25 @@ func _test_spawn_pack_bounds_and_retry() -> void:
 			assert_true(key[0] != gone, "leaving a chunk drops its deferred packs")
 	capped.free()
 
-## Species do not thicken and thin in lockstep: the density noise is salted per species.
-## Phase 361: the owner met animals too often. Over a seeded set of chunks, the mean creatures per chunk of a biome,
-## summed over every species and rolled with the fabric's spawn values exactly as `spawn_for_chunk` rolls them, is at
-## most the new target (55% of the same roll with Phase 360's chances: 0.6, the warden 0.05) and above zero; each
-## species still spawns, fewer than before; and the values the host uses come from the fabric.
-const PHASE_360_CHANCE := 0.6
-const PHASE_360_WARDEN_CHANCE := 0.05
-const PHASE_361_TARGET_SHARE := 0.55
-
+## Phase 361: the owner met animals too often. Over a seeded set of chunks, each species' mean pack members per chunk
+## of its own biome is rolled with the fabric's spawn values exactly as `spawn_for_chunk` rolls them (the roll is keyed
+## by seed, chunk and species, not by the biome, so any chunk stands for one of its biome; the biome gate, the cap and
+## the newcomer grounds are not in it). Summed over the species, the mean is at most the new target (55% of the same
+## roll with Phase 360's chances: 0.6 for every species but the Rift Warden's 0.05; a species added later is compared
+## with 0.6) and above zero; each species still spawns, fewer than before; the host's values come from the fabric.
 func _test_spawn_fewer_animals() -> void:
+	var phase_360_chance := 0.6
+	var phase_360_warden_chance := 0.05
+	var target_share := 0.55
 	var pop: Resource = GameData.WORLD_SYSTEMS.get("CreaturePopulation", null)
 	assert_true(pop != null, "the fabric has a CreaturePopulation world system")
 	if pop == null:
 		return
 	assert_eq(CreaturePopulation.cap(), int(pop.get("populationCap")), "the host cap is the fabric's populationCap")
 	assert_true(CreaturePopulation.cap() > 0 and CreaturePopulation.cap() < 512, "the cap is below Phase 360's 512")
+	assert_eq(CreaturePopulation.FALLBACK_CAP, CreaturePopulation.cap(), "the rig fallback cap matches the fabric")
+	assert_true(is_equal_approx(CreaturePopulation.FALLBACK_MAX_SPAWN_CHANCE, CreaturePopulation.max_spawn_chance()),
+		"the rig fallback ceiling matches the fabric")
 	var host := CreatureSlice.new()
 	assert_eq(host.get_population_cap(), 0, "a bare slice is unbounded until the host sets the cap")
 	host.free()
@@ -1819,7 +1822,7 @@ func _test_spawn_fewer_animals() -> void:
 		assert_true(float(chance) > 0.0 and float(chance) <= CreaturePopulation.max_spawn_chance(),
 			"%s: spawnChance %s is under the fabric ceiling" % [cid, str(chance)])
 		var count := int(res.get("spawnCount"))
-		var old_chance := PHASE_360_WARDEN_CHANCE if cid == "RiftWarden" else PHASE_360_CHANCE
+		var old_chance := phase_360_warden_chance if cid == "RiftWarden" else phase_360_chance
 		var new_sum := 0
 		var old_sum := 0
 		var n := 0
@@ -1838,9 +1841,10 @@ func _test_spawn_fewer_animals() -> void:
 		old_total += old_mean
 		species += 1
 	assert_true(species >= 10, "every species was rolled")
-	assert_true(new_total > 0.0 and new_total <= old_total * PHASE_361_TARGET_SHARE,
-		"all species: %.3f creatures per chunk, at most %.0f%% of Phase 360's %.3f" % [new_total, PHASE_361_TARGET_SHARE * 100.0, old_total])
+	assert_true(new_total > 0.0 and new_total <= old_total * target_share,
+		"all species: %.3f creatures per chunk, at most %.0f%% of Phase 360's %.3f" % [new_total, target_share * 100.0, old_total])
 
+## Species do not thicken and thin in lockstep: the density noise is salted per species.
 func _test_spawn_density_per_species() -> void:
 	var differs := false
 	for x in range(40):

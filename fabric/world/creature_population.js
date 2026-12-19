@@ -20,9 +20,10 @@ function creaturePopulationRefs() {
   const rows = {}
   for (const [k, e] of Object.entries(creatures)) {
     const f = (e && e.fields) || {}
-    if (!f.spawnChance) continue
+    // A creature is any entity with a biome or a pack size: one without spawnChance would spawn with no roll at all.
+    if (!f.spawnChance && !f.spawnCount && !f.biome) continue
     rows[k] = {
-      chance: Number(f.spawnChance.defaultValue),
+      chance: f.spawnChance ? Number(f.spawnChance.defaultValue) : NaN,
       density: f.spawnDensity ? Number(f.spawnDensity.defaultValue) : NaN,
       count: f.spawnCount ? Number(f.spawnCount.defaultValue) : NaN,
     }
@@ -36,9 +37,10 @@ function creaturePopulationProblems(d, refs) {
   if (!(Number.isInteger(d.populationCap) && d.populationCap >= 16)) p.push('populationCap must be an integer >= 16')
   if (!(d.maxSpawnChance > 0 && d.maxSpawnChance <= 1)) p.push('maxSpawnChance must be in (0, 1]')
   const rows = Object.entries(refs.creatures || {})
-  if (!rows.length) p.push('no creature has a spawnChance')
+  if (!rows.length) p.push('no creature has spawn fields')
   for (const [k, r] of rows) {
-    if (!(r.chance > 0 && r.chance <= 1)) p.push(`${k}: spawnChance ${r.chance} must be in (0, 1]`)
+    if (Number.isNaN(r.chance)) p.push(`${k}: has no spawnChance`)
+    else if (!(r.chance > 0 && r.chance <= 1)) p.push(`${k}: spawnChance ${r.chance} must be in (0, 1]`)
     else if (r.chance > d.maxSpawnChance) p.push(`${k}: spawnChance ${r.chance} is above maxSpawnChance ${d.maxSpawnChance}`)
     if (!(r.density >= 0 && r.density <= 1)) p.push(`${k}: spawnDensity ${r.density} must be in 0..1`)
     if (!(Number.isInteger(r.count) && r.count >= 1)) p.push(`${k}: spawnCount ${r.count} must be an integer >= 1`)
