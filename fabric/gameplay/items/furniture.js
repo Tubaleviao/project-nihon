@@ -146,42 +146,42 @@ module.exports = {
 
   // ─── Crafting stations (Phase 268) ─────────────────────────────────────────
   CarpentryBench: stationItem({
-    type: 'carpentry bench', tier: 'novice', weight: 8.0, archetype: 'chest', parts: { box: 'Thornwood', band: 'Ashite' }, relations: ['Thornwood', 'Ashite'],
+    type: 'carpentry bench', tier: 'novice', weight: 8.0, archetype: 'workbench', parts: { top: 'Thornwood', feet: 'Ashite' }, relations: ['Thornwood', 'Ashite'],
     description: 'A work top of lashed branches on stone feet, where logs become planks.',
     goal: 'The first station: made by hand from what the newcomer grounds give (Phase 268)',
   }),
   Forge: stationItem({
-    type: 'forge', tier: 'novice', weight: 15.0, archetype: 'hearth', parts: { base: 'Ashite', fuel: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
+    type: 'forge', tier: 'novice', weight: 15.0, archetype: 'forge', parts: { body: 'Ashite', fuel: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
     description: 'A stone hearth with a plank bellows, hot enough to smelt ferrite.',
     goal: 'The smithing station, built at a carpentry bench (Phase 268)',
   }),
   WritingStation: stationItem({
-    type: 'writing station', weight: 5.0, archetype: 'chest', parts: { box: 'Thornwood', band: 'Duskfiber' }, relations: ['Thornwood', 'Duskfiber'],
+    type: 'writing station', weight: 5.0, archetype: 'desk', parts: { desk: 'Thornwood', shelf: 'Duskfiber' }, relations: ['Thornwood', 'Duskfiber'],
     description: 'A slanted plank desk with a fibre-bound shelf, where a known technology is written into a book.',
     goal: 'The writing station: books are written here, not in the technology window (Phase 332)',
   }),
   MasonryBench: stationItem({
-    type: 'masonry bench', tier: 'apprentice', weight: 12.0, archetype: 'chest', parts: { box: 'Ashite', band: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
+    type: 'masonry bench', tier: 'apprentice', weight: 12.0, archetype: 'masonry', parts: { slab: 'Ashite', frame: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
     description: 'A stone slab on a plank frame for cutting blocks and mixing cement.',
     goal: 'The masonry station, built at a carpentry bench (Phase 268)',
   }),
   AlchemyBench: stationItem({
-    type: 'alchemy bench', tier: 'apprentice', weight: 6.0, archetype: 'chest', parts: { box: 'Thornwood', band: 'Aethermite' }, relations: ['Thornwood', 'Aethermite'],
+    type: 'alchemy bench', tier: 'apprentice', weight: 6.0, archetype: 'alchemy', parts: { table: 'Thornwood', bowls: 'Aethermite' }, relations: ['Thornwood', 'Aethermite'],
     description: 'A plank table set with aethermite-lined bowls for brewing.',
     goal: 'The alchemy station, built at a carpentry bench (Phase 268)',
   }),
   MasterForge: stationItem({
-    type: 'master forge', tier: 'master', weight: 20.0, archetype: 'hearth', parts: { base: 'Ferrite', fuel: 'Ashite' }, relations: ['Ferrite', 'Ashite'],
+    type: 'master forge', tier: 'master', weight: 20.0, archetype: 'forge', parts: { body: 'Ferrite', fuel: 'Ashite' }, relations: ['Ferrite', 'Ashite'],
     description: 'A ferrite-clad forge on cut stone that holds the heat veilsteel needs.',
     goal: 'The master smithing station, built at a forge (Phase 268)',
   }),
   ArcaneForge: stationItem({
-    type: 'arcane forge', tier: 'journeyman', weight: 20.0, archetype: 'hearth', parts: { base: 'Ferrite', fuel: 'Aethermite' }, relations: ['Ferrite', 'Aethermite'],
+    type: 'arcane forge', tier: 'journeyman', weight: 20.0, archetype: 'forge', parts: { body: 'Ferrite', fuel: 'Aethermite' }, relations: ['Ferrite', 'Aethermite'],
     description: 'A ferrite forge fed with aethermite, for binding magic into metal.',
     goal: 'The arcane forging station, built at a forge (Phase 268)',
   }),
   VoidShieldedWorkshop: stationItem({
-    type: 'void-shielded workshop', tier: 'expert', weight: 25.0, archetype: 'chest', parts: { box: 'Veilsteel', band: 'Voidite' }, relations: ['Veilsteel', 'Voidite'],
+    type: 'void-shielded workshop', tier: 'expert', weight: 25.0, archetype: 'workshop', parts: { cabinet: 'Veilsteel', lining: 'Voidite' }, relations: ['Veilsteel', 'Voidite'],
     description: 'A veilsteel cabinet lined with refined voidite, shielded for void work.',
     goal: 'The void smithing station, built at an arcane forge (Phase 268)',
   }),

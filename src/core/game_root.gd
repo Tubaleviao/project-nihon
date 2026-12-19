@@ -381,7 +381,7 @@ func _build_and_boot() -> void:
 	_crafting.station_slice    = _station
 	_station.player_slice      = _player
 	# Headless server (Phase 27): no presentation nodes (Phase 163: no chunk geometry); set BEFORE the slices enter the tree.
-	for presenter in [_creature, _player, _tree, _chat, _character, _carcass]:
+	for presenter in [_creature, _player, _tree, _chat, _character, _carcass, _station]:
 		presenter.render_visuals = not _is_server
 	_voxel.attach_geometry = not _is_server
 	_voxel._build.render_server_surfaces = not _is_server

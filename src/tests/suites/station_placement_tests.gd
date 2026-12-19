@@ -24,6 +24,7 @@ func register() -> void:
 	_run_test("stations: a station's owner and rotation persist, and a client's copy carries no owner", _test_persistence)
 	_run_test("stations: a hotbar box with a station item is a station box, and selecting it arms the player", _test_hotbar_kind)
 	_run_test("stations: every placement notice has text in both catalog columns", _test_catalog)
+	_run_test("stations (366): every placed station draws its own model, foot on the ground; no visuals keeps the box", _test_placed_models)
 
 # ── rig ──────────────────────────────────────────────────────────────────
 
@@ -287,3 +288,37 @@ func _test_catalog() -> void:
 	for k: String in keys:
 		for loc in cats:
 			assert_true(str((cats[loc] as Dictionary).get(k, "")) != "", "%s has %s" % [loc, k])
+
+
+## Phase 366 — a placed station is its placement item's model, not a coloured box: every crafting station type draws a
+## model of its own (no two share one), foot on the ground; the ghost has the same shape; a slice without visuals (the
+## headless server) keeps the box.
+func _test_placed_models() -> void:
+	var st := StationSlice.new()
+	add_child(st)
+	var seen := {}
+	var benches := ["carpentry bench", "forge", "masonry bench", "writing station", "alchemy bench", "master forge",
+		"arcane forge", "void-shielded workshop"]
+	var x := 0.0
+	for type in benches:
+		var id := st.place_station(type, st.snap_to_grid(Vector3(x, 2.0, 0.0)))
+		x += 6.0
+		var marker := st._markers[id] as MeshInstance3D
+		var model := marker.get_node_or_null(StationSlice.MODEL_NODE) as MeshInstance3D
+		assert_true(model != null and model.mesh != null and not model.mesh is BoxMesh, "%s draws a model" % type)
+		assert_true(marker.mesh == null, "%s: no box behind it" % type)
+		if model != null and model.mesh != null:
+			var aabb: AABB = model.mesh.get_aabb()
+			assert_true(absf(aabb.position.y) < 0.05, "%s stands on its foot" % type)
+			assert_eq(model.position, StationSlice.MODEL_FOOT, "%s: the foot is at the marker's floor" % type)
+			assert_false(seen.has(model.mesh), "%s has a model of its own" % type)
+			seen[model.mesh] = type
+	st.show_preview("carpentry bench", Vector3(40.0, 2.0, 0.0), 0, "")
+	assert_true(st._preview.mesh == st.station_model("carpentry bench"), "the ghost has the bench's own shape")
+	st.free()
+	var bare := StationSlice.new()
+	bare.render_visuals = false
+	add_child(bare)
+	var id2 := bare.place_station("carpentry bench", Vector3(0.0, 2.0, 0.0))
+	assert_true((bare._markers[id2] as MeshInstance3D).mesh is BoxMesh, "without visuals the marker is the box")
+	bare.free()
