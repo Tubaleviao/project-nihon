@@ -44,6 +44,7 @@ const workClips    = require('./gameplay/work_clips')
 const stoneTools   = require('./gameplay/stone_tools')
 const fishing      = require('./gameplay/fishing')
 const newcomer     = require('./gameplay/newcomer_grounds')
+const population   = require('./world/creature_population')
 const looseItems   = require('./gameplay/loose_items')
 const clan         = require('./gameplay/clan')
 const structure    = require('./gameplay/structure')
@@ -93,6 +94,7 @@ titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
 fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 322
 newcomer.validateNewcomerGrounds(newcomer.newcomerGroundsData(), newcomer.newcomerGroundsRefs()) // Phase 261
+population.validateCreaturePopulation(population.creaturePopulationData(), population.creaturePopulationRefs()) // Phase 361
 looseItems.validateLooseItems(looseItems.looseItemsData(), looseItems.looseItemsRefs()) // Phase 318
 stations.validateStations(stations.stationsData(), stations.stationsRefs()) // Phase 268
 gearTiers.validateGearTiers(gearTiers.gearTiersData(), gearTiers.gearTiersRefs()) // Phase 229
@@ -451,6 +453,7 @@ module.exports = defineFabric({
       StoneTools:          stoneTools.StoneTools,
       FishingWaters:       fishing.Fishing,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
+      CreaturePopulation:  population.CreaturePopulation,
       LooseItems:          looseItems.LooseItems,
       StationPlacement:    stations.StationPlacement,
       SoundEvents:         sounds.SoundEvents,

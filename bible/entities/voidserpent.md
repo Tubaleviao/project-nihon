@@ -30,7 +30,7 @@ A massive serpentine entity born from void-rift energy given form. Its scales sh
 | `fleeThreshold` | decimal | yes | HP fraction (0–1) below which creature flees |
 | `respawnSeconds` | integer | yes | Seconds before a dead creature respawns |
 | `spawnCount` | integer | yes | PACK size: instances placed together at one spawn point (not a per-chunk count) |
-| `spawnChance` | decimal | yes | Probability (0–1) that a chunk of this creature's biome rolls a pack at all |
+| `spawnChance` | decimal | yes | Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often |
 | `spawnDensity` | decimal | yes | Amplitude (0–1) of the seeded density noise that clusters and thins packs across the world |
 | `biome` | enum (`TemperateForest`, `TemperateGrassland`, `VolcanicBadlands`, `TwilightGrove`, `VoidRift`, `Ocean`, `Beach`, `Desert`, `Tundra`, `Alpine`, `Taiga`, `Savanna`) | yes | Biome this creature belongs to |
 | `carcassMassKg` | decimal | yes | Mass in kg of the body a kill leaves; compared with the carrier's carry capacity |

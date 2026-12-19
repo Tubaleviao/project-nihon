@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:cc6e647e9277c775f7428d0e450cbd1945f07fab6e057d47ed3f65bc621c4d34",
+  "schemaHash": "sha256:7eaa0a6c8f0b0da19c2b6fd8534e9c2a0e0c58883766b3c53a3d389004683c6b",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -51962,6 +51962,45 @@
         "pii": [],
         "gdpr": {}
       },
+      "CreaturePopulation": {
+        "name": "CreaturePopulation",
+        "tags": [
+          "world-system"
+        ],
+        "description": "How many animals live in the world: the host's cap on live creatures and the ceiling on every species' per-chunk spawn chance.",
+        "goal": "Animals are met now and then, not at every step (Phase 361)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "populationCap": {
+            "name": "populationCap",
+            "type": "integer",
+            "description": "Live creature instances a host keeps at once; a pack past it waits",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 256
+          },
+          "maxSpawnChance": {
+            "name": "maxSpawnChance",
+            "type": "decimal",
+            "description": "Ceiling on every creature's spawnChance, 0 to 1",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.35
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "LooseItems": {
         "name": "LooseItems",
         "tags": [
@@ -52636,11 +52675,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -53210,11 +53249,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -53849,11 +53888,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -54433,11 +54472,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -54978,11 +55017,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -55548,11 +55587,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -56120,11 +56159,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -56717,11 +56756,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -57289,11 +57328,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.6
+            "defaultValue": 0.3
           },
           "spawnDensity": {
             "name": "spawnDensity",
@@ -57861,11 +57900,11 @@
           "spawnChance": {
             "name": "spawnChance",
             "type": "decimal",
-            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; kept low so the warden stays rare",
+            "description": "Probability (0–1) that a chunk of this creature's biome rolls a pack at all; kept low so the warden stays rare; Phase 361 halved it from 0.05",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": 0.05
+            "defaultValue": 0.025
           },
           "spawnDensity": {
             "name": "spawnDensity",

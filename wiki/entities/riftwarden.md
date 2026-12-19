@@ -33,7 +33,7 @@ An ancient construct of crystallised voidite that guards the innermost rift boun
 | fleeThreshold | decimal | HP fraction (0–1) below which creature flees; 0 = never flees |
 | respawnSeconds | integer | Seconds before a dead creature respawns |
 | spawnCount | integer | PACK size: instances placed together at one spawn point (not a per-chunk count); singleton per rift zone |
-| spawnChance | decimal | Probability (0–1) that a chunk of this creature's biome rolls a pack at all; kept low so the warden stays rare |
+| spawnChance | decimal | Probability (0–1) that a chunk of this creature's biome rolls a pack at all; kept low so the warden stays rare; Phase 361 halved it from 0.05 |
 | spawnDensity | decimal | Amplitude (0–1) of the seeded density noise that clusters and thins packs across the world |
 | biome | `TemperateForest`, `TemperateGrassland`, `VolcanicBadlands`, `TwilightGrove`, `VoidRift`, `Ocean`, `Beach`, `Desert`, `Tundra`, `Alpine`, `Taiga`, `Savanna` | Biome this creature belongs to |
 | carcassMassKg | decimal | Mass in kg of the body a kill leaves; compared with the carrier's carry capacity |
