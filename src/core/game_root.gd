@@ -196,9 +196,6 @@ var _client_boot_done: bool = false
 ## on the client side, which is the same shape. 60 s: the GDScript builder fallback needs ~18 s on CI.
 const FIRST_RING_TIMEOUT := 60.0
 
-## Host-side global cap on live creature instances (Phase 44); see CreatureSlice.set_population_cap.
-const CREATURE_POPULATION_CAP := 512
-
 ## Phase 42 review pass 3 — the wait is accumulated PER GATE. `_pending_host_boot` and
 ## `_pending_client_boot` are mutually exclusive today (the roles are), so one shared
 ## accumulator only ever counted one of them — but a single variable read by two different
@@ -516,7 +513,7 @@ func _build_and_boot() -> void:
 	_voxel.is_authoritative     = not _is_client
 	_creature.is_authoritative  = not _is_client
 	if not _is_client:
-		_creature.set_population_cap(CREATURE_POPULATION_CAP)
+		_creature.set_population_cap(CreaturePopulation.cap())   # Phase 361: from the fabric
 	_creature_ai.is_authoritative = not _is_client; _battle.is_authoritative = not _is_client   # a client's swing is an attack_intent
 	_tree.is_authoritative      = not _is_client; _loose.is_authoritative = not _is_client; _loot.is_authoritative = not _is_client
 	_market.is_authoritative    = not _is_client

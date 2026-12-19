@@ -617,6 +617,8 @@ jobs:
 
       - name: Check the newcomer-grounds validation rejects bad tables
         run: node tools/check_newcomer_grounds.js
+      - name: Check the creature-population validation rejects bad tables
+        run: node tools/check_creature_population.js
       - name: Check the loose-items validation rejects bad tables
         run: node tools/check_loose_items.js
 

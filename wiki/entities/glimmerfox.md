@@ -33,7 +33,7 @@ A sleek, luminescent fox native to the Twilight Grove whose fur shifts in hue wi
 | fleeThreshold | decimal | HP fraction (0–1) below which creature flees; flees on weapon detect |
 | respawnSeconds | integer | Seconds before a dead creature respawns |
 | spawnCount | integer | PACK size: instances placed together at one spawn point (not a per-chunk count) |
-| spawnChance | decimal | Probability (0–1) that a chunk of this creature's biome rolls a pack at all |
+| spawnChance | decimal | Probability (0–1) that a chunk of this creature's biome rolls a pack at all; Phase 361 halved it from 0.6 so animals are met half as often |
 | spawnDensity | decimal | Amplitude (0–1) of the seeded density noise that clusters and thins packs across the world |
 | biome | `TemperateForest`, `TemperateGrassland`, `VolcanicBadlands`, `TwilightGrove`, `VoidRift`, `Ocean`, `Beach`, `Desert`, `Tundra`, `Alpine`, `Taiga`, `Savanna` | Biome this creature belongs to |
 | carcassMassKg | decimal | Mass in kg of the body a kill leaves; compared with the carrier's carry capacity |
