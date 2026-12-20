@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 363 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,27 +39,30 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 364 | Character first: pick a character, then a local world or a server |
-| 2 | 362 | A progress bar for the research under way |
-| 3 | 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu |
-| 4 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 5 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 6 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 7 | 341 | Eating, drinking and cooking: food and potions do something |
-| 8 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 9 | 338 | Farming: tilled soil, seeds and a harvest |
-| 10 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 11 | 348 | Creatures keep hours: day, night and dusk activity |
-| 12 | 350 | Light in the dark: torches, campfires and lanterns |
-| 13 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 14 | 345 | Blocking players and letters to offline friends |
-| 15 | 346 | Rebind every control from the controls window |
-| 16 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 17 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 18 | 351 | Signs: placed boards that carry a short text |
-| 19 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
+| 2 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 3 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 4 | 341 | Eating, drinking and cooking: food and potions do something |
+| 5 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 6 | 338 | Farming: tilled soil, seeds and a harvest |
+| 7 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 8 | 348 | Creatures keep hours: day, night and dusk activity |
+| 9 | 350 | Light in the dark: torches, campfires and lanterns |
+| 10 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 11 | 345 | Blocking players and letters to offline friends |
+| 12 | 346 | Rebind every control from the controls window |
+| 13 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 14 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 15 | 351 | Signs: placed boards that carry a short text |
+| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **364, 362 and 277 done.** 364 (character first, PR #920) and 362 (the research bar, PR #911) landed without leaving
+  this list; 277 closed the three sound gaps: other players' footsteps from their synced position
+  (`AudioWiring.remote_step`, a jump past `SNAP_METRES` is not walked), rock underfoot on natural ground steeper than
+  the fabric's `footsteps.slope.maxDegrees`, and the fabric's `music` table (`music.menu` on the main menu,
+  cross-faded to and from the world's track).
 
 - **353–362 added first (owner, 2026-12-17).** The eighth playtest set, filed from Telegram at high priority, in the
   owner's order. Phase 356 is a regression of Phase 280 (done: `src/character/held_item.gd`): the owner saw no axe in
@@ -2818,16 +2821,19 @@ the event table and the `Sound` API from Phase 275 as they are; new events get p
   music and ambience at once, so this phase replaces that cut with a fade into the menu track. The dedicated server
   still plays nothing.
 
-**Acceptance criteria**
-- `npm run validate`, `check-drift`, `node tools/check_sounds.js` and `python3 tools/gen_placeholder_audio.py
+**Acceptance criteria** (done: `remote_step`, `footstep_event_at`, `start_menu_music` in `src/audio/audio_wiring.gd`,
+the `slope` and `music` tables in `fabric/gameplay/sounds.js`, the Phase 277 tests in
+`src/tests/suites/sound_wiring_tests.gd`, `src/tests/net_harness_audio.gd`)
+- [x] `npm run validate`, `check-drift`, `node tools/check_sounds.js` and `python3 tools/gen_placeholder_audio.py
   --check` pass; the validator rejects a slope threshold outside 0–90°.
-- Suite tests (through `Sound.trace`, not audible output): a remote player walking 3.2 m on grass fires two
+- [x] Suite tests (through `Sound.trace`, not audible output): a remote player walking 3.2 m on grass fires two
   `footstep.grass` events at its position; a remote player beyond `maxDistance` fires none; a teleport fires none; a
   step on a slope above the threshold picks `stone`, one below keeps the biome surface; the menu starts its track
   and loading a world cross-fades to the world track; leaving to the menu fades back to it
   instead of cutting; a server boot plays nothing.
-- Net harness step: the second client hears (traces) the first client's footsteps.
-- No new user-facing strings, or every new one is in both locales.
+- [x] Net harness step (`remote_footsteps`): the second client hears (traces) the first client's footsteps (the
+  harness's one client traces the host's body).
+- [x] No new user-facing strings, or every new one is in both locales.
 
 ## Phase 278 — Rocks and branches that look like rocks and branches
 

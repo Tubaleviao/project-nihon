@@ -83,6 +83,10 @@ func open_if_no_boot_args() -> bool:
 	root.add_child(menu)
 	menu.show_notice(notice, notice_args)
 	menu.start_requested.connect(start)
+	# Phase 277 — the menu's music (cross-fading from the world's track when the player has just left a world);
+	# a headless menu (the harness's menu join) stays silent.
+	root._audio_wiring.apply_boot_role(false, DisplayServer.get_name() == "headless")
+	root._audio_wiring.start_menu_music()
 	print("[Menu] main menu open")
 	var join_addr := menu_join_address(boot_user_args())
 	if join_addr != "":

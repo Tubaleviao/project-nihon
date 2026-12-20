@@ -2,7 +2,8 @@
 // Phase 275 — proves the sound-event validator rejects bad tables: a key outside the layout, a wrong bus, a
 // positional UI sound, variants on a looping file, a 3d sound with no range, an unknown item/creature/biome, a
 // shared key, a bad id or bus list; Phase 276: a footstep surface table that misses a terrain material, names an
-// unknown one or a surface with no event; the shipped table passes. Also pins the file-name rule.
+// unknown one or a surface with no event; Phase 277: a slope threshold outside 0–90°, a slope surface with no event, a
+// music table naming no music event; the shipped table passes. Also pins the file-name rule.
 //   node tools/check_sounds.js
 'use strict';
 const s = require('../fabric/gameplay/sounds');
@@ -43,6 +44,16 @@ expect('an unknown terrain material fails', (d) => { d.footsteps.terrain.Terrain
 expect('a surface with no footstep event fails', (d) => { d.footsteps.terrain.TerrainMud = 'mud'; }, /surface "mud" has no footstep\.mud event/);
 expect('a block surface with no footstep event fails', (d) => { d.footsteps.block = 'wood'; }, /footsteps block: surface "wood"/);
 expect('a footstep event off its surface key fails', (d) => { ev(d, 'footstep.sand').key = 'sounds/sfx/player/footsteps/beach'; }, /footstep\.sand must use the key/);
+// Phase 277 — the cliff rule and the music table.
+expect('a slope threshold above 90 fails', (d) => { d.footsteps.slope.maxDegrees = 91; }, /maxDegrees must be in \[0, 90\]/);
+expect('a negative slope threshold fails', (d) => { d.footsteps.slope.maxDegrees = -1; }, /maxDegrees must be in \[0, 90\]/);
+expect('a missing slope rule fails', (d) => { delete d.footsteps.slope; }, /slope \{ maxDegrees, surface \} is missing/);
+expect('a slope surface with no event fails', (d) => { d.footsteps.slope.surface = 'scree'; }, /footsteps slope: surface "scree"/);
+expect('a menu track that is no event fails', (d) => { d.music.menu = 'music.lullaby'; }, /music menu: "music\.lullaby" is not a sound event/);
+expect('a world track that is not music fails', (d) => { d.music.world = 'ui.click'; }, /music world: ui\.click is not a music event/);
+expect('a music event that does not loop fails', (d) => { ev(d, 'music.menu').loop = false; }, /music menu: music\.menu must loop on the Music bus|must have loop true/);
+expect('an unknown slope field fails', (d) => { d.footsteps.slope.minDegrees = 3; }, /footsteps slope: unknown field "minDegrees"/);
+expect('an unknown music place fails', (d) => { d.music.credits = 'music.menu'; }, /unknown place "credits"/);
 const files = s.soundFiles({ key: 'sounds/sfx/world/door', variants: 3 });
 report('sfx variants are <key>_01.. files', JSON.stringify(files) === JSON.stringify(
   ['sounds/sfx/world/door_01.ogg.raw', 'sounds/sfx/world/door_02.ogg.raw', 'sounds/sfx/world/door_03.ogg.raw']), JSON.stringify(files));

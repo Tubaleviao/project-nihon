@@ -9,6 +9,7 @@ const GameRoot := preload("res://src/core/game_root.gd")
 const RootSwap := preload("res://src/menu/root_swap.gd")
 const MainMenu := preload("res://src/menu/main_menu.gd")
 const MenuWiring := preload("res://src/menu/menu_wiring.gd")
+const AudioWiring := preload("res://src/audio/audio_wiring.gd")   # Phase 277
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
 const RecentServers := preload("res://src/menu/recent_servers.gd")
 const NetAddress := preload("res://src/networking/net_address.gd")
@@ -202,8 +203,13 @@ func _test_exit_on_listen_host() -> void:
 	Sound.play_loop("ambience", "ambience.TemperateForest", 0.0)
 	assert_eq(Sound.channel_event("music"), "music.main_theme", "the world's music plays")
 	var fresh: GameRoot = RootSwap.back_to_menu(parent, root, "")
-	assert_true(Sound.channel_event("music") == "" and Sound.channel_event("ambience") == "", "back on the menu, both loops stopped")
-	assert_true(Sound.playing("music.main_theme").is_empty() and Sound.playing("ambience.TemperateForest").is_empty(), "and freed")
+	# Phase 277 — not a cut: the world's music fades back into the menu track and the ambience fades out.
+	assert_eq(Sound.channel_event("music"), AudioWiring.menu_music(), "back on the menu, the music is the menu's track")
+	assert_eq(Sound.channel_event("ambience"), "", "and the ambience is off")
+	assert_true(Sound.playing("music.main_theme").size() == 1 and Sound.playing("ambience.TemperateForest").size() == 1, "both world loops are still fading out")
+	Sound.step_fades(maxf(AudioWiring.MUSIC_FADE, AudioWiring.AMBIENCE_FADE))
+	assert_true(Sound.playing("music.main_theme").is_empty() and Sound.playing("ambience.TemperateForest").is_empty(), "and freed once their fades end")
+	Sound.stop_all()
 	Sound.enabled = was_enabled
 	assert_false(is_instance_valid(root), "the world's root is freed")
 	assert_eq(parent.get_child_count(), 1, "one root is left")

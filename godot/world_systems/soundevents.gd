@@ -8,3 +8,4 @@ extends Resource
 @export var events: Dictionary
 @export var files: Dictionary
 @export var footsteps: Dictionary
+@export var music: Dictionary

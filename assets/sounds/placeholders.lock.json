@@ -8,6 +8,10 @@
       "ogg": "5df4d8194ab79881ff495efa3e012a5579d6519b0b6b7ab791ab4ad5c7087334",
       "pcm": "2662bc57d3bff73c57cf112ab2fa29c1c17b1abad5c56e620d88805016be4f8a"
     },
+    "sounds/music/menu.ogg.raw": {
+      "ogg": "9768b38d48e43fceb2b7cb30ae42123ecce787e65e296cba4f1154c641449430",
+      "pcm": "abb8add08ca52bd70c624eb1a52b802ba833b4aee9136003e7c256709d0b6915"
+    },
     "sounds/sfx/creatures/GraywolfPack/attack_01.ogg.raw": {
       "ogg": "af3f5d6c91139d5dfe4e3290628956b689b3a5167ffdba8f208fe20bfdbb30dd",
       "pcm": "d1b1c91e5baeb7ac08d7c3de5a9b404231ae45607a45593b784f95d857b0d5f5"
