@@ -9,6 +9,8 @@ const BarberRules := preload("res://src/character/barber_rules.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
 
+const UiSliceScript := preload("res://src/ui/ui_slice.gd")
+
 const AT := Vector3(10.5, 2.125, 10.5)
 
 func register() -> void:
@@ -19,6 +21,7 @@ func register() -> void:
 	_run_test("barber: every dye paints creation colours and every creation colour has a dye", _test_dyes)
 	_run_test("barber: every label and refusal key is in both locales", _test_keys)
 	_run_test("barber: the host rate-limits one player's intents", _test_rate)
+	_run_test("barber: the Barber window greys the styles with the reason away from a bench or scissors", _test_window)
 	_run_test("barber: the wire binds the connection's player and a client forwards", _test_wire)
 
 func _rig(near: bool = true) -> Dictionary:
@@ -169,3 +172,28 @@ func _test_wire() -> void:
 	c.set_transport(MemoryTransport.new([1]))
 	assert_true(GameBus.barber_intent.is_connected(c._m2.forward_barber_intent), "a client forwards barber intents")
 	c.free()
+
+func _test_window() -> void:
+	var ui := UiSliceScript.new()
+	ui._creation_state = { "state": CreationRules.STATE_CREATED, "name": "Mira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": CreationRules.color_options()[0] }
+	var inv := InventorySlice.new()
+	ui.inventory_slice = inv
+	var bench := { "near": false }
+	var win: Control = load("res://src/ui/barber_window.gd").new()
+	win.setup(ui)
+	var rows: Array = win.style_rows()
+	assert_eq(rows.size(), CreationRules.hair_options("feminine").size(), "every style of the player's gender is listed")
+	assert_true(rows.all(func(r: Dictionary) -> bool: return not bool(r["enabled"])), "without scissors every style is greyed")
+	assert_eq(win.style_hint_key(), "barber.refused.needs_scissors", "and the reason is the scissors")
+	assert_true(inv.add_item("Scissors", 1), "scissors in the pack")
+	assert_eq(win.style_hint_key(), "barber.refused.needs_stylist_bench", "scissors but no bench in reach: the reason is the bench")
+	assert_true(win.style_rows().all(func(r: Dictionary) -> bool: return not bool(r["enabled"])), "the styles stay greyed away from a bench")
+	var colors: Array = win.color_rows()
+	assert_eq(colors.size(), CreationRules.color_options().size(), "every creation colour is listed")
+	assert_true(colors.all(func(r: Dictionary) -> bool: return not bool(r["enabled"])), "no dye: every colour is greyed")
+	assert_true(inv.add_item(BarberRules.dye_for(CreationRules.color_options()[4]), 1), "a dye in the pack")
+	assert_true(win.color_rows().any(func(r: Dictionary) -> bool: return bool(r["enabled"])), "the colours of that dye's family are offered")
+	bench["near"] = false
+	win.free()
+	inv.free()
+	ui.free()

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,24 +39,27 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 2 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 3 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 4 | 341 | Eating, drinking and cooking: food and potions do something |
-| 5 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 6 | 338 | Farming: tilled soil, seeds and a harvest |
-| 7 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 8 | 348 | Creatures keep hours: day, night and dusk activity |
-| 9 | 350 | Light in the dark: torches, campfires and lanterns |
-| 10 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 11 | 345 | Blocking players and letters to offline friends |
-| 12 | 346 | Rebind every control from the controls window |
-| 13 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 14 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 15 | 351 | Signs: placed boards that carry a short text |
-| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 2 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 3 | 341 | Eating, drinking and cooking: food and potions do something |
+| 4 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 5 | 338 | Farming: tilled soil, seeds and a harvest |
+| 6 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 7 | 348 | Creatures keep hours: day, night and dusk activity |
+| 8 | 350 | Light in the dark: torches, campfires and lanterns |
+| 9 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 10 | 345 | Blocking players and letters to offline friends |
+| 11 | 346 | Rebind every control from the controls window |
+| 12 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 13 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 14 | 351 | Signs: placed boards that carry a short text |
+| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **236 done.** Scissors, six hair dyes and the Stylist Bench change a hair style or colour after creation
+  (`BarberSlice`, `BarberRules`, the fabric's `Barber` table and `src/ui/barber_window.gd`); the host checks the item and
+  the bench in reach.
 
 - **364, 362 and 277 done.** 364 (character first, PR #920) and 362 (the research bar, PR #911) landed without leaving
   this list; 277 closed the three sound gaps: other players' footsteps from their synced position
@@ -2654,7 +2657,7 @@ never emptied.
 
 **Done (2026-12-18).**
 
-## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench
+## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench (done)
 
 Decided by the owner on 2026-11-06 (Deferred): not the creation screen, but a separate screen, open
 only to a player who has crafted scissors (style) or dye (colour). Un-parked on 2026-12-17, when the owner added
@@ -2677,7 +2680,8 @@ that a hair style is changed only at a **Stylist Bench**, a placed station like 
 - Labels and refusals (`needs_scissors`, `needs_dye`, `needs_stylist_bench`) are `I18n.t()` keys in `en` and
   `pt_BR`; the bench refusal uses `writing.refused.station_required`'s pattern (`{0}` = the station's content key).
 
-**Acceptance criteria**
+**Acceptance criteria** (done: `fabric/gameplay/barber.js`, `tools/check_barber.js`, `src/character/barber_{rules,slice}.gd`,
+`src/ui/barber_window.gd`, `src/tests/suites/barber_tests.gd`, `src/tests/net_harness_barber.gd`)
 - `npm run validate` and `check-drift` pass; a `tools/check_barber.js` rejects a dye whose colour is
   not a creation colour and a fabric without a `stylist bench` station and its placement item, and CI runs it.
 - A suite test changes the hair style with scissors at a Stylist Bench (durability drops by one) and the colour
@@ -2687,8 +2691,8 @@ that a hair style is changed only at a **Stylist Bench**, a placed station like 
   style or colour id not in the table.
 - A suite test asserts the Stylist Bench is built at a carpentry bench and placed like the other stations.
 - A suite test asserts every Barber label and refusal key exists in both `en` and `pt_BR`.
-- A net harness step: a client changes its hair colour and a second client sees the new colour on
-  that body.
+- A net harness step: a client changes its hair colour and a second viewer sees the new colour on
+  that body (the harness runs one client process, so the viewer is the host, whose record tells every peer in range).
 
 Related: #356 (confirm the hair/eye/beard colour-mask mapping against the production art) checks the same colour
 regions a dye changes.
