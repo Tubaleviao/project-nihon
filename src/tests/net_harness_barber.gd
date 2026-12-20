@@ -16,7 +16,8 @@ func barber_color_synced(h: Node) -> void:
 		await _client(h)
 
 func _host(h: Node) -> void:
-	var pid: String = h._bound_id()
+	await h._await_settle(1.0 * h._time_scale)
+	var pid: String = h._live_bound_id()
 	if pid == "":
 		h._report(TAG, "fail", "no_connected_peer")
 		return
@@ -24,12 +25,13 @@ func _host(h: Node) -> void:
 	if bag == null or not bag.add_item(DYE, 1):
 		h._report(TAG, "fail", "grant_failed")
 		return
-	GameBus.inventory_synced.emit(pid, bag.get_contents(), {})
+	h._root._chest_wiring._push_inventory(pid)
 	var ok: bool = await h._await_until(func(): return int(h._root._registry.look_of(pid).get("hairColor", -1)) == COLOR, h._step_timeout() * 2.0)
 	var used: bool = ok and int(bag.get_item_count(DYE)) == 0
 	h._report(TAG, h.verdict(ok and used, true), DETAIL if ok and used else ("colour_not_changed-%s" % str(h._root._registry.look_of(pid).get("hairColor", -1)) if not ok else "dye_not_used"))
 
 func _client(h: Node) -> void:
+	await h._await_settle(1.0 * h._time_scale)
 	var held: bool = await h._await_until(func(): return int(h._root._inventory.get_item_count(DYE)) > 0, h._step_timeout())
 	if not held:
 		h._report(TAG, "fail", "dye_not_received")

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:43b10b413a63e073e4022d470385656f4f2d14f747718b9a2d9dca133a19add5",
+  "schemaHash": "sha256:ff7f882950bee0ff0dc087cfb3162db90f72f8823cd4d788cdcc9050e3b83526",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -29732,7 +29732,7 @@
               "archetype": "desk",
               "parts": {
                 "desk": "Thornwood",
-                "shelf": "Duskfiber"
+                "shelf": "Ashite"
               },
               "scale": 1
             }
@@ -29753,10 +29753,10 @@
             "kind": "hasOne",
             "target": "Thornwood"
           },
-          "duskfiber": {
-            "name": "duskfiber",
+          "ashite": {
+            "name": "ashite",
             "kind": "hasOne",
-            "target": "Duskfiber"
+            "target": "Ashite"
           }
         },
         "behaviors": {
@@ -30145,7 +30145,7 @@
             "defaultValue": {
               "archetype": "potion",
               "parts": {
-                "glass": "Sand",
+                "glass": "Snow",
                 "liquid": "Duskfiber"
               },
               "scale": 1
@@ -30305,7 +30305,7 @@
             "defaultValue": {
               "archetype": "potion",
               "parts": {
-                "glass": "Sand",
+                "glass": "Snow",
                 "liquid": "Thornwood"
               },
               "scale": 1
@@ -30465,7 +30465,7 @@
             "defaultValue": {
               "archetype": "potion",
               "parts": {
-                "glass": "Sand",
+                "glass": "Snow",
                 "liquid": "Aethermite"
               },
               "scale": 1
@@ -30625,7 +30625,7 @@
             "defaultValue": {
               "archetype": "potion",
               "parts": {
-                "glass": "Sand",
+                "glass": "Snow",
                 "liquid": "Lumenfite"
               },
               "scale": 1
@@ -30785,7 +30785,7 @@
             "defaultValue": {
               "archetype": "potion",
               "parts": {
-                "glass": "Sand",
+                "glass": "Snow",
                 "liquid": "Snow"
               },
               "scale": 1
@@ -30945,7 +30945,7 @@
             "defaultValue": {
               "archetype": "potion",
               "parts": {
-                "glass": "Sand",
+                "glass": "Snow",
                 "liquid": "Grass"
               },
               "scale": 1

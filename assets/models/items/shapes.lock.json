@@ -432,7 +432,7 @@
     "ChestnutHairDye": {
       "archetype": "potion",
       "scale": 1,
-      "hash": "95f7160a75bd8c3b"
+      "hash": "76128d90d428300f"
     },
     "Door": {
       "archetype": "door",
@@ -442,7 +442,7 @@
     "DuskHairDye": {
       "archetype": "potion",
       "scale": 1,
-      "hash": "69b42fd882b5f325"
+      "hash": "3c2fd467e57bc22a"
     },
     "DuskfiberCloak": {
       "archetype": "cloak",
@@ -452,7 +452,7 @@
     "EmberHairDye": {
       "archetype": "potion",
       "scale": 1,
-      "hash": "888f7b64a255747f"
+      "hash": "b979ec883abe2cb6"
     },
     "EnchantedAethermiteShard": {
       "archetype": "shard",
@@ -507,12 +507,12 @@
     "FrostHairDye": {
       "archetype": "potion",
       "scale": 1,
-      "hash": "c0080878b126c242"
+      "hash": "3685d3ad8659499e"
     },
     "GoldHairDye": {
       "archetype": "potion",
       "scale": 1,
-      "hash": "47fea5ec6bc98807"
+      "hash": "0431c47d1a910c23"
     },
     "Hearth": {
       "archetype": "hearth",
@@ -552,7 +552,7 @@
     "NightHairDye": {
       "archetype": "potion",
       "scale": 1,
-      "hash": "75fd1eac01323bb1"
+      "hash": "8d8c9a0cc8f186ad"
     },
     "NoviceTunic": {
       "archetype": "chestplate",
@@ -617,7 +617,7 @@
     "StylistBench": {
       "archetype": "desk",
       "scale": 1,
-      "hash": "16c7948d797a8953"
+      "hash": "f6464bf437a847f8"
     },
     "ThornwoodPlank": {
       "archetype": "plank",

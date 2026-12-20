@@ -161,7 +161,7 @@ module.exports = {
     goal: 'The writing station: books are written here, not in the technology window (Phase 332)',
   }),
   StylistBench: stationItem({
-    type: 'stylist bench', weight: 6.0, archetype: 'desk', parts: { desk: 'Thornwood', shelf: 'Duskfiber' }, relations: ['Thornwood', 'Duskfiber'],
+    type: 'stylist bench', weight: 6.0, archetype: 'desk', parts: { desk: 'Thornwood', shelf: 'Ashite' }, relations: ['Thornwood', 'Ashite'],
     description: 'A plank bench with a fibre-bound shelf of combs, where hair is cut into another style.',
     goal: 'The stylist bench: a hair style is changed here with scissors (Phase 236)',
   }),

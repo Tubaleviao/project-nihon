@@ -2595,8 +2595,7 @@ func _step_attributes_synced() -> void:
 	var ok := got and max_hp_ok and strength_ok
 	_report("attributes_synced", verdict(ok, true), DETAIL if ok else ("not_received" if not got else ("max_hp_stale" if not max_hp_ok else "claim_applied")))
 
-## Phase 181 — the names and the look the creation step uses. The host's own player takes HOST_NAME; the client
-## then asks for the same name case-folded (refused as taken) and takes CLIENT_NAME.
+## Phase 181 — the names and the look the creation step uses: the host's player takes HOST_NAME, the client asks for it case-folded (refused as taken), then takes CLIENT_NAME.
 const HOST_NAME := "Akira"
 const HOST_LOOK := { "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129 }
 const CLIENT_NAME := "Renée"
@@ -2607,8 +2606,7 @@ var _creations_seen: Array = []
 func _on_creation_resolved(_player_id: String, action: String, reason: String, _state: Dictionary) -> void:
 	_creations_seen.append([action, reason])
 
-## Phase 181 — `create_character` over the socket. The host's own player creates a character first; the client
-## sees that player's look (the gender preset and hair colour on its avatar) and nameplate, asks for the same
+## Phase 181 — `create_character` over the socket. The host's own player creates a character first; the client sees that player's look and nameplate, asks for the same
 ## name case-folded and is refused with `name_taken`, then creates its own, which the host records.
 func _step_create_character() -> void:
 	const DETAIL := "taken-refused-look-and-nameplate-seen"

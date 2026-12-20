@@ -27,7 +27,7 @@ A plank bench with a fibre-bound shelf of combs, where hair is cut into another 
 | Name | Kind | Target |
 | ---- | ---- | ------ |
 | thornwood | hasOne | [Thornwood](thornwood.md) |
-| duskfiber | hasOne | [Duskfiber](duskfiber.md) |
+| ashite | hasOne | [Ashite](ashite.md) |
 
 ## States
 

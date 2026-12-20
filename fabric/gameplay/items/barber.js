@@ -14,7 +14,7 @@ const dye = (key, liquid) => defineEntity({
     weight:    { type: 'decimal', description: 'kg per flask', defaultValue: 0.2 },
     rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
     stackable: { type: 'boolean', description: 'True; stacks in the pack', defaultValue: true },
-    shape: itemShape({ archetype: 'potion', parts: { glass: 'Sand', liquid } }),
+    shape: itemShape({ archetype: 'potion', parts: { glass: 'Snow', liquid } }),
     durability: { type: 'integer', description: 'Potency', defaultValue: 100 },
   },
   relations: {},
