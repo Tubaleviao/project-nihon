@@ -158,6 +158,7 @@ func run() -> void:
 	var digger := StressClanRules.MEMBERS - 1
 	for i in range(StressClanRules.MEMBERS):
 		if i != digger:
+			await _hold_item(i, "StoneShovel")   # Phase 363: no bare-hands digging, a shovel in hand digs soil
 			for k in range(MASON_DIGS if i == mason else SOIL_DIGS):
 				await _dig_soil(i, k)
 	await _dig_ferrite(digger)
@@ -207,7 +208,7 @@ func run() -> void:
 		_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x" })
 		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
 	var traded := await _until(func(): return _seen("trade"), 10.0)
-	_beat("trade", "host completed %d trade(s); offered %s" % [int(live().get("world", {}).get("trades", 0)), JSON.stringify(held)], traded)
+	_beat("trade", "host completed %d trade(s); offered %s; request opened %s" % [int(live().get("world", {}).get("trades", 0)), JSON.stringify(held), str(opened)], traded)
 	await _walk(giver, Vector2(giver_home.x, giver_home.z))
 	# build: bot 0 builds as the clan (`/buildas clan`) and stacks soil beside the dug column.
 	var builder := FOUNDER
@@ -387,7 +388,8 @@ func _dig_ferrite(i: int) -> void:
 	(bots[i] as Dictionary)["hold"] = true
 	await _pick_loose(i, { "Branch": 1, "LooseStone": 2 }, "loose_home")
 	await _craft(i, "RecipeStonePick", "StonePick")
-	await _hold_item(i, "StonePick")   # Phase 309: work reads the held item only
+	await _hold_item(i, "StoneShovel")   # Phase 363: soil needs the shovel, rock and ore the pick; the dig loop swaps on a refusal
+	var tool := "StoneShovel"
 	await _until(func(): return not (live().get("world", {}).get("ferrite", []) as Array).is_empty(), 20.0)
 	var f: Array = live().get("world", {}).get("ferrite", [])
 	print("[Clan] digger: StonePick %d, Ferrite aim %s" % [_count(pid, "StonePick"), str(f)])
@@ -421,7 +423,10 @@ func _dig_ferrite(i: int) -> void:
 		await _hold_work([[i, "block", "", pos]])
 		_slice(i).send_edit("mine", pos, Vector3.UP)
 		# The next aim reads the runs: wait until they show this dig, so it does not aim at a face already dug away.
-		await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE or live().get("world", {}).get("ferrite_runs", []) != runs_before, 4.0)
+		var moved := await _until(func(): return _count(pid, "Ferrite") >= SMITH_FERRITE or live().get("world", {}).get("ferrite_runs", []) != runs_before, 4.0)
+		if not moved:   # refused for the wrong tool in hand: swap shovel and pick
+			tool = "StonePick" if tool == "StoneShovel" else "StoneShovel"
+			await _hold_item(i, tool)
 		print("[Clan] digger dig %d: Ferrite %d, pack %s" % [k, _count(pid, "Ferrite"), JSON.stringify(live().get("world", {}).get("inventories", {}).get(pid, {}))])
 
 ## Bot `i` drops every ground material in its pack but `keep`, and waits until the host shows them gone.
