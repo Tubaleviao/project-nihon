@@ -772,10 +772,11 @@ func redraw() -> void:
 			var basis := Basis(Vector3.UP, float(look["yaw"])).scaled(Vector3.ONE * float(look["scale"]))
 			var bb: AABB = mm2.mesh.get_aabb()
 			var foot := foot_of(basis, bb)
+			var centre := foot_centre_of(basis, bb)
 			var lift := seat_lift(basis, bb)
-			var y := _item_y(id, xz, p.y, float(list[i][2]), foot)
+			var y := _item_y(id, xz, p.y, float(list[i][2]), foot, centre)
 			mm2.set_instance_transform(i, Transform3D(basis, Vector3(dx, y + lift, dz)))
-			var rec := [mm2, i, id, xz, basis, dx, dz, foot, lift]
+			var rec := [mm2, i, id, xz, basis, dx, dz, foot, lift, centre]   # REC_SIZE fields, see `_continue_reads`
 			_drawn.append(rec)
 			if not _draw_y.has(id) and not _surfaces.is_empty():
 				_unread.append(rec)
@@ -800,6 +801,10 @@ func _reread_ground() -> void:
 	_unread = _drawn.filter(func(e: Array) -> bool: return not _draw_y.has(str(e[2])))
 	_continue_reads()
 
+## A drawn record, as `redraw` appends it to `_drawn` (and `_unread`): `[multimesh, instance, id, xz, basis, dx, dz,
+## foot, lift, centre]`. #914: every record carries all ten; there is no shorter legacy form to fall back on.
+const REC_SIZE := 10
+
 ## Read the drawn height of the items the last redraw left unread, within the time budget, and move their instances.
 func _continue_reads() -> void:
 	_since_continue = 0.0
@@ -815,19 +820,25 @@ func _continue_reads() -> void:
 			continue
 		var mm: MultiMesh = e[0]
 		var id: String = e[2]
-		var y := _item_y(id, e[3], 0.0, NAN, e[7] if e.size() > 7 else Vector2.ZERO)
+		var y := _item_y(id, e[3], 0.0, NAN, e[7], e[9])
 		if not _draw_y.has(id):
 			left.append(e)
 			continue
 		if int(e[1]) < mm.instance_count:
-			mm.set_instance_transform(int(e[1]), Transform3D(e[4], Vector3(float(e[5]), y + (float(e[8]) if e.size() > 8 else 0.09), float(e[6]))))
+			mm.set_instance_transform(int(e[1]), Transform3D(e[4], Vector3(float(e[5]), y + float(e[8]), float(e[6]))))
 	_unread = left
 	_more_to_read = not _unread.is_empty()
 
 ## The y an item is drawn at (Phase 305): the drawn ground when a mesh is there, else the generator. Reading the
 ## drawn surface costs ~0.6 ms an item, so the heights are kept per item until a surface is drawn, and a redraw
 ## reads at most DRAW_BUDGET_US of them: the rest stand on the generator's height until the next redraw.
-func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NAN, foot: Vector2 = Vector2.ZERO) -> float:
+## `foot` is half the footprint's long axis and `centre` the footprint's middle off the item's origin (both scene xz,
+## from `foot_of` / `foot_centre_of`); the footprint is sampled at `xz + centre` and its two ends.
+## #914: the ends are read from the drawn mesh only where the drawn centre differs from the generator's by more than
+## CENTRE_MATCH (a dig, a placed block, a mesh not yet in step): elsewhere the drawn ground follows the generator,
+## so the ends are asked of the generator, which costs nothing like a mesh read. One drawn read per item then, not three.
+func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NAN, foot: Vector2 = Vector2.ZERO,
+		centre: Vector2 = Vector2.ZERO) -> float:
 	if not height_fn.is_valid():
 		return fallback
 	if _draw_y.has(id):
@@ -837,15 +848,30 @@ func _item_y(id: String, xz: Vector2, fallback: float, known_logical: float = NA
 		if not _surfaces.is_empty():
 			_more_to_read = true
 		return logical
-	var h := DrawnGround.height_in(_surfaces, _origin, xz)
+	var mid := xz + centre
+	var mid_logical := logical if centre == Vector2.ZERO else float(height_fn.call(mid))
+	var h := DrawnGround.height_in(_surfaces, _origin, mid)
+	_last_end_reads = 0
 	if not is_nan(h) and foot != Vector2.ZERO:   # Phase 354: the lowest sample under the footprint, so a slope is touched at both ends
-		for sgn in [-1.0, 1.0]:
-			var h2 := DrawnGround.height_in(_surfaces, _origin, xz + foot * sgn)
+		var drawn_ends := absf(h - mid_logical) > CENTRE_MATCH
+		for sgn: float in [-1.0, 1.0]:
+			var at := mid + foot * sgn
+			var h2: float
+			if drawn_ends:
+				h2 = DrawnGround.height_in(_surfaces, _origin, at)
+				_last_end_reads += 1
+			else:
+				h2 = float(height_fn.call(at)) + (h - mid_logical)   # the generator's slope, on the drawn centre's level
 			if not is_nan(h2):
 				h = minf(h, h2)
 	var y := h if not is_nan(h) and absf(h - logical) <= 16.0 else logical   # a mesh far off the ground (an overhang) is not it
 	_draw_y[id] = { "xz": xz, "y": y }
 	return y
+
+## #914 — metres: a drawn centre this close to the generator's height has its footprint's ends read from the generator.
+const CENTRE_MATCH := 0.05
+## How many footprint ends the last `_item_y` read from the drawn mesh (0 or 2; the suite checks the saving).
+var _last_end_reads := 0
 
 ## Phase 354: seat depth, m: an instance's lowest point sits this far under the lowest drawn ground under it.
 const SEAT_SINK := 0.03
@@ -855,6 +881,12 @@ static func foot_of(basis: Basis, bb: AABB) -> Vector2:
 	var axis := Vector3.RIGHT if bb.size.x >= bb.size.z else Vector3.BACK
 	var half: Vector3 = basis * (axis * maxf(bb.size.x, bb.size.z) * 0.5)
 	return Vector2(half.x, half.z)
+
+## #914 — the middle of the mesh's footprint off the instance's origin, in scene xz, after its basis: zero for a mesh
+## centred on its origin, the AABB centre's offset for an off-centre model, so the footprint's ends fall under the mesh.
+static func foot_centre_of(basis: Basis, bb: AABB) -> Vector2:
+	var c: Vector3 = basis * (bb.position + bb.size * 0.5)
+	return Vector2(c.x, c.z)
 
 ## Height added to the seated ground y so the mesh's bottom ends SEAT_SINK under it.
 static func seat_lift(basis: Basis, bb: AABB) -> float:

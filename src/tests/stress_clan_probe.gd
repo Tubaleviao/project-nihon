@@ -41,7 +41,7 @@ const CLAN_NAME_ARG := "--stress-clan-name"
 ## play can reach: each bot, once its character is created, gets the tools the pre-262 kit gave. The bench and
 ## the forge are not given: the chest chain makes and places its own (Phase 268), and a spare forge in every
 ## pack weighed the smith past its cap, so its loose-item pickups were refused and no chest was made.
-const BOT_TOOLS := [["CarpenterAxe", 1], ["StoneHammer", 1]]
+const BOT_TOOLS := [["CarpenterAxe", 1], ["StoneHammer", 1], ["StoneShovel", 1]]   # Phase 363: soil is dug with a shovel in hand
 
 var out_path := ""
 var stop_path := ""

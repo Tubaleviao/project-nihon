@@ -1284,7 +1284,8 @@ func _work_claimed(sender: int, kind: String, tree_id: String, pos: Vector3, nor
 	var actor: String = sl._actor_id(sender)
 	var t: Dictionary = host.resolve(actor, kind, tree_id, pos, normal, exact)
 	var session: Dictionary = host.sessions.session(actor)
-	if t.is_empty() or not host.claim(actor, str(t["key"]), Time.get_ticks_msec() * 0.001, true, str(t.get("plan", ""))):
+	if t.is_empty() or not host.claim(actor, str(t["key"]), Time.get_ticks_msec() * 0.001, true, str(t.get("plan", "")),
+			str(t.get("stamp", ""))):
 		if not _edit_ack.is_empty():
 			_edit_ack["reason"] = host.claim_refusal(session, t, kind)   # Phase 325: `claimed`, `changed` or `refused`
 		sl.Diag.warn("NetworkingSlice: %s completion from peer %d refused (start check '%s') — dropped" % [kind, sender, str(host.last_refusal)])

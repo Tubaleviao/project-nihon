@@ -45,7 +45,8 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 	var t := resolve(player_id, kind, tree_id, pos, normal, exact)
 	var before := str(sessions.session(player_id).get("target", ""))
 	sessions.prune(now, _target_live)
-	if t.is_empty() or not sessions.start(player_id, str(t["key"]), str(t["action"]), float(t["duration"]), now, str(t.get("plan", ""))):
+	if t.is_empty() or not sessions.start(player_id, str(t["key"]), str(t["action"]), float(t["duration"]), now, str(t.get("plan", "")),
+			str(t.get("stamp", ""))):
 		var why := last_refusal if t.is_empty() else ""
 		if kind == "block" and why != "" and why != "nothing":
 			print("[Dig] start by %s refused: %s %s" % [player_id, why, dig_context(player_id, pos, normal, exact)])
@@ -57,12 +58,23 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 	t["ok"] = true
 	return t
 
-## The target a start or a claim names: `{ key, action, material, duration }` or `{}`.
+## #913 — what a kept job is bound to besides its key: the block's material and span top, so another block at the
+## same key (removed by other means, then placed again) does not resume the old one's progress.
+static func block_stamp(material: String, top: float) -> String:
+	return "%s|%.2f" % [material, top]
+
+## #913 — a host edit of span [`bottom`, `top`] of block tile `tile` (`GameBus.block_span_edited`): what was kept on
+## the blocks it overlaps is dropped.
+func on_tile_edited(tile: Vector2i, bottom: float = -INF, top: float = INF) -> int:
+	return sessions.forget_tile(tile, bottom, top)
+
+## The target a start or a claim names: `{ key, action, material, duration, plan, stamp }` or `{}`.
 func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> Dictionary:
 	last_refusal = ""
 	var material := ""
 	var key := ""
 	var plan := ""
+	var stamp := ""
 	var action := ""
 	var skill_action := ""
 	var inventory: Node = null
@@ -97,6 +109,7 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 			return {}
 		material = str(tgt["material"])
 		key = str(tgt["key"])
+		stamp = block_stamp(material, float(tgt.get("top", 0.0)))
 		action = WorkTime.action_for_material(material)
 		if action == "":
 			action = "mine"
@@ -154,15 +167,16 @@ func resolve(player_id: String, kind: String, tree_id: String, pos: Vector3, nor
 		if not brush.is_empty():
 			duration = maxf(duration, float(brush["seconds"]))
 			plan = str(brush["key"]) + "|" + str(voxel_slice._edit._dig.plan(pos, normal, player_id, exact).get("tool", ""))
-	return { "key": key, "action": action, "material": material, "duration": duration, "plan": plan }
+	return { "key": key, "action": action, "material": material, "duration": duration, "plan": plan, "stamp": stamp }
 
 ## A completion claim for `key`: true once the host's own timer has run out with the work still held and in reach.
 ## `in_reach` is the caller's own check; a claim is "held" while its session exists (a release cancels it).
 ## #629 — a claim that ends the session (completed, or out of reach) announces the mark's stop.
 ## Phase 300 — `plan` is the claim's own resolved plan (`resolve(...)["plan"]`); it must equal the session's.
-func claim(player_id: String, key: String, now: float, in_reach: bool = true, plan: String = "") -> bool:
+## #913 review — `stamp` is the claim's own resolved stamp: a block swapped or edited under the hold is refused.
+func claim(player_id: String, key: String, now: float, in_reach: bool = true, plan: String = "", stamp: String = "") -> bool:
 	var target := str(sessions.session(player_id).get("target", ""))
-	var done := sessions.try_complete(player_id, key, now, true, in_reach, plan)
+	var done := sessions.try_complete(player_id, key, now, true, in_reach, plan, stamp)
 	if target != "" and not sessions.has_session(player_id):
 		GameBus.work_mark_changed.emit(player_id, target, 0.0, 0.0)
 	return done
@@ -184,8 +198,9 @@ func claim_refusal(session: Dictionary, t: Dictionary, kind: String = "block") -
 		if CLAIM_REFUSALS.has(last_refusal):
 			return "claimed"
 		return "changed" if kind == "block" and not ToolRefusal.REASONS.has(last_refusal) else "refused"
-	if str(session.get("target", "")) != str(t["key"]) or str(session.get("plan", "")) != str(t.get("plan", "")):
-		return "changed"
+	if str(session.get("target", "")) != str(t["key"]) or str(session.get("plan", "")) != str(t.get("plan", "")) \
+			or str(session.get("stamp", "")) != str(t.get("stamp", "")) or bool(session.get("stale", false)):
+		return "changed"   # #913 review: also a block swapped or edited under the hold
 	return "refused"
 
 ## Phase 325 — `VoxelEdit.dig_context` for the host's log ("" without a voxel slice).

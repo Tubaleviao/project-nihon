@@ -185,6 +185,7 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 				WorkSkills.grant(s.player_registry, worker, WorkSkills.row("dismantle"))
 	# Phase 138 — the span top, the same height `has_edit_near_at` judges on a reload, so live and reload agree.
 	GameBus.block_edit_resolved.emit(tile, float(span["top"]))
+	GameBus.block_span_edited.emit(tile, float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_edit_span.emit(tile, float(span["bottom"]), float(span["top"]))   # PR #648 review: echoed to a predicting client
 	GameBus.block_changed.emit("mine", world_pos, normal, material)
 	return { "success": true, "material": material, "quantity": quantity, "position": pos, "player_id": player_id,
@@ -383,6 +384,7 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 		WorkSkills.grant(s.player_registry, str(plan.get("player_id", player_id)), WorkSkills.row("build"))   # Phase 207
 	GameBus.block_placed.emit(chosen, pos)
 	GameBus.block_edit_resolved.emit(tile, float(span["top"]))
+	GameBus.block_span_edited.emit(tile, float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_edit_span.emit(tile, float(span["bottom"]), float(span["top"]))
 	GameBus.block_changed.emit("place", world_pos, normal, chosen)
 	return true
@@ -524,6 +526,7 @@ func place_structure_blocks(cells: Array, material: String, placed_out: Array = 
 	for tile: Vector2i in spans:
 		for run: Vector2 in _merge_steps(spans[tile]):
 			_append_edit(tile, { "op": "add", "bottom": run.x, "top": run.y, "material": material }, false)
+			GameBus.block_span_edited.emit(tile, run.x, run.y)   # #913 review
 			GameBus.block_changed.emit("fill", Vector3((float(tile.x) + 0.5) * s.TILE_SIZE, run.x, (float(tile.y) + 0.5) * s.TILE_SIZE),
 				Vector3(1.0, run.y - run.x, 0.0), material)
 		_compact_if_long(tile)
@@ -589,6 +592,7 @@ func remove_structure_block(tile: Vector2i, bottom: float, _top: float) -> void:
 	s._settle_note(tile)
 	s._rebuild_chunk_at_tile(tile)
 	GameBus.block_edit_resolved.emit(tile, float(span["top"]))
+	GameBus.block_span_edited.emit(tile, float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_changed.emit("mine", pos, normal, str(span["material"]))
 
 ## Phase 205 — the destruction method (`StructureDurability.methods`) a hit is: the held pick, else the held
@@ -962,6 +966,9 @@ func _settle_tile(tile: Vector2i) -> bool:
 	for f in falls:
 		var from_bottom: float = f["from_bottom"]
 		var from_top: float = f["from_top"]
+		# #913 review: every fall, however short, ends the work kept on the span it left and the span it landed on.
+		GameBus.block_span_edited.emit(tile, from_bottom, from_top)
+		GameBus.block_span_edited.emit(tile, float(f["to_bottom"]), float(f["to_bottom"]) + (from_top - from_bottom))
 		if from_bottom - float(f["to_bottom"]) > s.Settle.TREE_CLEAR_DROP_M:
 			GameBus.block_edit_resolved.emit(tile, from_top)   # a tree on the fallen ground goes (Phase 116 path)
 		GameBus.block_changed.emit("settle", Vector3(xz.x, from_bottom, xz.y), Vector3(from_top, float(f["to_bottom"]), 0.0), str(f["material"]))
@@ -1180,7 +1187,8 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 	var natural := material == ""
 	if natural:
 		material = str(_natural_yield(tile, span)["material"])
-	return { "material": material, "natural": natural, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])] }
+	return { "material": material, "natural": natural, "key": "block:%d,%d,%.2f" % [tile.x, tile.y, float(span["bottom"])],
+		"top": float(span["top"]) }   # #913: the span top binds kept work to this block (`WorkHost.block_stamp`)
 
 ## Phase 325 — why `player_id` may not dig at the aim, decided before the hold is timed and again at its completion,
 ## or "" when the dig is allowed. Every reason is one the player can be told up front:
