@@ -455,6 +455,11 @@ func build_equipment_content() -> Control:
 	sl._character_grid = GridContainer.new()
 	sl._character_grid.columns = sl.INVENTORY_COLUMNS
 	vbox.add_child(sl._character_grid)
+	var barber: Button = Button.new()   # Phase 236 — the Barber window, from the Character window
+	barber.name = "BarberButton"
+	barber.text = sl.I18n.t("ui.barber_open")
+	barber.pressed.connect(func() -> void: sl.open_window(sl.WINDOW_BARBER))
+	vbox.add_child(barber)
 	return vbox
 
 func _build_ui() -> void:
@@ -488,6 +493,9 @@ func _build_ui() -> void:
 	sl._panels[sl.WINDOW_WRITING] = sl._build_window(sl.WINDOW_WRITING, "win.writing", sl._m2.writing_window, Vector2(470, 360))
 	sl._m2.friends_window = preload("res://src/ui/friends_window.gd").new()   # Phase 336
 	sl._m2.friends_window.setup(sl)
+	sl._m2.barber_window = preload("res://src/ui/barber_window.gd").new()   # Phase 236
+	sl._m2.barber_window.setup(sl)
+	sl._panels[sl.WINDOW_BARBER] = sl._build_window(sl.WINDOW_BARBER, "win.barber", sl._m2.barber_window, Vector2(470, 360))
 	sl._panels[sl.WINDOW_FRIENDS] = sl._build_window(sl.WINDOW_FRIENDS, "win.friends", sl._m2.friends_window, Vector2(700, 80))
 	sl._panels[sl.WINDOW_GESTURES] = sl._build_window(sl.WINDOW_GESTURES, "win.gestures", sl._build_gesture_content(), Vector2(600, 200),
 		func() -> Array: return [sl.GesturePanelScript.key_label()])

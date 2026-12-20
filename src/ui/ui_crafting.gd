@@ -5,6 +5,7 @@ extends RefCounted
 
 const I18n := preload("res://src/core/i18n.gd")
 const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")
+const BarberRules := preload("res://src/character/barber_rules.gd")
 const CraftingSliceScript := preload("res://src/crafting/crafting_slice.gd")
 const GearTiers := preload("res://src/character/gear_tiers.gd")
 
@@ -96,6 +97,11 @@ func open_station_window(id: String) -> bool:
 		sl.station_type = type
 		sl.open_window(sl.WINDOW_WRITING)
 		return true
+	if type == BarberRules.station() and not st.is_empty():   # Phase 236 — the stylist bench opens the Barber window
+		sl.station_id = id
+		sl.station_type = type
+		sl.open_window(sl.WINDOW_BARBER)
+		return true
 	if st.is_empty() or not CraftCatalog.is_crafting_station(type):
 		return false
 	sl.station_id = id
@@ -109,13 +115,14 @@ func open_station_window(id: String) -> bool:
 ## Phase 269 — the station window closes when its station is gone or the player at `pos` is out of its reach (the
 ## host's crafting radius, `CraftingSlice.STATION_RADIUS`). True when it closed.
 func check_station_reach(pos: Vector3) -> bool:
-	if sl.station_id == "" or not (sl.is_window_open(sl.WINDOW_STATION) or sl.is_window_open(sl.WINDOW_WRITING)):
+	if sl.station_id == "" or not (sl.is_window_open(sl.WINDOW_STATION) or sl.is_window_open(sl.WINDOW_WRITING) or sl.is_window_open(sl.WINDOW_BARBER)):
 		return false
 	var st: Dictionary = sl.station_slice.get_station(sl.station_id) if sl.station_slice != null else {}
 	if CraftCatalog.in_reach(st, pos, CraftingSliceScript.STATION_RADIUS):
 		return false
 	sl.close_window(sl.WINDOW_STATION)
 	sl.close_window(sl.WINDOW_WRITING)
+	sl.close_window(sl.WINDOW_BARBER)
 	return true
 
 ## Re-apply the bound text of every control bound to `key` (a title whose arguments changed).

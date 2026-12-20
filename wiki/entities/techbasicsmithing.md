@@ -31,6 +31,7 @@ Foundational metalworking knowledge. Unlocks the forge structure, ferrite smelti
 | unlocksRecipeSkinningKnife | hasOne | [RecipeSkinningKnife](recipeskinningknife.md) |
 | unlocksRecipeBoneSaw | hasOne | [RecipeBoneSaw](recipebonesaw.md) |
 | unlocksRecipeLockpick | hasOne | [RecipeLockpick](recipelockpick.md) |
+| unlocksRecipeScissors | hasOne | [RecipeScissors](recipescissors.md) |
 | unlocksRecipeFerriteHammer | hasOne | [RecipeFerriteHammer](recipeferritehammer.md) |
 | unlocksRecipeFerriteNails | hasOne | [RecipeFerriteNails](recipeferritenails.md) |
 

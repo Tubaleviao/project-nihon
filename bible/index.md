@@ -116,6 +116,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [BlueprintRecipeHearth](entities/blueprintrecipehearth.md) — A blueprint that teaches how to build the station of RecipeHearth
 - [BlueprintRecipeMasonryBench](entities/blueprintrecipemasonrybench.md) — A blueprint that teaches how to build the station of RecipeMasonryBench
 - [BlueprintRecipeMasterForge](entities/blueprintrecipemasterforge.md) — A blueprint that teaches how to build the station of RecipeMasterForge
+- [BlueprintRecipeStylistBench](entities/blueprintrecipestylistbench.md) — A blueprint that teaches how to build the station of RecipeStylistBench
 - [BlueprintRecipeVoidShieldedWorkshop](entities/blueprintrecipevoidshieldedworkshop.md) — A blueprint that teaches how to build the station of RecipeVoidShieldedWorkshop
 - [BlueprintRecipeWaystone](entities/blueprintrecipewaystone.md) — A blueprint that teaches how to build the station of RecipeWaystone
 - [BlueprintRecipeWritingStation](entities/blueprintrecipewritingstation.md) — A blueprint that teaches how to build the station of RecipeWritingStation
@@ -140,8 +141,11 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [CarpentryBench](entities/carpentrybench.md) — A work top of lashed branches on stone feet, where logs become planks
 - [Cement](entities/cement.md) — Ashite ground to a fine grey powder at a masonry bench
 - [Chest](entities/chest.md) — A plank box with a ferrite band and lock
+- [ChestnutHairDye](entities/chestnuthairdye.md) — A sealed flask of thornwood-tinted hair dye
 - [Door](entities/door.md) — A plank door on ferrite hinges with a lock
 - [DuskfiberCloak](entities/duskfibercloak.md) — Hooded cloak woven from duskfiber bast
+- [DuskHairDye](entities/duskhairdye.md) — A sealed flask of grass-tinted hair dye
+- [EmberHairDye](entities/emberhairdye.md) — A sealed flask of lumenfite-tinted hair dye
 - [EnchantedAethermiteShard](entities/enchantedaethermiteshard.md) — A refined aethermite shard that has been fully imbued at an arcane forge
 - [FerriteHammer](entities/ferritehammer.md) — A ferrite head on a thornwood handle, square-faced for the anvil
 - [FerriteHelmet](entities/ferritehelmet.md) — Simple open-faced helmet shaped from ferrite plate
@@ -152,6 +156,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [FerriteShortSword](entities/ferriteshortsword.md) — Standard single-edged blade forged from a refined ferrite ingot
 - [FieldRations](entities/fieldrations.md) — Dried grain-and-herb ration pack prepared from temperate grassland crops
 - [Forge](entities/forge.md) — A stone hearth with a plank bellows, hot enough to smelt ferrite
+- [FrostHairDye](entities/frosthairdye.md) — A sealed flask of snow-tinted hair dye
+- [GoldHairDye](entities/goldhairdye.md) — A sealed flask of aethermite-tinted hair dye
 - [Hearth](entities/hearth.md) — A stone-ringed fire pit that founds a settlement when placed
 - [LakeCarp](entities/lakecarp.md) — A heavy, slow fish of still lakes
 - [Lockpick](entities/lockpick.md) — A bent ferrite pin on a thornwood grip
@@ -159,10 +165,12 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [LumenfiteOrb](entities/lumenfiteorb.md) — A polished lumenfite sphere charged with stored magical energy by an Arcanist
 - [MasonryBench](entities/masonrybench.md) — A stone slab on a plank frame for cutting blocks and mixing cement
 - [MasterForge](entities/masterforge.md) — A ferrite-clad forge on cut stone that holds the heat veilsteel needs
+- [NightHairDye](entities/nighthairdye.md) — A sealed flask of duskfiber-tinted hair dye
 - [NoviceTunic](entities/novicetunic.md) — Plain woven tunic with a belted waist, sewn from duskfiber at a carpentry bench
 - [Raft](entities/raft.md) — A log raft lashed with duskfiber
 - [RefinedVoiditeShard](entities/refinedvoiditeshard.md) — Raw voidite stabilised in a forge into a crystalline shard
 - [RiverTrout](entities/rivertrout.md) — A quick, silver-flanked fish of running water
+- [Scissors](entities/scissors.md) — Ferrite shears
 - [SeaMackerel](entities/seamackerel.md) — A banded fish of the open sea
 - [SkinningKnife](entities/skinningknife.md) — Short ferrite blade on a thornwood grip, ground for pelts and meat
 - [StoneAxe](entities/stoneaxe.md) — A knapped stone lashed into a split branch
@@ -170,6 +178,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [StoneKnife](entities/stoneknife.md) — A sharp flake of stone in a branch grip
 - [StonePick](entities/stonepick.md) — A pointed stone bound across a branch
 - [StoneShovel](entities/stoneshovel.md) — A flat stone tied to a long branch
+- [StylistBench](entities/stylistbench.md) — A plank bench with a fibre-bound shelf of combs, where hair is cut into another style
 - [ThornwoodPlank](entities/thornwoodplank.md) — Rough-cut plank milled from thornwood logs
 - [VeilsteelChestplate](entities/veilsteelchestplate.md) — Full torso armour forged from veilsteel plates over a ferrite under-layer
 - [VeilsteelHammer](entities/veilsteelhammer.md) — A veilsteel hammer balanced for the master forge
@@ -243,9 +252,12 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeCarpentryBench](entities/recipecarpentrybench.md) — Lash four branches onto two loose stones into a carpentry bench, by hand
 - [RecipeCement](entities/recipecement.md) — Grind two raw ashite into two sacks of cement at a masonry bench
 - [RecipeChest](entities/recipechest.md) — Box eight thornwood planks and band them with a ferrite ingot, by hand
+- [RecipeChestnutHairDye](entities/recipechestnuthairdye.md) — Brew one flask of chestnut hair dye from aethermite dust and duskfiber
 - [RecipeConcrete](entities/recipeconcrete.md) — Cast two sacks of cement and one soil into four concrete at a masonry bench
 - [RecipeDoor](entities/recipedoor.md) — Join six thornwood planks into a door on ferrite hinges, by hand
 - [RecipeDuskfiberCloak](entities/recipeduskfibercloak.md) — Weave three duskfiber strands into a duskfiber cloak at a carpentry bench
+- [RecipeDuskHairDye](entities/recipeduskhairdye.md) — Brew one flask of dusk hair dye from aethermite dust and duskfiber
+- [RecipeEmberHairDye](entities/recipeemberhairdye.md) — Brew one flask of ember hair dye from aethermite dust and duskfiber
 - [RecipeEnchantedAethermiteShard](entities/recipeenchantedaethermiteshard.md) — Imbue a refined aethermite shard with magical energy at an arcane forge to produce an enchanted catalyst
 - [RecipeFerriteHammer](entities/recipeferritehammer.md) — Forge a ferrite hammer from two ferrite ingots and one thornwood plank
 - [RecipeFerriteIngot](entities/recipeferriteingot.md) — Smelt two raw ferrite ore into one refined ferrite ingot at a forge
@@ -253,6 +265,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeFerritePick](entities/recipeferritepick.md) — Craft a ferrite mining pick from two ferrite ingots and one thornwood plank
 - [RecipeFerriteShortSword](entities/recipeferriteshortsword.md) — Forge a ferrite short sword from one refined ferrite ingot
 - [RecipeForge](entities/recipeforge.md) — Stack eight loose stones into a hearth and fit a plank bellows at a carpentry bench
+- [RecipeFrostHairDye](entities/recipefrosthairdye.md) — Brew one flask of frost hair dye from aethermite dust and duskfiber
+- [RecipeGoldHairDye](entities/recipegoldhairdye.md) — Brew one flask of gold hair dye from aethermite dust and duskfiber
 - [RecipeGravel](entities/recipegravel.md) — Break three loose stones into four tiles of gravel at a carpentry bench
 - [RecipeHealthPotion](entities/recipehealthpotion.md) — Brew a health-restoring potion from aethermite dust and harvested herbs at an alchemy bench
 - [RecipeHearth](entities/recipehearth.md) — Lay a hearth from six thornwood planks and four ferrite ingots at a carpentry bench
@@ -261,10 +275,12 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeLumenfiteOrb](entities/recipelumenfiteorb.md) — Polish a lumenfite stone into a charged spell-focus orb at an arcane forge
 - [RecipeMasonryBench](entities/recipemasonrybench.md) — Set a slab of loose stones on a four-plank frame at a carpentry bench
 - [RecipeMasterForge](entities/recipemasterforge.md) — Clad a cut-stone hearth in six ferrite ingots at a forge
+- [RecipeNightHairDye](entities/recipenighthairdye.md) — Brew one flask of night hair dye from aethermite dust and duskfiber
 - [RecipeNoviceTunic](entities/recipenovicetunic.md) — Sew two duskfiber strands into a plain tunic at a carpentry bench
 - [RecipePackedDirt](entities/recipepackeddirt.md) — Tamp two soil into four tiles of packed dirt, by hand
 - [RecipeRaft](entities/reciperaft.md) — Lash six thornwood logs and three duskfiber ropes into a raft at a carpentry bench
 - [RecipeRefinedVoiditeShard](entities/reciperefinedvoiditeshard.md) — Stabilise one raw voidite crystal into a refined voidite shard at a forge
+- [RecipeScissors](entities/recipescissors.md) — Forge a pair of shears from two ferrite ingots and set them in a thornwood grip
 - [RecipeSkinningKnife](entities/recipeskinningknife.md) — Craft a skinning knife from one ferrite ingot and one thornwood plank
 - [RecipeStaminaPotion](entities/recipestaminapotion.md) — Brew a stamina-restoring potion from aethermite dust and root reagents
 - [RecipeSteel](entities/recipesteel.md) — Roll two ferrite ingots into two steel beams at a master forge
@@ -274,6 +290,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeStonePaving](entities/recipestonepaving.md) — Dress two ashite blocks into four paving stones at a masonry bench
 - [RecipeStonePick](entities/recipestonepick.md) — Bind a pointed stone across a branch: a stone pick
 - [RecipeStoneShovel](entities/recipestoneshovel.md) — Tie a flat stone to a long branch: a stone shovel
+- [RecipeStylistBench](entities/recipestylistbench.md) — Fit a plank bench with a fibre-bound shelf for combs at a carpentry bench
 - [RecipeThornwoodPlank](entities/recipethornwoodplank.md) — Mill two thornwood logs into three thornwood planks at a carpentry bench
 - [RecipeVeilsteelChestplate](entities/recipeveilsteelchestplate.md) — Forge a veilsteel chestplate from four veilsteel ingots and two ferrite ingots
 - [RecipeVeilsteelHammer](entities/recipeveilsteelhammer.md) — Forge a veilsteel hammer from two veilsteel ingots and one thornwood plank
@@ -372,6 +389,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 
 ## World-system
 
+- [Barber](entities/barber.md) — Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with the dye of its colour family
 - [BedSpawn](entities/bedspawn.md) — A bed a player places becomes where they come back after death
 - [Boulders](entities/boulders.md) — Natural rock at hand: boulders on the ground per biome (density per hectare, host rock, ore and stone shares), two kinds with their own size range and shape (Ferrite ore bigger and blocky, plain stone rounder), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil
 - [CharacterPortability](entities/characterportability.md) — What of a character travels between worlds (Phase 227; runtime Phase 230)

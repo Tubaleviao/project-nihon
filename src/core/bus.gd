@@ -335,6 +335,13 @@ signal writing_intent(action: String, item_id: String, player_id: String)
 ## Phase 209 — the host resolved a writing intent. `reason` is "" on success, else a WritingSlice.REASONS code.
 signal writing_resolved(player_id: String, action: String, item_id: String, ok: bool, reason: String)
 
+## Phase 236 — a barber intent: `kind` is "style" (`value` is a hair style id) or "color" (`value` is a palette index).
+## A client forwards it; the host binds the identity (BarberSlice.resolve).
+signal barber_intent(kind: String, value: Variant, player_id: String)
+
+## Phase 236 — the host resolved a barber intent. `reason` is "" on success, else a BarberRules.REASONS code.
+signal barber_resolved(player_id: String, kind: String, value: Variant, ok: bool, reason: String)
+
 ## Phase 208 — host: a lock pick began (`seconds` long) / ended. `reason` is "" when the lock opened, else why the
 ## pick failed ("moved", "cancelled"); `broke` when the failure broke the tool.
 signal lock_pick_started(player_id: String, station_id: String, seconds: float)

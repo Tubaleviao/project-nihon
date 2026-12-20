@@ -12,6 +12,8 @@ extends "res://src/core/wiring.gd"
 ## Any machine with a UI offers the screen once per session while its own state is "none", after the boot.
 
 const CreationRules := preload("res://src/character/creation_rules.gd")
+const BarberSlice := preload("res://src/character/barber_slice.gd")
+const BarberRules := preload("res://src/character/barber_rules.gd")
 
 ## This machine's own creation state as the host last told it (a client), or as the registry holds it (host).
 var _own_state: Dictionary = { "state": CreationRules.STATE_NONE }
@@ -26,6 +28,41 @@ var profile_refusal: String = ""
 func _connect_all() -> void:
 	connect_bus(GameBus.character_creation_intent, _on_creation_intent)
 	connect_bus(GameBus.peer_look_synced, _on_peer_look_synced)
+	connect_bus(GameBus.barber_resolved, _on_barber_resolved)
+
+## Phase 236 — the host's barber: changing a hair style (scissors, Stylist Bench) or colour (a dye) after creation.
+func make_barber(ctx: GameRoot) -> Node:
+	root = ctx
+	var slice := BarberSlice.new()
+	slice.is_host = not root._is_client
+	slice.registry = root._registry
+	slice.inventory_for = func(pid: String) -> Node: return root._technology.inventory_for(pid)
+	slice.position_of = func(pid: String) -> Variant: return root._chest_wiring.player_pos(pid)
+	slice.nearest_station = root._station.nearest_station
+	return slice
+
+## Host: tell the actor how their barber intent went; on success the new look reaches them (the local avatar is
+## rebuilt, a peer is sent its record and creation state) and the pack the change used up.
+func _on_barber_resolved(player_id: String, _kind: String, _value: Variant, ok: bool, reason: String) -> void:
+	if root._is_client or player_id == "":
+		return
+	if not ok:
+		if reason != "rate":
+			var arg := ""
+			if reason == "needs_stylist_bench":
+				arg = preload("res://src/core/i18n.gd").ref("station", BarberRules.station())
+			GameBus.system_message.emit(BarberRules.refusal_key(reason), [arg], player_id)
+		return
+	GameBus.system_message.emit("barber.ok." + _kind, [], player_id)
+	var state: Dictionary = root._registry.creation_of(player_id)
+	if player_id == root._registry.local_player_id:
+		_dress_own(state)
+		return
+	var peer: int = root._registry.get_peer_id(player_id)
+	if peer == 0 or root._networking == null or not root._networking.is_host():
+		return
+	root._peer_wiring.sync_peer_own_state({ "success": true, "player_id": player_id })
+	root._networking.send_own_state(peer, { "creation": state })
 
 ## This machine's own creation state.
 func own_state() -> Dictionary:
