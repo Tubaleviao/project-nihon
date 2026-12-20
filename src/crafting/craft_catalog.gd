@@ -53,7 +53,7 @@ static func crafting_station_types() -> Array:
 const WRITING_STATION := "writing station"
 
 ## Phase 236 — the stylist bench: no recipe is made at it, but E opens the Barber window.
-const STYLIST_BENCH := "stylist bench"
+const STYLIST_BENCH := "stylist bench"   # must equal the fabric's Barber.station (a barber test asserts it)
 
 ## Whether E at a placed station of `type` opens a window: a crafting station's, the writing station's or the stylist bench's.
 static func opens_window(type: String) -> bool:

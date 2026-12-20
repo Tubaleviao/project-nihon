@@ -42,6 +42,11 @@ func _on_intent(kind: String, value: Variant, player_id: String) -> void:
 
 ## Resolve one intent and announce it. Returns "" on success, else a REASONS code.
 func resolve(kind: String, value: Variant, player_id: String) -> String:
+	if player_id == "" and registry != null and "local_player_id" in registry:
+		player_id = str(registry.local_player_id)   # the host's own window binds no id
+	if kind != "style" and kind != "color":
+		GameBus.barber_resolved.emit(player_id, kind, value, false, "unknown_kind")
+		return "unknown_kind"
 	var why := "rate"
 	var now := int(now_ms.call())
 	if not (_last_ms.has(player_id) and now - int(_last_ms[player_id]) < GAP_MS):
@@ -89,8 +94,6 @@ func _apply(kind: String, value: Variant, player_id: String) -> String:
 			if not inv.consume_items({ dye: 1 }):
 				return "needs_dye"
 			next["hairColor"] = color
-		_:
-			return "unknown_style"
 	registry.get_record(player_id)["creation"] = next
 	GameBus.player_look_changed.emit(player_id, registry.look_of(player_id))
 	return ""

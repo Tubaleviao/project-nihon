@@ -14,6 +14,8 @@ var _sl: Node
 var _hint: Label
 var _styles: HBoxContainer
 var _colors: HBoxContainer
+## What the last redraw showed (bench in reach, hair, colour): `_process` redraws when it changes.
+var _shown_sig: Array = []
 
 func setup(sl: Node) -> void:
 	_sl = sl
@@ -38,6 +40,16 @@ func setup(sl: Node) -> void:
 	visibility_changed.connect(refresh)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
 	refresh()
+
+func _signature() -> Array:
+	var state: Dictionary = _sl._creation_state if _sl != null else {}
+	return [bench_in_reach(), state.get("hair", ""), state.get("hairColor", -1)]
+
+## The new look arrives after the inventory change that paid for it, and the bench is only checked at a redraw:
+## redraw while open when either differs from what is shown.
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and _styles != null and _signature() != _shown_sig:
+		refresh()
 
 func _on_inventory_changed() -> void:
 	if is_visible_in_tree():
@@ -89,6 +101,7 @@ func style_hint_key() -> String:
 func refresh() -> void:
 	if _styles == null:
 		return
+	_shown_sig = _signature()
 	for box: HBoxContainer in [_styles, _colors]:
 		for child in box.get_children():
 			child.hide()   # stays parented until the frame frees it: no stray node

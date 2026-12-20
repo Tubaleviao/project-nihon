@@ -15,6 +15,7 @@ const AT := Vector3(10.5, 2.125, 10.5)
 
 func register() -> void:
 	_run_test("barber: scissors at a stylist bench change the style and wear one point; the look is the new one", _test_style)
+	_run_test("barber: the host's own empty id maps to the local player; an unknown kind is refused", _test_host_and_kind)
 	_run_test("barber: a dye changes the colour and one dye is used up", _test_color)
 	_run_test("barber: the host refuses a missing item, no bench in reach, and ids outside the tables", _test_refusals)
 	_run_test("barber: the stylist bench is built at a carpentry bench and placed like the other stations", _test_bench_item)
@@ -57,6 +58,16 @@ func _count(r: Dictionary, item: String) -> int:
 
 func _look(r: Dictionary) -> Dictionary:
 	return r["reg"].look_of("p1")
+
+func _test_host_and_kind() -> void:
+	var r := _rig()
+	_give(r, "Scissors", 1)
+	r["reg"].set_local_player("p1")
+	assert_eq(r["b"].resolve("style", "hair_f_long", ""), "", "the host's own window (no id) acts for the local player")
+	assert_eq(_look(r)["hair"], "hair_f_long", "the local player's look changed")
+	assert_eq(r["b"].resolve("foo", 1, "p1"), "unknown_kind", "an unknown kind has its own refusal")
+	assert_eq(preload("res://src/crafting/craft_catalog.gd").STYLIST_BENCH, BarberRules.station(), "the catalog's bench string is the fabric's")
+	_free(r)
 
 func _test_style() -> void:
 	var r := _rig()

@@ -1253,6 +1253,7 @@ barber.refused.needs_dye,You need the matching hair dye to change your hair colo
 barber.refused.needs_stylist_bench,You need to be at the {0} to change your hair style.,Você precisa estar em: {0} para mudar o estilo do cabelo.
 barber.refused.unknown_style,That hair style is not available.,Esse estilo de cabelo não está disponível.
 barber.refused.unknown_color,That hair colour is not available.,Essa cor de cabelo não está disponível.
+barber.refused.unknown_kind,That hair change is not available.,Essa mudança de cabelo não está disponível.
 barber.refused.not_created,Create your character before changing your hair.,Crie seu personagem antes de mudar o cabelo.
 barber.refused.rate,Slow down.,Mais devagar.
 barber.ok.style,You cut your hair into a new style.,Você cortou o cabelo em um novo estilo.

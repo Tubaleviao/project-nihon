@@ -4,7 +4,7 @@ extends RefCounted
 ## The styles and colours are the creation screen's (`CreationRules`). No state.
 
 ## Refusal codes; each has a `barber.refused.<code>` key in locale/ui.csv.
-const REASONS := ["needs_scissors", "needs_dye", "needs_stylist_bench", "unknown_style", "unknown_color", "not_created", "rate"]
+const REASONS := ["needs_scissors", "needs_dye", "needs_stylist_bench", "unknown_style", "unknown_color", "unknown_kind", "not_created", "rate"]
 
 static func rules() -> Dictionary:
 	var res: Resource = GameData.WORLD_SYSTEMS.get("Barber", null)

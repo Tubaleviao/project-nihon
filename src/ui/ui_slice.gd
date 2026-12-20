@@ -479,7 +479,8 @@ func close_window(panel: String) -> void:
 	_open_order.erase(panel)
 	_drag_key = ""
 	if panel == focused_window: clear_window_focus()   # Phase 317
-	if panel == WINDOW_STATION or panel == WINDOW_WRITING or panel == WINDOW_BARBER: station_id = ""
+	if panel == WINDOW_STATION or panel == WINDOW_WRITING: station_id = ""
+	elif panel == WINDOW_BARBER and not (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING)): station_id = ""
 	if panel == WINDOW_TRADE: _trade_request_card.window_closed()   # Phase 331: closing the window is the way out of an open trade
 	_m2.close_companion(panel)   # Phase 365 — the inventory the chest opened goes with it
 	refresh_hud()
