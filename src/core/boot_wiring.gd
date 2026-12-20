@@ -369,8 +369,8 @@ func backup_tool_if_asked(args: Array) -> bool:
 		root.get_tree().quit(0)
 		return true
 	var stamp := str(args[restore_i + 1]) if restore_i + 1 < args.size() else ""
-	var save_dir: String = PersistenceSlice.DEFAULT_SERVER_SAVE_DIR
-	var err := BackupStore.restore(backups, stamp, save_dir, int(Time.get_unix_time_from_system()))
+	var target: String = save_dir if save_dir != "" else PersistenceSlice.DEFAULT_SERVER_SAVE_DIR   # `--save-dir`, as the boot uses
+	var err := BackupStore.restore(backups, stamp, target, int(Time.get_unix_time_from_system()))
 	if err != OK:
 		push_error("--restore-backup %s refused (%s); the save is unchanged" % [stamp, error_string(err)])
 		root.get_tree().quit(1)

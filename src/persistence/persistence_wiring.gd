@@ -82,6 +82,7 @@ func save_everything(incremental: bool) -> void:
 	if root._is_client:
 		return
 	_reap_save_thread()
+	finish_backup()   # Phase 347 — a save never overlaps a snapshot copy (it would hash torn files)
 	_snapshot_local_player()
 	root._peer_wiring.snapshot_remote_players()
 	if root._networking._m3.portability != null:
@@ -794,6 +795,12 @@ func _start_backup(reply_to: String) -> bool:
 ## Per frame: report a finished snapshot.
 func poll_backup() -> void:
 	if _backup_thread == null or _backup_thread.is_alive():
+		return
+	finish_backup()
+
+## Wait for the snapshot in flight (if any) and report it. Called before a save starts and at shutdown.
+func finish_backup() -> void:
+	if _backup_thread == null:
 		return
 	var r: Dictionary = _backup_thread.wait_to_finish()
 	_backup_thread = null
