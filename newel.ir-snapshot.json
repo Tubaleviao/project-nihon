@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:85bb48880a35265554bd30d07df85b4fdcfc011f62abd4e036a3942b27c0444a",
+  "schemaHash": "sha256:43b10b413a63e073e4022d470385656f4f2d14f747718b9a2d9dca133a19add5",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -29659,6 +29659,1381 @@
         "pii": [],
         "gdpr": {}
       },
+      "StylistBench": {
+        "name": "StylistBench",
+        "tags": [
+          "item",
+          "station"
+        ],
+        "description": "A plank bench with a fibre-bound shelf of combs, where hair is cut into another style. Placed from the hotbar as a stylist bench station; its owner can pick it up again.",
+        "goal": "The stylist bench: a hair style is changed here with scissors (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per stylist bench",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 6
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "False; one stylist bench per slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "desk",
+              "parts": {
+                "desk": "Thornwood",
+                "shelf": "Duskfiber"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 400
+          }
+        },
+        "relations": {
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          },
+          "duskfiber": {
+            "name": "duskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A stylist bench does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a stylist bench"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-join a worn stylist bench at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a stylist bench"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a stylist bench"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a stylist bench"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Scissors": {
+        "name": "Scissors",
+        "tags": [
+          "item"
+        ],
+        "description": "Ferrite shears. They cut hair into another style at a Stylist Bench and dull with each cut.",
+        "goal": "The style half of the Barber: worn by one a cut (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg; affects carry capacity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "False; each pair wears on its own",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "shard",
+              "parts": {
+                "body": "Ferrite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Cuts left before the scissors are worn out",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 30
+          }
+        },
+        "relations": {
+          "ferrite": {
+            "name": "ferrite",
+            "kind": "hasOne",
+            "target": "Ferrite"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Each haircut wears the scissors by one",
+            "rules": [
+              "A change of hair style at a Stylist Bench uses one durability point"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Whet the shears at a forge",
+            "rules": [
+              "Repair costs one ferrite ingot"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A change of hair style at a Stylist Bench uses one durability point"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A change of hair style at a Stylist Bench uses one durability point"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A change of hair style at a Stylist Bench uses one durability point"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Repair costs one ferrite ingot"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Repair costs one ferrite ingot"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Repair costs one ferrite ingot"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "NightHairDye": {
+        "name": "NightHairDye",
+        "tags": [
+          "item"
+        ],
+        "description": "A sealed flask of duskfiber-tinted hair dye. Painting the hair with it uses it up.",
+        "goal": "The colour half of the Barber: one dye per colour family (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per flask",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks in the pack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "potion",
+              "parts": {
+                "glass": "Sand",
+                "liquid": "Duskfiber"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Potency",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A dye does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a dye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "ChestnutHairDye": {
+        "name": "ChestnutHairDye",
+        "tags": [
+          "item"
+        ],
+        "description": "A sealed flask of thornwood-tinted hair dye. Painting the hair with it uses it up.",
+        "goal": "The colour half of the Barber: one dye per colour family (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per flask",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks in the pack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "potion",
+              "parts": {
+                "glass": "Sand",
+                "liquid": "Thornwood"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Potency",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A dye does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a dye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "GoldHairDye": {
+        "name": "GoldHairDye",
+        "tags": [
+          "item"
+        ],
+        "description": "A sealed flask of aethermite-tinted hair dye. Painting the hair with it uses it up.",
+        "goal": "The colour half of the Barber: one dye per colour family (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per flask",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks in the pack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "potion",
+              "parts": {
+                "glass": "Sand",
+                "liquid": "Aethermite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Potency",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A dye does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a dye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "EmberHairDye": {
+        "name": "EmberHairDye",
+        "tags": [
+          "item"
+        ],
+        "description": "A sealed flask of lumenfite-tinted hair dye. Painting the hair with it uses it up.",
+        "goal": "The colour half of the Barber: one dye per colour family (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per flask",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks in the pack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "potion",
+              "parts": {
+                "glass": "Sand",
+                "liquid": "Lumenfite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Potency",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A dye does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a dye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "FrostHairDye": {
+        "name": "FrostHairDye",
+        "tags": [
+          "item"
+        ],
+        "description": "A sealed flask of snow-tinted hair dye. Painting the hair with it uses it up.",
+        "goal": "The colour half of the Barber: one dye per colour family (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per flask",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks in the pack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "potion",
+              "parts": {
+                "glass": "Sand",
+                "liquid": "Snow"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Potency",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A dye does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a dye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "DuskHairDye": {
+        "name": "DuskHairDye",
+        "tags": [
+          "item"
+        ],
+        "description": "A sealed flask of grass-tinted hair dye. Painting the hair with it uses it up.",
+        "goal": "The colour half of the Barber: one dye per colour family (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per flask",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; stacks in the pack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "potion",
+              "parts": {
+                "glass": "Sand",
+                "liquid": "Grass"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Potency",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A dye does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a dye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a dye"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "AlchemyBench": {
         "name": "AlchemyBench",
         "tags": [
@@ -35424,6 +36799,244 @@
             "name": "duskfiber",
             "kind": "hasOne",
             "target": "Duskfiber"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A blueprint does not wear while carried or read",
+            "rules": [
+              "Reading never consumes or wears it"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-bind a worn blueprint at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "BlueprintRecipeStylistBench": {
+        "name": "BlueprintRecipeStylistBench",
+        "tags": [
+          "item",
+          "writing"
+        ],
+        "description": "A blueprint that teaches how to build the station of RecipeStylistBench. Reading it teaches it and keeps it, so it can be read again or lent.",
+        "goal": "Research shared by writing, never through a clan (ResearchSharedByWriting, Phase 209)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per blueprint",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; copies of one writing stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "writing": {
+            "name": "writing",
+            "type": "string",
+            "description": "The writing rule it follows (GameData.WRITINGS)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Blueprint"
+          },
+          "teaches": {
+            "name": "teaches",
+            "type": "string",
+            "description": "The technology, recipe or project key it teaches",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "RecipeStylistBench"
+          },
+          "teachesKind": {
+            "name": "teachesKind",
+            "type": "string",
+            "description": "technology, station or project",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "station"
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "tablet",
+              "parts": {
+                "slab": "Snow",
+                "rune": "Ashite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Binding integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "snow": {
+            "name": "snow",
+            "kind": "hasOne",
+            "target": "Snow"
+          },
+          "ashite": {
+            "name": "ashite",
+            "kind": "hasOne",
+            "target": "Ashite"
           }
         },
         "behaviors": {
@@ -43222,6 +44835,878 @@
         "pii": [],
         "gdpr": {}
       },
+      "RecipeStylistBench": {
+        "name": "RecipeStylistBench",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Fit a plank bench with a fibre-bound shelf for combs at a carpentry bench.",
+        "goal": "A station is an item: crafted, carried and placed from the hotbar (Phase 268)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "ThornwoodPlank",
+                  "quantity": 3
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "StylistBench",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputThornwoodPlank": {
+            "name": "inputThornwoodPlank",
+            "kind": "hasOne",
+            "target": "ThornwoodPlank"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "StylistBench"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Build it at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Requires a carpentry bench structure",
+              "Three planks and one duskfiber yield one stylist bench"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeScissors": {
+        "name": "RecipeScissors",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Forge a pair of shears from two ferrite ingots and set them in a thornwood grip.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "smithing",
+              "station": "forge",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "FerriteIngot",
+                  "quantity": 2
+                },
+                {
+                  "item": "ThornwoodPlank",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Scissors",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Smithing",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputFerriteIngot": {
+            "name": "inputFerriteIngot",
+            "kind": "hasOne",
+            "target": "FerriteIngot"
+          },
+          "inputThornwoodPlank": {
+            "name": "inputThornwoodPlank",
+            "kind": "hasOne",
+            "target": "ThornwoodPlank"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Scissors"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a forge",
+            "rules": [
+              "Requires Smithing: Novice",
+              "Requires a forge structure",
+              "Two ferrite ingots and one thornwood plank yield one pair of scissors"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeNightHairDye": {
+        "name": "RecipeNightHairDye",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Brew one flask of night hair dye from aethermite dust and duskfiber.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "alchemy",
+              "station": "alchemy bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "NightHairDye",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Alchemy",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "NightHairDye"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a alchemy bench",
+            "rules": [
+              "Requires Alchemy: Novice",
+              "Requires a alchemy bench structure",
+              "One aethermite dust and one duskfiber yield one NightHairDye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeChestnutHairDye": {
+        "name": "RecipeChestnutHairDye",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Brew one flask of chestnut hair dye from aethermite dust and duskfiber.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "alchemy",
+              "station": "alchemy bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "ChestnutHairDye",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Alchemy",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "ChestnutHairDye"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a alchemy bench",
+            "rules": [
+              "Requires Alchemy: Novice",
+              "Requires a alchemy bench structure",
+              "One aethermite dust and one duskfiber yield one ChestnutHairDye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeGoldHairDye": {
+        "name": "RecipeGoldHairDye",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Brew one flask of gold hair dye from aethermite dust and duskfiber.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "alchemy",
+              "station": "alchemy bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "GoldHairDye",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Alchemy",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "GoldHairDye"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a alchemy bench",
+            "rules": [
+              "Requires Alchemy: Novice",
+              "Requires a alchemy bench structure",
+              "One aethermite dust and one duskfiber yield one GoldHairDye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeEmberHairDye": {
+        "name": "RecipeEmberHairDye",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Brew one flask of ember hair dye from aethermite dust and duskfiber.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "alchemy",
+              "station": "alchemy bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "EmberHairDye",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Alchemy",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "EmberHairDye"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a alchemy bench",
+            "rules": [
+              "Requires Alchemy: Novice",
+              "Requires a alchemy bench structure",
+              "One aethermite dust and one duskfiber yield one EmberHairDye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeFrostHairDye": {
+        "name": "RecipeFrostHairDye",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Brew one flask of frost hair dye from aethermite dust and duskfiber.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "alchemy",
+              "station": "alchemy bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "FrostHairDye",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Alchemy",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "FrostHairDye"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a alchemy bench",
+            "rules": [
+              "Requires Alchemy: Novice",
+              "Requires a alchemy bench structure",
+              "One aethermite dust and one duskfiber yield one FrostHairDye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeDuskHairDye": {
+        "name": "RecipeDuskHairDye",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Brew one flask of dusk hair dye from aethermite dust and duskfiber.",
+        "goal": "A look is changed by crafted tools (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "alchemy",
+              "station": "alchemy bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "DuskHairDye",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Alchemy",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "DuskHairDye"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make it at a alchemy bench",
+            "rules": [
+              "Requires Alchemy: Novice",
+              "Requires a alchemy bench structure",
+              "One aethermite dust and one duskfiber yield one DuskHairDye"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "RecipeAlchemyBench": {
         "name": "RecipeAlchemyBench",
         "tags": [
@@ -43717,6 +46202,7 @@
                 "RecipeSkinningKnife",
                 "RecipeBoneSaw",
                 "RecipeLockpick",
+                "RecipeScissors",
                 "RecipeForge",
                 "RecipeFerriteHammer",
                 "RecipeFerriteNails"
@@ -43767,6 +46253,11 @@
             "name": "unlocksRecipeLockpick",
             "kind": "hasOne",
             "target": "RecipeLockpick"
+          },
+          "unlocksRecipeScissors": {
+            "name": "unlocksRecipeScissors",
+            "kind": "hasOne",
+            "target": "RecipeScissors"
           },
           "unlocksRecipeFerriteHammer": {
             "name": "unlocksRecipeFerriteHammer",
@@ -44950,7 +47441,13 @@
               "unlocks": [
                 "RecipeHealthPotion",
                 "RecipeStaminaPotion",
-                "RecipeAlchemyBench"
+                "RecipeAlchemyBench",
+                "RecipeNightHairDye",
+                "RecipeChestnutHairDye",
+                "RecipeGoldHairDye",
+                "RecipeEmberHairDye",
+                "RecipeFrostHairDye",
+                "RecipeDuskHairDye"
               ],
               "requires": [],
               "researchDuration": 20,
@@ -44968,6 +47465,36 @@
             "name": "unlocksRecipeAlchemyBench",
             "kind": "hasOne",
             "target": "RecipeAlchemyBench"
+          },
+          "unlocksRecipeNightHairDye": {
+            "name": "unlocksRecipeNightHairDye",
+            "kind": "hasOne",
+            "target": "RecipeNightHairDye"
+          },
+          "unlocksRecipeChestnutHairDye": {
+            "name": "unlocksRecipeChestnutHairDye",
+            "kind": "hasOne",
+            "target": "RecipeChestnutHairDye"
+          },
+          "unlocksRecipeGoldHairDye": {
+            "name": "unlocksRecipeGoldHairDye",
+            "kind": "hasOne",
+            "target": "RecipeGoldHairDye"
+          },
+          "unlocksRecipeEmberHairDye": {
+            "name": "unlocksRecipeEmberHairDye",
+            "kind": "hasOne",
+            "target": "RecipeEmberHairDye"
+          },
+          "unlocksRecipeFrostHairDye": {
+            "name": "unlocksRecipeFrostHairDye",
+            "kind": "hasOne",
+            "target": "RecipeFrostHairDye"
+          },
+          "unlocksRecipeDuskHairDye": {
+            "name": "unlocksRecipeDuskHairDye",
+            "kind": "hasOne",
+            "target": "RecipeDuskHairDye"
           },
           "unlocksRecipeHealthPotion": {
             "name": "unlocksRecipeHealthPotion",
@@ -52158,6 +54685,9 @@
                 "writing station": {
                   "placementItem": "WritingStation"
                 },
+                "stylist bench": {
+                  "placementItem": "StylistBench"
+                },
                 "alchemy bench": {
                   "placementItem": "AlchemyBench"
                 },
@@ -52211,6 +54741,106 @@
               "Only its owner, within reach",
               "The item goes back to the owner's pack",
               "A chest spills what it holds"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Barber": {
+        "name": "Barber",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with the dye of its colour family. The host checks the item and the bench in reach and updates the look.",
+        "goal": "A look is changed by crafted tools, never by a free menu (Phase 236)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "rules": {
+            "name": "rules",
+            "type": "json",
+            "description": "Barber table: { scissors, station, stationItem, scissorsWear, dyes } (validated at fabric load)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "scissors": "Scissors",
+              "station": "stylist bench",
+              "stationItem": "StylistBench",
+              "scissorsWear": 1,
+              "dyes": {
+                "NightHairDye": {
+                  "colors": [
+                    33,
+                    37
+                  ]
+                },
+                "ChestnutHairDye": {
+                  "colors": [
+                    41,
+                    45
+                  ]
+                },
+                "GoldHairDye": {
+                  "colors": [
+                    49,
+                    53
+                  ]
+                },
+                "EmberHairDye": {
+                  "colors": [
+                    58,
+                    62
+                  ]
+                },
+                "FrostHairDye": {
+                  "colors": [
+                    129,
+                    133
+                  ]
+                },
+                "DuskHairDye": {
+                  "colors": [
+                    138,
+                    151
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "restyle": {
+            "name": "restyle",
+            "description": "Change the hair style to another the creation screen offers",
+            "rules": [
+              "Needs scissors in the pack and a Stylist Bench within station reach",
+              "The scissors wear by one"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "dye": {
+            "name": "dye",
+            "description": "Change the hair colour to one the creation screen offers",
+            "rules": [
+              "Needs the dye of the colour's family in the pack",
+              "One dye is used up"
             ],
             "auth": {
               "roles": [

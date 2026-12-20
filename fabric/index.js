@@ -51,6 +51,7 @@ const structure    = require('./gameplay/structure')
 const chests       = require('./gameplay/chests')
 const stations     = require('./gameplay/stations')
 const writing      = require('./gameplay/writing')
+const barber       = require('./gameplay/barber')
 const sounds       = require('./gameplay/sounds')
 const skillWheel   = require('./gameplay/skill_wheel')
 const skillFocus   = require('./gameplay/skill_focus')
@@ -79,6 +80,7 @@ clan.validateClan(clan.clanData(), clan.clanRefs())
 structure.validateStructure(structure.structureData(), structure.structureRefs())
 chests.validateChests(chests.chestsData(), chests.chestsRefs())
 writing.validateWriting(writing.writingData(), writing.writingRefs())
+barber.validateBarber(barber.barberData(), barber.barberRefs()) // Phase 236
 work.validateWork(work.workData(), work.workRefs())
 equipment.validateEquipment(equipment.equipmentData(), equipment.equipmentRefs()) // Phase 295
 workTimes.validateWorkTimes(workTimes.workTimesData(), workTimes.workTimesRefs()) // Phase 259
@@ -334,6 +336,14 @@ module.exports = defineFabric({
       Forge:                    items.Forge,
       MasonryBench:             items.MasonryBench,
       WritingStation:           items.WritingStation,
+      StylistBench:             items.StylistBench,
+      Scissors:                 items.Scissors,
+      NightHairDye: items.NightHairDye,
+      ChestnutHairDye: items.ChestnutHairDye,
+      GoldHairDye: items.GoldHairDye,
+      EmberHairDye: items.EmberHairDye,
+      FrostHairDye: items.FrostHairDye,
+      DuskHairDye: items.DuskHairDye,
       AlchemyBench:             items.AlchemyBench,
       MasterForge:              items.MasterForge,
       ArcaneForge:              items.ArcaneForge,
@@ -393,6 +403,14 @@ module.exports = defineFabric({
       RecipeForge:                     recipes.RecipeForge,
       RecipeMasonryBench:              recipes.RecipeMasonryBench,
       RecipeWritingStation:            recipes.RecipeWritingStation,
+      RecipeStylistBench:              recipes.RecipeStylistBench,
+      RecipeScissors:                  recipes.RecipeScissors,
+      RecipeNightHairDye: recipes.RecipeNightHairDye,
+      RecipeChestnutHairDye: recipes.RecipeChestnutHairDye,
+      RecipeGoldHairDye: recipes.RecipeGoldHairDye,
+      RecipeEmberHairDye: recipes.RecipeEmberHairDye,
+      RecipeFrostHairDye: recipes.RecipeFrostHairDye,
+      RecipeDuskHairDye: recipes.RecipeDuskHairDye,
       RecipeAlchemyBench:              recipes.RecipeAlchemyBench,
       RecipeMasterForge:               recipes.RecipeMasterForge,
       RecipeArcaneForge:               recipes.RecipeArcaneForge,
@@ -456,6 +474,7 @@ module.exports = defineFabric({
       CreaturePopulation:  population.CreaturePopulation,
       LooseItems:          looseItems.LooseItems,
       StationPlacement:    stations.StationPlacement,
+      Barber:              barber.Barber,
       SoundEvents:         sounds.SoundEvents,
     },
     // World — Creatures

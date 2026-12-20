@@ -160,6 +160,11 @@ module.exports = {
     description: 'A slanted plank desk with a fibre-bound shelf, where a known technology is written into a book.',
     goal: 'The writing station: books are written here, not in the technology window (Phase 332)',
   }),
+  StylistBench: stationItem({
+    type: 'stylist bench', weight: 6.0, archetype: 'desk', parts: { desk: 'Thornwood', shelf: 'Duskfiber' }, relations: ['Thornwood', 'Duskfiber'],
+    description: 'A plank bench with a fibre-bound shelf of combs, where hair is cut into another style.',
+    goal: 'The stylist bench: a hair style is changed here with scissors (Phase 236)',
+  }),
   MasonryBench: stationItem({
     type: 'masonry bench', tier: 'apprentice', weight: 12.0, archetype: 'masonry', parts: { slab: 'Ashite', frame: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
     description: 'A stone slab on a plank frame for cutting blocks and mixing cement.',

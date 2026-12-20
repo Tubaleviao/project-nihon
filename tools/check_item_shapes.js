@@ -17,7 +17,7 @@ const item = (shape, relations) => ({ Fixture: { tags: ['item'], relations, fiel
 const madeOf = (target) => ({ [target.toLowerCase()]: { name: target.toLowerCase(), kind: 'hasOne', target } });
 
 const items = Object.fromEntries(Object.entries(fabric.entities).filter(([, e]) => (e.tags || []).includes('item')));
-expect('the shipped fabric has 85 items (49 + 26 writings; Phase 322: a rod and three fish; Phase 234: a raft, a boat, ferrite nails and the boatbuilding book; Phase 260: two inputs and five stone tools; Phase 268: seven stations and eight station blueprints; Phase 229: two hammers; Phase 332: the writing station and its blueprint)', Object.keys(items).length === 85 ? [] : ['count ' + Object.keys(items).length], null);
+expect('the shipped fabric has 94 items (49 + 26 writings; Phase 236: a stylist bench, its blueprint, scissors and six hair dyes; Phase 322: a rod and three fish; Phase 234: a raft, a boat, ferrite nails and the boatbuilding book; Phase 260: two inputs and five stone tools; Phase 268: seven stations and eight station blueprints; Phase 229: two hammers; Phase 332: the writing station and its blueprint)', Object.keys(items).length === 85 ? [] : ['count ' + Object.keys(items).length], null);
 expect('every shipped item has a valid shape', s.shapeProblems(items, materials), null);
 
 expect('a valid fixture passes', s.shapeProblems(item({ archetype: 'sword', parts: { blade: 'Ferrite', grip: 'Thornwood' } }), materials), null);

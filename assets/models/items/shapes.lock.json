@@ -304,6 +304,11 @@
       "scale": 1,
       "hash": "1ed6a0fc0ad61be7"
     },
+    "BlueprintRecipeStylistBench": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "e0cdb2fd226c7125"
+    },
     "BlueprintRecipeVoidShieldedWorkshop": {
       "archetype": "tablet",
       "scale": 1,
@@ -424,15 +429,30 @@
       "scale": 1,
       "hash": "dd3c71d8ddde6f2c"
     },
+    "ChestnutHairDye": {
+      "archetype": "potion",
+      "scale": 1,
+      "hash": "95f7160a75bd8c3b"
+    },
     "Door": {
       "archetype": "door",
       "scale": 1,
       "hash": "4fb342dcb2dddb7d"
     },
+    "DuskHairDye": {
+      "archetype": "potion",
+      "scale": 1,
+      "hash": "69b42fd882b5f325"
+    },
     "DuskfiberCloak": {
       "archetype": "cloak",
       "scale": 1,
       "hash": "28461ce36c3c9fd9"
+    },
+    "EmberHairDye": {
+      "archetype": "potion",
+      "scale": 1,
+      "hash": "888f7b64a255747f"
     },
     "EnchantedAethermiteShard": {
       "archetype": "shard",
@@ -484,6 +504,16 @@
       "scale": 1,
       "hash": "9239680b7c21b50b"
     },
+    "FrostHairDye": {
+      "archetype": "potion",
+      "scale": 1,
+      "hash": "c0080878b126c242"
+    },
+    "GoldHairDye": {
+      "archetype": "potion",
+      "scale": 1,
+      "hash": "47fea5ec6bc98807"
+    },
     "Hearth": {
       "archetype": "hearth",
       "scale": 1,
@@ -519,6 +549,11 @@
       "scale": 1,
       "hash": "84a66d4a1f3dc4fb"
     },
+    "NightHairDye": {
+      "archetype": "potion",
+      "scale": 1,
+      "hash": "75fd1eac01323bb1"
+    },
     "NoviceTunic": {
       "archetype": "chestplate",
       "scale": 1,
@@ -538,6 +573,11 @@
       "archetype": "fish",
       "scale": 1,
       "hash": "7d6db8d804f47b4f"
+    },
+    "Scissors": {
+      "archetype": "shard",
+      "scale": 1,
+      "hash": "0a2e1bf107ea3293"
     },
     "SeaMackerel": {
       "archetype": "fish",
@@ -573,6 +613,11 @@
       "archetype": "shovel",
       "scale": 1,
       "hash": "42f1c3721938aec0"
+    },
+    "StylistBench": {
+      "archetype": "desk",
+      "scale": 1,
+      "hash": "16c7948d797a8953"
     },
     "ThornwoodPlank": {
       "archetype": "plank",
