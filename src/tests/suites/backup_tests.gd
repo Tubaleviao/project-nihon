@@ -1,0 +1,154 @@
+extends "res://src/tests/test_support.gd"
+## Phase 347 — world backups: the retention rules, snapshots, restore and the boot integrity check.
+
+const BackupRules := preload("res://src/persistence/backup_rules.gd")
+const BackupStore := preload("res://src/persistence/backup_store.gd")
+
+
+func register() -> void:
+	_run_test("backups: the policy keeps its hourly, daily and weekly picks and never the newest's loss", _test_rules_keep)
+	_run_test("backups: stamps round-trip and bad ones are refused", _test_stamps)
+	_run_test("backups: a snapshot copies every save file and verifies; a live journal refuses it", _test_snapshot)
+	_run_test("backups: pruning respects the policy and the disk cap", _test_prune)
+	_run_test("backups: a restore is byte-identical and moves the save aside; an altered byte refuses", _test_restore)
+	_run_test("backups: the boot check reports a truncated player and a bad region header and names a snapshot", _test_integrity)
+
+
+func _fresh_dir() -> String:
+	var d := "user://test_backup_%d_%d" % [Time.get_ticks_usec(), randi()]
+	DirAccess.make_dir_recursive_absolute(d.path_join("save/regions"))
+	return d
+
+
+func _put(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _read(path: String) -> String:
+	return FileAccess.get_file_as_string(path)
+
+
+func _fill(root: String) -> void:
+	_put(root.path_join("save/world.json"), '{"seed":1}')
+	_put(root.path_join("save/player_a.json"), '{"id":"a"}')
+	_put(root.path_join("save/regions/r.0.0.json"), '{"version":2,"chunks":{}}')
+
+
+func _test_rules_keep() -> void:
+	var now := BackupRules.unix_for("20261220-120000")
+	var stamps: Array = []
+	for h in 30:   # one per hour for 30 hours
+		stamps.append(BackupRules.stamp_for(now - h * 3600))
+	for d in range(2, 40):   # then one per day
+		stamps.append(BackupRules.stamp_for(now - d * 86400))
+	var policy := { "hourly": 3, "daily": 4, "weekly": 2 }
+	var kept := BackupRules.keep(stamps, policy, now)
+	assert_true(kept.has(stamps[0]) and kept.has(stamps[1]) and kept.has(stamps[2]), "the last three hours are kept")
+	assert_false(kept.has(stamps[5]), "an hour past the hourly picks and not the newest of its day is dropped")
+	assert_true(kept.size() <= 3 + 4 + 2 + 1, "never more than the policy plus the newest")
+	assert_eq(kept[0], stamps[0], "newest first")
+	var none := BackupRules.keep(stamps, { "hourly": 0, "daily": 0, "weekly": 0 }, now)
+	assert_eq(none, [stamps[0]], "an empty policy still keeps the newest snapshot")
+	assert_eq(BackupRules.keep([], policy, now), [], "nothing in, nothing out")
+	assert_eq(BackupRules.over_cap({ "20261220-100000": 10, "20261220-110000": 10, "20261220-120000": 10 }, 15), ["20261220-100000", "20261220-110000"], "oldest go first")
+	assert_eq(BackupRules.over_cap({ "20261220-100000": 99 }, 1), [], "the newest stays even over the cap")
+	assert_eq(BackupRules.parse_policy("2,3")["weekly"], BackupRules.DEFAULT_WEEKLY, "a missing field falls back")
+	assert_eq(BackupRules.parse_policy("x,-1,5")["hourly"], BackupRules.DEFAULT_HOURLY, "a bad field falls back")
+	assert_eq(BackupRules.parse_policy("x,-1,5")["weekly"], 5, "a good field applies")
+
+
+func _test_stamps() -> void:
+	var t := 1766232000
+	assert_eq(BackupRules.unix_for(BackupRules.stamp_for(t)), t, "a stamp round-trips")
+	for bad in ["", "2026", "20261320-120000", "20261220_120000", "2026122a-120000", "20261220-250000"]:
+		assert_eq(BackupRules.unix_for(bad), -1, "'%s' is not a stamp" % bad)
+
+
+func _test_snapshot() -> void:
+	var root := _fresh_dir()
+	_fill(root)
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	var journal := save.path_join("save.journal")
+	_put(journal, "{}")
+	assert_eq(BackupStore.snapshot(save, back, "20261220-100000", [journal]), ERR_BUSY, "no snapshot while a journal is in flight")
+	assert_eq(BackupStore.list(back), [], "and nothing was left behind")
+	DirAccess.remove_absolute(journal)
+	assert_eq(BackupStore.snapshot(save, back, "20261220-100000", [journal]), OK, "a snapshot is taken once it settles")
+	assert_eq(BackupStore.list(back), ["20261220-100000"], "listed")
+	assert_true(BackupStore.verify(back, "20261220-100000"), "its manifest verifies")
+	assert_eq(BackupStore.save_files(back.path_join("20261220-100000")), BackupStore.save_files(save), "every save file is in it")
+	assert_eq(BackupStore.snapshot(save, back, "20261220-100000"), ERR_ALREADY_EXISTS, "the same stamp is not overwritten")
+	assert_eq(BackupStore.snapshot(save, back, "20261220-110000", [], 5), ERR_OUT_OF_MEMORY, "a snapshot past the cap is refused")
+	assert_false(DirAccess.dir_exists_absolute(back.path_join("20261220-110000")), "and leaves nothing")
+	BackupStore._remove_tree(root)
+
+
+func _test_prune() -> void:
+	var root := _fresh_dir()
+	_fill(root)
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	var now := BackupRules.unix_for("20261220-120000")
+	for h in 5:
+		assert_eq(BackupStore.snapshot(save, back, BackupRules.stamp_for(now - h * 3600)), OK, "snapshot %d" % h)
+	var gone := BackupStore.prune(back, { "hourly": 2, "daily": 0, "weekly": 0 }, now)
+	assert_eq(BackupStore.list(back).size(), 2, "two hourly picks remain")
+	assert_eq(gone.size(), 3, "three pruned")
+	var one := BackupStore.size_of(back, BackupStore.list(back)[0])
+	var gone2 := BackupStore.prune(back, { "hourly": 2, "daily": 0, "weekly": 0, "max_bytes": one }, now)
+	assert_eq(gone2.size(), 1, "the disk cap drops the oldest")
+	assert_eq(BackupStore.list(back).size(), 1, "the newest stays")
+	BackupStore._remove_tree(root)
+
+
+func _test_restore() -> void:
+	var root := _fresh_dir()
+	_fill(root)
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	BackupStore.snapshot(save, back, "20261220-100000")
+	_put(save.path_join("world.json"), '{"seed":2}')
+	_put(save.path_join("player_b.json"), '{"id":"b"}')
+	# One altered byte: the restore refuses and changes nothing.
+	var victim := back.path_join("20261220-100000/player_a.json")
+	_put(victim, '{"id":"X"}')
+	assert_false(BackupStore.verify(back, "20261220-100000"), "an altered byte fails verification")
+	assert_eq(BackupStore.restore(back, "20261220-100000", save, 100), ERR_FILE_CORRUPT, "the restore refuses")
+	assert_eq(_read(save.path_join("world.json")), '{"seed":2}', "and the save is untouched")
+	_put(victim, '{"id":"a"}')
+	assert_true(BackupStore.verify(back, "20261220-100000"), "verifies again once the byte is back")
+	assert_eq(BackupStore.restore(back, "20261220-100000", save, 100), OK, "the restore runs")
+	assert_eq(_read(save.path_join("world.json")), '{"seed":1}', "the world is byte-identical")
+	assert_eq(_read(save.path_join("regions/r.0.0.json")), '{"version":2,"chunks":{}}', "so is the region")
+	assert_false(FileAccess.file_exists(save.path_join("player_b.json")), "a file the snapshot lacks is gone")
+	assert_eq(_read(root.path_join("save.before-restore-100/world.json")), '{"seed":2}', "the old save is aside")
+	assert_eq(_read(root.path_join("save.before-restore-100/player_b.json")), '{"id":"b"}', "with its extra file")
+	BackupStore._remove_tree(root)
+
+
+func _test_integrity() -> void:
+	var root := _fresh_dir()
+	_fill(root)
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	assert_eq(BackupStore.integrity_check(save, back), [], "a sound save reports nothing")
+	BackupStore.snapshot(save, back, "20261220-100000")
+	BackupStore.snapshot(save, back, "20261220-110000")
+	BackupStore.snapshot(save, back, "20261220-120000")
+	_put(back.path_join("20261220-120000/regions/r.0.0.json"), "{")   # the newest snapshot fails verification
+	_put(save.path_join("player_a.json"), '{"id":')
+	_put(save.path_join("regions/r.0.0.json"), '{"chunks":{}}')
+	var report := BackupStore.integrity_check(save, back)
+	assert_eq(report.size(), 2, "both broken files are reported")
+	var by_path := {}
+	for p in report:
+		by_path[p["path"]] = p
+	assert_eq(by_path["player_a.json"]["why"], "unparsable", "a truncated player file")
+	assert_eq(by_path["player_a.json"]["restore_from"], "20261220-110000", "names the newest verified snapshot holding it")
+	assert_true(by_path["player_a.json"]["restore_from"] != "20261220-120000", "never the unverified one")
+	assert_eq(by_path["regions/r.0.0.json"]["why"], "bad_header", "a region without a version")
+	assert_eq(by_path["regions/r.0.0.json"]["restore_from"], "20261220-110000", "skips the newest snapshot, which fails verification")
+	BackupStore._remove_tree(root)
