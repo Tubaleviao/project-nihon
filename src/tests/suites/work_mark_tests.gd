@@ -42,6 +42,9 @@ func register() -> void:
 	_run_test("work marks: #913 an edit of a tile drops what was kept on its blocks and what its sessions would bank", _test_forget_tile_913)
 	_run_test("work marks: #913 a block key's tile parses and anything else has none", _test_block_tile_913)
 	_run_test("work marks: #913 the host's block target carries its span top and an edit on the bus reaches the kept table", _test_tile_edit_bus_913)
+	_run_test("work marks: #913 review an edit drops only the kept work of the blocks its span overlaps", _test_forget_span_913)
+	_run_test("work marks: #913 review a claim on a block swapped or edited under the hold is refused as changed", _test_claim_stamp_913)
+	_run_test("work marks: #913 review a short settle fall announces the spans it left and landed on", _test_settle_span_913)
 	_run_test("work marks: the view cracks a block on its top face and drops it on the stop", _test_view_block)
 	_run_test("work marks: the view sways a tree about its foot and stands it back up on the stop", _test_view_tree)
 	_run_test("work marks: the client takes the host's packet and refuses a malformed one", _test_client_packet)
@@ -527,10 +530,77 @@ func _test_tile_edit_bus_913() -> void:
 	assert_eq(WorkHost.block_stamp(str(tgt["material"]), float(tgt["top"])), "%s|%.2f" % [tgt["material"], float(tgt["top"])], "the stamp is material and top")
 	v.free()
 	var w := preload("res://src/core/work_wiring.gd").new()
-	w.connect_bus(GameBus.block_edit_resolved, w._on_tile_edited)
+	w.connect_bus(GameBus.block_span_edited, w._on_tile_edited)
 	w.host.sessions.start("p", "block:8,9,0.00", "mine", 10.0, 0.0, "", "Stone|1.00")
 	w.host.sessions.cancel("p", 5.0)
 	assert_eq(w.host.sessions.kept_count(), 1, "kept")
-	GameBus.block_edit_resolved.emit(Vector2i(8, 9), 1.0)
+	GameBus.block_span_edited.emit(Vector2i(8, 9), 1.0, 2.0)
+	assert_eq(w.host.sessions.kept_count(), 1, "a block placed on top keeps it")
+	GameBus.block_span_edited.emit(Vector2i(8, 9), 0.0, 1.0)
 	assert_eq(w.host.sessions.kept_count(), 0, "the bus edit dropped it")
 	w.unwire()
+
+## #913 review — `forget_tile` with a span drops a kept block only when its own span [bottom, stamp top] overlaps
+## the edit: a block placed on top of it, or one mined from under it, leaves its work kept; a session marks the same.
+func _test_forget_span_913() -> void:
+	var ws := WorkSession.new()
+	var low := "block:1,1,0.00"    # [0, 1]
+	var high := "block:1,1,3.00"   # [3, 4]
+	ws.start("w", low, "mine", 10.0, 0.0, "", WorkHost.block_stamp("Stone", 1.0))
+	ws.cancel("w", 8.0)
+	ws.start("w", high, "mine", 10.0, 0.0, "", WorkHost.block_stamp("Stone", 4.0))
+	ws.cancel("w", 5.0)
+	assert_eq(ws.forget_tile(Vector2i(1, 1), 1.0, 1.25), 0, "a block placed on top of the low one drops nothing")
+	assert_eq(ws.forget_tile(Vector2i(1, 1), 2.0, 3.0), 0, "a block mined from under the high one drops nothing")
+	assert_eq(ws.forget_tile(Vector2i(1, 1), 3.5, 3.75), 1, "an edit inside the high one drops it")
+	assert_true(absf(ws.kept_fraction(low, 8.0) - 0.8) < 0.001, "the low one keeps its 80%")
+	assert_eq(ws.kept_fraction(high, 8.0), 0.0, "the high one starts over")
+	assert_eq(ws.forget_tile(Vector2i(1, 1), -1.0, 0.5), 1, "an edit across the low one's bottom drops it")
+	# an unreadable stamp reaches the column's top
+	ws.start("w", "block:2,2,1.00", "mine", 10.0, 0.0, "", "")
+	ws.cancel("w", 5.0)
+	assert_eq(ws.forget_tile(Vector2i(2, 2), 50.0, 51.0), 1, "a stampless block is dropped by any edit above its bottom")
+	# sessions
+	ws.start("a", "block:3,3,0.00", "mine", 10.0, 0.0, "", WorkHost.block_stamp("Stone", 1.0))
+	ws.forget_tile(Vector2i(3, 3), 1.0, 2.0)
+	assert_false(bool(ws.session("a").get("stale", false)), "a block placed on a held one does not touch the hold")
+	ws.forget_tile(Vector2i(3, 3), 0.0, 1.0)
+	assert_true(bool(ws.session("a").get("stale", false)), "the held block's own span marks it")
+
+## #913 review — the host refuses a claim whose block was swapped (another stamp) or edited (stale) under the hold,
+## even with its time run out, and says the target `changed`; the session stays, so a fresh start retimes it.
+func _test_claim_stamp_913() -> void:
+	var host := WorkHost.new()
+	host.clock = func() -> float: return 0.0
+	var key := "block:8,9,2.00"
+	var dirt := WorkHost.block_stamp("Dirt", 3.0)
+	var stone := WorkHost.block_stamp("Stone", 3.0)
+	assert_true(host.sessions.start("a", key, "mine", 1.0, 0.0, "", dirt), "a dirt hold of 1 s")
+	var before := host.sessions.session("a")
+	assert_false(host.claim("a", key, 2.0, true, "", stone), "a claim on stone swapped in is refused")
+	assert_true(host.sessions.has_session("a"), "and leaves the hold")
+	assert_eq(host.claim_refusal(before, { "key": key, "plan": "", "stamp": stone }), "changed", "told as changed")
+	host.sessions.forget_tile(Vector2i(8, 9), 2.0, 3.0)
+	assert_false(host.claim("a", key, 2.0, true, "", dirt), "a claim on an edited block is refused, same stamp or not")
+	assert_eq(host.claim_refusal(host.sessions.session("a"), { "key": key, "plan": "", "stamp": dirt }), "changed", "also changed")
+	assert_true(host.sessions.start("a", key, "mine", 5.0, 3.0, "", stone), "a fresh start on the new block")
+	assert_false(host.claim("a", key, 4.0, true, "", stone), "times the stone's own 5 s")
+	assert_true(host.claim("a", key, 8.0, true, "", stone), "and completes after it")
+	assert_true(host.sessions.start("t", "tree:t1", "chop", 1.0, 0.0), "a tree has no stamp")
+	assert_true(host.claim("t", "tree:t1", 2.0), "and completes as before")
+
+## #913 review — a fall of under `TREE_CLEAR_DROP_M` raises no `block_edit_resolved`, but still announces the span it
+## left and the span it landed on, so the work kept on either is dropped.
+func _test_settle_span_913() -> void:
+	var v := _make_voxel()
+	var tile := Vector2i(5, 5)
+	v._append_edit(tile, { "op": "add", "bottom": 3.0, "top": 3.5, "material": "Sand" })   # 1 m over ground at 2.0
+	var seen: Array = []
+	var on_span := func(t: Vector2i, b: float, top: float) -> void: seen.append([t, b, top])
+	GameBus.block_span_edited.connect(on_span)
+	v._settle_note(tile)
+	v.settle_tick()
+	GameBus.block_span_edited.disconnect(on_span)
+	assert_true(seen.has([tile, 3.0, 3.5]), "the span it left")
+	assert_true(seen.has([tile, 2.0, 2.5]), "the span it landed on")
+	v.free()

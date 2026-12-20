@@ -460,6 +460,7 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	s._push_inventory(player_id)
 	var span := span_of(op, result)
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
+	GameBus.block_span_edited.emit(span["tile"], float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_edit_span.emit(span["tile"], float(span["bottom"]), float(span["top"]))
 	GameBus.block_changed.emit("shape", _centre_m(op), normal, encode(kind, op, tool_name, deplete, fill, cells))
 	return { "success": true, "kind": kind, "units": units, "spent": spent, "player_id": player_id }

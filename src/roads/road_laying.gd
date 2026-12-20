@@ -139,6 +139,7 @@ func lay(position: Vector3, normal: Vector3, player_id: String, exact: Dictionar
 	var top := float(span["top"])
 	GameBus.block_placed.emit(material, Vector3(xz.x, top, xz.y))
 	GameBus.block_edit_resolved.emit(tile, top)
+	GameBus.block_span_edited.emit(tile, float(span["bottom"]), top)   # #913 review
 	GameBus.block_edit_span.emit(tile, float(span["bottom"]), top)
 	GameBus.block_changed.emit(RoadRules.OP, Vector3(xz.x, top, xz.y), Vector3.UP, material)
 	_notice(player_id, RoadRules.key("laid"), [I18n.ref("item", material)])

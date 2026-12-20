@@ -169,6 +169,11 @@ signal block_changed(action: String, position: Vector3, normal: Vector3, materia
 ## re-deriving it from the float position and normal.
 signal block_edit_resolved(tile: Vector2i, edit_y: float)
 
+## #913 review — host: the span [`bottom`, `top`] of tile `tile` an edit just changed (a mine, a placement, a dig or
+## shaping op, a road, a structure block worn away, a fill run, and both the old and the new span of a settle fall).
+## Timed work drops what was kept on a block whose span it overlaps (`WorkSession.forget_tile`).
+signal block_span_edited(tile: Vector2i, bottom: float, top: float)
+
 ## Host → clients: authoritative creature state delta (position + state enum).
 signal creature_state_changed(instance_id: String, creature_id: String, state: String, position: Dictionary)
 

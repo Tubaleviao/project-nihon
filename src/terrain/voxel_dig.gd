@@ -393,6 +393,7 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		inventory.add_item(StoneTools.LOOSE_STONE, 1)   # a pack too full for it simply leaves it
 	s._push_inventory(player_id)
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
+	GameBus.block_span_edited.emit(span["tile"], float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_edit_span.emit(span["tile"], float(span["bottom"]), float(span["top"]))
 	var c: Array = op["centre"]
 	GameBus.block_changed.emit("dig", Vector3(c[0], c[1], c[2]) * 0.001, normal, encode(op, tool_name, y["deplete"]))

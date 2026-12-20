@@ -94,22 +94,39 @@ func prune(now: float, is_live: Callable = Callable()) -> int:
 func forget_target(target: String) -> void:
 	_kept.erase(target)
 
-## #913 — the block tile `tile` was edited (a mine, a placement, a settle, a structure block worn away, a fill or a
-## road): every kept `block:` entry on that tile is dropped, whatever its height, and a session working a block there
-## banks nothing when it ends (its completion still resolves the target again and refuses a changed one). Returns how
-## many kept entries were dropped.
-func forget_tile(tile: Vector2i) -> int:
+## #913 — the span [`bottom`, `top`] of block tile `tile` was edited (a mine, a placement, a settle, a structure block
+## worn away, a fill or a road): every kept `block:` entry on that tile whose block overlaps it is dropped, and a
+## session working such a block banks nothing when it ends and cannot complete (`try_complete`). A block only touching
+## the span (one placed on top, one mined from under it) keeps its work: its own span did not change, and a merge
+## that did change it changes its stamp. The default span is the whole column. Returns how many kept entries were
+## dropped.
+func forget_tile(tile: Vector2i, bottom: float = -INF, top: float = INF) -> int:
 	var drop: Array = []
 	for t in _kept:
-		if block_tile(str(t)) == tile:
+		if _overlaps(str(t), str((_kept[t] as Dictionary).get("stamp", "")), tile, bottom, top):
 			drop.append(t)
 	for t in drop:
 		_kept.erase(t)
 	for pid in _sessions:
 		var s: Dictionary = _sessions[pid]
-		if block_tile(str(s["target"])) == tile:
+		if _overlaps(str(s["target"]), str(s.get("stamp", "")), tile, bottom, top):
 			s["stale"] = true
 	return drop.size()
+
+## Overlap slack: spans meet on 0.25 m steps, so one sharing only an edge is not edited.
+const SPAN_EPS := 0.001
+
+## Whether the block of `key` (its bottom from the key, its top from `stamp`; a stamp without a readable top reaches
+## the column's top) on `tile` overlaps [`bottom`, `top`].
+static func _overlaps(key: String, stamp: String, tile: Vector2i, bottom: float, top: float) -> bool:
+	if block_tile(key) != tile:
+		return false
+	var kb := float(key.get_slice(",", 2))
+	var kt := INF
+	var cut := stamp.rfind("|")
+	if cut >= 0 and stamp.substr(cut + 1).is_valid_float():
+		kt = stamp.substr(cut + 1).to_float()
+	return bottom < kt - SPAN_EPS and top > kb + SPAN_EPS
 
 ## The tile of a `block:<tx>,<tz>,<bottom>` key, or NO_TILE for a tree or a malformed key.
 const NO_TILE := Vector2i(-2147483648, -2147483648)
@@ -145,9 +162,14 @@ func cancel(player_id: String, now: float = -1.0) -> bool:
 ## input is still held and the target is in reach; an early claim leaves the session running, a claim made
 ## while released or out of reach cancels it. A claim whose `plan` differs from the session's (a brush bigger than
 ## the one timed) is refused and leaves the session running.
-func try_complete(player_id: String, target: String, now: float, held: bool, in_reach: bool, plan: String = "") -> bool:
+## #913 review — so is a claim whose `stamp` differs from the session's, or on a session whose block was edited under
+## it (`forget_tile`): the time ran for the old block, so the new one is not completed with it.
+func try_complete(player_id: String, target: String, now: float, held: bool, in_reach: bool, plan: String = "",
+		stamp: String = "") -> bool:
 	var s: Dictionary = _sessions.get(player_id, {})
 	if s.is_empty() or s["target"] != target or str(s.get("plan", "")) != plan:
+		return false
+	if held and in_reach and (str(s.get("stamp", "")) != stamp or bool(s.get("stale", false))):
 		return false
 	if not held or not in_reach:
 		_bank(s, now)
