@@ -28,6 +28,9 @@ func register() -> void:
 	_run_test("loose items: #786 the draw height follows a moved drawn surface", _test_follows_surface_786)
 	_run_test("loose items: #786 a slice removed and added again still redraws on a new mesh", _test_reenter_786)
 	_run_test("loose items: the tree version counter moves on a reset and a take reports every chunk", _test_tree_version)
+	_run_test("loose items: #914 a drawn centre on the generator's level reads the footprint's ends from the generator", _test_end_reads_914)
+	_run_test("loose items: #914 an off-centre model is seated on the ground under its own footprint", _test_off_centre_914)
+	_run_test("loose items: #914 every drawn record is full and a continuation reads a full record", _test_records_914)
 
 func _drawn() -> Dictionary:
 	var h := func(_p: Vector2) -> float: return 100.0
@@ -161,7 +164,7 @@ func _test_item_y_budget() -> void:
 	l._unread = []
 	for i in 3:
 		var id: String = ["a", "b", "c"][i]
-		l._unread.append([mm, i, id, Vector2(float(i), 1.0), Basis.IDENTITY, 0.0, 0.0])
+		l._unread.append([mm, i, id, Vector2(float(i), 1.0), Basis.IDENTITY, 0.0, 0.0, Vector2.ZERO, 0.09, Vector2.ZERO])
 	l._more_to_read = true
 	l._budget_end_us = 0
 	var keys_before := l._draw_y.keys()
@@ -186,7 +189,7 @@ func _test_continue_budget_801() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.instance_count = 5
 	for i in 5:
-		l._unread.append([mm, i, "x%d" % i, Vector2(float(i), 1.0), Basis.IDENTITY, 0.0, 0.0])
+		l._unread.append([mm, i, "x%d" % i, Vector2(float(i), 1.0), Basis.IDENTITY, 0.0, 0.0, Vector2.ZERO, 0.09, Vector2.ZERO])
 	l.draw_budget_us = -10000000   # already spent when the continuation starts
 	l._continue_reads()
 	assert_eq(calls[0], 0, "a spent budget asks height_fn for none")
@@ -353,3 +356,95 @@ func _test_seated_354() -> void:
 	slice._draw_y.clear()
 	assert_eq(slice._item_y("t", Vector2.ZERO, 0.0), 5.0, "after the cache drops, the instance re-seats on the new ground")
 	slice.free()
+
+## #914 — a stand-in drawn surface: `ground_at` answers `fn` (scene xz, relative to the surface) as the chunk surface does.
+class FakeSurface extends Node3D:
+	var fn: Callable
+	var reads := 0
+	func ground_at(p: Vector2) -> Dictionary:
+		reads += 1
+		return { "y": float(fn.call(p)) }
+
+func _fake_surfaces(l: Node, fn: Callable) -> FakeSurface:
+	var n := FakeSurface.new()
+	n.fn = fn
+	l._surfaces = [{ "node": n, "rect": Rect2(-1000, -1000, 2000, 2000), "pos": Vector2.ZERO, "y": 0.0 }]
+	l._origin = Vector3.ZERO
+	l._budget_end_us = Time.get_ticks_usec() + 1000000000
+	return n
+
+## #914 — where the drawn centre sits on the generator's height the ends are not read from the mesh (one drawn read,
+## not three), and the seat still follows the slope; where the mesh differs (a dig) both ends are read from it.
+func _test_end_reads_914() -> void:
+	var gen := func(p: Vector2) -> float: return 2.0 + 0.5 * p.x
+	var l := LooseItemSlice.new()
+	l.height_fn = gen
+	var n := _fake_surfaces(l, gen)
+	var y := l._item_y("a", Vector2.ZERO, 0.0, NAN, Vector2(1.0, 0.0))
+	assert_eq(l._last_end_reads, 0, "a drawn centre on the generator reads no end from the mesh")
+	assert_eq(n.reads, 1, "one drawn read for the item")
+	assert_true(is_equal_approx(y, 1.5), "the low end of the slope is still found (%.3f)" % y)
+	n.fn = func(p: Vector2) -> float: return float(gen.call(p)) - 1.0   # dug a metre down
+	n.reads = 0
+	y = l._item_y("b", Vector2.ZERO, 0.0, NAN, Vector2(1.0, 0.0))
+	assert_eq(l._last_end_reads, 2, "a drawn centre off the generator reads both ends from the mesh")
+	assert_eq(n.reads, 3, "the centre and both ends")
+	assert_true(is_equal_approx(y, 0.5), "seated on the dug ground's low end (%.3f)" % y)
+	n.fn = func(p: Vector2) -> float: return float(gen.call(p)) + LooseItemSlice.CENTRE_MATCH * 0.5
+	y = l._item_y("c", Vector2.ZERO, 0.0, NAN, Vector2(1.0, 0.0))
+	assert_eq(l._last_end_reads, 0, "within CENTRE_MATCH the ends come from the generator")
+	assert_true(absf(y - (1.5 + LooseItemSlice.CENTRE_MATCH * 0.5)) < 0.0001, "on the drawn centre's level (%.3f)" % y)
+	y = l._item_y("d", Vector2.ZERO, 0.0, NAN)
+	assert_eq(l._last_end_reads, 0, "no footprint: no end is read")
+	n.free()
+	l.free()
+
+## #914 — `foot_centre_of` is zero for a centred mesh and the turned AABB centre for an off-centre one; an item whose
+## mesh reaches past its origin to one side is seated by the ground under that side.
+func _test_off_centre_914() -> void:
+	var centred := AABB(Vector3(-1.0, 0.0, -0.25), Vector3(2.0, 0.5, 0.5))
+	assert_eq(LooseItemSlice.foot_centre_of(Basis.IDENTITY, centred), Vector2.ZERO, "a centred mesh has no offset")
+	var off := AABB(Vector3(0.0, 0.0, 0.0), Vector3(2.0, 0.5, 0.5))
+	var c0 := LooseItemSlice.foot_centre_of(Basis.IDENTITY, off)
+	assert_true(c0.is_equal_approx(Vector2(1.0, 0.25)), "the AABB centre off the origin (%s)" % c0)
+	var turned := Basis(Vector3.UP, PI * 0.5)
+	var c1 := LooseItemSlice.foot_centre_of(turned, off)
+	assert_true(c1.is_equal_approx(Vector2(0.25, -1.0)), "turned with the instance (%s)" % c1)
+	var scaled := Basis.IDENTITY.scaled(Vector3.ONE * 2.0)
+	assert_true(LooseItemSlice.foot_centre_of(scaled, off).is_equal_approx(Vector2(2.0, 0.5)), "scaled with the instance")
+	# a step down under the far end of the mesh (x past 1.9): only a footprint centred on the AABB reaches it
+	var l := LooseItemSlice.new()
+	l.height_fn = func(_p: Vector2) -> float: return 5.0
+	var n := _fake_surfaces(l, func(p: Vector2) -> float: return 2.0 if p.x <= 1.9 else 1.0)
+	var foot := LooseItemSlice.foot_of(Basis.IDENTITY, off)
+	var centre := LooseItemSlice.foot_centre_of(Basis.IDENTITY, off)
+	var y_old := l._item_y("old", Vector2.ZERO, 0.0, NAN, foot)
+	var y_new := l._item_y("new", Vector2.ZERO, 0.0, NAN, foot, centre)
+	assert_true(is_equal_approx(y_old, 2.0), "a footprint on the origin misses the step (%.3f)" % y_old)
+	assert_true(is_equal_approx(y_new, 1.0), "the footprint under the mesh finds it (%.3f)" % y_new)
+	n.free()
+	l.free()
+
+## #914 — `redraw` writes every record at REC_SIZE, and `_continue_reads` reads a full record (its seat lift and
+## footprint centre by index, with no fallback for a short one).
+func _test_records_914() -> void:
+	var d := _drawn()
+	var l: Node = d["slice"]
+	assert_true(not l._drawn.is_empty(), "items were drawn")
+	for e in l._drawn:
+		assert_eq((e as Array).size(), LooseItemSlice.REC_SIZE, "a full record")
+	remove_child(l)
+	l.free()
+	var l2 := LooseItemSlice.new()
+	l2.height_fn = func(_p: Vector2) -> float: return 10.0
+	var n := _fake_surfaces(l2, func(_p: Vector2) -> float: return 10.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 1
+	l2._unread = [[mm, 0, "r", Vector2(3.0, 4.0), Basis.IDENTITY, 1.0, 2.0, Vector2(0.5, 0.0), 0.5, Vector2.ZERO]]
+	l2._continue_reads()
+	# (a headless MultiMesh does not read its transforms back, so the height is checked where it is kept)
+	assert_true(l2._draw_y.has("r") and is_equal_approx(float((l2._draw_y["r"] as Dictionary)["y"]), 10.0), "the drawn height was read and kept")
+	assert_true(l2._unread.is_empty(), "nothing left")
+	n.free()
+	l2.free()
