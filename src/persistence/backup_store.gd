@@ -194,9 +194,10 @@ static func _file_problem(path: String, is_region: bool) -> String:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return "unparsable"
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	if not parsed is Dictionary:
+	var json := JSON.new()
+	if json.parse(f.get_as_text()) != OK or not json.data is Dictionary:   # `parse`, not `parse_string`: no engine error line
 		return "unparsable"
+	var parsed: Dictionary = json.data
 	if is_region and (not parsed.has("version") or not parsed.get("chunks") is Dictionary):
 		return "bad_header"
 	return ""

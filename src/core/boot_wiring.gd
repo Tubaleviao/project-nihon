@@ -10,6 +10,9 @@ const STRESS_RECORDER_PATH := "res://src/tests/stress_recorder.gd"
 const NetworkingSlice := preload("res://src/networking/networking_slice.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const PlanetBake := preload("res://src/terrain/planet_bake.gd")
+const BackupHost := preload("res://src/persistence/backup_host.gd")
+const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
+const BackupStore := preload("res://src/persistence/backup_store.gd")
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
 const TestSuite := preload("res://src/tests/test_suite.gd")
 const NetHarness := preload("res://src/tests/net_harness.gd")
@@ -342,6 +345,42 @@ func run_net_harness(role: String) -> void:
 ## `.sha256`, print `BAKE <path> <hash>` and quit (exit 1 when no file was written). Returns true when the
 ## arg was given. CI publishes the files. Processing stops first: no slice is built on this boot.
 func bake_planet_if_asked(args: Array) -> bool:
+	return backup_tool_if_asked(args) or _bake_planet_if_asked(args)
+
+## Phase 347 — `--server -- --list-backups` prints the snapshots and quits 0; `--restore-backup <stamp>` verifies, moves
+## the current save aside, copies the snapshot in and carries on booting (dedicated server only). A snapshot that does
+## not verify refuses the restore, changes nothing and quits 1. Returns true when the boot must stop here.
+func backup_tool_if_asked(args: Array) -> bool:
+	var list_i := args.find("--list-backups")
+	var restore_i := args.find("--restore-backup")
+	if list_i < 0 and restore_i < 0:
+		return false
+	if not args.has("--server"):
+		push_error("--list-backups / --restore-backup need --server (a dedicated server)")
+		root.get_tree().quit(1)
+		return true
+	var backups := BackupHost.BACKUPS_DIR
+	root.set_process(false)
+	root.set_physics_process(false)
+	if list_i >= 0:
+		for line in BackupHost.list_lines(backups):
+			print(line)
+		print("[Backup] %d snapshot(s) in %s" % [BackupStore.list(backups).size(), backups])
+		root.get_tree().quit(0)
+		return true
+	var stamp := str(args[restore_i + 1]) if restore_i + 1 < args.size() else ""
+	var save_dir: String = PersistenceSlice.DEFAULT_SERVER_SAVE_DIR
+	var err := BackupStore.restore(backups, stamp, save_dir, int(Time.get_unix_time_from_system()))
+	if err != OK:
+		push_error("--restore-backup %s refused (%s); the save is unchanged" % [stamp, error_string(err)])
+		root.get_tree().quit(1)
+		return true
+	print("[Backup] restored snapshot %s; the previous save was moved aside" % stamp)
+	root.set_process(true)
+	root.set_physics_process(true)
+	return false
+
+func _bake_planet_if_asked(args: Array) -> bool:
 	var i := args.find("--bake-planet")
 	if i < 0:
 		return false

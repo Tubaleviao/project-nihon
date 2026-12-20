@@ -3,6 +3,7 @@ extends "res://src/tests/test_support.gd"
 
 const BackupRules := preload("res://src/persistence/backup_rules.gd")
 const BackupStore := preload("res://src/persistence/backup_store.gd")
+const BackupHost := preload("res://src/persistence/backup_host.gd")
 
 
 func register() -> void:
@@ -11,7 +12,38 @@ func register() -> void:
 	_run_test("backups: a snapshot copies every save file and verifies; a live journal refuses it", _test_snapshot)
 	_run_test("backups: pruning respects the policy and the disk cap", _test_prune)
 	_run_test("backups: a restore is byte-identical and moves the save aside; an altered byte refuses", _test_restore)
+	_run_test("backups: the host's policy flag, rate limit, listing and log lines", _test_host)
+	_run_test("backups: /backup is an admin command with its keys in both languages", _test_command_catalog)
 	_run_test("backups: the boot check reports a truncated player and a bad region header and names a snapshot", _test_integrity)
+
+
+func _test_host() -> void:
+	assert_eq(BackupHost.policy_from_args(["--server", "--backup-policy=1,2,3"])["daily"], 2, "the flag sets the policy")
+	assert_eq(BackupHost.policy_from_args([])["hourly"], BackupRules.DEFAULT_HOURLY, "defaults without it")
+	assert_true(BackupHost.due(0, 5, 60), "the first snapshot is always due")
+	assert_false(BackupHost.due(100, 150, 60), "a second within the gap is not")
+	assert_true(BackupHost.due(100, 160, 60), "one a gap later is")
+	var root := _fresh_dir()
+	_fill(root)
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	assert_eq(BackupHost.list_lines(back), [], "an empty store lists nothing")
+	var r := BackupHost.run(save, back, [], BackupRules.parse_policy(""), 1766232000)
+	assert_eq(r["err"], OK, "a run snapshots")
+	var lines := BackupHost.list_lines(back)
+	assert_eq(lines.size(), 1, "one snapshot listed")
+	assert_true(str(lines[0]).ends_with("ok"), "and it verifies")
+	_put(save.path_join("player_a.json"), "{")
+	var text := "\n".join(BackupHost.integrity_lines(BackupStore.integrity_check(save, back)))
+	assert_true(text.contains("--restore-backup " + r["stamp"]), "the log names the restore command")
+	BackupStore._remove_tree(root)
+
+
+func _test_command_catalog() -> void:
+	assert_true(ChatCommands.ADMIN_COMMANDS.has("backup"), "/backup is an admin command")
+	assert_true(ChatCommands.USAGE.has("backup"), "with a usage line")
+	for key in ["chat.usage.backup", "chat.backup_started", "chat.backup_done", "chat.backup_busy", "chat.backup_wait", "chat.backup_failed"]:
+		assert_true(I18nScript.has_key(key), "%s is in the catalog" % key)
 
 
 func _fresh_dir() -> String:

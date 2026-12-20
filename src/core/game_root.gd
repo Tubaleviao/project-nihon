@@ -1030,6 +1030,7 @@ func _boot_client() -> void:
 ##      exists again,
 ##   4. open the host socket.
 func _boot_server() -> void:
+	_persistence_wiring.check_save_integrity()   # Phase 347 — report broken save files before they load
 	_persistence_wiring.load_world_records()
 	# Phase 52 — voxel edits stream in by region around every window (the local player's
 	# and each connected peer's) instead of loading from the world record up front.
@@ -1136,6 +1137,7 @@ func _process(delta: float) -> void:
 	# start another one: a failed write is then reported within a frame instead of
 	# at the start of the next autosave, and its dirty chunks go back immediately.
 	_persistence_wiring.poll_save_completion()
+	_persistence_wiring.poll_backup()
 
 	# Phase 33 — authoritative save lifecycle: the autosave interval plus the
 	# shutdown-request poll (each on its own cadence). Must run before the
