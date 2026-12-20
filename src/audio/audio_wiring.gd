@@ -349,8 +349,8 @@ func _on_remote_player_state(peer_id: int, position: Vector3) -> void:
 
 
 ## Whether a remote player at world `position` walks on the ground: not riding (its body is not beside a ridden
-## creature), and its feet within `REMOTE_GROUND_SLACK` of the support under them (no voxel world: no evidence
-## against it).
+## creature), and its feet within `REMOTE_GROUND_SLACK` of the support under them or inside solid ground (no voxel
+## world: no evidence against it).
 func _remote_grounded(position: Vector3) -> bool:
 	var scene := position + _offset()
 	if root._creature != null:
@@ -362,8 +362,15 @@ func _remote_grounded(position: Vector3) -> bool:
 					return false
 	if root._voxel == null or not root._voxel.has_method("sample_support_height_at"):
 		return true
-	var support := float(root._voxel.sample_support_height_at(Vector2(position.x, position.z), position.y))
-	return position.y - support <= REMOTE_GROUND_SLACK
+	var xz := Vector2(position.x, position.z)
+	if position.y - float(root._voxel.sample_support_height_at(xz, position.y)) <= REMOTE_GROUND_SLACK:
+		return true
+	# Feet inside a solid run: the host's ground there is lower than this machine's copy (an edit not seen here
+	# yet), so the body stands on the host's ground, not in the air.
+	for r in root._voxel.get_column_runs_at(xz):
+		if r is Dictionary and float(r.get("bottom", 0.0)) <= position.y and position.y < float(r.get("top", 0.0)):
+			return true
+	return false
 
 
 func _forget_remote(peer_id: int) -> void:

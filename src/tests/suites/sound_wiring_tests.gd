@@ -766,7 +766,7 @@ const OFFSET_PLAYER_SRC := "extends \"res://src/player/player_slice.gd\"\nvar st
 ## Creatures whose positions the suite pins: instance id -> {chunk, local}.
 const PINNED_CREATURE_SRC := "extends \"res://src/creature/creature_slice.gd\"\nvar pinned := {}\nfunc get_instance_pos(iid: String) -> Dictionary:\n\treturn pinned.get(iid, {})\n"
 ## Ground at y = 0 everywhere, no edits (the support sampler is all `_remote_grounded` reads).
-const FLAT_VOXEL_SRC := "extends \"res://src/terrain/voxel_slice.gd\"\nfunc get_runs_at_tile(_t: Vector2i) -> Array:\n\treturn []\nfunc get_voxel_height_at(_w: Vector2) -> float:\n\treturn 0.0\nfunc sample_support_height_at(_w: Vector2, _y: float) -> float:\n\treturn 0.0\nfunc has_edit_near(_t: Vector2i, _r: int) -> bool:\n\treturn false\n"
+const FLAT_VOXEL_SRC := "extends \"res://src/terrain/voxel_slice.gd\"\nfunc get_runs_at_tile(_t: Vector2i) -> Array:\n\treturn []\nfunc get_voxel_height_at(_w: Vector2) -> float:\n\treturn 0.0\nfunc sample_support_height_at(_w: Vector2, _y: float) -> float:\n\treturn 0.0 if _y >= 0.0 else -96.0\nfunc get_column_runs_at(_w: Vector2) -> Array:\n\treturn [{ \"bottom\": -96.0, \"top\": 0.0 }]\nfunc has_edit_near(_t: Vector2i, _r: int) -> bool:\n\treturn false\n"
 
 
 func _test_remote_footsteps_offset() -> void:
@@ -818,6 +818,8 @@ func _test_remote_rider_silent() -> void:
 	Sound.trace.clear()
 	_walk_remote(aw, 11, Vector3(2.0, 1.5, 4.0), 0.4, 8)   # 1.5 m above the ground: flying, jumping, falling
 	assert_eq(_traced(), [], "a body off the ground makes no steps")
+	_walk_remote(aw, 12, Vector3(2.0, -0.5, 4.0), 0.4, 8)   # inside this machine's ground: the host's is lower
+	assert_eq(_traced().size(), 2, "a body standing in ground this machine has not seen dug still steps")
 	gr._voxel = null
 	gr._creature = null
 	_free_root(gr, [player, terrain, creature, voxel])
