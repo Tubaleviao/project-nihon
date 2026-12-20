@@ -59,6 +59,8 @@ func _tick_save_lifecycle(delta: float) -> void:
 	root._autosave_elapsed += delta
 	if not PersistenceSlice.autosave_due(root._autosave_elapsed, root._persistence.autosave_interval):
 		return
+	if _backup_thread != null and _backup_thread.is_alive():
+		return   # Phase 347 — a snapshot copy is running: the autosave waits for it (retried next frame), the tick never blocks
 	root._autosave_elapsed = 0.0
 	save_everything(true)
 
@@ -228,8 +230,10 @@ func _start_save_thread(job: Dictionary) -> void:
 func _reap_save_thread() -> void:
 	if root._save_thread == null:
 		return
-	_finish_save(int(root._save_thread.wait_to_finish()))
-	root._save_thread = null
+	var t: Thread = root._save_thread
+	var result := int(t.wait_to_finish())
+	root._save_thread = null   # before `_finish_save`: its `world_saved` handlers (the automatic snapshot) see no save in flight
+	_finish_save(result)
 
 ## Reap the save worker as soon as it has FINISHED, without blocking.
 ##
@@ -747,7 +751,8 @@ func _on_load_completed(_slot: int, data: Dictionary) -> void:
 # ---------------------------------------------------------------------------
 
 var _backup_thread: Thread = null
-var _backup_last := 0
+var _backup_last := 0   # unix time of the last SUCCESSFUL snapshot (0 = none)
+var _backup_attempt := 0   # unix time of the last try, ok or not
 var _backup_reply_to := ""
 
 ## The journals that mean a `SaveTxn` is in flight.
@@ -759,7 +764,8 @@ func _backup_journals() -> Array:
 func _on_world_saved_backup() -> void:
 	if root._is_client or not root._is_server:
 		return
-	if BackupHost.due(_backup_last, int(Time.get_unix_time_from_system()), BackupHost.AUTO_GAP_SECS):
+	var now := int(Time.get_unix_time_from_system())
+	if BackupHost.due(_backup_last, now, BackupHost.AUTO_GAP_SECS) and BackupHost.due(_backup_attempt, now, BackupHost.RETRY_GAP_SECS):
 		_start_backup("")
 
 ## `/backup`: a snapshot now, rate-limited; the admin is told with a key.
@@ -779,12 +785,12 @@ func _start_backup(reply_to: String) -> bool:
 	for j in _backup_journals():
 		if FileAccess.file_exists(str(j)):
 			return false
-	_backup_last = int(Time.get_unix_time_from_system())
+	_backup_attempt = int(Time.get_unix_time_from_system())
 	_backup_reply_to = reply_to
 	var dir: String = root._persistence.server_save_dir
 	var policy := BackupHost.policy_from_args(OS.get_cmdline_user_args())
 	_backup_thread = Thread.new()
-	var job := BackupHost.run.bind(dir, BackupHost.BACKUPS_DIR, _backup_journals(), policy, _backup_last)
+	var job := BackupHost.run.bind(dir, BackupHost.backups_dir_for(dir), _backup_journals(), policy, _backup_attempt)
 	if _backup_thread.start(job) != OK:
 		_backup_thread = null
 		return false
@@ -805,6 +811,7 @@ func finish_backup() -> void:
 	var r: Dictionary = _backup_thread.wait_to_finish()
 	_backup_thread = null
 	if int(r["err"]) == OK:
+		_backup_last = _backup_attempt
 		print("[Backup] snapshot %s taken, %d pruned" % [r["stamp"], (r["pruned"] as Array).size()])
 		if _backup_reply_to != "":
 			GameBus.system_message.emit("chat.backup_done", [], _backup_reply_to)
@@ -816,7 +823,7 @@ func finish_backup() -> void:
 
 ## Boot: report every broken player, account or region file and the verified snapshot that holds it. Never repairs.
 func check_save_integrity() -> Array:
-	var problems := BackupStore.integrity_check(root._persistence.server_save_dir, BackupHost.BACKUPS_DIR)
+	var problems := BackupStore.integrity_check(root._persistence.server_save_dir, BackupHost.backups_dir_for(root._persistence.server_save_dir))
 	for line in BackupHost.integrity_lines(problems):
 		Diag.error(line)
 	return problems

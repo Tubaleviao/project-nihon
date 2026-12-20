@@ -35,11 +35,12 @@ static func unix_for(stamp: String) -> int:
 	if stamp.length() != 15 or stamp[8] != "-":
 		return -1
 	var digits := stamp.substr(0, 8) + stamp.substr(9)
-	if not digits.is_valid_int():
-		return -1
+	for c in digits:
+		if c < "0" or c > "9":
+			return -1
 	var d := { "year": int(stamp.substr(0, 4)), "month": int(stamp.substr(4, 2)), "day": int(stamp.substr(6, 2)),
 		"hour": int(stamp.substr(9, 2)), "minute": int(stamp.substr(11, 2)), "second": int(stamp.substr(13, 2)) }
-	if d["month"] < 1 or d["month"] > 12 or d["day"] < 1 or d["day"] > 31 or d["hour"] > 23 or d["minute"] > 59 or d["second"] > 59:
+	if d["month"] < 1 or d["month"] > 12 or d["day"] < 1 or d["day"] > _days_in(d["year"], d["month"]) or d["hour"] > 23 or d["minute"] > 59 or d["second"] > 59:
 		return -1
 	return Time.get_unix_time_from_datetime_dict(d)
 
@@ -88,3 +89,8 @@ static func over_cap(sizes: Dictionary, max_bytes: int) -> Array:
 		total -= int(sizes[stamps[i]])
 		i += 1
 	return drop
+
+static func _days_in(year: int, month: int) -> int:
+	if month == 2:
+		return 29 if (year % 4 == 0 and year % 100 != 0) or year % 400 == 0 else 28
+	return 30 if month in [4, 6, 9, 11] else 31

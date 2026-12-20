@@ -2060,7 +2060,7 @@ a bug that writes wrong data is permanent. The only copy the server ever keeps a
 
 - `src/persistence/backup_rules.gd` (pure: which snapshots to keep from a list of timestamps under a policy of N
   hourly, N daily and N weekly; the snapshot folder name from a time) and `src/persistence/backup_store.gd` (host:
-  copy the save's player, account, settlement and region files into `user://server/backups/<stamp>/` after a
+  copy the save's player, account, settlement and region files into `<save dir>.backups/<stamp>/` (beside the save dir, so worlds never share snapshots) after a
   completed autosave, never during a `SaveTxn`, off the main thread for region files, with a manifest of every file's
   size and SHA-256; then prune by policy). The policy and the disk cap are server settings (`--backup-policy`,
   defaults in the file) with a refusal to start a snapshot that would pass the cap.

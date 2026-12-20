@@ -14,6 +14,7 @@ func register() -> void:
 	_run_test("backups: a restore is byte-identical and moves the save aside; an altered byte refuses", _test_restore)
 	_run_test("backups: the host's policy flag, rate limit, listing and log lines", _test_host)
 	_run_test("backups: /backup is an admin command with its keys in both languages", _test_command_catalog)
+	_run_test("backups: a full store prunes to make room; stale journals do not survive a restore; partials are swept", _test_review_fixes)
 	_run_test("backups: the boot check reports a truncated player and a bad region header and names a snapshot", _test_integrity)
 
 
@@ -94,7 +95,7 @@ func _test_rules_keep() -> void:
 func _test_stamps() -> void:
 	var t := 1766232000
 	assert_eq(BackupRules.unix_for(BackupRules.stamp_for(t)), t, "a stamp round-trips")
-	for bad in ["", "2026", "20261320-120000", "20261220_120000", "2026122a-120000", "20261220-250000"]:
+	for bad in ["", "2026", "20261320-120000", "20261220_120000", "2026122a-120000", "20261220-250000", "+0261220-221500", "-0261220-221500", "20260231-000000", "20260431-000000"]:
 		assert_eq(BackupRules.unix_for(bad), -1, "'%s' is not a stamp" % bad)
 
 
@@ -158,6 +159,39 @@ func _test_restore() -> void:
 	assert_false(FileAccess.file_exists(save.path_join("player_b.json")), "a file the snapshot lacks is gone")
 	assert_eq(_read(root.path_join("save.before-restore-100/world.json")), '{"seed":2}', "the old save is aside")
 	assert_eq(_read(root.path_join("save.before-restore-100/player_b.json")), '{"id":"b"}', "with its extra file")
+	BackupStore._remove_tree(root)
+
+
+func _test_review_fixes() -> void:
+	assert_eq(BackupHost.backups_dir_for("user://saves/a/"), "user://saves/a.backups/", "snapshots live beside their save dir")
+	assert_true(BackupHost.backups_dir_for("user://saves/a/") != BackupHost.backups_dir_for("user://saves/b/"), "worlds never share")
+	var root := _fresh_dir()
+	_fill(root)
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	var need := BackupStore.need_bytes(save)
+	assert_true(need > 0, "the save has a size")
+	# Cap fits two snapshots; with two on disk a third must prune the oldest instead of failing for good.
+	var policy := BackupRules.parse_policy("6,7,4,%d" % (need * 2))
+	var now := 1766232000
+	assert_eq(BackupHost.run(save, back, [], policy, now - 7200)["err"], OK, "first")
+	assert_eq(BackupHost.run(save, back, [], policy, now - 3600)["err"], OK, "second")
+	var r := BackupHost.run(save, back, [], policy, now)
+	assert_eq(r["err"], OK, "a third at the cap prunes and succeeds")
+	assert_false(BackupStore.list(back).has(BackupRules.stamp_for(now - 7200)), "the oldest went")
+	assert_true(BackupStore.list(back).has(BackupRules.stamp_for(now)), "the new one is there")
+	# A crashed staging folder is swept by prune.
+	DirAccess.make_dir_recursive_absolute(back.path_join("20260101-000000.partial"))
+	BackupStore.prune(back, policy, now)
+	assert_false(DirAccess.dir_exists_absolute(back.path_join("20260101-000000.partial")), "the partial folder is swept")
+	# A restore moves stale journals and .bak files aside too.
+	var stamp := BackupRules.stamp_for(now)
+	_put(save.path_join("save.journal"), "x")
+	_put(save.path_join("regions/r.0.0.json.bak"), "old")
+	assert_eq(BackupStore.restore(back, stamp, save, 5), OK, "restore runs")
+	assert_false(FileAccess.file_exists(save.path_join("save.journal")), "no stale journal stays")
+	assert_false(FileAccess.file_exists(save.path_join("regions/r.0.0.json.bak")), "no stale .bak stays")
+	assert_true(FileAccess.file_exists(root.path_join("save.before-restore-5/save.journal")), "they are aside")
 	BackupStore._remove_tree(root)
 
 

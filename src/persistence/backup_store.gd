@@ -23,6 +23,15 @@ static func save_files(save_dir: String) -> Array:
 	out.sort()
 	return out
 
+## Bytes a snapshot of `save_dir` would take.
+static func need_bytes(save_dir: String) -> int:
+	var need := 0
+	for rel in save_files(save_dir):
+		var f := FileAccess.open(save_dir.path_join(rel), FileAccess.READ)
+		if f != null:
+			need += f.get_length()
+	return need
+
 static func _journal_live(journals: Array) -> bool:
 	for j in journals:
 		if str(j) != "" and FileAccess.file_exists(str(j)):
@@ -38,11 +47,7 @@ static func snapshot(save_dir: String, backups_dir: String, stamp: String, journ
 	if DirAccess.dir_exists_absolute(dest):
 		return ERR_ALREADY_EXISTS
 	var files := save_files(save_dir)
-	var need := 0
-	for rel in files:
-		var f := FileAccess.open(save_dir.path_join(rel), FileAccess.READ)
-		if f != null:
-			need += f.get_length()
+	var need := need_bytes(save_dir)
 	var have := 0
 	for s in list(backups_dir):
 		have += int(size_of(backups_dir, s))
@@ -135,6 +140,10 @@ static func verify_file_list(backups_dir: String, stamp: String) -> Array:
 
 ## Delete the snapshots `keep` does not list, and any over the disk cap. The deleted stamps.
 static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
+	if DirAccess.dir_exists_absolute(backups_dir):   # a crashed snapshot's staging folder (prune runs on the snapshot's own thread, never beside one)
+		for d in DirAccess.get_directories_at(backups_dir):
+			if d.ends_with(".partial"):
+				_remove_tree(backups_dir.path_join(d))
 	var all := list(backups_dir)
 	var kept := BackupRules.keep(all, policy, now)
 	var gone: Array = []
@@ -156,25 +165,50 @@ static func restore(backups_dir: String, stamp: String, save_dir: String, now: i
 	if not verify(backups_dir, stamp):
 		return ERR_FILE_CORRUPT
 	var aside := ASIDE_FORMAT % [save_dir.trim_suffix("/"), now]
-	for rel in save_files(save_dir):
+	var moved: Array = []
+	for rel in _live_files(save_dir):   # the json files AND the journals / `.bak` / `.tmp` leftovers: a stale journal would roll them over the restore at boot
 		var to := aside.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
 		var err := DirAccess.rename_absolute(save_dir.path_join(rel), to)
 		if err != OK:
+			_put_back(save_dir, aside, moved)
 			return err
+		moved.append(rel)
+	var copied: Array = []
 	for rel in save_files(backups_dir.path_join(stamp)):
 		var dst := save_dir.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(dst.get_base_dir())
 		var err2 := DirAccess.copy_absolute(backups_dir.path_join(stamp).path_join(rel), dst)
+		copied.append(rel)
 		if err2 != OK:
+			for c in copied:
+				DirAccess.remove_absolute(save_dir.path_join(c))
+			_put_back(save_dir, aside, moved)
 			return err2
 	return OK
+
+## Every file a restore must move aside: the snapshot set plus journals, `.bak` and `.tmp` files of the save dir.
+static func _live_files(save_dir: String) -> Array:
+	var out := save_files(save_dir)
+	for sub in ["", REGIONS_SUBDIR]:
+		var dir := save_dir if sub == "" else save_dir.path_join(REGIONS_SUBDIR.trim_suffix("/"))
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".json"):
+				continue
+			if f.ends_with(".journal") or f.ends_with(".bak") or f.ends_with(".tmp"):
+				out.append(sub + f)
+	return out
+
+static func _put_back(save_dir: String, aside: String, moved: Array) -> void:
+	for rel in moved:
+		DirAccess.rename_absolute(aside.path_join(rel), save_dir.path_join(rel))
 
 ## Boot integrity: `[{ "path": rel, "why": "unparsable" | "bad_header", "restore_from": stamp or "" }]` for each broken
 ## player/account file (must parse as a JSON object) and region file (must carry `version` and `chunks`). `restore_from`
 ## is the newest verified snapshot holding the same file whose copy is itself sound. Never repairs.
 static func integrity_check(save_dir: String, backups_dir: String) -> Array:
 	var problems: Array = []
+	var verified := {}   # stamp -> bool: each snapshot is hashed at most once per check
 	for rel in save_files(save_dir):
 		var why := _file_problem(save_dir.path_join(rel), rel.begins_with(REGIONS_SUBDIR))
 		if why == "":
@@ -183,7 +217,11 @@ static func integrity_check(save_dir: String, backups_dir: String) -> Array:
 		var stamps := list(backups_dir)
 		stamps.reverse()
 		for s in stamps:
-			if FileAccess.file_exists(backups_dir.path_join(s).path_join(rel)) and verify(backups_dir, s) \
+			if not FileAccess.file_exists(backups_dir.path_join(s).path_join(rel)):
+				continue
+			if not verified.has(s):
+				verified[s] = verify(backups_dir, s)
+			if verified[s] \
 					and _file_problem(backups_dir.path_join(s).path_join(rel), rel.begins_with(REGIONS_SUBDIR)) == "":
 				from = s
 				break

@@ -359,7 +359,8 @@ func backup_tool_if_asked(args: Array) -> bool:
 		push_error("--list-backups / --restore-backup need --server (a dedicated server)")
 		root.get_tree().quit(1)
 		return true
-	var backups := BackupHost.BACKUPS_DIR
+	var target: String = save_dir if save_dir != "" else PersistenceSlice.DEFAULT_SERVER_SAVE_DIR   # `--save-dir`, as the boot uses
+	var backups := BackupHost.backups_dir_for(target)
 	root.set_process(false)
 	root.set_physics_process(false)
 	if list_i >= 0:
@@ -369,7 +370,6 @@ func backup_tool_if_asked(args: Array) -> bool:
 		root.get_tree().quit(0)
 		return true
 	var stamp := str(args[restore_i + 1]) if restore_i + 1 < args.size() else ""
-	var target: String = save_dir if save_dir != "" else PersistenceSlice.DEFAULT_SERVER_SAVE_DIR   # `--save-dir`, as the boot uses
 	var err := BackupStore.restore(backups, stamp, target, int(Time.get_unix_time_from_system()))
 	if err != OK:
 		push_error("--restore-backup %s refused (%s); the save is unchanged" % [stamp, error_string(err)])
