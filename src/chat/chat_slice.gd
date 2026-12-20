@@ -273,8 +273,6 @@ func handle_intent(text: String, player_id: String) -> void:
 			_cmd_heal(speaker, args)
 		"regen":
 			_cmd_regen(speaker, args)
-		"backup":
-			GameBus.backup_requested.emit(speaker)   # Phase 347 — PersistenceWiring takes the snapshot
 		_:
 			pass
 

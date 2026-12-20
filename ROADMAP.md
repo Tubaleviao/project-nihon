@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,20 +40,21 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench |
-| 2 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 3 | 341 | Eating, drinking and cooking: food and potions do something |
-| 4 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 5 | 338 | Farming: tilled soil, seeds and a harvest |
-| 6 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 7 | 348 | Creatures keep hours: day, night and dusk activity |
-| 8 | 350 | Light in the dark: torches, campfires and lanterns |
-| 9 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 10 | 345 | Blocking players and letters to offline friends |
-| 11 | 346 | Rebind every control from the controls window |
-| 12 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 13 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 14 | 351 | Signs: placed boards that carry a short text |
-| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
+| 3 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
+| 4 | 341 | Eating, drinking and cooking: food and potions do something |
+| 5 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 6 | 338 | Farming: tilled soil, seeds and a harvest |
+| 7 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 8 | 348 | Creatures keep hours: day, night and dusk activity |
+| 9 | 350 | Light in the dark: torches, campfires and lanterns |
+| 10 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 11 | 345 | Blocking players and letters to offline friends |
+| 12 | 346 | Rebind every control from the controls window |
+| 13 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 14 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 15 | 351 | Signs: placed boards that carry a short text |
+| 16 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -2073,16 +2074,16 @@ a bug that writes wrong data is permanent. The only copy the server ever keeps a
 - An admin `/backup` command takes a snapshot now (rate-limited); its reply is a key.
 
 **Acceptance criteria**
-- [x] Suite: `backup_rules` keeps exactly the policy's hourly, daily and weekly picks from a fixture of timestamps and
+- Suite: `backup_rules` keeps exactly the policy's hourly, daily and weekly picks from a fixture of timestamps and
   never deletes the newest snapshot.
-- [x] Suite (host, temp dir): a snapshot after an autosave copies every save file and its manifest verifies; a snapshot is
+- Suite (host, temp dir): a snapshot after an autosave copies every save file and its manifest verifies; a snapshot is
   not taken while a `SaveTxn` journal is in flight; pruning respects the policy and the disk cap.
-- [x] Suite (host, temp dir): restoring a snapshot gives back byte-identical files and moves the current save aside; a
+- Suite (host, temp dir): restoring a snapshot gives back byte-identical files and moves the current save aside; a
   snapshot with one altered byte fails verification and the restore changes nothing.
-- [x] Suite (host): the boot integrity check reports a truncated player file and a region file with a bad header, and
+- Suite (host): the boot integrity check reports a truncated player file and a region file with a bad header, and
   names the newest verified snapshot holding it.
-- [x] `tools/net_harness.sh` or a boot check in CI: `--server -- --list-backups` exits 0 on an empty save.
-- [x] The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+- `tools/net_harness.sh` or a boot check in CI: `--server -- --list-backups` exits 0 on an empty save.
+- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
 ## Phase 348 — Creatures keep hours: day, night and dusk activity
 
