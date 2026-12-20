@@ -792,9 +792,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		"tame_intent":
 			# Phase 35 — and the same for taming: the flag and the companion bind
 			# to the connection's own player, never to a name in the payload.
-			# Phase 47 — the payload's bare-hands claim is NOT read: the host
-			# evaluates the fabric's rule against its own copy of the sender's worn
-			# set (PlayerRegistry.get_equipment).
+			# Phase 47 — the payload's bare-hands claim is NOT read: the host evaluates
+			# the fabric's rule against the sender's worn set (PlayerRegistry.get_equipment).
 			var tamer = sl._actor_id(sender)
 			if tamer == "":
 				sl._refuse_unhandshaked(sender, "tame_intent")
