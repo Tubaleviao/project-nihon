@@ -90,6 +90,7 @@ func writing_actions(item_id: String) -> Array:
 ## Phase 209 — write a book or blueprint; the host checks what the writer knows, the station and the cost.
 ## Phase 332 — the Writing Station window's content (`WritingWindow`), built with the windows.
 var writing_window: Control = null
+var barber_window: Control = null   # Phase 236
 var friends_window: Control = null   # Phase 336
 
 func write_pressed(item_id: String) -> void:

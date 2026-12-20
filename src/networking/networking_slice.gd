@@ -326,6 +326,7 @@ func _ready() -> void:
 	GameBus.clan_intent.connect(_m2.forward_clan_intent)
 	GameBus.chest_intent.connect(_m2.forward_chest_intent); GameBus.fish_intent.connect(_m2.forward_fish_intent)   # Phase 322
 	GameBus.writing_intent.connect(_m2.forward_writing_intent)
+	GameBus.barber_intent.connect(_m2.forward_barber_intent)
 	# Phase 35 — taming is per-player as well (the flag and companion live on the tamer's record), so it travels the same way.
 	GameBus.tame_intent.connect(_on_tame_intent); GameBus.attack_intent.connect(_m2.forward_attack_intent)
 	GameBus.ability_intent.connect(_m2.forward_ability_intent); GameBus.aim_target_intent.connect(_m2.forward_aim_intent)   # Phases 229, 321

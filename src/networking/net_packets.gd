@@ -787,6 +787,19 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var w_item: Variant = payload.get("item_id", "")
 			GameBus.writing_intent.emit(str(payload.get("action", "")).left(16), str(w_item).left(64) if w_item is String else "", writer)
+		"barber_intent":
+			# Phase 236 — the actor is the connection's player; the value is a short string (a hair id) or a number
+			# BarberSlice checks against the creation tables and that player's pack and station reach.
+			var barber = sl._actor_id(sender)
+			if barber == "":
+				sl._refuse_unhandshaked(sender, "barber_intent")
+				return
+			var b_val: Variant = payload.get("value", "")
+			if b_val is String:
+				b_val = (b_val as String).left(64)
+			elif not ((b_val is int or b_val is float) and is_finite(float(b_val))):
+				b_val = ""
+			GameBus.barber_intent.emit(str(payload.get("kind", "")).left(16), b_val, barber)
 		"tame_intent":
 			# Phase 35 — and the same for taming: the flag and the companion bind
 			# to the connection's own player, never to a name in the payload.
@@ -1259,6 +1272,12 @@ func forward_writing_intent(action: String, item_id: String, _player_id: String)
 	if sl._role != sl.Role.CLIENT:
 		return
 	sl._broadcast({ "type": "writing_intent", "action": action, "item_id": item_id })
+
+## Phase 236 — a client forwards a barber intent; the host binds the identity and BarberSlice checks the rest.
+func forward_barber_intent(kind: String, value: Variant, _player_id: String) -> void:
+	if sl._role != sl.Role.CLIENT:
+		return
+	sl._broadcast({ "type": "barber_intent", "kind": kind, "value": value })
 
 # ---------------------------------------------------------------------------
 # Phase 259 — timed work. The host starts a session with the duration it computed itself and accepts the

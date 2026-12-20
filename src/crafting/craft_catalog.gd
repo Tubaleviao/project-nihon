@@ -52,9 +52,12 @@ static func crafting_station_types() -> Array:
 ## Phase 332 — the writing station: no recipe is made at it, but E opens its window (`WritingWindow`).
 const WRITING_STATION := "writing station"
 
-## Whether E at a placed station of `type` opens a window: a crafting station's, or the writing station's.
+## Phase 236 — the stylist bench: no recipe is made at it, but E opens the Barber window.
+const STYLIST_BENCH := "stylist bench"
+
+## Whether E at a placed station of `type` opens a window: a crafting station's, the writing station's or the stylist bench's.
 static func opens_window(type: String) -> bool:
-	return type == WRITING_STATION or is_crafting_station(type)
+	return type == WRITING_STATION or type == STYLIST_BENCH or is_crafting_station(type)
 
 static func is_crafting_station(type: String) -> bool:
 	return type != "" and crafting_station_types().has(type)
