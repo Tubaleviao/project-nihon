@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("barber: scissors at a stylist bench change the style and wear one point; the look is the new one", _test_style)
 	_run_test("barber: the host's own empty id maps to the local player; an unknown kind is refused", _test_host_and_kind)
 	_run_test("barber: a dye changes the colour and one dye is used up", _test_color)
+	_run_test("barber: wearing the style or colour already worn costs nothing", _test_same_look_costs_nothing)
 	_run_test("barber: the host refuses a missing item, no bench in reach, and ids outside the tables", _test_refusals)
 	_run_test("barber: the stylist bench is built at a carpentry bench and placed like the other stations", _test_bench_item)
 	_run_test("barber: every dye paints creation colours and every creation colour has a dye", _test_dyes)
@@ -82,6 +83,19 @@ func _test_style() -> void:
 	assert_eq(r["reg"].creation_of("p1")["hair"], "hair_f_long", "and the saved creation record is too")
 	assert_eq(float(r["reg"].get_inventory("p1").get_durability_values("Scissors")[0]), before - float(BarberRules.wear()), "the scissors wore by the fabric's amount")
 	assert_eq(seen, [["p1", "hair_f_long"]], "the new look is announced for the peers in range")
+	_free(r)
+
+func _test_same_look_costs_nothing() -> void:
+	var r := _rig()
+	_give(r, "Scissors", 1)
+	var color: int = int(_look(r)["hairColor"])
+	var dye := BarberRules.dye_for(color)
+	_give(r, dye, 1)
+	var worn: float = float(r["reg"].get_inventory("p1").get_durability_values("Scissors")[0])
+	assert_eq(r["b"].resolve("style", str(_look(r)["hair"]), "p1"), "", "the style already worn is a no-op")
+	assert_eq(float(r["reg"].get_inventory("p1").get_durability_values("Scissors")[0]), worn, "and the scissors do not wear")
+	assert_eq(r["b"].resolve("color", color, "p1"), "", "the colour already worn is a no-op")
+	assert_eq(_count(r, dye), 1, "and no dye is used up")
 	_free(r)
 
 func _test_color() -> void:

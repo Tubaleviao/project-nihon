@@ -72,6 +72,8 @@ func _apply(kind: String, value: Variant, player_id: String) -> String:
 			var hair: String = (value as String).left(CreationRules.MAX_FIELD_LEN)
 			if hair not in CreationRules.hair_options(str(state["gender"])):
 				return "unknown_style"
+			if hair == str(state.get("hair", "")):
+				return ""   # already worn: nothing changes, nothing is used up
 			var scissors := BarberRules.scissors()
 			if inv == null or scissors == "" or int(inv.get_item_count(scissors)) < 1:
 				return "needs_scissors"
@@ -88,6 +90,8 @@ func _apply(kind: String, value: Variant, player_id: String) -> String:
 			var color := int(value)
 			if color not in CreationRules.color_options():
 				return "unknown_color"
+			if color == int(state.get("hairColor", -1)):
+				return ""   # already worn: nothing changes, nothing is used up
 			var dye := BarberRules.dye_for(color)
 			if inv == null or dye == "" or int(inv.get_item_count(dye)) < 1:
 				return "needs_dye"
