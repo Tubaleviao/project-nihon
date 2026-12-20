@@ -184,7 +184,7 @@ func run() -> void:
 				pid0 = str(pid)
 				break
 	var giver := _bot_of(pid0)
-	var taker := 1 if giver != 1 else 0
+	var taker := 1 if giver != 1 else 2   # never the founder: it builds with its soil next
 	# Phase 331: the host refuses a request between players more than REQUEST_RANGE apart, and the work beat leaves
 	# the two bots wandering apart. Both stop where they stand; the giver walks beside the taker, and back after.
 	get_parent().hold_here(bots[giver])   # where each one stands now: a bare `hold` snaps it onto its anchor
@@ -193,6 +193,8 @@ func run() -> void:
 	var tp := WorldPos.to_scene((bots[taker] as Dictionary)["anchor"], Vector2i.ZERO)
 	await _walk(giver, Vector2(tp.x + 2.0, tp.z))
 	await get_tree().create_timer(0.6).timeout   # the host holds the giver's new position before the request
+	# The taker dug soil to its pack cap, and the shovel (Phase 363) tipped it over: a gift it has no room for is refused.
+	await _drop_ground_but(taker, "")
 	var ids_before: Array = live().get("world", {}).get("trade_ids", [])
 	_slice(giver).send_trade("start", { "party_b": str(_slice(taker).claimed_handle) })
 	var opened := await _until(func(): return (live().get("world", {}).get("trade_ids", []) as Array).size() > ids_before.size(), 10.0)
