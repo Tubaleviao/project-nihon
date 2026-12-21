@@ -11,7 +11,7 @@ const WorkSkills := preload("res://src/character/work_skills.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
 
-## Most (player, creature instance) pairs remembered; the table is cleared when full (a bound on memory).
+## Most (player, creature instance) pairs remembered; the oldest entry goes when full (a bound on memory).
 const MAX_TRACKED := 1024
 
 ## "<player>|<instance>" -> hits that paid XP so far.
@@ -37,13 +37,32 @@ static func band_factor(base_hp: float) -> float:
 				break
 	return factor
 
-## XP of one landed hit (`kind` "hit"), of the kill bonus ("kill") or of a hit taken in a shield ("shield") on a
-## creature of `base_hp`.
+## XP of one landed hit (`kind` "hit"), of the kill bonus ("kill") on a creature of `base_hp`, or of a hit taken in
+## a shield ("shield"; flat, `base_hp` is ignored).
 static func xp_for(kind: String, base_hp: float) -> int:
 	var c := WorkSkills.combat()
 	var base := int(c.get({ "hit": "hit", "kill": "kill", "shield": "shieldHit" }.get(kind, "hit"), 0))
 	var factor := band_factor(base_hp) if kind != "shield" else 1.0
 	return int(round(float(base) * factor)) if base > 0 else 0
+
+## True when the newcomer rule lets `pid` earn `skill` XP: outside a newcomer ground always, inside only while the
+## skill is at or below `newcomerTier`.
+func _newcomer_ok(registry: Object, pid: String, skill: String, in_newcomer: bool) -> bool:
+	if not in_newcomer:
+		return true
+	var held: String = str(registry.get_skill_tier(pid, skill)) if registry.has_method("get_skill_tier") else ""
+	return SkillTiers.rank(held if held != "" else "novice") <= SkillTiers.rank(str(WorkSkills.combat().get("newcomerTier", "novice")))
+
+## Counts one more paying hit under `key`; false once `maxHitsPerTarget` is spent. The table drops its oldest entry
+## when full, never everyone's caps at once.
+func _take_hit(key: String) -> bool:
+	var n := int(_hits.get(key, 0))
+	if n >= int(WorkSkills.combat().get("maxHitsPerTarget", 1)):
+		return false
+	_hits[key] = n + 1
+	while _hits.size() > MAX_TRACKED:
+		_hits.erase(_hits.keys()[0])
+	return true
 
 ## Host: a player's (`pid`) hit with `weapon` on creature `instance_id` of `base_hp` resolved as `outcome`. Grants
 ## through `registry` and returns the XP granted. `in_newcomer`: the creature stands inside a newcomer ground.
@@ -55,32 +74,30 @@ func on_hit(registry: Object, pid: String, instance_id: String, outcome: String,
 	var skill := skill_for_weapon(weapon)
 	if c.is_empty() or skill == "" or registry == null or not bool(registry.get("is_authoritative")):
 		return 0
-	if in_newcomer:
-		var held: String = str(registry.get_skill_tier(pid, skill)) if registry.has_method("get_skill_tier") else ""
-		if SkillTiers.rank(held if held != "" else "novice") > SkillTiers.rank(str(c.get("newcomerTier", "novice"))):
-			return 0
+	if not _newcomer_ok(registry, pid, skill, in_newcomer):
+		return 0
 	var key := "%s|%s" % [pid, instance_id]
-	var n := int(_hits.get(key, 0))
 	var xp := 0
-	if n < int(c.get("maxHitsPerTarget", 1)):
-		_hits[key] = n + 1
+	if _take_hit(key):
 		xp += xp_for("hit", base_hp)
 	if outcome == "kill":
 		xp += xp_for("kill", base_hp)
 		_hits.erase(key)
-	elif _hits.size() > MAX_TRACKED:
-		_hits.clear()
 	if xp > 0:
 		WorkSkills.grant(registry, pid, WorkSkills.combat_row(skill, xp))
 	return xp
 
-## Host: `pid` took a hit from a creature of `base_hp` while `shield_worn` (a shield with wear left in the off hand).
-func on_hit_taken(registry: Object, pid: String, outcome: String, shield_worn: bool, base_hp: float = 0.0) -> int:
+## Host: `pid` took a hit from creature `instance_id` while `shield_worn` (a shield with wear left in the off hand).
+## Capped per creature instance like `on_hit`, and under the same newcomer rule (`in_newcomer`: the creature stands
+## inside a newcomer ground), so a weak creature is no Shieldcraft farm.
+func on_hit_taken(registry: Object, pid: String, instance_id: String, outcome: String, shield_worn: bool, in_newcomer: bool = false) -> int:
 	if not shield_worn or (outcome != "hit" and outcome != "critical" and outcome != "kill"):
 		return 0
 	var skill := str(WorkSkills.combat().get("shield", ""))
-	var xp := xp_for("shield", base_hp)
-	if skill == "" or xp < 1:
+	var xp := xp_for("shield", 0.0)
+	if skill == "" or xp < 1 or registry == null or not bool(registry.get("is_authoritative")):
+		return 0
+	if not _newcomer_ok(registry, pid, skill, in_newcomer) or not _take_hit("s|%s|%s" % [pid, instance_id]):
 		return 0
 	WorkSkills.grant(registry, pid, WorkSkills.combat_row(skill, xp))
 	return xp

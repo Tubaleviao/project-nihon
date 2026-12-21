@@ -570,14 +570,18 @@ func _grant_combat_xp(attacker_id: String, defender_id: String, outcome: String)
 		var dpid: String = root._registry.local_player_id if defender_id == "player" else defender_id
 		var inv: Object = root._inventory if dpid == root._registry.local_player_id else root._registry.get_inventory(dpid)
 		var shield := str(root._registry.get_equipment(dpid).get("OffHand", ""))
-		var worn := shield != "" and EquipmentRules.category_of(shield) == "shield" and GearTiers.has_wear_left(inv, shield)
-		combat_xp.on_hit_taken(root._registry, dpid, outcome, worn)
+		var worn := inv != null and shield != "" and EquipmentRules.category_of(shield) == "shield" and GearTiers.has_wear_left(inv, shield)
+		var cpos: Vector3 = root._creature.get_instance_position(attacker_id) if root._creature != null else Vector3.ZERO
+		var cin := root._terrain != null and NewcomerGrounds.inside(root._terrain.get_world_seed(), cpos.x, cpos.z)
+		combat_xp.on_hit_taken(root._registry, dpid, attacker_id, outcome, worn, cin)
 		return
 	if not BattleSlice.is_player_target(attacker_id) or root._battle == null or root._creature == null:
 		return
 	var pid: String = root._registry.local_player_id if attacker_id == "player" else attacker_id
 	var local := pid == root._registry.local_player_id
 	var weapon: String = _wielded_weapon(pid, local)[0]
+	if root._creature.get_instance_state(defender_id) == "":
+		return   # the creature is gone: no position to judge the ground by
 	var at: Vector3 = root._creature.get_instance_position(defender_id)
 	var inside := root._terrain != null and NewcomerGrounds.inside(root._terrain.get_world_seed(), at.x, at.z)
 	combat_xp.on_hit(root._registry, pid, defender_id, outcome, weapon, root._battle.max_hp_of(defender_id), inside)

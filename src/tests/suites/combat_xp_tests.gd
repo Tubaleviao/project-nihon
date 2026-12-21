@@ -91,12 +91,17 @@ func _test_nothing() -> void:
 func _test_shield() -> void:
 	var reg := _registry()
 	var xp := CombatXp.new()
-	var n := xp.on_hit_taken(reg, "p1", "hit", true)
+	var n := xp.on_hit_taken(reg, "p1", "c1", "hit", true)
 	assert_eq(n, int(WorkSkills.combat()["shieldHit"]), "a hit taken in a shield pays the fabric's shield XP")
 	assert_eq(_xp(reg, "Shieldcraft"), n, "to Shieldcraft")
-	assert_eq(xp.on_hit_taken(reg, "p1", "hit", false), 0, "no shield (or a broken one) pays nothing")
-	assert_eq(xp.on_hit_taken(reg, "p1", "miss", true), 0, "a miss pays nothing")
+	assert_eq(xp.on_hit_taken(reg, "p1", "c1", "hit", false), 0, "no shield (or a broken one) pays nothing")
+	assert_eq(xp.on_hit_taken(reg, "p1", "c1", "miss", true), 0, "a miss pays nothing")
 	assert_eq(_xp(reg, "Shieldcraft"), n, "Shieldcraft unchanged")
+	var cap := int(WorkSkills.combat()["maxHitsPerTarget"])
+	for i in cap + 3:
+		xp.on_hit_taken(reg, "p1", "c1", "hit", true)
+	assert_eq(_xp(reg, "Shieldcraft"), n * cap, "shield XP stops after maxHitsPerTarget hits from one creature")
+	assert_eq(xp.on_hit_taken(reg, "p1", "c2", "hit", true), n, "another creature pays again")
 	reg.free()
 
 ## A host root with a registry ("host" local, a minted player on peer 5), a creature slice with one chunk's
