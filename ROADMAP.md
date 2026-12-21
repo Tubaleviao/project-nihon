@@ -2757,19 +2757,21 @@ only once, from `seed_from_player`, on a fresh tutorial.
 Owner's playtest, 2026-12-21: each stone-shovel dig gives so much soil that the pack is full after one or two digs
 and the soil must be dropped before digging on. The shovel brush is a 0.75 m sphere (`fabric/gameplay/dig_brushes.js`,
 `byCategory.shovel`, +0.05 m per Mining tier to 1.5 m) and the yield is its volume over `unitVolume` 0.03125 m³
-(`VoxelDig.yield_of`): about 56 Soil a dig, against a 50 kg pack.
+(`VoxelDig.yield_of`): about 56 Soil a dig. Soil weighs 1.5 kg an item (its `density`,
+`fabric/world/materials/soils.js`) and a fresh pack carries 40 kg (`carryCapacityKg`, base strength,
+`fabric/gameplay/attributes.js`), so a fresh pack holds about 26 Soil.
 
 - Soil, sand and other loose ground give far fewer items per dig: a per-material `unitVolume` override in the fabric
-  (`overrides.Soil` and the other soils) sized so a stone shovel's dig gives about 4 items and a full pack takes 20
-  or more digs. The hole dug keeps its size; only the items change. Stone and ore yields are unchanged.
+  (`overrides.Soil` and the other soils) sized so a stone shovel's tier-0 dig gives 1 item (`unitVolume` about the
+  0.75 m brush's volume, 1.75 m³), so a fresh 40 kg pack takes about 26 digs and the 1.5 m brush gives about 8. The hole dug keeps its size; only the items change. Stone and ore yields are unchanged.
 - The validator caps the items a single dig of each tool category at tier 0 and at its max radius can give
   (`tools/check_dig_brushes.js` or the existing brushes check), so a later radius change cannot flood the pack again.
 - Building with soil still works: a soil block placed costs the fabric's amount, rebalanced to the new unit.
 
 **Acceptance criteria**
 - `npm run validate`, `check-drift`; the brushes validator rejects a shovel dig above the cap.
-- Suite: a stone-shovel dig in soil yields the fabric's target count (±1); 20 digs fit a fresh pack; a pick dig in
-  rock yields what it did before.
+- Suite: a stone-shovel dig in soil yields the fabric's target count (±1); 20 tier-0 digs fit a fresh pack at base
+  strength (40 kg, Soil at 1.5 kg); a pick dig in rock yields what it did before.
 
 ## Phase 371 — E skins a carcass
 
@@ -2781,10 +2783,15 @@ pickups, stations, chests and doors but not carcasses.
   it ("Skin <creature>"). A loose pickup nearer the aim wins, as today; a carcass wins over a held rod's cast.
 - X no longer harvests; Z keeps carry/drop. The controls window and the tutorial's hunting chapter name E.
 - No KEY_E literal in the handlers (the `interact_key_tests` audit): the binding goes through `InputLabels`.
+- The carcass hints in `locale/ui.csv` have the keys written into the text (`hud.carcass.harvest` "X: harvest {0} ·
+  Z: carry", `hud.carcass.needs`, `hud.carcass.empty`, `hud.carcass.carrying`, en and pt_BR). They become key-free
+  text with the key letters passed as params from `InputLabels` (E for the harvest, Z for carry), and the X harvest
+  hint goes.
 
 **Acceptance criteria**
 - Suite: E aimed at a carcass in reach sends one harvest intent; X sends none; a pickup nearer the aim takes E; the
-  hint and the controls row name E in every locale; the tutorial hunting step's text names E.
+  hint and the controls row name E in every locale; the tutorial hunting step's text names E; no `hud.carcass.*`
+  value in any locale has a key letter written into it (a catalog audit).
 
 ## Phase 372 — Every gathered item shows in the chat
 
@@ -2880,12 +2887,21 @@ four-legged body pitches it nose-down; `DeathPush.variant` picks them from the h
 - Four-legged and long bodies (wolf, boar, deer, serpent: the skeleton kind in the fabric) die only by rolling onto a
   side, left or right from the hit direction; the body ends flat on the ground (no part below or floating above it),
   legs out. Biped bodies keep their variants.
+- Today there is one `death_side` clip (`_death(2, 1)`, a roll one way). Two clips replace it for these bodies,
+  `death_side_left` and `death_side_right` (`DEATH_VARIANTS` in `gen_placeholder_glb.py`, both grounded like the
+  others). `DeathPush.variant(hit_dir, facing_yaw, skeleton_kind)` (`src/battle/death_push.gd`) takes the kind from
+  the fabric: for a quadruped kind a hit from the right rolls it left and the other way round, and a kill with no hit
+  direction (a fall, damage over time) returns `death_side_right`, never the plain `death`. Callers pass the kind.
+- Placeholder rule: every creature model of these kinds in `assets/` gets both clips, and the matching
+  `assets-prod/` models get them at the same keys in the same change (or the phase lists the `assets-prod/` commit).
 - The carcass that stays shows the same lying pose (the last frame of the clip played).
 
 **Acceptance criteria**
-- Suite: for each quadruped skeleton, `DeathPush.variant` returns only side variants; at the clip's last frame the
-  root's pitch is under 10° and its roll is 80–95°; the lowest and highest bone over the body length show it lies flat.
-- `gen_placeholder_glb.py --check`; the look is a visual check (owner playtest).
+- Suite: for each quadruped skeleton kind, `DeathPush.variant` returns only `death_side_left` / `death_side_right`
+  for every hit direction, the zero vector included; at each side clip's last frame the root's pitch is under 10° and
+  its roll is 80–95°; the lowest and highest bone over the body length show it lies flat; every quadruped placeholder
+  model has both clips.
+- `gen_placeholder_glb.py --check`. The look is a visual check, filed as an issue (#935).
 
 ## Phase 378 — A skinned carcass leaves its bones
 
@@ -2910,8 +2926,11 @@ with a modest head (the owner's reference: Ragnarok Online's character proportio
 `headSizeFactor` (0.21, `fabric/gameplay/characters/skeletons.js`) times `headScale` (2.6 in `CHIBI_PROPORTIONS`,
 `fabric/gameplay/characters/appearances.js`).
 
-- `headScale` goes down in the fabric so the head is about a quarter of the body height (from about 0.4 today), with
-  hair, hats and the creation doll following it (they read the same value). No code constant.
+- `headScale` goes down in the fabric so the head is about a quarter of the body height (from about 0.34 today by
+  `headRatio` in `creation.js`; 0.25 is `headScale` about 1.7), with hair, hats and the creation doll following it
+  (they read the same value). No code constant.
+- `CHIBI_RANGE` (`appearances.js`, 0.28..0.4 today, which the creation validator enforces) is lowered in the same
+  change, to about 0.22..0.28, or `npm run validate` fails.
 - Eye, beard and hair sockets stay on the head (`skeleton_rig.gd` socket scale); the camera's head-height target is
   re-checked.
 
@@ -2919,7 +2938,7 @@ with a modest head (the owner's reference: Ragnarok Online's character proportio
 - `npm run validate`, `check-drift`.
 - Suite: the rig's head height over the body height is in the fabric's new range for both genders; hair and helmet
   sockets sit inside the head's bounds; the creation doll uses the same ratio.
-- The look is a visual check (owner playtest).
+- The look is a visual check, filed as an issue (#936).
 
 ## Phase 380 — A forge that looks like a forge
 
@@ -2934,7 +2953,7 @@ squat box with a stick chimney and three thin beams.
 **Acceptance criteria**
 - `gen_item_assets.py --check`; suite: the forge model has the hearth, hood, anvil and coal parts, the coal part is
   emissive, its footprint matches the station's, it stays under the tri budget.
-- The look is a visual check (owner playtest).
+- The look is a visual check, filed as an issue (#937).
 
 ## Phase 381 — Tools and weapons held the way they are held
 
@@ -2957,7 +2976,7 @@ models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
 - `npm run validate`, `check-drift`; a validator rejects an archetype that can be held with no grip.
 - Suite (`held_item_tests.gd`): each archetype's in-hand transform matches its fabric grip; at the idle and swing
   frames, the item's head is outside the body's capsule for every archetype.
-- The look is a visual check (owner playtest).
+- The look is a visual check, filed as an issue (#938).
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench (done)
 
