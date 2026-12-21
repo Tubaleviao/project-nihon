@@ -43,7 +43,9 @@ var _crafted: Dictionary = {}
 var _bed: Dictionary = {}
 var _shelter_clock: float = 0.0
 var _seeded: bool = false
-## Phase 369 — the tutorial changed since the steps the player already meets were last passed.
+## Phase 369 — the tutorial or the player's state may have changed since the steps the player already meets were last
+## passed: set by `tutorial_changed`, a pack change and every SHELTER_CHECK_S (a pack, a station or a bed that arrives
+## after the record, or a shelter finished, is read again).
 var _facts_dirty: bool = true
 var _look_from: float = 0.0
 ## Phase 290 — the beacon of the step marker on show (null when none), and when the last failed search ran.
@@ -118,6 +120,13 @@ func pass_met_steps() -> void:
 	if rec.is_empty():
 		return
 	_facts_dirty = false
+	var any_fact := false
+	for s in Rules.eligible(slice.state, slice.steps()):
+		if Rules.FACT_KINDS.has(str(s["trigger"]["kind"])):
+			any_fact = true
+			break
+	if not any_fact:
+		return   # nothing open a fact could pass: skip reading the pack, the stations and the bed
 	if not slice.complete_met(_player_facts(rec)).is_empty() and card != null:
 		card.show_check()
 
@@ -279,6 +288,7 @@ func _on_equipment_changed(player_id: String, worn: Dictionary) -> void:
 
 ## The local pack changed: what it gained is what was gathered (picked up, mined, felled or crafted).
 func _on_inventory_changed() -> void:
+	_facts_dirty = true
 	_pack_dirty = true   # read in `tick`, after this frame's craft results have been seen
 
 func _scan_pack() -> void:
@@ -312,6 +322,7 @@ func tick(delta: float) -> void:
 	if _shelter_clock >= SHELTER_CHECK_S:
 		_shelter_clock = 0.0
 		_check_shelter()
+		_facts_dirty = true
 	var pos: Vector3 = root._player.get_position()
 	if _have_pos:
 		var d := Vector2(pos.x - _last_pos.x, pos.z - _last_pos.z).length()
