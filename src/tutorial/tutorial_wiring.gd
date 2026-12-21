@@ -11,6 +11,7 @@ const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
 const ShelterRule := preload("res://src/world/shelter_rule.gd")
+const SkillTiers := preload("res://src/core/skill_tiers.gd")
 
 ## A jump of the body bigger than this in one frame is a teleport, not walking (m).
 const TELEPORT_M := 20.0
@@ -42,6 +43,10 @@ var _crafted: Dictionary = {}
 var _bed: Dictionary = {}
 var _shelter_clock: float = 0.0
 var _seeded: bool = false
+## Phase 369 — the tutorial or the player's state may have changed since the steps the player already meets were last
+## passed: set by `tutorial_changed`, a pack change and every SHELTER_CHECK_S (a pack, a station or a bed that arrives
+## after the record, or a shelter finished, is read again).
+var _facts_dirty: bool = true
 var _look_from: float = 0.0
 ## Phase 290 — the beacon of the step marker on show (null when none), and when the last failed search ran.
 var marker: TutorialMarker = null
@@ -103,25 +108,69 @@ func seed_from_player() -> void:
 	if rec.is_empty():
 		return   # the record has not arrived yet; try again next tick
 	_seeded = true
-	var facts := { "items": root._inventory.get_contents(), "tags": {}, "stations": [], "bed": false, "kills": 0,
-		"slots": [], "technologies": [] }
-	for key in facts["items"]:
-		facts["tags"][key] = _tags_of(str(key))
+	slice.mark_done_silently(Rules.ids_satisfied(_player_facts(rec), slice.steps()))
+
+## Phase 369 — whenever the tutorial changed (a step done, the save loaded, a restart), pass the steps now eligible
+## whose goal the player already meets, so a technology researched or an item made before its step came up does not
+## leave the step stuck. Waits for the record, like the seeding.
+func pass_met_steps() -> void:
+	if not _facts_dirty or slice == null:
+		return
+	var rec: Dictionary = root._registry.get_record(_local())
+	if rec.is_empty():
+		return
+	_facts_dirty = false
+	var any_fact := false
+	for s in Rules.eligible(slice.state, slice.steps()):
+		if Rules.FACT_KINDS.has(str(s["trigger"]["kind"])):
+			any_fact = true
+			break
+	if not any_fact:
+		return   # nothing open a fact could pass: skip reading the pack, the stations and the bed
+	if not slice.complete_met(_player_facts(rec)).is_empty() and card != null:
+		card.show_check()
+
+## The player's facts for `TutorialRules.facts_complete`, from the record, the pack, the stations near the player
+## and the bed.
+func _player_facts(rec: Dictionary) -> Dictionary:
 	var here: Vector3 = root._player.get_position() if root._player != null else Vector3.ZERO
-	for st in root._station.get_all_stations():
+	var sheltered := not _bed.is_empty() and root._voxel != null and _bed_sheltered(_bed)
+	return facts_of(rec, root._inventory.get_contents(), root._station.get_all_stations(), here, sheltered)
+
+## The facts a record, a pack's `contents`, the placed `stations` (those within SEED_STATION_M of `here` count as the
+## player's) and the bed's shelter show. Pure, so the suite builds a player's facts without a world.
+static func facts_of(rec: Dictionary, contents: Dictionary, stations: Array, here: Vector3, sheltered: bool) -> Dictionary:
+	var facts := { "items": contents.duplicate(), "tags": {}, "stations": [], "bed": false, "shelter": sheltered,
+		"slots": [], "technologies": [], "waystones": false, "tier_up": false }
+	for key in contents:
+		facts["tags"][key] = _tags_of(str(key))
+	for st in stations:
 		var sp: Variant = st.get("position", null)
 		if sp is Vector3 and Vector2((sp as Vector3).x - here.x, (sp as Vector3).z - here.z).length() > SEED_STATION_M:
 			continue
-		facts["stations"].append(str(st["type"]))
+		facts["stations"].append(str(st.get("type", "")))
 	facts["bed"] = BedStore.from_record(rec) != null
-	facts["slots"] = (rec.get("equipment", {}) as Dictionary).keys()
+	var worn: Variant = rec.get("equipment", {})
+	if worn is Dictionary:
+		for slot in worn:
+			if str(worn[slot]) != "":
+				facts["slots"].append(str(slot))
 	var tech: Variant = rec.get("technology", {})
 	if tech is Dictionary:
 		for k in tech:
 			var v: Variant = tech[k]
 			if str((v as Dictionary).get("status", "") if v is Dictionary else v) in ["researched", "unlocked", "done"]:
 				facts["technologies"].append(str(k))
-	slice.mark_done_silently(Rules.ids_satisfied(facts, slice.steps()))
+	var ways: Variant = rec.get("waystones", [])
+	facts["waystones"] = ways is Array and not (ways as Array).is_empty()
+	var tiers: Variant = rec.get("skills", {})
+	if tiers is Dictionary:
+		for skill in tiers:
+			var tier := str(tiers[skill])
+			if SkillTiers.is_valid_tier(tier) and SkillTiers.rank(tier) > 0:
+				facts["tier_up"] = true
+				break
+	return facts
 
 ## The tags an item or material carries for the trigger tables: `material`, its equipment category (Phase 296: axe,
 ## pick, knife…, `EquipmentRules.category_of`); `creature` is not one.
@@ -147,6 +196,7 @@ func _on_event(kind: String, params: Dictionary) -> void:
 
 func _on_changed() -> void:
 	_marker_dirty = true
+	_facts_dirty = true
 
 ## The player was moved (admin teleport, waystone travel, respawn): a marker found round the old spot may now be
 ## far away, so search again round the new one.
@@ -238,6 +288,7 @@ func _on_equipment_changed(player_id: String, worn: Dictionary) -> void:
 
 ## The local pack changed: what it gained is what was gathered (picked up, mined, felled or crafted).
 func _on_inventory_changed() -> void:
+	_facts_dirty = true
 	_pack_dirty = true   # read in `tick`, after this frame's craft results have been seen
 
 func _scan_pack() -> void:
@@ -265,11 +316,13 @@ func tick(delta: float) -> void:
 	seed_from_player()
 	if _pack_dirty or not _pack_known:
 		_scan_pack()
+	pass_met_steps()
 	_crafted.clear()
 	_shelter_clock += delta
 	if _shelter_clock >= SHELTER_CHECK_S:
 		_shelter_clock = 0.0
 		_check_shelter()
+		_facts_dirty = true
 	var pos: Vector3 = root._player.get_position()
 	if _have_pos:
 		var d := Vector2(pos.x - _last_pos.x, pos.z - _last_pos.z).length()

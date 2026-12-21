@@ -87,28 +87,71 @@ static func chapter_done(state: Dictionary, chapter: String, table: Array = []) 
 	var p: Dictionary = progress(state, table).get(chapter, { "done": 0, "total": 1 })
 	return int(p["done"]) >= int(p["total"])
 
-## True when what the player already has satisfies `step` without the event (a veteran): `facts` is
-## `{ items: { key: count }, tags: { key: [tag…] }, stations: [type…], bed: bool, kills: int, slots: [slot…],
-## technologies: [key…] }`. Only the kinds a save can show are checked.
+## Phase 369 — the trigger kinds a player's state can show (`facts_complete` reads them), so a step met before it
+## came up is passed when it does; and the kinds only an event can show (one-off actions: walking, a window opened, a
+## kill, a chat line…), which complete only while their step is eligible. Every fabric trigger kind is in exactly
+## one list (the suite checks).
+const FACT_KINDS := [
+	"item_gathered", "item_crafted", "station_placed", "bed_placed", "shelter_complete", "item_equipped",
+	"waystone_discovered", "skill_tier_up", "technology_researched",
+]
+const EVENT_ONLY_KINDS := [
+	"moved_metres", "camera_turned", "jumped", "window_opened", "hotbar_bound", "creature_killed",
+	"carcass_harvested", "respawned", "chat_sent", "project_started", "project_contributed",
+]
+
+## True when what the player already has satisfies `step` without the event: `facts` is
+## `{ items: { key: count }, tags: { key: [tag…] }, stations: [type…], bed: bool, shelter: bool, slots: [slot…],
+## technologies: [key…], waystones: bool, tier_up: bool }`. Only the FACT_KINDS are checked; an event-only step is
+## never met by facts.
 static func facts_complete(step: Dictionary, facts: Dictionary) -> bool:
 	var t: Dictionary = step["trigger"]
+	var items: Dictionary = facts.get("items", {})
+	var tags: Dictionary = facts.get("tags", {})
 	match str(t["kind"]):
-		"item_crafted":
-			var items: Dictionary = facts.get("items", {})
+		"item_gathered":
+			var held := 0
 			for key in items:
-				if int(items[key]) > 0 and _subject_matches(t, { "item": key, "tags": (facts.get("tags", {}) as Dictionary).get(key, []) }):
+				if _subject_matches(t, { "item": str(key), "tags": tags.get(key, []) }):
+					held += maxi(0, int(items[key]))
+			return held >= maxi(1, int(t.get("count", 1)))
+		"item_crafted":
+			for key in items:
+				if int(items[key]) > 0 and _subject_matches(t, { "item": str(key), "tags": tags.get(key, []) }):
 					return true
 		"station_placed":
 			return (facts.get("stations", []) as Array).has(str(t["type"]))
 		"bed_placed":
 			return bool(facts.get("bed", false))
-		"creature_killed":
-			return int(facts.get("kills", 0)) > 0 and t.has("tag")
+		"shelter_complete":
+			return bool(facts.get("shelter", false))
 		"item_equipped":
 			return (facts.get("slots", []) as Array).has(str(t["slot"]))
+		"waystone_discovered":
+			return bool(facts.get("waystones", false))
+		"skill_tier_up":
+			return bool(facts.get("tier_up", false))
 		"technology_researched":
 			return (facts.get("technologies", []) as Array).has(str(t["technology"]))
 	return false
+
+## Phase 369 — the eligible steps `facts` already meet, then the steps that become eligible once those are done and
+## are met too, and so on: the run of met steps a player passes in one go. In the order they are passed; `state` is
+## not changed.
+static func met_ids(state: Dictionary, facts: Dictionary, table: Array = []) -> Array:
+	var tbl: Array = table if not table.is_empty() else steps()
+	var st := state.duplicate()
+	st["done"] = (state.get("done", []) as Array).duplicate()
+	var out: Array = []
+	var progressed := true
+	while progressed:
+		progressed = false
+		for s in eligible(st, tbl):
+			if facts_complete(s, facts):
+				(st["done"] as Array).append(str(s["id"]))
+				out.append(str(s["id"]))
+				progressed = true
+	return out
 
 ## The step ids already satisfied by `facts`, plus every step they require (a later step done means the
 ## earlier ones were). In fabric order.

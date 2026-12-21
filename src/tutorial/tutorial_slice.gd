@@ -47,6 +47,15 @@ func mark_done_silently(ids: Array) -> void:
 	if changed:
 		_commit()
 
+## Phase 369 — complete every eligible step `facts` already meet, and the ones that come up after them while
+## they are met too (a goal reached before its step was on the card). Returns the ids completed, in order.
+func complete_met(facts: Dictionary) -> Array:
+	var ids := Rules.met_ids(state, facts, steps())
+	if not ids.is_empty():
+		(state["done"] as Array).append_array(ids)
+		_commit()
+	return ids
+
 ## An event the client saw. Completes every eligible step it matches (the card's and any other whose `requires`
 ## are done); returns the first completed id, else "".
 func note_event(kind: String, params: Dictionary = {}) -> String:
