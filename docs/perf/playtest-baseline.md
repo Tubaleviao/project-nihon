@@ -49,8 +49,8 @@ The current budgets, all with a 16 ms target:
 - **craft 24 ms** (limit 30 ms): main's 3-run median read 28.7 ms against 25.0 on 2026-12-20 with no change in the
   craft path (PR #928). A median that far above the 11.6 ms measured above is worth a `--playtest-profile` run before
   the budget is raised again.
-- **fight 21 ms** (limit 26.25 ms): main's 3-run median read 20.4 ms against 20.0 on 2026-12-07 with no change in the
-  fight path; PR #877 set it to 21 ms.
+- **fight 21 ms** (limit 26.25 ms): main's 3-run median read 20.4 ms against 20.0 on 2026-12-07, so PR #827 set it to
+  18 ms; it then read 25.3 ms against 22.5, again with no change in the fight path, and PR #877 set it to 21 ms.
 
 The same spawn on the commit before Phase 183 measured
 locally
