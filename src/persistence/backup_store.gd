@@ -2,12 +2,26 @@ extends RefCounted
 ## Phase 347 — world snapshots on disk (host). A snapshot copies the save's player, account, settlement and region
 ## files into `<backups_dir>/<stamp>/` with a `manifest.json` of every file's size and SHA-256.
 ##
-## Never during a `SaveTxn`: `snapshot` refuses (ERR_BUSY) while any of `journals` exists. Pure file work on paths, so
-## the region copies may run on a worker thread.
+## Never during a `SaveTxn`: `snapshot` refuses (ERR_BUSY) while any of `journals` exists, and also when a commit ran
+## while the files were being copied (`SaveTxn.commits` moved, or a journal appeared): the copy could hold one side of a
+## two-file write. Pure file work on paths, so the region copies may run on a worker thread.
+##
+## A snapshot is written in two steps: `stage` copies into `<stamp>.partial/` and `promote` renames it into place. The
+## host stages first and prunes only after the new snapshot is safely on disk (#930), so a failed copy never costs an
+## old snapshot.
 const BackupRules := preload("res://src/persistence/backup_rules.gd")
+const SaveTxn := preload("res://src/persistence/save_txn.gd")
+const RegionStore := preload("res://src/persistence/region_store.gd")
 
 const MANIFEST := "manifest.json"
 const ASIDE_FORMAT := "%s.before-restore-%d"
+## A second restore in the same second gets `-2`, `-3`, … after the aside name, so it never merges into the first's.
+const ASIDE_SUFFIX_FORMAT := "%s-%d"
+const STAGING_SUFFIX := ".partial"
+## The save's own record files the boot check reads (#930): the world record and each player's record. Region files are
+## known by `RegionStore.region_from_file_name`. Anything else in the save dir is copied by a snapshot but not checked.
+const WORLD_FILE := "world.json"
+const PLAYER_PREFIX := "player_"
 ## Files copied: every top-level `.json` of the save dir (world, player_*, accounts, settlements) and `regions/*.json`.
 const REGIONS_SUBDIR := "regions/"
 
@@ -38,29 +52,52 @@ static func _journal_live(journals: Array) -> bool:
 			return true
 	return false
 
-## Take a snapshot named `stamp`. OK, ERR_BUSY (a save journal is in flight), ERR_OUT_OF_MEMORY (it would pass the cap),
-## ERR_ALREADY_EXISTS or a file error. Nothing is left behind on a failure.
+## Take a snapshot named `stamp`. OK, ERR_BUSY (a save journal is in flight, or a commit ran during the copy),
+## ERR_OUT_OF_MEMORY (it would pass the cap), ERR_ALREADY_EXISTS or a file error. Nothing is left behind on a failure.
 static func snapshot(save_dir: String, backups_dir: String, stamp: String, journals: Array = [], max_bytes: int = BackupRules.DEFAULT_MAX_BYTES) -> int:
 	if _journal_live(journals):
 		return ERR_BUSY
-	var dest := backups_dir.path_join(stamp)
-	if DirAccess.dir_exists_absolute(dest):
+	if DirAccess.dir_exists_absolute(backups_dir.path_join(stamp)):
 		return ERR_ALREADY_EXISTS
-	var files := save_files(save_dir)
-	var need := need_bytes(save_dir)
+	if stored_bytes(backups_dir) + need_bytes(save_dir) > max_bytes:
+		return ERR_OUT_OF_MEMORY
+	var err := stage(save_dir, backups_dir, stamp, journals)
+	if err != OK:
+		return err
+	return promote(backups_dir, stamp)
+
+## Bytes all finished snapshots under `backups_dir` take (from their manifests).
+static func stored_bytes(backups_dir: String) -> int:
 	var have := 0
 	for s in list(backups_dir):
 		have += int(size_of(backups_dir, s))
-	if have + need > max_bytes:
-		return ERR_OUT_OF_MEMORY
-	var staging := backups_dir.path_join(stamp + ".partial")
+	return have
+
+## The staging folder of `stamp`.
+static func staging_dir(backups_dir: String, stamp: String) -> String:
+	return backups_dir.path_join(stamp + STAGING_SUFFIX)
+
+## Copy the save into `<stamp>.partial/` with its manifest; `promote` makes it a snapshot. No cap check here: the caller
+## decides what may be pruned once the copy is safe. ERR_BUSY when a journal is live before the copy, or when a commit
+## started or ended during it (the staging folder is removed then). `mid_copy` is a test hook called after the first
+## file is copied, to drive a commit into the copy window.
+static func stage(save_dir: String, backups_dir: String, stamp: String, journals: Array = [], mid_copy: Callable = Callable()) -> int:
+	if _journal_live(journals):
+		return ERR_BUSY
+	if DirAccess.dir_exists_absolute(backups_dir.path_join(stamp)):
+		return ERR_ALREADY_EXISTS
+	var commits_before := SaveTxn.commits
+	var staging := staging_dir(backups_dir, stamp)
 	_remove_tree(staging)
+	DirAccess.make_dir_recursive_absolute(staging)
 	var manifest := {}
-	for rel in files:
+	for rel in save_files(save_dir):
 		var bytes := FileAccess.get_file_as_bytes(save_dir.path_join(rel))
 		if bytes.is_empty() and FileAccess.get_open_error() != OK:
+			var rerr := FileAccess.get_open_error()
 			_remove_tree(staging)
-			return FileAccess.get_open_error()
+			# A file listed a moment ago and gone now was renamed by a commit (`.bak` then `.tmp` into place): busy, not broken.
+			return ERR_BUSY if not FileAccess.file_exists(save_dir.path_join(rel)) else rerr
 		var target := staging.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 		var out := FileAccess.open(target, FileAccess.WRITE)
@@ -71,7 +108,14 @@ static func snapshot(save_dir: String, backups_dir: String, stamp: String, journ
 		out.store_buffer(bytes)
 		out.close()
 		manifest[rel] = { "size": bytes.size(), "sha256": _sha(bytes) }
-	DirAccess.make_dir_recursive_absolute(staging)
+		if mid_copy.is_valid():
+			mid_copy.call()
+			mid_copy = Callable()
+	# #930: a commit that ran during the copy (a friend pair's `players.journal`, written on the main thread) may have
+	# landed one of its files before the copy read it and the other after: the snapshot would hold half a write.
+	if SaveTxn.commits != commits_before or _journal_live(journals):
+		_remove_tree(staging)
+		return ERR_BUSY
 	var mf := FileAccess.open(staging.path_join(MANIFEST), FileAccess.WRITE)
 	if mf == null:
 		var merr := FileAccess.get_open_error()
@@ -79,7 +123,21 @@ static func snapshot(save_dir: String, backups_dir: String, stamp: String, journ
 		return merr
 	mf.store_string(JSON.stringify({ "version": 1, "files": manifest }))
 	mf.close()
-	return DirAccess.rename_absolute(staging, dest)
+	return OK
+
+## Rename a staged snapshot into place. ERR_DOES_NOT_EXIST when nothing is staged under `stamp`.
+static func promote(backups_dir: String, stamp: String) -> int:
+	var staging := staging_dir(backups_dir, stamp)
+	if not DirAccess.dir_exists_absolute(staging):
+		return ERR_DOES_NOT_EXIST
+	var err := DirAccess.rename_absolute(staging, backups_dir.path_join(stamp))
+	if err != OK:
+		_remove_tree(staging)
+	return err
+
+## Drop a staged snapshot that will not be promoted.
+static func discard_staged(backups_dir: String, stamp: String) -> void:
+	_remove_tree(staging_dir(backups_dir, stamp))
 
 static func _sha(bytes: PackedByteArray) -> String:
 	var ctx := HashingContext.new()
@@ -97,6 +155,11 @@ static func list(backups_dir: String) -> Array:
 			out.append(d)
 	out.sort()
 	return out
+
+## The unix time of the newest snapshot under `backups_dir`, or 0 when there is none.
+static func newest_unix(backups_dir: String) -> int:
+	var all := list(backups_dir)
+	return 0 if all.is_empty() else maxi(BackupRules.unix_for(str(all.back())), 0)
 
 ## Total bytes of the files in a snapshot (from its manifest; 0 when unreadable).
 static func size_of(backups_dir: String, stamp: String) -> int:
@@ -142,7 +205,7 @@ static func verify_file_list(backups_dir: String, stamp: String) -> Array:
 static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 	if DirAccess.dir_exists_absolute(backups_dir):   # a crashed snapshot's staging folder (prune runs on the snapshot's own thread, never beside one)
 		for d in DirAccess.get_directories_at(backups_dir):
-			if d.ends_with(".partial"):
+			if d.ends_with(STAGING_SUFFIX):
 				_remove_tree(backups_dir.path_join(d))
 	var all := list(backups_dir)
 	var kept := BackupRules.keep(all, policy, now)
@@ -161,10 +224,15 @@ static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 
 ## Restore `stamp` into `save_dir`: verify first (a mismatch returns ERR_FILE_CORRUPT and changes nothing), move the
 ## current save's files aside to `<save_dir>.before-restore-<unix>` (backups are not touched), copy the snapshot in.
+##
+## #930: `stamp` must name a snapshot `list` returns (ERR_DOES_NOT_EXIST otherwise): a typo, a `.partial` folder or a
+## path such as `../x` never reaches the file work. A second restore in the same second moves aside to a fresh folder.
 static func restore(backups_dir: String, stamp: String, save_dir: String, now: int) -> int:
+	if not list(backups_dir).has(stamp):
+		return ERR_DOES_NOT_EXIST
 	if not verify(backups_dir, stamp):
 		return ERR_FILE_CORRUPT
-	var aside := ASIDE_FORMAT % [save_dir.trim_suffix("/"), now]
+	var aside := aside_dir(save_dir, now)
 	var moved: Array = []
 	for rel in _live_files(save_dir):   # the json files AND the journals / `.bak` / `.tmp` leftovers: a stale journal would roll them over the restore at boot
 		var to := aside.path_join(rel)
@@ -187,6 +255,17 @@ static func restore(backups_dir: String, stamp: String, save_dir: String, now: i
 			return err2
 	return OK
 
+## Where a restore at `now` moves the current save: `<save_dir>.before-restore-<now>`, or the first free
+## `…-<now>-2`, `…-<now>-3` when an earlier restore in the same second took that name.
+static func aside_dir(save_dir: String, now: int) -> String:
+	var base := ASIDE_FORMAT % [save_dir.trim_suffix("/"), now]
+	var aside := base
+	var n := 2
+	while DirAccess.dir_exists_absolute(aside) or FileAccess.file_exists(aside):
+		aside = ASIDE_SUFFIX_FORMAT % [base, n]
+		n += 1
+	return aside
+
 ## Every file a restore must move aside: the snapshot set plus journals, `.bak` and `.tmp` files of the save dir.
 static func _live_files(save_dir: String) -> Array:
 	var out := save_files(save_dir)
@@ -204,14 +283,21 @@ static func _put_back(save_dir: String, aside: String, moved: Array) -> void:
 		DirAccess.rename_absolute(aside.path_join(rel), save_dir.path_join(rel))
 
 ## Boot integrity: `[{ "path": rel, "why": "unparsable" | "bad_header", "restore_from": stamp or "" }]` for each broken
-## player/account file (must parse as a JSON object) and region file (must carry `version` and `chunks`). `restore_from`
+## world/player record (must parse as a JSON object) and region file (must carry `version` and `chunks`). `restore_from`
 ## is the newest verified snapshot holding the same file whose copy is itself sound. Never repairs.
+##
+## #930: only the save's known file names are read (`checked_kind`), and a file that is gone by the time it is read
+## (moved aside by a commit) is skipped, not reported. The server runs this on a worker thread after crash recovery.
 static func integrity_check(save_dir: String, backups_dir: String) -> Array:
 	var problems: Array = []
 	var verified := {}   # stamp -> bool: each snapshot is hashed at most once per check
 	for rel in save_files(save_dir):
-		var why := _file_problem(save_dir.path_join(rel), rel.begins_with(REGIONS_SUBDIR))
-		if why == "":
+		var kind := checked_kind(rel)
+		if kind == "":
+			continue
+		var path := save_dir.path_join(rel)
+		var why := _file_problem(path, kind == "region")
+		if why == "" or not FileAccess.file_exists(path):
 			continue
 		var from := ""
 		var stamps := list(backups_dir)
@@ -227,6 +313,18 @@ static func integrity_check(save_dir: String, backups_dir: String) -> Array:
 				break
 		problems.append({ "path": rel, "why": why, "restore_from": from })
 	return problems
+
+## What the boot check reads `rel` as: "region" for `regions/r.<x>.<z>.json`, "record" for the world record and
+## `player_*.json`, "" for anything else (not checked).
+static func checked_kind(rel: String) -> String:
+	if rel.begins_with(REGIONS_SUBDIR):
+		var name := rel.trim_prefix(REGIONS_SUBDIR)
+		return "region" if not name.contains("/") and bool(RegionStore.region_from_file_name(name)["ok"]) else ""
+	if rel.contains("/"):
+		return ""
+	if rel == WORLD_FILE or (rel.begins_with(PLAYER_PREFIX) and rel.ends_with(".json") and rel.length() > PLAYER_PREFIX.length() + 5):
+		return "record"
+	return ""
 
 static func _file_problem(path: String, is_region: bool) -> String:
 	var f := FileAccess.open(path, FileAccess.READ)
