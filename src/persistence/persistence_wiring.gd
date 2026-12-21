@@ -83,7 +83,9 @@ func _tick_save_lifecycle(delta: float) -> void:
 func save_everything(incremental: bool) -> void:
 	if root._is_client:
 		return
+	_backup_hold = true   # the reap below must not start a snapshot the save would then wait on (a tick stall)
 	_reap_save_thread()
+	_backup_hold = false
 	finish_backup()   # Phase 347 — a save never overlaps a snapshot copy (it would hash torn files)
 	_snapshot_local_player()
 	root._peer_wiring.snapshot_remote_players()
@@ -252,7 +254,12 @@ func poll_save_completion() -> void:
 ## Block until the in-flight write has landed. Shutdown (window close, the polled
 ## shutdown-request file, process exit) must not outrun its own save.
 func flush_save() -> void:
+	# Phase 347 — no automatic snapshot starts from this reap, and one already copying is joined: every
+	# caller (shutdown, friend-pair write, regen, exit) is about to write or quit, and a copy must not overlap.
+	_backup_hold = true
 	_reap_save_thread()
+	_backup_hold = false
+	finish_backup()
 
 func _finish_save(result: int) -> void:
 	root._voxel.end_inflight_chunks(root._save_summary.get("dirty", []))
@@ -754,6 +761,7 @@ var _backup_thread: Thread = null
 var _backup_last := 0   # unix time of the last SUCCESSFUL snapshot (0 = none)
 var _backup_attempt := 0   # unix time of the last try, ok or not
 var _backup_reply_to := ""
+var _backup_hold := false   # true while a caller reaps a save to flush it: no automatic snapshot may start then
 
 ## The journals that mean a `SaveTxn` is in flight.
 func _backup_journals() -> Array:
@@ -762,7 +770,7 @@ func _backup_journals() -> Array:
 
 ## A completed save: an automatic snapshot once the last is old enough (dedicated server only; never a client).
 func _on_world_saved_backup() -> void:
-	if root._is_client or not root._is_server:
+	if root._is_client or not root._is_server or _backup_hold:
 		return
 	var now := int(Time.get_unix_time_from_system())
 	if BackupHost.due(_backup_last, now, BackupHost.AUTO_GAP_SECS) and BackupHost.due(_backup_attempt, now, BackupHost.RETRY_GAP_SECS):
