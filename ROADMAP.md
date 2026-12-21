@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 363, 364, 277, 368 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,34 +39,33 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 368 | A pick mines a stone boulder |
-| 2 | 369 | A tutorial step already done is skipped |
-| 3 | 362 | A progress bar for the research under way |
-| 4 | 370 | A shovel digs a handful, not a cartload |
-| 5 | 371 | E skins a carcass |
-| 6 | 372 | Every gathered item shows in the chat |
-| 7 | 373 | A small sign when experience is earned |
-| 8 | 374 | Respawn moves to the game options |
-| 9 | 375 | The Barber opens only at a Stylist Bench |
-| 10 | 376 | Your bed and your benches on the world map |
-| 11 | 377 | A dead creature lies on its side |
-| 12 | 378 | A skinned carcass leaves its bones |
-| 13 | 379 | A smaller head |
-| 14 | 380 | A forge that looks like a forge |
-| 15 | 381 | Tools and weapons held the way they are held |
-| 16 | 341 | Eating, drinking and cooking: food and potions do something |
-| 17 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 18 | 338 | Farming: tilled soil, seeds and a harvest |
-| 19 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 20 | 348 | Creatures keep hours: day, night and dusk activity |
-| 21 | 350 | Light in the dark: torches, campfires and lanterns |
-| 22 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 23 | 345 | Blocking players and letters to offline friends |
-| 24 | 346 | Rebind every control from the controls window |
-| 25 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 26 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 27 | 351 | Signs: placed boards that carry a short text |
-| 28 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 369 | A tutorial step already done is skipped |
+| 2 | 362 | A progress bar for the research under way |
+| 3 | 370 | A shovel digs a handful, not a cartload |
+| 4 | 371 | E skins a carcass |
+| 5 | 372 | Every gathered item shows in the chat |
+| 6 | 373 | A small sign when experience is earned |
+| 7 | 374 | Respawn moves to the game options |
+| 8 | 375 | The Barber opens only at a Stylist Bench |
+| 9 | 376 | Your bed and your benches on the world map |
+| 10 | 377 | A dead creature lies on its side |
+| 11 | 378 | A skinned carcass leaves its bones |
+| 12 | 379 | A smaller head |
+| 13 | 380 | A forge that looks like a forge |
+| 14 | 381 | Tools and weapons held the way they are held |
+| 15 | 341 | Eating, drinking and cooking: food and potions do something |
+| 16 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 17 | 338 | Farming: tilled soil, seeds and a harvest |
+| 18 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 19 | 348 | Creatures keep hours: day, night and dusk activity |
+| 20 | 350 | Light in the dark: torches, campfires and lanterns |
+| 21 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 22 | 345 | Blocking players and letters to offline friends |
+| 23 | 346 | Rebind every control from the controls window |
+| 24 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 25 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 26 | 351 | Signs: placed boards that carry a short text |
+| 27 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -709,7 +708,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 
 | Phase | Title | Status |
 |---|---|---|
-| 368 | A pick mines a stone boulder | Open |
+| 368 | A pick mines a stone boulder | Done |
 | 369 | A tutorial step already done is skipped | Open |
 | 370 | A shovel digs a handful, not a cartload | Open |
 | 371 | E skins a carcass | Open |
@@ -2720,7 +2719,11 @@ shovel". The refusal is chosen by the material at the aim point (`VoxelEdit.dig_
 `_natural_yield`, `src/terrain/voxel_edit.gd`): a boulder is a `fill` edit (`lay_boulders`), and when no fill span is
 found at the sampled height (`minf(bottom + STEP_HEIGHT * 0.5, mid)`), or the tile's base top ignores the boulder so
 the depth reads as topsoil, the biome's soil is returned and `tool_refusal` answers `needs_shovel`. Ashite and
-Lumenfite are stones in the fabric (`WorkSkills.family_of`), so a correct yield would ask for a pick.
+Lumenfite are stones in the fabric (`WorkSkills.family_of`), so a correct yield would ask for a pick. Done: the
+smooth ground slopes between tile centres, so a boulder's round edge is drawn over the soil tiles round it, and a hit
+on that skirt resolved to the soil column under the aim. `VoxelEdit.boulder_aim` moves an aim that floats above its own
+column onto the nearest taller neighbour with a filled top (lowered to that top); `work_target`, `dig_refusal`,
+`mine_block` and `VoxelDig.plan` all read the moved aim, and the host's `block_changed("mine")` carries it.
 
 - Find which path returns soil for a boulder (dome top, edge, base) and fix it at the source, so every aim point on a
   boulder resolves to its fill material; `VoxelDig.plan` (the per-cell brush check) agrees with it.

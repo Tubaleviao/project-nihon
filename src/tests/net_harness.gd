@@ -14,11 +14,10 @@ extends Node
 ##
 ## Design notes, all four load-bearing:
 ##
-##   • TWO PROCESSES, not two `MultiplayerAPI`s in one. Running both peers in one process
-##     is possible in Godot 4 (a second API bound to a second subtree), and the driver
-##     could then read both sides' state directly. It is the wrong default: it bypasses
-##     the production boot path, so an edit that only works in-process would pass here and
-##     fail in the wild. Two processes over loopback drive the shipped roles unmodified.
+##   • TWO PROCESSES, not two `MultiplayerAPI`s in one. Running both peers in one process is possible in Godot 4 (a
+##     second API bound to a second subtree), and the driver could then read both sides' state directly. It is the wrong
+##     default: it bypasses the production boot path, so an edit that only works in-process would pass here and fail in
+##     the wild. Two processes over loopback drive the shipped roles unmodified.
 ##   • THE COMPARISON CHANNEL IS A LOG LINE, because there is no shared memory between the
 ##     processes. Each side prints one structured line per step
 ##     (`HARNESS <step> <ok|refused|fail> <detail>`) and `tools/net_harness.sh` asserts the
