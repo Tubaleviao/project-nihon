@@ -205,7 +205,7 @@ static func steps() -> Array:
 		{ "name": "admin_moves_synced", "compare": true },
 		{ "name": "attributes_synced", "compare": true },
 		{ "name": "creation_skip_button", "compare": true },
-		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true }, { "name": "barber_color_synced", "compare": true },
+		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true }, { "name": "barber_color_synced", "compare": true }, { "name": "combat_xp_synced", "compare": true },
 		{ "name": "title_choice", "compare": true },
 		{ "name": "creation_button_synced", "compare": true },
 		{ "name": "world_regen_synced", "compare": true },
@@ -475,6 +475,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().remote_walk_smooth(self)
 	await preload("res://src/tests/net_harness_audio.gd").new().remote_footsteps(self)   # Phase 277
 	await preload("res://src/tests/net_harness_barber.gd").new().barber_color_synced(self)   # Phase 236
+	await preload("res://src/tests/net_harness_combat_xp.gd").new().combat_xp_synced(self)   # Phase 340
 	await LateSteps.new().title_choice(self)
 	await LateSteps.new().creation_button_synced(self)
 	await _step_world_regen_synced()

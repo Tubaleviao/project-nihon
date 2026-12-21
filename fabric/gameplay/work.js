@@ -60,6 +60,48 @@ const BONUS_WORK = ['dig', 'mine', 'chop', 'forage', 'fish']
 // The category every gather row's skill belongs to.
 const GATHERING = 'gathering'
 
+// Phase 340 — fighting teaches. A landed melee hit on a creature grows the skill of what the attacker wields:
+// `categories` maps a melee equipment category to its skill, `bareHands` is the skill for an empty hand (or a broken
+// weapon) and `shield` the skill a hit taken in a worn shield with wear left grows. `hit` is the XP of one landed hit
+// and `kill` the bonus for the killing blow, both scaled by the target's band (`bands`: the first band whose `maxHp`
+// is at least the creature's base hit points gives its `factor`). `maxHitsPerTarget` stops the hit XP from one
+// creature instance (a creature that cannot die is not a farm); the kill bonus is paid once, at the kill.
+// `newcomerTier`: inside a newcomer ground (Phase 261) a hit grows the skill only while its tier is at or below this one,
+// so a veteran does not farm the gentle creatures there.
+const COMBAT = {
+  categories: { sword: 'Swordsmanship', greatsword: 'Swordsmanship', knife: 'Swordsmanship' },
+  bareHands: 'Unarmed',
+  shield: 'Shieldcraft',
+  hit: 3,
+  kill: 12,
+  shieldHit: 3,
+  bands: [{ maxHp: 80, factor: 1 }, { maxHp: 200, factor: 1.5 }, { maxHp: 1000000, factor: 2 }],
+  maxHitsPerTarget: 6,
+  newcomerTier: 'novice',
+}
+const COMBAT_NUMBERS = ['hit', 'kill', 'shieldHit', 'maxHitsPerTarget']
+const COMBAT_FIELDS = ['categories', 'bareHands', 'shield', 'bands', 'newcomerTier', ...COMBAT_NUMBERS]
+
+// Phase 340 — the skill-XP source audit: every skill is granted by a row of WORK that the runtime wires, or is listed
+// here with why it is not yet and the phase meant to add its source (0 = no phase yet). A listed skill that gains a
+// source fails the suite until its row is removed, so a skill can never again be read but never earned.
+const SKILLS_WITHOUT_SOURCE = {
+  Archery:          { reason: 'bows shoot no arrows yet', phase: 343 },
+  Cartography:      { reason: 'the explored set is client-only', phase: 342 },
+  Navigation:       { reason: 'no driven distance is recorded', phase: 342 },
+  Trade:            { reason: 'a completed trade grants nothing', phase: 342 },
+  Leadership:       { reason: 'recruiting a clan member grants nothing', phase: 342 },
+  VoidSmithing:     { reason: 'no craft domain names it', phase: 0 },
+  Tracking:         { reason: 'no tracking system exists', phase: 0 },
+  Stealth:          { reason: 'no stealth system exists', phase: 0 },
+  Diplomacy:        { reason: 'no diplomacy system exists', phase: 0 },
+  Speechcraft:      { reason: 'no speech system exists', phase: 0 },
+  ElementalMagic:   { reason: 'no spell is cast at runtime', phase: 0 },
+  VoidMagic:        { reason: 'no spell is cast at runtime', phase: 0 },
+  RestorationMagic: { reason: 'no spell is cast at runtime', phase: 0 },
+  Enchanting:       { reason: 'no enchanting system exists', phase: 0 },
+}
+
 const WORK = {
   craft: {
     smithing:  { skill: 'Smithing', xp: 12 },
@@ -82,6 +124,7 @@ const WORK = {
   repair:    { skill: 'Building', xp: 3 },
   pave:      { skill: 'Building', xp: 1 }, // Phase 235: a laid road tile grants this times the surface's `xp` (Roads.surfaces)
   lockpick:  { skill: 'Lockpicking', xp: 15 },
+  combat:    COMBAT,
 }
 
 const SINGLE_KINDS = ['build', 'dismantle', 'repair', 'lockpick', 'pave']
@@ -108,7 +151,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** The work and curve tables as plain data. */
 function workData() {
-  return JSON.parse(JSON.stringify({ work: WORK, curves: SKILL_CURVES, tiers: TIER_XP, bonuses: TIER_BONUSES }))
+  return JSON.parse(JSON.stringify({ work: WORK, curves: SKILL_CURVES, tiers: TIER_XP, bonuses: TIER_BONUSES, withoutSource: SKILLS_WITHOUT_SOURCE }))
 }
 
 /** What the work table must cover and may name (required lazily: skills require this file). */
@@ -131,6 +174,8 @@ function workRefs() {
   }
   return {
     skills: tagged(skillTable, 'skill'),
+    combatSkills: tagged(skillTable, 'skill').filter((k) => categories[k] === 'combat'),
+    equipmentCategories: Object.keys(require('./equipment').CATEGORIES),
     categories,
     skillCategories: [...SKILL_CATEGORIES],
     domains: [...domains],
@@ -144,6 +189,54 @@ function rowProblems(at, row, skills) {
   for (const k of Object.keys(row)) if (!ROW_FIELDS.includes(k)) p.push(`${at}.${k}: work grows only the worker's own skill, never a clan or anyone else`)
   if (!skills.includes(row.skill)) p.push(`${at}.skill "${row.skill}" is not a skill`)
   if (!Number.isInteger(row.xp) || row.xp < 1) p.push(`${at}.xp must be an integer >= 1`)
+  return p
+}
+
+/** Phase 340 — problems with the combat block: a category with no skill, a skill that is not a combat skill, a zero or
+ *  negative XP, bands that do not rise, and a source table that names an unknown skill or a skill the work table grants. */
+function combatProblems(c, refs) {
+  const p = []
+  if (!isObj(c)) return ['WorkSkills.combat is missing: fighting grows the combat skills']
+  for (const k of Object.keys(c)) if (!COMBAT_FIELDS.includes(k)) p.push(`WorkSkills.combat.${k} is not a combat field`)
+  const combat = refs.combatSkills || []
+  const cats = isObj(c.categories) ? c.categories : {}
+  if (Object.keys(cats).length === 0) p.push('WorkSkills.combat.categories must map at least one melee category to a skill')
+  for (const [cat, skill] of Object.entries(cats)) {
+    if (typeof skill !== 'string' || skill === '') p.push(`WorkSkills.combat.categories.${cat} has no skill`)
+    else if (!combat.includes(skill)) p.push(`WorkSkills.combat.categories.${cat}: "${skill}" is not a combat skill`)
+    if ((refs.equipmentCategories || []).length && !refs.equipmentCategories.includes(cat)) p.push(`WorkSkills.combat.categories.${cat} is not an equipment category`)
+  }
+  for (const k of ['bareHands', 'shield']) {
+    if (!combat.includes(c[k])) p.push(`WorkSkills.combat.${k}: "${c[k]}" is not a combat skill`)
+  }
+  for (const k of COMBAT_NUMBERS) if (!Number.isInteger(c[k]) || c[k] < 1) p.push(`WorkSkills.combat.${k} must be an integer >= 1`)
+  const tiers = require('./skills/shared').SKILL_TIERS
+  if (!tiers.includes(c.newcomerTier)) p.push(`WorkSkills.combat.newcomerTier "${c.newcomerTier}" is not a tier`)
+  const bands = Array.isArray(c.bands) ? c.bands : []
+  if (bands.length === 0) p.push('WorkSkills.combat.bands must list at least one band')
+  bands.forEach((b, i) => {
+    if (!isObj(b) || typeof b.maxHp !== 'number' || typeof b.factor !== 'number' || !(b.factor > 0)) p.push(`WorkSkills.combat.bands[${i}] must be { maxHp, factor > 0 }`)
+    else if (i > 0 && isObj(bands[i - 1]) && !(b.maxHp > bands[i - 1].maxHp)) p.push(`WorkSkills.combat.bands[${i}].maxHp does not rise`)
+  })
+  return p
+}
+
+/** Problems with the skill-XP source table, as strings (a listed skill the work table grants is a problem too). */
+function sourceProblems(data, refs) {
+  const p = []
+  const w = data.work || {}
+  const granted = new Set()
+  for (const g of ['craft', 'gather']) for (const r of Object.values(isObj(w[g]) ? w[g] : {})) if (isObj(r)) granted.add(r.skill)
+  for (const k of SINGLE_KINDS) if (isObj(w[k])) granted.add(w[k].skill)
+  const c = isObj(w.combat) ? w.combat : {}
+  for (const s of [...Object.values(isObj(c.categories) ? c.categories : {}), c.bareHands, c.shield]) granted.add(s)
+  const listed = isObj(data.withoutSource) ? data.withoutSource : {}
+  for (const [s, e] of Object.entries(listed)) {
+    if (!refs.skills.includes(s)) p.push(`SKILLS_WITHOUT_SOURCE.${s} is not a skill`)
+    if (granted.has(s)) p.push(`SKILLS_WITHOUT_SOURCE.${s} is granted by a work row now: remove it from the table`)
+    if (!isObj(e) || typeof e.reason !== 'string' || e.reason === '' || !Number.isInteger(e.phase) || e.phase < 0) p.push(`SKILLS_WITHOUT_SOURCE.${s} needs { reason, phase }`)
+  }
+  for (const s of refs.skills) if (!granted.has(s) && !(s in listed)) p.push(`skill ${s} has no XP source: add a work row or list it in SKILLS_WITHOUT_SOURCE`)
   return p
 }
 
@@ -173,7 +266,8 @@ function workProblems(data, refs) {
     if (!(k in w)) p.push(`WorkSkills.${k} is missing: every kind of work grows a skill`)
     else p.push(...rowProblems(`WorkSkills.${k}`, w[k], refs.skills))
   }
-  for (const k of Object.keys(w)) if (!['craft', 'gather', ...SINGLE_KINDS].includes(k)) p.push(`WorkSkills has unknown kind of work "${k}"`)
+  p.push(...combatProblems(w.combat, refs))
+  for (const k of Object.keys(w)) if (!['craft', 'gather', 'combat', ...SINGLE_KINDS].includes(k)) p.push(`WorkSkills has unknown kind of work "${k}"`)
 
   for (const [skill, c] of Object.entries(data.curves || {})) {
     const at = `WorkSkills.curves.${skill}`
@@ -219,6 +313,7 @@ function workProblems(data, refs) {
       else if (i > 0 && !(v > by[SKILL_TIERS[i - 1]])) p.push(`${at}.byTier.${t} does not rise above ${SKILL_TIERS[i - 1]}: every tier gives something`)
     })
   }
+  p.push(...sourceProblems(data, refs))
   return p
 }
 
@@ -240,6 +335,7 @@ const WorkSkills = defineEntity({
     curves: { type: 'json', description: 'XP curves of the skills added in Phase 203: { <skill>: { levelCap, xpToLevel } }', defaultValue: SKILL_CURVES },
     tiers:  { type: 'json', description: 'Phase 207 review — cumulative XP in a skill at which each tier is reached: { novice: 0, apprentice, journeyman, expert, master }', defaultValue: TIER_XP },
     families: { type: 'json', description: 'Phase 207 — each material\'s gather family { <material>: metal | stone | wood | soil }, derived from the material files', defaultValue: FAMILIES },
+    withoutSource: { type: 'json', description: 'Phase 340 — skills with no XP source yet: { <skill>: { reason, phase } }; the suite audit fails on a skill with neither a wired row nor an entry here, and on an entry whose skill is granted', defaultValue: SKILLS_WITHOUT_SOURCE },
     bonuses:  { type: 'json', description: 'Phase 274 — what each tier of a gathering skill gives: { <skill>: { work: [dig|mine|chop|forage], effect: speed | yield, byTier: { <tier>: factor } } }', defaultValue: TIER_BONUSES },
   },
   relations: {
@@ -257,4 +353,4 @@ const WorkSkills = defineEntity({
   },
 })
 
-module.exports = { LEVEL_CAP, SKILL_CURVES, TIER_XP, TIER_BONUSES, GATHERING, WORK, FAMILIES, materialFamilies, workData, workRefs, workProblems, validateWork, WorkSkills }
+module.exports = { COMBAT, SKILLS_WITHOUT_SOURCE, LEVEL_CAP, SKILL_CURVES, TIER_XP, TIER_BONUSES, GATHERING, WORK, FAMILIES, materialFamilies, workData, workRefs, workProblems, validateWork, WorkSkills }

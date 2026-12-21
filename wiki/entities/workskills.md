@@ -19,6 +19,7 @@ Which skill each kind of work grows, and by how much: crafting in each domain, g
 | curves | json | XP curves of the skills added in Phase 203: { <skill>: { levelCap, xpToLevel } } |
 | tiers | json | Phase 207 review — cumulative XP in a skill at which each tier is reached: { novice: 0, apprentice, journeyman, expert, master } |
 | families | json | Phase 207 — each material's gather family { <material>: metal \| stone \| wood \| soil }, derived from the material files |
+| withoutSource | json | Phase 340 — skills with no XP source yet: { <skill>: { reason, phase } }; the suite audit fails on a skill with neither a wired row nor an entry here, and on an entry whose skill is granted |
 | bonuses | json | Phase 274 — what each tier of a gathering skill gives: { <skill>: { work: [dig\|mine\|chop\|forage], effect: speed \| yield, byTier: { <tier>: factor } } } |
 
 ## Related

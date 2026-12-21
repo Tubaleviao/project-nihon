@@ -152,3 +152,56 @@ static func _promote(registry: Object, pid: String, skill: String) -> void:
 		return
 	registry.record_skill(pid, skill, tier)
 	GameBus.skill_tier_recorded.emit(pid, skill, tier)
+
+## Phase 340 — the combat block of the work table ({} when absent): see `fabric/gameplay/work.js` COMBAT.
+static func combat() -> Dictionary:
+	var c: Variant = table().get("combat", {})
+	return c if c is Dictionary else {}
+
+## Phase 340 — `{ skill: { reason, phase } }`: skills no work row grants yet ({} when absent). The suite audit fails on a
+## skill that is neither granted by a wired row nor listed here, and on a listed skill that is granted.
+static func without_source() -> Dictionary:
+	var res := _res()
+	var w: Variant = res.get("withoutSource") if res != null else null
+	return w if w is Dictionary else {}
+
+## Phase 340 — every skill some wired row of the work table grants (crafting domains, gathering, single kinds and the
+## combat block). `{ skill: true }`.
+static func granted_skills() -> Dictionary:
+	var out := {}
+	var t := table()
+	for group: String in ["craft", "gather"]:
+		for k: String in (t.get(group, {}) as Dictionary):
+			out[str(_row(t[group][k]).get("skill", ""))] = true
+	for k: String in SINGLE_KINDS:
+		out[str(row(k).get("skill", ""))] = true
+	var c := combat()
+	for skill: Variant in (c.get("categories", {}) as Dictionary).values():
+		out[str(skill)] = true
+	out[str(c.get("bareHands", ""))] = true
+	out[str(c.get("shield", ""))] = true
+	out.erase("")
+	return out
+
+## Phase 340 — the skill-XP source audit: problems (strings) for each skill in `skills` that is neither in `granted`
+## nor in `listed` (`without_source()`), and for each listed skill that is granted or unknown.
+static func source_problems(skills: Array, granted: Dictionary, listed: Dictionary) -> Array:
+	var out: Array = []
+	for s: Variant in skills:
+		if not granted.has(str(s)) and not listed.has(str(s)):
+			out.append("%s has no XP source: add a work row or list it in SKILLS_WITHOUT_SOURCE" % s)
+	for s: Variant in listed:
+		if granted.has(str(s)):
+			out.append("%s is granted now: remove it from SKILLS_WITHOUT_SOURCE" % s)
+		elif not skills.has(s):
+			out.append("%s is listed but is not a skill" % s)
+	return out
+
+## Phase 340 — `{ skill, xp }` for a combat grant of `xp` to `skill`: the skill must be one the fabric's combat block
+## names (a weapon category, bare hands or the shield), so the host's grant site cannot invent a row ({} otherwise).
+static func combat_row(skill: String, xp: int) -> Dictionary:
+	var c := combat()
+	var names: Array = (c.get("categories", {}) as Dictionary).values()
+	names.append(c.get("bareHands", ""))
+	names.append(c.get("shield", ""))
+	return _row({ "skill": skill, "xp": xp }) if skill != "" and names.has(skill) else {}
