@@ -22,6 +22,11 @@ const Diag             := preload("res://src/core/diag.gd")
 const FightHud         := preload("res://src/battle/fight_hud.gd")
 const NetPackets       := preload("res://src/networking/net_packets.gd")
 const CameraClearance  := preload("res://src/player/camera_clearance.gd")
+const CombatXp         := preload("res://src/battle/combat_xp.gd")
+const NewcomerGrounds  := preload("res://src/world/newcomer_grounds.gd")
+
+## Phase 340 — the host's combat skill XP (hits that paid, per player and creature).
+var combat_xp := CombatXp.new()
 
 func tick(delta: float) -> void:
 	if root._battle != null:
@@ -379,6 +384,7 @@ func _cancel_pending_at(target_id: String) -> void:
 		root._battle.impact_queue.cancel_target(target_id)
 
 func _on_creature_gone_pending(instance_id: String, _creature_id: String) -> void:
+	combat_xp.forget_target(instance_id)
 	_cancel_pending_at(instance_id)
 
 ## Phase 287 — host: another action (a gesture, mining) started after the click cancels the swing's pending hit.
@@ -521,6 +527,7 @@ func local_body_points() -> Array:
 func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: String, damage: float) -> void:
 	if root._is_client:
 		return
+	_grant_combat_xp(attacker_id, defender_id, outcome)
 	var a_key := _wire_key(attacker_id)
 	var d_key := _wire_key(defender_id)
 	var reaction := reaction_for(defender_id, damage)
@@ -550,6 +557,30 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 	# The hosting (or offline) player reads the fight too: clients get this on the packet, the host here, and the host
 	# reads the same snapped figures a client does.
 	_on_combat_hit_detail_synced(a_key, d_key, wire, wire_dmg, NetPackets.wire_share(share))
+
+## Phase 340 — host: the skill XP a resolved hit earns. A player's landed hit on a creature grows the skill of what the
+## player wields (`CombatXp`); a creature's hit on a player wearing a shield with wear left grows Shieldcraft. A hit on
+## another player, a miss and a swing grant nothing; the host's own records decide, never a client message.
+func _grant_combat_xp(attacker_id: String, defender_id: String, outcome: String) -> void:
+	if outcome == "miss" or outcome == "swing" or root._registry == null:
+		return
+	if BattleSlice.is_player_target(defender_id):
+		if not is_creature_attacker(attacker_id, root._creature):
+			return   # a player's hit on a player grows nothing
+		var dpid: String = root._registry.local_player_id if defender_id == "player" else defender_id
+		var inv: Object = root._inventory if dpid == root._registry.local_player_id else root._registry.get_inventory(dpid)
+		var shield := str(root._registry.get_equipment(dpid).get("OffHand", ""))
+		var worn := shield != "" and EquipmentRules.category_of(shield) == "shield" and GearTiers.has_wear_left(inv, shield)
+		combat_xp.on_hit_taken(root._registry, dpid, outcome, worn)
+		return
+	if not BattleSlice.is_player_target(attacker_id) or root._battle == null or root._creature == null:
+		return
+	var pid: String = root._registry.local_player_id if attacker_id == "player" else attacker_id
+	var local := pid == root._registry.local_player_id
+	var weapon: String = _wielded_weapon(pid, local)[0]
+	var at: Vector3 = root._creature.get_instance_position(defender_id)
+	var inside := root._terrain != null and NewcomerGrounds.inside(root._terrain.get_world_seed(), at.x, at.z)
+	combat_xp.on_hit(root._registry, pid, defender_id, outcome, weapon, root._battle.max_hp_of(defender_id), inside)
 
 ## Phase 287 — host: a creature a player's landed (non-killing) hit struck is pushed a short way away from the
 ## attacker, the fabric's `knockbackLight` or (for a stagger) `knockbackHeavy` metres, stopping at ground it can

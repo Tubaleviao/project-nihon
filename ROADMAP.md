@@ -40,22 +40,26 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
-| 2 | 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited |
-| 3 | 341 | Eating, drinking and cooking: food and potions do something |
-| 4 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 5 | 338 | Farming: tilled soil, seeds and a harvest |
-| 6 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 7 | 348 | Creatures keep hours: day, night and dusk activity |
-| 8 | 350 | Light in the dark: torches, campfires and lanterns |
-| 9 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 10 | 345 | Blocking players and letters to offline friends |
-| 11 | 346 | Rebind every control from the controls window |
-| 12 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 13 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 14 | 351 | Signs: placed boards that carry a short text |
-| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 341 | Eating, drinking and cooking: food and potions do something |
+| 3 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 4 | 338 | Farming: tilled soil, seeds and a harvest |
+| 5 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 6 | 348 | Creatures keep hours: day, night and dusk activity |
+| 7 | 350 | Light in the dark: torches, campfires and lanterns |
+| 8 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 9 | 345 | Blocking players and letters to offline friends |
+| 10 | 346 | Rebind every control from the controls window |
+| 11 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 12 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 13 | 351 | Signs: placed boards that carry a short text |
+| 14 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **340 done.** A landed melee hit on a creature grows the wielder's combat skill by the fabric's `WorkSkills.combat` block
+  (`src/battle/combat_xp.gd`: knife, sword and greatsword Swordsmanship, bare hands Unarmed, a hit taken in a worn
+  shield Shieldcraft; a kill bonus; a per-creature hit cap), and the suite audits every skill's XP source against the
+  fabric's `SKILLS_WITHOUT_SOURCE` table, which 341–343 empty as their sources land.
 
 - **236 done.** Scissors, six hair dyes and the Stylist Bench change a hair style or colour after creation
   (`BarberSlice`, `BarberRules`, the fabric's `Barber` table and `src/ui/barber_window.gd`); the host checks the item and
@@ -619,7 +623,7 @@ to exist. The magic skills, Tracking, Stealth, Speechcraft, Diplomacy and VoidSm
 
 | Phase | Title | Status |
 |---|---|---|
-| 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited | Open |
+| 340 | Fighting teaches: combat skills earn XP, and every skill's XP source is audited | Done |
 | 341 | Eating, drinking and cooking: food and potions do something | Open |
 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership | Open |
 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP | Open |
@@ -1809,7 +1813,7 @@ then the runtime.
 - Net harness step: a client tills, plants, the host clock is advanced, and the client harvests the produce into its pack.
 - The headless suite is green on both boot paths.
 
-## Phase 340 — Fighting teaches: combat skills earn XP, and every skill's XP source is audited
+## Phase 340 — Fighting teaches: combat skills earn XP, and every skill's XP source is audited (done)
 
 Filed by autopilot on 2026-12-16. Every runtime XP grant goes through `WorkSkills.grant` from the `WORK` table in
 `fabric/gameplay/work.js`, and that table has no combat row: Swordsmanship, Shieldcraft and Unarmed are read
@@ -1834,7 +1838,9 @@ novice is out of reach except through character import or an admin grant. The sa
   the row is removed.
 - The skill page (Phase 272) shows how a combat skill is earned, from a content key per row, in both locales.
 
-**Acceptance criteria**
+**Acceptance criteria** (done: `fabric/gameplay/work.js` `COMBAT` and `SKILLS_WITHOUT_SOURCE`, `tools/check_work.js`,
+`src/battle/combat_xp.gd`, `src/tests/suites/combat_xp_tests.gd`, `src/tests/net_harness_combat_xp.gd`; inside a newcomer ground the
+XP is paid only while the skill is at novice, the reading of "a newcomer ground the attacker is not new to")
 - `npm run validate` / `check-drift` pass; the new validator check rejects its three bad tables in CI.
 - Suite (host): a landed sword hit on a creature grants Swordsmanship by the fabric row; bare hands grant Unarmed; a
   kill adds the bonus once; a hit on a player, a refused swing and hits past the per-target cap grant nothing; a

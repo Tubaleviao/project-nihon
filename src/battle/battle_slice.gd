@@ -245,6 +245,11 @@ func _roll_on_hit(attacker_res: Resource, attacker_id: String, target_id: String
 func get_hp(entity_id: String) -> float:
 	return _hp_state.get(entity_id, -1.0)
 
+## Phase 340 — the base hit points a creature entered combat with (0.0 when it has not been in a round), for the
+## host's combat XP band.
+func max_hp_of(entity_id: String) -> float:
+	return float(_max_hp_state.get(entity_id, 0.0))
+
 ## Phase 312 — the share (0..1) of its max HP a creature has left; -1.0 when it is not in combat.
 func hp_share(entity_id: String) -> float:
 	var mx: float = _max_hp_state.get(entity_id, 0.0)

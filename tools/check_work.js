@@ -53,6 +53,18 @@ expect('two speed bonuses on one action fail', (d) => { d.bonuses.Woodcutting.wo
 expect('a tier bonus on a crafting skill fails', (d) => { d.bonuses.Smithing = JSON.parse(JSON.stringify(d.bonuses.Foraging)); }, /bonuses\.Smithing: Smithing is not a gathering skill/);
 expect('a gathering skill with no curve fails', (d) => { delete d.curves.Mining; }, /curves\.Mining is missing/);
 
+// Phase 340 — fighting teaches: the combat block, and the skill-XP source table.
+expect('a melee category with no skill fails', (d) => { d.work.combat.categories.sword = ''; }, /combat\.categories\.sword has no skill/);
+expect('a combat row naming a non-combat skill fails', (d) => { d.work.combat.categories.knife = 'Mining'; }, /combat\.categories\.knife: "Mining" is not a combat skill/);
+expect('a zero XP per hit fails', (d) => { d.work.combat.hit = 0; }, /combat\.hit must be an integer >= 1/);
+expect('a negative kill bonus fails', (d) => { d.work.combat.kill = -4; }, /combat\.kill must be an integer >= 1/);
+expect('a shield skill that is not a combat skill fails', (d) => { d.work.combat.shield = 'Building'; }, /combat\.shield: "Building" is not a combat skill/);
+expect('bands that do not rise fail', (d) => { d.work.combat.bands[1].maxHp = 10; }, /combat\.bands\[1\]\.maxHp does not rise/);
+expect('a missing combat block fails', (d) => { delete d.work.combat; }, /WorkSkills\.combat is missing/);
+expect('a skill with no source fails', (d) => { delete d.withoutSource.Archery; }, /skill Archery has no XP source/);
+expect('a listed skill that is granted fails', (d) => { d.withoutSource.Swordsmanship = { reason: 'x', phase: 0 }; }, /SKILLS_WITHOUT_SOURCE\.Swordsmanship is granted/);
+expect('a source entry with no reason fails', (d) => { d.withoutSource.Archery.reason = ''; }, /SKILLS_WITHOUT_SOURCE\.Archery needs \{ reason, phase \}/);
+
 let threw = false;
 try { const d = w.workData(); delete d.work.build; w.validateWork(d, refs); } catch (e) { threw = true; }
 console.log(`${threw ? 'ok  ' : 'FAIL'} validateWork throws on bad data`);

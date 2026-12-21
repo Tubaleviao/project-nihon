@@ -69,6 +69,12 @@ static func trainers(skill: String) -> Array:
 				for sub in row:
 					if row[sub] is Dictionary and str(row[sub].get("skill", "")) == skill:
 						out.append("%s.%s" % [kind, sub])
+	# Phase 340 — the combat block names its skills by weapon category, not as { skill, xp } rows.
+	var combat := WorkSkills.combat()
+	if (combat.get("categories", {}) as Dictionary).values().has(skill) or str(combat.get("bareHands", "")) == skill:
+		out.append("combat.hit")
+	if str(combat.get("shield", "")) == skill:
+		out.append("combat.shield")
 	out.sort()
 	return out
 

@@ -8,4 +8,5 @@ extends Resource
 @export var curves: Dictionary
 @export var tiers: Dictionary
 @export var families: Dictionary
+@export var withoutSource: Dictionary
 @export var bonuses: Dictionary

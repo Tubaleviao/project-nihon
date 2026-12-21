@@ -359,7 +359,7 @@ func _test_audit() -> void:
 				continue
 			if line.contains("grant_skill_xp(") and not line.contains("func grant_skill_xp("):
 				callers.append("%s:%d" % [path, i + 1])
-			if line.contains("WorkSkills.grant(") and not (line.contains("WorkSkills.craft_row(") or line.contains("WorkSkills.gather_row(") or line.contains("WorkSkills.row(")):
+			if line.contains("WorkSkills.grant(") and not (line.contains("WorkSkills.craft_row(") or line.contains("WorkSkills.gather_row(") or line.contains("WorkSkills.row(") or line.contains("WorkSkills.combat_row(")):
 				bad_grants.append("%s:%d" % [path, i + 1])
 	assert_true(callers.size() == 1 and str(callers[0]).begins_with("res://src/character/work_skills.gd:"),
 		"only WorkSkills calls grant_skill_xp (found %s)" % str(callers))

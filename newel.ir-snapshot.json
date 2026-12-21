@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:ff7f882950bee0ff0dc087cfb3162db90f72f8823cd4d788cdcc9050e3b83526",
+  "schemaHash": "sha256:89331a5dd29bbe67d06a0828ce4cfa99d2389e3c3051ef5604e23c00b7f3b494",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -50563,6 +50563,34 @@
               "lockpick": {
                 "skill": "Lockpicking",
                 "xp": 15
+              },
+              "combat": {
+                "categories": {
+                  "sword": "Swordsmanship",
+                  "greatsword": "Swordsmanship",
+                  "knife": "Swordsmanship"
+                },
+                "bareHands": "Unarmed",
+                "shield": "Shieldcraft",
+                "hit": 3,
+                "kill": 12,
+                "shieldHit": 3,
+                "bands": [
+                  {
+                    "maxHp": 80,
+                    "factor": 1
+                  },
+                  {
+                    "maxHp": 200,
+                    "factor": 1.5
+                  },
+                  {
+                    "maxHp": 1000000,
+                    "factor": 2
+                  }
+                ],
+                "maxHitsPerTarget": 6,
+                "newcomerTier": "novice"
               }
             }
           },
@@ -50729,6 +50757,72 @@
               "PackedDirt": "soil",
               "Gravel": "soil",
               "StonePaving": "stone"
+            }
+          },
+          "withoutSource": {
+            "name": "withoutSource",
+            "type": "json",
+            "description": "Phase 340 — skills with no XP source yet: { <skill>: { reason, phase } }; the suite audit fails on a skill with neither a wired row nor an entry here, and on an entry whose skill is granted",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "Archery": {
+                "reason": "bows shoot no arrows yet",
+                "phase": 343
+              },
+              "Cartography": {
+                "reason": "the explored set is client-only",
+                "phase": 342
+              },
+              "Navigation": {
+                "reason": "no driven distance is recorded",
+                "phase": 342
+              },
+              "Trade": {
+                "reason": "a completed trade grants nothing",
+                "phase": 342
+              },
+              "Leadership": {
+                "reason": "recruiting a clan member grants nothing",
+                "phase": 342
+              },
+              "VoidSmithing": {
+                "reason": "no craft domain names it",
+                "phase": 0
+              },
+              "Tracking": {
+                "reason": "no tracking system exists",
+                "phase": 0
+              },
+              "Stealth": {
+                "reason": "no stealth system exists",
+                "phase": 0
+              },
+              "Diplomacy": {
+                "reason": "no diplomacy system exists",
+                "phase": 0
+              },
+              "Speechcraft": {
+                "reason": "no speech system exists",
+                "phase": 0
+              },
+              "ElementalMagic": {
+                "reason": "no spell is cast at runtime",
+                "phase": 0
+              },
+              "VoidMagic": {
+                "reason": "no spell is cast at runtime",
+                "phase": 0
+              },
+              "RestorationMagic": {
+                "reason": "no spell is cast at runtime",
+                "phase": 0
+              },
+              "Enchanting": {
+                "reason": "no enchanting system exists",
+                "phase": 0
+              }
             }
           },
           "bonuses": {
