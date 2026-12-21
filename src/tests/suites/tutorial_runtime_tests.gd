@@ -5,6 +5,7 @@ extends "res://src/tests/test_support.gd"
 const Rules := preload("res://src/tutorial/tutorial_rules.gd")
 const State := preload("res://src/tutorial/tutorial_state.gd")
 const TutorialSlice := preload("res://src/tutorial/tutorial_slice.gd")
+const TutorialWiring := preload("res://src/tutorial/tutorial_wiring.gd")
 
 const FIXTURE := "user://test_tutorial_settings.json"
 
@@ -19,6 +20,10 @@ func register() -> void:
 	_run_test("tutorial runtime: the card shows the step, the player's keys and the controls, and hides when the tutorial is off", _test_card)
 	_run_test("tutorial runtime: the slice sends no intent and no network message", _test_listens_only)
 	_run_test("tutorial runtime: every event kind the wiring notes is a fabric trigger kind", _test_wiring_kinds)
+	_run_test("tutorial runtime: smithing researched before its step is passed when the step comes up (Phase 369)", _test_met_before_eligible)
+	_run_test("tutorial runtime: two met steps in a row both complete and an unmet step stays current (Phase 369)", _test_met_run)
+	_run_test("tutorial runtime: every trigger kind is a fact kind or listed event-only, never both (Phase 369)", _test_fact_kinds_audit)
+	_run_test("tutorial runtime: a record, a pack and the stations near the player give the step facts (Phase 369)", _test_facts_of)
 
 func _fresh() -> Dictionary:
 	return State.fresh()
@@ -276,3 +281,122 @@ func _test_wiring_kinds() -> void:
 	assert_true(found.size() > 5, "the wiring's noted kinds are found")
 	for m: RegExMatch in found:
 		assert_true(fabric_kinds.has(m.get_string(1)), "the wiring notes %s, a fabric trigger kind" % m.get_string(1))
+
+## The ids `id` requires, directly or through other steps (not `id` itself), in fabric order.
+func _requires_closure(id: String) -> Array:
+	var by_id := {}
+	for s in Rules.steps():
+		by_id[str(s["id"])] = s
+	var seen := {}
+	var pending: Array = (by_id[id]["requires"] as Array).duplicate()
+	while not pending.is_empty():
+		var r := str(pending.pop_back())
+		if seen.has(r):
+			continue
+		seen[r] = true
+		pending.append_array(by_id[r]["requires"])
+	var out: Array = []
+	for s in Rules.steps():
+		if seen.has(str(s["id"])):
+			out.append(str(s["id"]))
+	return out
+
+func _slice_with(done: Array) -> TutorialSlice:
+	var sl := TutorialSlice.new()
+	sl.path = FIXTURE
+	add_child(sl)
+	sl.mark_done_silently(done)
+	return sl
+
+func _drop(sl: TutorialSlice) -> void:
+	sl.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(FIXTURE))
+
+func _test_met_before_eligible() -> void:
+	var before := _requires_closure("research_smithing")
+	assert_true(before.has("craft_planks"), "research_smithing waits for craft_planks")
+	var sl := _slice_with(before.filter(func(id: String) -> bool: return id != "craft_planks"))
+	var facts := { "technologies": ["TechBasicSmithing"] }
+	assert_eq(sl.complete_met(facts), [], "smithing researched early does not pass a step that is not yet eligible")
+	assert_false(sl.is_done("research_smithing"), "so research_smithing is still open")
+	assert_eq(sl.note_event("item_crafted", { "item": "ThornwoodPlank", "tags": [] }), "craft_planks", "the planks are made")
+	var passed := sl.complete_met(facts)
+	assert_true(passed.has("research_smithing"), "once eligible, the smithing already researched passes the step")
+	assert_true(sl.is_done("research_smithing"), "and it is saved done")
+	assert_true((State.load_state(FIXTURE)["done"] as Array).has("research_smithing"), "in the state file too")
+	assert_true(str(sl.current_step().get("id", "")) != "research_smithing", "the card moves on")
+	_drop(sl)
+
+func _test_met_run() -> void:
+	var before := _requires_closure("craft_forge")
+	before.erase("research_smithing")
+	var sl := _slice_with(before)
+	var facts := { "technologies": ["TechBasicSmithing"], "items": { "Forge": 1 }, "tags": { "Forge": [] } }
+	var passed := sl.complete_met(facts)
+	assert_true(passed.has("research_smithing") and passed.has("craft_forge"), "smithing and the forge already made both pass")
+	assert_true(passed.find("research_smithing") < passed.find("craft_forge"), "in the order they come up")
+	assert_false(sl.is_done("place_forge"), "a forge not placed leaves place_forge open")
+	var cur := str(sl.current_step().get("id", ""))
+	assert_true(cur != "", "a step is on the card")
+	assert_eq(sl.complete_met(facts), [], "nothing more is met")
+	assert_eq(str(sl.current_step().get("id", "")), cur, "so the unmet step stays current")
+	var fresh := _slice_with([])
+	assert_eq(fresh.complete_met({}), [], "a new player with nothing meets nothing")
+	assert_eq(str(fresh.current_step().get("id", "")), "move", "and stays on the first step")
+	assert_eq(fresh.complete_met({ "technologies": ["TechBasicSmithing"] }), [], "an event-only first step is not passed by facts")
+	fresh.free()
+	sl.set_enabled(false)
+	assert_eq(sl.complete_met(facts), [], "with the tutorial off nothing is passed")
+	_drop(sl)
+
+func _test_fact_kinds_audit() -> void:
+	var fabric_kinds: Dictionary = GameData.TUTORIALS["Tutorial"].get("triggerKinds")
+	for k in fabric_kinds:
+		var fact := Rules.FACT_KINDS.has(str(k))
+		var ev := Rules.EVENT_ONLY_KINDS.has(str(k))
+		assert_true(fact or ev, "the trigger kind %s is a fact kind or event-only" % k)
+		assert_false(fact and ev, "the trigger kind %s is not both" % k)
+	for k in Rules.FACT_KINDS + Rules.EVENT_ONLY_KINDS:
+		assert_true(fabric_kinds.has(str(k)), "the listed kind %s is a fabric trigger kind" % k)
+	# Every fact kind's step can be met from some facts; an event-only step never is.
+	var full := { "items": {}, "tags": {}, "stations": [], "bed": true, "shelter": true, "slots": [], "technologies": [],
+		"waystones": true, "tier_up": true }
+	for s in Rules.steps():
+		var t: Dictionary = s["trigger"]
+		if t.has("item"):
+			full["items"][str(t["item"])] = 99
+		if t.has("tag"):
+			full["items"]["Tag_" + str(t["tag"])] = 99
+			full["tags"]["Tag_" + str(t["tag"])] = [str(t["tag"])]
+		if t.has("type"):
+			full["stations"].append(str(t["type"]))
+		if t.has("slot"):
+			full["slots"].append(str(t["slot"]))
+		if t.has("technology"):
+			full["technologies"].append(str(t["technology"]))
+	for s in Rules.steps():
+		var kind := str(s["trigger"]["kind"])
+		if Rules.FACT_KINDS.has(kind):
+			assert_true(Rules.facts_complete(s, full), "the fact step %s can be met by facts" % s["id"])
+		else:
+			assert_false(Rules.facts_complete(s, full), "the event-only step %s is never met by facts" % s["id"])
+
+func _test_facts_of() -> void:
+	var rec := {
+		"technology": { "TechBasicSmithing": "researched", "TechBasicCarpentry": "locked" },
+		"equipment": { "MainHand": "StoneKnife", "Head": "" },
+		"waystones": ["w1"],
+		"skills": { "Woodcutting": "apprentice" },
+	}
+	var stations := [{ "type": "forge", "position": Vector3(10, 0, 0) }, { "type": "hearth", "position": Vector3(900, 0, 0) }]
+	var f := TutorialWiring.facts_of(rec, { "Thornwood": 4 }, stations, Vector3.ZERO, false)
+	assert_eq(f["technologies"], ["TechBasicSmithing"], "only a researched technology counts")
+	assert_eq(f["slots"], ["MainHand"], "only a worn slot counts")
+	assert_eq(f["stations"], ["forge"], "only a station near the player counts")
+	assert_true(bool(f["waystones"]) and bool(f["tier_up"]), "a known waystone and a tier above novice count")
+	assert_false(bool(f["bed"]) or bool(f["shelter"]), "no bed, no shelter")
+	assert_true((f["tags"]["Thornwood"] as Array).has("material"), "the pack's items carry their tags")
+	assert_true(Rules.facts_complete(_step("chop"), f), "four Thornwood held meet chop")
+	var novice := TutorialWiring.facts_of({ "skills": { "Woodcutting": "novice" } }, {}, [], Vector3.ZERO, false)
+	assert_false(bool(novice["tier_up"]), "a novice tier is no tier-up")
+	assert_false(Rules.facts_complete(_step("chop"), novice), "an empty pack meets no gather step")
