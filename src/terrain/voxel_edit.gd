@@ -1184,7 +1184,8 @@ const BOULDER_AIM_INSET := 0.01
 ## between tile centres (`VoxelSmooth`), so the round edge of a laid boulder (a `fill` edit, `lay_boulders`) is drawn
 ## over the soil tiles round it, and a hit on that edge resolves to the soil column below the aim, whose yield is soil
 ## (a pick was refused with `needs_shovel`). When the column the aim resolves to (natural ground on top) lies below the
-## aim by more than `BOULDER_AIM_SLACK` and a neighbour (of the eight) is taller with a filled top, the aim moves to the
+## aim by more than `BOULDER_AIM_SLACK`, holds no fill itself, and a neighbour (of the eight) is taller with rock filled on
+## its top (a boulder, or rock a player filled in: the drawn skirt is that rock's either way), the aim moves to the
 ## nearest point of the nearest such neighbour, lowered to its top: the yield is then that neighbour's fill. An aim
 ## within its own column (the soil beside a boulder, aimed at its top) is kept. Pure, and a moved aim moves no further,
 ## so every caller (`work_target`, `dig_refusal`, `mine_block`, `VoxelDig.plan`) agrees whichever moved it first, and
@@ -1197,8 +1198,8 @@ func boulder_aim(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 	if runs.is_empty() or str(runs[-1].get("material", "")) != "":
 		return out
 	var top := float(runs[-1]["top"])
-	if world_pos.y <= top + BOULDER_AIM_SLACK:
-		return out
+	if world_pos.y <= top + BOULDER_AIM_SLACK or not fill_spans_of(tile).is_empty():
+		return out   # within its own column, or a filled column (a boulder's flank, shaped ground): its own spans decide
 	var xz: Vector2 = probe["xz"]
 	var best_d := INF
 	var best_p := Vector2.ZERO
@@ -1212,8 +1213,8 @@ func boulder_aim(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 			if nr.is_empty() or str(nr[-1].get("material", "")) != "":
 				continue
 			var nt := float(nr[-1]["top"])
-			if nt <= top + BOULDER_AIM_SLACK or VoxelRunsRef.fill_in(fill_spans_of(n), nt - s.STEP_HEIGHT * 0.5) == "":
-				continue   # not taller, or a natural slope: its own column decides it
+			if nt <= top + BOULDER_AIM_SLACK or not TutorialMarker.is_rock(VoxelRunsRef.fill_in(fill_spans_of(n), nt - s.STEP_HEIGHT * 0.5)):
+				continue   # not taller, or no rock filled on top (a natural slope, soil a player shaped): the aim's own column decides
 			var lo := Vector2(float(n.x) * s.TILE_SIZE, float(n.y) * s.TILE_SIZE) + Vector2.ONE * BOULDER_AIM_INSET
 			var p := xz.clamp(lo, lo + Vector2.ONE * (s.TILE_SIZE - 2.0 * BOULDER_AIM_INSET))
 			var d := p.distance_to(xz)

@@ -548,6 +548,13 @@ func _test_pick_mines_boulder() -> void:
 					assert_true(p.is_empty() or str(p["tool"]) == "StonePick", "the brush at the %s's %s digs with the pick" % [label, name])
 				hand["item"] = "StoneShovel"
 				assert_eq(v._edit.dig_refusal("", a[0], a[1]), "needs_pick", "a shovel on the %s's %s needs a pick" % [label, name])
+			# a side-facing hit on the skirt that stepping into the face still leaves over the soil tile is moved too
+			var side_skirt := Vector3(float(soil.x) * ts + 0.3, ground + 0.06, cz)
+			hand["item"] = "StonePick"
+			assert_eq(str(v._edit.work_target(side_skirt, Vector3(1.0, 0.0, 0.0)).get("material", "")), str(b["material"]), "a side hit on the %s's skirt yields its fill" % label)
+			# an aim over the boulder's own flank (a filled column) stays on that column, not the peak beside it
+			var flank_aim := Vector3((float(east.x) + 0.5) * ts, edge_top + 0.1, cz)
+			assert_eq(v._edit.boulder_aim(flank_aim, Vector3.UP)["position"], flank_aim, "an aim over the %s's flank is not moved to its peak" % label)
 			var beside := Vector3((float(soil.x) + 0.5) * ts, ground, cz)
 			hand["item"] = "StonePick"
 			assert_eq(v._edit.dig_refusal("", beside, Vector3.UP), "needs_shovel", "the soil one tile outside the %s needs a shovel" % label)
@@ -560,5 +567,13 @@ func _test_pick_mines_boulder() -> void:
 				assert_true(bool(r.get("success", false)), "a pick mines the %s at its %s" % [label, name])
 				assert_eq(str(r.get("material", "")), str(b["material"]), "and it yields %s" % b["material"])
 			assert_eq(top_of.call(soil), ground, "the soil beside the %s is not dug by a mine on its edge" % label)
+		# a taller neighbour of soil a player filled in, or of natural ground, never takes the aim
+		var low := Vector2i(10, 40)
+		var high := Vector2i(11, 40)
+		v._edit._append_edit(high, { "op": "add", "bottom": 2.0, "top": 2.5, "material": "", "fill": "Soil" })
+		var skirt := Vector3(float(high.x) * ts - 0.05, 2.2, (float(low.y) + 0.5) * ts)
+		assert_eq(v._edit.boulder_aim(skirt, Vector3(-0.45, 0.89, 0.0).normalized())["position"], skirt, "a soil fill beside the aim does not move it")
+		v._edit._append_edit(high, { "op": "add", "bottom": 2.5, "top": 2.75, "material": "" })
+		assert_eq(v._edit.boulder_aim(skirt, Vector3(-0.45, 0.89, 0.0).normalized())["position"], skirt, "nor does a taller natural top over it")
 		inv.free()
 		v.free()
