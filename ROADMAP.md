@@ -22,13 +22,13 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
 ### Priority order
 
-Reordered by the owner on 2026-12-17 (the eighth playtest set, 353–362, placed first; the phases filed before autopilot's 2026-12-16/17 batches first, the batches reordered after them, Phase 339 deferred), earlier on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
+Reordered by the owner on 2026-12-21 (the tenth playtest set, 368–381, and the reopened 362 placed first), on 2026-12-17 (the eighth playtest set, 353–362, placed first; the phases filed before autopilot's 2026-12-16/17 batches first, the batches reordered after them, Phase 339 deferred), earlier on 2026-11-22, with the fifth playtest set (304–313) placed after 247 on 2026-11-29 and the sixth (314–318) after 234 and 258 on 2026-12-06
 (first set on 2026-11-10, revised on 2026-11-12 after the
 [repository review](#next-a-licence-a-green-main-and-a-first-release-phases-252258)). Work the open
 phases top to bottom; the arc tables below keep their numbers and specs, but this list decides what
@@ -39,21 +39,43 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 2 | 341 | Eating, drinking and cooking: food and potions do something |
-| 3 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 4 | 338 | Farming: tilled soil, seeds and a harvest |
-| 5 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 6 | 348 | Creatures keep hours: day, night and dusk activity |
-| 7 | 350 | Light in the dark: torches, campfires and lanterns |
-| 8 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 9 | 345 | Blocking players and letters to offline friends |
-| 10 | 346 | Rebind every control from the controls window |
-| 11 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 12 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 13 | 351 | Signs: placed boards that carry a short text |
-| 14 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 368 | A pick mines a stone boulder |
+| 2 | 369 | A tutorial step already done is skipped |
+| 3 | 362 | A progress bar for the research under way |
+| 4 | 370 | A shovel digs a handful, not a cartload |
+| 5 | 371 | E skins a carcass |
+| 6 | 372 | Every gathered item shows in the chat |
+| 7 | 373 | A small sign when experience is earned |
+| 8 | 374 | Respawn moves to the game options |
+| 9 | 375 | The Barber opens only at a Stylist Bench |
+| 10 | 376 | Your bed and your benches on the world map |
+| 11 | 377 | A dead creature lies on its side |
+| 12 | 378 | A skinned carcass leaves its bones |
+| 13 | 379 | A smaller head |
+| 14 | 380 | A forge that looks like a forge |
+| 15 | 381 | Tools and weapons held the way they are held |
+| 16 | 341 | Eating, drinking and cooking: food and potions do something |
+| 17 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 18 | 338 | Farming: tilled soil, seeds and a harvest |
+| 19 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 20 | 348 | Creatures keep hours: day, night and dusk activity |
+| 21 | 350 | Light in the dark: torches, campfires and lanterns |
+| 22 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 23 | 345 | Blocking players and letters to offline friends |
+| 24 | 346 | Rebind every control from the controls window |
+| 25 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 26 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 27 | 351 | Signs: placed boards that carry a short text |
+| 28 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **368–381 added first, 362 reopened (owner, 2026-12-21).** The tenth playtest set, placed before every open phase.
+  Blockers first: 368 (a pick cannot mine the new stone boulders), 369 (a tutorial step whose goal was met earlier
+  never completes) and 362, reopened: its PR #911 was merged into another feature branch, not `main`, so no bar ever
+  shipped. Then the loop of play (370 soil yield, 371 skinning on E, 372 gathered items in the chat, 373 an XP sign),
+  the interface moves (374 respawn, 375 barber), the map (376), and last the looks (377 death pose, 378 bones after
+  377's pose, 379 head, 380 forge, 381 held items).
 
 - **340 done.** A landed melee hit on a creature grows the wielder's combat skill by the fabric's `WorkSkills.combat` block
   (`src/battle/combat_xp.gd`: knife, sword and greatsword Swordsmanship, bare hands Unarmed, a hit taken in a worn
@@ -64,8 +86,7 @@ Why this order:
   (`BarberSlice`, `BarberRules`, the fabric's `Barber` table and `src/ui/barber_window.gd`); the host checks the item and
   the bench in reach.
 
-- **364, 362 and 277 done.** 364 (character first, PR #920) and 362 (the research bar, PR #911) landed without leaving
-  this list; 277 closed the three sound gaps: other players' footsteps from their synced position
+- **364 and 277 done.** 364 (character first, PR #920) landed without leaving this list; 277 closed the three sound gaps: other players' footsteps from their synced position
   (`AudioWiring.remote_step`, a jump past `SNAP_METRES` is not walked), rock underfoot on natural ground steeper than
   the fabric's `footsteps.slope.maxDegrees`, and the fabric's `music` table (`music.menu` on the main menu,
   cross-faded to and from the world's track).
@@ -677,6 +698,31 @@ and a count); placed benches are coloured boxes; and selecting an empty hotbar b
 | 365 | The chest window: the inventory beside it, items moved by drag and drop | Done |
 | 366 | Placed stations with a look of their own | Done |
 | 367 | An empty hotbar box is an empty hand | Done |
+
+### Next: the tenth playtest set (Phases 368–381)
+
+Filed by the owner on 2026-12-21 after playing `main`: a pick on a stone boulder asks for a shovel; a stone-shovel dig
+fills the pack with soil; the research bar is still missing; the forge looks ugly; the head is too big; creatures die
+nose-down; a skinned carcass should show its bones; skinning should be on E; gathered items should show in the chat; a
+tutorial step met early gets stuck; the Barber button belongs at the Stylist Bench, the respawn button in the game
+options; the bed and benches should be on the world map; earned XP should show; and held tools look clumsy.
+
+| Phase | Title | Status |
+|---|---|---|
+| 368 | A pick mines a stone boulder | Open |
+| 369 | A tutorial step already done is skipped | Open |
+| 370 | A shovel digs a handful, not a cartload | Open |
+| 371 | E skins a carcass | Open |
+| 372 | Every gathered item shows in the chat | Open |
+| 373 | A small sign when experience is earned | Open |
+| 374 | Respawn moves to the game options | Open |
+| 375 | The Barber opens only at a Stylist Bench | Open |
+| 376 | Your bed and your benches on the world map | Open |
+| 377 | A dead creature lies on its side | Open |
+| 378 | A skinned carcass leaves its bones | Open |
+| 379 | A smaller head | Open |
+| 380 | A forge that looks like a forge | Open |
+| 381 | Tools and weapons held the way they are held | Open |
 
 ## Phase 225 — The options window
 
@@ -2526,6 +2572,11 @@ Rock and ore already needed a pick (Phase 303). Done.
 Owner's playtest, 2026-12-17: while a technology is being researched, nothing in the technology window shows how
 long is left.
 
+**Reopened (2026-12-21).** The owner still sees only "Researching…". PR #911 was merged into Phase 359's branch
+(`autopilot/1217-be9f55-research-fb`), not `main`, and that branch's squash (#915) left it out: `main` has no bar.
+The client re-arms the deadline from now on `apply_statuses` (`technology_slice.gd`), so the host must send the
+research's start (or deadline) for the bar to be right after a reconnect.
+
 - The technology window shows a progress bar for the research under way, with the time left formatted for the
   active locale, on the researching technology's details and on its node in the tree. It follows the host's research
   state (start time and duration), so it is right after reopening the window or reconnecting.
@@ -2661,6 +2712,252 @@ never emptied.
   swing is bare-handed.
 
 **Done (2026-12-18).**
+
+## Phase 368 — A pick mines a stone boulder
+
+Owner's playtest, 2026-12-21: the new stone boulders (Phase 360) are seen, but a pick on one is refused with "needs a
+shovel". The refusal is chosen by the material at the aim point (`VoxelEdit.dig_refusal` → `work_target` →
+`_natural_yield`, `src/terrain/voxel_edit.gd`): a boulder is a `fill` edit (`lay_boulders`), and when no fill span is
+found at the sampled height (`minf(bottom + STEP_HEIGHT * 0.5, mid)`), or the tile's base top ignores the boulder so
+the depth reads as topsoil, the biome's soil is returned and `tool_refusal` answers `needs_shovel`. Ashite and
+Lumenfite are stones in the fabric (`WorkSkills.family_of`), so a correct yield would ask for a pick.
+
+- Find which path returns soil for a boulder (dome top, edge, base) and fix it at the source, so every aim point on a
+  boulder resolves to its fill material; `VoxelDig.plan` (the per-cell brush check) agrees with it.
+- A pick mines a stone boulder and gives the host stone; a ferrita boulder gives ferrita (Phase 360's yields kept).
+  A shovel on a boulder is refused with `needs_pick`. The ground beside a boulder stays soil for the shovel.
+
+**Acceptance criteria**
+- Suite (`boulders` or `stone_tools`): on a laid stone boulder and a ferrita boulder, `dig_refusal` with a pick is
+  empty at the dome top, an edge and the base, and is `needs_pick` with a shovel; the soil one tile outside is
+  `needs_shovel` with a pick; a pick dig on the boulder yields its material.
+
+## Phase 369 — A tutorial step already done is skipped
+
+Owner's playtest, 2026-12-21: smithing was learned before the tutorial step that asks for it appeared, and when it
+appeared the tutorial was stuck. Steps complete only on events (`TutorialSlice.note_event`, fed by
+`tutorial_wiring.gd`; smithing is `technology_researched` from `_on_tech_unlocked`), so an event that fired while the
+step was not yet eligible is lost. The facts check that exists (`TutorialRules.facts_complete` / `ids_satisfied`) runs
+only once, from `seed_from_player`, on a fresh tutorial.
+
+- Whenever a step becomes current (after a completion, on load, after Restart tutorial), the wiring rebuilds the
+  player's facts (technologies, items held, stations placed, skills, the same sources `seed_from_player` reads) and
+  completes the step at once when its goal is already met, then checks the next one, so a run of met steps is passed
+  in one go.
+- Every step kind that can be met before it shows has a fact source; a kind that cannot (a one-off action such as
+  opening a window) is listed in the rules as event-only, and a suite audit fails on a kind with neither.
+
+**Acceptance criteria**
+- Suite: a character with smithing researched before the smithing step is eligible sees the step completed when it
+  becomes current; two met steps in a row both complete; a step not met stays current; every step kind is a fact kind
+  or listed event-only.
+
+## Phase 370 — A shovel digs a handful, not a cartload
+
+Owner's playtest, 2026-12-21: each stone-shovel dig gives so much soil that the pack is full after one or two digs
+and the soil must be dropped before digging on. The shovel brush is a 0.75 m sphere (`fabric/gameplay/dig_brushes.js`,
+`byCategory.shovel`, +0.05 m per Mining tier to 1.5 m) and the yield is its volume over `unitVolume` 0.03125 m³
+(`VoxelDig.yield_of`): about 56 Soil a dig, against a 50 kg pack.
+
+- Soil, sand and other loose ground give far fewer items per dig: a per-material `unitVolume` override in the fabric
+  (`overrides.Soil` and the other soils) sized so a stone shovel's dig gives about 4 items and a full pack takes 20
+  or more digs. The hole dug keeps its size; only the items change. Stone and ore yields are unchanged.
+- The validator caps the items a single dig of each tool category at tier 0 and at its max radius can give
+  (`tools/check_dig_brushes.js` or the existing brushes check), so a later radius change cannot flood the pack again.
+- Building with soil still works: a soil block placed costs the fabric's amount, rebalanced to the new unit.
+
+**Acceptance criteria**
+- `npm run validate`, `check-drift`; the brushes validator rejects a shovel dig above the cap.
+- Suite: a stone-shovel dig in soil yields the fabric's target count (±1); 20 digs fit a fresh pack; a pick dig in
+  rock yields what it did before.
+
+## Phase 371 — E skins a carcass
+
+Owner's request, 2026-12-21: skinning a creature is on X; it should be E, the interact key (Phase 311). Today
+`player_slice.gd` binds KEY_X to `_try_carcass(true)` (harvest) and Z to carry/drop, and `InteractInput` knows
+pickups, stations, chests and doors but not carcasses.
+
+- A carcass in reach is an interact target (`InteractInput.refresh`): E starts its harvest, with the E hint naming
+  it ("Skin <creature>"). A loose pickup nearer the aim wins, as today; a carcass wins over a held rod's cast.
+- X no longer harvests; Z keeps carry/drop. The controls window and the tutorial's hunting chapter name E.
+- No KEY_E literal in the handlers (the `interact_key_tests` audit): the binding goes through `InputLabels`.
+
+**Acceptance criteria**
+- Suite: E aimed at a carcass in reach sends one harvest intent; X sends none; a pickup nearer the aim takes E; the
+  hint and the controls row name E in every locale; the tutorial hunting step's text names E.
+
+## Phase 372 — Every gathered item shows in the chat
+
+Owner's request, 2026-12-21: everything the player gathers should appear in the chat window. Only loose pickups have
+an event with a quantity (`GameBus.item_picked_up`); mining, digging, chopping, foraging, carcass harvest and fishing
+reach the client only as a new inventory (`inventory_synced`).
+
+- The host tells the owner what each gathering work gave: a `gathered` packet / `GameBus.items_gathered(owner,
+  items)` from the places that bank gathered items (pickup, dig and mine banking, felling, foraging, carcass harvest,
+  fishing), with the item ids and counts actually banked (what did not fit and was dropped is said too).
+- The chat adds a system line in the player's locale (`chat.gathered`, `{0}` count, `{1}` item name key), merging the
+  items of one work into one line ("+4 Soil, +1 Flint"). Only the owner sees it. A setting in the Game options tab
+  turns these lines off (on by default).
+- Crafting, trades, chest moves and the starting kit are not gathering and add no line.
+
+**Acceptance criteria**
+- Suite: a dig, a fell, a pickup, a harvest and a catch each emit one gathered event to the owner with the banked
+  counts; a full pack's dropped rest is reported as dropped; a craft emits none; the chat line is a key with params in
+  every locale; the setting off adds no line.
+- Net harness: a client digs and gets its gathered line; a second client gets none.
+
+## Phase 373 — A small sign when experience is earned
+
+Owner's request, 2026-12-21: whenever the player earns experience, a small, discreet indicator should show it.
+The host grants XP in `PlayerRegistry.grant_skill_xp`; the client gets the `skill_xp` dict in the own view
+(`peer_wiring.gd`) and today only a tier-up is announced (`own_skill_tier_gained` → `_announce_tier`).
+
+- The client diffs the synced XP per skill and emits `GameBus.own_skill_xp_gained(skill, delta)`, on the listen host
+  as on a remote client (one code path).
+- A small indicator near the hotbar shows the skill's icon (Phase 313) and "+N", fades out in about 1.5 s, and stacks
+  gains of the same skill inside that time into one. No sound, no chat line, nothing in the centre of the screen. The
+  tier-up toast is unchanged.
+- A Game options setting hides it (on by default).
+
+**Acceptance criteria**
+- Suite: a grant of 5 XP emits one `own_skill_xp_gained(skill, 5)` on the client; two grants inside the window show
+  one indicator with the sum; a sync without a change emits none; the indicator's text is a key with params; the
+  setting off shows nothing.
+
+## Phase 374 — Respawn moves to the game options
+
+Owner's request, 2026-12-21: the respawn button should not be in the attributes window but in the game options menu.
+Today it is the first entry of the Character sheet's own row (`ui_sheet_hud.gd`, `structure.respawn_button`, sends
+`/respawn`).
+
+- The Character sheet loses the respawn button (the build-as buttons stay). The options window's Game tab gets a
+  Respawn button, shown only in a world (as the Controls button), that asks to confirm, closes the menu and sends the
+  same `/respawn` intent. The host's checks are unchanged.
+- The playtest bot's `tower` step, which uses `/respawn`, keeps working.
+
+**Acceptance criteria**
+- Suite: the Character sheet has no respawn button; the Game tab has one in a world and none on the main menu;
+  confirming sends one `/respawn`; its label and confirmation are keys in every locale.
+
+## Phase 375 — The Barber opens only at a Stylist Bench
+
+Owner's request, 2026-12-21: the Barber button should not be in the Character window; the barber is reached only at a
+built Stylist Bench. Today the Character sheet has a `BarberButton` (`ui_sheet_hud.gd`, `ui.barber_open`) beside E at
+the bench (`ui_crafting.gd`).
+
+- The Character sheet loses the Barber button. E at a placed Stylist Bench is the only way the Barber window opens,
+  and walking out of reach closes it (as the crafting windows).
+- A dye's colour change, which Phase 236 allowed away from a bench, also needs the bench in reach now (one place to
+  change the look); the host checks the bench for both, the refusal `needs_stylist_bench`.
+
+**Acceptance criteria**
+- Suite: the Character sheet has no Barber button; E at a Stylist Bench opens the Barber window; out of reach it
+  closes; the host refuses a colour change with a dye and no bench in reach, nothing consumed.
+
+## Phase 376 — Your bed and your benches on the world map
+
+Owner's request, 2026-12-21: the player should see their bed and the benches they built on the world map. The map
+(`src/ui/map_window.gd`, `_draw_markers`) draws the player, Home (the respawn point), waystones, claims and waypoints.
+A client's station list carries no owner (`get_station_data(with_owner=false)`), so it cannot tell its own.
+
+- The host sends the owner a list of their own placed stations (type and position, no other player's), on join and on
+  place or dismantle, through the own view (the Phase 268 `apply_own_view` path), and the bed it already syncs
+  (`bed_synced`).
+- The map draws the bed with a bed marker and each own station with its station's icon (Phase 366) and its name on
+  hover; on the minimap, only the bed. Other players' stations are never sent.
+
+**Acceptance criteria**
+- Suite: after placing two benches and a bed, the client's own view lists both benches and the bed; a dismantle
+  removes one; another player's bench is not in it; the map's marker list has one entry per own station and the bed.
+- Net harness: a second client never receives the first client's station list.
+
+## Phase 377 — A dead creature lies on its side
+
+Owner's playtest, 2026-12-21: creatures die with the head on the ground and the rear in the air. The death clips
+(`tools/gen_placeholder_glb.py`, `_death`) turn Root 85° about X for `death_forward` / `death_back`, which on a
+four-legged body pitches it nose-down; `DeathPush.variant` picks them from the hit direction.
+
+- Four-legged and long bodies (wolf, boar, deer, serpent: the skeleton kind in the fabric) die only by rolling onto a
+  side, left or right from the hit direction; the body ends flat on the ground (no part below or floating above it),
+  legs out. Biped bodies keep their variants.
+- The carcass that stays shows the same lying pose (the last frame of the clip played).
+
+**Acceptance criteria**
+- Suite: for each quadruped skeleton, `DeathPush.variant` returns only side variants; at the clip's last frame the
+  root's pitch is under 10° and its roll is 80–95°; the lowest and highest bone over the body length show it lies flat.
+- `gen_placeholder_glb.py --check`; the look is a visual check (owner playtest).
+
+## Phase 378 — A skinned carcass leaves its bones
+
+Owner's request, 2026-12-21: after skinning a creature the player should see its bones, so it is clear no skin or
+meat is left. Today `CarcassSlice.resolve_harvest` removes a carcass whose entries are all worked.
+
+- A carcass with nothing left becomes a skeleton: it stays, drawn as bones (a placeholder bone model per skeleton
+  kind, generated with the creature placeholders, placeholder rule), in the lying pose of Phase 377, and decays on
+  its own, shorter timer (fabric). It offers no harvest and no carry; E on it says nothing is left.
+- The state is saved and synced (`to_data` / `from_data`, `view_of` / `apply_view`); `from_data` keeps skeleton
+  records instead of dropping empty ones. Entries that need a tool not held still leave the carcass as it was.
+
+**Acceptance criteria**
+- Suite: a fully harvested carcass is a skeleton, not removed; it is saved and reloaded as a skeleton; it decays after
+  the fabric's time; a harvest intent on it is refused; a partly harvested carcass stays a carcass.
+- Net harness: a second client sees the skeleton after the first client skins it.
+
+## Phase 379 — A smaller head
+
+Owner's request, 2026-12-21: the character's head is too big; the look the owner wants is a small chibi-like figure
+with a modest head (the owner's reference: Ragnarok Online's character proportions), not a large one. The head is
+`headSizeFactor` (0.21, `fabric/gameplay/characters/skeletons.js`) times `headScale` (2.6 in `CHIBI_PROPORTIONS`,
+`fabric/gameplay/characters/appearances.js`).
+
+- `headScale` goes down in the fabric so the head is about a quarter of the body height (from about 0.4 today), with
+  hair, hats and the creation doll following it (they read the same value). No code constant.
+- Eye, beard and hair sockets stay on the head (`skeleton_rig.gd` socket scale); the camera's head-height target is
+  re-checked.
+
+**Acceptance criteria**
+- `npm run validate`, `check-drift`.
+- Suite: the rig's head height over the body height is in the fabric's new range for both genders; hair and helmet
+  sockets sit inside the head's bounds; the creation doll uses the same ratio.
+- The look is a visual check (owner playtest).
+
+## Phase 380 — A forge that looks like a forge
+
+Owner's request, 2026-12-21: the forge looks ugly. Its placeholder (`_forge` in `tools/gen_item_assets.py`) is a
+squat box with a stick chimney and three thin beams.
+
+- A new forge model in the same budget style as the other stations: a stone hearth with a rounded firepot and glowing
+  coals (an emissive part), a hood and chimney that taper, an anvil beside it and bellows on the side. Same footprint
+  and foot height as today, so placement and reach are unchanged.
+- If a production model is made for `assets-prod/`, it goes at the same key and the placeholder still ships.
+
+**Acceptance criteria**
+- `gen_item_assets.py --check`; suite: the forge model has the hearth, hood, anvil and coal parts, the coal part is
+  emissive, its footprint matches the station's, it stays under the tri budget.
+- The look is a visual check (owner playtest).
+
+## Phase 381 — Tools and weapons held the way they are held
+
+Owner's request, 2026-12-21: the way tools and weapons sit in the hand looks clumsy and unreal; an earlier fix did
+not help much. Today `HeldItem.in_hand` (`src/character/held_item.gd`) applies one `HAND_TILT` (40°) and `PALM`
+offset to every item, the only per-item data being a model's optional `grip_pos` / `grip_rot`, and the placeholder
+models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
+
+- A grip per archetype in the fabric (`fabric/gameplay/items/`: grip point along the handle, the angle of the head
+  or blade to the forearm, which hand edge the head faces), read by `grip_of` in place of the global tilt, so an axe
+  is held near the handle's end with the blade forward, a sword along the forearm's line with the edge forward, a pick
+  and a shovel by the shaft, a knife blade-down, a shield on the forearm.
+- The placeholder models get their grip node at the real hand point (`gen_item_assets.py`), and the idle, walk and
+  swing poses keep the item's head out of the body (no clipping into the leg or torso).
+- Better item models: the placeholders of the held archetypes are remodelled with real proportions (handle length,
+  head size), and production models in `assets-prod/` follow the same grip convention (documented in
+  `assets/README.md`).
+
+**Acceptance criteria**
+- `npm run validate`, `check-drift`; a validator rejects an archetype that can be held with no grip.
+- Suite (`held_item_tests.gd`): each archetype's in-hand transform matches its fabric grip; at the idle and swing
+  frames, the item's head is outside the body's capsule for every archetype.
+- The look is a visual check (owner playtest).
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench (done)
 
