@@ -33,7 +33,7 @@ const MAX_GIVE_QUANTITY := 10000
 
 ## Commands any player may run / only admins may run. The one place the names are listed.
 const PLAYER_COMMANDS := ["help", "players", MSG_NAME, RESPAWN_NAME, BUILDAS_NAME, REPAIR_NAME]
-const ADMIN_COMMANDS := ["say", "tp", "bring", "give", "kill", "weather", "time", "speed", "fly", "heal", "regen"]
+const ADMIN_COMMANDS := ["say", "tp", "bring", "give", "kill", "weather", "time", "speed", "fly", "heal", "regen", "backup"]
 
 ## Catalog key of the one line of usage per command, for `/help` (see `locale/ui.csv`).
 const USAGE := {
@@ -56,6 +56,7 @@ const USAGE := {
 	"fly":     "chat.usage.fly",
 	"heal":    "chat.usage.heal",
 	"regen":   "chat.usage.regen",
+	"backup":  "chat.usage.backup",
 }
 
 ## True when `text` is a command this module answers.
