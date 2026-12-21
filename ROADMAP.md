@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,7 +39,6 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 347 | World backups: rotating snapshots, a verified restore, and an integrity check at boot |
 | 2 | 341 | Eating, drinking and cooking: food and potions do something |
 | 3 | 344 | Moderation: kick, ban by key, mute, and an audit log |
 | 4 | 338 | Farming: tilled soil, seeds and a harvest |
@@ -2070,7 +2069,7 @@ a bug that writes wrong data is permanent. The only copy the server ever keeps a
 
 - `src/persistence/backup_rules.gd` (pure: which snapshots to keep from a list of timestamps under a policy of N
   hourly, N daily and N weekly; the snapshot folder name from a time) and `src/persistence/backup_store.gd` (host:
-  copy the save's player, account, settlement and region files into `user://server/backups/<stamp>/` after a
+  copy the save's player, account, settlement and region files into `<save dir>.backups/<stamp>/` (beside the save dir, so worlds never share snapshots) after a
   completed autosave, never during a `SaveTxn`, off the main thread for region files, with a manifest of every file's
   size and SHA-256; then prune by policy). The policy and the disk cap are server settings (`--backup-policy`,
   defaults in the file) with a refusal to start a snapshot that would pass the cap.
@@ -2083,16 +2082,16 @@ a bug that writes wrong data is permanent. The only copy the server ever keeps a
 - An admin `/backup` command takes a snapshot now (rate-limited); its reply is a key.
 
 **Acceptance criteria**
-- Suite: `backup_rules` keeps exactly the policy's hourly, daily and weekly picks from a fixture of timestamps and
+- [x] Suite: `backup_rules` keeps exactly the policy's hourly, daily and weekly picks from a fixture of timestamps and
   never deletes the newest snapshot.
-- Suite (host, temp dir): a snapshot after an autosave copies every save file and its manifest verifies; a snapshot is
+- [x] Suite (host, temp dir): a snapshot after an autosave copies every save file and its manifest verifies; a snapshot is
   not taken while a `SaveTxn` journal is in flight; pruning respects the policy and the disk cap.
-- Suite (host, temp dir): restoring a snapshot gives back byte-identical files and moves the current save aside; a
+- [x] Suite (host, temp dir): restoring a snapshot gives back byte-identical files and moves the current save aside; a
   snapshot with one altered byte fails verification and the restore changes nothing.
-- Suite (host): the boot integrity check reports a truncated player file and a region file with a bad header, and
+- [x] Suite (host): the boot integrity check reports a truncated player file and a region file with a bad header, and
   names the newest verified snapshot holding it.
-- `tools/net_harness.sh` or a boot check in CI: `--server -- --list-backups` exits 0 on an empty save.
-- The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+- [x] `tools/net_harness.sh` or a boot check in CI: `--server -- --list-backups` exits 0 on an empty save.
+- [x] The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
 
 ## Phase 348 — Creatures keep hours: day, night and dusk activity
 

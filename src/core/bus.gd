@@ -1122,6 +1122,10 @@ signal admin_status_synced(is_admin: bool)
 ## AdminWiring runs it; `player_id` is the admin, told how it went.
 signal world_regen_requested(player_id: String)
 
+## Phase 347 — host: an admin asked for a world snapshot now (`/backup`). PersistenceWiring takes it (rate-limited)
+## and tells `player_id` how it went with a `chat.backup_*` key.
+signal backup_requested(player_id: String)
+
 ## Phase 182 — client: the host regenerated the world. Drop every record, edit and clear held, and
 ## restream; the host's next snapshot brings the new scope.
 signal world_regen_received()
