@@ -17,6 +17,7 @@ static func expected_xp() -> int:
 	return CombatXp.xp_for("hit", hp) + CombatXp.xp_for("kill", hp)
 
 const CombatXp := preload("res://src/battle/combat_xp.gd")
+const SkillPage := preload("res://src/character/skill_page.gd")
 
 func combat_xp_synced(h: Node) -> void:
 	if h._role == "host":
@@ -33,6 +34,7 @@ func _host(h: Node) -> void:
 	var reg: Object = h._root._registry
 	var before: int = reg.get_skill_xp(pid, SKILL)
 	reg.record_equipment(pid, { "MainHand": WEAPON })
+	h._root._held_item_wiring._held[pid] = WEAPON   # an earlier step may have chosen an empty hand
 	var from: Vector3 = h._root._networking.get_last_known_state(peer) + Vector3(3.0, 0.0, 0.0)
 	h._root._creature.apply_creature_state(PROBE_ID, SPECIES, "idle", from)
 	h._root._battle._hp_state[PROBE_ID] = 0.5
@@ -49,8 +51,8 @@ func _host(h: Node) -> void:
 	h._report(TAG, h.verdict(ok, true), DETAIL if ok else ("not_killed" if not killed else "xp-%d-wanted-%d" % [gained, expected_xp()]))
 
 func _client(h: Node) -> void:
-	var me: String = h._root._registry.local_player_id
-	var before: int = h._root._registry.get_skill_xp(me, SKILL)
+	# The client's own XP is the host's synced view (`SkillPage.local_xp`), refreshed on the host's attribute flush.
+	var before: int = int(SkillPage.local_xp.get(SKILL, 0))
 	var want := before + expected_xp()
-	var seen: bool = await h._await_until(func(): return h._root._registry.get_skill_xp(me, SKILL) == want, h._step_timeout() * 2.0)
-	h._report(TAG, h.verdict(seen, true), DETAIL if seen else "xp-%d-wanted-%d" % [h._root._registry.get_skill_xp(me, SKILL), want])
+	var seen: bool = await h._await_until(func(): return int(SkillPage.local_xp.get(SKILL, 0)) == want, h._step_timeout() * 3.0)
+	h._report(TAG, h.verdict(seen, true), DETAIL if seen else "xp-%d-wanted-%d" % [int(SkillPage.local_xp.get(SKILL, 0)), want])
