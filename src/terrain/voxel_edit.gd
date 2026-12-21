@@ -44,6 +44,9 @@ func _init(slice: Node) -> void:
 	_roads = RoadLaying.new(slice, self)
 
 func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: String = "", exact: Dictionary = {}) -> Dictionary:
+	var aim := boulder_aim(world_pos, normal, exact)   # Phase 368: a hit on a boulder's drawn edge is the boulder
+	world_pos = aim["position"]
+	exact = aim["exact"]
 	# Phase 325 — land the actor may not dig and a block they may not take apart are refused before anything else (the
 	# work hold was refused for them up front; this covers a hold the land changed under, and the host's own player).
 	var why := dig_refusal(player_id, world_pos, normal, exact)
@@ -1172,10 +1175,69 @@ func _holds(material: String) -> bool:
 func apply_block_change(action: String, position: Vector3, normal: Vector3, material: String) -> void:
 	s._apply_edit(action, position, normal, material)
 
+## Phase 368 — how far above its own column's top an aim must float before it is read as a taller neighbour's.
+const BOULDER_AIM_SLACK := 0.02
+## Phase 368 — how far inside the boulder's tile a moved aim lands, so the tile it resolves to is never a border.
+const BOULDER_AIM_INSET := 0.01
+
+## Phase 368 — the aim, moved onto the boulder whose drawn skirt it hit: `{ position, exact }`. The smooth ground slopes
+## between tile centres (`VoxelSmooth`), so the round edge of a laid boulder (a `fill` edit, `lay_boulders`) is drawn
+## over the soil tiles round it, and a hit on that edge resolves to the soil column below the aim, whose yield is soil
+## (a pick was refused with `needs_shovel`). When the column the aim resolves to (natural ground on top) lies below the
+## aim by more than `BOULDER_AIM_SLACK` and a neighbour (of the eight) is taller with a filled top, the aim moves to the
+## nearest point of the nearest such neighbour, lowered to its top: the yield is then that neighbour's fill. An aim
+## within its own column (the soil beside a boulder, aimed at its top) is kept. Pure, and a moved aim moves no further,
+## so every caller (`work_target`, `dig_refusal`, `mine_block`, `VoxelDig.plan`) agrees whichever moved it first, and
+## the host's `block_changed("mine")` carries the moved position, which a client resolves to the same tile.
+func boulder_aim(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> Dictionary:
+	var out := { "position": world_pos, "exact": exact }
+	var probe: Dictionary = s._resolve_edit_tile("mine", world_pos, normal, exact)
+	var tile: Vector2i = probe["tile"]
+	var runs: Array = s.get_runs_at_tile(tile)
+	if runs.is_empty() or str(runs[-1].get("material", "")) != "":
+		return out
+	var top := float(runs[-1]["top"])
+	if world_pos.y <= top + BOULDER_AIM_SLACK:
+		return out
+	var xz: Vector2 = probe["xz"]
+	var best_d := INF
+	var best_p := Vector2.ZERO
+	var best_top := 0.0
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			if dx == 0 and dz == 0:
+				continue
+			var n: Vector2i = tile + Vector2i(dx, dz)
+			var nr: Array = s.get_runs_at_tile(n)
+			if nr.is_empty() or str(nr[-1].get("material", "")) != "":
+				continue
+			var nt := float(nr[-1]["top"])
+			if nt <= top + BOULDER_AIM_SLACK or VoxelRunsRef.fill_in(fill_spans_of(n), nt - s.STEP_HEIGHT * 0.5) == "":
+				continue   # not taller, or a natural slope: its own column decides it
+			var lo := Vector2(float(n.x) * s.TILE_SIZE, float(n.y) * s.TILE_SIZE) + Vector2.ONE * BOULDER_AIM_INSET
+			var p := xz.clamp(lo, lo + Vector2.ONE * (s.TILE_SIZE - 2.0 * BOULDER_AIM_INSET))
+			var d := p.distance_to(xz)
+			if d < best_d:
+				best_d = d
+				best_p = p
+				best_top = nt
+	if best_d == INF:
+		return out
+	var delta := Vector3(best_p.x - xz.x, minf(world_pos.y, best_top) - world_pos.y, best_p.y - xz.y)
+	out["position"] = world_pos + delta
+	if exact.has("chunk") and exact.has("local"):
+		var moved := exact.duplicate()
+		moved["local"] = (exact["local"] as Vector3) + delta
+		out["exact"] = moved
+	return out
+
 ## Phase 259 — what mining here would take, without touching anything: `{ material, key }` for the span `mine_block`
 ## would remove (a placed block's own material, else the natural yield), or `{}` when there is nothing to mine.
 ## `key` names the span (tile and bottom), so work on one block is never completed on another.
 func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> Dictionary:
+	var aim := boulder_aim(world_pos, normal, exact)   # Phase 368: a hit on a boulder's drawn edge is the boulder
+	world_pos = aim["position"]
+	exact = aim["exact"]
 	var probe = s._resolve_edit_tile("mine", world_pos, normal, exact)
 	var tile: Vector2i = probe["tile"]
 	if TerrainSlice.in_closed_site(probe["xz"]):
@@ -1203,6 +1265,9 @@ func work_target(world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) ->
 ## A placed block of someone else's is not refused here: a hit on it damages it (Phase 205), however long it takes.
 ## A brush checks every tile it would cut, so a dig beside a circle never reaches into it. A dig never claims land.
 func dig_refusal(player_id: String, world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> String:
+	var aim := boulder_aim(world_pos, normal, exact)   # Phase 368: a hit on a boulder's drawn edge is the boulder
+	world_pos = aim["position"]
+	exact = aim["exact"]
 	var tgt := work_target(world_pos, normal, exact)
 	if tgt.is_empty():
 		return "nothing"
@@ -1254,6 +1319,9 @@ func land_refusal(player_id: String, tiles: Array) -> String:
 ## Phase 325 — what the host logs about a dig it refused: the tile, whether it lies in a newcomer ground's claim zone,
 ## the clan circle (sid, 0 for none) of a clan the actor is not in, and what is there (natural or placed, the yield).
 func dig_context(player_id: String, world_pos: Vector3, normal: Vector3, exact: Dictionary = {}) -> String:
+	var aim := boulder_aim(world_pos, normal, exact)   # Phase 368: a hit on a boulder's drawn edge is the boulder
+	world_pos = aim["position"]
+	exact = aim["exact"]
 	var probe: Dictionary = s._resolve_edit_tile("mine", world_pos, normal, exact)
 	var tile: Vector2i = probe["tile"]
 	var xz := Vector2((float(tile.x) + 0.5) * s.TILE_SIZE, (float(tile.y) + 0.5) * s.TILE_SIZE)

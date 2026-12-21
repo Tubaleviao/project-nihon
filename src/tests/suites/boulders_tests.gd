@@ -29,6 +29,7 @@ func register() -> void:
 	_run_test("boulders: a blocky ferrite profile is not a round stone dome (Phase 360)", _test_kind_shapes)
 	_run_test("boulders: the same seed lays the same boulders on two builds (Phase 360)", _test_same_seed_two_builds)
 	_run_test("boulders: mining a stone boulder gives stone, a ferrite one ferrite (Phase 360)", _test_kind_yields)
+	_run_test("boulders: a pick mines a boulder at its top, edge and base, a shovel needs a pick (Phase 368)", _test_pick_mines_boulder)
 
 func _test_rocky_topsoil() -> void:
 	var row := BouldersRules.row("Alpine")
@@ -495,3 +496,69 @@ func _test_kind_yields() -> void:
 		assert_eq(str(r.get("material", "")), str(b["material"]), "and it yields %s" % b["material"])
 	inv.free()
 	v.free()
+
+## Phase 368 — every aim point on a laid boulder (the dome top, an edge drawn over the soil beside it, the base) asks
+## for a pick and yields the boulder's fill; the soil one tile outside still asks for a shovel.
+func _test_pick_mines_boulder() -> void:
+	for brush in [false, true]:
+		var v := _make_voxel()
+		v._edit.brush_enabled = brush
+		v._edit.shovel_only = true
+		var inv := InventorySlice.new()
+		add_child(inv)
+		v.inventory_slice = inv
+		var hand := _rig_hand(inv)
+		inv.add_item("StonePick", 1)
+		inv.add_item("StoneShovel", 1)
+		var ts: float = v.TILE_SIZE
+		var plan := [
+			{ "xz": Vector2(8.25, 8.25), "radius": 0.75, "height": 0.9, "kind": "stone", "material": "Ashite", "shape": "round", "jag": 0, "seed": 1 },
+			{ "xz": Vector2(14.25, 8.25), "radius": 0.8, "height": 1.0, "kind": "ore", "material": "Ferrite", "shape": "blocky", "jag": 1, "seed": 2 },
+		]
+		assert_eq(v._edit.lay_boulders(plan), 2, "both boulders are laid (brush %s)" % brush)
+		for b: Dictionary in plan:
+			var label := "%s boulder (brush %s)" % [b["kind"], brush]
+			var mid: Vector2i = v._world_to_tile(b["xz"])
+			var top_of := func(t: Vector2i) -> float: return float(v.get_runs_at_tile(t)[-1]["top"])
+			var east := mid
+			while not v._edit.fill_spans_of(east + Vector2i(1, 0)).is_empty():
+				east += Vector2i(1, 0)
+			var west := mid
+			while not v._edit.fill_spans_of(west - Vector2i(1, 0)).is_empty():
+				west -= Vector2i(1, 0)
+			var soil := east + Vector2i(1, 0)
+			var ground: float = top_of.call(soil)
+			var cz := (float(mid.y) + 0.5) * ts
+			var edge_top: float = top_of.call(east)
+			var aims := {
+				"dome top": [Vector3((b["xz"] as Vector2).x, top_of.call(mid), (b["xz"] as Vector2).y), Vector3.UP],
+				"edge tile top": [Vector3((float(east.x) + 0.5) * ts, edge_top, cz), Vector3.UP],
+				# the smooth skirt drawn over the soil tile east of the edge, sloping down away from the boulder
+				"edge over the soil": [Vector3(float(soil.x) * ts + 0.08, lerpf(edge_top, ground, 0.3), cz), Vector3(0.45, 0.89, 0.0).normalized()],
+				"base, side face": [Vector3(float(west.x) * ts, ground + v.STEP_HEIGHT * 0.5, cz), Vector3(-1.0, 0.0, 0.0)],
+				"base, skirt over the soil": [Vector3(float(west.x) * ts - 0.1, ground + 0.05, cz), Vector3(-0.45, 0.89, 0.0).normalized()],
+			}
+			for name: String in aims:
+				var a: Array = aims[name]
+				hand["item"] = "StonePick"
+				assert_eq(v._edit.dig_refusal("", a[0], a[1]), "", "a pick may mine the %s at its %s" % [label, name])
+				assert_eq(str(v._edit.work_target(a[0], a[1]).get("material", "")), str(b["material"]), "the %s's %s yields its fill" % [label, name])
+				if brush:
+					var p: Dictionary = v._edit._dig.plan(a[0], a[1], "")
+					assert_true(p.is_empty() or str(p["tool"]) == "StonePick", "the brush at the %s's %s digs with the pick" % [label, name])
+				hand["item"] = "StoneShovel"
+				assert_eq(v._edit.dig_refusal("", a[0], a[1]), "needs_pick", "a shovel on the %s's %s needs a pick" % [label, name])
+			var beside := Vector3((float(soil.x) + 0.5) * ts, ground, cz)
+			hand["item"] = "StonePick"
+			assert_eq(v._edit.dig_refusal("", beside, Vector3.UP), "needs_shovel", "the soil one tile outside the %s needs a shovel" % label)
+			hand["item"] = "StoneShovel"
+			assert_eq(v._edit.dig_refusal("", beside, Vector3.UP), "", "and a shovel digs it")
+			hand["item"] = "StonePick"
+			for name: String in ["edge over the soil", "dome top"]:
+				var a: Array = aims[name]
+				var r := v.mine_block(a[0], a[1], "")
+				assert_true(bool(r.get("success", false)), "a pick mines the %s at its %s" % [label, name])
+				assert_eq(str(r.get("material", "")), str(b["material"]), "and it yields %s" % b["material"])
+			assert_eq(top_of.call(soil), ground, "the soil beside the %s is not dug by a mine on its edge" % label)
+		inv.free()
+		v.free()

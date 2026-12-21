@@ -132,6 +132,9 @@ func tier_index(player_id: String) -> int:
 func plan(world_pos: Vector3, normal: Vector3, player_id: String, exact: Dictionary = {}) -> Dictionary:
 	if brushes().is_empty():
 		return {}
+	var aim: Dictionary = e.boulder_aim(world_pos, normal, exact)   # Phase 368: the slab's own tile, on a boulder's edge
+	world_pos = aim["position"]
+	exact = aim["exact"]
 	var probe: Dictionary = s._resolve_edit_tile("mine", world_pos, normal, exact)
 	var tile: Vector2i = probe["tile"]
 	if TerrainSlice.in_closed_site(probe["xz"]):
