@@ -47,12 +47,18 @@ static func _make_forger(h: Node) -> Array:
 	root.add_child(slice)
 	return [holder, slice]
 
+## Host side: remember the refusal count before the client's wait begins. On a slow link the client's forged join can
+## land before the host reaches `key_identity`, and a baseline taken there would miss that refusal.
+static func mark_baseline(h: Node) -> void:
+	if h._role == "host":
+		h.set_meta("key_refusals_before", int(h._root._networking._m2.join_auth.refusals_total))
+
 ## Phase 228 — a second client that copies the harness client's public key but not its private key is refused
 ## (`badSignature`), and binds nothing; then the harness client rejoins with its key and gets the same record.
 func key_identity(h: Node) -> void:
 	if h._role == "host":
 		var auth: RefCounted = h._root._networking._m2.join_auth
-		var before: int = auth.refusals_total
+		var before: int = int(h.get_meta("key_refusals_before", auth.refusals_total))
 		var joined: Array = []
 		var on_joined := func(peer: int, player: String, re: bool) -> void: joined.append([peer, player, re])
 		GameBus.player_joined.connect(on_joined)

@@ -508,6 +508,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().version_refused(self)
 	await TlsSteps.new().dtls_relay_join(self)   # Phase 323
 	await TlsSteps.new().dtls_plaintext_refused(self)
+	KeySteps.mark_baseline(self)   # before the client can dial: a slow link lets it refuse before the host's step starts
 	await PortabilitySteps.new().progress_delta(self)   # Phase 230
 	await KeySteps.new().key_identity(self)   # Phase 228
 	_finish()
