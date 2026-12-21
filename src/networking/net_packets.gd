@@ -787,12 +787,13 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var w_item: Variant = payload.get("item_id", "")
 			GameBus.writing_intent.emit(str(payload.get("action", "")).left(16), str(w_item).left(64) if w_item is String else "", writer)
+		"barber_intent":   # Phase 236 (net_barber.gd)
+			preload("res://src/networking/net_barber.gd").route(sl, sender, payload)
 		"tame_intent":
 			# Phase 35 — and the same for taming: the flag and the companion bind
 			# to the connection's own player, never to a name in the payload.
-			# Phase 47 — the payload's bare-hands claim is NOT read: the host
-			# evaluates the fabric's rule against its own copy of the sender's worn
-			# set (PlayerRegistry.get_equipment).
+			# Phase 47 — the payload's bare-hands claim is NOT read: the host evaluates
+			# the fabric's rule against its own copy of the sender's worn set (PlayerRegistry.get_equipment).
 			var tamer = sl._actor_id(sender)
 			if tamer == "":
 				sl._refuse_unhandshaked(sender, "tame_intent")
@@ -1259,6 +1260,9 @@ func forward_writing_intent(action: String, item_id: String, _player_id: String)
 	if sl._role != sl.Role.CLIENT:
 		return
 	sl._broadcast({ "type": "writing_intent", "action": action, "item_id": item_id })
+
+func forward_barber_intent(kind: String, value: Variant, _player_id: String) -> void:   # Phase 236
+	preload("res://src/networking/net_barber.gd").forward(sl, kind, value)
 
 # ---------------------------------------------------------------------------
 # Phase 259 — timed work. The host starts a session with the duration it computed itself and accepts the

@@ -64,7 +64,7 @@ module.exports = {
       researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 0 },
       tier:   { type: 'integer', description: 'Technology tree tier (1 = root)' },
       tech: techData({
-        unlocks: ['RecipeFerriteIngot', 'RecipeFerriteShortSword', 'RecipeFerritePick', 'RecipeSkinningKnife', 'RecipeBoneSaw', 'RecipeLockpick', 'RecipeForge', 'RecipeFerriteHammer', 'RecipeFerriteNails'],
+        unlocks: ['RecipeFerriteIngot', 'RecipeFerriteShortSword', 'RecipeFerritePick', 'RecipeSkinningKnife', 'RecipeBoneSaw', 'RecipeLockpick', 'RecipeScissors', 'RecipeForge', 'RecipeFerriteHammer', 'RecipeFerriteNails'],
         requires: [],
         researchDuration: 10,
         researchMaterials: [{ item: 'Ferrite', quantity: 4 }],
@@ -78,6 +78,7 @@ module.exports = {
       unlocksRecipeSkinningKnife:    { name: 'unlocksRecipeSkinningKnife',    kind: 'hasOne', target: 'RecipeSkinningKnife' },
       unlocksRecipeBoneSaw:          { name: 'unlocksRecipeBoneSaw',          kind: 'hasOne', target: 'RecipeBoneSaw' },
       unlocksRecipeLockpick:         { name: 'unlocksRecipeLockpick',         kind: 'hasOne', target: 'RecipeLockpick' },
+      unlocksRecipeScissors:         { name: 'unlocksRecipeScissors',         kind: 'hasOne', target: 'RecipeScissors' },
       unlocksRecipeFerriteHammer:    { name: 'unlocksRecipeFerriteHammer',    kind: 'hasOne', target: 'RecipeFerriteHammer' },
       unlocksRecipeFerriteNails:     { name: 'unlocksRecipeFerriteNails',     kind: 'hasOne', target: 'RecipeFerriteNails' },
     },
@@ -379,7 +380,7 @@ module.exports = {
       researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 2 },
       tier:   { type: 'integer', description: 'Technology tree tier (1 = root)' },
       tech: techData({
-        unlocks: ['RecipeHealthPotion', 'RecipeStaminaPotion', 'RecipeAlchemyBench'],
+        unlocks: ['RecipeHealthPotion', 'RecipeStaminaPotion', 'RecipeAlchemyBench', 'RecipeNightHairDye', 'RecipeChestnutHairDye', 'RecipeGoldHairDye', 'RecipeEmberHairDye', 'RecipeFrostHairDye', 'RecipeDuskHairDye'],
         requires: [],
         researchDuration: 20,
         researchMaterials: [{ item: 'Aethermite', quantity: 2 }],
@@ -387,6 +388,12 @@ module.exports = {
     },
     relations: {
       unlocksRecipeAlchemyBench: { name: 'unlocksRecipeAlchemyBench', kind: 'hasOne', target: 'RecipeAlchemyBench' },
+      unlocksRecipeNightHairDye: { name: 'unlocksRecipeNightHairDye', kind: 'hasOne', target: 'RecipeNightHairDye' },
+      unlocksRecipeChestnutHairDye: { name: 'unlocksRecipeChestnutHairDye', kind: 'hasOne', target: 'RecipeChestnutHairDye' },
+      unlocksRecipeGoldHairDye: { name: 'unlocksRecipeGoldHairDye', kind: 'hasOne', target: 'RecipeGoldHairDye' },
+      unlocksRecipeEmberHairDye: { name: 'unlocksRecipeEmberHairDye', kind: 'hasOne', target: 'RecipeEmberHairDye' },
+      unlocksRecipeFrostHairDye: { name: 'unlocksRecipeFrostHairDye', kind: 'hasOne', target: 'RecipeFrostHairDye' },
+      unlocksRecipeDuskHairDye: { name: 'unlocksRecipeDuskHairDye', kind: 'hasOne', target: 'RecipeDuskHairDye' },
       unlocksRecipeHealthPotion:  { name: 'unlocksRecipeHealthPotion',  kind: 'hasOne', target: 'RecipeHealthPotion' },
       unlocksRecipeStaminaPotion: { name: 'unlocksRecipeStaminaPotion', kind: 'hasOne', target: 'RecipeStaminaPotion' },
     },

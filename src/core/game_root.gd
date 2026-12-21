@@ -159,6 +159,7 @@ var _clans:       Node
 var _structures:  Node   # Phase 205 — the host's structure index (who owns each placed block)
 var _chests:      Node   # Phase 208 — chests and doors: owner, access mode, items and locks
 var _writing:     Node   # Phase 209 — books and blueprints: write what you know, read to learn
+var _barber:      Node   # Phase 236 — a hair style at a Stylist Bench with scissors, a colour with a dye
 var _weather:     WeatherSlice
 ## Phase 129 — the host's status effects, ticked from the clock tick; null on a client.
 var _status:      StatusEffects
@@ -344,6 +345,7 @@ func _build_and_boot() -> void:
 	_structures  = _structure_wiring.make_slice(self)
 	_chests      = _chest_wiring.make_slice(self)
 	_writing     = _writing_wiring.make_slice(self)
+	_barber      = _creation_wiring.make_barber(self)
 	# Phase 129 — status effects live on the host; the battle slice rolls them and the AI honours them.
 	_status = StatusEffects.new()
 	_battle.status_effects = _status
@@ -386,7 +388,7 @@ func _build_and_boot() -> void:
 
 	# The UI (Phase 14) is presentation only, so a headless dedicated server (Phase 27) keeps it out of the
 	# tree — its _ready() would otherwise build windows nothing can render or click.
-	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _fishing_wiring.make_slice(self), _writing]
+	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _fishing_wiring.make_slice(self), _writing, _barber]
 	if not _is_server:
 		slices.append(_ui)
 		_rebase = RebaseDriver.new([_voxel, _tree, _creature, _station, _player, _loot, _carcass, _character, _loose, _vehicle_wiring.slice])

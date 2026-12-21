@@ -205,7 +205,7 @@ static func steps() -> Array:
 		{ "name": "admin_moves_synced", "compare": true },
 		{ "name": "attributes_synced", "compare": true },
 		{ "name": "creation_skip_button", "compare": true },
-		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true },
+		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true }, { "name": "barber_color_synced", "compare": true },
 		{ "name": "title_choice", "compare": true },
 		{ "name": "creation_button_synced", "compare": true },
 		{ "name": "world_regen_synced", "compare": true },
@@ -474,6 +474,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().remote_player_body(self)
 	await LateSteps.new().remote_walk_smooth(self)
 	await preload("res://src/tests/net_harness_audio.gd").new().remote_footsteps(self)   # Phase 277
+	await preload("res://src/tests/net_harness_barber.gd").new().barber_color_synced(self)   # Phase 236
 	await LateSteps.new().title_choice(self)
 	await LateSteps.new().creation_button_synced(self)
 	await _step_world_regen_synced()
@@ -2594,8 +2595,7 @@ func _step_attributes_synced() -> void:
 	var ok := got and max_hp_ok and strength_ok
 	_report("attributes_synced", verdict(ok, true), DETAIL if ok else ("not_received" if not got else ("max_hp_stale" if not max_hp_ok else "claim_applied")))
 
-## Phase 181 — the names and the look the creation step uses. The host's own player takes HOST_NAME; the client
-## then asks for the same name case-folded (refused as taken) and takes CLIENT_NAME.
+## Phase 181 — the names and the look the creation step uses: the host's player takes HOST_NAME, the client asks for it case-folded (refused as taken), then takes CLIENT_NAME.
 const HOST_NAME := "Akira"
 const HOST_LOOK := { "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129 }
 const CLIENT_NAME := "Renée"
@@ -2606,8 +2606,7 @@ var _creations_seen: Array = []
 func _on_creation_resolved(_player_id: String, action: String, reason: String, _state: Dictionary) -> void:
 	_creations_seen.append([action, reason])
 
-## Phase 181 — `create_character` over the socket. The host's own player creates a character first; the client
-## sees that player's look (the gender preset and hair colour on its avatar) and nameplate, asks for the same
+## Phase 181 — `create_character` over the socket. The host's own player creates a character first; the client sees that player's look and nameplate, asks for the same
 ## name case-folded and is refused with `name_taken`, then creates its own, which the host records.
 func _step_create_character() -> void:
 	const DETAIL := "taken-refused-look-and-nameplate-seen"

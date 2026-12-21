@@ -54,6 +54,7 @@ const WINDOW_ADMIN     := "admin"   # Phase 182 — admins only (`is_admin`)
 const WINDOW_WRITING   := "writing" # Phase 332 — opened with E at a writing station, like WINDOW_STATION
 const WINDOW_STATION   := "station" # Phase 269 — opened by using a placed crafting station (U), never by a hotkey
 const WINDOW_FRIENDS   := "friends" # Phase 336 — the friends list (Alt + F)
+const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: from the Character window, or E at a Stylist Bench
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
@@ -61,7 +62,7 @@ const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
 const WINDOW_SHORTCUTS: Array = WindowShortcuts.TABLE
 const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 const WINDOW_KEYS := [WINDOW_INVENTORY, WINDOW_TECHNOLOGY, WINDOW_CRAFTING, WINDOW_TRADE, WINDOW_MARKET, WINDOW_PROPOSALS,
-	WINDOW_CONTROLS, WINDOW_ATTRIBUTES, WINDOW_EQUIPMENT, WINDOW_SKILLS, WINDOW_MAP, WINDOW_SETTLEMENT, WINDOW_CLAN, WINDOW_CHEST, WINDOW_GESTURES, WINDOW_ADMIN, WINDOW_STATION, WINDOW_WRITING, WINDOW_FRIENDS]
+	WINDOW_CONTROLS, WINDOW_ATTRIBUTES, WINDOW_EQUIPMENT, WINDOW_SKILLS, WINDOW_MAP, WINDOW_SETTLEMENT, WINDOW_CLAN, WINDOW_CHEST, WINDOW_GESTURES, WINDOW_ADMIN, WINDOW_STATION, WINDOW_WRITING, WINDOW_FRIENDS, WINDOW_BARBER]
 
 const MouseIconScript := preload("res://src/ui/mouse_icon.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
@@ -479,6 +480,7 @@ func close_window(panel: String) -> void:
 	_drag_key = ""
 	if panel == focused_window: clear_window_focus()   # Phase 317
 	if panel == WINDOW_STATION or panel == WINDOW_WRITING: station_id = ""
+	elif panel == WINDOW_BARBER and not (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING)): station_id = ""
 	if panel == WINDOW_TRADE: _trade_request_card.window_closed()   # Phase 331: closing the window is the way out of an open trade
 	_m2.close_companion(panel)   # Phase 365 — the inventory the chest opened goes with it
 	refresh_hud()
@@ -1023,7 +1025,7 @@ func _show_next_toast() -> void:
 func _process(delta: float) -> void:
 	if _toast_shown != "":
 		advance_toasts(delta)
-	if station_id != "" and player_slice != null and (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING)):
+	if station_id != "" and player_slice != null and (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING) or is_window_open(WINDOW_BARBER)):
 		check_station_reach(player_slice.get_position())
 
 ## One row per skill the player has, best tier first: { id, tier, tooltip }. Pure given the table.

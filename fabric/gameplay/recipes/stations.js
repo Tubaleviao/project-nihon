@@ -62,6 +62,12 @@ module.exports = {
     description: 'Fit a slanted plank desk and a fibre-bound shelf at a carpentry bench.',
     rule: 'Three planks and two duskfiber yield one writing station',
   }),
+  RecipeStylistBench: stationRecipe({
+    output: 'StylistBench', domain: 'carpentry', station: 'carpentry bench', requiredTier: 'novice',
+    inputs: [['ThornwoodPlank', 3], ['Duskfiber', 1]], skillGuards: [['Carpentry', 'novice']],
+    description: 'Fit a plank bench with a fibre-bound shelf for combs at a carpentry bench.',
+    rule: 'Three planks and one duskfiber yield one stylist bench',
+  }),
   RecipeMasonryBench: stationRecipe({
     output: 'MasonryBench', domain: 'carpentry', station: 'carpentry bench', requiredTier: 'novice',
     inputs: [['ThornwoodPlank', 4], ['LooseStone', 4]], skillGuards: [['Carpentry', 'apprentice']],

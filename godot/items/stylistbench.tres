@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/stylistbench.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 6.0
+rarity = 0
+stackable = false
+shape = {"archetype":"desk","parts":{"desk":"Thornwood","shelf":"Ashite"},"scale":1}
+durability = 400
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A plank bench with a fibre-bound shelf of combs, where hair is cut into another style. Placed from the hotbar as a stylist bench station; its owner can pick it up again."
+tags = ["item", "station"]

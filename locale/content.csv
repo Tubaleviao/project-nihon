@@ -436,3 +436,22 @@ title.MasterFishing.name,Master Angler,Mestre Pescador
 equipment.rod.name,Rod,Vara
 work.fish.name,Fish,Pescar
 recipe.RecipeWoodenRod.name,Wooden Rod,Vara de Madeira
+station.stylist_bench.name,stylist bench,banca de estilista
+item.StylistBench.name,Stylist Bench,Banca de Estilista
+item.StylistBench.desc,"A plank bench with a fibre-bound shelf of combs, where hair is cut into another style. Place it from the hotbar; you can pick it up again.","Uma banca de tábuas com uma prateleira de fibra cheia de pentes, onde o cabelo ganha outro estilo. Coloque-a pela barra de atalhos; você pode recolhê-la."
+item.BlueprintRecipeStylistBench.name,Blueprint: Stylist Bench,Planta: Banca de Estilista
+item.BlueprintRecipeStylistBench.desc,Read it to learn to build the stylist bench. You keep the blueprint.,Leia-a para aprender a construir: banca de estilista. A planta continua com você.
+item.Scissors.name,Scissors,Tesoura
+item.Scissors.desc,Ferrite shears. They cut hair into another style at a Stylist Bench and dull with each cut.,Tesoura de ferrita. Corta o cabelo em outro estilo numa Banca de Estilista e perde o fio a cada corte.
+item.NightHairDye.name,Night Hair Dye,Tintura Noite
+item.NightHairDye.desc,A flask of hair dye for dark black and brown-black tones. Painting the hair with it uses it up.,Um frasco de tintura para tons de preto e castanho-escuro. Pintar o cabelo gasta a tintura.
+item.ChestnutHairDye.name,Chestnut Hair Dye,Tintura Castanha
+item.ChestnutHairDye.desc,A flask of hair dye for chestnut and brown tones. Painting the hair with it uses it up.,Um frasco de tintura para tons de castanho e marrom. Pintar o cabelo gasta a tintura.
+item.GoldHairDye.name,Gold Hair Dye,Tintura Dourado
+item.GoldHairDye.desc,A flask of hair dye for blond and golden tones. Painting the hair with it uses it up.,Um frasco de tintura para tons de loiro e dourado. Pintar o cabelo gasta a tintura.
+item.EmberHairDye.name,Ember Hair Dye,Tintura Brasa
+item.EmberHairDye.desc,A flask of hair dye for red and ginger tones. Painting the hair with it uses it up.,Um frasco de tintura para tons de ruivo e vermelho. Pintar o cabelo gasta a tintura.
+item.FrostHairDye.name,Frost Hair Dye,Tintura Gelo
+item.FrostHairDye.desc,"A flask of hair dye for cool, frosted tones. Painting the hair with it uses it up.",Um frasco de tintura para tons frios e gelados. Pintar o cabelo gasta a tintura.
+item.DuskHairDye.name,Dusk Hair Dye,Tintura Crepúsculo
+item.DuskHairDye.desc,"A flask of hair dye for warm, fantastical dusk tones. Painting the hair with it uses it up.",Um frasco de tintura para tons quentes e fantásticos de crepúsculo. Pintar o cabelo gasta a tintura.

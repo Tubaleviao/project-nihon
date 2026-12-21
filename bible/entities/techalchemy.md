@@ -22,6 +22,12 @@ Basic alchemical knowledge. Unlocks the alchemy bench and foundational potion re
 | Name | Kind | Target | Foreign Key |
 | ---- | ---- | ------ | ----------- |
 | `unlocksRecipeAlchemyBench` | hasOne | [RecipeAlchemyBench](recipealchemybench.md) |  |
+| `unlocksRecipeNightHairDye` | hasOne | [RecipeNightHairDye](recipenighthairdye.md) |  |
+| `unlocksRecipeChestnutHairDye` | hasOne | [RecipeChestnutHairDye](recipechestnuthairdye.md) |  |
+| `unlocksRecipeGoldHairDye` | hasOne | [RecipeGoldHairDye](recipegoldhairdye.md) |  |
+| `unlocksRecipeEmberHairDye` | hasOne | [RecipeEmberHairDye](recipeemberhairdye.md) |  |
+| `unlocksRecipeFrostHairDye` | hasOne | [RecipeFrostHairDye](recipefrosthairdye.md) |  |
+| `unlocksRecipeDuskHairDye` | hasOne | [RecipeDuskHairDye](recipeduskhairdye.md) |  |
 | `unlocksRecipeHealthPotion` | hasOne | [RecipeHealthPotion](recipehealthpotion.md) |  |
 | `unlocksRecipeStaminaPotion` | hasOne | [RecipeStaminaPotion](recipestaminapotion.md) |  |
 
