@@ -11,8 +11,10 @@ const WorkSkills := preload("res://src/character/work_skills.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
 
-## Most (player, creature instance) pairs remembered; the oldest entry goes when full (a bound on memory).
+## Most (player, creature instance) pairs remembered; the least recently used entries go when full (a bound on memory).
 const MAX_TRACKED := 1024
+## Entries dropped at once when the table is full (least recently used first).
+const EVICT_BATCH := 64
 
 ## "<player>|<instance>" -> hits that paid XP so far.
 var _hits: Dictionary = {}
@@ -57,11 +59,14 @@ func _newcomer_ok(registry: Object, pid: String, skill: String, in_newcomer: boo
 ## when full, never everyone's caps at once.
 func _take_hit(key: String) -> bool:
 	var n := int(_hits.get(key, 0))
-	if n >= int(WorkSkills.combat().get("maxHitsPerTarget", 1)):
+	var capped := n >= int(WorkSkills.combat().get("maxHitsPerTarget", 1))
+	_hits.erase(key)   # re-insert at the end: the table's order follows recency, so a pair in use is the last to go
+	_hits[key] = n if capped else n + 1
+	if capped:
 		return false
-	_hits[key] = n + 1
-	while _hits.size() > MAX_TRACKED:
-		_hits.erase(_hits.keys()[0])
+	if _hits.size() > MAX_TRACKED:
+		for k: Variant in _hits.keys().slice(0, EVICT_BATCH):   # one key array per batch, not per insert
+			_hits.erase(k)
 	return true
 
 ## Host: a player's (`pid`) hit with `weapon` on creature `instance_id` of `base_hp` resolved as `outcome`. Grants

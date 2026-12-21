@@ -188,6 +188,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.gesture_intent, _on_gesture_intent)
 	connect_bus(GameBus.block_place_requested, _on_place_requested)   # #726
 	connect_bus(GameBus.creature_respawned, _on_creature_gone_pending)
+	connect_bus(GameBus.creature_despawned, _on_creature_despawned_xp)
 	if root._quit_after_boot:   # #747: the CI boot asserts the boot tail fires no combat round (#711)
 		connect_bus(GameBus.combat_round_requested, _count_boot_combat_round)
 
@@ -382,6 +383,10 @@ func on_creature_died(entity_id: String, _pos: Vector3, killer_id: String, _land
 func _cancel_pending_at(target_id: String) -> void:
 	if root._battle != null and root._battle.impact_queue != null:
 		root._battle.impact_queue.cancel_target(target_id)
+
+## Phase 340 — host: a creature gone from the world forgets the hits that paid on it (its id is reused on a reload).
+func _on_creature_despawned_xp(instance_id: String) -> void:
+	combat_xp.forget_target(instance_id)
 
 func _on_creature_gone_pending(instance_id: String, _creature_id: String) -> void:
 	combat_xp.forget_target(instance_id)

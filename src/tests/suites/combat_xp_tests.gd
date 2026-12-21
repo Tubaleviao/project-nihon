@@ -13,6 +13,7 @@ const I18n := preload("res://src/core/i18n.gd")
 func register() -> void:
 	_run_test("combat xp: a sword hit grows Swordsmanship by the fabric row, bare hands Unarmed, a bow nothing", _test_rows)
 	_run_test("combat xp: a kill adds its bonus once; hits past the per-target cap grant nothing", _test_kill_and_cap)
+	_run_test("combat xp: a despawn forgets a creature's cap, and a full table drops the least recently used pair", _test_forget_and_lru)
 	_run_test("combat xp: a miss, a swing, a client registry and a newcomer-ground veteran grant nothing", _test_nothing)
 	_run_test("combat xp: a hit taken in a shield with wear left grows Shieldcraft; a broken shield grows none", _test_shield)
 	_run_test("combat xp: the host's resolved hits grant by its own records; a hit on a player grants nothing", _test_wiring)
@@ -69,6 +70,24 @@ func _test_kill_and_cap() -> void:
 	var fresh := xp.on_hit(reg, "p1", "boar2", "kill", "StoneKnife", 60.0, false)
 	assert_eq(fresh, hit + int(c["kill"]), "a one-hit kill pays the hit and the bonus once")
 	assert_eq(CombatXp.xp_for("hit", 150.0), int(round(float(c["hit"]) * CombatXp.band_factor(150.0))), "XP scales with the band")
+	reg.free()
+
+func _test_forget_and_lru() -> void:
+	var reg := _registry()
+	var xp := CombatXp.new()
+	var cap := int(WorkSkills.combat()["maxHitsPerTarget"])
+	for i in cap:
+		xp.on_hit(reg, "p1", "wolf1", "hit", "StoneKnife", 60.0, false)
+	assert_eq(xp.on_hit(reg, "p1", "wolf1", "hit", "StoneKnife", 60.0, false), 0, "the cap is spent")
+	xp.forget_target("wolf1")
+	assert_true(xp.on_hit(reg, "p1", "wolf1", "hit", "StoneKnife", 60.0, false) > 0, "a forgotten creature pays again")
+	# A pair in use survives a flood of others: its cap stays spent.
+	for i in cap:
+		xp.on_hit(reg, "p1", "wolf2", "hit", "StoneKnife", 60.0, false)
+	for i in CombatXp.MAX_TRACKED:
+		xp.on_hit(reg, "p1", "f%d" % i, "hit", "StoneKnife", 60.0, false)
+		xp.on_hit(reg, "p1", "wolf2", "hit", "StoneKnife", 60.0, false)
+	assert_eq(xp.on_hit(reg, "p1", "wolf2", "hit", "StoneKnife", 60.0, false), 0, "an entry in use is not evicted")
 	reg.free()
 
 func _test_nothing() -> void:
