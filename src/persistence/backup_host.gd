@@ -28,22 +28,56 @@ static func policy_from_args(args: Array) -> Dictionary:
 static func due(last_unix: int, now: int, gap: int) -> bool:
 	return last_unix <= 0 or now - last_unix >= gap
 
-## One run: snapshot `save_dir` now, then prune. `{ "err": int, "stamp": String, "pruned": Array }`.
-static func run(save_dir: String, backups_dir: String, journals: Array, policy: Dictionary, now: int) -> Dictionary:
+## One run: snapshot `save_dir` now, then prune. `{ "err": int, "stamp": String, "pruned": Array, "cap_too_small": bool }`.
+##
+## #930: the new snapshot is staged and promoted BEFORE anything is pruned, so a copy that fails (a journal appeared, a
+## commit ran mid-copy, a disk error) never costs an old snapshot. Once it is in place, prune keeps the policy's picks
+## and drops the oldest over the cap; the new one is the newest and is never dropped. A cap smaller than one snapshot of
+## the save can never be met: that run refuses before copying (ERR_OUT_OF_MEMORY with `cap_too_small`), prunes nothing
+## and leaves every existing snapshot in place.
+static func run(save_dir: String, backups_dir: String, journals: Array, policy: Dictionary, now: int, mid_copy: Callable = Callable()) -> Dictionary:
 	var stamp := BackupRules.stamp_for(now)
+	var out := { "err": OK, "stamp": stamp, "pruned": [], "cap_too_small": false }
 	var max_bytes := int(policy.get("max_bytes", BackupRules.DEFAULT_MAX_BYTES))
-	var err := BackupStore.snapshot(save_dir, backups_dir, stamp, journals, max_bytes)
-	var pruned: Array = []
-	if err == ERR_OUT_OF_MEMORY:
-		# At the cap: free room by pruning (retention, then oldest first) for the room this snapshot needs, then retry once.
-		var room := maxi(max_bytes - BackupStore.need_bytes(save_dir), 0)
-		var tight := policy.duplicate()
-		tight["max_bytes"] = room
-		pruned = BackupStore.prune(backups_dir, tight, now)
-		err = BackupStore.snapshot(save_dir, backups_dir, stamp, journals, max_bytes)
+	if BackupStore.need_bytes(save_dir) > max_bytes:
+		out["err"] = ERR_OUT_OF_MEMORY
+		out["cap_too_small"] = true
+		return out
+	var err := BackupStore.stage(save_dir, backups_dir, stamp, journals, mid_copy)
 	if err == OK:
-		pruned.append_array(BackupStore.prune(backups_dir, policy, now))
-	return { "err": err, "stamp": stamp, "pruned": pruned }
+		err = BackupStore.promote(backups_dir, stamp)
+	else:
+		BackupStore.discard_staged(backups_dir, stamp)
+	out["err"] = err
+	if err == OK:
+		out["pruned"] = BackupStore.prune(backups_dir, policy, now)
+	return out
+
+## Whether a failed run's error is transient: a save was writing (a journal appeared, or a commit ran during the copy).
+## The host retries such a run at the next save instead of waiting out `RETRY_GAP_SECS`, and does not log it as an error.
+static func transient(err: int) -> bool:
+	return err == ERR_BUSY
+
+## The log line of a finished run (`run`'s result). Errors name the cause; a too-small cap says so and names the flag.
+static func result_line(r: Dictionary) -> String:
+	var err := int(r.get("err", OK))
+	if err == OK:
+		return "[Backup] snapshot %s taken, %d pruned" % [r["stamp"], (r.get("pruned", []) as Array).size()]
+	if bool(r.get("cap_too_small", false)):
+		return "[Backup] snapshot %s skipped — the save is larger than the disk cap; raise it with %s=h,d,w,<bytes>" % [r["stamp"], POLICY_ARG]
+	if transient(err):
+		return "[Backup] snapshot %s deferred — a save was writing; retried after the next save" % r["stamp"]
+	return "[Backup] snapshot %s failed — %s" % [r["stamp"], error_string(err)]
+
+## The time the automatic schedule counts from at process start (#930): the newest snapshot on disk, never later than
+## `now`. A process that restarts every few minutes then keeps its last good hourly snapshot instead of replacing it
+## with one taken right after each boot.
+static func seed_last(backups_dir: String, now: int) -> int:
+	return mini(BackupStore.newest_unix(backups_dir), now)
+
+## Whether `--restore-backup <stamp>` names a snapshot that exists under `backups_dir`.
+static func known_stamp(backups_dir: String, stamp: String) -> bool:
+	return BackupStore.list(backups_dir).has(stamp)
 
 ## `--list-backups` text: one line per snapshot, `stamp  bytes  ok|BAD`.
 static func list_lines(backups_dir: String) -> Array:

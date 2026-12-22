@@ -370,6 +370,13 @@ func backup_tool_if_asked(args: Array) -> bool:
 		root.get_tree().quit(0)
 		return true
 	var stamp := str(args[restore_i + 1]) if restore_i + 1 < args.size() else ""
+	# #930: the stamp must name a snapshot on disk; a typo, a `.partial` folder or a path is refused before any file work.
+	if not BackupHost.known_stamp(backups, stamp):
+		push_error("--restore-backup %s refused: no such snapshot in %s; the save is unchanged" % [stamp, backups])
+		for line in BackupHost.list_lines(backups):
+			print(line)
+		root.get_tree().quit(1)
+		return true
 	var err := BackupStore.restore(backups, stamp, target, int(Time.get_unix_time_from_system()))
 	if err != OK:
 		push_error("--restore-backup %s refused (%s); the save is unchanged" % [stamp, error_string(err)])
