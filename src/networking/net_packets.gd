@@ -1135,11 +1135,9 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				sl._refuse_unhandshaked(sender, "trade_accept_intent")
 				return
 			var seen: Variant = payload.get("seen_rev")
-			GameBus.trade_accept_intent.emit(
-				str(payload.get("trade_id", "")),
-				accepter,
-				int(seen) if (seen is int or seen is float) else -1   # Phase 382: no revision matches nothing
-			)
+			# Phase 382: no revision matches nothing.
+			GameBus.trade_accept_intent.emit(str(payload.get("trade_id", "")), accepter,
+				int(seen) if (seen is int or seen is float) else -1)
 		"trade_reject_intent":
 			# Phase 36 — and a client may only reject on its own behalf (a spoofed
 			# reject closed another player's session for both sides).
