@@ -9,6 +9,7 @@ extends Node
 
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const StressClanRules := preload("res://src/tests/stress_clan_rules.gd")
+const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 
 const FOUNDER := 0
 const OUTSIDER := 4
@@ -19,7 +20,7 @@ const SMITH_FERRITE := 6
 ## Most layers the smith digs looking for that Ferrite. Phase 320: 16, not 10: the dig starts at the surface, and
 ## Ferrite 16 blocks (2 m) down takes a few soil layers with bare hands (0.35 m brush) before the pick reaches it.
 const DIG_MAX := 16
-## Phase 300 — the work beat's soil digs (each about 6 Soil, 1.5 kg a unit: the mates still take the wood they chop):
+## Phase 300 — the work beat's soil digs (a shovelful each, Phase 370: about one Soil, 1.5 kg; the mates still take the wood they chop):
 ## per bot, the mason's (it then places all it dug, so Building tops its Mining), the spacing of one bot's spots and
 ## the rows (wider than a hands sphere and its blend), and the depths under the anchor a spot is aimed at, in order
 ## (deep enough that the whole sphere is in the topsoil, which is about 2 m at a newcomer spawn).
@@ -461,8 +462,10 @@ func _build_with_dug(i: int) -> void:
 			mat = str(k)
 	var at: Dictionary = (bots[i] as Dictionary)["anchor"]
 	await _hold_item(i, "StoneHammer")
-	for k in range(maxi(most, 2)):
-		var pos := WorldPos.normalized({ "chunk": at["chunk"], "local": (at["local"] as Vector3) + Vector3(4.0, -0.5 + float(k) * 0.5, 1.0) })
+	# Phase 370: an item of soil lays many slabs, and the dig grew Mining by as many; posts of 20 stay under earth's one floor.
+	for k in range(clampi(most * VoxelDig.slabs_per_item(mat), 2, 36)):
+		var pos := WorldPos.normalized({ "chunk": at["chunk"],
+			"local": (at["local"] as Vector3) + Vector3(4.0 + float(k / 20), -0.5 + float(k % 20) * 0.5, 1.0) })
 		_slice(i).send_edit("place", pos, Vector3.UP, mat)
 		await get_tree().create_timer(0.4).timeout
 
