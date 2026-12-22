@@ -16,6 +16,169 @@ func register() -> void:
 	_run_test("trade request: @nearest picks the closest other party", _test_nearest_token)
 	_run_test("trade request: trade_hold is written only by the trade slice", _test_hold_source_audit)
 	_run_test("trade request #887: an unknown position refuses the request and declines a waiting one", _test_unknown_pos_887)
+	_run_test("trade 382: an offer that is not whole positive quantities is refused, no pack changes", _test_bad_quantities_382)
+	_run_test("trade 382: an offer swapped after the accept takes nothing until both accept again", _test_swap_after_accept_382)
+	_run_test("trade 382: an accept sent before the swap is refused", _test_stale_accept_382)
+	_run_test("trade 382: the same offer again keeps the accepts, so two players pressing accept finish", _test_same_offer_382)
+	_run_test("trade 382: a side that does not get what it asked for does not trade", _test_want_checked_382)
+	_run_test("trade 382: an unusable saved offer or a negative consume moves nothing", _test_restored_offer_382)
+	_run_test("trade 382: the merchant's offer still completes from the window", _test_merchant_window_382)
+
+
+## Two players on a host, `x` with 5 wolf fangs and `y` with 5 hawk feathers, in an open trade.
+func _packs() -> Dictionary:
+	var t := TradeSlice.new()
+	add_child(t)
+	var x := InventorySlice.new()
+	add_child(x)
+	x.add_item("wolf_fang", 5)
+	var y := InventorySlice.new()
+	add_child(y)
+	y.add_item("hawk_feather", 5)
+	t.set_party_inventory("x", x)
+	t.set_party_inventory("y", y)
+	return { "t": t, "x": x, "y": y, "id": t.start_trade("x", "y") }
+
+func _held(r: Dictionary) -> Array:
+	return [r["x"].get_contents(), r["y"].get_contents()]
+
+func _free_packs(r: Dictionary) -> void:
+	for k in ["t", "x", "y"]:
+		(r[k] as Node).free()
+
+
+func _test_bad_quantities_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	var before := _held(r)
+	t.propose(id, "y", { "hawk_feather": 1 }, {})
+	var too_many := {}
+	for i in range(TradeSlice.MAX_OFFER_ITEMS + 1):
+		too_many["item_%d" % i] = 1
+	for bad: Dictionary in [{ "wolf_fang": -1000 }, { "wolf_fang": 0 }, { "wolf_fang": 1.5 }, { "wolf_fang": "3" }, { "wolf_fang": null }, { "wolf_fang": NAN },
+			{ "wolf_fang": INF }, { "wolf_fang": TradeSlice.MAX_QUANTITY + 1 }, { "": 1 }, { 7: 1 }, { "w".repeat(TradeSlice.MAX_ITEM_ID_LENGTH + 1): 1 }, too_many]:
+		for sides: Array in [[bad, {}], [{}, bad]]:
+			GameBus.trade_propose_intent.emit(id, "x", sides[0], sides[1])
+			assert_false(t.get_trade(id)["offers"].has("x"), "no offer recorded for %s" % str(bad).left(60))
+			assert_eq(str(t.propose(id, "x", sides[0], sides[1])["reason"]), "trade.refused.quantity", "refused")
+			assert_false(bool(t.accept(id, "x")["success"]), "and it cannot be accepted")
+	t.accept(id, "y")
+	assert_eq(_held(r), before, "no pack changed")
+	t.propose(id, "x", { "wolf_fang": 2 }, {})
+	assert_eq(str(t.counter_offer(id, "x", { "wolf_fang": -1 }, {})["reason"]), "trade.refused.quantity", "a counter-offer is checked too")
+	assert_eq(t.get_trade(id)["offers"]["x"]["give"], { "wolf_fang": 2 }, "and the earlier offer stands")
+	t.propose(id, "x", { "wolf_fang": 3.0 }, {})
+	assert_true(t.get_trade(id)["offers"]["x"]["give"]["wolf_fang"] is int, "a whole number off the wire is an int")
+	_free_packs(r)
+
+
+func _test_swap_after_accept_382() -> void:
+	for counter: bool in [false, true]:
+		var r := _packs()
+		var t: TradeSlice = r["t"]
+		var id: String = r["id"]
+		var before := _held(r)
+		t.propose(id, "x", { "wolf_fang": 5 }, {})
+		t.propose(id, "y", { "hawk_feather": 5 }, {})
+		t.accept(id, "y")
+		if counter:
+			t.counter_offer(id, "x", {}, {})
+		else:
+			t.propose(id, "x", {}, {})
+		assert_eq(t.get_trade(id)["accepted"], {}, "a changed offer clears both accepts")
+		t.accept(id, "x")
+		assert_eq(str(t.get_trade(id)["state"]), "pending", "the swapper's accept alone resolves nothing")
+		assert_eq(_held(r), before, "both packs unchanged")
+		t.accept(id, "y")
+		assert_eq(str(t.get_trade(id)["state"]), "completed", "it resolves once the partner accepts the new offer")
+		assert_eq(r["x"].get_item_count("hawk_feather"), 5, "on the terms both accepted")
+		_free_packs(r)
+
+
+func _test_stale_accept_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	t.propose(id, "x", { "wolf_fang": 5 }, {})
+	t.propose(id, "y", { "hawk_feather": 5 }, {})
+	var seen := t.partner_rev(id, "y")   # what y's machine shows
+	t.propose(id, "x", {}, {})
+	t.accept(id, "x")
+	var told: Array = []
+	var on_message := func(key: String, _params: Array, to: String) -> void: told.append([key, to])
+	GameBus.system_message.connect(on_message)
+	for stale in [seen, -1]:
+		GameBus.trade_accept_intent.emit(id, "y", stale)
+		assert_eq(str(t.get_trade(id)["state"]), "pending", "an accept of the old offer (rev %d) does not resolve the new one" % stale)
+	GameBus.system_message.disconnect(on_message)
+	assert_eq(told, [["trade.refused.changed", "y"], ["trade.refused.changed", "y"]], "and y is told")
+	assert_eq(r["y"].get_item_count("hawk_feather"), 5, "y keeps its goods")
+	GameBus.trade_accept_intent.emit(id, "y", t.partner_rev(id, "y"))
+	assert_eq(str(t.get_trade(id)["state"]), "completed", "an accept of the offer as it stands does")
+	_free_packs(r)
+
+
+func _test_same_offer_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	for party in ["x", "y", "x"]:   # the window's button proposes, then accepts
+		t.propose(id, party, {}, {})
+		t.accept(id, party)
+	assert_eq(str(t.get_trade(id)["state"]), "completed", "the first player's second press finishes it")
+	assert_false(bool(t.propose(id, "x", { "wolf_fang": 1 }, {})["success"]), "a finished trade takes no offer")
+	_free_packs(r)
+
+
+func _test_want_checked_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	var before := _held(r)
+	t.propose(id, "x", { "wolf_fang": 5 }, { "hawk_feather": 5 })
+	t.propose(id, "y", { "hawk_feather": 4 }, { "wolf_fang": 5 })
+	t.accept(id, "x")
+	assert_eq(str(t.accept(id, "y")["reason"]), "want_not_met", "four feathers are not five")
+	assert_eq(_held(r), before, "both packs unchanged")
+	t.propose(id, "y", { "hawk_feather": 5 }, { "wolf_fang": 5 })
+	t.accept(id, "x")
+	assert_true(bool(t.accept(id, "y")["success"]), "the full ask trades")
+	_free_packs(r)
+
+
+func _test_restored_offer_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	var before := _held(r)
+	t.apply_trade_data({ "next_id": 1, "trades": { id: { "id": id, "parties": ["x", "y"], "state": "pending", "accepted": { "x": true },
+		"offers": { "x": { "give": { "wolf_fang": -1000 }, "want": {} }, "y": { "give": {}, "want": {} } } } } })
+	assert_eq(str(t.accept(id, "y")["reason"]), "trade.refused.quantity", "an offer saved before the check is refused at the exchange")
+	assert_eq(_held(r), before, "both packs unchanged")
+	assert_false(r["x"].consume_items({ "wolf_fang": -1 }), "a negative consume is refused")
+	assert_eq(_held(r), before, "and adds nothing")
+	_free_packs(r)
+
+
+func _test_merchant_window_382() -> void:
+	var t := TradeSlice.new()
+	add_child(t)
+	var mine := InventorySlice.new()
+	add_child(mine)
+	var stock := InventorySlice.new()
+	add_child(stock)
+	stock.add_item("hawk_feather", 10)
+	t.set_party_inventory("player", mine)
+	t.set_party_inventory("merchant", stock)
+	var ui := UiSlice.new()
+	add_child(ui)
+	ui.trade_slice = t
+	ui._trade_request_card.start_pressed()
+	ui._trade_request_card.accept_pressed()
+	assert_true(mine.get_item_count("hawk_feather") > 0, "the merchant's feathers arrive")
+	for n: Node in [ui, t, mine, stock]:
+		n.free()
 
 
 func _rig() -> Dictionary:

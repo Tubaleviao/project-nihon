@@ -1121,12 +1121,11 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if proposer == "":
 				sl._refuse_unhandshaked(sender, "trade_propose_intent")
 				return
-			GameBus.trade_propose_intent.emit(
-				str(payload.get("trade_id", "")),
-				proposer,
-				payload.get("give", {}),
-				payload.get("want", {})
-			)
+			var give: Variant = payload.get("give", {})
+			var want: Variant = payload.get("want", {})
+			if not (give is Dictionary and want is Dictionary):
+				return   # Phase 382: not an offer (the quantities are the trade slice's to check)
+			GameBus.trade_propose_intent.emit(str(payload.get("trade_id", "")), proposer, give, want)
 		"trade_accept_intent":
 			# Phase 36 — THE trade finding: `party` used to pass through verbatim,
 			# so a client could accept AS the other side and commit the other
@@ -1135,9 +1134,11 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if accepter == "":
 				sl._refuse_unhandshaked(sender, "trade_accept_intent")
 				return
+			var seen: Variant = payload.get("seen_rev")
 			GameBus.trade_accept_intent.emit(
 				str(payload.get("trade_id", "")),
-				accepter
+				accepter,
+				int(seen) if (seen is int or seen is float) else -1   # Phase 382: no revision matches nothing
 			)
 		"trade_reject_intent":
 			# Phase 36 — and a client may only reject on its own behalf (a spoofed

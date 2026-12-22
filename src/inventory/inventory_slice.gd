@@ -303,7 +303,7 @@ func consume_items(counts: Dictionary) -> bool:
 func consume_items_with_durability(counts: Dictionary) -> Dictionary:
 	for item_id in counts:
 		var qty: int = int(counts[item_id])
-		if get_item_count(item_id) < qty:
+		if qty < 0 or get_item_count(item_id) < qty:   # Phase 382: a negative count would add items
 			return { "success": false, "removed": {} }
 	var removed := {}
 	for item_id in counts:
