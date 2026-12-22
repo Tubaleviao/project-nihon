@@ -1,8 +1,8 @@
 extends RefCounted
 ## Phase 347 — which world snapshots to keep (pure). A snapshot is named by its UTC time, `YYYYMMDD-HHMMSS`.
 ##
-## A policy keeps the newest snapshot of each of the last `hourly` hours, `daily` days and `weekly` weeks
-## that hold one; the single newest snapshot is always kept, whatever the policy says.
+## A policy keeps the newest snapshot of each of the last `hourly` hours, `daily` days and `weekly` weeks (UTC
+## calendar) that hold one; the single newest snapshot is always kept, whatever the policy says.
 
 const DEFAULT_HOURLY := 6
 const DEFAULT_DAILY := 7
@@ -12,6 +12,7 @@ const DEFAULT_MAX_BYTES := 2147483648   # the disk cap for all snapshots togethe
 const HOUR := 3600
 const DAY := 86400
 const WEEK := 604800
+const WEEK_START := 345600   # 1970-01-05, the first Monday
 
 ## `{ "hourly": n, "daily": n, "weekly": n, "max_bytes": n }` from `--backup-policy=6,7,4[,bytes]` text.
 ## A bad or negative field falls back to its default.
@@ -46,33 +47,37 @@ static func unix_for(stamp: String) -> int:
 
 ## The stamps of `stamps` to keep under `policy` as of time `now`, newest first. Unparseable stamps are never listed
 ## (and so never pruned by a caller that only deletes what is not kept and is a valid stamp).
+## Stamps later than `now` (the clock was once wrong) follow the policy on their own: they never crowd out real ones.
 static func keep(stamps: Array, policy: Dictionary, now: int) -> Array:
-	var valid: Array = []
+	var past: Array = []
+	var future: Array = []
 	for s in stamps:
-		if unix_for(str(s)) >= 0:
-			valid.append(str(s))
-	valid.sort()
-	valid.reverse()   # newest first; the stamp sorts like time
+		var t := unix_for(str(s))
+		if t >= 0:
+			(future if t > now else past).append(str(s))
 	var kept := {}
-	if not valid.is_empty():
-		kept[valid[0]] = true
-	_pick(valid, now, HOUR, int(policy.get("hourly", 0)), kept)
-	_pick(valid, now, DAY, int(policy.get("daily", 0)), kept)
-	_pick(valid, now, WEEK, int(policy.get("weekly", 0)), kept)
-	var out: Array = []
-	for s in valid:
-		if kept.has(s):
-			out.append(s)
-	return out
+	for group: Array in [past, future]:
+		group.sort()
+		group.reverse()   # newest first; the stamp sorts like time
+		if not group.is_empty():
+			kept[group[0]] = true
+		_pick(group, HOUR, 0, int(policy.get("hourly", 0)), kept)
+		_pick(group, DAY, 0, int(policy.get("daily", 0)), kept)
+		_pick(group, WEEK, WEEK_START, int(policy.get("weekly", 0)), kept)
+	return (future + past).filter(func(s: String) -> bool: return kept.has(s))
 
-static func _pick(valid: Array, now: int, span: int, count: int, kept: Dictionary) -> void:
+## Keep the newest snapshot of each of the `count` newest slots that hold one. A slot is a fixed piece of the UTC
+## calendar (an hour, a day, a week from Monday), not an age: the last snapshot of a day stays that day's as time passes
+## (Phase 384). Only slots that hold a snapshot are counted, so an outage of any length ages nothing out.
+static func _pick(newest_first: Array, span: int, offset: int, count: int, kept: Dictionary) -> void:
 	var seen := {}
-	for s in valid:   # newest first: the first one in a bucket is the bucket's newest
-		var age := now - unix_for(s)
-		var bucket := int(floor(float(maxi(age, 0)) / float(span)))
-		if bucket >= count or seen.has(bucket):
+	for s in newest_first:
+		var slot := floori(float(unix_for(s) - offset) / float(span))
+		if seen.has(slot):
 			continue
-		seen[bucket] = true
+		if seen.size() >= count:
+			return
+		seen[slot] = true
 		kept[s] = true
 
 ## The stamps to delete so the total of `sizes` ({stamp: bytes}) fits `max_bytes`, oldest first, never the newest.

@@ -8,6 +8,8 @@ const BackupHost := preload("res://src/persistence/backup_host.gd")
 
 func register() -> void:
 	_run_test("backups: the policy keeps its hourly, daily and weekly picks and never the newest's loss", _test_rules_keep)
+	_run_test("backups 384: ten days of hourly snapshots hold hourly, daily and weekly generations", _test_rules_generations_384)
+	_run_test("backups 384: an outage keeps the snapshots from before it", _test_rules_gap_384)
 	_run_test("backups: stamps round-trip and bad ones are refused", _test_stamps)
 	_run_test("backups: a snapshot copies every save file and verifies; a live journal refuses it", _test_snapshot)
 	_run_test("backups: pruning respects the policy and the disk cap", _test_prune)
@@ -67,6 +69,58 @@ func _fill(root: String) -> void:
 	_put(root.path_join("save/world.json"), '{"seed":1}')
 	_put(root.path_join("save/player_a.json"), '{"id":"a"}')
 	_put(root.path_join("save/regions/r.0.0.json"), '{"version":2,"chunks":{}}')
+
+
+## Take a snapshot every hour from `from` to `to` and prune after each, as the host does. The stamps left.
+func _hourly(have: Array, from: int, to: int, policy: Dictionary) -> Array:
+	for t in range(from, to + 1, 3600):
+		have = BackupRules.keep(have + [BackupRules.stamp_for(t)], policy, t)
+	return have
+
+
+## Phase 384 — generations by calendar slot, over a simulated clock.
+func _test_rules_generations_384() -> void:
+	var policy := BackupRules.parse_policy("")
+	var start := BackupRules.unix_for("20261201-003000")   # a Tuesday
+	var end := start + 10 * 86400
+	var kept := _hourly([], start, end, policy)
+	var want: Array = []
+	for h in 6:
+		want.append(BackupRules.stamp_for(end - h * 3600))   # 2026-12-11 00:30 back to 2026-12-10 19:30
+	for day in ["10", "09", "08", "07", "06", "05"]:
+		var last: String = "202612%s-233000" % day
+		if not want.has(last):
+			want.append(last)
+	assert_eq(kept, want, "after 10 days: six hours, the last snapshot of each of the last seven days (and of last week, the 6th)")
+	kept = _hourly(kept, end + 3600, start + 40 * 86400, policy)
+	var weeks := {}
+	for s in kept:
+		weeks[floori(float(BackupRules.unix_for(s) - BackupRules.WEEK_START) / BackupRules.WEEK)] = true
+	assert_eq(weeks.size(), 4, "after 40 days four weeks are held")
+	assert_true(kept.has("20261220-233000"), "a past week by its last snapshot, Sunday's")
+	assert_true(kept.size() <= 6 + 7 + 4, "within the policy's count")
+	assert_eq(BackupRules.keep(kept, policy, start + 40 * 86400), kept, "pruning again drops nothing")
+
+
+## Phase 384 — the server was off: the first snapshot after it must not cost the ones before it.
+func _test_rules_gap_384() -> void:
+	var policy := BackupRules.parse_policy("")
+	var start := BackupRules.unix_for("20261201-003000")
+	var before := _hourly([], start, start + 10 * 86400, policy)
+	for gap_hours in [7, 20, 24 * 30]:
+		var now: int = start + 10 * 86400 + gap_hours * 3600
+		var kept := BackupRules.keep(before + [BackupRules.stamp_for(now)], policy, now)
+		var old := kept.filter(func(s: String) -> bool: return before.has(s))
+		assert_eq(old.slice(0, 5), before.slice(0, 5), "after %d h off the newest five from before are kept" % gap_hours)
+		assert_true(old.size() >= before.size() - 3, "and only what the new one replaces in each generation goes (%d of %d)" % [old.size(), before.size()])
+	# The clock was a year ahead for a while: those snapshots must not push the real ones out.
+	var now := start + 11 * 86400
+	var ahead: Array = []
+	for d in 40:
+		ahead.append(BackupRules.stamp_for(now + (365 + d) * 86400))
+	var mixed := BackupRules.keep(before + ahead + [BackupRules.stamp_for(now)], policy, now)
+	assert_true(mixed.has(BackupRules.stamp_for(now)) and mixed.has(before[0]), "the real snapshots stay")
+	assert_true(mixed.filter(func(s: String) -> bool: return ahead.has(s)).size() <= 6 + 7 + 4, "and the future ones are pruned by the same policy")
 
 
 func _test_rules_keep() -> void:
