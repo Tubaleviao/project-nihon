@@ -2109,7 +2109,6 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "client_loot_synced", "after ground loot taken and dropped by a client")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_aim_share", "after a client's aim at a creature answered with its HP share, to that client only (Phase 321)")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_attack_lands", "after a client's own swing reaching the host and coming back as the synced hit")
-	assert_eq(str(steps.pop_back().get("name", "")), "forged_motion_refused", "after a client's forged height, 500 m jump and 4000-length edit normal refused (Phase 385)")
 	assert_eq(str(steps.pop_back().get("name", "")), "road_walk_synced", "after a client walking a host-laid road at road speed, corrected off it (Phase 235)")
 	assert_eq(str(steps.pop_back().get("name", "")), "ground_flatten_host", "after the host's own flatten mirrored by the client that did not act (Phase 301 review)")
 	assert_eq(str(steps.pop_back().get("name", "")), "ground_flatten_synced", "after a client's flatten applied as one shape op, host and client holding the same runs and fills (Phase 301)")
@@ -2122,6 +2121,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "loose_pick_synced",
 		"after a client picking up a loose item that every peer sees gone (Phase 261)")
 	steps = steps.slice(0, steps.size() - 1)
+	assert_eq(str(steps.pop_back().get("name", "")), "forged_motion_refused", "after a client's forged height, 500 m jump and 4000-length edit normal refused (Phase 385)")
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "self_respawn",
 		"and ends with a player respawned outside a stranger's walls (Phase 205)")
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "mount_dismount",
