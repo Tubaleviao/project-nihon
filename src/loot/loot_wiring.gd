@@ -163,6 +163,7 @@ func on_pickup_intent(pickup_id: String, player_id: String) -> bool:
 	if not inv.add_item(item, qty, p.get("durabilities", [])):
 		root._loot.spawn_pickup(item, qty, at, p.get("durabilities", []))   # cannot happen after can_add_items; never lose goods
 		return false
+	root._persistence_wiring.note_handover(player_id)   # Phase 386
 	root._peer_wiring.sync_peer_own_state({ "success": true, "player_id": player_id })
 	root._networking._deliver(peer, { "type": "pickup_result", "ok": true, "item": item, "qty": qty })
 	return true
@@ -195,6 +196,7 @@ func on_drop_intent(item_id: String, quantity: int, at: Vector3, player_id: Stri
 		return false
 	var offset := at.limit_length(DROP_MAX_OFFSET_M) if at.is_finite() else Vector3.ZERO
 	root._loot.spawn_pickup(item_id, take, root._networking.get_last_known_state(peer) + offset, res.get("removed", []))
+	root._persistence_wiring.note_handover(player_id)   # Phase 386
 	root._peer_wiring.sync_peer_own_state({ "success": true, "player_id": player_id })
 	return true
 

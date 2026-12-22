@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 386 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -42,46 +42,45 @@ work in order.
 | 1 | 382 | Trades cannot create or steal goods |
 | 2 | 384 | Backups that keep days and weeks |
 | 3 | 385 | The host checks where players go and what they reach |
-| 4 | 386 | A disconnect saves the newest state, on both sides |
-| 5 | 387 | The planet bake loads once per world |
-| 6 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 7 | 370 | A shovel digs a handful, not a cartload |
-| 8 | 371 | E skins a carcass |
-| 9 | 372 | Every gathered item shows in the chat |
-| 10 | 373 | A small sign when experience is earned |
-| 11 | 374 | Respawn moves to the game options |
-| 12 | 375 | The Barber opens only at a Stylist Bench |
-| 13 | 376 | Your bed and your benches on the world map |
-| 14 | 377 | A dead creature lies on its side |
-| 15 | 378 | A skinned carcass leaves its bones |
-| 16 | 379 | A smaller head |
-| 17 | 380 | A forge that looks like a forge |
-| 18 | 381 | Tools and weapons held the way they are held |
-| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 20 | 390 | Shared state stays bounded |
-| 21 | 391 | A clan's chests and doors belong to the clan |
-| 22 | 392 | A server list you can trust |
-| 23 | 393 | Gates that gate |
-| 24 | 394 | Keys and handshakes, hardened |
-| 25 | 395 | Traders see their pack after a trade |
-| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 27 | 397 | Client strings are throttled and parsed safely |
-| 28 | 398 | Native edge cases, proven or closed |
-| 29 | 399 | Workflow hygiene |
-| 30 | 400 | Docs that match the repository |
-| 31 | 341 | Eating, drinking and cooking: food and potions do something |
-| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 33 | 338 | Farming: tilled soil, seeds and a harvest |
-| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 35 | 348 | Creatures keep hours: day, night and dusk activity |
-| 36 | 350 | Light in the dark: torches, campfires and lanterns |
-| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 38 | 345 | Blocking players and letters to offline friends |
-| 39 | 346 | Rebind every control from the controls window |
-| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 42 | 351 | Signs: placed boards that carry a short text |
-| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 4 | 387 | The planet bake loads once per world |
+| 5 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 6 | 370 | A shovel digs a handful, not a cartload |
+| 7 | 371 | E skins a carcass |
+| 8 | 372 | Every gathered item shows in the chat |
+| 9 | 373 | A small sign when experience is earned |
+| 10 | 374 | Respawn moves to the game options |
+| 11 | 375 | The Barber opens only at a Stylist Bench |
+| 12 | 376 | Your bed and your benches on the world map |
+| 13 | 377 | A dead creature lies on its side |
+| 14 | 378 | A skinned carcass leaves its bones |
+| 15 | 379 | A smaller head |
+| 16 | 380 | A forge that looks like a forge |
+| 17 | 381 | Tools and weapons held the way they are held |
+| 18 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 19 | 390 | Shared state stays bounded |
+| 20 | 391 | A clan's chests and doors belong to the clan |
+| 21 | 392 | A server list you can trust |
+| 22 | 393 | Gates that gate |
+| 23 | 394 | Keys and handshakes, hardened |
+| 24 | 395 | Traders see their pack after a trade |
+| 25 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 26 | 397 | Client strings are throttled and parsed safely |
+| 27 | 398 | Native edge cases, proven or closed |
+| 28 | 399 | Workflow hygiene |
+| 29 | 400 | Docs that match the repository |
+| 30 | 341 | Eating, drinking and cooking: food and potions do something |
+| 31 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 32 | 338 | Farming: tilled soil, seeds and a harvest |
+| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 34 | 348 | Creatures keep hours: day, night and dusk activity |
+| 35 | 350 | Light in the dark: torches, campfires and lanterns |
+| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 37 | 345 | Blocking players and letters to offline friends |
+| 38 | 346 | Rebind every control from the controls window |
+| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 41 | 351 | Signs: placed boards that carry a short text |
+| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3061,6 +3060,8 @@ Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, t
 ## Phase 386 — A disconnect saves the newest state, on both sides
 
 The disconnect save races the threaded autosave, so an older player snapshot can land last (a dupe with an item hand-over); and a disconnect saves the player but not the world, so after a SIGTERM or crash chests and the trade partner roll back while the departed player keeps the goods. Review of 2026-12-22, issues #950, #957.
+
+**Done (2026-12-22).** Every player write takes a generation when its data is read; a write older than the one on disk is dropped (`PersistenceSlice._write_player`), so an autosave collected before a disconnect cannot replace the disconnect's record. A save job commits the players in the world's own `SaveTxn`. A trade, a chest move, a market deal or a ground pickup marks its players, and the departure of a marked player saves the world and every online player together before the disconnect goes on; other departures write one record as before. Godot delivers nothing on SIGTERM, so `tools/run_server.sh` runs the server, turns SIGTERM and Ctrl+C into the shutdown request and waits for the full save (a CI step sends the signal). Tests: `disconnect_save_tests.gd`. Limit: a server started without the wrapper still dies at once on SIGTERM and keeps the last save, in which both sides of a hand-over agree.
 
 - Player writes carry a generation; a write older than the last written generation is dropped (or the disconnect save waits for the in-flight autosave).
 - A disconnect after a hand-over saves both sides together (`SaveTxn`, as for friendships); SIGTERM runs a full save.

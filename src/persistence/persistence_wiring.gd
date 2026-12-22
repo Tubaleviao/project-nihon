@@ -23,6 +23,11 @@ func _connect_all() -> void:
 	connect_bus(GameBus.load_completed, _on_load_completed)
 	connect_bus(GameBus.backup_requested, _on_backup_requested)
 	connect_bus(GameBus.world_saved, _on_world_saved_backup)
+	connect_bus(GameBus.trade_completed, _on_trade_completed)
+	connect_bus(GameBus.chest_resolved, _on_chest_resolved)
+	connect_bus(GameBus.market_listing_created, func(_id: String, seller: String, _item: String, _n: int, _price: float) -> void: note_handover(seller))
+	connect_bus(GameBus.market_listing_purchased, func(_id: String, buyer: String, _item: String, _n: int) -> void: note_handover(buyer))
+	connect_bus(GameBus.market_listing_expired, func(_id: String) -> void: note_handover("*"))
 	# `save_completed` is deliberately not handled: the slot file is a sample, not the world record, and
 	# the authoritative world save clears the manifest keys it serialized itself (`collect_save_job`).
 
@@ -209,7 +214,36 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		"stations":    stations.size(),
 		"players":     players.size(),
 	}
-	return { "world": world, "incremental": incremental, "players": players }
+	_handovers.clear()
+	return { "world": world, "incremental": incremental, "players": players, "gen": root._persistence.next_player_gen() }
+
+## Phase 386 — the players an item changed hands with since the last save was collected ("*": somebody the event does not
+## name). One player's record alone would then put the item on two sides, or none, until the next autosave.
+var _handovers: Dictionary = {}
+
+func note_handover(player_id: String) -> void:
+	if not root._is_client:
+		_handovers[player_id] = true
+
+func _on_trade_completed(trade: Dictionary) -> void:
+	for party: Variant in trade.get("parties", ["*"]):
+		note_handover(str(party))
+
+func _on_chest_resolved(player_id: String, action: String, ok: bool, _reason: String) -> void:
+	if ok and action in CHEST_MOVES:
+		note_handover(player_id)
+const CHEST_MOVES := ["take", "put", "pick", "place", "hit"]   # a broken or taken chest spills its goods
+
+## A departing player's save. After a hand-over it is a whole save (the world with its chests and every online player, one
+## transaction), written before the disconnect goes on; otherwise the player's own record is enough.
+func save_departing(player_id: String) -> void:
+	if _handovers.has(player_id) or _handovers.has("*"):
+		flush_save()
+		save_everything(true)
+		flush_save()
+		if _handovers.is_empty():
+			return
+	root._persistence.save_player(player_id, root._registry.get_player_data(player_id))
 
 func _start_save_thread(job: Dictionary) -> void:
 	# Deep-copied before it crosses the thread boundary: the payload holds references
@@ -266,7 +300,9 @@ func flush_save() -> void:
 
 func _finish_save(result: int) -> void:
 	root._voxel.end_inflight_chunks(root._save_summary.get("dirty", []))
+	root._persistence.forget_player_gens()   # Phase 386: only the reaped job could still write an older record
 	if result != OK:
+		_handovers["*"] = true   # nothing is known to be on both sides yet
 		Diag.error("[Server] world save failed — %s" % error_string(result))
 		GameBus.world_save_failed.emit(error_string(result))
 		# The dirty set was cleared when the payload was collected, so a failed write
