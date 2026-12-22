@@ -2,5 +2,6 @@
 	"walk": 18,
 	"craft": 24,
 	"fight": 21,
+	"slow_runner": { "record_worker_ms_over": 115, "walk": 22, "craft": 38 },
 	"edit_visible": { "target_fps": 60, "frames": { "mine": 2 } }
 }

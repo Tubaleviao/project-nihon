@@ -52,6 +52,25 @@ The current budgets, all with a 16 ms target:
 - **fight 21 ms** (limit 26.25 ms): main's 3-run median read 20.4 ms against 20.0 on 2026-12-07, so PR #827 set it to
   18 ms; it then read 25.3 ms against 22.5, again with no change in the fight path, and PR #877 set it to 21 ms.
 
+### Slow runners
+
+GitHub hands out runners of two speeds. Over the 30 runs of Perf on main from 2026-12-17 to 2026-12-22, the record
+flight's worker time per crossing (every chunk at full detail: the same work on every run) read 78–108 ms on 19 of
+them and 125–146 ms on 11, with nothing between, and the budgets followed the machine, not the code: the
+same commit (`cd172cc3`) read craft 23.5 ms on one and 43.3 ms on the other.
+
+| Runner | Worker ms per crossing | walk | craft | fight |
+|---|---|---|---|---|
+| normal (19 runs) | 78–108 | 11.9–20.1 | 13.7–29.8 | 10.6–28.3 |
+| slow (11 runs) | 125–146 | 22.6–27.0 | 39.0–46.1 | 14.6–20.4 |
+
+So `tools/check_playtest_budget.py` reads the median of that worker time from the reports it gates, and over
+`slow_runner.record_worker_ms_over` (115 ms) it holds the steps named in the `slow_runner` table to those budgets:
+walk 22 ms (limit 27.5) and craft 38 ms (limit 47.5). The normal budgets do not move, so a regression still fails on
+a normal runner. A change that slows the full-detail build itself by about a quarter would read as a slow runner: the gate
+prints which runner it judged, so a run of `slow` verdicts in a row is worth a look. The bot's own verdict on
+a single local run uses the normal budgets.
+
 The same spawn on the commit before Phase 183 measured
 locally
 walk 59.8 / 41.3 / 42.6, craft 19.8 / 20.7 / 20.5, fight 12.2 / 11.6 / 12.2.
@@ -94,13 +113,16 @@ per crossing on both flights), so the ratio is close to a coarse build's cost ov
 
 ## Mine: edit to visible (Phase 263)
 
-The `mine` step holds work for the timed block and five more beside it, as a player digs, and records
+The `mine` step holds work for the timed block and at least four more beside it, as a player digs, and records
 `edit_visible` from the `EditRemesh` samples of each edited chunk: frames and ms from the dig's completion to the
 chunk's mesh attached, split into queue wait, build and the main-thread job, and how many were built ahead while the
-work ran (`prebuilt`). `docs/perf/playtest-budget.json` gates the p95 ms under `edit_visible` (`mine`: 2 frames at
+work ran (`prebuilt`). `docs/perf/playtest-budget.json` gates the median ms under `edit_visible` (`mine`: 2 frames at
 60 Hz, 33.3 ms; PR #648 review: time, not frames counted, because a main-thread build attaches in the frame it was
 asked for however long that frame is); the bot and `tools/check_playtest_budget.py` (median of three runs) both fail
-over it. Local runs (native, 2026-11-17): before PR #648's review fixes, 1 frame p95 but 50–70 ms, because the
+over it. The p95 is printed, not gated: since the stone shovel (Phase 300) one hold could make the pit, so the "p95" was a
+single edit, and on 2026-12-22 main failed on two runner stalls (60.0 and 56.4 ms for a prebuilt attach that took 10.4 ms in the
+run between them). The step now makes at least five edits, and a slow remesh slows all of them.
+Local runs (native, 2026-11-17): before PR #648's review fixes, 1 frame p95 but 50–70 ms, because the
 edited chunk was built on the main thread in the frame of the dig. After them, the dug chunk is built on a worker while
 the work runs and attached as is (6 of 6 digs). The rendered runs (xvfb, opengl3) measured 5.1, 4.8 and 6.4 ms p95,
 and the headless run 5.2 ms.
