@@ -58,6 +58,7 @@ const WritingSteps := preload("res://src/tests/net_harness_writing.gd")   # Phas
 const KeySteps := preload("res://src/tests/net_harness_key.gd")   # Phase 228
 const DigSteps := preload("res://src/tests/net_harness_dig.gd")   # Phase 325
 const PortabilitySteps := preload("res://src/tests/net_harness_portability.gd")   # Phase 230
+const BakedSteps := preload("res://src/tests/net_harness_baked.gd")   # Phase 387: the baked-world scenario
 const I18n := preload("res://src/core/i18n.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
@@ -227,7 +228,7 @@ static func steps() -> Array:
 ## of which steps compare.
 static func plan_detail() -> String:
 	var names: Array = []
-	for s in steps():
+	for s in (BakedSteps.steps() if BakedSteps.wanted() else steps()):
 		names.append(str(s.get("name", "")) + ("" if bool(s.get("compare", true)) else "*"))
 	return ",".join(names)
 
@@ -379,6 +380,9 @@ func run(root: Node, role: String) -> void:
 	print(format_line("plan", "ok", plan_detail()))
 	if not _self_audit():
 		return
+	if BakedSteps.wanted():
+		await BakedSteps.new().run(self)
+		return
 	if _role == "host":
 		_fresh_save_dir()
 		# Phase 238: the scenario's geometry (RENDEZVOUS on a ~2 m spawn plain, the far peer 100 km east on
@@ -405,11 +409,8 @@ func run(root: Node, role: String) -> void:
 			return
 		preload("res://src/tests/bare_hands_fixture.gd").allow(_root)   # Phase 363: digs and chops by hand
 	else:
-		# The client's own `_broadcast_state()` is switched OFF for the run: it emits `player_state_sync_requested` every 30
-		# physics ticks with wherever the local body happens to be standing, which would fight the ONE position report the
-		# scenario needs the host to hold (see `_report_position`). This is the same switch a headless boot uses, and it
-		# touches presentation only — the body's liveness and its respawn countdown, which the reconnect step asserts on,
-		# are unaffected.
+		# The client's own `_broadcast_state()` is switched OFF for the run: twice a second it would report the local body,
+		# against the ONE position the host must hold (see `_report_position`). It touches presentation only.
 		_root._player.render_visuals = false
 		# Mirror `game_root._boot_client()`, with the SPOOFED id in place of the cached
 		# one. Deliberately not `_boot_client()`: that reads the persisted identity, and
