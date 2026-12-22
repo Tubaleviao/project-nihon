@@ -78,6 +78,8 @@ ITEM_TEXTURE_SIZES = {
     # Phase 268/274 — stone tools, stations and station blueprints (project-nihon#657).
     "StoneAxe": 64, "StonePick": 64, "StoneShovel": 64, "Branch": 64, "AlchemyBench": 64, "CarpentryBench": 64, "MasonryBench": 64, "WritingStation": 64, "VoidShieldedWorkshop": 64, "Forge": 64, "ArcaneForge": 64, "MasterForge": 64,
     "StoneHammer": 32, "BlueprintRecipeWritingStation": 32, "FerriteHammer": 32, "VeilsteelHammer": 32, "StoneKnife": 32, "LooseStone": 32, "BlueprintRecipeAlchemyBench": 32, "BlueprintRecipeArcaneForge": 32, "BlueprintRecipeCarpentryBench": 32, "BlueprintRecipeForge": 32, "BlueprintRecipeMasonryBench": 32, "BlueprintRecipeMasterForge": 32, "BlueprintRecipeVoidShieldedWorkshop": 32, "BlueprintRecipeWaystone": 32,
+    # Hair dyes, fish, the barber's scissors, the fishing rod and the stylist bench (project-nihon#942).
+    "ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32, "NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64,
 }
 ITEM_TEXTURE_DIR = ROOT / "assets/textures/items"
 # Phase 180 — the eyes of the creation gender presets (fabric/gameplay/characters/appearances.js).
