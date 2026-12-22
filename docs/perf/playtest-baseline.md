@@ -40,7 +40,19 @@ Target for every step: p95 process time ≤ 16 ms. Since Phase 183 the budget IS
 "Measured" is the median of three runs on CI (GitHub runner, llvmpipe, the gate run of PR #523) and on
 the local box (2026-10-28, llvmpipe, `opengl3`, native builder loaded) on
 the pinned `PlaytestBot.WORLD_SEED` and `PlaytestBot.PLAYER_ID`. Per-run p95: walk 15.2 / 15.6 / 15.2,
-craft 12.1 / 11.8 / 11.6, fight 5.4 / 5.5 / 5.7. CI walk sits closest to the limit (18.7 of 20 ms); main's gate then failed at 20.2 ms (runner spread, no code change in the walk path), so the walk budget is 18 ms (limit 22.5 ms) while the target stays 16 ms. Craft and fight budgets are 18 ms as well (limit 22.5 ms): main's 3-run median gate read 20.3 and 20.4 ms against 20.0 on 2026-12-07 with no change in those paths (the run before measured 18.7 and 18.0). Craft is now 24 ms (limit 30 ms): main's 3-run median read 28.7 ms against 25.0 on 2026-12-20 with no change in the craft path (runner spread again; the target stays 16 ms). The same spawn on the commit before Phase 183 measured
+craft 12.1 / 11.8 / 11.6, fight 5.4 / 5.5 / 5.7.
+
+The current budgets, all with a 16 ms target:
+
+- **walk 18 ms** (limit 22.5 ms): CI walk sat closest to the limit (18.7 of 20 ms), and main's gate then failed at
+  20.2 ms with no change in the walk path (runner spread, PR #538).
+- **craft 24 ms** (limit 30 ms): main's 3-run median read 28.7 ms against 25.0 on 2026-12-20 with no change in the
+  craft path (PR #928). A median that far above the 11.6 ms measured above is worth a `--playtest-profile` run before
+  the budget is raised again.
+- **fight 21 ms** (limit 26.25 ms): main's 3-run median read 20.4 ms against 20.0 on 2026-12-07, so PR #827 set it to
+  18 ms; it then read 25.3 ms against 22.5, again with no change in the fight path, and PR #877 set it to 21 ms.
+
+The same spawn on the commit before Phase 183 measured
 locally
 walk 59.8 / 41.3 / 42.6, craft 19.8 / 20.7 / 20.5, fight 12.2 / 11.6 / 12.2.
 

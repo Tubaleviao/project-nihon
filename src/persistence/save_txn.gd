@@ -20,9 +20,20 @@ const BAK_EXT := ".bak"
 ## "kind": "region" | "world" }. Returns OK, or the first error with every moved file put back.
 ## Phase 138 — `other_journals` are the journals of other transactions over the same files (the region
 ## store's own, or the outer save's): while any exists, a `.bak` here may be their only old copy.
+## Phase 347 review (#930) — bumped when a commit starts and again when it ends, whatever its outcome. A reader that
+## copies the save's files without a lock (a backup snapshot on a worker) compares the count before and after its copy:
+## a change means a commit ran during the copy and the copied set may be one-sided (a friend pair half old, half new).
+static var commits := 0
+
 static func commit(ops: Array, journal_path: String, fault: Callable = Callable(), other_journals: Array = []) -> int:
 	if ops.is_empty():
 		return OK
+	commits += 1
+	var err := _commit(ops, journal_path, fault, other_journals)
+	commits += 1
+	return err
+
+static func _commit(ops: Array, journal_path: String, fault: Callable, other_journals: Array) -> int:
 	var targets: Array = []
 	var foreign_journal := false
 	for other in other_journals:

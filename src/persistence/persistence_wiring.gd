@@ -87,6 +87,7 @@ func save_everything(incremental: bool) -> void:
 	_reap_save_thread()
 	_backup_hold = false
 	finish_backup()   # Phase 347 — a save never overlaps a snapshot copy (it would hash torn files)
+	finish_integrity_check()   # #930 — nor the boot check's reads (a commit's rename gap reads as a missing file)
 	_snapshot_local_player()
 	root._peer_wiring.snapshot_remote_players()
 	if root._networking._m3.portability != null:
@@ -260,6 +261,7 @@ func flush_save() -> void:
 	_reap_save_thread()
 	_backup_hold = false
 	finish_backup()
+	finish_integrity_check()
 
 func _finish_save(result: int) -> void:
 	root._voxel.end_inflight_chunks(root._save_summary.get("dirty", []))
@@ -758,20 +760,44 @@ func _on_load_completed(_slot: int, data: Dictionary) -> void:
 # ---------------------------------------------------------------------------
 
 var _backup_thread: Thread = null
-var _backup_last := 0   # unix time of the last SUCCESSFUL snapshot (0 = none)
-var _backup_attempt := 0   # unix time of the last try, ok or not
+var _backup_last := 0   # unix time of the last SUCCESSFUL snapshot (0 = none); seeded from disk on first use (#930)
+var _backup_last_seeded := false
+var _backup_attempt := 0   # unix time of the last try that failed for good, or that is running (0 = none)
 var _backup_reply_to := ""
 var _backup_hold := false   # true while a caller reaps a save to flush it: no automatic snapshot may start then
+var _integrity_thread: Thread = null
 
 ## The journals that mean a `SaveTxn` is in flight.
 func _backup_journals() -> Array:
 	var p: PersistenceSlice = root._persistence
 	return [p.journal_path(), p.players_journal_path(), p.region_store.journal_path()]
 
+func _backups_dir() -> String:
+	return BackupHost.backups_dir_for(root._persistence.server_save_dir)
+
+## Whether a snapshot copy is running. The chunk-record flush waits for it as it waits for a save: a region commit
+## during the copy would make the snapshot refuse itself (`SaveTxn.commits` moved) and a busy world never back up.
+func backup_running() -> bool:
+	return _backup_thread != null
+
+## Whether the boot integrity check is still reading. The chunk-record flush waits for it too: a region commit's rename
+## gap would read as a missing, "unparsable" file.
+func integrity_running() -> bool:
+	return _integrity_thread != null
+
+## #930 — the schedule counts from the newest snapshot on disk, not from process start: a server in a crash loop
+## (boot, autosave, crash) must not replace its last good hourly snapshot with a fresh one on every boot.
+func _seed_backup_last() -> void:
+	if _backup_last_seeded:
+		return
+	_backup_last_seeded = true
+	_backup_last = maxi(_backup_last, BackupHost.seed_last(_backups_dir(), int(Time.get_unix_time_from_system())))
+
 ## A completed save: an automatic snapshot once the last is old enough (dedicated server only; never a client).
 func _on_world_saved_backup() -> void:
 	if root._is_client or not root._is_server or _backup_hold:
 		return
+	_seed_backup_last()
 	var now := int(Time.get_unix_time_from_system())
 	if BackupHost.due(_backup_last, now, BackupHost.AUTO_GAP_SECS) and BackupHost.due(_backup_attempt, now, BackupHost.RETRY_GAP_SECS):
 		_start_backup("")
@@ -780,6 +806,7 @@ func _on_world_saved_backup() -> void:
 func _on_backup_requested(player_id: String) -> void:
 	if root._is_client:
 		return
+	_seed_backup_last()
 	if not BackupHost.due(_backup_last, int(Time.get_unix_time_from_system()), BackupHost.MANUAL_GAP_SECS):
 		GameBus.system_message.emit("chat.backup_wait", [], player_id)
 		return
@@ -806,8 +833,10 @@ func _start_backup(reply_to: String) -> bool:
 		GameBus.system_message.emit("chat.backup_started", [], reply_to)
 	return true
 
-## Per frame: report a finished snapshot.
+## Per frame: report a finished snapshot, and a finished boot integrity check.
 func poll_backup() -> void:
+	if _integrity_thread != null and not _integrity_thread.is_alive():
+		finish_integrity_check()
 	if _backup_thread == null or _backup_thread.is_alive():
 		return
 	finish_backup()
@@ -818,20 +847,60 @@ func finish_backup() -> void:
 		return
 	var r: Dictionary = _backup_thread.wait_to_finish()
 	_backup_thread = null
-	if int(r["err"]) == OK:
+	note_backup_result(r)
+
+## Book a finished run (`BackupHost.run`'s result): the schedule, the log and the admin's reply.
+## #930: ERR_BUSY (a journal appeared, or a commit ran during the copy) is transient. It is logged as a note, not an
+## error, and it does not use up the `RETRY_GAP_SECS` wait: the next completed save tries again.
+func note_backup_result(r: Dictionary) -> void:
+	var err := int(r.get("err", OK))
+	var line := BackupHost.result_line(r)
+	if err == OK:
 		_backup_last = _backup_attempt
-		print("[Backup] snapshot %s taken, %d pruned" % [r["stamp"], (r["pruned"] as Array).size()])
-		if _backup_reply_to != "":
-			GameBus.system_message.emit("chat.backup_done", [], _backup_reply_to)
+		_backup_attempt = 0
+		print(line)
+	elif BackupHost.transient(err):
+		_backup_attempt = 0
+		print(line)
 	else:
-		Diag.error("[Backup] snapshot %s failed — %s" % [r["stamp"], error_string(int(r["err"]))])
-		if _backup_reply_to != "":
-			GameBus.system_message.emit("chat.backup_failed", [], _backup_reply_to)
+		Diag.error(line)
+	if _backup_reply_to != "":
+		var key := "chat.backup_done" if err == OK else ("chat.backup_busy" if BackupHost.transient(err) else "chat.backup_failed")
+		GameBus.system_message.emit(key, [], _backup_reply_to)
 	_backup_reply_to = ""
 
-## Boot: report every broken player, account or region file and the verified snapshot that holds it. Never repairs.
+## Boot: report every broken world, player or region file and the verified snapshot that holds it. Never repairs.
+## Synchronous; the server boot uses `start_integrity_check`, which runs it on a worker.
 func check_save_integrity() -> Array:
-	var problems := BackupStore.integrity_check(root._persistence.server_save_dir, BackupHost.backups_dir_for(root._persistence.server_save_dir))
+	var problems := BackupStore.integrity_check(root._persistence.server_save_dir, _backups_dir())
+	for line in BackupHost.integrity_lines(problems):
+		Diag.error(line)
+	return problems
+
+## #930 — the boot check on a worker thread, started after crash recovery (`load_world_records`) so a save that was
+## interrupted and rolled back is not reported as broken. While a journal is still there (a rollback that did not
+## finish) the check is skipped: the files are knowingly mid-write. False when it did not start.
+func start_integrity_check() -> bool:
+	if _integrity_thread != null:
+		return false
+	for j in _backup_journals():
+		if FileAccess.file_exists(str(j)):
+			print("[Backup] boot integrity check skipped: a save journal is still in place (%s)" % str(j))
+			return false
+	_integrity_thread = Thread.new()
+	var job := BackupStore.integrity_check.bind(root._persistence.server_save_dir, _backups_dir())
+	if _integrity_thread.start(job) != OK:
+		_integrity_thread = null
+		return false
+	return true
+
+## Wait for the boot check (if running) and log what it found. Called per frame once it is done, before every save and
+## at shutdown. The problems found, `[]` when none or when no check was running.
+func finish_integrity_check() -> Array:
+	if _integrity_thread == null:
+		return []
+	var problems: Array = _integrity_thread.wait_to_finish()
+	_integrity_thread = null
 	for line in BackupHost.integrity_lines(problems):
 		Diag.error(line)
 	return problems
