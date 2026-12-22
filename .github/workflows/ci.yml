@@ -129,7 +129,7 @@ jobs:
   native-linux:
     name: Native builder (linux)
     # Its own job, not a leg of the matrix below: the jobs that run the Linux binary (native-suite,
-    # playtest, export-native) need only this one, so they no longer wait for the macOS build.
+    # playtest, export-native) need only this one, so they do not wait for the Windows build.
     # A manual dispatch skips this job (the manual crowd stress run is in perf.yml).
     needs: changes
     if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.light != 'true'
