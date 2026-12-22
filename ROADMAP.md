@@ -87,7 +87,7 @@ work in order.
 
 Why this order:
 
-- **382–400 added (review, 2026-12-22).** A repository review found 32 issues (#944–#974; finding 10, the unprotected `main`, is #620/Phase 252, which needs the owner). The Critical and High ones, 382–388 (trade dupes, lost worlds and backups, teleport and far edits, save races, the bake reload, terrain parity), come right after 362, before the playtest set: they lose players' data or let one player rob another. The Medium and Low ones, 389–400, follow the playtest set. 396 waits for the owner's design call.
+- **382–400 added (review, 2026-12-22).** A repository review found 32 issues (#944–#974; finding 10, the unprotected `main`, is #620 (done Phase 252 left it to the owner)). The Critical and High ones, 382–388 (trade dupes, lost worlds and backups, teleport and far edits, save races, the bake reload, terrain parity), come right after 362, before the playtest set: they lose players' data or let one player rob another. The Medium and Low ones, 389–400, follow the playtest set (after 381) and come before 341. 396 waits for the owner's design call.
 
 - **368–381 added first, 362 reopened (owner, 2026-12-21).** The tenth playtest set, placed before every open phase.
   Blockers first: 368 (a pick cannot mine the new stone boulders), 369 (a tutorial step whose goal was met earlier
