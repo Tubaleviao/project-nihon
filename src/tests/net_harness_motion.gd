@@ -41,6 +41,10 @@ func forged_motion_refused(h: Node) -> void:
 			"position": [at.x, 2.0, at.z], "normal": [4000.0, 0.0, 0.0] })
 		var high: bool = await _pulled_back(h, at + Vector3(0.0, 400.0, 0.0))
 		var far: bool = await _pulled_back(h, at + Vector3(500.0, 0.0, 0.0))
+		# The host let the jump go as far as one second's walk: stand the body back at the meeting point for the next step.
+		await h._await_settle(net.TELEPORT_PENDING_MSEC / 1000.0 + 0.5)
+		var ground: float = h._root._voxel.get_voxel_height_at(Vector2(at.x, at.z))
+		player.place_at_world_pos(h.WorldPos.from_world(at.x, ground + 1.0, at.z))
 		h._report_position()
 		ok = high and far
 		why = "height=%s jump=%s" % [high, far]
