@@ -487,7 +487,7 @@ func _bank_all(inventory: Node, player_id: String, units: Dictionary, at: Vector
 			GameBus.block_mined.emit(str(m), banked, at)
 			GameBus.resource_gathered.emit(player_id, str(m), banked)
 			if s.is_authoritative:
-				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked)
+				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked * VoxelDig.slabs_per_item(str(m)))
 	return out
 
 ## Append the op's spans to the logs: every removed span, then every added one (a filled span names its `fill`), and

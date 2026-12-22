@@ -109,12 +109,13 @@ func _test_each_kind() -> void:
 	var at := func(tx: int, y: float) -> Vector3: return Vector3(float(tx) * 0.5 + 0.25, y, 2.0 * 0.5 + 0.25)
 
 	# Gathering: a natural block mined into the pack grows its family's skill.
+	reg.get_record("p1")["dig_remainder"] = { "Soil": 0.99 }   # Phase 370: one slab is a part of an item, this one completes it
 	var before := _xp(reg)
 	var m: Dictionary = v.mine_block(at.call(10, 2.0), Vector3.UP, "p1")
 	assert_true(bool(m["success"]) and int(m["quantity"]) > 0, "p1 mines natural ground")
 	var row := WorkSkills.gather_row(str(m["material"]))
-	assert_eq(_gained(before, _xp(reg)), { "p1": { str(row["skill"]): int(row["xp"]) * int(m["quantity"]) } },
-		"mining %s grows %s once per unit banked" % [m["material"], row["skill"]])
+	assert_eq(_gained(before, _xp(reg)), { "p1": { str(row["skill"]): int(row["xp"]) * int(m["quantity"]) * preload("res://src/terrain/voxel_dig.gd").slabs_per_item(str(m["material"])) } },
+		"mining %s grows %s once per slab the banked items stand for" % [m["material"], row["skill"]])
 
 	# Building: each placed block.
 	before = _xp(reg)

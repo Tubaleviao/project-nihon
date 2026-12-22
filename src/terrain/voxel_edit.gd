@@ -140,6 +140,8 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		quantity = int(plan["quantity"])   # the share the block's durability and the dismantler's skill allow
 	elif not natural and verdict == "destroy":
 		quantity = 0   # a destroyer gets nothing (`StructureDurability.destroyerGets`)
+	if vein.is_empty():
+		quantity = _dig.bank_slabs(player_id, material, quantity)   # Phase 370: a slab of soil is part of an item
 	s._append_edit(tile, { "op": "remove", "bottom": span["bottom"], "top": span["top"] })
 	if verdict == "dismantle" or verdict == "destroy":
 		s.structures.commit_mine(plan)
@@ -179,7 +181,7 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 	# back from counting as gathering).
 	if s.is_authoritative:
 		if natural and banked:
-			WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(material), quantity)
+			WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(material), quantity * VoxelDig.slabs_per_item(material))
 		elif verdict == "dismantle":
 			var worker := str(plan.get("player_id", player_id))
 			if worker != "" and str(plan.get("placed_by", "")) == worker:
@@ -371,8 +373,10 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 		GameBus.structure_resolved.emit(str(plan.get("player_id", player_id)), "place", false, "%s_required" % needed)
 		return false
 	if inventory != null and inventory.has_method("drop_item"):
-		if not inventory.drop_item(chosen, 1):
+		var cost: Dictionary = _dig.place_cost(player_id, chosen)   # Phase 370: a slab of soil costs its share of an item
+		if int(cost["need"]) > 0 and not inventory.drop_item(chosen, int(cost["need"])):
 			return false
+		_dig.keep_remainder(player_id, chosen, float(cost["remainder"]))
 
 	s._append_edit(tile, { "op": "add", "bottom": span["bottom"], "top": span["top"], "material": chosen })
 	if s.structures != null:

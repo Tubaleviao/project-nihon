@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 370 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -46,43 +46,42 @@ work in order.
 | 5 | 386 | A disconnect saves the newest state, on both sides |
 | 6 | 387 | The planet bake loads once per world |
 | 7 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 8 | 370 | A shovel digs a handful, not a cartload |
-| 9 | 371 | E skins a carcass |
-| 10 | 372 | Every gathered item shows in the chat |
-| 11 | 373 | A small sign when experience is earned |
-| 12 | 374 | Respawn moves to the game options |
-| 13 | 375 | The Barber opens only at a Stylist Bench |
-| 14 | 376 | Your bed and your benches on the world map |
-| 15 | 377 | A dead creature lies on its side |
-| 16 | 378 | A skinned carcass leaves its bones |
-| 17 | 379 | A smaller head |
-| 18 | 380 | A forge that looks like a forge |
-| 19 | 381 | Tools and weapons held the way they are held |
-| 20 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 21 | 390 | Shared state stays bounded |
-| 22 | 391 | A clan's chests and doors belong to the clan |
-| 23 | 392 | A server list you can trust |
-| 24 | 393 | Gates that gate |
-| 25 | 394 | Keys and handshakes, hardened |
-| 26 | 395 | Traders see their pack after a trade |
-| 27 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 28 | 397 | Client strings are throttled and parsed safely |
-| 29 | 398 | Native edge cases, proven or closed |
-| 30 | 399 | Workflow hygiene |
-| 31 | 400 | Docs that match the repository |
-| 32 | 341 | Eating, drinking and cooking: food and potions do something |
-| 33 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 34 | 338 | Farming: tilled soil, seeds and a harvest |
-| 35 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 36 | 348 | Creatures keep hours: day, night and dusk activity |
-| 37 | 350 | Light in the dark: torches, campfires and lanterns |
-| 38 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 39 | 345 | Blocking players and letters to offline friends |
-| 40 | 346 | Rebind every control from the controls window |
-| 41 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 42 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 43 | 351 | Signs: placed boards that carry a short text |
-| 44 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 8 | 371 | E skins a carcass |
+| 9 | 372 | Every gathered item shows in the chat |
+| 10 | 373 | A small sign when experience is earned |
+| 11 | 374 | Respawn moves to the game options |
+| 12 | 375 | The Barber opens only at a Stylist Bench |
+| 13 | 376 | Your bed and your benches on the world map |
+| 14 | 377 | A dead creature lies on its side |
+| 15 | 378 | A skinned carcass leaves its bones |
+| 16 | 379 | A smaller head |
+| 17 | 380 | A forge that looks like a forge |
+| 18 | 381 | Tools and weapons held the way they are held |
+| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 20 | 390 | Shared state stays bounded |
+| 21 | 391 | A clan's chests and doors belong to the clan |
+| 22 | 392 | A server list you can trust |
+| 23 | 393 | Gates that gate |
+| 24 | 394 | Keys and handshakes, hardened |
+| 25 | 395 | Traders see their pack after a trade |
+| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 27 | 397 | Client strings are throttled and parsed safely |
+| 28 | 398 | Native edge cases, proven or closed |
+| 29 | 399 | Workflow hygiene |
+| 30 | 400 | Docs that match the repository |
+| 31 | 341 | Eating, drinking and cooking: food and potions do something |
+| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 33 | 338 | Farming: tilled soil, seeds and a harvest |
+| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 35 | 348 | Creatures keep hours: day, night and dusk activity |
+| 36 | 350 | Light in the dark: torches, campfires and lanterns |
+| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 38 | 345 | Blocking players and letters to offline friends |
+| 39 | 346 | Rebind every control from the controls window |
+| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 42 | 351 | Signs: placed boards that carry a short text |
+| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -2791,6 +2790,12 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 (`VoxelDig.yield_of`): about 56 Soil a dig. Soil weighs 1.5 kg an item (its `density`,
 `fabric/world/materials/soils.js`) and a fresh pack carries 40 kg (`carryCapacityKg`, base strength,
 `fabric/gameplay/attributes.js`), so a fresh pack holds about 26 Soil.
+
+**Done.** Every soil-family material (Soil, Sand, Grass, Snow…) has a `unitVolume` override of 1.5 m³ in `fabric/gameplay/dig_brushes.js`: a stone shovel's novice dig in flat ground cuts 1.66 m³ and gives 1 item, a 1.5 m brush about 9. (1.5 rather than the brush's whole 1.77 m³, because the cut rounds to 53 of its 56 slabs and a dig would often have given nothing.) Rock and ore keep the slab. The hole keeps its size. `maxItemsPerDig` caps what one dig gives per tool category, at the brush's own radius and at `radiusCap`, and the validator fails a table past it.
+
+- Placing a soil slab costs its share of an item (`VoxelDig.place_cost`, 48 slabs an item) and taking one back returns the same share (`bank_slabs`), through the player's saved dig remainder, so a volume dug, filled, placed or dismantled always counts the same.
+- Skill XP and research points stay per slab of ground worked (`slabs_per_item`), so digging teaches what it did.
+- Tests in `dig_brush_tests.gd` (one dig gives the target, 20 digs fit a 40 kg pack, rock unchanged, slab cost and return) and `tools/check_dig_brush.js` (a table over the cap).
 
 - Soil, sand and other loose ground give far fewer items per dig: a per-material `unitVolume` override in the fabric
   (`overrides.Soil` and the other soils) sized so a stone shovel's tier-0 dig gives 1 item (`unitVolume` about the

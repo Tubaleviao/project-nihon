@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:89331a5dd29bbe67d06a0828ce4cfa99d2389e3c3051ef5604e23c00b7f3b494",
+  "schemaHash": "sha256:b2e71773e51776ac3c11d3857b1c49e3a859730b90240c033fdabc86497d3e80",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -51960,7 +51960,34 @@
             "pii": false,
             "defaultValue": {
               "default": 0.03125,
-              "overrides": {}
+              "overrides": {
+                "Grass": 1.5,
+                "Soil": 1.5,
+                "Sand": 1.5,
+                "Snow": 1.5
+              }
+            }
+          },
+          "maxItemsPerDig": {
+            "name": "maxItemsPerDig",
+            "type": "json",
+            "description": "Most items of one material one dig may give, by tool category: { hands | pick | shovel: { novice (the brush radius), cap (radiusCap) } } (Phase 370)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "hands": {
+                "novice": 1,
+                "cap": 10
+              },
+              "shovel": {
+                "novice": 2,
+                "cap": 10
+              },
+              "pick": {
+                "novice": 17,
+                "cap": 453
+              }
             }
           }
         },

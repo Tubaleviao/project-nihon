@@ -72,6 +72,39 @@ static func unit_cells(material: String) -> float:
 	var vol := float((d.get("overrides", {}) as Dictionary).get(material, d.get("default", SLAB_M3)))
 	return maxf(vol, 1.0e-6) / SLAB_M3
 
+## Phase 370 — whole slabs one item of `material` stands for (1 for rock, ore and wood). Skill XP and research points stay
+## per slab of ground worked, so counting soil by the shovelful changed the items only.
+static func slabs_per_item(material: String) -> int:
+	return maxi(1, roundi(unit_cells(material)))
+
+## Phase 370 — host: what placing one slab of `material` takes from the pack, `{ need, remainder }`: a whole item, or for a
+## material counted by a larger unit its share of one, the rest of the last item broken into staying in the player's remainder.
+func place_cost(player_id: String, material: String) -> Dictionary:
+	var uc := unit_cells(material)
+	if uc <= 1.0:
+		return { "need": 1, "remainder": -1.0 }
+	var have := float(_remainders_of(player_id).get(material, 0.0))
+	var need := maxi(int(ceilf(1.0 / uc - have - EPS)), 0)
+	return { "need": need, "remainder": clampf(have + float(need) - 1.0 / uc, 0.0, 1.0 - EPS) }
+
+func keep_remainder(player_id: String, material: String, remainder: float) -> void:
+	if remainder < 0.0:
+		return
+	var rem := _remainders_of(player_id)
+	rem[material] = remainder
+	_store_remainders(player_id, rem)
+
+## Phase 370 — host: the items `slabs` single slabs of `material` give back (a dismantled block, a one-slab dig). The part of
+## an item is kept in the player's remainder, as a brush dig's is, so a slab never gives more than placing it took.
+func bank_slabs(player_id: String, material: String, slabs: int) -> int:
+	var uc := unit_cells(material)
+	if uc <= 1.0 or slabs <= 0:
+		return slabs
+	var total := float(_remainders_of(player_id).get(material, 0.0)) + float(slabs) / uc
+	var qty := int(floorf(total + EPS))
+	keep_remainder(player_id, material, maxf(total - float(qty), 0.0))
+	return qty
+
 # --- wire ---------------------------------------------------------------------
 
 static func encode(op: Dictionary, tool_name: String, deplete: Variant) -> String:
@@ -388,7 +421,7 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 			GameBus.block_mined.emit(str(m), banked, world_pos)
 			GameBus.resource_gathered.emit(player_id, str(m), banked)
 			if s.is_authoritative:
-				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked)
+				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked * slabs_per_item(str(m)))
 		if qty > best_qty:
 			best_qty = qty
 			best = str(m)
