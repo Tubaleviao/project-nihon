@@ -9,6 +9,7 @@ extends RefCounted
 ## string key is built per chunk. `save` is static and touches no node, so it can run on a worker
 ## given an immutable snapshot (`snapshot`).
 
+const SaveTxn := preload("res://src/persistence/save_txn.gd")
 const Diag := preload("res://src/core/diag.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 
@@ -133,16 +134,8 @@ static func decode(text: String, seed_v: int) -> Variant:
 ## Write atomically (tmp file then rename). Safe on a worker thread: it reads only its arguments.
 static func save(path: String, chunks: Array, seed_v: int, waypoints: Array = []) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
+	if SaveTxn.replace_text(path, encode(chunks, seed_v, waypoints)) != OK:
 		Diag.warn("[RevealedStore] cannot write %s" % path)
-		return false
-	f.store_string(encode(chunks, seed_v, waypoints))
-	f.close()
-	if DirAccess.rename_absolute(tmp, path) != OK:
-		DirAccess.remove_absolute(tmp)
-		Diag.warn("[RevealedStore] cannot replace %s" % path)
 		return false
 	return true
 
