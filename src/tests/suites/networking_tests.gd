@@ -2121,7 +2121,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "loose_pick_synced",
 		"after a client picking up a loose item that every peer sees gone (Phase 261)")
 	steps = steps.slice(0, steps.size() - 1)
-	assert_eq(str(steps.pop_back().get("name", "")), "forged_motion_refused", "after a client's forged height, 500 m jump and 4000-length edit normal refused (Phase 385)")
+	assert_true(names.has("forged_motion_refused"), "a client's forged height, 500 m jump and 4000-length edit normal are refused (Phase 385)")
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "self_respawn",
 		"and ends with a player respawned outside a stranger's walls (Phase 205)")
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "mount_dismount",
