@@ -256,6 +256,9 @@ func _test_stream_record_mid_build() -> void:
 	cm._loaded[key] = true
 	cm._dispatch_build(chunk)
 	assert_eq(cm._builds.size(), 1, "the build is on a worker")
+	for task_id in cm._builds.keys():   # the worker has read the generator, and its result has not landed yet
+		while not WorkerThreadPool.is_task_completed(task_id):
+			OS.delay_msec(1)
 	voxel._guess_heightmaps[key] = natural   # what a neighbour's seam guessed for it
 	ChunkRecordsScript.set_record(chunk, {"b": "TemperateForest", "h": [30.0, 31.0, 32.0, 33.0], "v": TerrainSlice.WORLDGEN_VERSION})
 	cm._m1.on_records_synced([chunk], [])
