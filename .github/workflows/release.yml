@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a `v*` tag builds the native extension on the three platforms, exports the game with the
+# Pushing a `v*` tag builds the native extension on Linux and Windows, exports the game with the
 # binaries bundled, plays the bot's `create`, `walk` and `mine` steps on the Linux export and attaches
 # everything to a GitHub Release. Nothing is committed to git or LFS.
 #
@@ -38,7 +38,7 @@ permissions:
 
 jobs:
   version:
-    # First and cheap, so a wrong tag or a missing changelog entry fails before the three native builds.
+    # First and cheap, so a wrong tag or a missing changelog entry fails before the native builds.
     name: Version and changelog
     runs-on: ubuntu-latest
     outputs:
@@ -103,7 +103,7 @@ jobs:
         include:
           - { name: linux, os: ubuntu-latest, scons: "platform=linux arch=x86_64" }
           - { name: windows, os: windows-latest, scons: "platform=windows arch=x86_64" }
-          - { name: macos, os: macos-latest, scons: "platform=macos arch=universal" }
+          # No macOS: macos-latest runners are scarce and held up the pipeline, so releases ship Linux and Windows.
     env:
       SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
@@ -185,16 +185,14 @@ jobs:
           sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers \
             libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libasound2t64 libfontconfig1
 
-      - name: Export the three presets
+      - name: Export the Linux and Windows presets
         run: |
-          mkdir -p build/linux build/windows build/macos
+          mkdir -p build/linux build/windows
           /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . --import || true
           /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . --export-release "Linux" build/linux/nihon.x86_64
           /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . --export-release "Windows Desktop" build/windows/nihon.exe
-          /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . --export-release "macOS" build/macos/nihon.zip
           test -s build/linux/nihon.x86_64
           test -s build/windows/nihon.exe
-          test -s build/macos/nihon.zip
 
       - name: Play create, walk and mine on the Linux export
         # Phase 255 — a broken export never becomes a release. "Linux Playtest" is the Linux preset plus the
@@ -229,10 +227,8 @@ jobs:
           cp build/bake/planet_* dist/
           tar -czf "dist/nihon-linux-${RELEASE_NAME}.tar.gz" -C build/linux .
           (cd build/windows && zip -qr "../../dist/nihon-windows-${RELEASE_NAME}.zip" .)
-          cp build/macos/nihon.zip "dist/nihon-macos-${RELEASE_NAME}.zip"
           tar -czf "dist/nihon-native-linux-${RELEASE_NAME}.tar.gz" -C native-binaries/native-linux .
           (cd native-binaries/native-windows && zip -qr "../../dist/nihon-native-windows-${RELEASE_NAME}.zip" .)
-          (cd native-binaries/native-macos && zip -qr "../../dist/nihon-native-macos-${RELEASE_NAME}.zip" .)
           ls -l dist
 
       - name: Upload the packages

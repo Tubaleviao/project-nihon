@@ -286,10 +286,10 @@ place, `application/config/version` in `project.godot` (the main menu shows it i
    (`tools/check_assets_pin.sh`, reading that repo with the `ASSETS_DEPLOY_KEY` secret, the private half of
    a read-only SSH deploy key on it), because players' `assets.pck` is built from the release's pin: bump
    the pointer in an `assets-prod:` pull request first. Run `tools/check_assets_pin.sh` before tagging to check.
-5. Watch the run (`gh run watch`). It builds the native library on three platforms (reusing the SCons
-   object caches CI saved on `main`, so unchanged `native/` sources only link), exports Linux, Windows
-   and macOS, plays the bot's `create`, `walk` and `mine` steps on the Linux export under xvfb, and only
-   then creates the GitHub Release with six assets (three games, three native libraries).
+5. Watch the run (`gh run watch`). It builds the native library on Linux and Windows (reusing the SCons
+   object caches CI saved on `main`, so unchanged `native/` sources only link), exports Linux and
+   Windows, plays the bot's `create`, `walk` and `mine` steps on the Linux export under xvfb, and only
+   then creates the GitHub Release with four assets (two games, two native libraries).
 6. Smoke-test each download on its platform: it starts, the menu shows the new version, a new world loads.
    File what breaks as an issue against the release.
 

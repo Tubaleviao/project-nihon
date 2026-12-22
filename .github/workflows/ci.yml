@@ -189,8 +189,7 @@ jobs:
         include:
           - { name: windows, os: windows-latest, scons: "platform=windows arch=x86_64" }
           # No macOS leg: macos-latest runners queue for a long time and held up every pull request.
-          # CI's macOS export ships without the native dylib (the game falls back to the GDScript chunk
-          # builder); release.yml still builds the macOS binary for tagged releases.
+          # The game no longer ships for macOS (release.yml builds Linux and Windows only).
     env:
       SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
@@ -945,10 +944,10 @@ jobs:
           grep -q "\[World\] first ring built" /tmp/export-native.log
 
   build:
-    name: Linux, Windows and macOS exports
+    name: Linux and Windows exports
     needs: [native-linux, native, native-suite, godot-tests, server-boot, host-boot, fabric, net-harness, registry-harness, playtest]
-    # Pull requests export all three presets too (under a minute), so a preset only the main build used
-    # (the macOS one, Phase 166) cannot break main on merge; only main uploads the builds.
+    # Pull requests export both presets too (under a minute), so a preset cannot break main on merge;
+    # only main uploads the builds.
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
@@ -978,20 +977,18 @@ jobs:
           unzip -o /tmp/godot/templates.tpz -d /tmp/godot/templates
           cp -r /tmp/godot/templates/templates/* ~/.local/share/godot/export_templates/4.7.stable/
 
-      - name: Export the Linux, Windows and macOS presets
+      - name: Export the Linux and Windows presets
         env:
           # A pull request's native builders compile only template_debug (see `native`), so a PR checks
           # every preset with a debug export; main exports release.
           EXPORT_MODE: ${{ github.event_name == 'pull_request' && '--export-debug' || '--export-release' }}
         run: |
-          mkdir -p build/linux build/windows build/macos
+          mkdir -p build/linux build/windows
           /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . --import || true
           /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . "$EXPORT_MODE" "Linux" build/linux/nihon.x86_64
           /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . "$EXPORT_MODE" "Windows Desktop" build/windows/nihon.exe
-          /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . "$EXPORT_MODE" "macOS" build/macos/nihon.zip
           test -s build/linux/nihon.x86_64
           test -s build/windows/nihon.exe
-          test -s build/macos/nihon.zip
 
       - name: Upload the Linux build
         if: github.event_name == 'push'
@@ -1006,10 +1003,3 @@ jobs:
         with:
           name: nihon-windows
           path: build/windows/
-
-      - name: Upload the macOS build
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: nihon-macos
-          path: build/macos/
