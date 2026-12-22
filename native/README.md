@@ -26,8 +26,8 @@ cd native && scons platform=linux target=template_debug     # the editor and the
 cd native && scons platform=linux target=template_release   # release exports load this one
 ```
 
-Binaries land in `native/bin/` (gitignored; CI builds Linux, Windows and macOS universal and a `v*` tag
-attaches them to a GitHub Release). The loader picks the `debug` or `release` library by
+Binaries land in `native/bin/` (gitignored; CI builds Linux and Windows, and a `v*` tag attaches them to a
+GitHub Release; macOS is not built or shipped). The loader picks the `debug` or `release` library by
 `OS.is_debug_build()`: the editor binary and debug exports load `template_debug`, release exports
 `template_release`. A local run with a library older than `native/src` falls back (the log says so);
 rebuild before measuring.
