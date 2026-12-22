@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 388 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -45,44 +45,43 @@ work in order.
 | 4 | 385 | The host checks where players go and what they reach |
 | 5 | 386 | A disconnect saves the newest state, on both sides |
 | 6 | 387 | The planet bake loads once per world |
-| 7 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 8 | 370 | A shovel digs a handful, not a cartload |
-| 9 | 371 | E skins a carcass |
-| 10 | 372 | Every gathered item shows in the chat |
-| 11 | 373 | A small sign when experience is earned |
-| 12 | 374 | Respawn moves to the game options |
-| 13 | 375 | The Barber opens only at a Stylist Bench |
-| 14 | 376 | Your bed and your benches on the world map |
-| 15 | 377 | A dead creature lies on its side |
-| 16 | 378 | A skinned carcass leaves its bones |
-| 17 | 379 | A smaller head |
-| 18 | 380 | A forge that looks like a forge |
-| 19 | 381 | Tools and weapons held the way they are held |
-| 20 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 21 | 390 | Shared state stays bounded |
-| 22 | 391 | A clan's chests and doors belong to the clan |
-| 23 | 392 | A server list you can trust |
-| 24 | 393 | Gates that gate |
-| 25 | 394 | Keys and handshakes, hardened |
-| 26 | 395 | Traders see their pack after a trade |
-| 27 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 28 | 397 | Client strings are throttled and parsed safely |
-| 29 | 398 | Native edge cases, proven or closed |
-| 30 | 399 | Workflow hygiene |
-| 31 | 400 | Docs that match the repository |
-| 32 | 341 | Eating, drinking and cooking: food and potions do something |
-| 33 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 34 | 338 | Farming: tilled soil, seeds and a harvest |
-| 35 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 36 | 348 | Creatures keep hours: day, night and dusk activity |
-| 37 | 350 | Light in the dark: torches, campfires and lanterns |
-| 38 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 39 | 345 | Blocking players and letters to offline friends |
-| 40 | 346 | Rebind every control from the controls window |
-| 41 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 42 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 43 | 351 | Signs: placed boards that carry a short text |
-| 44 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 7 | 370 | A shovel digs a handful, not a cartload |
+| 8 | 371 | E skins a carcass |
+| 9 | 372 | Every gathered item shows in the chat |
+| 10 | 373 | A small sign when experience is earned |
+| 11 | 374 | Respawn moves to the game options |
+| 12 | 375 | The Barber opens only at a Stylist Bench |
+| 13 | 376 | Your bed and your benches on the world map |
+| 14 | 377 | A dead creature lies on its side |
+| 15 | 378 | A skinned carcass leaves its bones |
+| 16 | 379 | A smaller head |
+| 17 | 380 | A forge that looks like a forge |
+| 18 | 381 | Tools and weapons held the way they are held |
+| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 20 | 390 | Shared state stays bounded |
+| 21 | 391 | A clan's chests and doors belong to the clan |
+| 22 | 392 | A server list you can trust |
+| 23 | 393 | Gates that gate |
+| 24 | 394 | Keys and handshakes, hardened |
+| 25 | 395 | Traders see their pack after a trade |
+| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 27 | 397 | Client strings are throttled and parsed safely |
+| 28 | 398 | Native edge cases, proven or closed |
+| 29 | 399 | Workflow hygiene |
+| 30 | 400 | Docs that match the repository |
+| 31 | 341 | Eating, drinking and cooking: food and potions do something |
+| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 33 | 338 | Farming: tilled soil, seeds and a harvest |
+| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 35 | 348 | Creatures keep hours: day, night and dusk activity |
+| 36 | 350 | Light in the dark: torches, campfires and lanterns |
+| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 38 | 345 | Blocking players and letters to offline friends |
+| 39 | 346 | Rebind every control from the controls window |
+| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 42 | 351 | Signs: placed boards that carry a short text |
+| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3073,6 +3072,11 @@ Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstal
 ## Phase 388 — Native and GDScript terrain agree, and late terrain records rebuild
 
 For seeds ≥ 2³¹ the native builder offsets detail noise by the 64-bit seed while GDScript uses FastNoiseLite's 32-bit seed: beyond about 65 km the mesh and `get_height_at` differ by up to 5 m (half of fresh `--server` worlds). A generation record that arrives mid-build never rebuilds its chunk, and the native builder memoizes the planet size at startup. Review of 2026-12-22, issues #952, #960.
+
+**Done.** The native chunk builder offsets the detail noise's far cells by the noise object's own 32-bit seed, as `TerrainSlice.detail_of` does, instead of the raw 64-bit world seed (native version 16; `WORLDGEN_VERSION` 20, because unrecorded land beyond about 65 km changes for a seed at or past 2³¹; recorded chunks keep their record). Ground records a snapshot brings or drops go through `chunk_build_queue.gd` `on_records_synced`: every such chunk that is loaded rebuilds, built or still on a worker, a build in flight is superseded, the height map a neighbour's seam guessed for it is dropped, and a superseded build no longer stores its map in the disk cache. The native build config is kept per planet size.
+
+- `native_tests.gd`: heights and strips match the reference for three seeds past 2³¹ at 100 km; a world record without a circumference builds beyond 1,000 km as the reference after a boot on the fabric's planet.
+- `terrain_stream_tests.gd`: a record delivered while the chunk is on a worker is what the built chunk stands on, and a pruned one puts a built chunk back on the generator.
 
 - Both paths derive the same 32-bit noise seed (bump `WORLDGEN_VERSION` only if existing worlds change).
 - A record arriving during a build marks the chunk dirty for a rebuild; the planet size is read per world.

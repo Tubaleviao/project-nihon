@@ -392,18 +392,10 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 		var gen_result := ChunkRecordSync.apply(data.get("gen_records", {}))
 		if ChunkRecords.content_revision() != rev_before:
 			root._tree.resync_recorded_chunks()   # Phase 110 — a record may carry a budget or cleared trees
-		# A record that arrives after its chunk was built (a re-scope) changes the ground: rebuild it.
+		# A record that arrives after its chunk was built, or while it builds (a re-scope), changes the ground: rebuild it.
 		# A pruned record means its loaded chunk now draws from the generator: rebuild that too.
 		if root._chunk_manager != null:
-			var rebuilt := {}
-			for c in gen_result["changed"] + pruned:
-				if not rebuilt.has(c) and root._chunk_manager.is_chunk_built(c):
-					rebuilt[c] = true
-					root._chunk_manager.request_rebuild(c)
-			# #614: a record that moved a chunk's edge off the generator also rebuilds the coarse chunks round it,
-			# each once (`rebuilt` is shared, so one already rebuilt above is not asked again).
-			for c in gen_result["changed"]:
-				root._chunk_manager.rebuild_coarse_around(c, ChunkRecords.get_record(TerrainSlice.wrap_chunk(c)), rebuilt)
+			root._chunk_manager._m1.on_records_synced(gen_result["changed"], pruned)
 		if int(gen_result["dropped"]) > 0 or int(gen_result["refused"]) > 0:
 			Diag.warn("GameRoot: generation records: %d applied, %d dropped, %d refused" % [
 				int(gen_result["applied"]), int(gen_result["dropped"]), int(gen_result["refused"])])
