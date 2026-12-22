@@ -40,33 +40,54 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 362 | A progress bar for the research under way |
-| 2 | 370 | A shovel digs a handful, not a cartload |
-| 3 | 371 | E skins a carcass |
-| 4 | 372 | Every gathered item shows in the chat |
-| 5 | 373 | A small sign when experience is earned |
-| 6 | 374 | Respawn moves to the game options |
-| 7 | 375 | The Barber opens only at a Stylist Bench |
-| 8 | 376 | Your bed and your benches on the world map |
-| 9 | 377 | A dead creature lies on its side |
-| 10 | 378 | A skinned carcass leaves its bones |
-| 11 | 379 | A smaller head |
-| 12 | 380 | A forge that looks like a forge |
-| 13 | 381 | Tools and weapons held the way they are held |
-| 14 | 341 | Eating, drinking and cooking: food and potions do something |
-| 15 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 16 | 338 | Farming: tilled soil, seeds and a harvest |
-| 17 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 18 | 348 | Creatures keep hours: day, night and dusk activity |
-| 19 | 350 | Light in the dark: torches, campfires and lanterns |
-| 20 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 21 | 345 | Blocking players and letters to offline friends |
-| 22 | 346 | Rebind every control from the controls window |
-| 23 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 24 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 25 | 351 | Signs: placed boards that carry a short text |
-| 26 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 382 | Trades cannot create or steal goods |
+| 3 | 383 | A world that cannot be read is never overwritten |
+| 4 | 384 | Backups that keep days and weeks |
+| 5 | 385 | The host checks where players go and what they reach |
+| 6 | 386 | A disconnect saves the newest state, on both sides |
+| 7 | 387 | The planet bake loads once per world |
+| 8 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 9 | 370 | A shovel digs a handful, not a cartload |
+| 10 | 371 | E skins a carcass |
+| 11 | 372 | Every gathered item shows in the chat |
+| 12 | 373 | A small sign when experience is earned |
+| 13 | 374 | Respawn moves to the game options |
+| 14 | 375 | The Barber opens only at a Stylist Bench |
+| 15 | 376 | Your bed and your benches on the world map |
+| 16 | 377 | A dead creature lies on its side |
+| 17 | 378 | A skinned carcass leaves its bones |
+| 18 | 379 | A smaller head |
+| 19 | 380 | A forge that looks like a forge |
+| 20 | 381 | Tools and weapons held the way they are held |
+| 21 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 22 | 390 | Shared state stays bounded |
+| 23 | 391 | A clan's chests and doors belong to the clan |
+| 24 | 392 | A server list you can trust |
+| 25 | 393 | Gates that gate |
+| 26 | 394 | Keys and handshakes, hardened |
+| 27 | 395 | Traders see their pack after a trade |
+| 28 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 29 | 397 | Client strings are throttled and parsed safely |
+| 30 | 398 | Native edge cases, proven or closed |
+| 31 | 399 | Workflow hygiene |
+| 32 | 400 | Docs that match the repository |
+| 33 | 341 | Eating, drinking and cooking: food and potions do something |
+| 34 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 35 | 338 | Farming: tilled soil, seeds and a harvest |
+| 36 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 37 | 348 | Creatures keep hours: day, night and dusk activity |
+| 38 | 350 | Light in the dark: torches, campfires and lanterns |
+| 39 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 40 | 345 | Blocking players and letters to offline friends |
+| 41 | 346 | Rebind every control from the controls window |
+| 42 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 43 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 44 | 351 | Signs: placed boards that carry a short text |
+| 45 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **382–400 added (review, 2026-12-22).** A repository review found 32 issues (#944–#974; finding 10, the unprotected `main`, is #620/Phase 252, which needs the owner). The Critical and High ones, 382–388 (trade dupes, lost worlds and backups, teleport and far edits, save races, the bake reload, terrain parity), come right after 362, before the playtest set: they lose players' data or let one player rob another. The Medium and Low ones, 389–400, follow the playtest set. 396 waits for the owner's design call.
 
 - **368–381 added first, 362 reopened (owner, 2026-12-21).** The tenth playtest set, placed before every open phase.
   Blockers first: 368 (a pick cannot mine the new stone boulders), 369 (a tutorial step whose goal was met earlier
@@ -2984,6 +3005,191 @@ models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
 - Suite (`held_item_tests.gd`): each archetype's in-hand transform matches its fabric grip; at the idle and swing
   frames, the item's head is outside the body's capsule for every archetype.
 - The look is a visual check, filed as an issue (#938).
+
+## Phase 382 — Trades cannot create or steal goods
+
+Two Critical findings of the 2026-12-22 review. A negative quantity in an offer adds items instead of taking them, and an accept survives a changed offer, so a player can take the partner's goods for nothing. Review of 2026-12-22, issues #944, #945.
+
+- The host rejects any trade intent whose quantities are not positive integers, and `consume_items_with_durability` refuses a negative count.
+- `propose` and `counter_offer` clear both sides' `accepted`; resolving a trade checks both `give` and `want` against both packs.
+
+**Acceptance criteria**
+- Suite: a negative or zero quantity is refused and no pack changes; swap-after-accept leaves both packs unchanged until both accept the new offer.
+- `tools/net_harness.sh`: a two-client trade with a tampered offer is refused.
+
+## Phase 383 — A world that cannot be read is never overwritten
+
+A corrupt `world.json` boots a fresh world that the first save then overwrites (stations, clans, structures, chests and the roster are lost), and a failed write still replaces the good file. Review of 2026-12-22, issues #946, #956.
+
+- `_read_json` tells a missing file from an unreadable one. An unreadable world refuses to boot with a clear log line (or restores the newest good backup, behind a flag), and is never overwritten.
+- Every `store_*` result is checked; the temp file is renamed only after a successful flush (fsync where the platform has it); the `.bak` is kept until the next good save.
+
+**Acceptance criteria**
+- Suite: a truncated `world.json` does not boot a fresh world and the file's bytes are unchanged afterwards; a simulated write failure leaves the previous file in place.
+
+## Phase 384 — Backups that keep days and weeks
+
+`_pick` buckets snapshots by age from now, so the newest always wins day 0 and week 0 and nothing ever ages into day 1: backups keep about 6 hours, and after a 6–24 h outage the first new snapshot prunes every older one. Review of 2026-12-22, issues #947.
+
+- Buckets by calendar slot (or the oldest per bucket), so the daily and weekly generations fill as time passes.
+- An outage never prunes every older snapshot: the newest N pre-gap snapshots are kept.
+
+**Acceptance criteria**
+- Suite with a simulated clock: after 10 days of hourly snapshots the set holds hourly, daily and weekly generations; a 20 h gap keeps the pre-gap snapshots.
+
+## Phase 385 — The host checks where players go and what they reach
+
+Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, the first report after connecting is never capped, height is never checked), against the fabric's own `NoTeleportation` principle; and an unclamped edit normal lets a block be placed 1 km away. Review of 2026-12-22, issues #948, #949.
+
+- A relocation is accepted only to a host-known destination (bed, spawn, waystone, road travel); the first report is checked against the saved position; height is checked against the ground.
+- The host normalises the edit normal and runs the reach check on the final, shifted tile.
+
+**Acceptance criteria**
+- Suite / harness: a forged 500 m jump, a forged first report and a forged altitude are refused and the player is snapped back; an edit with a 4000-length normal is refused.
+
+## Phase 386 — A disconnect saves the newest state, on both sides
+
+The disconnect save races the threaded autosave, so an older player snapshot can land last (a dupe with an item hand-over); and a disconnect saves the player but not the world, so after a SIGTERM or crash chests and the trade partner roll back while the departed player keeps the goods. Review of 2026-12-22, issues #950, #957.
+
+- Player writes carry a generation; a write older than the last written generation is dropped (or the disconnect save waits for the in-flight autosave).
+- A disconnect after a hand-over saves both sides together (`SaveTxn`, as for friendships); SIGTERM runs a full save.
+
+**Acceptance criteria**
+- Suite: an autosave snapshot completed after the disconnect save does not replace it; a hand-over then SIGTERM leaves item counts conserved across both records.
+
+## Phase 387 — The planet bake loads once per world
+
+Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstalls the bake synchronously: a sha256 and a 500k-cell loop on the main thread while chunk workers read the same dictionary without a lock. Review of 2026-12-22, issues #951.
+
+- `set_world_seed` is a no-op for an unchanged seed; a new bake is built off-thread and published atomically.
+- The harness world gets a bake so the path is tested.
+
+**Acceptance criteria**
+- Suite: crossing an area-of-interest boundary does not reload the bake; harness: a baked world walks across a re-scope with no frame over budget.
+
+## Phase 388 — Native and GDScript terrain agree, and late terrain records rebuild
+
+For seeds ≥ 2³¹ the native builder offsets detail noise by the 64-bit seed while GDScript uses FastNoiseLite's 32-bit seed: beyond about 65 km the mesh and `get_height_at` differ by up to 5 m (half of fresh `--server` worlds). A generation record that arrives mid-build never rebuilds its chunk, and the native builder memoizes the planet size at startup. Review of 2026-12-22, issues #952, #960.
+
+- Both paths derive the same 32-bit noise seed (bump `WORLDGEN_VERSION` only if existing worlds change).
+- A record arriving during a build marks the chunk dirty for a rebuild; the planet size is read per world.
+
+**Acceptance criteria**
+- Suite: native/GDScript height parity for a seed ≥ 2³¹ at 100 km; a record delivered mid-build is reflected after the build; a pre-238 save beyond 1,000 km loads.
+
+## Phase 389 — Connection limits: handshake deadline, bounded dedup, one join
+
+Packet dedup keys on the client-chosen type string before the handshake (unbounded memory); there is no handshake or join deadline (64 idle connections fill every slot); `server_relay` is on and `_rpc_c2h` has no role guard; repeated `join_intent` rebuilds a full snapshot, unthrottled. Review of 2026-12-22, issues #953, #958.
+
+- Dedup only known types, after the handshake, in a bounded map; a handshake/join deadline drops idle peers.
+- `server_relay = false`; `_rpc_c2h` guards the role; one `join_intent` per connection.
+
+**Acceptance criteria**
+- Harness: 64 idle connections are dropped at the deadline and a real client then joins; junk type strings do not grow memory; a second `join_intent` is ignored.
+
+## Phase 390 — Shared state stays bounded
+
+The trade table never prunes and is deep-copied to every peer on each trade event; governance proposals are uncapped and never removed; market listings have no per-seller cap. Review of 2026-12-22, issues #954.
+
+- Finished trades are pruned and a peer is sent only its own trades; proposals are capped and expire; a per-seller listing cap in the fabric.
+
+**Acceptance criteria**
+- `npm run validate`; suite: 1000 finished trades leave the table empty; the caps refuse the next proposal/listing.
+
+## Phase 391 — A clan's chests and doors belong to the clan
+
+The placer stays the owner after leaving a clan, and picking the chest up spills its stock, so a former member can empty a clan chest; clan doors work the same way. Review of 2026-12-22, issues #955.
+
+- A clan-placed chest or door is owned by the clan; leaving drops the placer's rights; picking up a clan chest needs a clan role.
+
+**Acceptance criteria**
+- Suite: after leaving, the former member can neither open, pick up nor pass the clan's chest and door.
+
+## Phase 392 — A server list you can trust
+
+Listings carry unsigned addresses, so a relay host can list itself for someone else's server and see or lag every joiner; and a malicious registry, or someone on its plaintext connection, can crowd a server out with junk entries carrying a higher sequence number. Review of 2026-12-22, issues #959, #966.
+
+- A listing carries its address signed by the server's host key; sequence numbers are per key; the client checks the fingerprint it reaches against the listing.
+
+**Acceptance criteria**
+- Suite: a listing whose signature or key does not match is dropped; junk entries for another key cannot replace a server's entry.
+
+## Phase 393 — Gates that gate
+
+The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); macOS capacity cancels the native build in 11 of 33 main runs and Gate health ignores it; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
+
+- Timing relative to a calibration workload on the same runner; budget raises need a recorded cause.
+- `check_roadmap.js` parses the real tables and fails on zero rows; 356–358 fixed; done means merged into `main`.
+- macOS job retried; a cancelled required job is not green; `fail-fast: false` in the release matrix.
+- Visual checks labelled `human-verification`, outside the cap; functional Perf scenarios on every `main` push.
+
+**Acceptance criteria**
+- `check_roadmap.js` fails on a seeded contradiction; CI config passes actionlint; Gate health reports a cancelled job as red.
+
+## Phase 394 — Keys and handshakes, hardened
+
+Ed25519 verify accepts small-order and non-canonical keys (GDScript and native); the client acts on host packets before the DTLS certificate is verified; key backups accept any passphrase, PBKDF2 runs at 200k iterations (OWASP: 600k), and the host key file is made owner-only only after creation. Review of 2026-12-22, issues #965, #967, #968.
+
+- Reject small-order points and non-canonical encodings in both verifiers.
+- Drop host packets until the fingerprint check passes.
+- A minimum passphrase strength; 600k iterations, versioned so old backups open; the key file is created owner-only.
+
+**Acceptance criteria**
+- Suite: RFC 8032 / small-order test vectors on both verifiers; an old 200k backup restores; the host key file is never readable by others.
+
+## Phase 395 — Traders see their pack after a trade
+
+Traders' packs are not pushed to the client after a trade, so it shows the old inventory until something else syncs it. Review of 2026-12-22, issues #969.
+
+- Resolving a trade pushes both parties' inventories.
+
+**Acceptance criteria**
+- Harness: both clients' packs match the host right after a trade.
+
+## Phase 396 — Lockpicking XP from a chest you own (owner's call)
+
+Lockpicking XP has no per-lock cap, so an alt's chest is an endless farm. **Whether to cap it is a design call for the owner**; the phase waits for that decision (record it in the issue). Review of 2026-12-22, issues #970.
+
+- If capped: a per-lock XP cap in the fabric, like the per-creature combat cap, and no XP for a lock placed by the same key.
+
+**Acceptance criteria**
+- `npm run validate`; suite: XP stops at the cap for one lock.
+
+## Phase 397 — Client strings are throttled and parsed safely
+
+Log lines that carry client strings are unthrottled, and `int()`/`float()` on non-numbers raise SCRIPT ERRORs. Review of 2026-12-22, issues #971.
+
+- Client strings in logs are truncated and rate-limited; numeric fields are validated (`is_valid_int`/`is_valid_float`) before conversion.
+
+**Acceptance criteria**
+- Suite: a flood of junk strings writes a bounded number of log lines; non-numeric fields are refused with no SCRIPT ERROR.
+
+## Phase 398 — Native edge cases, proven or closed
+
+Unproven: a bad cache entry can free physics shapes off the main thread; an unbounded buffer can come from a damaged save; fused multiply-adds on arm64 may break bit-parity. Review of 2026-12-22, issues #972.
+
+- Each is proven with a test or ruled out with a recorded reason; shape frees deferred to the main thread; buffer sizes from saves capped; `-ffp-contract=off` for the native build.
+
+**Acceptance criteria**
+- Suite: a corrupt cache entry and an oversized save buffer are refused; an arm64 CI parity check (or recorded reason).
+
+## Phase 399 — Workflow hygiene
+
+Actions still on Node 20 (end-of-life); mutable action tags and no Dependabot; actionlint installed with `curl | bash`; no `permissions:` blocks; Godot downloaded without a cache or checksum. Review of 2026-12-22, issues #973.
+
+- Bump actions and pin them by SHA, with Dependabot for actions; actionlint from a pinned release with a checksum; least-privilege `permissions:`; Godot cached and sha256-checked.
+
+**Acceptance criteria**
+- actionlint passes; every workflow has `permissions:`; a wrong Godot checksum fails the job.
+
+## Phase 400 — Docs that match the repository
+
+README Status still says "220+ phases"; #817 is open though Pages and Discussions are live; the perf baseline doc is stale; `package.json` says 0.0.1 instead of 0.4.0. Review of 2026-12-22, issues #974.
+
+- Update each; close #817; a check that `package.json` matches the latest release tag.
+
+**Acceptance criteria**
+- The version check passes in CI.
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench (done)
 
