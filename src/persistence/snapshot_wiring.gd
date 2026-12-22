@@ -112,7 +112,10 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 	# is shipped only on the handshake snapshot — an AOI re-scope omits the keys
 	# entirely, so the client keeps the state it already holds.
 	if PersistenceSlice.snapshot_carries_own_record(include_own_record, player_id):
-		snapshot.merge(snapshot_own_record(player_id))
+		var own := snapshot_own_record(player_id)
+		snapshot.merge(own)
+		if WorldPos.is_wire(own["player"]["position"]):   # Phase 385: the peer's first report is judged from here
+			root._networking._m2.motion.note_joined(peer_id, WorldPos.from_wire(own["player"]["position"]))
 	return snapshot
 
 ## The peer's own record as the handshake snapshot carries it (`inventory`, `technology`, `flags`,

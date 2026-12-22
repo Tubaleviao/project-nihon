@@ -1799,6 +1799,7 @@ func road_walk_synced(h: Node) -> void:
 		ok = laid_seen and laid == ROAD_TILES and not pulled_on_road and corrected
 		detail = "road%d-%s-%s" % [laid, "walked" if not pulled_on_road else "not_walked", "corrected" if corrected else "not_corrected"]
 	h._report("road_walk_synced", h.verdict(ok, true), detail)
+	await preload("res://src/tests/net_harness_motion.gd").new().forged_motion_refused(h)
 
 ## Phase 300 — one slab mined with the brush off: `sand_settles` checks the sand lands exactly one step down, and a
 ## brush dig would cut several steps under it.

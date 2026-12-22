@@ -1,0 +1,161 @@
+extends "res://src/tests/test_support.gd"
+## Phase 385 — the host's own checks of where a peer says it is and what it edits: a jump stands only at a place the
+## host knows, the first report is judged from where the join put the body, a climb is held to the host's ground, and an
+## edit's normal is a unit vector whose shifted tile is within reach.
+
+const GameRootScript := preload("res://src/core/game_root.gd")
+const NetPackets := NetworkingSlice.NetPackets
+const MotionGuard := NetPackets.MotionGuard
+const PEER := 5
+const CAP := 6.0
+const GROUND := 2.0
+
+func register() -> void:
+	_run_test("motion guard: a forged 500 m jump is held and pulled back, one to a known place stands once", _test_jump)
+	_run_test("motion guard: a forged first report is judged from the join position", _test_first_report)
+	_run_test("motion guard: a forged altitude is refused; a fall, a jump and /fly stand", _test_height)
+	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
+	_run_test("motion guard: an edit normal off unit length is refused and the shifted tile must be in reach", _test_normal)
+	_run_test("motion guard: the real host wires a bed, a spawn, its ground height and the join position", _test_wired)
+
+func _host() -> Node:
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.set_transport(MemoryTransport.new([PEER]))
+	n.peer_speed_cap = func(_peer: int) -> float: return CAP
+	n._m2.motion.height_limit = func(_peer: int, _pos: Vector3) -> float: return GROUND + MotionGuard.RISE_M
+	_key_peer(n, PEER)
+	return n
+
+func assert_near(got: float, want: float, what: String) -> void:
+	assert_true(absf(got - want) < 0.05, "%s (got %f, want %f)" % [what, got, want])
+
+func _open_work_gate(n: Node) -> void:
+	var host = preload("res://src/core/work_host.gd").new()
+	host.enforce = false
+	n.set_meta("work_host", host)
+
+func _say(n: Node, x: float, y: float, z: float) -> Vector3:
+	n._route_c2h(PEER, { "type": "player_moved", "position": [x, y, z] })
+	return n.get_last_known_state(PEER)
+
+func _test_jump() -> void:
+	var n := _host()
+	_say(n, 0.0, GROUND, 0.0)
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(0.0, GROUND, 900.0)]
+	assert_true(_say(n, 500.0, GROUND, 0.0).x <= CAP * MotionGuard.SPEED_BUDGET_SECONDS + 0.5, "a 500 m jump to nowhere the host knows is held")
+	assert_true(n._m2.motion.teleport_arrivals.has(PEER), "and the peer is teleported back")
+	assert_near(_say(n, 3.0, GROUND, 900.0).z, 900.0, "a jump to the peer's own bed stands")
+	assert_true(_say(n, 0.0, GROUND, 0.0).z > 800.0, "but not the jump away from it")
+	n.free()
+
+func _test_first_report() -> void:
+	var n := _host()
+	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
+	var got := _say(n, 600.0, GROUND, 100.0)
+	assert_true(got.x < 100.0 + CAP * MotionGuard.SPEED_STALL_SECONDS + 0.5, "a forged first report is held near the join position (got %s)" % got)
+	assert_true(bool(n._m2.motion.teleport_arrivals[PEER]["pullback"]), "and pulled back")
+	n.free()
+	n = _host()
+	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
+	assert_near(_say(n, 102.0, GROUND, 100.0).x, 102.0, "an honest first report stands")
+	n.free()
+	n = _host()
+	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
+	assert_near(_say(n, 100.0, 500.0, 100.0).y, GROUND, "a first report 500 m up is held at the join height")
+	n.free()
+
+func _test_height() -> void:
+	var n := _host()
+	_say(n, 0.0, GROUND, 0.0)
+	assert_near(_say(n, 0.0, GROUND + 1.5, 0.0).y, GROUND + 1.5, "a jump stands")
+	assert_near(_say(n, 0.0, 400.0, 0.0).y, GROUND + 1.5, "a forged altitude is refused whole")
+	assert_true(n._m2.motion.teleport_arrivals.has(PEER), "and the peer is teleported back")
+	# Climbing in small steps gains nothing: the limit is the ground's, not the last report's.
+	var y := GROUND
+	for i in 40:
+		y = _say(n, 0.0, y + 1.0, 0.0).y
+	assert_true(y <= GROUND + MotionGuard.RISE_M + 0.01, "a climb through the air stops at the limit (got %f)" % y)
+	n.free()
+	# A walk off a cliff: high ground at x < 1, low ground past it. The fall's heights stand, a climb back in the air does not.
+	n = _host()
+	n._m2.motion.height_limit = func(_peer: int, pos: Vector3) -> float: return (100.0 if pos.x < 1.0 else GROUND) + MotionGuard.RISE_M
+	_say(n, 0.0, 100.0, 0.0)
+	for fall in [100.0, 80.0, 40.0, 10.0]:
+		assert_near(_say(n, 1.5, fall, 0.0).y, fall, "the fall at %d m stands" % int(fall))
+	assert_near(_say(n, 1.5, 60.0, 0.0).y, 10.0, "going back up through the air does not")
+	n._m2.motion.height_limit = func(_peer: int, _pos: Vector3) -> float: return INF
+	assert_near(_say(n, 1.5, 300.0, 0.0).y, 300.0, "a peer nothing bounds (/fly) stands at any height")
+	n.free()
+
+func _test_forget() -> void:
+	var n := _host()
+	n._m2.motion.note_joined(PEER, Vector3.ZERO)
+	_say(n, 1.0, GROUND, 0.0)
+	n._m2.motion.forget(PEER)
+	for d: Dictionary in [n._m2.motion.joined_at, n._m2.motion._ceiling, n._m2.motion.speed_ledger, n._m2.motion.teleport_arrivals]:
+		assert_false(d.has(PEER), "a leaving peer leaves nothing behind")
+	n._m2.motion.load_test = true
+	assert_near(_say(n, 700.0, 300.0, 0.0).x, 700.0, "a load test's bot may appear on its pattern")
+	n.free()
+
+func _test_normal() -> void:
+	assert_eq(NetPackets.edit_normal({ "normal": [0, 1, 0] }), Vector3.UP, "a unit normal stands")
+	assert_eq(NetPackets.edit_normal({}), Vector3.UP, "a missing one is up, as before")
+	for bad: Variant in [[4000.0, 0.0, 0.0], [0, 0, 0], [0.5, 0.0, 0.0], [NAN, 0.0, 0.0], "up", [1.0]]:
+		assert_eq(NetPackets.edit_normal({ "normal": bad }), Vector3.ZERO, "%s is no direction" % str(bad))
+	assert_true(NetPackets.edited_point("place", Vector3.ZERO, Vector3.RIGHT).x > 0.0, "a side face places outwards")
+	assert_true(NetPackets.edited_point("mine", Vector3.ZERO, Vector3.RIGHT).x < 0.0, "and mines inwards")
+	var n := _host()
+	_open_work_gate(n)
+	_say(n, 0.0, GROUND, 0.0)
+	var seen: Array = []
+	var on_mine := func(_p: Vector3, normal: Vector3, _who: String, _e: Dictionary) -> void: seen.append(normal)
+	var on_place := func(_p: Vector3, normal: Vector3, _who: String, _m: String, _e: Dictionary) -> void: seen.append(normal)
+	n.set_player_id(PEER, "player_5_1_cafe")
+	GameBus.block_mine_requested.connect(on_mine)
+	GameBus.block_place_requested.connect(on_place)
+	n._route_c2h(PEER, { "type": "block_edit_intent", "action": "mine", "position": [1.0, 2.0, 1.0], "normal": [4000.0, 0.0, 0.0] })
+	assert_eq(seen.size(), 0, "an edit with a 4000-length normal is refused")
+	var edge: float = n.MAX_EDIT_REACH - 0.05
+	n._route_c2h(PEER, { "type": "block_edit_intent", "action": "place", "position": [edge, 2.0, 0.0], "normal": [1.0, 0.0, 0.0], "material": "Stone" })
+	assert_eq(seen.size(), 0, "an edit whose shifted tile is past the reach is refused")
+	n._route_c2h(PEER, { "type": "block_edit_intent", "action": "mine", "position": [1.0, 2.0, 1.0], "normal": [0, 1, 0] })
+	assert_eq(seen.size(), 1, "an honest one goes through")
+	GameBus.block_mine_requested.disconnect(on_mine)
+	GameBus.block_place_requested.disconnect(on_place)
+	n.free()
+
+func _test_wired() -> void:
+	var n := _host()
+	var reg := PlayerRegistry.new()
+	add_child(reg)
+	reg.set_local_player("host")
+	var pid := "player_5_1_cafe"
+	reg.ensure_player(pid)
+	n.set_player_id(PEER, pid)
+	var root := GameRootScript.new()   # never in the tree: only its fields are read
+	var v := _make_voxel()
+	root._networking = n
+	root._registry = reg
+	root._voxel = v
+	root._mount_wiring.root = root
+	root._carcass_wiring.root = root
+	root._vehicle_wiring.root = root
+	var roads: RefCounted = root._road_wiring
+	roads.root = root
+	roads._connect_all()
+	assert_eq(n._m2.motion.places_of, roads.places_of, "the wiring gives the guard the host's places")
+	n._m2.motion.note_joined(PEER, Vector3(7.0, 2.0, 7.0))
+	assert_eq(roads.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "with no bed and no spawn recorded, where it joined")
+	reg.record_spawn(pid, Vector3(40.0, 2.0, 8.0))
+	reg.get_record(pid)["bed"] = WorldPos.pos_to_wire(WorldPos.from_world(70.0, 2.0, 9.0))
+	assert_eq(roads.places_of(PEER), [Vector3(70.0, 2.0, 9.0), Vector3(40.0, 2.0, 8.0)], "else its bed and its spawn")
+	var top := float(v.get_voxel_height_at(Vector2(16.0, 16.0)))
+	var limit: float = roads.height_limit(PEER, Vector3(16.0, 300.0, 16.0))
+	assert_true(limit >= top + MotionGuard.RISE_M and limit < 300.0, "the height limit is the host's ground plus the slack (got %f)" % limit)
+	v.free()
+	root.free()
+	reg.free()
+	n.free()

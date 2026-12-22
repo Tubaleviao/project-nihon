@@ -2,7 +2,7 @@ extends "res://src/core/wiring.gd"
 ## Phase 235 — roads and the host's speed cap. A road speeds the walk (`PlayerSlice.walking_speed`) and the ride; the
 ## host never takes a client's word for it. Its cap on a peer's reported travel reads the road under that peer from the
 ## HOST's own voxel data (`RoadRules.road_factor_at`), so a client claiming road speed off road is pulled back (the
-## ledger and the teleport are `NetPackets._clamp_to_speed_cap`'s).
+## ledger and the teleport are `MotionGuard`'s).
 ##
 ## On foot the cap is `SPEED` x the stat's `moveSpeedFactor` (never under 1) x the host's road factor x `FOOT_SLACK` x the
 ## admin moves (`/speed`, `/fly`); mounted, the mount's own cap (`MountWiring.mounted_speed_cap`) multiplies in
@@ -12,6 +12,10 @@ extends "res://src/core/wiring.gd"
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
+const BedStore := preload("res://src/world/bed_store.gd")
+const WorldPos := preload("res://src/terrain/world_pos.gd")
+const Hydrology := preload("res://src/terrain/hydrology.gd")
+const MotionGuard := preload("res://src/networking/motion_guard.gd")
 
 ## Slack over the exact walking speed: report batching and the step-up's advance (as `MountWiring.SPEED_SLACK`).
 const FOOT_SLACK := 1.25
@@ -47,11 +51,43 @@ static func foot_cap(slice: Object, at: Vector3, move_factor: float, admin_speed
 
 func _connect_all() -> void:
 	if root != null and root._networking != null:
-		root._networking._m2.peer_relocates = relocates
+		root._networking._m2.motion.places_of = places_of
+		root._networking._m2.motion.height_limit = height_limit
 
-## Whether only the on-foot cap binds `peer` (`NetPackets.peer_relocates`): no mount or carried body caps it.
-func relocates(peer: int) -> bool:
-	return root != null and root._mount_wiring.peer_speed_cap(peer) <= 0.0
+## Phase 385 — where `peer` may appear without a host teleport (`MotionGuard.places_of`): its bed, and its spawn (or, with
+## none recorded, where it joined), which is where its client respawns it. None while a mount or carried body binds it.
+func places_of(peer: int) -> Array:
+	if root == null or root._registry == null or root._mount_wiring.peer_speed_cap(peer) > 0.0:
+		return []
+	var out: Array = extra_places.duplicate()
+	var rec: Dictionary = root._registry.get_player_data(root._networking.get_player_id(peer))
+	var bed: Variant = BedStore.from_record(rec)
+	if bed != null:
+		out.append(WorldPos.to_scene(bed, Vector2i.ZERO))
+	var joined: Dictionary = root._networking._m2.motion.joined_at.get(peer, {})
+	if WorldPos.is_wire(rec.get("spawn", null)):
+		out.append(WorldPos.from_wire(rec["spawn"]))
+	elif not joined.is_empty():
+		out.append(joined["pos"])
+	return out
+
+## The network harness's own meeting point (its client reports it instead of a body). Never set by a shipped host.
+var extra_places: Array = []
+
+## Phase 385 — the highest `peer` may be at `pos` (`MotionGuard.height_limit`): the host's ground there, or the water a
+## body floats on, plus `RISE_M`. The columns a step around count too, so a wall's edge is no cheat.
+func height_limit(peer: int, pos: Vector3) -> float:
+	if root == null or root._voxel == null:
+		return INF
+	if root._chat != null and bool(root._chat.admin_moves_of(root._networking.get_player_id(peer))["fly"]):
+		return INF
+	for place: Vector3 in extra_places:
+		if Vector2(pos.x - place.x, pos.z - place.z).length() <= MotionGuard.PLACE_SLACK_M:
+			return place.y + MotionGuard.RISE_M
+	var top: float = Hydrology.level_for(root._terrain, pos.x, pos.z)
+	for off: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		top = maxf(top, float(root._voxel.get_voxel_height_at(Vector2(pos.x, pos.z) + off)))
+	return top + MotionGuard.RISE_M
 
 ## The host's speed cap for `peer`: the lower of the on-foot, mounted and carried-body caps (0 = none applies).
 func peer_speed_cap(peer: int) -> float:

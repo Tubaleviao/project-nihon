@@ -965,7 +965,7 @@ var _inbound_exact: Dictionary = {}
 var peer_held: Callable = Callable()
 
 ## Issue #426 — host: `(peer_id) -> float`, a peer's top horizontal speed in m/s (0 = uncapped; a carrier's comes from
-## its body). A report that outruns it is clamped and the peer is teleported back (see `_clamp_to_speed_cap`).
+## its body). A report that outruns it is clamped and the peer is teleported back (see `MotionGuard`).
 var peer_speed_cap: Callable = Callable()
 ## Phase 182 — `(player_id) -> bool`: whether a player is an admin (ChatSlice.is_admin), told to its
 ## client with its identity.

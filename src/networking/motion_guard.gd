@@ -1,0 +1,184 @@
+extends RefCounted
+## What the host accepts of a peer's own movement reports (moved out of `net_packets.gd` in Phase 385). A client
+## simulates its body, so every report is a claim: travel is held to the peer's speed cap, a jump stands only at a place
+## the host knows, the first report is judged from where the join put the body, and height from the host's own ground.
+## A body may still hang at a height it already had (gravity is the client's): only a climb is refused.
+
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const WorldPos := preload("res://src/terrain/world_pos.gd")
+
+## peer_id -> { budget: metres of travel earned and unspent, msec: last report, pulled: last pull-back }.
+var speed_ledger: Dictionary = {}
+const SPEED_BUDGET_SECONDS := 1.0
+## A jump past this is no walk: on foot it stands only when it lands on a place the host knows (`places_of`).
+const RELOCATE_M := 32.0
+## One accepted relocation per peer per this long: a client cannot string 'respawns' together to outrun the cap.
+const RELOCATE_MIN_MSEC := 10000
+## How far from a known place an arrival may be: a respawn beside a blocked bed takes the nearest free cell.
+const PLACE_SLACK_M := 8.0
+var _relocated_msec: Dictionary = {}
+## Phase 385 — `(peer_id) -> Array of scene Vector3 (chunk-zero frame)`: where `peer` may appear with no host teleport
+## behind it. A client resolves its own death, so that is its bed and its spawn. Empty while it is mounted or carrying.
+## Every other move (waystones, `/tp`, knock-backs) is the host's own teleport and arrives through `note_teleport`.
+var places_of: Callable = Callable()
+## peer -> { pos, msec }: where the join snapshot put the peer. Its first report is judged as travel from there.
+var joined_at: Dictionary = {}
+## Phase 385 — `(peer_id, pos) -> float`: the highest a body may stand at `pos` (the host's ground or water there, plus
+## a jump and whatever it stands on), INF when nothing bounds it (`/fly`). Unset: height is not judged.
+var height_limit: Callable = Callable()
+## peer -> the highest y its reports may carry now. It only follows the body down, and rises only to the ground's own
+## limit, so a fall keeps its height and a climb through the air does not. The ground is read only when a report passes it.
+var _ceiling: Dictionary = {}
+## The stress recorder's host only (a debug build's): its bots report points of a pattern, not a body, so any place is a
+## known one and height is not judged. The speed cap still is.
+var load_test: bool = false
+const RISE_M := 8.0   ## the slack over the ground, and over the body's own last height
+
+## #474 — a report that arrives after a lag stall may cover the stall's travel, up to this many seconds of it,
+## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
+const SPEED_STALL_SECONDS := 3.0
+const SPEED_PULLBACK_MIN_MS := 250
+## Phase 235 — peer -> { pos: scene Vector3 (chunk-zero frame), msec, pullback }: where the host last teleported the
+## peer, for the ledger. Kept for TELEPORT_ARRIVAL_GRACE_MSEC, longer than the slice's `TELEPORT_PENDING_MSEC`: a client
+## may build the ground it lands on for several seconds before its first report from there, and that arrival is still
+## not travel. Only a report within `TELEPORT_ARRIVED_M` of the host's own target is let through.
+var teleport_arrivals: Dictionary = {}
+const TELEPORT_ARRIVAL_GRACE_MSEC := 15000
+
+## Phase 235 — the host teleported `peer` to `position` ({chunk, local}); `pullback` marks the ledger's own pull-back.
+func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> void:
+	teleport_arrivals[peer] = { "pos": WorldPos.to_scene(position, Vector2i.ZERO), "msec": Time.get_ticks_msec(),
+		"pullback": pullback }
+
+## The join snapshot put `peer` at `pos` (scene, chunk-zero frame).
+func note_joined(peer: int, pos: Vector3) -> void:
+	joined_at[peer] = { "pos": pos, "msec": Time.get_ticks_msec() }
+	teleport_arrivals[peer] = { "pos": pos, "msec": Time.get_ticks_msec(), "pullback": false }   # a second join on one link (another character) is an arrival too
+
+func forget(peer: int) -> void:
+	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec]:
+		d.erase(peer)
+
+## The position the host accepts for `peer` instead of its report at `pos`, or null when the report stands. A refused
+## report pulls the peer back with a teleport, at most once per SPEED_PULLBACK_MIN_MS.
+func judge(sl: Node, peer: int, pos: Vector3) -> Variant:
+	var had: Variant = _last_place(sl, peer)
+	var capped: Variant = _clamp_to_speed_cap(sl, peer, pos)
+	if capped != null:
+		return capped
+	if _too_high(peer, pos):
+		# The whole report is refused: a forged height is no evidence of where the body is.
+		var back: Vector3 = had if had != null else Vector3(pos.x, float(_ceiling[peer]), pos.z)
+		_pull_back(sl, peer, back)
+		return back
+	return null
+
+## Where the host last had `peer`: its last report, else where the join put it, else null.
+func _last_place(sl: Node, peer: int) -> Variant:
+	if sl.has_last_known_state(peer):
+		return sl.get_last_known_state(peer)
+	if load_test:
+		return null
+	return joined_at[peer]["pos"] if joined_at.has(peer) else null
+
+func _too_high(peer: int, pos: Vector3) -> bool:
+	if load_test or not height_limit.is_valid():
+		return false
+	if not _ceiling.has(peer) and joined_at.has(peer):
+		_ceiling[peer] = float(joined_at[peer]["pos"].y) + RISE_M   # a player who left in mid-air comes back there
+	if pos.y > float(_ceiling.get(peer, -INF)):
+		var limit := float(height_limit.call(peer, pos))
+		if pos.y > limit:
+			_ceiling[peer] = maxf(limit, float(_ceiling.get(peer, limit)))
+			return true
+		_ceiling[peer] = limit
+	_ceiling[peer] = minf(float(_ceiling[peer]), pos.y + RISE_M)
+	return false
+
+## Teleport `peer` to the place the host accepts, at most once per SPEED_PULLBACK_MIN_MS.
+func _pull_back(sl: Node, peer: int, accepted: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_pulled_msec.get(peer, -SPEED_PULLBACK_MIN_MS)) < SPEED_PULLBACK_MIN_MS:
+		return
+	_pulled_msec[peer] = now
+	var back: Dictionary = sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z)
+	if sl.send_teleport(peer, back):
+		# Phase 235 — the pull-back's own arrival is not a fresh start: the ledger keeps judging it.
+		note_teleport(peer, back, true)
+var _pulled_msec: Dictionary = {}
+
+## True when `pos` is at one of the places `peer` may appear at by itself.
+func _at_known_place(peer: int, pos: Vector3) -> bool:
+	if load_test:
+		return true
+	if not places_of.is_valid():
+		return false
+	for place: Vector3 in places_of.call(peer):
+		if Vector2(pos.x - place.x, pos.z - place.z).length() <= PLACE_SLACK_M:
+			_ceiling[peer] = maxf(float(_ceiling.get(peer, -INF)), place.y + RISE_M)
+			return true
+	return false
+
+## Issue #426 — the position the host accepts for `peer` when its report outruns `peer_speed_cap`, or null when the
+## report stands (no cap, first report, or within the earned travel budget). The peer is pulled back with a
+## teleport, at most once per SPEED_PULLBACK_MIN_MS. Horizontal travel only.
+func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
+	var last: Variant = _last_place(sl, peer)
+	if not sl.peer_speed_cap.is_valid() or last == null:
+		speed_ledger.erase(peer)
+		return null
+	var cap: float = float(sl.peer_speed_cap.call(peer))
+	if cap <= 0.0:
+		speed_ledger.erase(peer)
+		return null
+	var now := Time.get_ticks_msec()
+	# Phase 235 — a report that has arrived at the spot the host itself just teleported the peer to (a waystone, a
+	# respawn, an admin move) is not travel: the ledger starts again from it. Reports still in flight from before the
+	# teleport, or anywhere else, are judged as usual (so a pull-back's own teleport never lets a cheat through).
+	var pending: Variant = teleport_arrivals.get(peer, null)
+	if pending is Dictionary and now - int(pending["msec"]) > TELEPORT_ARRIVAL_GRACE_MSEC:
+		teleport_arrivals.erase(peer)
+	elif pending is Dictionary and not bool(pending["pullback"]):
+		var target: Vector3 = pending["pos"]
+		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
+			teleport_arrivals.erase(peer)
+			speed_ledger.erase(peer)
+			_ceiling[peer] = maxf(float(_ceiling.get(peer, -INF)), target.y + RISE_M)
+			return null
+	var max_budget: float = cap * SPEED_BUDGET_SECONDS
+	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": now if sl.has_last_known_state(peer) else int(joined_at[peer]["msec"]) })
+	var elapsed := float(now - int(led["msec"])) / 1000.0
+	var limit := maxf(max_budget, cap * minf(elapsed, SPEED_STALL_SECONDS))
+	var budget := minf(float(led["budget"]) + cap * elapsed, limit)
+	led["msec"] = now
+	var from: Vector3 = fold_nearest(last, pos)
+	var gap := Vector2(pos.x - from.x, pos.z - from.z)
+	if gap.length() > RELOCATE_M and _at_known_place(peer, pos) \
+			and now - int(_relocated_msec.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
+		_relocated_msec[peer] = now
+		speed_ledger.erase(peer)
+		return null
+	if gap.length() <= budget:
+		led["budget"] = budget - gap.length()
+		speed_ledger[peer] = led
+		return null
+	led["budget"] = 0.0
+	var accepted := Vector3(from.x + gap.x / gap.length() * budget, pos.y, from.z + gap.y / gap.length() * budget)
+	_pull_back(sl, peer, accepted)
+	speed_ledger[peer] = led
+	return accepted
+
+## Phase 235 — `from` as the body a client that folded (`PeerWiring.fold_local_player`: the antimeridian lap or a
+## pole) has it: of `from` and its folded twins, the one nearest `pos`. A fold moves the body to the same ground
+## under another name, so travel through it is measured, not the lap.
+static func fold_nearest(from: Vector3, pos: Vector3) -> Vector3:
+	var best := from
+	var best_d := Vector2(pos.x - from.x, pos.z - from.z).length()
+	var lap := Vector3(float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS, 0.0, 0.0)
+	for twin: Vector3 in [from + lap, from - lap, TerrainSlice.fold_world_vec_like(from, true, 1),
+			TerrainSlice.fold_world_vec_like(from, true, -1)]:
+		var d := Vector2(pos.x - twin.x, pos.z - twin.z).length()
+		if d < best_d:
+			best = twin
+			best_d = d
+	return best
