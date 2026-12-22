@@ -630,6 +630,8 @@ func _build_and_boot() -> void:
 	_boot_wiring.prepare_stress_role()
 	_boot_wiring.prepare_playtest_bot()
 	_menu_wiring.apply_world(); _boot_wiring.apply_save_dir()   # Phase 298 — `--save-dir`
+	if _boot_wiring.refuse_unreadable_world():   # Phase 383
+		return
 	await preload("res://src/core/bake_boot.gd").new(self).warm()   # Phase 302 — bake off the main thread, progress screen
 	_boot_world()
 	_boot_wiring.start_stress_recorder()

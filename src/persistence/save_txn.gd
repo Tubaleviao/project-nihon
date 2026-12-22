@@ -15,6 +15,49 @@ const Diag := preload("res://src/core/diag.gd")
 
 const TMP_EXT := ".tmp"
 const BAK_EXT := ".bak"
+## Phase 383 — the world record a commit replaced, kept until the next good commit. Its own name, because a `.bak`
+## means "a commit is moving this file": a rollback restores it and `recover` sweeps it.
+const PREV_EXT := ".prev"
+
+## Phase 383 — write `bytes` to `path` and prove they are there. A full disk can refuse them at the write, or only when
+## the buffer is flushed on close, so the file's length is read back. Returns OK or the error; a short file is left
+## for the caller, who knows whether `path` is a temporary. `fault` step "store" cuts the write short.
+static func write_bytes(path: String, bytes: PackedByteArray, fault: Callable = Callable()) -> int:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		var err := FileAccess.get_open_error()
+		Diag.error("SaveTxn: cannot open %s for write — %s" % [path, error_string(err)])
+		return err
+	var stored := file.store_buffer(bytes.slice(0, bytes.size() / 2) if _fails(fault, "store") else bytes)
+	file.flush()
+	file.close()
+	var check := FileAccess.open(path, FileAccess.READ)
+	var landed: int = check.get_length() if check != null else -1
+	if check != null:
+		check.close()
+	if not stored or landed != bytes.size():
+		Diag.error("SaveTxn: %s holds %d of %d bytes — the write failed" % [path, landed, bytes.size()])
+		return ERR_FILE_CANT_WRITE
+	return OK
+
+## `write_bytes` for a temporary file: a failed one is removed, so it can never be renamed into place.
+static func write_tmp(path: String, text: String, fault: Callable = Callable()) -> int:
+	var err := write_bytes(path, text.to_utf8_buffer(), fault)
+	if err != OK and FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	return err
+
+## Write `text` to `<path>.tmp` and rename it over `path`. On any failure `path` is as it was.
+static func replace_text(path: String, text: String, fault: Callable = Callable(), tmp_ext: String = TMP_EXT) -> int:
+	var tmp := path + tmp_ext
+	var err := write_tmp(tmp, text, fault)
+	if err != OK:
+		return err
+	err = DirAccess.rename_absolute(tmp, path)
+	if err != OK:
+		Diag.error("SaveTxn: rename %s → %s failed — %s" % [tmp, path, error_string(err)])
+		DirAccess.remove_absolute(tmp)
+	return err
 
 ## Make the staged `ops` live. Each op is { "path": String, "tmp": String ("" removes the target),
 ## "kind": "region" | "world" }. Returns OK, or the first error with every moved file put back.
@@ -58,20 +101,10 @@ static func _commit(ops: Array, journal_path: String, fault: Callable, other_jou
 	if _fails(fault, "journal"):
 		discard(ops)
 		return ERR_CANT_CREATE
-	var jfile := FileAccess.open(journal_path, FileAccess.WRITE)
-	if jfile == null:
-		var jerr := FileAccess.get_open_error()
-		Diag.error("SaveTxn: cannot open %s for write — %s" % [journal_path, error_string(jerr)])
+	var jerr := write_tmp(journal_path, JSON.stringify({ "targets": targets }))
+	if jerr != OK:
 		discard(ops)
 		return jerr
-	var journal_ok := jfile.store_string(JSON.stringify({ "targets": targets }))
-	jfile.flush()
-	jfile.close()
-	if not journal_ok:
-		Diag.error("SaveTxn: cannot write %s" % journal_path)
-		DirAccess.remove_absolute(journal_path)
-		discard(ops)
-		return ERR_FILE_CANT_WRITE
 	var done: Array = []
 	for op in ops:
 		var path := str(op["path"])
@@ -100,9 +133,12 @@ static func _commit(ops: Array, journal_path: String, fault: Callable, other_jou
 		if clean_back:
 			DirAccess.remove_absolute(journal_path)
 		return ERR_FILE_CANT_WRITE
-	for path in done:
-		if FileAccess.file_exists(str(path) + BAK_EXT):
-			DirAccess.remove_absolute(str(path) + BAK_EXT)
+	for op in ops:
+		var bak := str(op["path"]) + BAK_EXT
+		if not FileAccess.file_exists(bak):
+			continue
+		if str(op.get("kind", "")) != "world" or DirAccess.rename_absolute(bak, str(op["path"]) + PREV_EXT) != OK:
+			DirAccess.remove_absolute(bak)
 	return OK
 
 ## True while a commit's journal exists, so a target missing beside its `.bak` is mid-commit, not gone.
