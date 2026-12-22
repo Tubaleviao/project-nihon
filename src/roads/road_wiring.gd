@@ -53,6 +53,7 @@ func _connect_all() -> void:
 	if root != null and root._networking != null:
 		root._networking._m2.motion.places_of = places_of
 		root._networking._m2.motion.height_limit = height_limit
+		root._networking._m1.reports_held = func() -> bool: return root._is_client and root._snapshot_pending
 
 ## Phase 385 — where `peer` may appear without a host teleport (`MotionGuard.places_of`): its bed, and its spawn (or, with
 ## none recorded, where it joined), which is where its client respawns it. None while a mount or carried body binds it.

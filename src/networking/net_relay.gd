@@ -44,9 +44,13 @@ func remember_player_state(peer_id: int, position: Vector3, exact: Dictionary = 
 ## is still sent.
 var _last_report: Dictionary = {}
 const REPORT_KEEPALIVE_MS := 500.0
+## Phase 385 — `() -> bool`: true while this client waits for the snapshot that places its body. Until then the body
+## stands at the boot's spawn point, and the host, which judges the first report from where it put the peer, would hold
+## a report of that as a jump. Unset: never held.
+var reports_held: Callable = Callable()
 
 func _on_player_state_sync_requested(payload: Dictionary) -> void:
-	if not sl._connected():
+	if not sl._connected() or (reports_held.is_valid() and bool(reports_held.call())):
 		return
 	var pos: Vector3 = payload.get("position", Vector3.ZERO)
 	# Phase 86 — the exact `{chunk, local}` position rides the wire when the sender holds one, so the

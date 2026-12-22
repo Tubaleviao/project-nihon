@@ -13,6 +13,7 @@ const GROUND := 2.0
 func register() -> void:
 	_run_test("motion guard: a forged 500 m jump is held and pulled back, one to a known place stands once", _test_jump)
 	_run_test("motion guard: a forged first report is judged from the join position", _test_first_report)
+	_run_test("motion guard: a client reports no position before the join snapshot placed it", _test_reports_wait)
 	_run_test("motion guard: a forged altitude is refused; a fall, a jump and /fly stand", _test_height)
 	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
 	_run_test("motion guard: an edit normal off unit length is refused and the shifted tile must be in reach", _test_normal)
@@ -64,6 +65,17 @@ func _test_first_report() -> void:
 	n = _host()
 	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
 	assert_near(_say(n, 100.0, 500.0, 100.0).y, GROUND, "a first report 500 m up is held at the join height")
+	n.free()
+
+func _test_reports_wait() -> void:
+	var n := _host()
+	var waiting := [true]
+	n._m1.reports_held = func() -> bool: return waiting[0]
+	GameBus.player_state_sync_requested.emit({ "position": Vector3(16.0, 12.0, 16.0) })
+	assert_true(n._m1._last_report.is_empty(), "a client whose snapshot has not placed it reports nothing")
+	waiting[0] = false
+	GameBus.player_state_sync_requested.emit({ "position": Vector3(700.0, 12.0, 16.0) })
+	assert_false(n._m1._last_report.is_empty(), "and reports once it has")
 	n.free()
 
 func _test_height() -> void:
