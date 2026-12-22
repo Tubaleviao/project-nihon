@@ -33,6 +33,11 @@ func _test_playtest_edit_visible_gate() -> void:
 	# PR #648 review: one frame that carried a 60 ms main-thread build is not two frames at 60 Hz.
 	var hitch := Bot.edit_visible_record([s.call(1, 60.0), s.call(1, 55.0)])
 	assert_eq(Bot.edit_visible_failures(step.call(hitch), budgets).size(), 1, "one frame of 60 ms fails")
+	# One stalled edit of five is the runner's, not the remesh's: the median is judged, the p95 only recorded.
+	var stall := Bot.edit_visible_record([s.call(1, 9.0), s.call(1, 60.0), s.call(1, 9.0), s.call(1, 8.0), s.call(1, 10.0)])
+	assert_eq([float(stall["ms_p50"]), float(stall["ms_p95"])], [9.0, 60.0], "the record carries the median and the p95")
+	assert_eq(Bot.edit_visible_failures(step.call(stall), budgets), [], "one stalled edit of five passes")
+	assert_true(load("res://src/tests/playtest_dig_pit.gd").MIN_HOLDS >= 5, "the step makes enough edits for a median")
 	assert_eq(Bot.edit_visible_failures(step.call(Bot.edit_visible_record([])), budgets).size(), 1, "no edit recorded fails")
 	assert_eq(Bot.budget_failures(step.call(rec), budgets), [], "the edit table is not read as a process budget")
 
