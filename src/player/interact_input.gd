@@ -2,11 +2,12 @@ extends RefCounted
 ## Phase 311 — E is the one interact key. Each frame it finds the target (`InteractTarget`: the interactable in
 ## reach nearest the screen centre, in line of sight), draws an "E" prompt over it with the action's name, and a
 ## press of the `interact` action acts on that target and nothing else: pick a loose item up, open a station's
-## window, open a chest or door; Shift+E picks a lock, Ctrl+E hits it.
+## window, open a chest or door, skin a carcass (Phase 371); Shift+E picks a lock, Ctrl+E hits it.
 
 const InteractTarget := preload("res://src/player/interact_target.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const CarcassHover := preload("res://src/player/carcass_hover.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 
 ## The candidate E acts on now ({} for none).
@@ -29,7 +30,22 @@ func attach(hud: Node) -> void:
 
 ## The prompt's text for a candidate: the key's label, then the action's name.
 static func prompt_text(c: Dictionary) -> String:
-	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")))] if not c.is_empty() else ""
+	if c.is_empty():
+		return ""
+	var args: Array = [I18n.content("creature", str(c["creature"]))] if c.has("creature") else []
+	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")), args)]
+
+## Phase 371 — the uncarried bodies in harvest reach of `here` with something left to take, as `InteractTarget.gather`
+## candidates. None while the player carries one.
+static func bodies_near(carcasses: Node, here: Vector3, carrying: bool) -> Array:
+	var out: Array = []
+	if carcasses == null or carrying:
+		return out
+	for c: Dictionary in CarcassHover.candidates(carcasses, here, Vector3.ZERO):
+		var body: Dictionary = carcasses.view_of(str(c["id"]))
+		if not (body["entries"] as Array).is_empty():
+			out.append({ "id": str(c["id"]), "pos": c["point"], "creature": str(body["creature"]) })
+	return out
 
 ## Recompute the target for `player` (a PlayerSlice) and move the prompt over it.
 func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
@@ -49,7 +65,8 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 				var h: float = float(ground.call(xz)) if ground.is_valid() else NAN
 				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
 		var vehicles: Array = vehicles_near.call(here) if vehicles_near.is_valid() else []
-		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles)
+		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles,
+			bodies_near(player.carcass_slice, here, player.carrying))
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()
@@ -94,6 +111,9 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 		"station":
 			if not shift and not ctrl:
 				GameBus.station_window_requested.emit(str(t["id"]))
+		"carcass":
+			if not shift and not ctrl:
+				GameBus.harvest_intent.emit(str(t["id"]), "")
 		"lock":
 			GameBus.chest_intent.emit("pick" if shift else ("hit" if ctrl else "use"), { "id": str(t["id"]) }, "")
 		"vehicle":

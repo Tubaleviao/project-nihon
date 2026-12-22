@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -47,42 +47,41 @@ work in order.
 | 6 | 387 | The planet bake loads once per world |
 | 7 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
 | 8 | 370 | A shovel digs a handful, not a cartload |
-| 9 | 371 | E skins a carcass |
-| 10 | 372 | Every gathered item shows in the chat |
-| 11 | 373 | A small sign when experience is earned |
-| 12 | 374 | Respawn moves to the game options |
-| 13 | 375 | The Barber opens only at a Stylist Bench |
-| 14 | 376 | Your bed and your benches on the world map |
-| 15 | 377 | A dead creature lies on its side |
-| 16 | 378 | A skinned carcass leaves its bones |
-| 17 | 379 | A smaller head |
-| 18 | 380 | A forge that looks like a forge |
-| 19 | 381 | Tools and weapons held the way they are held |
-| 20 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 21 | 390 | Shared state stays bounded |
-| 22 | 391 | A clan's chests and doors belong to the clan |
-| 23 | 392 | A server list you can trust |
-| 24 | 393 | Gates that gate |
-| 25 | 394 | Keys and handshakes, hardened |
-| 26 | 395 | Traders see their pack after a trade |
-| 27 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 28 | 397 | Client strings are throttled and parsed safely |
-| 29 | 398 | Native edge cases, proven or closed |
-| 30 | 399 | Workflow hygiene |
-| 31 | 400 | Docs that match the repository |
-| 32 | 341 | Eating, drinking and cooking: food and potions do something |
-| 33 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 34 | 338 | Farming: tilled soil, seeds and a harvest |
-| 35 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 36 | 348 | Creatures keep hours: day, night and dusk activity |
-| 37 | 350 | Light in the dark: torches, campfires and lanterns |
-| 38 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 39 | 345 | Blocking players and letters to offline friends |
-| 40 | 346 | Rebind every control from the controls window |
-| 41 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 42 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 43 | 351 | Signs: placed boards that carry a short text |
-| 44 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 9 | 372 | Every gathered item shows in the chat |
+| 10 | 373 | A small sign when experience is earned |
+| 11 | 374 | Respawn moves to the game options |
+| 12 | 375 | The Barber opens only at a Stylist Bench |
+| 13 | 376 | Your bed and your benches on the world map |
+| 14 | 377 | A dead creature lies on its side |
+| 15 | 378 | A skinned carcass leaves its bones |
+| 16 | 379 | A smaller head |
+| 17 | 380 | A forge that looks like a forge |
+| 18 | 381 | Tools and weapons held the way they are held |
+| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 20 | 390 | Shared state stays bounded |
+| 21 | 391 | A clan's chests and doors belong to the clan |
+| 22 | 392 | A server list you can trust |
+| 23 | 393 | Gates that gate |
+| 24 | 394 | Keys and handshakes, hardened |
+| 25 | 395 | Traders see their pack after a trade |
+| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 27 | 397 | Client strings are throttled and parsed safely |
+| 28 | 398 | Native edge cases, proven or closed |
+| 29 | 399 | Workflow hygiene |
+| 30 | 400 | Docs that match the repository |
+| 31 | 341 | Eating, drinking and cooking: food and potions do something |
+| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 33 | 338 | Farming: tilled soil, seeds and a harvest |
+| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 35 | 348 | Creatures keep hours: day, night and dusk activity |
+| 36 | 350 | Light in the dark: torches, campfires and lanterns |
+| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 38 | 345 | Blocking players and letters to offline friends |
+| 39 | 346 | Rebind every control from the controls window |
+| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 42 | 351 | Signs: placed boards that carry a short text |
+| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -2809,6 +2808,10 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 Owner's request, 2026-12-21: skinning a creature is on X; it should be E, the interact key (Phase 311). Today
 `player_slice.gd` binds KEY_X to `_try_carcass(true)` (harvest) and Z to carry/drop, and `InteractInput` knows
 pickups, stations, chests and doors but not carcasses.
+
+**Done.** A carcass in harvest reach with something left on it is an interact target (`InteractInput.bodies_near`, `InteractTarget.gather`): the prompt reads "[E] Skin <creature>" and E sends the harvest intent. The interactable nearest the aim still wins, so a pickup nearer the aim takes E, and a carcass wins over a held rod's cast. X does nothing (and may be bound to a hotbar box); Z keeps carry and drop. The `hud.carcass.*` texts hold no key letters: `CarcassHover.prompt` passes them from `InputLabels`. The controls row for E and the tutorial's harvest step name it.
+
+- Tests in `interact_key_tests.gd`: one intent on E and none on X, target choice, and the texts in every locale with a catalog audit.
 
 - A carcass in reach is an interact target (`InteractInput.refresh`): E starts its harvest, with the E hint naming
   it ("Skin <creature>"). A loose pickup nearer the aim wins, as today; a carcass wins over a held rod's cast.

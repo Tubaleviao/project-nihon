@@ -525,10 +525,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# TamingSlice (fabric-driven); this is only the player-facing affordance.
 	if event is InputEventKey and event.pressed and not WindowShortcuts.is_window_key(event) and event.keycode == KEY_G:
 		_try_tame()
-	# X key → work the nearest body with the tool in hand; Z key → carry it, or put the carried one down.
-	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_X or event.keycode == KEY_Z):
-		_try_carcass(event.keycode == KEY_X)
-	if not _interact.handle(event, _alive): InteractInput.try_cast(event, _alive, inventory_slice, get_facing())   # Phase 311: E picks up, opens a station, a chest or a door; Phase 322: or casts a held rod
+	# Z key → carry the body under the pointer, or put the carried one down (Phase 371: E skins it, `InteractInput`).
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == InputLabels.CARRY_KEY:
+		_try_carry()
+	if not _interact.handle(event, _alive): InteractInput.try_cast(event, _alive, inventory_slice, get_facing())   # Phase 311: E picks up, skins a carcass, opens a station, a chest or a door; Phase 322: or casts a held rod
 	if InputLabels.is_bare_action_press(event, InputLabels.TOGGLE_EQUIPMENT):   # Phase 279: T strips/re-dons all gear
 		GameBus.character_equipment_toggle_requested.emit()
 
@@ -1424,20 +1424,20 @@ func _try_tame() -> void:
 ## Phase 161 — the prompt for the body under the pointer (or the one being carried), through I18n; "" when none.
 func _carcass_prompt() -> String:
 	if carrying:
-		return I18n.t("hud.carcass.carrying")
+		return I18n.t("hud.carcass.carrying", [InputLabels.key_name(InputLabels.CARRY_KEY)])
 	return CarcassHover.prompt(carcass_slice, CarcassHover.live(carcass_slice, _aimed_carcass_id), inventory_slice)
 
-## Phase 161 — ask the host to harvest or carry the body under the pointer (the one the prompt names), or put
-## the carried one down. The host re-checks range, tool and capacity; this is only the affordance.
-func _try_carcass(harvest: bool) -> void:
+## Phase 161 — ask the host to carry the body under the pointer (the one the prompt names), or put the carried one
+## down. The host re-checks range and capacity; this is only the affordance.
+func _try_carry() -> void:
 	if not _alive:
 		return
-	if not harvest and carrying:
+	if carrying:
 		GameBus.carcass_drop_intent.emit("")
 		return
-	var cid := "" if carrying else CarcassHover.live(carcass_slice, _aimed_carcass_id)
+	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)
 	if cid != "":
-		(GameBus.harvest_intent if harvest else GameBus.carry_intent).emit(cid, "")
+		GameBus.carry_intent.emit(cid, "")
 
 func _on_place_material_changed(_material: String) -> void:
 	_refresh_build_hint()
