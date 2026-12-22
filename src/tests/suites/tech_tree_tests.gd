@@ -10,6 +10,7 @@ const ZoomCanvas := preload("res://src/ui/zoom_canvas.gd")
 const GameRoot := preload("res://src/core/game_root.gd")
 const PeerWiring := preload("res://src/networking/peer_wiring.gd")
 const SnapshotWiring := preload("res://src/persistence/snapshot_wiring.gd")
+const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
 const ContentLocaleTests := preload("res://src/tests/suites/content_locale_tests.gd")
 
 const NEW_KEYS := ["ui.tech_state_researched", "ui.tech_state_researching", "ui.tech_state_available",
@@ -204,6 +205,15 @@ func _test_fit_and_centre() -> void:
 	assert_true((tree.to_canvas(tree.node_center(newest)) as Vector2).is_equal_approx(Vector2(250, 160)), "the view centres on it")
 	_free_all(parts)
 
+## Phase 362 — a two-minute research, so a slow runner's stall stays inside the clock assertions' margins.
+const LONG_TECH := "TechVoidMastery"
+
+## Keeps what the host would send a peer about its own record.
+class OwnStateCatcher extends NetworkingSlice:
+	var sent: Array = []
+	func send_own_state(_peer_id: int, data: Dictionary) -> void:
+		sent.append(data)
+
 ## Phase 362 — a research started at t0 for d seconds reads (now - t0) / d, clamped, on the node and in the detail
 ## panel; hidden when none runs; the same after the window is reopened.
 func _test_research_bar() -> void:
@@ -211,7 +221,7 @@ func _test_research_bar() -> void:
 	var ui = parts[0]
 	var tech = parts[3]
 	var tree = ui._tech_tree
-	var id := "TechBasicSmithing"
+	var id := LONG_TECH
 	var d := float(tech.get_tech_data(id)["researchDuration"])
 	ui.open_window(ui.WINDOW_TECHNOLOGY)
 	tree.select(id)
@@ -249,7 +259,7 @@ func _test_research_bar() -> void:
 ## Phase 362 — the record keeps when a research ends and the wire says how long is left, so neither a reconnect to a
 ## running host nor a reload restarts it; a value out of range never makes it longer than the fabric's duration.
 func _test_research_clock_resumes() -> void:
-	var id := "TechBasicSmithing"
+	var id := LONG_TECH
 	var host := TechnologySlice.new()
 	var client := TechnologySlice.new()
 	add_child(host)
@@ -283,18 +293,36 @@ func _test_research_clock_resumes() -> void:
 	client.free()
 
 func _test_research_wire_paths() -> void:
-	var id := "TechBasicSmithing"
+	var id := LONG_TECH
 	var root := GameRoot.new()
 	var registry := PlayerRegistry.new()
 	root._registry = registry
-	registry.record_technology("p1", { id: "researching", TechnologySlice.ENDS_KEY: { id: Time.get_unix_time_from_system() + 4.0 } })
+	registry.record_technology("p1", { id: "researching", TechnologySlice.ENDS_KEY: { id: Time.get_unix_time_from_system() + 40.0 } })
 	var peer := PeerWiring.new()
 	peer.root = root
 	var snap := SnapshotWiring.new()
 	snap.root = root
 	for sent: Dictionary in [peer._own_state_payload("p1")["technology"], snap.snapshot_own_record("p1")["technology"]]:
 		assert_false(sent.has(TechnologySlice.ENDS_KEY), "the host's end time is not sent")
-		assert_true(absf(float(sent.get(TechnologySlice.LEFT_KEY, {}).get(id, -1.0)) - 4.0) < 1.0, "the seconds left are")
+		assert_true(absf(float(sent.get(TechnologySlice.LEFT_KEY, {}).get(id, -1.0)) - 40.0) < 5.0, "the seconds left are")
+	# The third path: a points grant or a discovery sends the tree alone.
+	var net := OwnStateCatcher.new()
+	var tech := TechnologySlice.new()
+	root._networking = net
+	root._technology = tech
+	tech._status_for("p1")[id] = "researching"
+	tech._deadlines_for("p1")[id] = Time.get_unix_time_from_system() + 40.0
+	registry._peer_ids[7] = "p1"
+	var crafting := CraftingWiring.new()
+	crafting.root = root
+	crafting._on_research_points_synced("p1", 1)
+	assert_eq(net.sent.size(), 1, "the points sync reached the owner's peer")
+	if net.sent.size() == 1:
+		var tree: Dictionary = net.sent[0]["technology"]
+		assert_false(tree.has(TechnologySlice.ENDS_KEY), "with no host time")
+		assert_true(absf(float(tree.get(TechnologySlice.LEFT_KEY, {}).get(id, -1.0)) - 40.0) < 5.0, "and the seconds left")
+	tech.free()
+	net.free()
 	registry.free()
 	root.free()
 
