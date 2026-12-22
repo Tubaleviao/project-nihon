@@ -73,6 +73,7 @@ func technology_rows() -> Array:
 			"status": status,
 			"state": tech_state(status, prereqs_met),
 			"can_research": prereqs_met and not short,
+			"progress": sl.technology_slice.research_progress(tid),   # Phase 362: -1 when none runs
 			"unlocks": data.get("unlocks", []),
 			"points_cost": points_cost,
 			"reason": "needs_points:%d" % points_cost if short else "",
@@ -541,6 +542,7 @@ func tech_tree_rows(rows: Array) -> Array:
 			"state_text": tech_state_text(str(r["state"])),
 			"icon": sl._load_item_icon(key) if key != "" else null,
 			"tooltip": sl.I18n.content("tech", id, "desc"),
+			"progress": float(r["progress"]),
 		})
 	return out
 
@@ -569,6 +571,10 @@ func refresh_tech_detail() -> void:
 	_detail_label(sl.I18n.content("tech", id, "desc")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_label(sl.I18n.t("ui.tech_cost", [sl.I18n.number(int(r["points_cost"])), r["cost"] if str(r["cost"]) != "" else "—"]))
 	_detail_label(sl.I18n.t("ui.tech_time", [sl.I18n.number(int(r["duration"]))]))
+	if float(r["progress"]) >= 0.0:
+		sl._tech_detail.add_child(TechTreeView.make_progress_bar("ResearchProgress", Vector2(0, 14)))
+		_detail_label("").name = "ResearchLeft"
+		tick_research_progress()
 	# Phase 359 — no Requires line at all (no label, no empty row) for a technology that requires nothing.
 	var req_arr: Array = r.get("requires", [])
 	if req_arr.size() > 0:
@@ -638,6 +644,22 @@ func _detail_label(text: String) -> Label:
 	lbl.text = text
 	sl._tech_detail.add_child(lbl)
 	return lbl
+
+## Phase 362 — move the bars of the research under way (the tree's nodes, the detail panel) and its time left to
+## now. In place: the open window is not rebuilt, so a press or a scroll on it is not interrupted.
+func tick_research_progress() -> void:
+	if sl.technology_slice == null or sl._tech_tree == null:
+		return
+	for id: String in sl._tech_tree.states:
+		if sl._tech_tree.states[id] == TechTreeView.STATE_RESEARCHING:
+			sl._tech_tree.set_progress(id, sl.technology_slice.research_progress(id))
+	var bar := sl._tech_detail.get_node_or_null("ResearchProgress") as ProgressBar if sl._tech_detail != null else null
+	if bar == null:
+		return
+	var tech_id := str(sl._tech_tree.selected)
+	bar.value = sl.technology_slice.research_progress(tech_id)
+	(sl._tech_detail.get_node("ResearchLeft") as Label).text = sl.I18n.t("ui.tech_time_left",
+		[sl.I18n.number(ceili(sl.technology_slice.research_seconds_left(tech_id)))])
 
 func refresh_technology() -> void:
 	if sl._tech_balance != null:

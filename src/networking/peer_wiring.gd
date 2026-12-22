@@ -12,6 +12,7 @@ const TerrainSlice     := preload("res://src/terrain/terrain_slice.gd")
 const CreatureAI       := preload("res://src/creature/creature_ai.gd")
 const NetworkingSlice  := preload("res://src/networking/networking_slice.gd")
 const _Connector       := preload("res://src/networking/server_connector.gd")
+const TechnologySlice  := preload("res://src/technology/technology_slice.gd")
 const PlayerRegistry   := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice      := preload("res://src/player/player_slice.gd")
 const SpawnFinder      := preload("res://src/world/spawn_finder.gd")
@@ -751,7 +752,7 @@ func _own_state_payload(player_id: String) -> Dictionary:
 	return {
 		"inventory": own.get("inventory", {}),
 		"inventory_durability": own.get("inventory_durability", {}),
-		"technology": own.get("technology", {}),
+		"technology": TechnologySlice.wire_statuses(own.get("technology", {})),
 		"flags": own.get("flags", {}),
 		"companions": own.get("companions", []),
 		"professions": own.get("professions", {}),

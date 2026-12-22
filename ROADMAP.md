@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,51 +39,50 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 362 | A progress bar for the research under way |
-| 2 | 382 | Trades cannot create or steal goods |
-| 3 | 383 | A world that cannot be read is never overwritten |
-| 4 | 384 | Backups that keep days and weeks |
-| 5 | 385 | The host checks where players go and what they reach |
-| 6 | 386 | A disconnect saves the newest state, on both sides |
-| 7 | 387 | The planet bake loads once per world |
-| 8 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 9 | 370 | A shovel digs a handful, not a cartload |
-| 10 | 371 | E skins a carcass |
-| 11 | 372 | Every gathered item shows in the chat |
-| 12 | 373 | A small sign when experience is earned |
-| 13 | 374 | Respawn moves to the game options |
-| 14 | 375 | The Barber opens only at a Stylist Bench |
-| 15 | 376 | Your bed and your benches on the world map |
-| 16 | 377 | A dead creature lies on its side |
-| 17 | 378 | A skinned carcass leaves its bones |
-| 18 | 379 | A smaller head |
-| 19 | 380 | A forge that looks like a forge |
-| 20 | 381 | Tools and weapons held the way they are held |
-| 21 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 22 | 390 | Shared state stays bounded |
-| 23 | 391 | A clan's chests and doors belong to the clan |
-| 24 | 392 | A server list you can trust |
-| 25 | 393 | Gates that gate |
-| 26 | 394 | Keys and handshakes, hardened |
-| 27 | 395 | Traders see their pack after a trade |
-| 28 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 29 | 397 | Client strings are throttled and parsed safely |
-| 30 | 398 | Native edge cases, proven or closed |
-| 31 | 399 | Workflow hygiene |
-| 32 | 400 | Docs that match the repository |
-| 33 | 341 | Eating, drinking and cooking: food and potions do something |
-| 34 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 35 | 338 | Farming: tilled soil, seeds and a harvest |
-| 36 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 37 | 348 | Creatures keep hours: day, night and dusk activity |
-| 38 | 350 | Light in the dark: torches, campfires and lanterns |
-| 39 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 40 | 345 | Blocking players and letters to offline friends |
-| 41 | 346 | Rebind every control from the controls window |
-| 42 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 43 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 44 | 351 | Signs: placed boards that carry a short text |
-| 45 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 382 | Trades cannot create or steal goods |
+| 2 | 383 | A world that cannot be read is never overwritten |
+| 3 | 384 | Backups that keep days and weeks |
+| 4 | 385 | The host checks where players go and what they reach |
+| 5 | 386 | A disconnect saves the newest state, on both sides |
+| 6 | 387 | The planet bake loads once per world |
+| 7 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 8 | 370 | A shovel digs a handful, not a cartload |
+| 9 | 371 | E skins a carcass |
+| 10 | 372 | Every gathered item shows in the chat |
+| 11 | 373 | A small sign when experience is earned |
+| 12 | 374 | Respawn moves to the game options |
+| 13 | 375 | The Barber opens only at a Stylist Bench |
+| 14 | 376 | Your bed and your benches on the world map |
+| 15 | 377 | A dead creature lies on its side |
+| 16 | 378 | A skinned carcass leaves its bones |
+| 17 | 379 | A smaller head |
+| 18 | 380 | A forge that looks like a forge |
+| 19 | 381 | Tools and weapons held the way they are held |
+| 20 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 21 | 390 | Shared state stays bounded |
+| 22 | 391 | A clan's chests and doors belong to the clan |
+| 23 | 392 | A server list you can trust |
+| 24 | 393 | Gates that gate |
+| 25 | 394 | Keys and handshakes, hardened |
+| 26 | 395 | Traders see their pack after a trade |
+| 27 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 28 | 397 | Client strings are throttled and parsed safely |
+| 29 | 398 | Native edge cases, proven or closed |
+| 30 | 399 | Workflow hygiene |
+| 31 | 400 | Docs that match the repository |
+| 32 | 341 | Eating, drinking and cooking: food and potions do something |
+| 33 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 34 | 338 | Farming: tilled soil, seeds and a harvest |
+| 35 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 36 | 348 | Creatures keep hours: day, night and dusk activity |
+| 37 | 350 | Light in the dark: torches, campfires and lanterns |
+| 38 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 39 | 345 | Blocking players and letters to offline friends |
+| 40 | 346 | Rebind every control from the controls window |
+| 41 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 42 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 43 | 351 | Signs: placed boards that carry a short text |
+| 44 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -705,7 +704,7 @@ how long a research still needs.
 | 359 | Research feedback beside the button, and no empty Requires line | Done |
 | 360 | Bigger ferrita boulders, and stone boulders that look different | Done |
 | 361 | Fewer animals in the world | Done |
-| 362 | A progress bar for the research under way | Open |
+| 362 | A progress bar for the research under way | Done |
 
 ### Next: the ninth playtest set (Phases 365–367)
 
@@ -2595,6 +2594,10 @@ long is left.
 (`autopilot/1217-be9f55-research-fb`), not `main`, and that branch's squash (#915) left it out: `main` has no bar.
 The client re-arms the deadline from now on `apply_statuses` (`technology_slice.gd`), so the host must send the
 research's start (or deadline) for the bar to be right after a reconnect.
+Done: a player's record keeps when a research ends (`TechnologySlice.ENDS_KEY`), so a reconnect or a reload resumes the
+clock, and one that ended while the host was down is learned on load; the owner's client is sent the seconds left
+instead (`wire_statuses`), as its clock may differ. `ui_windows.gd` `tick_research_progress` moves the bars in place
+while the window is open. The look is issue #912.
 
 - The technology window shows a progress bar for the research under way, with the time left formatted for the
   active locale, on the researching technology's details and on its node in the tree. It follows the host's research

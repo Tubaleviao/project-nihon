@@ -1023,6 +1023,8 @@ func _show_next_toast() -> void:
 		_toast_label.text = _toast_shown
 
 func _process(delta: float) -> void:
+	if is_window_open(WINDOW_TECHNOLOGY):
+		_m2.tick_research_progress()   # Phase 362
 	if _toast_shown != "":
 		advance_toasts(delta)
 	if station_id != "" and player_slice != null and (is_window_open(WINDOW_STATION) or is_window_open(WINDOW_WRITING) or is_window_open(WINDOW_BARBER)):

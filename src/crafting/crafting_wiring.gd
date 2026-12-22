@@ -3,6 +3,8 @@ extends "res://src/core/wiring.gd"
 ## Moved out of game_root.gd; `root` is the GameRoot that owns the slices.
 
 
+const TechnologySlice := preload("res://src/technology/technology_slice.gd")
+
 ## When the last "pack full" notice was shown (at most one per GameRoot.PACK_FULL_NOTICE_MSEC).
 var _pack_full_notice_msec: int = -GameRoot.PACK_FULL_NOTICE_MSEC
 
@@ -73,7 +75,7 @@ func _on_research_points_synced(player_id: String, _points: int) -> void:
 	var peer := root._registry.get_peer_id(player_id)
 	if peer == 0:
 		return
-	root._networking.send_own_state(peer, { "technology": root._technology.get_statuses(player_id) })
+	root._networking.send_own_state(peer, { "technology": TechnologySlice.wire_statuses(root._technology.get_statuses(player_id)) })
 
 ## Phase 260 — a discovery input was first held: the record and the owner's mirror take it like a balance change.
 func _on_technology_record_changed(player_id: String) -> void:
