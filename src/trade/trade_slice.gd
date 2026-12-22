@@ -95,7 +95,7 @@ var _registry: Node = null
 var _trades: Dictionary = {}
 
 ## Phase 382 — bounds of one side of an offer (a client's offer is stored and broadcast by the host).
-const MAX_OFFER_ITEMS := 64
+const MAX_OFFER_ITEMS := 256
 const MAX_QUANTITY := 1000000
 const MAX_ITEM_ID_LENGTH := 64
 var _next_id: int = 0
