@@ -340,7 +340,6 @@ func begin_research(tech_id: String, player_id: String = "") -> Dictionary:
 ## The shared tail of `begin_research`: the materials are paid, so spend the points and start the clock.
 func _start_research(tech_id: String, tech: Dictionary, cur: String, pid: String, cost: int) -> Dictionary:
 	_status_for(pid)[tech_id] = STATE_RESEARCHING
-	_set_points(pid, get_points(pid) - cost)
 	var duration: float = float(tech.get("researchDuration", 0.0))
 	if duration > 0.0:
 		# Wall-clock seconds, not `Time.get_ticks_msec()`: the deadline is compared
@@ -349,6 +348,8 @@ func _start_research(tech_id: String, tech: Dictionary, cur: String, pid: String
 		# deadline is only meaningful inside the process that scheduled it, which
 		# is exactly the kind of value that breaks the moment anything persists it.
 		_deadlines_for(pid)[tech_id] = Time.get_unix_time_from_system() + duration
+	# After the deadline: the points listeners record and send the tree, which must carry it.
+	_set_points(pid, get_points(pid) - cost)
 	return _emit(_result(tech_id, true, "", STATE_RESEARCHING, pid))
 
 ## Force-complete research now (used by tests and instant research). Only valid

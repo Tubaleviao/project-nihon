@@ -331,11 +331,25 @@ func _on_planet_bake_fetched(ok: bool, bytes: PackedByteArray, expected_hash: St
 		return
 	on_world_snapshot_received(data, true)
 
+## Phase 362 — the snapshot's research state is applied as it ARRIVES, before any bake wait, and dropped from the
+## data that may be held: its seconds left count from now, and a completion the host pushes during the wait must not
+## be overwritten by this older state.
+func _adopt_snapshot_technology(data: Dictionary) -> Dictionary:
+	if not (data.get("technology", null) is Dictionary):
+		return data
+	# A client has no registry identity: its own tree is the only one it holds,
+	# which is the "" bucket resolve_player() falls back to.
+	root._technology.apply_statuses(data["technology"], root._registry.local_player_id)
+	var rest := data.duplicate()
+	rest.erase("technology")
+	return rest
+
 ## Client-side: apply the host's world snapshot and begin rendering.
 func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) -> void:
 	_snapshot_serial += 1
 	if not root._is_client:
 		return
+	data = _adopt_snapshot_technology(data)
 	if data.has("seed"):
 		TerrainSlice.adopt_record_circumference(data)   # Phase 238: before any chunk is streamed
 		# Phase 302 — a host bake this client lacks is fetched BEFORE the world starts (the snapshot waits, up to the
@@ -408,10 +422,6 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 		root._loose.load_gens(data["looseGen"])   # Phase 318, before the taken list
 	if data.has("loose"):
 		root._loose.apply_taken(data["loose"])   # Phase 261
-	if data.has("technology") and data["technology"] is Dictionary:
-		# A client has no registry identity: its own tree is the only one it holds,
-		# which is the "" bucket resolve_player() falls back to.
-		root._technology.apply_statuses(data["technology"], root._registry.local_player_id)
 	if data.has("flags") or data.has("companions"):
 		# Phase 35 — the peer's own taming record, same "" bucket rule as above.
 		root._taming.apply_record({

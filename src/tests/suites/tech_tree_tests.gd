@@ -27,6 +27,8 @@ func register() -> void:
 	_run_test("tech tree (362): the research under way fills a bar and tells its time left", _test_research_bar)
 	_run_test("tech tree (362): a reconnect or a reload resumes the research clock", _test_research_clock_resumes)
 	_run_test("tech tree (362): every path that sends a player its tree sends seconds left, no host time", _test_research_wire_paths)
+	_run_test("tech tree (362): the tree sent at the start of a research already carries its end", _test_research_start_snapshot)
+	_run_test("tech tree (362): a join snapshot's research applies on arrival, not after the bake wait", _test_research_snapshot_on_arrival)
 	_run_test("tech tree: a node's state follows the player's research", _test_state_follows_research)
 	_run_test("tech tree: the detail panel shows cost, time, unlocks and a Research button when available", _test_detail_panel)
 	_run_test("tech tree: the books list is gone from the technology window (358) and the tree row has the room", _test_writing_list_height)
@@ -323,6 +325,37 @@ func _test_research_wire_paths() -> void:
 		assert_true(absf(float(tree.get(TechnologySlice.LEFT_KEY, {}).get(id, -1.0)) - 40.0) < 5.0, "and the seconds left")
 	tech.free()
 	net.free()
+	registry.free()
+	root.free()
+
+func _test_research_start_snapshot() -> void:
+	var tech := TechnologySlice.new()
+	add_child(tech)
+	var seen: Array = []
+	var on_points := func(_pid: String, _points: int) -> void: seen.append(tech.get_statuses("p1"))
+	GameBus.research_points_synced.connect(on_points)
+	tech._start_research(LONG_TECH, tech.get_tech_data(LONG_TECH), "locked", "p1", 0)
+	GameBus.research_points_synced.disconnect(on_points)
+	assert_true(seen.size() > 0 and (seen[0] as Dictionary).get(TechnologySlice.ENDS_KEY, {}).has(LONG_TECH),
+		"the first points sync carries the end time")
+	tech.free()
+
+## The held join snapshot must not keep the research state: a completion pushed during the bake wait would be undone.
+func _test_research_snapshot_on_arrival() -> void:
+	var root := GameRoot.new()
+	var registry := PlayerRegistry.new()
+	var tech := TechnologySlice.new()
+	tech.is_authoritative = false
+	root._registry = registry
+	root._technology = tech
+	var snap := SnapshotWiring.new()
+	snap.root = root
+	var data := { "seed": 5, "technology": { LONG_TECH: "researching", TechnologySlice.LEFT_KEY: { LONG_TECH: 30.0 } } }
+	var rest: Dictionary = snap._adopt_snapshot_technology(data)
+	assert_false(rest.has("technology"), "what is held no longer carries the tree")
+	assert_true(rest.has("seed") and data.has("technology"), "the rest is kept and the packet is left as it was")
+	assert_true(absf(tech.research_seconds_left(LONG_TECH) - 30.0) < 5.0, "the clock runs from arrival")
+	tech.free()
 	registry.free()
 	root.free()
 
