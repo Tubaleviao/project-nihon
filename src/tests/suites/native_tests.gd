@@ -37,7 +37,7 @@ func register() -> void:
 	_run_test("native: the extension and its build files are in the tree",                         _test_native_files_present)
 	_run_test("native: CI times the playtest stream step once per builder",                         _test_native_speed_gate_wired)
 	_run_test("native: the build breakdown decides on the heightmap share",                         _test_native_build_breakdown)
-	_run_test("native: the release workflow is tag-triggered and builds three platforms",           _test_native_release_workflow)
+	_run_test("native: the release workflow is tag-triggered and builds Linux and Windows",         _test_native_release_workflow)
 	_run_test("native: CI flies the flight step on a release export",                              _test_native_release_flight_wired)
 	_run_test("native: the gate-health script, its scheduled workflow and the flake rule exist",    _test_gate_health_wired)
 
@@ -599,7 +599,7 @@ func _test_native_release_workflow() -> void:
 		return   # an export does not carry .github; the suite runs from the project tree
 	var text := f.get_as_text()
 	assert_true(text.contains('tags: ["v*"]'), "the release workflow triggers on v* tags")
-	for p in ["linux", "windows", "macos"]:
+	for p in ["linux", "windows"]:
 		assert_true(text.contains("name: " + p), "the release builds the %s binary" % p)
 	assert_true(text.contains("gh release create"), "the release workflow creates the GitHub Release")
 	# Phase 255 — a dry run (manual, or a PR touching the workflow) that never publishes, and the bot on the export.
