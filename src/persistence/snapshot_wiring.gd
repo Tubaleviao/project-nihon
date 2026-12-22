@@ -12,6 +12,7 @@ const ChunkRecords     := preload("res://src/terrain/chunk_records.gd")
 const CreatureSlice    := preload("res://src/creature/creature_slice.gd")
 const NetworkingSlice  := preload("res://src/networking/networking_slice.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
+const TechnologySlice  := preload("res://src/technology/technology_slice.gd")
 const PlayerRegistry   := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice      := preload("res://src/player/player_slice.gd")
 const TreeSlice        := preload("res://src/world/tree_slice.gd")
@@ -121,7 +122,7 @@ func snapshot_own_record(player_id: String) -> Dictionary:
 	var snapshot := {}
 	snapshot["inventory"] = own.get("inventory", {})
 	snapshot["inventory_durability"] = own.get("inventory_durability", {})
-	snapshot["technology"] = own.get("technology", {})
+	snapshot["technology"] = TechnologySlice.wire_statuses(own.get("technology", {}))
 	# Phase 35 — taming flags (`wolfBondHolder`) and the companion bindings are
 	# part of the peer's own record, so they ride the same own-record payload.
 	snapshot["flags"] = own.get("flags", {})

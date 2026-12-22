@@ -59,6 +59,7 @@ func set_rows(rows: Array, tree_layout: Dictionary = {}) -> void:
 		btn.self_modulate = STATE_TINT.get(states[id], Color.WHITE)
 		btn.button_pressed = id == selected
 		(btn.get_node("State") as Label).text = str(row["state_text"])
+		set_progress(id, float(row.get("progress", -1.0)))
 	segments.clear()
 	for e: Array in layout["edges"]:
 		if not (nodes.has(e[0]) and nodes.has(e[1])):
@@ -70,6 +71,25 @@ func set_rows(rows: Array, tree_layout: Dictionary = {}) -> void:
 			"lit": states.get(e[0], "") == STATE_RESEARCHED,
 		})
 	content.queue_redraw()
+
+## Phase 362 — fill a node's research bar to `progress` (0..1); a negative value (no research under way) hides it.
+func set_progress(tech_id: String, progress: float) -> void:
+	if not nodes.has(tech_id):
+		return
+	var bar := (nodes[tech_id] as Button).get_node("Progress") as ProgressBar
+	bar.visible = progress >= 0.0
+	bar.value = progress
+
+## Phase 362 — a 0..1 bar with no text on it, as the nodes and the detail panel draw research progress.
+static func make_progress_bar(bar_name: String, min_size: Vector2) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.name = bar_name
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = min_size
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bar
 
 func state_of(tech_id: String) -> String:
 	return str(states.get(tech_id, ""))
@@ -138,6 +158,10 @@ func _make_node(id: String) -> Button:
 	state.position = Vector2(8, NODE_SIZE.y - 22)
 	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(state)
+	var bar := make_progress_bar("Progress", Vector2(NODE_SIZE.x - 12, 5))
+	bar.position = Vector2(6, NODE_SIZE.y - 7)
+	bar.visible = false
+	btn.add_child(bar)
 	content.add_child(btn)
 	nodes[id] = btn
 	return btn

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,32 +39,31 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 362 | A progress bar for the research under way |
-| 2 | 370 | A shovel digs a handful, not a cartload |
-| 3 | 371 | E skins a carcass |
-| 4 | 372 | Every gathered item shows in the chat |
-| 5 | 373 | A small sign when experience is earned |
-| 6 | 374 | Respawn moves to the game options |
-| 7 | 375 | The Barber opens only at a Stylist Bench |
-| 8 | 376 | Your bed and your benches on the world map |
-| 9 | 377 | A dead creature lies on its side |
-| 10 | 378 | A skinned carcass leaves its bones |
-| 11 | 379 | A smaller head |
-| 12 | 380 | A forge that looks like a forge |
-| 13 | 381 | Tools and weapons held the way they are held |
-| 14 | 341 | Eating, drinking and cooking: food and potions do something |
-| 15 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 16 | 338 | Farming: tilled soil, seeds and a harvest |
-| 17 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 18 | 348 | Creatures keep hours: day, night and dusk activity |
-| 19 | 350 | Light in the dark: torches, campfires and lanterns |
-| 20 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 21 | 345 | Blocking players and letters to offline friends |
-| 22 | 346 | Rebind every control from the controls window |
-| 23 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 24 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 25 | 351 | Signs: placed boards that carry a short text |
-| 26 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 370 | A shovel digs a handful, not a cartload |
+| 2 | 371 | E skins a carcass |
+| 3 | 372 | Every gathered item shows in the chat |
+| 4 | 373 | A small sign when experience is earned |
+| 5 | 374 | Respawn moves to the game options |
+| 6 | 375 | The Barber opens only at a Stylist Bench |
+| 7 | 376 | Your bed and your benches on the world map |
+| 8 | 377 | A dead creature lies on its side |
+| 9 | 378 | A skinned carcass leaves its bones |
+| 10 | 379 | A smaller head |
+| 11 | 380 | A forge that looks like a forge |
+| 12 | 381 | Tools and weapons held the way they are held |
+| 13 | 341 | Eating, drinking and cooking: food and potions do something |
+| 14 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 15 | 338 | Farming: tilled soil, seeds and a harvest |
+| 16 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 17 | 348 | Creatures keep hours: day, night and dusk activity |
+| 18 | 350 | Light in the dark: torches, campfires and lanterns |
+| 19 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 20 | 345 | Blocking players and letters to offline friends |
+| 21 | 346 | Rebind every control from the controls window |
+| 22 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 23 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 24 | 351 | Signs: placed boards that carry a short text |
+| 25 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -684,7 +683,7 @@ how long a research still needs.
 | 359 | Research feedback beside the button, and no empty Requires line | Done |
 | 360 | Bigger ferrita boulders, and stone boulders that look different | Done |
 | 361 | Fewer animals in the world | Done |
-| 362 | A progress bar for the research under way | Open |
+| 362 | A progress bar for the research under way | Done |
 
 ### Next: the ninth playtest set (Phases 365–367)
 
@@ -2574,6 +2573,10 @@ long is left.
 (`autopilot/1217-be9f55-research-fb`), not `main`, and that branch's squash (#915) left it out: `main` has no bar.
 The client re-arms the deadline from now on `apply_statuses` (`technology_slice.gd`), so the host must send the
 research's start (or deadline) for the bar to be right after a reconnect.
+Done: a player's record keeps when a research ends (`TechnologySlice.ENDS_KEY`), so a reconnect or a reload resumes the
+clock, and one that ended while the host was down is learned on load; the owner's client is sent the seconds left
+instead (`wire_statuses`), as its clock may differ. `ui_windows.gd` `tick_research_progress` moves the bars in place
+while the window is open. The look is issue #912.
 
 - The technology window shows a progress bar for the research under way, with the time left formatted for the
   active locale, on the researching technology's details and on its node in the tree. It follows the host's research

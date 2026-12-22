@@ -67,6 +67,12 @@ const SEEN_KEY := "_seen"
 ## Phase 209 — the reserved snapshot key for the station recipes and settlement projects a player learnt from a
 ## blueprint (a technology learnt from a book is simply "unlocked").
 const LEARNT_KEY := "_learnt"
+## Phase 362 — the reserved key for the research under way in a player's RECORD: { tech: unix end time } on the host's
+## clock, so a reconnect or a reload resumes the same clock however old the record is.
+const ENDS_KEY := "_research_ends"
+## Phase 362 — its form on the WIRE (`wire_statuses`): { tech: seconds left }. A client's clock need not agree with the
+## host's, so it is never sent an absolute time.
+const LEFT_KEY := "_research_left"
 ## The rule keys that are point sources (the rest of the table are caps).
 const SOURCES := ["craft", "gather", "firstCraftOfRecipe"]
 
@@ -483,7 +489,60 @@ func get_statuses(player_id: String = "") -> Dictionary:
 		var seen: Array = _seen[pid].keys()
 		seen.sort()
 		snap[SEEN_KEY] = seen
+	var ends: Dictionary = {}
+	for tech_id in _deadlines_for(pid):
+		if get_status(str(tech_id), pid) == STATE_RESEARCHING:
+			ends[tech_id] = float(_deadlines_for(pid)[tech_id])
+	if not ends.is_empty():
+		snap[ENDS_KEY] = ends
 	return snap
+
+## Phase 362 — a `get_statuses` snapshot (or the record holding one) as the owner's client is sent it: the end times
+## become the seconds left now. Every path that sends a player its own tree goes through this.
+static func wire_statuses(statuses: Dictionary) -> Dictionary:
+	if not statuses.has(ENDS_KEY):
+		return statuses
+	var out := statuses.duplicate()
+	out.erase(ENDS_KEY)
+	var ends: Variant = statuses[ENDS_KEY]
+	if ends is Dictionary:
+		var now := Time.get_unix_time_from_system()
+		var left: Dictionary = {}
+		for tech_id in ends:
+			if _is_finite_number(ends[tech_id]):
+				left[tech_id] = maxf(0.0, float(ends[tech_id]) - now)
+		out[LEFT_KEY] = left
+	return out
+
+## Phase 362 — seconds until the research of `tech_id` ends; 0 when it is due or none runs.
+func research_seconds_left(tech_id: String, player_id: String = "") -> float:
+	var pid := resolve_player(player_id)
+	if get_status(tech_id, pid) != STATE_RESEARCHING:
+		return 0.0
+	return maxf(0.0, float(_deadlines_for(pid).get(tech_id, 0.0)) - Time.get_unix_time_from_system())
+
+## Phase 362 — how far the research of `tech_id` has come, (now - start) / duration in 0..1; -1 when none runs.
+func research_progress(tech_id: String, player_id: String = "") -> float:
+	var pid := resolve_player(player_id)
+	var duration := float(_get_tech_data(tech_id).get("researchDuration", 0.0))
+	if duration <= 0.0 or get_status(tech_id, pid) != STATE_RESEARCHING:
+		return -1.0
+	return clampf(1.0 - research_seconds_left(tech_id, pid) / duration, 0.0, 1.0)
+
+static func _is_finite_number(v: Variant) -> bool:
+	return (v is float or v is int) and is_finite(float(v))
+
+## Phase 362 — when a research restored from `statuses` ends: the record's end time or the wire's seconds left, never
+## later than a whole `duration` from now; a snapshot with neither (an older save) starts the clock again.
+static func _restored_end(statuses: Dictionary, tech_id: String, duration: float) -> float:
+	var now := Time.get_unix_time_from_system()
+	var ends: Variant = statuses.get(ENDS_KEY)
+	if ends is Dictionary and _is_finite_number(ends.get(tech_id)):
+		return minf(float(ends[tech_id]), now + duration)
+	var left: Variant = statuses.get(LEFT_KEY)
+	if left is Dictionary and _is_finite_number(left.get(tech_id)):
+		return now + clampf(float(left[tech_id]), 0.0, duration)
+	return now + duration
 
 # ---------------------------------------------------------------------------
 # Research points (Phase 124)
@@ -600,8 +659,7 @@ func get_tech_data(tech_id: String) -> Dictionary:
 	return _get_tech_data(tech_id)
 
 ## Restore one player's status from a persisted snapshot (ignores unknown tech
-## keys). The saved snapshot carries only the status string, not the research
-## deadline, so a tech restored mid-research has its timer restarted from now.
+## keys). A tech restored mid-research resumes its clock (Phase 362, `_restored_end`).
 func apply_statuses(statuses: Dictionary, player_id: String = "") -> void:
 	var pid := resolve_player(player_id)
 	var bucket := _status_for(pid)
@@ -638,13 +696,12 @@ func apply_statuses(statuses: Dictionary, player_id: String = "") -> void:
 	_seen[pid] = seen
 	_research_end_at[pid] = {}
 	# Re-schedule auto-completion for any tech restored mid-research so it does not
-	# stay stuck in "researching" forever after a reload (elapsed time is not
-	# persisted).
+	# stay stuck in "researching" forever after a reload.
 	for tech_id in bucket:
 		if bucket[tech_id] == STATE_RESEARCHING:
 			var duration: float = float(_get_tech_data(tech_id).get("researchDuration", 0.0))
 			if duration > 0.0:
-				_deadlines_for(pid)[tech_id] = Time.get_unix_time_from_system() + duration
+				_deadlines_for(pid)[tech_id] = _restored_end(statuses, str(tech_id), duration)
 	# Emitted last: the host's listener records a snapshot of the now-complete state.
 	GameBus.research_points_synced.emit(pid, int(_points[pid]))
 

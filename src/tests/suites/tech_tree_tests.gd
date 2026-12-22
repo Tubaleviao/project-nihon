@@ -7,10 +7,13 @@ const I18n := preload("res://src/core/i18n.gd")
 const TechTreeLayout := preload("res://src/ui/tech_tree_layout.gd")
 const TechTreeView := preload("res://src/ui/tech_tree_view.gd")
 const ZoomCanvas := preload("res://src/ui/zoom_canvas.gd")
+const GameRoot := preload("res://src/core/game_root.gd")
+const PeerWiring := preload("res://src/networking/peer_wiring.gd")
+const SnapshotWiring := preload("res://src/persistence/snapshot_wiring.gd")
 const ContentLocaleTests := preload("res://src/tests/suites/content_locale_tests.gd")
 
 const NEW_KEYS := ["ui.tech_state_researched", "ui.tech_state_researching", "ui.tech_state_available",
-	"ui.tech_state_locked", "ui.tech_fit", "ui.tech_select_hint", "ui.tech_cost", "ui.tech_time",
+	"ui.tech_state_locked", "ui.tech_fit", "ui.tech_select_hint", "ui.tech_cost", "ui.tech_time", "ui.tech_time_left",
 	"ui.tech_requires", "ui.tech_unlocks"]
 
 func register() -> void:
@@ -20,6 +23,9 @@ func register() -> void:
 	_run_test("tech tree: each requires edge is drawn exactly once, lit when researched", _test_edges_once)
 	_run_test("tech tree: zoom stays within its clamp and zooms around the cursor", _test_zoom)
 	_run_test("tech tree: fit and centre on the newest available technology", _test_fit_and_centre)
+	_run_test("tech tree (362): the research under way fills a bar and tells its time left", _test_research_bar)
+	_run_test("tech tree (362): a reconnect or a reload resumes the research clock", _test_research_clock_resumes)
+	_run_test("tech tree (362): every path that sends a player its tree sends seconds left, no host time", _test_research_wire_paths)
 	_run_test("tech tree: a node's state follows the player's research", _test_state_follows_research)
 	_run_test("tech tree: the detail panel shows cost, time, unlocks and a Research button when available", _test_detail_panel)
 	_run_test("tech tree: the books list is gone from the technology window (358) and the tree row has the room", _test_writing_list_height)
@@ -197,6 +203,100 @@ func _test_fit_and_centre() -> void:
 	tree.center_on_newest()
 	assert_true((tree.to_canvas(tree.node_center(newest)) as Vector2).is_equal_approx(Vector2(250, 160)), "the view centres on it")
 	_free_all(parts)
+
+## Phase 362 — a research started at t0 for d seconds reads (now - t0) / d, clamped, on the node and in the detail
+## panel; hidden when none runs; the same after the window is reopened.
+func _test_research_bar() -> void:
+	var parts := _new_tree_ui()
+	var ui = parts[0]
+	var tech = parts[3]
+	var tree = ui._tech_tree
+	var id := "TechBasicSmithing"
+	var d := float(tech.get_tech_data(id)["researchDuration"])
+	ui.open_window(ui.WINDOW_TECHNOLOGY)
+	tree.select(id)
+	var node_bar := (tree.nodes[id] as Button).get_node("Progress") as ProgressBar
+	assert_eq(tech.research_progress(id), -1.0, "no progress with no research")
+	assert_true(ui._tech_detail.get_node_or_null("ResearchProgress") == null, "no bar in the details")
+	assert_false(node_bar.visible, "nor on the node")
+	tech.apply_statuses({ id: "researching" })
+	ui.refresh_technology()
+	var bar := ui._tech_detail.get_node_or_null("ResearchProgress") as ProgressBar
+	assert_true(bar != null and node_bar.visible, "both bars show while it runs")
+	assert_true(absf(bar.value) < 0.05, "empty at the start (%.3f)" % bar.value)
+	# The clock moves; the open window follows it in place.
+	tech._deadlines_for("")[id] = Time.get_unix_time_from_system() + d * 0.25
+	ui._process(0.016)
+	assert_true(is_instance_valid(bar) and bar.get_parent() == ui._tech_detail, "the details are not rebuilt")
+	assert_true(absf(bar.value - 0.75) < 0.05, "(now - t0) / d in the details (%.3f)" % bar.value)
+	assert_true(absf(node_bar.value - 0.75) < 0.05, "and on the node (%.3f)" % node_bar.value)
+	assert_eq((ui._tech_detail.get_node("ResearchLeft") as Label).text,
+		I18n.t("ui.tech_time_left", [I18n.number(ceili(d * 0.25))]), "the time left, in the locale's numbers")
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
+	ui.open_window(ui.WINDOW_TECHNOLOGY)
+	bar = ui._tech_detail.get_node_or_null("ResearchProgress") as ProgressBar
+	assert_true(bar != null and absf(bar.value - 0.75) < 0.05, "reopening the window shows the same value")
+	tech._deadlines_for("")[id] = Time.get_unix_time_from_system() - 5.0
+	ui._process(0.016)
+	assert_eq(bar.value, 1.0, "past its end the bar is full")
+	tech._tick_research()
+	ui.refresh_technology()
+	assert_eq(tree.state_of(id), TechTreeView.STATE_RESEARCHED, "the node shows as learned")
+	assert_true(ui._tech_detail.get_node_or_null("ResearchProgress") == null and not node_bar.visible, "and the bars are gone")
+	ui.close_window(ui.WINDOW_TECHNOLOGY)
+	_free_all(parts)
+
+## Phase 362 — the record keeps when a research ends and the wire says how long is left, so neither a reconnect to a
+## running host nor a reload restarts it; a value out of range never makes it longer than the fabric's duration.
+func _test_research_clock_resumes() -> void:
+	var id := "TechBasicSmithing"
+	var host := TechnologySlice.new()
+	var client := TechnologySlice.new()
+	add_child(host)
+	add_child(client)
+	client.is_authoritative = false
+	var d := float(host.get_tech_data(id)["researchDuration"])
+	host.apply_statuses({ id: "researching" }, "p1")
+	# A record written at the start and read when three quarters are done.
+	var end := Time.get_unix_time_from_system() + d * 0.25
+	host._deadlines_for("p1")[id] = end
+	var record: Dictionary = JSON.parse_string(JSON.stringify(host.get_statuses("p1")))
+	host.apply_statuses(record, "p1")
+	assert_true(absf(float(host._deadlines_for("p1")[id]) - end) < 0.01, "a reconnect keeps the end time")
+	var wire := TechnologySlice.wire_statuses(record)
+	assert_false(wire.has(TechnologySlice.ENDS_KEY), "no host clock on the wire")
+	assert_true(record.has(TechnologySlice.ENDS_KEY), "and the record is left as it was")
+	client.apply_statuses(wire)
+	assert_true(absf(client.research_progress(id) - 0.75) < 0.05, "the client reads the host's progress (%.3f)" % client.research_progress(id))
+	record[TechnologySlice.ENDS_KEY] = { id: Time.get_unix_time_from_system() - 60.0 }
+	host.apply_statuses(record, "p1")
+	host._tick_research()
+	assert_true(host.is_unlocked(id, "p1"), "a research that ended while the host was down is learned")
+	for odd: Variant in [{ id: 1.0e18 }, { id: "soon" }, { id: INF }, { id: NAN }, [], null]:
+		for key: String in [TechnologySlice.ENDS_KEY, TechnologySlice.LEFT_KEY]:
+			client.apply_statuses({ id: "researching", key: odd })
+			var left: float = client.research_seconds_left(id)
+			assert_true(left > d - 1.0 and left <= d, "%s = %s: a whole duration, no more (%.1f)" % [key, odd, left])
+	client.apply_statuses({ id: "researching", TechnologySlice.LEFT_KEY: { id: -5.0 } })
+	assert_eq(client.research_seconds_left(id), 0.0, "a negative time left is due")
+	host.free()
+	client.free()
+
+func _test_research_wire_paths() -> void:
+	var id := "TechBasicSmithing"
+	var root := GameRoot.new()
+	var registry := PlayerRegistry.new()
+	root._registry = registry
+	registry.record_technology("p1", { id: "researching", TechnologySlice.ENDS_KEY: { id: Time.get_unix_time_from_system() + 4.0 } })
+	var peer := PeerWiring.new()
+	peer.root = root
+	var snap := SnapshotWiring.new()
+	snap.root = root
+	for sent: Dictionary in [peer._own_state_payload("p1")["technology"], snap.snapshot_own_record("p1")["technology"]]:
+		assert_false(sent.has(TechnologySlice.ENDS_KEY), "the host's end time is not sent")
+		assert_true(absf(float(sent.get(TechnologySlice.LEFT_KEY, {}).get(id, -1.0)) - 4.0) < 1.0, "the seconds left are")
+	registry.free()
+	root.free()
 
 func _test_state_follows_research() -> void:
 	var parts := _new_tree_ui()
