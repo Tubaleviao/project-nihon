@@ -412,9 +412,7 @@ func run(root: Node, role: String) -> void:
 		# The client's own `_broadcast_state()` is switched OFF for the run: twice a second it would report the local body,
 		# against the ONE position the host must hold (see `_report_position`). It touches presentation only.
 		_root._player.render_visuals = false
-		# Mirror `game_root._boot_client()`, with the SPOOFED id in place of the cached
-		# one. Deliberately not `_boot_client()`: that reads the persisted identity, and
-		# the first join is the one the identity claim is about.
+		# As `game_root._boot_client()`, but claiming the SPOOFED id: the first join is what the identity claim is about.
 		_root._networking.claimed_player_id = SPOOFED_ID
 		var err: Error = LateSteps.join_host(self)
 		_root._snapshot_pending = true
