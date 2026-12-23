@@ -20,6 +20,8 @@ expect('the shipped table is valid', () => {}, null);
 expect('an extra access mode fails', (d) => { d.accessModes.push('friends'); }, /accessModes must be/);
 expect('a default outside the modes fails', (d) => { d.defaultMode = 'friends'; }, /defaultMode "friends"/);
 expect('a mode set by anyone fails', (d) => { d.setBy = 'clan'; }, /only the owner changes a mode/);
+expect('a clan pick-up by no clan permission fails', (d) => { d.clanPickup = 'anyone'; }, /clanPickup "anyone" is not a clan permission/);
+expect('a missing clan pick-up fails', (d) => { delete d.clanPickup; }, /is not a clan permission/);
 expect('a chest that keeps its contents fails', (d) => { d.stations.chest.spillsOnDestroy = false; }, /spills its contents/);
 expect('a missing door fails', (d) => { delete d.stations.door; }, /stations\.door is missing/);
 expect('a lock of an unknown material fails', (d) => { d.locks.materials.Glass = 2; }, /"Glass" is not a material/);

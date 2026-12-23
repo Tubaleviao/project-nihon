@@ -22,7 +22,7 @@ const MAX_STATIONS := 4096
 ## Seconds between two pick-ups of one player.
 const PICK_GAP_SEC := 0.25
 ## The reasons a notice exists for (`placing.refused.<reason>`); anything else is shown as `blocked`.
-const REASONS := ["bad_args", "no_item", "far", "blocked", "cap", "not_owner", "no_station", "full"]
+const REASONS := ["bad_args", "no_item", "far", "blocked", "cap", "not_owner", "clan_role", "no_station", "full"]
 
 var _last_place: Dictionary = {}
 var _last_pick: Dictionary = {}
@@ -137,26 +137,39 @@ func _place_paid(pid: String, type: String, item_id: String, offset: Vector3, in
 		return "blocked"
 	return ""
 
-## How many placed stations `pid` owns.
+## How many placed stations `pid` owns. A chest or door they placed for a clan they have left is not theirs to
+## take down, so it does not count against them (Phase 391).
 func owned_count(pid: String) -> int:
 	var n := 0
 	for s: Dictionary in root._station.get_all_stations():
-		if str(s.get("owner", "")) == pid:
+		if str(s.get("owner", "")) == pid and _lock_refusal(str(s["id"]), pid) != "not_owner":
 			n += 1
 	return n
 
+## Phase 391 — a chest's or door's own answer to a pick-up (`ChestSlice.pickup_refusal`: a clan's belongs to the
+## clan, not its placer), or null for a station that is neither.
+func _lock_refusal(station_id: String, pid: String) -> Variant:
+	if root._chests == null or not root._chests.has_lock(station_id):
+		return null
+	return root._chests.pickup_refusal(pid, station_id)
+
 ## Why `pid`, standing at `here` (null when unknown), may not pick up the station `st`: "" when they may.
-static func pickup_refusal(st: Dictionary, pid: String, here: Variant, reach: float) -> String:
+## `lock` is a chest's or door's own answer (`_lock_refusal`), which replaces the placer rule; null for the rest.
+static func pickup_refusal(st: Dictionary, pid: String, here: Variant, reach: float, lock: Variant = null) -> String:
 	if st.is_empty():
 		return "no_station"
-	var owner := str(st.get("owner", ""))
-	if owner == "" or owner != pid:
-		return "not_owner"
+	if lock is String:
+		if lock != "":
+			return lock
+	else:
+		var owner := str(st.get("owner", ""))
+		if owner == "" or owner != pid:
+			return "not_owner"
 	if not (here is Vector3) or (here as Vector3).distance_to(st["position"]) > reach:
 		return "far"
 	return ""
 
-## Host: the owner of `station_id`, within reach, takes it down and gets its item back. A chest spills what it
+## Host: the owner of `station_id` (for a clan's chest or door, a member whose role allows it), within reach, takes it down and gets its item back. A chest spills what it
 ## holds (ChestsAndDoors' `spillsOnDestroy`: `station_removed` -> `ChestSlice.forget`).
 func pick_up(pid: String, station_id: String) -> String:
 	var now := Time.get_ticks_msec() / 1000.0
@@ -166,7 +179,7 @@ func pick_up(pid: String, station_id: String) -> String:
 	if _last_pick.size() > 4096:
 		_last_pick.clear()
 	var st: Dictionary = root._station.get_station(station_id)
-	var why := pickup_refusal(st, pid, _pos(pid), StationRules.pickup_reach())
+	var why := pickup_refusal(st, pid, _pos(pid), StationRules.pickup_reach(), _lock_refusal(station_id, pid))
 	if why != "":
 		return why
 	var item: String = root._station.placement_item(str(st["type"]))
