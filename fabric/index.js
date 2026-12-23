@@ -25,6 +25,7 @@ const portability  = require('./gameplay/portability')
 const loot         = require('./gameplay/loot')
 const gestures     = require('./gameplay/gestures')
 const harvest      = require('./gameplay/harvest')
+const consumables  = require('./gameplay/consumables')
 const attributes   = require('./gameplay/attributes')
 const persistence  = require('./gameplay/persistence')
 const skeletons    = require('./gameplay/characters/skeletons')
@@ -135,6 +136,8 @@ remoteMotion.validateMotion(remoteMotion.MOTION)
 
 // Phase 160 — every harvest entry must name a tool category some item provides and a real skill, every creature needs a
 // carcass mass, and the Skinning yield and quality tables must cover every level and never fall.
+// Phase 341 — every edible item has an effect with a cooldown, and nothing else has one.
+consumables.validateConsumables()
 harvest.validateHarvest(harvest.harvestData({ creatures, items, skills }))
 
 // Phase 177 — the attribute bounds, derivation and growth tables must be well formed, base 10 must reproduce today's
@@ -319,6 +322,7 @@ module.exports = defineFabric({
       RiverTrout:               items.RiverTrout,
       LakeCarp:                 items.LakeCarp,
       SeaMackerel:              items.SeaMackerel,
+      CookedFish:               items.CookedFish,
       Boat:                     items.Boat,
       FerriteNails:             items.FerriteNails,
       Waystone:                 items.Waystone,
@@ -378,6 +382,9 @@ module.exports = defineFabric({
       RecipeThornwoodPlank:            recipes.RecipeThornwoodPlank,
       RecipeRaft:                      recipes.RecipeRaft,
       RecipeWoodenRod:                 recipes.RecipeWoodenRod,
+      RecipeCookedTrout:               recipes.RecipeCookedTrout,
+      RecipeCookedCarp:                recipes.RecipeCookedCarp,
+      RecipeCookedMackerel:            recipes.RecipeCookedMackerel,
       RecipeBoat:                      recipes.RecipeBoat,
       RecipeFerriteNails:              recipes.RecipeFerriteNails,
       RecipeWaystone:                  recipes.RecipeWaystone,
@@ -471,6 +478,7 @@ module.exports = defineFabric({
       Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
       FishingWaters:       fishing.Fishing,
+      Consumables:         consumables.Consumables,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
       CreaturePopulation:  population.CreaturePopulation,
       LooseItems:          looseItems.LooseItems,
