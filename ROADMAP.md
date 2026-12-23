@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 377 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 377, 378 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -52,35 +52,34 @@ work in order.
 | 11 | 374 | Respawn moves to the game options |
 | 12 | 375 | The Barber opens only at a Stylist Bench |
 | 13 | 376 | Your bed and your benches on the world map |
-| 14 | 378 | A skinned carcass leaves its bones |
-| 15 | 379 | A smaller head |
-| 16 | 380 | A forge that looks like a forge |
-| 17 | 381 | Tools and weapons held the way they are held |
-| 18 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 19 | 390 | Shared state stays bounded |
-| 20 | 391 | A clan's chests and doors belong to the clan |
-| 21 | 392 | A server list you can trust |
-| 22 | 393 | Gates that gate |
-| 23 | 394 | Keys and handshakes, hardened |
-| 24 | 395 | Traders see their pack after a trade |
-| 25 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 26 | 397 | Client strings are throttled and parsed safely |
-| 27 | 398 | Native edge cases, proven or closed |
-| 28 | 399 | Workflow hygiene |
-| 29 | 400 | Docs that match the repository |
-| 30 | 341 | Eating, drinking and cooking: food and potions do something |
-| 31 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 32 | 338 | Farming: tilled soil, seeds and a harvest |
-| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 34 | 348 | Creatures keep hours: day, night and dusk activity |
-| 35 | 350 | Light in the dark: torches, campfires and lanterns |
-| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 37 | 345 | Blocking players and letters to offline friends |
-| 38 | 346 | Rebind every control from the controls window |
-| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 41 | 351 | Signs: placed boards that carry a short text |
-| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 14 | 379 | A smaller head |
+| 15 | 380 | A forge that looks like a forge |
+| 16 | 381 | Tools and weapons held the way they are held |
+| 17 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 18 | 390 | Shared state stays bounded |
+| 19 | 391 | A clan's chests and doors belong to the clan |
+| 20 | 392 | A server list you can trust |
+| 21 | 393 | Gates that gate |
+| 22 | 394 | Keys and handshakes, hardened |
+| 23 | 395 | Traders see their pack after a trade |
+| 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 25 | 397 | Client strings are throttled and parsed safely |
+| 26 | 398 | Native edge cases, proven or closed |
+| 27 | 399 | Workflow hygiene |
+| 28 | 400 | Docs that match the repository |
+| 29 | 341 | Eating, drinking and cooking: food and potions do something |
+| 30 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 31 | 338 | Farming: tilled soil, seeds and a harvest |
+| 32 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 33 | 348 | Creatures keep hours: day, night and dusk activity |
+| 34 | 350 | Light in the dark: torches, campfires and lanterns |
+| 35 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 36 | 345 | Blocking players and letters to offline friends |
+| 37 | 346 | Rebind every control from the controls window |
+| 38 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 39 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 40 | 351 | Signs: placed boards that carry a short text |
+| 41 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -735,7 +734,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 375 | The Barber opens only at a Stylist Bench | Open |
 | 376 | Your bed and your benches on the world map | Open |
 | 377 | A dead creature lies on its side | Done |
-| 378 | A skinned carcass leaves its bones | Open |
+| 378 | A skinned carcass leaves its bones | Done |
 | 379 | A smaller head | Open |
 | 380 | A forge that looks like a forge | Open |
 | 381 | Tools and weapons held the way they are held | Open |
@@ -2944,6 +2943,13 @@ their one `death_side` clip. Tests: `death_tests.gd`. The look is issue #935.
 
 Owner's request, 2026-12-21: after skinning a creature the player should see its bones, so it is clear no skin or
 meat is left. Today `CarcassSlice.resolve_harvest` removes a carcass whose entries are all worked.
+
+**Done (2026-12-23):** a body whose last entry is worked stays as a skeleton (`CarcassSlice.is_skeleton`: no entry
+left) for the fabric's `skeletonSeconds` (120, under every `corpseSeconds`; `check_harvest.js`). It refuses harvest and
+carry with "nothing left", a carrier lets go of it, it is saved and synced, and a body with something left is found
+before nearer bones. It is drawn from one placeholder per skeleton kind
+(`models/carcass/<kind>.glb.raw`, `gen_placeholder_glb.py`), lying as in Phase 377. Tests: `carcass_tests.gd` and the
+harness step `carcass_synced` (the client sees the skeleton of a body the host worked off).
 
 - A carcass with nothing left becomes a skeleton: it stays, drawn as bones (a placeholder bone model per skeleton
   kind, generated with the creature placeholders, placeholder rule), in the lying pose of Phase 377, and decays on

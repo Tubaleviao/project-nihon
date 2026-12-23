@@ -1,6 +1,7 @@
 extends "res://src/tests/test_support.gd"
-const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 ## Phase 161 — harvesting at runtime: a kill leaves a body, a tool works it, a player carries it.
+
+const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 
 
 
