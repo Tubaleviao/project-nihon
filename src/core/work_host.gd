@@ -7,6 +7,7 @@ const WorkTime := preload("res://src/core/work_time.gd")
 const WorkSession := preload("res://src/core/work_session.gd")
 const WorkMarks := preload("res://src/world/work_marks.gd")
 const Diag := preload("res://src/core/diag.gd")
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const ToolRefusal := preload("res://src/core/tool_refusal.gd")
@@ -49,7 +50,7 @@ func start(player_id: String, kind: String, tree_id: String, pos: Vector3, norma
 			str(t.get("stamp", ""))):
 		var why := last_refusal if t.is_empty() else ""
 		if kind == "block" and why != "" and why != "nothing":
-			print("[Dig] start by %s refused: %s %s" % [player_id, why, dig_context(player_id, pos, normal, exact)])
+			ClientInput.warn("dig_start", "[Dig] start by %s refused: %s %s" % [player_id, why, dig_context(player_id, pos, normal, exact)])
 		return { "ok": false, "reason": why }
 	if before != str(t["key"]):
 		if before != "":
@@ -210,7 +211,7 @@ func dig_context(player_id: String, pos: Vector3, normal: Vector3, exact: Dictio
 ## Phase 325 — the host's log line for a dig refused at its completion: the edit number, the actor, the reason and
 ## what is at the tile.
 func log_refusal(seq: int, player_id: String, why: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> void:
-	Diag.warn("[Dig] edit %d by %s refused at the completion: %s %s" % [seq, player_id, why, dig_context(player_id, pos, normal, exact)])
+	ClientInput.warn("dig_completion", "[Dig] edit %d by %s refused at the completion: %s %s" % [seq, player_id, why, dig_context(player_id, pos, normal, exact)])
 
 func cancel(player_id: String) -> bool:
 	var target := str(sessions.session(player_id).get("target", ""))

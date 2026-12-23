@@ -5,6 +5,7 @@ extends "res://src/tests/test_support.gd"
 func register() -> void:
 	_run_test("net: a client packet with a field of the wrong type is refused before any handler converts it (Phase 397)", _test_client_field_types)
 	_run_test("net: a flood of junk client strings writes a bounded number of short log lines (Phase 397)", _test_client_log_flood)
+	_run_test("net: junk inside positions, offers and packet types is refused (Phase 397)", _test_client_nested_junk)
 	_run_test("wire: positions travel as chunk + local; old float arrays still read", _test_wire_chunk_local)
 	_run_test("wire: one validator for dictionaries and records", _test_one_wire_validator)
 	_run_test("wiring: game_root owns no bus connects",       _test_wiring_audit)
@@ -2466,6 +2467,45 @@ func _test_client_field_types() -> void:
 				n._route_c2h(5, { "type": t, f: v })
 	assert_true(is_instance_valid(n), "%d junk packets are routed" % (types.size() * fields.size() * 4))
 	n.player_registry.free()
+	n.free()
+	ClientInput.reset_log()
+	Diag.quiet = was_quiet
+
+## Phase 397 — junk one level down: position and normal elements, a trade offer's quantities, and packet types that
+## would each open a receive channel.
+func _test_client_nested_junk() -> void:
+	const ClientInput := preload("res://src/networking/client_input.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	ClientInput.reset_log()
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.set_player_id(5, "p5")
+	for v in [[null, null, null], [[], 0, 0], [{}, 0, 0], { "chunk": [null, []], "local": [0, 0, 0] }, { "chunk": [0, 0], "local": [0, null, 0] }]:
+		assert_eq(WorldPos.from_wire(v, Vector3.ONE), Vector3.ONE, "junk elements decode to the fallback: %s" % [v])
+		WorldPos.wire_chunk(v)
+		for key in ["position", "normal"]:
+			n._route_c2h(5, { "type": "block_edit_intent", "action": "place", key: v })
+			n._route_c2h(5, { "type": "work_start_intent", "work": "block", key: v })
+
+	var t := TradeSlice.new()
+	add_child(t)
+	var tid: String = t.start_trade("a", "b")
+	for bad in [{ "wolf_fang": -100 }, { "wolf_fang": 0 }, { "wolf_fang": 1.5 }, { "wolf_fang": [] }, { "wolf_fang": null },
+			{ "wolf_fang": "3" }, { "wolf_fang": INF }, { "x".repeat(200): 1 }]:
+		assert_eq(str(t.propose(tid, "a", bad, {})["reason"]), "bad_offer", "give %s" % [bad])
+		assert_eq(str(t.propose(tid, "a", {}, bad)["reason"]), "bad_offer", "want %s" % [bad])
+	assert_true((t._trades[tid]["offers"] as Dictionary).is_empty(), "no junk offer is stored")
+	t.propose(tid, "a", { "wolf_fang": 2.0 }, {})
+	assert_eq(str(t.counter_offer(tid, "a", { "wolf_fang": -1 }, {})["reason"]), "bad_offer", "nor by a counter-offer")
+
+	assert_false(n._dedup(5, { "type": "x".repeat(500), "seq": 1 }), "a type too long to be one opens no channel")
+	for i in 1000:
+		n._dedup(5, { "type": "made_up_%d" % i, "seq": 1 })
+	assert_true(n._recv_seen.size() <= n._m2.MAX_PEER_CHANNELS, "a peer's channels are capped (%d)" % n._recv_seen.size())
+	assert_true(n._dedup(6, { "type": "chat_intent", "seq": 1 }), "another peer has its own")
+	t.free()
 	n.free()
 	ClientInput.reset_log()
 	Diag.quiet = was_quiet

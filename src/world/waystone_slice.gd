@@ -296,10 +296,11 @@ func _on_travel_intent(from_id: String, to_id: String, player_id: String) -> voi
 				_last_reply.erase(k)
 				_suppressed.erase(k)
 	var quiet := int(_suppressed.get(pid, 0))
-	_suppressed.erase(pid)
 	if reason != "rate_limited" or quiet > 0:
-		ClientInput.warn("waystone", "WaystoneSlice: travel %s -> %s for %s refused: %s%s" % [ClientInput.clip(from_id), ClientInput.clip(to_id), pid, reason,
-			" (%d throttled refusals since the last one)" % quiet if quiet > 0 else ""])
+		# The count is forgotten only once a line carrying it was written.
+		if ClientInput.warn("waystone", "WaystoneSlice: travel %s -> %s for %s refused: %s%s" % [ClientInput.clip(from_id), ClientInput.clip(to_id), pid, reason,
+			" (%d throttled refusals since the last one)" % quiet if quiet > 0 else ""]):
+			_suppressed.erase(pid)
 	GameBus.waystone_travel_resolved.emit(pid, false, reason)
 
 ## Client: remember the host's attunement list for the map.

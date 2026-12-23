@@ -100,20 +100,28 @@ static func from_wire(data: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector
 	if data is Dictionary and data.has("chunk") and data.has("local"):
 		var c = data["chunk"]
 		var l = data["local"]
-		if c is Array and c.size() >= 2 and l is Array and l.size() >= 3:
+		if c is Array and c.size() >= 2 and l is Array and l.size() >= 3 and _numbers(c, 2) and _numbers(l, 3):
 			return Vector3(
 				int(c[0]) * CHUNK_METERS + float(l[0]),
 				float(l[1]),
 				int(c[1]) * CHUNK_METERS + float(l[2]))
-	elif data is Array and data.size() >= 3:
+	elif data is Array and data.size() >= 3 and _numbers(data, 3):
 		return Vector3(float(data[0]), float(data[1]), float(data[2]))
 	return fallback
+
+## The first `count` elements of `arr` are numbers: `int()` / `float()` raise a SCRIPT ERROR on a list, a table or null
+## (Phase 397).
+static func _numbers(arr: Array, count: int) -> bool:
+	for i in count:
+		if not (arr[i] is int or arr[i] is float):
+			return false
+	return true
 
 ## Wire form of a world position X wrapped to the seam: the canonical `{chunk, local}`.
 static func wire_chunk(data: Variant) -> Vector2i:
 	if data is Dictionary and data.has("chunk"):
 		var c = data["chunk"]
-		if c is Array and c.size() >= 2:
+		if c is Array and c.size() >= 2 and _numbers(c, 2):
 			return TerrainSlice.wrap_chunk(Vector2i(int(c[0]), int(c[1])))
 	return Vector2i.ZERO
 

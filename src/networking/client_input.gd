@@ -17,7 +17,7 @@ const MAX_NUMBER := 1.0e15   ## past this a float no longer holds every whole nu
 
 ## Top-level packet fields by the type every handler that reads them needs. A field not named here is read as text
 ## (`str`, which takes anything) or checked by its handler.
-const NUMBERS := ["seq", "quantity", "price", "qty", "peer_id", "index", "protocol"]
+const NUMBERS := ["seq", "quantity", "price", "qty", "peer_id", "index"]
 const FLAGS := ["accept"]
 const TABLES := ["give", "want"]
 

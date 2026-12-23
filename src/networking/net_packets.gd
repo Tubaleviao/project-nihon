@@ -414,7 +414,7 @@ func _allow_packet(peer_id: int, now_ms: float) -> bool:
 		var last_warn: float = float(sl._rate_warn_ms.get(peer_id, -sl.SEQ_GAP_WARN_INTERVAL_MS))
 		if now_ms - last_warn >= sl.SEQ_GAP_WARN_INTERVAL_MS:
 			sl._rate_warn_ms[peer_id] = now_ms
-			sl.Diag.warn("NetworkingSlice: peer %d exceeded the client packet rate — dropping" % peer_id)
+			ClientInput.warn("rate", "NetworkingSlice: peer %d exceeded the client packet rate — dropping" % peer_id)
 		return false
 	bucket["tokens"] = float(bucket["tokens"]) - 1.0
 	return true
@@ -428,7 +428,7 @@ func refuse_attribute_claim(sender: int, now_ms: float = -1.0) -> void:
 	if now_ms - float(sl._attribute_refusal_warn_ms.get(sender, -sl.MALFORMED_WARN_INTERVAL_MS)) < sl.MALFORMED_WARN_INTERVAL_MS:
 		return
 	sl._attribute_refusal_warn_ms[sender] = now_ms
-	sl.Diag.warn("NetworkingSlice: peer %d sent attribute values — refused (the host owns attributes)" % sender)
+	ClientInput.warn("attributes", "NetworkingSlice: peer %d sent attribute values — refused (the host owns attributes)" % sender)
 
 ## Phase 297 — a join or character-list intent must name this host's protocol. One that does not (an older or newer
 ## client, or one from before Phase 297 that names none) is answered once with `protocol_refused` and the peer is
@@ -526,7 +526,7 @@ func _evict_stale(old_peer: int, new_peer: int) -> void:
 	var p: ENetPacketPeer = mp.get_peer(old_peer)
 	if p == null:
 		return
-	sl.Diag.warn("NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
+	ClientInput.warn("key_evict", "NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
 	p.set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
 	mp.disconnect_peer(old_peer)
 
@@ -1414,6 +1414,10 @@ func _dedup(sender: int, payload: Dictionary) -> bool:
 	var key: String = "%d:%s" % [sender, ptype]
 
 	if not sl._recv_seen.has(key):
+		# Phase 397 — the type is the sender's own text and a channel lives until it disconnects: both are bounded.
+		if ptype.length() > MAX_TYPE_CHARS or _channel_count(sender) >= MAX_PEER_CHANNELS:
+			ClientInput.warn("channel", "NetworkingSlice: peer %d opens too many or too long packet types — dropped" % sender)
+			return false
 		sl._recv_seen[key] = {}
 	var seen: Dictionary = sl._recv_seen[key]
 
@@ -1453,6 +1457,17 @@ func _dedup(sender: int, payload: Dictionary) -> bool:
 		sl._recv_seq[key] = seq
 
 	return true
+
+const MAX_TYPE_CHARS := 48
+const MAX_PEER_CHANNELS := 256
+
+func _channel_count(sender: int) -> int:
+	var prefix := "%d:" % sender
+	var n := 0
+	for key: String in sl._recv_seen:
+		if key.begins_with(prefix):
+			n += 1
+	return n
 
 ## Resolve the counterparty a client NAMED on a trade invite to the player id it
 ## denotes, or "" when it denotes nothing this host can open a session with.

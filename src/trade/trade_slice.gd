@@ -32,6 +32,10 @@ extends Node
 
 ## Local player party id.
 const PARTY_PLAYER := "player"
+## Phase 397 — the bounds of one side of an offer (`_valid_offer`).
+const MAX_OFFER_ITEMS := 64
+const MAX_ITEM_ID_CHARS := 96
+const MAX_OFFER_QTY := 1000000
 
 ## Preload the inventory slice so the exchange can use its static `transfer`.
 const InventorySlice := preload("res://src/inventory/inventory_slice.gd")
@@ -184,9 +188,25 @@ func propose(trade_id: String, party: String, give: Dictionary, want: Dictionary
 		return _fail(trade_id, "unknown_party")
 	if str(t.get("state", "")) == STATE_REQUEST:
 		return _fail(trade_id, "trade.refused.not_open")   # nothing is offered before the invited side accepts
+	if not _valid_offer(give) or not _valid_offer(want):
+		return _fail(trade_id, "bad_offer")
 	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
 	_emit_synced()
 	return _state(trade_id)
+
+## Phase 397 — an offer is a client's own table: item id -> a whole, positive quantity. A negative one would hand the
+## giver items at the exchange, and `int()` raises a SCRIPT ERROR on a list, a table or null.
+static func _valid_offer(counts: Dictionary) -> bool:
+	if counts.size() > MAX_OFFER_ITEMS:
+		return false
+	for item_id in counts:
+		var qty: Variant = counts[item_id]
+		if not item_id is String or (item_id as String).length() > MAX_ITEM_ID_CHARS:
+			return false
+		if not (qty is int or qty is float) or not is_finite(float(qty)) or float(qty) < 1.0 \
+				or float(qty) > MAX_OFFER_QTY or floorf(float(qty)) != float(qty):
+			return false
+	return true
 
 ## Replace an existing offer (a party may only counter-offer after proposing).
 ## On a client this forwards a propose intent and returns a "forwarded" marker.
@@ -203,6 +223,8 @@ func counter_offer(trade_id: String, party: String, give: Dictionary, want: Dict
 		return _fail(trade_id, "trade.refused.not_open")
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
+	if not _valid_offer(give) or not _valid_offer(want):
+		return _fail(trade_id, "bad_offer")
 	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
 	_emit_synced()
 	return _state(trade_id)
