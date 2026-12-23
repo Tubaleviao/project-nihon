@@ -1,13 +1,15 @@
 extends RefCounted
-## Packets: the network profile (and its `--net-profile` boot apply), the client-to-host router `_route_c2h`, the `send_*` helpers for combat, work, gestures, held items, carcasses and admin, the intent forwarders, the receive-side seq dedup in front of the router, the trade-invite party lookup, the block damage broadcast and block-edit validation (reach check included). Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: state relay and looks (`net_relay.gd`) or the host session (`net_session.gd`).
+## Packets: the network profile (and its `--net-profile` boot apply), the client-to-host router `_route_c2h`, the `send_*` helpers for combat, work, gestures, held items, carcasses and admin, the intent forwarders, the forwarder to the receive-side seq dedup (`net_dedup.gd`), the trade-invite party lookup, the block damage broadcast and block-edit validation (reach check included). Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: state relay and looks (`net_relay.gd`) or the host session (`net_session.gd`).
 ## Planned split: suggested, no phase yet: the timed-work handlers (`_work_claimed`, `_work_intent`, `_refuse_work`, `_log_refusal`) and the edit answers to a net_work.gd.
 
 const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
+const NetDedup := preload("res://src/networking/net_dedup.gd")   # Phase 397
 const HeldItem := preload("res://src/character/held_item.gd")
 const WorkRefusal := preload("res://src/core/work_refusal.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 var sl: Node
 ## Phase 228 — the keyed join's verifier (host): no intent but `key_hello` / `key_proof` is read from a peer it has
 ## not keyed.
@@ -785,8 +787,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var w_item: Variant = payload.get("item_id", "")
 			GameBus.writing_intent.emit(str(payload.get("action", "")).left(16), str(w_item).left(64) if w_item is String else "", writer)
-		"barber_intent":   # Phase 236 (net_barber.gd)
-			preload("res://src/networking/net_barber.gd").route(sl, sender, payload)
+		"barber_intent": preload("res://src/networking/net_barber.gd").route(sl, sender, payload)   # Phase 236
+		"use_item_intent": preload("res://src/networking/net_use_item.gd").route(sl, sender, payload)   # Phase 341
 		"tame_intent":
 			# Phase 35 — and the same for taming: the flag and the companion bind
 			# to the connection's own player, never to a name in the payload.
@@ -1359,7 +1361,6 @@ func _refuse_edit(peer: int, seq: int, reason: String = "refused") -> void:
 	edit_refusals_sent += 1
 	sl._deliver(peer, { "type": "block_edit_refused", "edit_seq": seq, "reason": reason })
 
-
 ## PR #648 review — host: the span the edit an intent asked for changed, `[tile x, tile z, bottom, top]`.
 func on_block_edit_span(tile: Vector2i, bottom: float, top: float) -> void:
 	if not _edit_ack.is_empty():
@@ -1373,7 +1374,7 @@ static func edit_span_of(payload: Dictionary) -> Dictionary:
 	for x in v:
 		if not (x is int or x is float) or not is_finite(float(x)) or absf(float(x)) > 1.0e15:
 			return {}
-	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]):
+	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]) or not VoxelConsts.edit_height_ok(v[2]) or not VoxelConsts.edit_height_ok(v[3]):   # Phase 398
 		return {}
 	return { "tile": Vector2i(int(v[0]), int(v[1])), "bottom": float(v[2]), "top": float(v[3]) }
 
@@ -1400,74 +1401,9 @@ func on_block_changed(action: String, position: Vector3, normal: Vector3, materi
 		_edit_ack = {}
 	sl._broadcast_aoi(packet, position)
 
-## Phase 19 — sequence dedup / gap detection.
-## Uses a per-type sliding window so reordered-but-unseen packets are accepted
-## (returned true) rather than silently dropped. Only true duplicates (the same
-## seq already in the seen window) and packets older than DEDUP_WINDOW behind
-## the frontier are dropped (returned false).
-## Gap warnings are rate-limited to one per second per (peer, type) channel.
+## Phase 397 — the receive-side dedup lives in `net_dedup.gd` (the line cap).
 func _dedup(sender: int, payload: Dictionary) -> bool:
-	if not ClientInput.is_number(payload.get("seq", null)):
-		return true   # legacy packet without seq — accept (one that is no number is refused by the router)
-	var seq: int = int(payload["seq"])
-	var ptype: String = str(payload.get("type", "_"))
-	var key: String = "%d:%s" % [sender, ptype]
-
-	if not sl._recv_seen.has(key):
-		# Phase 397 — the type is the sender's own text and a channel lives until it disconnects: both are bounded.
-		if ptype.length() > MAX_TYPE_CHARS or _channel_count(sender) >= MAX_PEER_CHANNELS:
-			ClientInput.warn("channel", "NetworkingSlice: peer %d opens too many or too long packet types — dropped" % sender)
-			return false
-		sl._recv_seen[key] = {}
-	var seen: Dictionary = sl._recv_seen[key]
-
-	# True duplicate: this exact seq was already accepted in the window.
-	if seen.has(seq):
-		return false
-
-	var last: int = sl._recv_seq.get(key, -1)
-
-	# Phase 256 — a binary layout carries `seq` as a u16: a counter far behind the frontier has wrapped, so
-	# the channel starts a new lap rather than refusing every packet until the sender catches up.
-	if last >= 0 and sl.PacketCodec.has_layout(ptype) and last - seq > sl.PacketCodec.SEQ_MOD / 2:
-		seen.clear()
-		last = -1
-
-	# Too stale: more than DEDUP_WINDOW behind the frontier — cannot reorder.
-	if last >= 0 and seq < last - sl.DEDUP_WINDOW:
-		return false
-
-	# Forward gap (packet loss): log at most once per second per channel.
-	if last >= 0 and seq > last + 1:
-		var now_ms: float = float(Time.get_ticks_msec())
-		var gap_last: float = float(sl._seq_gap_warn_ms.get(key, -sl.SEQ_GAP_WARN_INTERVAL_MS))
-		if now_ms - gap_last >= sl.SEQ_GAP_WARN_INTERVAL_MS:
-			ClientInput.warn("seq_gap", "NetworkingSlice: seq gap — peer %d type '%s' frontier %d got %d" % [sender, ClientInput.clip(ptype), last, seq])
-			sl._seq_gap_warn_ms[key] = now_ms
-
-	# Mark seen and prune entries beyond the window.
-	seen[seq] = true
-	var cutoff: int = seq - sl.DEDUP_WINDOW
-	for k: int in seen.keys():
-		if k < cutoff:
-			seen.erase(k)
-
-	# Advance the frontier only when this seq is higher.
-	if seq > last:
-		sl._recv_seq[key] = seq
-
-	return true
-
-const MAX_TYPE_CHARS := 48
-const MAX_PEER_CHANNELS := 256
-
-func _channel_count(sender: int) -> int:
-	var prefix := "%d:" % sender
-	var n := 0
-	for key: String in sl._recv_seen:
-		if key.begins_with(prefix):
-			n += 1
-	return n
+	return NetDedup.accept(sl, sender, payload)
 
 ## Resolve the counterparty a client NAMED on a trade invite to the player id it
 ## denotes, or "" when it denotes nothing this host can open a session with.

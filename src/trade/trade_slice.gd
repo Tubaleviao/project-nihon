@@ -33,7 +33,7 @@ extends Node
 ## Local player party id.
 const PARTY_PLAYER := "player"
 ## Phase 397 — the bounds of one side of an offer (`_valid_offer`).
-const MAX_OFFER_ITEMS := 64
+const MAX_OFFER_ITEMS := 1024
 const MAX_ITEM_ID_CHARS := 96
 const MAX_OFFER_QTY := 1000000
 

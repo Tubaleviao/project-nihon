@@ -2118,6 +2118,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_brush_synced", "after a client's shovel dig applied as one brush op, host and client holding the same runs (Phase 300)")
 	assert_eq(str(steps.pop_back().get("name", "")), "predicted_edit", "after a client's predicted dig kept and a refused one rolled back (Phase 263)")
 	assert_eq(str(steps.pop_back().get("name", "")), "vehicle_crossing", "after a client's raft placed, boarded and carried across a lake, beached and left by the host (Phase 234)")
+	assert_eq(str(steps.pop_back().get("name", "")), "eat_cooked_fish", "after a hurt client eating a cooked fish, and refused a second bite too soon (Phase 341)")
 	assert_eq(str(steps.pop_back().get("name", "")), "fish_catch_synced", "after a client casting a rod at water and receiving the catch (Phase 322)")
 	assert_eq(str(steps.pop_back().get("name", "")), "station_craft", "after a client crafting at a station and refused away from it (Phase 269)")
 	assert_eq(str(steps.pop_back().get("name", "")), "station_from_hotbar", "after a station crafted, placed from the hotbar and refused without its item (Phase 268)")
@@ -2503,7 +2504,7 @@ func _test_client_nested_junk() -> void:
 	assert_false(n._dedup(5, { "type": "x".repeat(500), "seq": 1 }), "a type too long to be one opens no channel")
 	for i in 1000:
 		n._dedup(5, { "type": "made_up_%d" % i, "seq": 1 })
-	assert_true(n._recv_seen.size() <= n._m2.MAX_PEER_CHANNELS, "a peer's channels are capped (%d)" % n._recv_seen.size())
+	assert_true(n._recv_seen.size() <= preload("res://src/networking/net_dedup.gd").MAX_PEER_CHANNELS, "a peer's channels are capped (%d)" % n._recv_seen.size())
 	assert_true(n._dedup(6, { "type": "chat_intent", "seq": 1 }), "another peer has its own")
 	t.free()
 	n.free()
