@@ -507,6 +507,9 @@ jobs:
       - name: Check the barber validation rejects bad tables
         run: node tools/check_barber.js
 
+      - name: Check the moderation validation rejects bad tables
+        run: node tools/check_moderation.js
+
       - name: Check the granular-material validation rejects bad fabric
         run: node tools/check_granular.js
 

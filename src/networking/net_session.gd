@@ -970,7 +970,17 @@ func _route_h2c(payload: Dictionary) -> void:
 			sl.Diag.error("[Networking] the host refused this player's key (%s) — leaving" % reason)
 			if reason == "legacyBound" and _challenge_host_fp != "":
 				_legacy_refused_by[_challenge_host_fp] = true   # the next join to this host goes on as a new player
-			GameBus.join_refused.emit(JoinAuth.reason_key(reason), [])
+			if reason == "banned":
+				var ban: Dictionary = preload("res://src/networking/net_moderation.gd").banned_message(payload)
+				GameBus.join_refused.emit(ban["key"], ban["args"])
+			else:
+				GameBus.join_refused.emit(JoinAuth.reason_key(reason), [])
+			sl.disconnect_all()
+		"kicked":
+			# Phase 344 — an admin ended this connection; the reason is a catalog line or the generic one.
+			var why: Dictionary = sl.I18n.sanitize_msg(payload.get("key", null), payload.get("args", null))
+			sl.Diag.error("[Networking] removed by the host (%s) — leaving" % why["key"])
+			GameBus.join_refused.emit(why["key"], why["args"])
 			sl.disconnect_all()
 		"identity_assigned":
 			# Phase 33 — the host's answer to our join intent. Cache it so a

@@ -925,6 +925,7 @@ menu.join.key_wrong_host,The join answer was meant for another server.,A respost
 menu.join.key_bad_signature,The server could not verify this player's key.,O servidor não conseguiu verificar a chave deste jogador.
 menu.join.key_rate_limited,Too many failed joins from this address. Wait a minute and try again.,Muitas tentativas de entrada falharam a partir deste endereço. Espere um minuto e tente de novo.
 menu.join.key_legacy_bound,That old player id now belongs to another key. Join again to play as a new player.,Esse id antigo de jogador agora pertence a outra chave. Entre de novo para jogar como um novo jogador.
+menu.join.key_banned,You are banned from this server.,Você está banido deste servidor.
 menu.join.fail_version,This server runs version {0}; you have {1}. Download the matching version to join it.,Este servidor usa a versão {0}; você tem a {1}. Baixe a versão correspondente para entrar.
 menu.join.lan,On this network,Nesta rede
 menu.join.lan_refresh,Search again,Procurar de novo
@@ -1268,3 +1269,43 @@ barber.refused.not_created,Create your character before changing your hair.,Crie
 barber.refused.rate,Slow down.,Mais devagar.
 barber.ok.style,You cut your hair into a new style.,Você cortou o cabelo em um novo estilo.
 barber.ok.color,You dyed your hair.,Você pintou o cabelo.
+chat.usage.kick,/kick <player> [reason] — disconnect a player,/kick <jogador> [motivo] — desconecta um jogador
+chat.usage.ban,/ban <player> <30m|12h|7d|perm> [reason] — keep a player out,/ban <jogador> <30m|12h|7d|perm> [motivo] — impede um jogador de entrar
+chat.usage.unban,/unban <player> — lift a ban,/unban <jogador> — retira um banimento
+chat.usage.mute,/mute <player> <30m|12h|7d|perm> [reason] — silence a player's chat,/mute <jogador> <30m|12h|7d|perm> [motivo] — silencia o chat de um jogador
+chat.usage.unmute,/unmute <player> — lift a mute,/unmute <jogador> — devolve o chat a um jogador
+chat.usage.bans,/bans — list the active bans,/bans — lista os banimentos ativos
+moderation.kicked,An admin removed you from this server.,Um administrador removeu você deste servidor.
+moderation.kicked_reason,An admin removed you from this server: {0},Um administrador removeu você deste servidor: {0}
+moderation.done.kick,{0} was removed.,{0} foi removido do servidor.
+moderation.done.unban,{0} may join again.,{0} pode entrar de novo.
+moderation.done.unmute,{0} may speak again.,{0} pode falar de novo.
+moderation.no_bans,Nobody is banned.,Ninguém está banido.
+moderation.bans,Active bans: {0},Banimentos ativos: {0}
+moderation.err.self,You cannot do that to yourself.,Você não pode fazer isso consigo mesmo.
+moderation.err.admin,You cannot do that to an admin.,Você não pode fazer isso com um administrador.
+moderation.err.duration,"Give a time such as 30m, 12h or 7d, or perm for good.","Informe um tempo como 30m, 12h ou 7d, ou perm para sempre."
+moderation.err.too_long,At most {0} days. Use perm for good.,No máximo {0} dias. Use perm para sempre.
+moderation.err.full,The list is full. Lift an old entry first.,A lista está cheia. Retire uma entrada antiga antes.
+moderation.err.not_listed,{0} is not on the list.,{0} não está na lista.
+moderation.err.not_saved,"It could not be saved, so nothing was changed.","Não foi possível salvar, então nada mudou."
+moderation.refused.banned.perm,You are banned from this server.,Você está banido deste servidor.
+moderation.refused.banned.days,You are banned from this server for {0} more day(s).,Você está banido deste servidor por mais {0} dia(s).
+moderation.refused.banned.hours,You are banned from this server for {0} more hour(s).,Você está banido deste servidor por mais {0} hora(s).
+moderation.refused.banned.minutes,You are banned from this server for {0} more minute(s).,Você está banido deste servidor por mais {0} minuto(s).
+moderation.muted.perm,You are muted here. Nobody receives your messages.,Você está silenciado aqui. Ninguém recebe suas mensagens.
+moderation.muted.days,You are muted for {0} more day(s). Nobody receives your messages.,Você está silenciado por mais {0} dia(s). Ninguém recebe suas mensagens.
+moderation.muted.hours,You are muted for {0} more hour(s). Nobody receives your messages.,Você está silenciado por mais {0} hora(s). Ninguém recebe suas mensagens.
+moderation.muted.minutes,You are muted for {0} more minute(s). Nobody receives your messages.,Você está silenciado por mais {0} minuto(s). Ninguém recebe suas mensagens.
+moderation.done.ban.perm,{0} is banned for good.,{0} está banido para sempre.
+moderation.done.ban.days,{0} is banned for {1} day(s).,{0} está banido por {1} dia(s).
+moderation.done.ban.hours,{0} is banned for {1} hour(s).,{0} está banido por {1} hora(s).
+moderation.done.ban.minutes,{0} is banned for {1} minute(s).,{0} está banido por {1} minuto(s).
+moderation.done.mute.perm,{0} is muted for good.,{0} está silenciado para sempre.
+moderation.done.mute.days,{0} is muted for {1} day(s).,{0} está silenciado por {1} dia(s).
+moderation.done.mute.hours,{0} is muted for {1} hour(s).,{0} está silenciado por {1} hora(s).
+moderation.done.mute.minutes,{0} is muted for {1} minute(s).,{0} está silenciado por {1} minuto(s).
+moderation.ban_line.perm,{0} ({1}): for good,{0} ({1}): para sempre
+moderation.ban_line.days,{0} ({1}): {2} day(s) left,{0} ({1}): restam {2} dia(s)
+moderation.ban_line.hours,{0} ({1}): {2} hour(s) left,{0} ({1}): restam {2} hora(s)
+moderation.ban_line.minutes,{0} ({1}): {2} minute(s) left,{0} ({1}): restam {2} minuto(s)

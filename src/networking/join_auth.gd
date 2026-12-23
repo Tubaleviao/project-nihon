@@ -39,7 +39,7 @@ const FALLBACK_TTL_SECONDS := 30
 ## Every refusal this verifier gives, each shown as `menu.join.key_<reason>`. `legacyBound` comes from the
 ## registry (a pre-Phase-228 id already bound to another key), checked after the proof.
 const REASONS := ["algorithm", "keySize", "keyInvalid", "keyInUse", "nonceUnknown", "nonceUsed", "nonceExpired",
-	"wrongHost", "badSignature", "rateLimited", "legacyBound"]
+	"wrongHost", "badSignature", "rateLimited", "legacyBound", "banned"]
 
 ## () -> Dictionary: the host's key (`HostKey.load_or_create`'s dictionary).
 var host_key: Callable
@@ -196,9 +196,13 @@ func proof(peer: int, address: String, host_fingerprint: Variant, nonce_hex: Var
 	_keyed[peer] = fp
 	return { "fingerprint": fp, "public_key": c["public_key"] }
 
-## Undo a proof the registry then refused (`legacyBound`): the peer is not keyed, and the refusal counts.
+## Undo a proof the registry then refused (`legacyBound`): the peer is not keyed, and the refusal counts. A ban's
+## (`banned`, Phase 344) does not: the proof was good, and other players may share the address.
 func revoke(peer: int, address: String, reason: String) -> Dictionary:
 	_keyed.erase(peer)
+	if reason == "banned":
+		refusals_total += 1
+		return { "reason": reason }
 	return _refuse(address, reason)
 
 ## The other live peer keyed with `fp`, or 0.

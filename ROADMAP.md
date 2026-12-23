@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 344 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -70,18 +70,17 @@ work in order.
 | 29 | 399 | Workflow hygiene |
 | 30 | 400 | Docs that match the repository |
 | 31 | 341 | Eating, drinking and cooking: food and potions do something |
-| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 33 | 338 | Farming: tilled soil, seeds and a harvest |
-| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 35 | 348 | Creatures keep hours: day, night and dusk activity |
-| 36 | 350 | Light in the dark: torches, campfires and lanterns |
-| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 38 | 345 | Blocking players and letters to offline friends |
-| 39 | 346 | Rebind every control from the controls window |
-| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 42 | 351 | Signs: placed boards that carry a short text |
-| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 32 | 338 | Farming: tilled soil, seeds and a harvest |
+| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 34 | 348 | Creatures keep hours: day, night and dusk activity |
+| 35 | 350 | Light in the dark: torches, campfires and lanterns |
+| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 37 | 345 | Blocking players and letters to offline friends |
+| 38 | 346 | Rebind every control from the controls window |
+| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 41 | 351 | Signs: placed boards that carry a short text |
+| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -2028,6 +2027,16 @@ Filed by autopilot on 2026-12-17. A host has admins (`ChatSlice.is_admin`, the a
 (`ChatCommands.ADMIN_COMMANDS`: `say`, `tp`, `bring`, `give`, `kill`, `weather`, `time`, `speed`, `fly`, `heal`,
 `regen`), but no way to remove a disruptive player: no kick, no ban, no mute. With public servers (Phase 298) and
 keypair identity (Phase 228) a ban can finally be bound to something a player cannot change by renaming.
+
+**Done (2026-12-22).** `Moderation` (`fabric/gameplay/moderation.js`, checked by `tools/check_moderation.js` in CI) lists
+the commands, the duration grammar and the bounds. `/kick`, `/ban`, `/unban`, `/mute`, `/unmute` and `/bans` are admin
+commands (`src/admin/moderation_commands.gd`). A ban binds the account's key fingerprint, or the account id when no key
+is bound to it yet, and is checked once the key is proven and before it is bound to anything
+(`NetModeration.ban_refusal`); a kicked peer is told why, heard no more and dropped. The lists (`moderation.json`) and
+the audit log (`moderation.log`) are in the save folder, so each world has its own and backups hold the lists. A
+duration must be typed, a full ban list refuses instead of forgetting a ban, and someone who has just left can still be
+banned by name. A key costs nothing to make, so a ban does not stop a player who makes a new one. Harness step:
+`ban_second_client`.
 
 - Fabric: a `moderation` table (`fabric/gameplay/moderation.js`): the commands (`kick`, `ban`, `unban`, `mute`,
   `unmute`, `bans`), the duration grammar (`30m`, `12h`, `7d`, `perm`) with its maximum, the ban-list and audit-log

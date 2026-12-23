@@ -8,18 +8,17 @@ const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 var sl: Node
-## Phase 228 — the keyed join's verifier (host): no intent but `key_hello` / `key_proof` is read from a peer it has
-## not keyed.
+## Phase 228 — the keyed join's verifier (host): only `key_hello` / `key_proof` is read from a peer it has not keyed.
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 var join_auth: RefCounted
-## Phase 228 — intents dropped because their peer had not completed the key handshake (the net harness reads it).
-var unkeyed_dropped: int = 0
+var moderation := preload("res://src/networking/net_moderation.gd").new(sl)   # Phase 344 — the ban check and the kick
+var unkeyed_dropped: int = 0   # Phase 228 — intents dropped before their peer's key handshake (the net harness reads it)
 var _unkeyed_warn_ms: Dictionary = {}
 ## peer -> true while a key refusal's delayed drop is pending (a disconnect erases it, as ENet may reuse the id).
 var _key_refused: Dictionary = {}
 
 func _init(slice: Node) -> void:
-	sl = slice
+	sl = slice; moderation.sl = slice
 	# A method Callable holds the session by id, not by reference: a lambda capturing `self` would make a cycle and
 	# keep this object (and its GameBus connections) alive after the slice is freed.
 	join_auth = JoinAuth.new(Callable(sl._m3, "get").bind("host_key"), Callable(sl._m3, "get").bind("dtls_cert_hash"))
@@ -497,15 +496,15 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 			var legacy: Variant = payload.get("legacy_id", "")
 			var legacy_id: String = str(legacy).left(96) if legacy is String and sl.player_registry != null \
 					and sl.player_registry.looks_like_player_id(str(legacy).left(96)) else ""
-			var refusal := ""
-			if sl.player_registry != null and "accounts" in sl.player_registry:
+			var refusal: String = moderation.ban_refusal(str(out["fingerprint"]), legacy_id)   # Phase 344: before anything is bound
+			if refusal == "" and sl.player_registry != null and "accounts" in sl.player_registry:
 				refusal = sl.player_registry.accounts.bind_key(sender, str(out["fingerprint"]), legacy_id)
 			if refusal != "":
-				out = join_auth.revoke(sender, address, refusal)
+				out = join_auth.revoke(sender, address, refusal).merged({ "of": out["fingerprint"] })
 	if out.has("reason"):
 		var reason := str(out["reason"])
 		sl.Diag.warn("NetworkingSlice: peer %d key handshake refused (%s)" % [sender, reason])
-		sl._deliver(sender, { "type": "key_refused", "reason": reason })
+		sl._deliver(sender, moderation.refusal_packet(reason, str(out.get("of", ""))))
 		if reason != "keyInUse":
 			_drop_later(sender)
 		elif out.has("evict"):
@@ -573,7 +572,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			or str(payload.get("type", "")) == "attributes_intent":
 		refuse_attribute_claim(sender)
 		return
-	var ptype := str(payload.get("type", ""))
+	var ptype := str(payload.get("type", "")) if not moderation.kicked.has(sender) else "kicked"
+	if ptype == "kicked": return   # Phase 344: a peer on its way out is not heard
 	if (ptype == "join_intent" or ptype == "roster_intent" or ptype == "key_hello") and not protocol_ok(sender, payload):
 		return
 	if ptype == "key_hello" or ptype == "key_proof":

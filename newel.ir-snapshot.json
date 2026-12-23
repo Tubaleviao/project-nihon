@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:89331a5dd29bbe67d06a0828ce4cfa99d2389e3c3051ef5604e23c00b7f3b494",
+  "schemaHash": "sha256:3017ea21d975febd8f0b8178d41f3dbfcb59d9c930b0e4cb1b460f82c94567bd",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -54943,6 +54943,81 @@
             }
           }
         },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Moderation": {
+        "name": "Moderation",
+        "tags": [
+          "world-system"
+        ],
+        "description": "How an admin removes a disruptive player: a kick ends the connection, a ban refuses the player's key at every later join until it runs out, and a mute stops their chat and private messages. Every action is written to a log.",
+        "goal": "A public server can remove a disruptive player (Phase 344)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "rules": {
+            "name": "rules",
+            "type": "json",
+            "description": "{ commands, units, permWord, maxDurationDays, maxBans, maxMutes, maxAuditLines, maxReasonLength, messages } (validated at fabric load)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "commands": {
+                "kick": "chat.usage.kick",
+                "ban": "chat.usage.ban",
+                "unban": "chat.usage.unban",
+                "mute": "chat.usage.mute",
+                "unmute": "chat.usage.unmute",
+                "bans": "chat.usage.bans"
+              },
+              "units": {
+                "m": 60,
+                "h": 3600,
+                "d": 86400
+              },
+              "permWord": "perm",
+              "maxDurationDays": 365,
+              "maxBans": 1000,
+              "maxMutes": 500,
+              "maxAuditLines": 2000,
+              "maxReasonLength": 64,
+              "messages": {
+                "plain": [
+                  "moderation.kicked",
+                  "moderation.kicked_reason",
+                  "moderation.done.kick",
+                  "moderation.done.unban",
+                  "moderation.done.unmute",
+                  "moderation.no_bans",
+                  "moderation.bans",
+                  "moderation.err.self",
+                  "moderation.err.admin",
+                  "moderation.err.duration",
+                  "moderation.err.too_long",
+                  "moderation.err.full",
+                  "moderation.err.not_listed",
+                  "moderation.err.not_saved"
+                ],
+                "timed": [
+                  "moderation.refused.banned",
+                  "moderation.muted",
+                  "moderation.done.ban",
+                  "moderation.done.mute",
+                  "moderation.ban_line"
+                ]
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
         "pii": [],
         "gdpr": {}
       },

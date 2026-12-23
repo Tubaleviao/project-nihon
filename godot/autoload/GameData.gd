@@ -404,6 +404,7 @@ const WORLD_SYSTEMS: Dictionary = {
 		"GroundCover": preload("res://godot/world_systems/groundcover.tres"),
 		"LooseItems": preload("res://godot/world_systems/looseitems.tres"),
 		"MarketSystem": preload("res://godot/world_systems/marketsystem.tres"),
+		"Moderation": preload("res://godot/world_systems/moderation.tres"),
 		"NewcomerGrounds": preload("res://godot/world_systems/newcomergrounds.tres"),
 		"PersistenceSystem": preload("res://godot/world_systems/persistencesystem.tres"),
 		"RemoteMotion": preload("res://godot/world_systems/remotemotion.tres"),

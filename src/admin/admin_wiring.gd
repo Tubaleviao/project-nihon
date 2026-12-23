@@ -24,6 +24,11 @@ func _connect_all() -> void:
 		root._chat.world_clock = root._clock
 		if root._networking != null:
 			root._networking.admin_check = root._chat.is_admin
+			# Phase 344 — bans and mutes live beside this world's save; the join handshake reads the same list.
+			if not root._is_client:
+				root._chat.moderation.store.dir_of = func() -> String: return str(root._persistence.server_save_dir) if root._persistence != null else ""
+				root._chat.moderation.kick_peer = root._networking._m2.moderation.kick
+				root._networking._m2.moderation.store = root._chat.moderation.store
 	# A host's or offline game's own player is an admin; a client learns it from the host.
 	if not root._is_client and not root._is_server:
 		GameBus.admin_status_synced.emit(true)

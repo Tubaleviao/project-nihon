@@ -74,6 +74,8 @@ var world_clock: RefCounted = null
 var networking: Node = null
 ## False on a headless server: no box is built, the slice only runs commands.
 var render_visuals: bool = true
+## Phase 344 — kicks, bans and mutes (the admin wiring gives it the save folder and the door to a peer).
+var moderation := preload("res://src/admin/moderation_commands.gd").new(self)
 var admins_path: String = ADMINS_PATH
 ## Phase 182 — how often (seconds) the host re-reads the admins file, so an id added or removed mid-session
 ## takes effect and its client is told (`poll_admins_file`).
@@ -225,6 +227,8 @@ func handle_intent(text: String, player_id: String) -> void:
 	var bypass: bool = is_cmd and is_admin(speaker) and str(ChatCommands.parse(clean)["name"]) != "say"
 	if not bypass and not _take_token(speaker):
 		return
+	if (not is_cmd or ChatCommands.is_private(clean)) and moderation.silenced(speaker):
+		return   # Phase 344: muted, and told once
 	if not is_cmd:
 		_post(CHANNEL_CHAT, _name_of(speaker), clean, "")
 		return
@@ -273,6 +277,8 @@ func handle_intent(text: String, player_id: String) -> void:
 			_cmd_heal(speaker, args)
 		"regen":
 			_cmd_regen(speaker, args)
+		"kick", "ban", "unban", "mute", "unmute", "bans":
+			moderation.run(cmd, speaker, args)
 		"backup":
 			GameBus.backup_requested.emit(speaker)   # Phase 347 — PersistenceWiring takes the snapshot
 		_:
@@ -303,6 +309,7 @@ func _take_token(speaker: String) -> bool:
 func _on_player_left(player_id: String) -> void:
 	_prune_buckets()
 	_admin_moves.erase(player_id)
+	moderation.note_left(player_id)   # Phase 344
 
 ## Phase 182 — a (re)joining player walks normally, and its client resets its body to match on the identity.
 ## Dropped on the join too, so a reconnect bound before the old connection's leave is not left stale.

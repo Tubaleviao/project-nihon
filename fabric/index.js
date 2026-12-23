@@ -52,6 +52,7 @@ const chests       = require('./gameplay/chests')
 const stations     = require('./gameplay/stations')
 const writing      = require('./gameplay/writing')
 const barber       = require('./gameplay/barber')
+const moderation = require('./gameplay/moderation')
 const sounds       = require('./gameplay/sounds')
 const skillWheel   = require('./gameplay/skill_wheel')
 const skillFocus   = require('./gameplay/skill_focus')
@@ -81,6 +82,7 @@ structure.validateStructure(structure.structureData(), structure.structureRefs()
 chests.validateChests(chests.chestsData(), chests.chestsRefs())
 writing.validateWriting(writing.writingData(), writing.writingRefs())
 barber.validateBarber(barber.barberData(), barber.barberRefs()) // Phase 236
+moderation.validateModeration() // Phase 344
 work.validateWork(work.workData(), work.workRefs())
 equipment.validateEquipment(equipment.equipmentData(), equipment.equipmentRefs()) // Phase 295
 workTimes.validateWorkTimes(workTimes.workTimesData(), workTimes.workTimesRefs()) // Phase 259
@@ -475,6 +477,7 @@ module.exports = defineFabric({
       LooseItems:          looseItems.LooseItems,
       StationPlacement:    stations.StationPlacement,
       Barber:              barber.Barber,
+      Moderation:          moderation.Moderation,
       SoundEvents:         sounds.SoundEvents,
     },
     // World — Creatures

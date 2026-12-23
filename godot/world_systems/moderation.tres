@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/moderation.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+rules = {"commands":{"kick":"chat.usage.kick","ban":"chat.usage.ban","unban":"chat.usage.unban","mute":"chat.usage.mute","unmute":"chat.usage.unmute","bans":"chat.usage.bans"},"units":{"m":60,"h":3600,"d":86400},"permWord":"perm","maxDurationDays":365,"maxBans":1000,"maxMutes":500,"maxAuditLines":2000,"maxReasonLength":64,"messages":{"plain":["moderation.kicked","moderation.kicked_reason","moderation.done.kick","moderation.done.unban","moderation.done.unmute","moderation.no_bans","moderation.bans","moderation.err.self","moderation.err.admin","moderation.err.duration","moderation.err.too_long","moderation.err.full","moderation.err.not_listed","moderation.err.not_saved"],"timed":["moderation.refused.banned","moderation.muted","moderation.done.ban","moderation.done.mute","moderation.ban_line"]}}
+description = "How an admin removes a disruptive player: a kick ends the connection, a ban refuses the player's key at every later join until it runs out, and a mute stops their chat and private messages. Every action is written to a log."
+tags = ["world-system"]

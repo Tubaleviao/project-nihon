@@ -2100,6 +2100,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "menu_join", "after a client re-joining through the main menu's join path (Phase 223)")
 	assert_eq(str(steps.pop_back().get("name", "")), "planet_bake_fetch", "after a client fetching the host's planet bake, refusing a corrupted one (Phase 302)")
 	assert_eq(str(steps.pop_back().get("name", "")), "character_roster", "after a client listing, making and entering its characters (Phase 226)")
+	assert_eq(str(steps.pop_back().get("name", "")), "ban_second_client", "after a second client banned by an admin client, refused with its key, and let in once unbanned (Phase 344)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friends_list_offline", "after a friend leaving shown offline and an unfriend emptying both lists (Phase 336)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friend_request_received", "after a friend request the invited client sees its card, accepts, and the host records both (Phase 330)")
 	assert_eq(str(steps.pop_back().get("name", "")), "trade_request_moves", "after a request the invited client moves through, is held once it accepts, and is freed on cancel (Phase 331)")

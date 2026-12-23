@@ -1133,6 +1133,7 @@ func trade_request_moves(h: Node) -> void:
 func friend_request_received(h: Node) -> void:
 	await _friend_request(h)
 	await friends_list_offline(h)
+	await preload("res://src/tests/net_harness_ban.gd").new().ban_second_client(h)   # Phase 344
 
 ## Phase 330 — the host asks the client, the client's card shows it, the client accepts, and the host records both
 ## characters.
