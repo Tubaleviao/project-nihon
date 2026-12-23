@@ -253,8 +253,12 @@ func _put_entry(idx: int, key: int, data: PackedByteArray) -> bool:
 	_table[idx] = _pack(start, count)
 	f.seek(idx * 4)
 	f.store_32(_table[idx])
+	f.flush()
+	var wrote := f.get_error() == OK and f.get_length() >= (start + count) * SECTOR
 	f.close()
-	return true
+	if not wrote:
+		_discard()   # Phase 383: a full disk; the cache starts over rather than serve a torn entry
+	return wrote
 
 func _header_bytes() -> PackedByteArray:
 	var raw := PackedByteArray()
