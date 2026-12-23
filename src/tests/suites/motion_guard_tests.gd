@@ -23,6 +23,7 @@ func register() -> void:
 	_run_test("motion guard: a reconnect or a repeated join gains no height and no way back", _test_rejoin)
 	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
 	_run_test("motion guard: an edit normal off unit length is refused and the shifted tile must be in reach", _test_normal)
+	_run_test("motion guard: a hit carries the host's HP, so client and host see the same death", _test_hp_sync)
 	_run_test("motion guard: the real host wires a bed, a spawn, its ground height and the join position", _test_wired)
 
 func _host() -> Node:
@@ -279,3 +280,30 @@ func _test_wired() -> void:
 	root.free()
 	reg.free()
 	n.free()
+
+## A client whose HP fell behind the host's (a raised max HP it was never healed to) would die while the host saw it
+## alive, and its bed respawn would be refused.
+func _test_hp_sync() -> void:
+	var host := NetworkingSlice.new()
+	add_child(host)
+	host.emulate_network = true
+	host._role = NetworkingSlice.Role.HOST
+	host.send_player_damaged(5, 40.0, "boar", 70.0)
+	var packet: Dictionary = JSON.parse_string(host._pending[0]["payload"])
+	var client := NetworkingSlice.new()
+	add_child(client)
+	client._role = NetworkingSlice.Role.CLIENT
+	var body := PlayerSlice.new()
+	body.render_visuals = false
+	add_child(body)
+	body.max_hp = 150.0
+	body._hp = 100.0
+	client._route_h2c(packet)
+	assert_eq(body.get_hp(), 70.0, "the client holds what the host holds after the hit")
+	body._alive = false
+	body._hp = 0.0
+	client._route_h2c(packet)
+	assert_eq(body.get_hp(), 0.0, "a dead body is not stood up")
+	body.free()
+	client.free()
+	host.free()

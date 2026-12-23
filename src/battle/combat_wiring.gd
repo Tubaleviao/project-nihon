@@ -895,7 +895,7 @@ func on_player_damaged(damage: float, attacker_id: String, target_id: String) ->
 	var simulated := PlayerRegistry.simulated_hp_after_hit(
 		root._registry.get_hp(target_id), damage, root._registry.max_hp_of(target_id))
 	root._registry.record_simulated_hp(target_id, simulated)
-	root._networking.send_player_damaged(peer, damage, attacker_id)
+	root._networking.send_player_damaged(peer, damage, attacker_id, simulated)
 	# Phase 157 — the killing blow throws a peer's body like any other: the host picks the spot, the
 	# peer's client is teleported there.
 	if PlayerRegistry.is_downed(simulated) and not was_downed and root._networking.has_last_known_state(peer):

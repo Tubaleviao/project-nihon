@@ -904,6 +904,9 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 37 — a creature struck US on the host's authoritative simulation. The
 			# local body is the one that takes the hit, so the target is the local bucket
 			# id the bus has always used for it.
+			var after := float(payload.get("hp", -1.0))
+			if after >= 0.0:
+				GameBus.player_hp_synced.emit(after + float(payload.get("damage", 0.0)))   # what the host held before the hit
 			GameBus.player_damaged.emit(
 				float(payload.get("damage", 0.0)),
 				str(payload.get("attacker_id", "")),

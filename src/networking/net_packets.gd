@@ -104,7 +104,9 @@ func send_creature_killed(peer_id: int, creature_id: String) -> void:
 		return
 	sl._deliver(peer_id, { "type": "creature_killed", "creature": creature_id })
 
-func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> void:
+## `hp` is what the host holds for the peer after this hit (< 0: not said). Its client adopts it, so both see the same
+## death: a respawn's jump (Phase 385) is owed only for a death the host resolved.
+func send_player_damaged(peer_id: int, damage: float, attacker_id: String, hp: float = -1.0) -> void:
 	if sl._role != sl.Role.HOST:
 		sl.Diag.warn("NetworkingSlice: send_player_damaged called on non-host — dropped")
 		return
@@ -112,6 +114,7 @@ func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> vo
 		"type":        "player_damaged",
 		"damage":      damage,
 		"attacker_id": attacker_id,
+		"hp":          hp,
 	})
 
 ## Phase 156 — host → clients in range of `position`: one swing resolved, so each client can animate the

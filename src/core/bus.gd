@@ -1044,6 +1044,9 @@ signal own_held_item_synced(item_id: String)
 ## Phase 196 — client: the host's restRegen healed our own resting body by `amount` HP.
 signal player_rest_healed(amount: float)
 
+## Client: the host's HP for our own body just before a hit it is about to report.
+signal player_hp_synced(hp: float)
+
 ## Emitted by TamingSlice with the outcome of a tame attempt.
 ## result : Dictionary — { instance_id, creature_id, success, reason, result,
 ##          player_id, flag, yields }
