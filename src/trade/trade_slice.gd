@@ -13,6 +13,7 @@ extends Node
 ## Plug contract (GameBus signals emitted):
 ##   OUT : trade_completed(trade)   — the resolved trade record
 ##         trade_synced(data)       — authoritative full state (host)
+##         inventory_synced(owner_id, contents, durabilities) — a remote party's pack after its trade (Phase 395)
 ##         trade_start_intent / trade_propose_intent / trade_accept_intent /
 ##         trade_reject_intent      — client intent
 ##   IN  : trade_start_intent / trade_propose_intent / trade_accept_intent /
@@ -560,9 +561,17 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 		return _fail(t["id"], str(r_b.get("reason", "transfer_failed")))
 
 	t["state"] = "completed"
+	_push_pack(a, inv_a)   # Phase 395: before the trade's own packets, so a client that hears "completed" has its goods
+	_push_pack(b, inv_b)
 	_emit_synced()
 	GameBus.trade_completed.emit(t.duplicate(true))
 	return { "trade_id": t["id"], "success": true, "reason": "", "state": "completed" }
+
+## Phase 395 — a remote party's pack as this trade left it, to its owner's peer alone (networking addresses it). The
+## local player's pack is the one the trade changed.
+func _push_pack(party: String, inv: Node) -> void:
+	if not _is_local(party) and inv.has_method("get_durability_data"):
+		GameBus.inventory_synced.emit(party, inv.get_contents(), inv.get_durability_data())
 
 func _apply_tax(counts: Dictionary, tax: float) -> Dictionary:
 	var out := {}
