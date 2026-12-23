@@ -32,9 +32,9 @@ GitHub Release; macOS is not built or shipped). The loader picks the `debug` or 
 `template_release`. A local run with a library older than `native/src` falls back (the log says so);
 rebuild before measuring.
 
-No arm64 library is built or shipped (`nihon_native.gdextension` lists x86_64 for Linux and Windows, and the owner
-dropped macOS), so there is no arm64 parity job in CI: an arm64 machine runs the GDScript reference, which is parity by
-definition. The one known risk to parity there, a compiler fusing `a * b + c` into a single rounding, is closed at the
+No arm64 library is built or shipped (`nihon_native.gdextension` lists x86_64 for Linux and Windows; its macOS
+entries only let a local build load, and the owner dropped macOS from CI and releases), so there is no arm64 parity job
+in CI: a shipped build on an arm64 machine runs the GDScript reference, which is parity by definition. The one known risk to parity there, a compiler fusing `a * b + c` into a single rounding, is closed at the
 build (`-ffp-contract=off` in `SConstruct`, Phase 398). Whoever adds an arm64 library adds the parity job with it: the
 suite's `native:` tests on an arm64 runner; `native: no arm64 library ships without its parity job` fails until then.
 

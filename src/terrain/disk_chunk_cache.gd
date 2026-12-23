@@ -12,6 +12,7 @@ extends RefCounted
 ## Pure data and files, no nodes. Reads and writes are safe from worker threads.
 
 const RegionLayerFile := preload("res://src/persistence/region_layer_file.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const VoxelMesh := preload("res://src/terrain/voxel_mesh.gd")
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
 
@@ -347,6 +348,9 @@ static func decode(raw: PackedByteArray, map_size: int = -1) -> Dictionary:
 		return {}
 	if map_size >= 0 and (d["h"] as Array).size() != map_size:
 		return {}
+	for h in d["h"]:   # the meshers size their buffers from these, on this build and every later rebuild
+		if not VoxelConsts.edit_height_ok(h):
+			return {}
 	var arrays: Dictionary = (d as Dictionary)["a"]
 	var had_shape: Variant = d.get("s", false)
 	var parts: Variant = d.get("p", [])

@@ -75,9 +75,14 @@ func _normalise_edit_table(edits: Dictionary, materials: Dictionary) -> Dictiona
 				% [str(key), type_string(typeof(value))])
 			continue
 		var tile = s._key_to_tile(str(key))
-		var stack: Array = materials.get(key, [])
-		next[key] = s.VoxelRuns.legacy_edit_ops(legacy_height, s._base_top_for_tile(tile), stack)
+		next[key] = _migrate_legacy(key, legacy_height, tile, materials)
 	return next
+
+## A legacy height and its materials stack as ops. Phase 398: the stack's length is the file's own, and it sets how far
+## the ops reach, so they pass the same height check as any other op.
+func _migrate_legacy(key: Variant, height: float, tile: Vector2i, materials: Dictionary) -> Array:
+	var stack: Variant = materials.get(key, [])
+	return s._normalise_ops(s.VoxelRuns.legacy_edit_ops(height, s._base_top_for_tile(tile), stack if stack is Array else []), str(key))
 
 ## Phase 91 — a typed op list, with a leading `legacy` op (a bare pre-Phase-41 height the region
 ## store carried through a depletion overlay) migrated exactly as a bare number is, then the other
@@ -89,7 +94,7 @@ func _normalise_tile_ops(key: Variant, value: Array, materials: Dictionary) -> A
 			has_legacy = true
 			break
 	if not has_legacy:
-		return s._normalise_ops(value)   # the hot path: no legacy op, no extra arrays
+		return s._normalise_ops(value, str(key))   # the hot path: no legacy op, no extra arrays
 	var rest: Array = []
 	var migrated: Array = []
 	var seen_legacy := false
@@ -102,10 +107,10 @@ func _normalise_tile_ops(key: Variant, value: Array, materials: Dictionary) -> A
 			if is_nan(h):
 				s.Diag.warn("VoxelSlice.apply_edits: dropping an unreadable legacy height for '%s'" % str(key))
 				continue
-			migrated = s.VoxelRuns.legacy_edit_ops(h, s._base_top_for_tile(s._key_to_tile(str(key))), materials.get(key, []))
+			migrated = _migrate_legacy(key, h, s._key_to_tile(str(key)), materials)
 		else:
 			rest.append(op)
-	return migrated + s._normalise_ops(rest)
+	return migrated + s._normalise_ops(rest, str(key))
 
 ## The committing half of `apply_edits`: swap in `next` as the edit log and rebuild what
 ## changed. `diff_keys` limits the change detection to those tile keys (the scoped re-scope

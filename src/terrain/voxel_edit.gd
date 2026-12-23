@@ -814,7 +814,7 @@ func _compact_ops(tile: Vector2i) -> Array:
 ## defaulting an unrecognized or corrupt op to `remove` turns a damaged save into
 ## silent terrain damage, while a dropped op is inert — the only safe reading of an
 ## op this version does not understand.
-func _normalise_ops(ops: Array) -> Array:
+func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
 	var out: Array = []
 	var dropped := 0
 	for op in ops:
@@ -850,7 +850,7 @@ func _normalise_ops(ops: Array) -> Array:
 				entry["fill"] = fill
 		out.append(entry)
 	if dropped > 0:
-		s.Diag.warn("VoxelSlice: %d edit(s) of one tile name a height outside the world — dropped" % dropped)
+		s.Diag.warn("VoxelSlice: %d edit(s) of tile '%s' name a height outside the world — dropped" % [dropped, tile_key])
 	return out
 
 ## Apply a block edit's terrain mutation (tile resolution + run edit + chunk
