@@ -2285,7 +2285,7 @@ func _test_net_harness_bare_await_audit() -> void:
 	# And the file the audit guards, audited. Skipped with a note rather than passed when the
 	# source is not on disk (an exported build ships bytecode) — an audit that could not run
 	# is not evidence, which is also what `NetHarness._self_audit` says out loud.
-	for path in ["res://src/tests/net_harness.gd", "res://src/tests/net_harness_steps.gd"]:
+	for path in ["res://src/tests/net_harness.gd", "res://src/tests/net_harness_steps.gd", "res://src/tests/net_harness_trade.gd"]:
 		var src := FileAccess.open(path, FileAccess.READ)
 		if src == null:
 			continue

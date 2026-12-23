@@ -137,6 +137,7 @@ proposal.list,Proposals:,Propostas:
 proposal.refused.author,You already have {0} open proposals. Wait for one to close.,Você já tem {0} propostas abertas. Espere uma ser encerrada.
 proposal.refused.full,Too many proposals are open. Try again when one closes.,Há propostas abertas demais. Tente de novo quando uma for encerrada.
 proposal.refused.length,A proposal's title can have {0} characters and its text {1}.,O título de uma proposta pode ter {0} caracteres e o texto {1}.
+proposal.refused.title,A proposal needs a title.,Uma proposta precisa de um título.
 proposal.submit,Submit,Enviar
 proposal.submitted,Proposal submitted. Other players can now vote.,Proposta enviada. Outros jogadores já podem votar.
 proposal.title_ph,Proposal title,Título da proposta
@@ -160,11 +161,15 @@ trade.open,Trade {0} open.,Troca {0} aberta.
 trade.refused.busy,That player is already in a trade.,Esse jogador já está em uma troca.
 trade.refused.not_target,Only the invited player can accept this request.,Só o jogador convidado pode aceitar este pedido.
 trade.refused.changed,The other player changed their offer. Look again before you accept.,O outro jogador mudou a oferta. Confira de novo antes de aceitar.
+trade.refused.inventory_full,One side has no room for the goods.,Um dos lados não tem espaço para os itens.
+trade.refused.missing_goods,One side no longer holds what it offered.,Um dos lados não tem mais o que ofereceu.
 trade.refused.nobody,Nobody is near enough to trade with.,Ninguém está perto o bastante para trocar.
 trade.refused.not_open,This trade is not open yet.,Esta troca ainda não foi aberta.
 trade.refused.quantity,An offer needs whole quantities of at least 1.,Uma oferta precisa de quantidades inteiras de pelo menos 1.
 trade.refused.range,That player is too far away to trade.,Esse jogador está longe demais para trocar.
 trade.refused.self,You cannot trade with yourself.,Você não pode trocar consigo mesmo.
+trade.refused.unknown_item,That offer names an item that does not exist.,Essa oferta cita um item que não existe.
+trade.refused.want,An offer does not cover what the other side asked for.,Uma oferta não cobre o que o outro lado pediu.
 trade.rejected,Trade rejected.,Troca rejeitada.
 trade.request.accept,Accept,Aceitar
 trade.request.decline,Decline,Recusar

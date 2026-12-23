@@ -740,6 +740,10 @@ func _build_durability_cache() -> void:
 func item_weight(item_id: String) -> float:
 	return float(_item_weight_cache.get(item_id, 0.0))
 
+## True when `item_id` names an item a pack can hold (the fabric's items and materials, creature drops).
+func is_known_item(item_id: String) -> bool:
+	return _item_weight_cache.has(item_id)
+
 ## The weight one unit of `item_id` adds to the pack (kg). Every weight sum (add, craft pre-flight, pick-up, the trade)
 ## goes through here, so they agree. A vehicle item weighs nothing in the pack (Phase 234): its weight is its hull's.
 func _item_weight(item_id: String) -> float:

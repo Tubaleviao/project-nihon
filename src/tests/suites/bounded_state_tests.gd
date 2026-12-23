@@ -8,6 +8,7 @@ func register() -> void:
 	_run_test("bounded (390): 1000 finished trades leave the table empty", _test_finished_trades_pruned)
 	_run_test("bounded (390): a finished trade is synced once and stays readable, moves nothing twice", _test_finished_trade_reported)
 	_run_test("bounded (390): a save full of finished trades is cleaned on load", _test_old_save_pruned)
+	_run_test("bounded (390): starting with the merchant again replaces the open offer", _test_merchant_trades_replaced)
 	_run_test("bounded (390): a player is sent only its own trades, and only when they change", _test_trades_per_peer)
 	_run_test("bounded (390): the next proposal over a cap is refused, and the author told", _test_proposal_caps)
 	_run_test("bounded (390): closed proposals and the decisions log keep the newest", _test_closed_proposals_pruned)
@@ -85,6 +86,19 @@ func _test_old_save_pruned() -> void:
 	t.free()
 
 
+func _test_merchant_trades_replaced() -> void:
+	var t := TradeSlice.new()
+	add_child(t)
+	var last := ""
+	for i in 50:
+		last = t.start_trade("player", "merchant")
+	assert_eq(t._trades.keys(), [last], "only the newest merchant trade is open")
+	var other := t.start_trade("player", "y")
+	t.start_trade("player", "merchant")
+	assert_eq(str(t.get_trade(other)["state"]), "pending", "a trade with a player is not touched")
+	t.free()
+
+
 func _test_trades_per_peer() -> void:
 	var n := NetworkingSlice.new()
 	add_child(n)
@@ -137,6 +151,9 @@ func _test_proposal_caps() -> void:
 		i += 1
 	assert_eq(p.submit_proposal("zoe", "T", ""), "", "the next one over the total is refused")
 	assert_eq(str(p.submit_refusal("zoe", "T", "")["key"]), "proposal.refused.full", "for that reason")
+	told.clear()
+	GameBus.proposal_submit_intent.emit("zoe", "  ", "a text")
+	assert_eq(told, [["proposal.refused.title", "zoe"]], "a client's proposal with a blank title is refused by the host")
 	assert_eq(str(p.submit_refusal("zoe", "x".repeat(int(p.limits["titleChars"]) + 1), "")["key"]), "proposal.refused.length", "a long title is refused")
 	assert_eq(str(p.submit_refusal("zoe", "T", "x".repeat(int(p.limits["bodyChars"]) + 1))["key"]), "proposal.refused.length", "a long text is refused")
 	for id in p._proposals:
@@ -200,6 +217,6 @@ func _test_listing_cap() -> void:
 
 func _test_refusal_texts() -> void:
 	var cat: Dictionary = I18n.parse_csv(I18n.CATALOG_PATH)["catalog"]
-	for key in ["proposal.refused.author", "proposal.refused.full", "proposal.refused.length", "market.refused.limit"]:
+	for key in ["proposal.refused.author", "proposal.refused.full", "proposal.refused.length", "proposal.refused.title", "market.refused.limit"]:
 		for loc in ["en", "pt_BR"]:
 			assert_true(str((cat[loc] as Dictionary).get(key, "")) != "", "%s exists in %s" % [key, loc])

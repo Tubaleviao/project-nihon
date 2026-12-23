@@ -125,6 +125,8 @@ func _now() -> float:
 
 ## Phase 390 — why `author` may not submit this now: { key, args } for the player, or {} when they may.
 func submit_refusal(author: String, title: String, body: String) -> Dictionary:
+	if title.strip_edges() == "":
+		return { "key": "proposal.refused.title", "args": [] }   # the window checks it too, but a client's packet need not
 	if title.length() > int(limits["titleChars"]) or body.length() > int(limits["bodyChars"]):
 		return { "key": "proposal.refused.length", "args": [int(limits["titleChars"]), int(limits["bodyChars"])] }
 	var open := 0
