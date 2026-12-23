@@ -147,7 +147,12 @@ func _test_pick_and_regrow() -> void:
 	assert_false(it.is_empty(), "an item lies near the spawn")
 	var xz: Vector2 = it["xz"]
 	host.local_position = func() -> Vector3: return Vector3(xz.x, 0.0, xz.y)
+	var told: Array = []
+	var on_told := func(who: String, work: String, items: Dictionary, _dropped: Dictionary) -> void: told.append([who, work, items])
+	GameBus.items_gathered.connect(on_told)
 	var res: Dictionary = host.pick(str(it["id"]), "")
+	GameBus.items_gathered.disconnect(on_told)
+	assert_eq(told, [["", "pickup", { str(it["kind"]): 1 }]], "Phase 372: one gathered event with the unit banked")
 	assert_true(bool(res["success"]), "picked (%s)" % str(res.get("reason", "")))
 	assert_eq(inv.get_item_count(str(it["kind"])), 1, "the item is in the pack")
 	assert_true(host.is_taken(str(it["id"])), "and gone from the host")
