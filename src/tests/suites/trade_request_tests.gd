@@ -25,6 +25,8 @@ func register() -> void:
 	_run_test("trade 382: a side that does not get what it asked for does not trade", _test_want_checked_382)
 	_run_test("trade 382: an unusable saved offer or a negative consume moves nothing", _test_restored_offer_382)
 	_run_test("trade 382: the merchant's offer still completes from the window", _test_merchant_window_382)
+	_run_test("trade 382: a failed exchange tells both once, and a resent accept says nothing", _test_failed_exchange_told_382)
+	_run_test("trade 382: an offer naming no real item is refused", _test_unknown_item_382)
 
 
 ## Two players on a host, `x` with 5 wolf fangs and `y` with 5 hawk feathers, in an open trade.
@@ -178,7 +180,9 @@ func _test_want_checked_382() -> void:
 	assert_eq(_held(r), before, "both packs unchanged")
 	var told: Array = []
 	var on_message := func(key: String, _params: Array, to: String) -> void: told.append([key, to])
+	t.accept(id, "x")   # the failed exchange dropped the accepts
 	GameBus.system_message.connect(on_message)
+	GameBus.trade_accept_intent.emit(id, "y", t.partner_rev(id, "y"))
 	GameBus.trade_accept_intent.emit(id, "y", t.partner_rev(id, "y"))
 	GameBus.system_message.disconnect(on_message)
 	assert_eq(told, [["trade.refused.want", "x"], ["trade.refused.want", "y"]], "both are told, once")
@@ -187,6 +191,33 @@ func _test_want_checked_382() -> void:
 	assert_true(bool(t.accept(id, "y")["success"]), "the full ask trades")
 	_free_packs(r)
 
+
+func _test_failed_exchange_told_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	t.propose(id, "x", { "wolf_fang": 50 }, {})
+	t.propose(id, "y", {}, {})
+	t.accept(id, "x")
+	var told: Array = []
+	var on_message := func(key: String, _params: Array, to: String) -> void: told.append([key, to])
+	GameBus.system_message.connect(on_message)
+	for i in 3:
+		GameBus.trade_accept_intent.emit(id, "y", t.partner_rev(id, "y"))
+	GameBus.system_message.disconnect(on_message)
+	assert_eq(told, [["trade.refused.missing_goods", "x"], ["trade.refused.missing_goods", "y"]], "both are told, once")
+	assert_eq(str(t.get_trade(id)["state"]), "pending", "the trade stays open")
+	_free_packs(r)
+
+func _test_unknown_item_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	t.inventory_slice = r["x"]
+	assert_eq(str(t.propose(id, "x", { "Accept now or lose your items": 1 }, {})["reason"]), "trade.refused.unknown_item", "refused in give")
+	assert_eq(str(t.propose(id, "x", {}, { "no_such_item": 1 })["reason"]), "trade.refused.unknown_item", "and in want")
+	assert_true(bool(t.propose(id, "x", { "wolf_fang": 1 }, { "hawk_feather": 1 })["success"]), "real items pass")
+	_free_packs(r)
 
 func _test_restored_offer_382() -> void:
 	var r := _packs()
