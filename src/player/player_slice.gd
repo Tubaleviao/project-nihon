@@ -321,7 +321,6 @@ func _ready() -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	GameBus.block_place_material_changed.connect(_on_place_material_changed)
 	GameBus.player_damaged.connect(_on_player_damaged)
-	GameBus.player_hp_synced.connect(_on_hp_synced)
 	GameBus.remote_player_state.connect(_on_remote_player_state)
 	GameBus.world_input_frozen.connect(set_world_input_frozen)
 	GameBus.hotbar_station_selected.connect(_on_station_selected)
@@ -1145,11 +1144,6 @@ func _on_player_damaged(dmg: float, attacker_id: String, target_id: String = "pl
 	if not _alive:
 		return
 	take_damage(dmg, attacker_id)
-
-## A dead body is left to its respawn: `set_hp` would stand it up.
-func _on_hp_synced(hp: float) -> void:
-	if _alive and hp > 0.0:
-		set_hp(hp)
 
 ## Whether a player-target id names THIS machine's own body: the local bucket literals
 ## only — `""` (the `resolve_player` convention) and `"player"` (the id the bus has

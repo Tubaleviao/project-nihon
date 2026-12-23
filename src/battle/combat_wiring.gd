@@ -175,6 +175,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.combat_hit_synced, _on_combat_hit_synced)
 	connect_bus(GameBus.combat_hit_detail_synced, _on_combat_hit_detail_synced)
 	connect_bus(GameBus.player_damaged, _on_local_player_damaged)
+	connect_bus(GameBus.player_hp_synced, _on_player_hp_synced)
 	connect_bus(GameBus.block_mine_requested, _on_mine_swing)
 	connect_bus(GameBus.player_damaged, on_player_damaged)
 	connect_bus(GameBus.player_died, _on_player_died)
@@ -908,6 +909,16 @@ func on_player_damaged(damage: float, attacker_id: String, target_id: String) ->
 		root._status.clear(target_id)
 		for t in root._status.take_dirty():
 			push_status_effects(str(t), status_now())
+
+## Client: the host's HP for our body before a hit (Phase 385: both sides must see the same death).
+func _on_player_hp_synced(hp: float) -> void:
+	if root._is_client and root._player != null:
+		adopt_host_hp(root._player, hp)
+
+## A dead body is left to its respawn: `set_hp` would stand it up.
+static func adopt_host_hp(body: Object, hp: float) -> void:
+	if body.is_alive() and hp > 0.0:
+		body.set_hp(hp)
 
 ## Phase 178 — a defending player's derived stat for BattleSlice: the local body ("player" or "") reads the
 ## host's own record, a peer its record by id. Neutral for a target nobody models.

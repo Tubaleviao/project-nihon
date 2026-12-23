@@ -298,12 +298,16 @@ func _test_hp_sync() -> void:
 	add_child(body)
 	body.max_hp = 150.0
 	body._hp = 100.0
+	var adopt := func(hp: float) -> void:
+		preload("res://src/battle/combat_wiring.gd").adopt_host_hp(body, hp)   # what a client's wiring does with it
+	GameBus.player_hp_synced.connect(adopt)
 	client._route_h2c(packet)
 	assert_eq(body.get_hp(), 70.0, "the client holds what the host holds after the hit")
 	body._alive = false
 	body._hp = 0.0
 	client._route_h2c(packet)
 	assert_eq(body.get_hp(), 0.0, "a dead body is not stood up")
+	GameBus.player_hp_synced.disconnect(adopt)
 	body.free()
 	client.free()
 	host.free()
