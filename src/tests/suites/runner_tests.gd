@@ -172,6 +172,7 @@ func _remove_scratch_dir(dir: String) -> void:
 
 # Phase 134 — the playtest bot's report maths.
 const Bot := preload("res://src/tests/playtest_bot.gd")
+const RunnerCalibration := preload("res://src/tests/runner_calibration.gd")
 const ProcessProfiler := preload("res://src/tests/process_profiler.gd")
 
 func _test_playtest_walk_verdict() -> void:
@@ -262,13 +263,21 @@ func _test_playtest_budget_gate() -> void:
 	for n in ["walk", "craft", "fight"]:
 		assert_true(table.has(n), "the budget table covers %s" % n)
 		assert_true(md.contains("| %s | %d |" % [n, int(table.get(n, -1))]), "playtest-baseline.md lists the %s budget" % n)
-	# The slow-runner table: read by the CI gate only, looser than the normal budgets, mirrored in the document.
-	var slow: Dictionary = table.get("slow_runner", {})
-	assert_true(md.contains("(%d ms) it holds" % int(slow.get("record_worker_ms_over", -1))), "playtest-baseline.md names the slow-runner line")
+	# Phase 393 — the calibration table: read by the CI gate only, its slow budgets looser than the normal ones.
+	var cal: Dictionary = table.get("calibration", {})
+	var slow: Dictionary = cal.get("slow", {})
+	assert_eq(int(cal.get("version", 0)), RunnerCalibration.VERSION, "the budget file's times are of the workload the bot runs")
+	assert_true(float(cal["slow_ms"]) > float(cal["normal_ms"]), "a slow runner takes longer over it")
+	assert_true(md.contains("normal %.1f ms, slow %.1f ms" % [float(cal["normal_ms"]), float(cal["slow_ms"])]), "playtest-baseline.md lists both times")
 	for n in ["walk", "craft"]:
 		assert_true(float(slow.get(n, 0.0)) > float(table[n]), "a slow runner's %s budget is over the normal one" % n)
 		assert_true(md.contains("%s %d ms (limit" % [n, int(slow.get(n, -1))]), "playtest-baseline.md lists the slow-runner %s budget" % n)
-	assert_eq(Bot.budget_failures(steps, { "slow_runner": slow }), [], "the slow-runner table is not read as a step")
+	assert_eq(Bot.budget_failures(steps, { "calibration": cal, "raises": table["raises"] }), [], "neither table is read as a step")
+	assert_eq(RunnerCalibration.work(), RunnerCalibration.work(), "the workload is the same work every time")
+	var measured := RunnerCalibration.measure()
+	assert_true(float(measured["ms"]) > 0.0 and (measured["samples"] as Array).size() == RunnerCalibration.SAMPLES, "and is timed")
+	assert_false(FileAccess.get_file_as_string("res://src/tests/runner_calibration.gd").contains("load("), "it calls no game code")
+	assert_true(FileAccess.get_file_as_string("res://src/tests/playtest_bot.gd").contains('report["calibration"] ='), "the bot's report carries it")
 
 ## Phase 150 — the bot plays through the bus and the player's own keys: no direct slice mutation.
 func _test_playtest_bot_uses_intents() -> void:

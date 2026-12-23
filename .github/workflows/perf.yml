@@ -4,7 +4,7 @@ name: Perf
 # ladder, scenarios that race a deadline, the lossy link profiles. On a shared runner these fail at random
 # with no code change (gate health, Nov 2026: the loopback harness 16%, the playtest timing steps ~5%), so
 # they are off the pull-request path. They run on every push to main, nightly, by hand, and on a pull
-# request labelled `perf` — add the label to a PR that touches the host's hot path (src/networking,
+# request labelled `perf` (the clan loop, which is functional, also on one that touches what it plays) — add the label to a PR that touches the host's hot path (src/networking,
 # src/terrain, src/persistence, src/world, src/core, the stress or playtest tooling).
 # `Gate health` reads this workflow too, so a regression or a newly flaky gate still shows within a day.
 on:
@@ -37,6 +37,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  areas:
+    # Phase 393: the clan loop is a functional check (its verdict is not a speed), so a pull request that touches what
+    # it plays runs it without the `perf` label. PR #919 broke it for seven runs of main before anyone saw.
+    name: Which functional scenarios this change needs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      clan: ${{ steps.pick.outputs.clan }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'perf') }}
+        run: |
+          tools/perf_areas.sh --self-test
+          if [ "$EVENT" != pull_request ] || [ "$LABELLED" = true ]; then
+            echo "clan=true" >> "$GITHUB_OUTPUT"
+          else
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+            echo "clan=$(printf '%s\n' "$files" | tools/perf_areas.sh)" >> "$GITHUB_OUTPUT"
+          fi
+
   native-linux:
     name: Native builder (linux)
     # Its own job, not a leg of the matrix below: the jobs that run the Linux binary (native-suite,
@@ -267,7 +296,9 @@ jobs:
   clan-loop:
     name: Clan loop (four bots found a clan, specialize, trade and build)
     # Phase 202 — a dedicated server and headless bots, no display. Fails on any missing beat or world-record check.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    # Phase 393: on every push to main, and on a pull request that touches what it plays (`areas`).
+    needs: areas
+    if: needs.areas.outputs.clan == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

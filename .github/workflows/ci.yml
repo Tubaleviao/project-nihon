@@ -434,6 +434,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Phase 393: check_roadmap.js --merged reads the branch's commit subjects
 
       - uses: actions/setup-node@v4
         with:
@@ -651,6 +653,21 @@ jobs:
 
       - name: Check the roadmap index matches the phase specs
         run: node tools/check_roadmap.js
+
+      - name: Check a phase newly marked done is shipped by this pull request (Phase 393)
+        # Phase 362 was marked done while its code had merged into another feature branch.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/check_roadmap.js --merged "origin/$BASE_REF"
+
+      - name: Check gate health and the follow-up cap count what they should (Phase 393)
+        run: |
+          tools/check_gate_health.sh --self-test
+          tools/check_followups.sh --self-test
+
+      - name: Check the playtest budget gate, and that every budget has a recorded cause (Phase 393)
+        run: python3 -I tools/check_playtest_budget.py --self-test
 
       - name: Check the project version has a changelog entry (Phase 255)
         run: |

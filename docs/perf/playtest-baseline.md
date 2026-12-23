@@ -67,12 +67,20 @@ same commit (`cd172cc3`) read craft 23.5 ms on one and 43.3 ms on the other.
 | normal (19 runs) | 78–108 | 11.9–20.1 | 13.7–29.8 | 10.6–28.3 |
 | slow (11 runs) | 125–146 | 22.6–27.0 | 39.0–46.1 | 14.6–20.4 |
 
-So `tools/check_playtest_budget.py` reads the median of that worker time from the reports it gates, and over
-`slow_runner.record_worker_ms_over` (115 ms) it holds the steps named in the `slow_runner` table to those budgets:
-walk 22 ms (limit 27.5) and craft 38 ms (limit 47.5). The normal budgets do not move, so a regression still fails on
-a normal runner. A change that slows the full-detail build itself by about a quarter would read as a slow runner: the gate
-prints which runner it judged, so a run of `slow` verdicts in a row is worth a look. The bot's own verdict on
-a single local run uses the normal budgets.
+That worker time is the game's own code, so a change that slowed the full-detail build would have read as a slower
+machine. Since Phase 393 every run times a fixed workload instead, which calls no game code
+(`src/tests/runner_calibration.gd`, `calibration` in the report), and `tools/check_playtest_budget.py` places each
+budget by the median of it: @@CAL@@. At the normal
+time or under, a step has its normal budget; at the slow time or over, walk 22 ms (limit 27.5) and craft 38 ms (limit
+47.5); in between, a budget in the same proportion. The bot's own verdict on a single local run uses the normal budgets.
+
+@@TABLE@@
+
+**Raising a budget.** Each budget must be the last entry of its `raises` list in `docs/perf/playtest-budget.json`, with
+a date, the pull request and the cause; CI fails otherwise. "Runner noise" is no longer a cause for walk or craft: the
+calibration accounts for it. The rise of the green medians that led to Phase 393 (walk 9–13 → 17–19 ms, craft 7–14 →
+19–21 ms) was read with the two kinds of runner mixed: the table above has both kinds, and one commit read craft at
+23.5 ms on one and 43.3 ms on the other.
 
 The same spawn on the commit before Phase 183 measured
 locally

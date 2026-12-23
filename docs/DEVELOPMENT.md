@@ -256,8 +256,12 @@ A gate that fails three times on `main` with no code change that explains it is 
 the same day (its numbers still go in the report), and an issue is opened to make it decisive again.
 A gate that is red half the time stops meaning anything. `tools/check_gate_health.sh` prints the
 failure count per job over the last 40 `main` runs of `ci.yml` (`GATE_WORKFLOW=perf.yml` for the perf
-workflow); the scheduled `Gate health` workflow checks both daily and fails when any job is over 10%.
-A gate whose verdict is a machine-speed number belongs in `perf.yml`, not on the pull-request path.
+workflow); the scheduled `Gate health` workflow checks both daily and fails when any job is over 10%. A cancelled or
+timed-out job counts as failed (runs of `main` never cancel each other, so it had no runner or hung), and a job the last
+10 runs no longer have is printed, not gated (Phase 393).
+A gate whose verdict is a machine-speed number belongs in `perf.yml`, not on the pull-request path. The clan loop
+lives there for its length but is functional: a pull request that touches what it plays (`tools/perf_areas.sh`) runs it
+without the `perf` label.
 
 The playtest `walk` step is the worked example (Phase 253): its distance, ground and state checks are
 decisive, its gait numbers are report-only, and the clip itself is pinned by a suite test

@@ -16,13 +16,19 @@ proceeds without it, so unpublished human work never parks the roadmap. The phas
 issue number where the criterion used to be.
 
 **Follow-up debt cap.** No new feature phase starts while more than 10 `autopilot-followup`
-issues are open. Burn them down first (fix, fold into the next phase, or close with a reason).
+issues are open. Burn them down first (fix, fold into the next phase, or close with a reason). A check that needs a
+person (how something looks, a playtest question) is labelled `human-verification` instead and is not counted
+(`tools/check_followups.sh`).
+
+**Done means merged into `main`.** A phase is marked done in the pull request that ships it, and that pull request
+merges into `main`; `tools/check_roadmap.js` compares the tables below with each other and, on a pull request, with
+the branch's commits.
 
 ---
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–230, 232, 234–245, 247–250, 252–276, 278–296, 340, 365–367, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -335,7 +341,7 @@ deferred fast-travel item names. Phase 236 is the hair and dye screen the owner 
 | 233 | Flowing water: a bounded cellular automaton on edited chunks | Parked |
 | 234 | Boats: crossing lakes, rivers and the sea | Done |
 | 235 | Roads: built paths that speed travel on foot and on a mount | Done ([phases-235.md](docs/roadmap-history/phases-235.md)) |
-| 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench | Open |
+| 236 | Changing hair style and colour: scissors and dye, at a Stylist Bench | Done |
 
 Phases 233 and 236 were parked by the owner on 2026-11-10; 236 was un-parked on 2026-12-17.
 
@@ -513,7 +519,7 @@ not part of the arc. Phase 275 is the contract (keys, layout, manifest section, 
 |---|---|---|
 | 275 | Audio foundation: a sound loader, an event table, a bus layout and placeholder sounds | Done |
 | 276 | First sounds wired in: clicks, windows, footsteps, the dig, pickups, a creature's attack, ambience and music | Done |
-| 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu | Open |
+| 277 | Sound gaps: other players' footsteps, rock underfoot on cliffs, music on the main menu | Done |
 
 ### Next: the third playtest set (Phases 278–290)
 
@@ -528,7 +534,7 @@ A40–A46). The placeholder rule holds: each phase lands with public placeholder
 
 | Phase | Title | Status |
 |---|---|---|
-| 278 | Rocks and branches that look like rocks and branches | Open |
+| 278 | Rocks and branches that look like rocks and branches | Done |
 | 279 | Pick up with E | Done |
 | 280 | The hotbar item in the hand | Done |
 | 281 | Work you can see: chopping, mining, digging, building and dissecting animations | Done |
@@ -642,9 +648,9 @@ ruins).
 
 | Phase | Title | Status |
 |---|---|---|
-| 335 | Terrain and loose items cleanup sweep: the chunk cache, the drawn ground and loose items | Open |
-| 336 | The friends list: kept across restarts, online at a glance, a whisper away | Open |
-| 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host | Open |
+| 335 | Terrain and loose items cleanup sweep: the chunk cache, the drawn ground and loose items | Done |
+| 336 | The friends list: kept across restarts, online at a glance, a whisper away | Done |
+| 337 | Keep your player key: back it up, restore it, and the legacy id only to its own host | Done |
 | 338 | Farming: tilled soil, seeds and a harvest | Open |
 | 339 | Ruins: small deterministic ruins found in the wild | Deferred (owner, 2026-12-17) |
 
@@ -697,9 +703,9 @@ how long a research still needs.
 | 353 | The controls window lists controls only: no tutorial switch, no language button | Done |
 | 354 | Bigger loose stones and branches, lying on the ground | Done |
 | 355 | Every tutorial step that opens a window names its shortcut | Done (PR pending archive) |
-| 356 | The tool in the hand, and the hand that strikes | Open |
-| 357 | A resource keeps its work: a half-chopped tree stays half chopped | Open |
-| 358 | Books leave the technology window | Open |
+| 356 | The tool in the hand, and the hand that strikes | Done |
+| 357 | A resource keeps its work: a half-chopped tree stays half chopped | Done |
+| 358 | Books leave the technology window | Done |
 | 359 | Research feedback beside the button, and no empty Requires line | Done |
 | 360 | Bigger ferrita boulders, and stone boulders that look different | Done |
 | 361 | Fewer animals in the world | Done |

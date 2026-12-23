@@ -568,7 +568,8 @@ func _test_native_speed_gate_wired() -> void:
 	assert_true(ci.contains("--no-native"), "CI still plays the fallback on every PR")
 	assert_true(ci.contains("fallback_status"), "CI reads the fallback run's exit status")
 	assert_true(ci.contains("--playtest-timing-report-only"), "CI's playtest reports the timing verdicts instead of gating them")
-	assert_false(ci.contains("check_playtest_budget.py"), "the 3-run budget median is perf.yml's, not the PR path's")
+	assert_false(ci.contains("check_playtest_budget.py /"), "the 3-run budget median is perf.yml's, not the PR path's")
+	assert_true(ci.contains("check_playtest_budget.py --self-test"), "which only checks the gate and that every budget has its cause")
 
 ## A workflow file with its comment lines dropped; empty when the tree has no .github (an export).
 func _workflow_live(file_name: String) -> String:
