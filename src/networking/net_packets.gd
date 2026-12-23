@@ -7,6 +7,7 @@ const WorkRefusal := preload("res://src/core/work_refusal.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 var sl: Node
 ## Phase 228 — the keyed join's verifier (host): no intent but `key_hello` / `key_proof` is read from a peer it has
 ## not keyed.
@@ -1362,7 +1363,6 @@ func _refuse_edit(peer: int, seq: int, reason: String = "refused") -> void:
 	edit_refusals_sent += 1
 	sl._deliver(peer, { "type": "block_edit_refused", "edit_seq": seq, "reason": reason })
 
-
 ## PR #648 review — host: the span the edit an intent asked for changed, `[tile x, tile z, bottom, top]`.
 func on_block_edit_span(tile: Vector2i, bottom: float, top: float) -> void:
 	if not _edit_ack.is_empty():
@@ -1376,7 +1376,7 @@ static func edit_span_of(payload: Dictionary) -> Dictionary:
 	for x in v:
 		if not (x is int or x is float) or not is_finite(float(x)) or absf(float(x)) > 1.0e15:
 			return {}
-	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]):
+	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]) or not VoxelConsts.edit_height_ok(v[2]) or not VoxelConsts.edit_height_ok(v[3]):   # Phase 398
 		return {}
 	return { "tile": Vector2i(int(v[0]), int(v[1])), "bottom": float(v[2]), "top": float(v[3]) }
 
