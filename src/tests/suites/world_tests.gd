@@ -65,6 +65,7 @@ func register() -> void:
 	_run_test("asset: roster creature placeholders have their skeleton contract", _test_asset_creature_roster_placeholders)
 	_run_test("asset: item mesh placeholders load with their sheets", _test_asset_item_mesh_placeholders)
 	_run_test("asset: every item has a model within budget and bounds", _test_asset_item_models)
+	_run_test("asset: Phase 380 a forge has a hearth, hood, anvil, bellows and glowing coals on the old footprint", _test_asset_forge_parts)
 	_run_test("asset: missing model key warns and falls back",   _test_asset_missing_model_falls_back)
 	_run_test("asset: creature model key derived from entity name", _test_asset_creature_key)
 	_run_test("rig tree: every Locomotion.State maps to a node", _test_rig_tree_state_mapping_total)
@@ -1257,9 +1258,11 @@ func _test_asset_item_models() -> void:
 		assert_eq(parts.size(), 1, "%s is one mesh" % id)
 		if parts.size() == 1 and lock["items"].has(id):
 			var mesh: Mesh = parts[0].mesh
-			var arrays := mesh.surface_get_arrays(0)
-			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			var tris := (indices.size() if indices.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+			var tris := 0
+			for s in mesh.get_surface_count():
+				var arrays := mesh.surface_get_arrays(s)
+				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+				tris += (indices.size() if indices.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 			assert_true(tris > 0 and tris <= budget, "%s has %d tris (budget %d)" % [id, tris, budget])
 			var entry: Dictionary = lock["items"][id]
 			var b: Array = lock["archetypeBounds"][entry["archetype"]]
@@ -1277,6 +1280,37 @@ func _test_asset_item_models() -> void:
 				# Phase 278: loose-item variant models `<Id>_v<n>` sit beside the base model.
 				var variant: bool = dir_and_suffix[1] == ".glb.raw" and GameData.ITEMS.has(id.rsplit("_v", true, 1)[0]) and id.contains("_v")
 				assert_true(GameData.ITEMS.has(id) or held or variant, "%s/%s is for an item" % [dir_and_suffix[0], file])
+
+## Phase 380 — every forge is built of named parts, only the coals give light, and it stands where the old model did.
+func _test_asset_forge_parts() -> void:
+	for id in ["Forge", "MasterForge", "ArcaneForge"]:
+		var mesh := AssetOverlay.load_mesh("models/items/%s.glb.raw" % id)
+		assert_true(mesh != null, "%s loads" % id)
+		if mesh == null:
+			continue
+		var parts := {}
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s) as BaseMaterial3D
+			var box := AABB()
+			var first := true
+			for v: Vector3 in mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				box = AABB(v, Vector3.ZERO) if first else box.expand(v)
+				first = false
+			parts[mat.resource_name] = box
+			assert_true(mat.vertex_color_use_as_albedo, "%s %s keeps its colour" % [id, mat.resource_name])
+			var lit := mat.emission_enabled and mat.emission.get_luminance() > 0.1
+			assert_eq(lit, mat.resource_name == "coal", "%s: %s glows only if it is the coals" % [id, mat.resource_name])
+		var names := parts.keys()
+		names.sort()
+		assert_eq(names, ["anvil", "bellows", "coal", "hearth", "hood"], "%s has its parts" % id)
+		if names.size() != 5:
+			continue
+		assert_true(parts["hood"].end.y > parts["coal"].end.y and parts["coal"].end.y > 0.44, "%s: the coals lie on the hearth under the hood" % id)
+		assert_true(parts["anvil"].position.x > parts["hearth"].end.x, "%s: the anvil stands beside the hearth" % id)
+		var whole := mesh.get_aabb()
+		assert_true(whole.position.distance_to(Vector3(-0.42, 0.0, -0.34)) < 0.002 and whole.end.distance_to(Vector3(0.42, 1.1, 0.35)) < 0.002,
+			"%s stands on the same footprint, foot at 0 (%s)" % [id, whole])
+
 
 ## Issue #318: `models/creatures/GraywolfPack.glb.raw` and its three textures stand in
 ## for the private wolf: a skin on the fabric QuadrupedSkeleton bones, a visible body, and
