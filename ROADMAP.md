@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 372 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -47,41 +47,40 @@ work in order.
 | 6 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
 | 7 | 370 | A shovel digs a handful, not a cartload |
 | 8 | 371 | E skins a carcass |
-| 9 | 372 | Every gathered item shows in the chat |
-| 10 | 373 | A small sign when experience is earned |
-| 11 | 374 | Respawn moves to the game options |
-| 12 | 375 | The Barber opens only at a Stylist Bench |
-| 13 | 376 | Your bed and your benches on the world map |
-| 14 | 377 | A dead creature lies on its side |
-| 15 | 378 | A skinned carcass leaves its bones |
-| 16 | 379 | A smaller head |
-| 17 | 380 | A forge that looks like a forge |
-| 18 | 381 | Tools and weapons held the way they are held |
-| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 20 | 390 | Shared state stays bounded |
-| 21 | 391 | A clan's chests and doors belong to the clan |
-| 22 | 392 | A server list you can trust |
-| 23 | 393 | Gates that gate |
-| 24 | 394 | Keys and handshakes, hardened |
-| 25 | 395 | Traders see their pack after a trade |
-| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 27 | 397 | Client strings are throttled and parsed safely |
-| 28 | 398 | Native edge cases, proven or closed |
-| 29 | 399 | Workflow hygiene |
-| 30 | 400 | Docs that match the repository |
-| 31 | 341 | Eating, drinking and cooking: food and potions do something |
-| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 33 | 338 | Farming: tilled soil, seeds and a harvest |
-| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 35 | 348 | Creatures keep hours: day, night and dusk activity |
-| 36 | 350 | Light in the dark: torches, campfires and lanterns |
-| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 38 | 345 | Blocking players and letters to offline friends |
-| 39 | 346 | Rebind every control from the controls window |
-| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 42 | 351 | Signs: placed boards that carry a short text |
-| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 9 | 373 | A small sign when experience is earned |
+| 10 | 374 | Respawn moves to the game options |
+| 11 | 375 | The Barber opens only at a Stylist Bench |
+| 12 | 376 | Your bed and your benches on the world map |
+| 13 | 377 | A dead creature lies on its side |
+| 14 | 378 | A skinned carcass leaves its bones |
+| 15 | 379 | A smaller head |
+| 16 | 380 | A forge that looks like a forge |
+| 17 | 381 | Tools and weapons held the way they are held |
+| 18 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 19 | 390 | Shared state stays bounded |
+| 20 | 391 | A clan's chests and doors belong to the clan |
+| 21 | 392 | A server list you can trust |
+| 22 | 393 | Gates that gate |
+| 23 | 394 | Keys and handshakes, hardened |
+| 24 | 395 | Traders see their pack after a trade |
+| 25 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 26 | 397 | Client strings are throttled and parsed safely |
+| 27 | 398 | Native edge cases, proven or closed |
+| 28 | 399 | Workflow hygiene |
+| 29 | 400 | Docs that match the repository |
+| 30 | 341 | Eating, drinking and cooking: food and potions do something |
+| 31 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 32 | 338 | Farming: tilled soil, seeds and a harvest |
+| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 34 | 348 | Creatures keep hours: day, night and dusk activity |
+| 35 | 350 | Light in the dark: torches, campfires and lanterns |
+| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 37 | 345 | Blocking players and letters to offline friends |
+| 38 | 346 | Rebind every control from the controls window |
+| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 41 | 351 | Signs: placed boards that carry a short text |
+| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -730,7 +729,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 369 | A tutorial step already done is skipped | Done |
 | 370 | A shovel digs a handful, not a cartload | Open |
 | 371 | E skins a carcass | Open |
-| 372 | Every gathered item shows in the chat | Open |
+| 372 | Every gathered item shows in the chat | Done |
 | 373 | A small sign when experience is earned | Open |
 | 374 | Respawn moves to the game options | Open |
 | 375 | The Barber opens only at a Stylist Bench | Open |
@@ -2828,6 +2827,14 @@ pickups, stations, chests and doors but not carcasses.
 Owner's request, 2026-12-21: everything the player gathers should appear in the chat window. Only loose pickups have
 an event with a quantity (`GameBus.item_picked_up`); mining, digging, chopping, foraging, carcass harvest and fishing
 reach the client only as a new inventory (`inventory_synced`).
+
+**Done (2026-12-23):** the host emits `GameBus.items_gathered(player_id, work, items, dropped)` once per gathering work
+(`src/chat/gathered.gd`; works `dig`, `fell`, `pickup`, `harvest`, `fish`) with the counts banked and what did not fit;
+a remote gatherer gets it as a `gathered` packet, sent to that peer alone and checked on arrival. The chat shows one
+line per work, stored as a key and params ("Gathered: +4 Soil, +1 Loose stone", "No room for: ..."), replacing the
+separate harvest and catch messages. "Show what you gather in the chat" in the Game options turns it off. A placed
+block taken apart, crafting, trades and chest moves tell nothing. Tests: `gathered_tests.gd`, `newcomer_grounds_tests.gd`
+and the harness step `dig_brush_synced` (the digger's machine shows its line, the host's player none).
 
 - The host tells the owner what each gathering work gave: a `gathered` packet / `GameBus.items_gathered(owner,
   items)` from the places that bank gathered items (pickup, dig and mine banking, felling, foraging, carcass harvest,
