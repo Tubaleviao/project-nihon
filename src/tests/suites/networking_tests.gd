@@ -2088,8 +2088,10 @@ func _test_net_harness_step_table() -> void:
 		names[str(s.get("name", ""))] = true
 	assert_eq(names.size(), steps.size(), "step names are unique — the driver keys on them")
 	assert_eq(str(steps[0].get("name", "")), "handshake", "the scenario starts with the handshake")
+	assert_eq(str(steps.pop_back().get("name", "")), "connection_limits",
+		"and ends with 64 idle connections dropped, junk types kept out of memory and one join per connection (Phase 389)")
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "key_identity",
-		"and ends with a copied public key refused and the real key rejoining its record (Phase 228)")
+		"after a copied public key refused and the real key rejoining its record (Phase 228)")
 	steps = steps.slice(0, steps.size() - 1)
 	assert_eq(str(steps.pop_back().get("name", "")), "progress_delta",
 		"after a progress delta signed, kept by the client, and a foreign one imported on rejoin (Phase 230)")

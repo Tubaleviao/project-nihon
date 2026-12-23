@@ -3,7 +3,6 @@
 extends RefCounted
 
 const NetAddress := preload("res://src/networking/net_address.gd")
-const KeySteps := preload("res://src/tests/net_harness_key.gd")
 
 const TAG := "connection_limits"
 const DETAIL := "idle-dropped-junk-bounded-one-join"
@@ -12,6 +11,33 @@ const IDLE := 64
 const JUNK := 150
 ## The handshake deadline while the step runs, in seconds.
 const DEADLINE := 12.0
+
+## A connection that talks and never proves a key: it answers nothing the host sends.
+class Talker:
+	extends "res://src/tests/stress_bot_slice.gd"
+
+	func _route_h2c(_payload: Dictionary) -> void:
+		pass
+
+	func request_handshake() -> void:
+		pass
+
+## The talker in its own multiplayer branch, laid out as the main tree's slice (the RPC path must match).
+static func _make_talker(h: Node) -> Array:
+	var holder := Node.new()
+	holder.name = "junk_talker"
+	h.add_child(holder)
+	h.get_tree().set_multiplayer(SceneMultiplayer.new(), holder.get_path())
+	var game := Node.new()
+	game.name = "Node"
+	holder.add_child(game)
+	var root := Node.new()
+	root.name = "GameRoot"
+	game.add_child(root)
+	var slice := Talker.new()
+	slice.name = "networking_slice"
+	root.add_child(slice)
+	return [holder, slice]
 
 ## Host side, before the client can dial: watch the peers and shorten the deadline.
 static func arm(h: Node) -> void:
@@ -55,7 +81,7 @@ func _client(h: Node) -> void:
 	await h._await_settle(2.0 * h._time_scale)
 	var a := NetAddress.parse(str(h._root._host_address))
 	# One of the connections talks before its key handshake, a new made-up type each time.
-	var made := KeySteps._make_forger(h)
+	var made := _make_talker(h)
 	var holder: Node = made[0]
 	var talker: Node = made[1]
 	talker.connect_to(str(a["host"]), int(a["port"]))
