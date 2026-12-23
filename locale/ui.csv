@@ -377,7 +377,7 @@ hold.needs_axe,Needs an axe in hand to chop a tree,Precisa de um machado na mão
 hold.needs_pick,Needs a pick in hand to mine rock,Precisa de uma picareta na mão para minerar rocha
 hold.needs_shovel,Needs a shovel in hand to dig the ground,Precisa de uma pá na mão para cavar o chão
 hud.carcass.carrying,Z: put the body down,Z: largar o corpo
-hud.carcass.empty,Nothing left to take · Z: carry,Nada mais a aproveitar · Z: carregar
+hud.carcass.empty,Only bones: nothing left to take,Só ossos: nada mais a aproveitar
 hud.carcass.refused.out_of_range,Too far from the body.,Longe demais do corpo.
 hud.carcass.refused.no_tool,Nothing you carry can do that.,Nada do que você carrega serve para isso.
 hud.carcass.refused.empty,Nothing left to take.,Nada mais a aproveitar.

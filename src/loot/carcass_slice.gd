@@ -8,6 +8,8 @@ extends Node
 ## The host owns every record; a client holds a view (`apply_view` / `remove_view`) the host sent. Records:
 ##   { id, creature, position: Vector3, entries: Array (harvest entries not yet worked), killer, remaining
 ##     (seconds until it decays), carrier (player id or ""), mode ("carry" | "drag" | "") , mass }
+## Phase 378 — a record with no entry left is a skeleton (`is_skeleton`): bones that nobody can work or carry and that
+## decay on the fabric's `skeletonSeconds`.
 ## The rules (what a tool can take, how a level scales a yield, capacity against mass) live in
 ## `carcass_rules.gd` and the fabric; this slice only keeps the bodies and decides who may touch them.
 
@@ -38,6 +40,8 @@ var _nodes: Dictionary = {}
 var _pending: Dictionary = {}
 ## carcass id -> true once it drew the dying creature's own model.
 var _adopted: Dictionary = {}
+## carcass id -> true while its node draws the bones (Phase 378).
+var _bones: Dictionary = {}
 ## `(creature_key) -> Node3D`: a body in its death pose for a carcass with no dying model to adopt (null when
 ## the type has no usable model; the fallback marker is drawn then).
 var model_source: Callable = Callable()
@@ -76,6 +80,10 @@ func has_carcass(id: String) -> bool:
 
 func get_carcass(id: String) -> Dictionary:
 	return (_carcasses[id] as Dictionary).duplicate(true) if _carcasses.has(id) else {}
+
+## Whether body `id` has been worked to the bones.
+func is_skeleton(id: String) -> bool:
+	return _carcasses.has(id) and (_carcasses[id]["entries"] as Array).is_empty()
 
 func count() -> int:
 	return _carcasses.size()
@@ -185,7 +193,7 @@ func workable_entries(id: String, category: String) -> Array:
 	return out
 
 ## Work every entry `category` can reach: roll yield and grade from the (effective) level, remove those
-## entries, and drop the body when nothing is left. `efficiency` scales only the entries that need `category`;
+## entries, and leave the bones when nothing is left. `efficiency` scales only the entries that need `category`;
 ## `none` entries are worked bare-handed at the full level, so holding a poor tool never costs them yield.
 ## Returns `[{ item, quantity, quality }]` (only entries that rolled above zero) — the worked entries are gone
 ## either way.
@@ -212,10 +220,20 @@ func resolve_harvest(id: String, category: String, efficiency: float, level: int
 			out.append({ "item": str(e["item"]), "quantity": qty, "quality": CarcassRules.quality(eff + roundi(quality_bonus)) })
 	c["entries"] = left
 	if left.is_empty():
-		remove(id)
-	else:
-		_refresh(id)
+		_to_bones(id)
+	_refresh(id)
 	return out
+
+## Host: the last entry of `id` was worked. A carrier lets go; the bones have their own, shorter time.
+func _to_bones(id: String) -> void:
+	var c: Dictionary = _carcasses[id]
+	var carrier := str(c["carrier"])
+	if carrier != "":
+		_carried.erase(carrier)
+		c["carrier"] = ""
+		c["mode"] = ""
+		GameBus.carcass_carrier_lost.emit(carrier)
+	c["remaining"] = CarcassRules.rule_f("skeletonSeconds", 120.0)
 
 # ---------------------------------------------------------------------------
 # Host: carry
@@ -233,6 +251,8 @@ func carry(id: String, player_id: String, player_pos: Vector3, level: int, base_
 	if not _carcasses.has(id):
 		return REASON_UNKNOWN
 	var c: Dictionary = _carcasses[id]
+	if (c["entries"] as Array).is_empty():
+		return REASON_EMPTY
 	if _carried.has(player_id):
 		return REASON_CARRYING
 	if str(c["carrier"]) != "":
@@ -276,12 +296,17 @@ func follow(player_id: String, position: Vector3) -> void:
 		_carcasses[id]["position"] = position
 		_refresh(id, false)
 
-## The nearest body to `position` within `radius` ("" when none).
+## The nearest body to `position` within `radius` ("" when none). Bones are the answer only when no body with something
+## left on it is in reach.
 func nearest(position: Vector3, radius: float) -> String:
+	var body := _nearest_of(position, radius, false)
+	return body if body != "" else _nearest_of(position, radius, true)
+
+func _nearest_of(position: Vector3, radius: float, bones: bool) -> String:
 	var best := ""
 	var best_d := radius
 	for id in _carcasses:
-		if str(_carcasses[id]["carrier"]) != "":
+		if str(_carcasses[id]["carrier"]) != "" or is_skeleton(id) != bones:
 			continue
 		var d: float = position.distance_to(_carcasses[id]["position"])
 		if d <= best_d:
@@ -303,7 +328,7 @@ func to_data() -> Dictionary:
 	return { "next_id": _next_id, "carcasses": list }
 
 ## Restore saved bodies. A carried body comes back on the ground; an unknown creature or a body past its
-## time is dropped. Hostile input is bounded: only known creatures, finite numbers, entries from the fabric.
+## time is dropped; one saved with no entries is a skeleton and stays one. Hostile input is bounded: only known creatures, finite numbers, entries from the fabric.
 func from_data(data: Variant) -> void:
 	clear()
 	if not (data is Dictionary):
@@ -330,17 +355,20 @@ func from_data(data: Variant) -> void:
 			continue
 		var creature := str(rec["creature"])
 		var allowed := CarcassRules.entries_for(creature)
+		if allowed.is_empty():
+			continue   # a creature that leaves no body
 		var kept: Array = []
+		var bones: bool = rec.get("entries", null) is Array and (rec["entries"] as Array).is_empty()
 		for e in (rec.get("entries", []) if rec.get("entries", []) is Array else []):
 			if e is Dictionary:
 				for a in allowed:
 					if str(a["item"]) == str(e.get("item", "")):
 						kept.append(a)
 						break
-		if kept.is_empty():
+		if kept.is_empty() and not bones:
 			continue
 		_carcasses[id] = { "id": id, "creature": creature, "position": Vector3(float(p[0]), float(p[1]), float(p[2])),
-			"entries": kept, "killer": str(rec.get("killer", "")), "remaining": minf(remaining, CarcassRules.corpse_seconds(creature)),
+			"entries": kept, "killer": str(rec.get("killer", "")), "remaining": minf(remaining, CarcassRules.rule_f("skeletonSeconds", 120.0) if bones else CarcassRules.corpse_seconds(creature)),
 			"carrier": "", "mode": "", "mass": CarcassRules.mass_of(creature) }
 		_refresh(id, false)
 		_enforce_region_cap(_carcasses[id]["position"], id)
@@ -353,6 +381,7 @@ func clear() -> void:
 		_free_node(id)
 	_pending.clear()
 	_adopted.clear()
+	_bones.clear()
 	_carcasses.clear()
 	_carried.clear()
 
@@ -401,6 +430,10 @@ func _is_fresh(c: Dictionary) -> bool:
 func _place(id: String) -> void:
 	if not render_visuals or not _carcasses.has(id) or not is_inside_tree():
 		return
+	if is_skeleton(id) and not _bones.has(id):
+		_free_node(id)   # the flesh is gone: bones take its place
+		_build_own(id)
+		return
 	var node: Node3D = _nodes.get(id, null)
 	if node != null:
 		node.position = _scene_pos(id)
@@ -413,7 +446,10 @@ func _place(id: String) -> void:
 func _build_own(id: String) -> void:
 	if not _carcasses.has(id) or _nodes.has(id) or not is_inside_tree():
 		return
-	var node := _own_body(str(_carcasses[id]["creature"]))
+	var bones := is_skeleton(id)
+	var node := _bones_of(str(_carcasses[id]["creature"])) if bones else _own_body(str(_carcasses[id]["creature"]))
+	if bones:
+		_bones[id] = true
 	node.name = "Carcass_%s" % id
 	add_child(node)
 	_nodes[id] = node
@@ -429,11 +465,30 @@ func _scene_pos(id: String) -> Vector3:
 		p.y += 0.2
 	return p
 
+const BONES_KEY := "models/carcass/%s.glb.raw"
+const BONE_COLOR := Color(0.87, 0.83, 0.72)
+
+## Phase 378 — the bones a worked creature leaves, lying as it lay: one model per fabric skeleton kind. No model: the
+## marker box, bone-coloured.
+func _bones_of(creature: String) -> Node3D:
+	var node := MeshInstance3D.new()
+	node.mesh = AssetOverlay.load_mesh(BONES_KEY % CreatureVisuals.skeleton_kind(creature))
+	if node.mesh == null:
+		node.free()
+		node = _marker(creature)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = BONE_COLOR
+	node.material_override = mat
+	return node
+
 ## The creature's body in its death pose, or a small earth-toned marker when its type has no usable model.
 func _own_body(creature: String) -> Node3D:
 	var model: Node3D = model_source.call(creature) if model_source.is_valid() else null
 	if model != null:
 		return model
+	return _marker(creature)
+
+func _marker(creature: String) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	var m := clampf(CarcassRules.mass_of(creature) / 100.0, 0.3, 1.5)
@@ -456,7 +511,7 @@ func adopt_corpse(creature: String, node: Node3D) -> bool:
 	var best_d := ADOPT_RADIUS_M
 	for id in _carcasses:
 		var c: Dictionary = _carcasses[id]
-		if str(c["creature"]) != creature or _adopted.has(id):
+		if str(c["creature"]) != creature or _adopted.has(id) or is_skeleton(id):
 			continue
 		var p := _origin.to_scene(c["position"] as Vector3)
 		var d := Vector2(at.x - p.x, at.z - p.z).length()
@@ -497,5 +552,6 @@ func _free_node(id: String) -> void:
 	_nodes.erase(id)
 	_pending.erase(id)
 	_adopted.erase(id)
+	_bones.erase(id)
 	if node != null:
 		node.free()

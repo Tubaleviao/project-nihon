@@ -1,4 +1,5 @@
 extends "res://src/tests/test_support.gd"
+const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 ## Phase 161 — harvesting at runtime: a kill leaves a body, a tool works it, a player carries it.
 
 
@@ -25,6 +26,8 @@ func register() -> void:
 	_run_test("carcass: a knife in the pack with an empty hand is bare hands (Phase 309)", _test_tool_is_held_only)
 	_run_test("carcass: a fresh body adopts the dying creature's model, one body per kill", _test_adopts_dying_model)
 	_run_test("carcass: a body with no model to adopt draws the creature's own, never a white block", _test_own_body_model)
+	_run_test("carcass: a fully worked body is a skeleton: saved, refused, and gone after the fabric's time (Phase 378)", _test_skeleton)
+	_run_test("carcass: the bones are drawn in place of the body, one model per skeleton kind (Phase 378)", _test_skeleton_drawn)
 	_run_test("carcass: a carried body rides on the carrier's shoulders, a dragged one stays down", _test_carried_body_lift)
 
 
@@ -165,7 +168,7 @@ func _test_tool_categories() -> void:
 	f["inv"].add_item("BoneSaw", 1)
 	var r2 := _work(f, cid)
 	assert_eq(r2[0][0], "", "the saw harvest succeeds")
-	assert_false(f["sl"].has_carcass(cid), "an emptied body is removed")
+	assert_true(f["sl"].is_skeleton(cid), "an emptied body is bones (Phase 378)")
 	_free_fixture(f)
 
 
@@ -617,3 +620,90 @@ func _test_carried_body_lift() -> void:
 	# Phase 195 — it goes down at the carrier's host position (the fixture's p1 stands at the origin, in reach).
 	assert_eq((sl._nodes[cid] as Node3D).position, Vector3(0, 0, 0), "a dropped body lies on the ground at its carrier")
 	_free_fixture(f)
+
+
+## Phase 378 — work every entry of body `id` off.
+func _to_bones(sl: Node, id: String) -> void:
+	for tool in CarcassRules.TOOL_CATEGORIES:
+		sl.resolve_harvest(id, tool, 1.0, 10, RandomNumberGenerator.new())
+
+
+func _test_skeleton() -> void:
+	var f := _fixture()
+	var sl: Node = f["sl"]
+	var cid: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1")
+	sl.resolve_harvest(cid, "knife", 1.0, 10, RandomNumberGenerator.new())
+	assert_false(sl.is_skeleton(cid), "a partly worked body stays a carcass")
+	assert_true(float(sl.get_carcass(cid)["remaining"]) > CarcassRules.rule_f("skeletonSeconds", 0.0), "on its own time")
+	assert_eq(sl.carry(cid, "p1", Vector3(1, 0, 0), 0, 100000.0), "", "it can be carried")
+	var lost: Array = []
+	var on_lost := func(pid: String) -> void: lost.append(pid)
+	GameBus.carcass_carrier_lost.connect(on_lost)
+	_to_bones(sl, cid)
+	GameBus.carcass_carrier_lost.disconnect(on_lost)
+	assert_true(sl.has_carcass(cid) and sl.is_skeleton(cid), "with nothing left it is a skeleton, not removed")
+	assert_eq([lost, sl.carried_by("p1")], [["p1"], ""], "its carrier lets go")
+	assert_eq(float(sl.get_carcass(cid)["remaining"]), CarcassRules.rule_f("skeletonSeconds", 0.0), "on the fabric's shorter time")
+	assert_eq(sl.check_harvest(cid, Vector3(1, 0, 0), "knife", "p1"), "empty", "a harvest is refused")
+	f["at"][0] = Vector3(1, 0, 0)
+	var said: Array = _work(f, cid)
+	assert_true(said.size() == 1 and said[0][0] == "empty", "and so is the intent, with the reason (%s)" % str(said))
+	assert_eq(sl.carry(cid, "p1", Vector3(1, 0, 0), 0, 100000.0), "empty", "nor can it be carried")
+	var fresh: String = sl.create_for_death("ForestBoar", Vector3(2.5, 0, 0), "p1")
+	assert_eq(sl.nearest(Vector3(1, 0, 0), 3.0), fresh, "a body with something left is found before nearer bones")
+	sl.remove(fresh)
+	assert_eq(sl.nearest(Vector3(1, 0, 0), 3.0), cid, "with none, the bones are")
+	assert_eq(CarcassRules.prompt_for(sl.view_of(cid)["entries"], ["knife", "bonetool"], false)[0], "hud.carcass.empty", "the prompt says nothing is left")
+	# Saved and reloaded, through JSON as the world file does.
+	var data: Dictionary = JSON.parse_string(JSON.stringify(sl.to_data()))
+	var g := CarcassSlice.new()
+	add_child(g)
+	g.from_data(data)
+	assert_true(g.is_skeleton(cid), "it reloads as a skeleton")
+	data["carcasses"][0]["entries"] = [{ "item": "no_such_item" }]
+	g.from_data(data)
+	assert_eq(g.count(), 0, "entries that are not the creature's are not bones")
+	data["carcasses"][0]["entries"] = []
+	data["carcasses"][0]["remaining"] = 1.0e9
+	g.from_data(data)
+	assert_true(float(g.get_carcass(cid)["remaining"]) <= CarcassRules.rule_f("skeletonSeconds", 0.0), "a saved time is bounded by the skeleton's")
+	# A client's view of it is one too.
+	var c := CarcassSlice.new()
+	add_child(c)
+	c.apply_view(sl.view_of(cid))
+	assert_true(c.is_skeleton(cid), "the client's view is a skeleton")
+	c.free()
+	g.advance(CarcassRules.rule_f("skeletonSeconds", 0.0) - 1.0)
+	assert_eq(g.count(), 1, "still there before its time")
+	g.advance(2.0)
+	assert_eq(g.count(), 0, "gone after it")
+	g.free()
+	_free_fixture(f)
+
+
+func _test_skeleton_drawn() -> void:
+	var kinds := {}
+	for cid: String in GameData.CREATURES:
+		var kind := CreatureVisuals.skeleton_kind(cid)
+		kinds[kind] = true
+		var mesh := AssetOverlay.load_mesh(CarcassSlice.BONES_KEY % kind)
+		assert_true(mesh != null, "%s has a bone model (%s)" % [cid, kind])
+		if mesh != null:
+			var box := mesh.get_aabb()
+			assert_true(absf(box.position.y) <= 0.01 and box.size.y <= 0.3, "%s lies on the ground (%s)" % [kind, box])
+	var sl := CarcassSlice.new()
+	add_child(sl)
+	sl.render_visuals = true
+	sl.model_source = func(_c: String) -> Node3D: return Node3D.new()
+	var id: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1")
+	sl.tick_visuals(CarcassSlice.ADOPT_WAIT_SECONDS + 0.1)
+	assert_false(sl._nodes[id] is MeshInstance3D, "the body draws the creature")
+	_to_bones(sl, id)
+	assert_true(sl._nodes[id] is MeshInstance3D and (sl._nodes[id] as MeshInstance3D).mesh != null, "worked off, the bones")
+	assert_eq(sl.get_child_count(), 1, "in place of the body")
+	var dying := Node3D.new()
+	add_child(dying)
+	dying.position = Vector3(1, 0, 0)
+	assert_false(sl.adopt_corpse("ForestBoar", dying), "a dying model is not handed to bones")
+	dying.free()
+	sl.free()
