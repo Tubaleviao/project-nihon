@@ -1375,7 +1375,11 @@ func _test_asset_item_mesh_placeholders() -> void:
 	var items := {"CarpenterAxe": 64, "FerritePick": 64, "FerriteShortSword": 32, "FerriteShield": 64,
 		"FerriteHelmet": 64, "VeilsteelLongsword": 64, "VeilsteelPick": 64, "VoiditeEdge": 32,
 		"AethermiteBow": 64,
-		"SkinningKnife": 32, "BoneSaw": 32, "VeilsteelChestplate": 64, "DuskfiberCloak": 64}
+		"SkinningKnife": 32, "BoneSaw": 32, "VeilsteelChestplate": 64, "DuskfiberCloak": 64,
+		# Issue #942 and Phase 341.
+		"ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32,
+		"NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "CookedFish": 32,
+		"Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64}
 	for item: String in items:
 		var size: int = items[item]
 		var mkey := "models/items/%s.glb.raw" % item

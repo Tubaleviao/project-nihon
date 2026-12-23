@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 395 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 395, 341, 398, 400 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -64,22 +64,19 @@ work in order.
 | 23 | 394 | Keys and handshakes, hardened |
 | 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
 | 25 | 397 | Client strings are throttled and parsed safely |
-| 26 | 398 | Native edge cases, proven or closed |
-| 27 | 399 | Workflow hygiene |
-| 28 | 400 | Docs that match the repository |
-| 29 | 341 | Eating, drinking and cooking: food and potions do something |
-| 30 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 31 | 338 | Farming: tilled soil, seeds and a harvest |
-| 32 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 33 | 348 | Creatures keep hours: day, night and dusk activity |
-| 34 | 350 | Light in the dark: torches, campfires and lanterns |
-| 35 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 36 | 345 | Blocking players and letters to offline friends |
-| 37 | 346 | Rebind every control from the controls window |
-| 38 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 39 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 40 | 351 | Signs: placed boards that carry a short text |
-| 41 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 26 | 399 | Workflow hygiene |
+| 27 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 28 | 338 | Farming: tilled soil, seeds and a harvest |
+| 29 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 30 | 348 | Creatures keep hours: day, night and dusk activity |
+| 31 | 350 | Light in the dark: torches, campfires and lanterns |
+| 32 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 33 | 345 | Blocking players and letters to offline friends |
+| 34 | 346 | Rebind every control from the controls window |
+| 35 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 36 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 37 | 351 | Signs: placed boards that carry a short text |
+| 38 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -1920,6 +1917,17 @@ Filed by autopilot on 2026-12-16. The fabric has food and potions (`FieldRations
 brewing potions, and Phase 338's crops are to be "edible or cookable through the existing food rules", but no runtime
 code eats, drinks or cooks anything: no use intent, no effect, no cooking recipe. A catch or a potion is only weight.
 
+**Done (2026-12-22).** `Consumables` (`fabric/gameplay/consumables.js`, checked by `tools/check_consumables.js` in CI)
+gives each edible item its effect, its cooldown and what a spoiled one does. A raw trout, carp or mackerel cooks into
+one `CookedFish` (18 health against 4 or 5 raw) at a hearth; the recipes come with Basic Carpentry and the `cooking`
+domain trains Alchemy. The host's `ConsumableSlice` checks the rate, the body, the pack and the cooldown, takes one
+unit and heals or poisons the body it simulates; a heal over time ends on death and nothing is saved. A player eats with
+E when nothing else is in reach and the selected hotbar box holds food, or with Use on the item. A heal at full
+health is refused and the food kept. Stacked items carry no per-unit condition yet, so no food in a pack can be
+spoiled and no potion broken in play: those rules are in the table and tested, and wait for that condition. The HUD's status line
+counts a running effect down. Stamina and void resistance have no runtime system, so those recipes are listed with the
+reason; no shipped item has a `regen` effect yet, but the factor is applied to rest. Harness step: `eat_cooked_fish`.
+
 - Fabric: a `consumables` table (`fabric/gameplay/consumables.js`): per edible item its effect (`heal` an amount, or
   `heal_over_time` an amount over seconds, or a `regen` factor on the Phase 159 rest regeneration (`GestureRules.regen_amount`) for a duration), a
   shared cooldown per effect kind (the potions brewed by `RecipeHealthPotion`, `RecipeStaminaPotion` and
@@ -3185,6 +3193,8 @@ Log lines that carry client strings are unthrottled, and `int()`/`float()` on no
 
 Unproven: a bad cache entry can free physics shapes off the main thread; an unbounded buffer can come from a damaged save; fused multiply-adds on arm64 may break bit-parity. Review of 2026-12-22, issues #972.
 
+**Done (2026-12-22).** Shapes: real. A cached chunk entry with a bad part after a good one made shapes on the worker and freed them there; `DiskChunkCache.decode` now checks everything, the heightmap's size included, before it makes the first shape. Buffers: real. An edit's height from a save (or a host's manifest) was never bounded, and the smooth mesher samples a column over its whole span; edits outside -100 m to 10,000 m are dropped with a warning, old bare heights and a packet's edit span too (chunk records and cache entries already had caps). Fused multiply-adds: ruled out on what ships. No arm64 library is built, so arm64 runs the GDScript reference; `-ffp-contract=off` closes the risk at the build, the reason is recorded in `native/README.md`, and a test fails if an arm64 library is listed without a parity job.
+
 - Each is proven with a test or ruled out with a recorded reason; shape frees deferred to the main thread; buffer sizes from saves capped; `-ffp-contract=off` for the native build.
 
 **Acceptance criteria**
@@ -3202,6 +3212,8 @@ Actions still on Node 20 (end-of-life); mutable action tags and no Dependabot; a
 ## Phase 400 — Docs that match the repository
 
 README Status still says "220+ phases"; #817 is open though Pages and Discussions are live; the perf baseline doc is stale; `package.json` says 0.0.1 instead of 0.4.0. Review of 2026-12-22, issues #974.
+
+**Done (2026-12-22).** `package.json` and its lock say 0.4.0, and `tools/check_version.sh` (CI, and the release workflow's first job) fails when they differ from `project.godot`; CI and the release dry run of a pull request also fail when that version is older than the latest `v*` release tag (a tag's or a manual run skips that, so an older release can be rebuilt); a release PR's newer version passes, and the release fast path now accepts the two JSON version lines. The README Status and the playtest baseline's measured column are current. Pages and Discussions are live (the wiki answers 200, `PAGES_ENABLED` is true), so #817 closes.
 
 - Update each; close #817; a check that `package.json` matches the latest release tag.
 
