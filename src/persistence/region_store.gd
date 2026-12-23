@@ -29,6 +29,7 @@ const SaveTxn := preload("res://src/persistence/save_txn.gd")
 const REGION_SIZE := 32
 const REGION_FORMAT_VERSION := 2
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
 ## Heights of a `gen` record are stored at this resolution (about 7 bytes each as JSON).
 const GEN_HEIGHT_STEP := TerrainSliceScript.GEN_HEIGHT_STEP
@@ -210,7 +211,7 @@ static func legacy_height_of(value: Variant) -> float:
 			var text := str(value)
 			if text.is_valid_float():
 				h = text.to_float()
-	return h if is_finite(h) else NAN
+	return h if VoxelConsts.edit_height_ok(h) else NAN   # Phase 398: a height outside the world is unreadable too
 
 ## True for the shapes `legacy_height_of` reads as a height.
 static func _is_legacy_height(value: Variant) -> bool:

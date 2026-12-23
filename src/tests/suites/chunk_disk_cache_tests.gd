@@ -12,6 +12,8 @@ func register() -> void:
 	_run_test("disk cache: region file round trip, wrong key is a miss", _test_file_roundtrip)
 	_run_test("disk cache: region file entry that grows moves and the gap closes", _test_file_grow_and_remove)
 	_run_test("disk cache: region file damage is a miss, never an error", _test_file_damage)
+	_run_test("disk cache: a corrupt entry is refused before any physics shape is made (Phase 398)", _test_corrupt_entry_makes_no_shape)
+	_run_test("disk cache: an edit whose height is outside the world is dropped, so no column asks for a huge buffer (Phase 398)", _test_edit_heights_bounded)
 	_run_test("disk cache: encode and decode keep arrays, shapes and heightmap", _test_encode_roundtrip)
 	_run_test("disk cache: every key part changes the key", _test_key_parts)
 	_run_test("disk cache: the byte cap evicts the least recently used entries", _test_lru_cap)
@@ -139,6 +141,53 @@ func _test_encode_roundtrip() -> void:
 	assert_eq((s["arrays"]["shape_parts"] as Array).size(), 2, "quadrant shapes too")
 	assert_true(DiskChunkCache.encode({ "node": RefCounted.new() }, hm).is_empty(), "an object that cannot be stored refuses the entry")
 	assert_true(DiskChunkCache.decode(_bytes(40, 2)).is_empty(), "garbage decodes to nothing")
+
+func _test_corrupt_entry_makes_no_shape() -> void:
+	var tri := PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)])
+	var hm: Array = [1.0, 2.0]
+	var bytes := func(d: Dictionary) -> PackedByteArray: return var_to_bytes(d)
+	var whole := { "a": { "collision": tri }, "h": hm, "s": true, "p": [tri, tri] }
+	var good := DiskChunkCache.decode(bytes.call(whole), 2)
+	assert_eq((good["arrays"]["shape_parts"] as Array).size(), 2, "a whole entry decodes")
+	good = {}
+	var broken: Dictionary = {
+		"a part that is no face list": { "p": [tri, "x"] }, "a part of no whole triangle": { "p": [tri, tri.slice(0, 2)] },
+		"parts that are no list": { "p": 3 }, "no collision faces": { "a": {} }, "a shape flag that is no flag": { "s": [] },
+		"a map of another size": { "h": [1.0] }, "a map that is no list": { "h": 5 }, "arrays that are no table": { "a": [] },
+	}
+	for what in broken:
+		var before := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		var d := DiskChunkCache.decode(bytes.call(whole.merged(broken[what], true)), 2)
+		assert_true(d.is_empty(), "%s is refused" % what)
+		assert_eq(int(Performance.get_monitor(Performance.OBJECT_COUNT)), before, "leaving nothing behind")
+	# A refused shape would be freed before it could be counted, so the order is pinned in the source: every refusal
+	# comes before the first shape.
+	var source := FileAccess.get_file_as_string("res://src/terrain/disk_chunk_cache.gd")
+	source = source.substr(source.find("static func decode("))
+	source = source.left(source.find("static func _is_faces("))
+	assert_true(source.rfind("return {}") < source.find("collision_shape("), "every check comes before the first shape")
+
+func _test_edit_heights_bounded() -> void:
+	const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+	const RegionStore := preload("res://src/persistence/region_store.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	var v := VoxelSlice.new()
+	add_child(v)
+	var ok := { "op": "add", "bottom": 1.0, "top": 2.0, "material": "" }
+	for bad in [1.0e12, -1.0e12, INF, -INF, NAN, "x", null, [], {}]:
+		for side in ["bottom", "top"]:
+			var op := ok.duplicate()
+			op[side] = bad
+			assert_eq(v._normalise_ops([op, ok]).size(), 1, "%s %s is dropped, the good edit beside it kept" % [side, bad])
+	assert_eq(v._normalise_ops([{ "op": "remove", "bottom": VoxelConsts.BEDROCK_DEPTH, "top": VoxelConsts.MAX_HEIGHT }]).size(), 1,
+		"the whole height of the world is allowed")
+	assert_true(VoxelConsts.build_ceiling() <= VoxelConsts.EDIT_MAX_Y, "the ceiling is inside")
+	assert_true(is_nan(RegionStore.legacy_height_of(1.0e12)) and is_nan(RegionStore.legacy_height_of("-1e12")), "an old save's bare height too")
+	assert_eq(RegionStore.legacy_height_of(12.5), 12.5, "a real one reads")
+	assert_true(NetworkingSlice.NetPackets.edit_span_of({ "edit_span": [1, 2, 0.0, 1.0e12] }).is_empty(), "and the span a packet names")
+	v.free()
+	Diag.quiet = was_quiet
 
 func _test_key_parts() -> void:
 	var base := DiskChunkCache.key_of([1, [0], [5]])

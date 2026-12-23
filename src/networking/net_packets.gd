@@ -1376,7 +1376,7 @@ static func edit_span_of(payload: Dictionary) -> Dictionary:
 	for x in v:
 		if not (x is int or x is float) or not is_finite(float(x)) or absf(float(x)) > 1.0e15:
 			return {}
-	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]):
+	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]) or maxf(absf(float(v[2])), absf(float(v[3]))) > 10000.0:   # Phase 398: heights of this world
 		return {}
 	return { "tile": Vector2i(int(v[0]), int(v[1])), "bottom": float(v[2]), "top": float(v[3]) }
 

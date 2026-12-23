@@ -336,24 +336,31 @@ static func encode(arrays: Dictionary, heightmap: Array) -> PackedByteArray:
 	var had_shape := arrays.has("shape")
 	return var_to_bytes({ "a": plain, "h": heightmap, "s": had_shape, "p": parts })
 
-## `{ arrays, heightmap }`, or `{}` when the bytes are not a result `encode` made.
-static func decode(raw: PackedByteArray) -> Dictionary:
+## `{ arrays, heightmap }`, or `{}` when the bytes are not a result `encode` made (or, with `map_size`, when the
+## heightmap has another size). Phase 398: everything is checked before the first shape is made. This runs on a worker,
+## and a shape made and then refused was freed there, which frees its RID on the physics server from the wrong thread.
+static func decode(raw: PackedByteArray, map_size: int = -1) -> Dictionary:
 	if raw.is_empty():
 		return {}
 	var d: Variant = bytes_to_var(raw)
 	if not d is Dictionary or not (d as Dictionary).get("a") is Dictionary or not (d as Dictionary).get("h") is Array:
 		return {}
+	if map_size >= 0 and (d["h"] as Array).size() != map_size:
+		return {}
 	var arrays: Dictionary = (d as Dictionary)["a"]
-	if bool(d.get("s", false)):
-		if not arrays.get("collision") is PackedVector3Array:
+	var had_shape: Variant = d.get("s", false)
+	var parts: Variant = d.get("p", [])
+	if not had_shape is bool or not parts is Array or (had_shape and not _is_faces(arrays.get("collision"))):
+		return {}
+	for faces in parts:
+		if not _is_faces(faces):
 			return {}
+	if had_shape:
 		arrays["shape"] = VoxelMesh.collision_shape(arrays["collision"])
-	var parts: Array = d.get("p", [])
-	if not parts.is_empty():
-		var shapes: Array = []
-		for faces in parts:
-			if not faces is PackedVector3Array:
-				return {}
-			shapes.append(VoxelMesh.collision_shape(faces))
-		arrays["shape_parts"] = shapes
+	if not (parts as Array).is_empty():
+		arrays["shape_parts"] = (parts as Array).map(func(faces: PackedVector3Array) -> ConcavePolygonShape3D: return VoxelMesh.collision_shape(faces))
 	return { "arrays": arrays, "heightmap": d["h"] }
+
+## Whole triangles: what `ConcavePolygonShape3D.set_faces` takes.
+static func _is_faces(v: Variant) -> bool:
+	return v is PackedVector3Array and (v as PackedVector3Array).size() % 3 == 0

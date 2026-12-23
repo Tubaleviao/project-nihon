@@ -17,6 +17,7 @@ const EXPECT_FALLBACK_ARG := "--expect-fallback"
 
 func register() -> void:
 	_run_test("native: the loader picks native only when the extension loaded and the class exists", _test_native_mode_decision)
+	_run_test("native: no arm64 library ships without its parity job, and no build fuses multiply-adds (Phase 398)", _test_native_no_fused_math)
 	_run_test("native: the real loader matches the build (native present or fallback)",             _test_native_real_loader)
 	_run_test("native: only ported functions are routed natively",                                 _test_native_routes_only_ported)
 	_run_test("native: the general loader routes per class and function",                           _test_native_loader_routing)
@@ -662,3 +663,13 @@ func _test_native_release_flight_wired() -> void:
 	assert_false(BootWiringScript.playtest_allowed(false, false), "a shipped release build ignores --playtest-bot")
 	var md := FileAccess.get_file_as_string("res://docs/perf/playtest-baseline.md")
 	assert_true(md.contains("Release export (template_release)"), "playtest-baseline.md has a release column")
+
+## Phase 398 — the recorded reason there is no arm64 parity job (native/README.md) holds while no arm64 library is listed.
+func _test_native_no_fused_math() -> void:
+	var build := FileAccess.get_file_as_string("res://native/SConstruct")
+	assert_true(build.contains("-ffp-contract=off"), "multiply-adds are not fused, so the last bit matches GDScript")
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://native/nihon_native.gdextension"), OK, "the extension file reads")
+	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
+	for key in cfg.get_section_keys("libraries"):
+		assert_true(not (key.contains("arm64") or key.contains("arm32")) or ci.contains("ubuntu-24.04-arm"), "%s has a parity job" % key)

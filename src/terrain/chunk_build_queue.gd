@@ -530,9 +530,9 @@ func take_disk_hit(chunk_pos: Vector2i, key: String, lod: int) -> bool:
 	var result: Array = [null, [], 0]
 	var job := func() -> void:
 		var t0 := Time.get_ticks_usec()
-		var d: Dictionary = disk.decode(disk.read(layer, chunk_pos, dkey))
 		# A stored heightmap that is not a full chunk's would reach the builders (native ones read it unchecked): damaged.
-		if d.is_empty() or (d["heightmap"] as Array).size() != TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE:
+		var d: Dictionary = disk.decode(disk.read(layer, chunk_pos, dkey), TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE)
+		if d.is_empty():
 			disk.invalidate(layer, chunk_pos, dkey)   # unreadable: the retry builds it
 		else:
 			result[0] = d["arrays"]

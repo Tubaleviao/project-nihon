@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 398 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -66,22 +66,21 @@ work in order.
 | 25 | 395 | Traders see their pack after a trade |
 | 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
 | 27 | 397 | Client strings are throttled and parsed safely |
-| 28 | 398 | Native edge cases, proven or closed |
-| 29 | 399 | Workflow hygiene |
-| 30 | 400 | Docs that match the repository |
-| 31 | 341 | Eating, drinking and cooking: food and potions do something |
-| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 33 | 338 | Farming: tilled soil, seeds and a harvest |
-| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 35 | 348 | Creatures keep hours: day, night and dusk activity |
-| 36 | 350 | Light in the dark: torches, campfires and lanterns |
-| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 38 | 345 | Blocking players and letters to offline friends |
-| 39 | 346 | Rebind every control from the controls window |
-| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 42 | 351 | Signs: placed boards that carry a short text |
-| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 28 | 399 | Workflow hygiene |
+| 29 | 400 | Docs that match the repository |
+| 30 | 341 | Eating, drinking and cooking: food and potions do something |
+| 31 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 32 | 338 | Farming: tilled soil, seeds and a harvest |
+| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 34 | 348 | Creatures keep hours: day, night and dusk activity |
+| 35 | 350 | Light in the dark: torches, campfires and lanterns |
+| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 37 | 345 | Blocking players and letters to offline friends |
+| 38 | 346 | Rebind every control from the controls window |
+| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 41 | 351 | Signs: placed boards that carry a short text |
+| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3178,6 +3177,8 @@ Log lines that carry client strings are unthrottled, and `int()`/`float()` on no
 ## Phase 398 — Native edge cases, proven or closed
 
 Unproven: a bad cache entry can free physics shapes off the main thread; an unbounded buffer can come from a damaged save; fused multiply-adds on arm64 may break bit-parity. Review of 2026-12-22, issues #972.
+
+**Done (2026-12-22).** Shapes: real. A cached chunk entry with a bad part after a good one made shapes on the worker and freed them there; `DiskChunkCache.decode` now checks everything, the heightmap's size included, before it makes the first shape. Buffers: real. An edit's height from a save (or a host's manifest) was never bounded, and the smooth mesher samples a column over its whole span; edits outside -100 m to 10,000 m are dropped with a warning, old bare heights and a packet's edit span too (chunk records and cache entries already had caps). Fused multiply-adds: ruled out on what ships. No arm64 library is built, so arm64 runs the GDScript reference; `-ffp-contract=off` closes the risk at the build, the reason is recorded in `native/README.md`, and a test fails if an arm64 library is listed without a parity job.
 
 - Each is proven with a test or ruled out with a recorded reason; shape frees deferred to the main thread; buffer sizes from saves capped; `-ffp-contract=off` for the native build.
 
