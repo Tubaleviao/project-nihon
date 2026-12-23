@@ -54,7 +54,7 @@ const WINDOW_ADMIN     := "admin"   # Phase 182 — admins only (`is_admin`)
 const WINDOW_WRITING   := "writing" # Phase 332 — opened with E at a writing station, like WINDOW_STATION
 const WINDOW_STATION   := "station" # Phase 269 — opened by using a placed crafting station (U), never by a hotkey
 const WINDOW_FRIENDS   := "friends" # Phase 336 — the friends list (Alt + F)
-const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: from the Character window, or E at a Stylist Bench
+const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: E at a Stylist Bench, the only way in (Phase 375)
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
@@ -455,7 +455,7 @@ func open_window(panel: String) -> void:
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
 		return
 	if panel == WINDOW_CRAFTING and _repair_feedback != null: _repair_feedback.text = ""
-	if panel == WINDOW_STATION and station_id == "": return   # Phase 269 — only a station opens its window
+	if (panel == WINDOW_STATION or panel == WINDOW_BARBER) and station_id == "": return   # Phase 269, 375 — only a station opens its window
 	if not p.visible: Sound.play("ui.window_open")   # Phase 276 — every window opens through here
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():

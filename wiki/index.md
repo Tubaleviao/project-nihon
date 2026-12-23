@@ -391,7 +391,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 
 ## World-system
 
-- [Barber](entities/barber.md) — Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with the dye of its colour family
+- [Barber](entities/barber.md) — Changing a hair style or colour after creation: a style with scissors, a colour with the dye of its colour family, both at a placed Stylist Bench
 - [BedSpawn](entities/bedspawn.md) — A bed a player places becomes where they come back after death
 - [Boulders](entities/boulders.md) — Natural rock at hand: boulders on the ground per biome (density per hectare, host rock, ore and stone shares), two kinds with their own size range and shape (Ferrite ore bigger and blocky, plain stone rounder), a minimum count round a newcomer spawn, and the altitude above which a biome has no topsoil
 - [CharacterPortability](entities/characterportability.md) — What of a character travels between worlds (Phase 227; runtime Phase 230)

@@ -85,9 +85,10 @@ func color_rows() -> Array:
 	var out: Array = []
 	if not CreationRules.is_created(state):
 		return out
+	var near := bench_in_reach()
 	for c: int in CreationRules.color_options():
 		var dye := BarberRules.dye_for(c)
-		out.append({ "color": c, "dye": dye, "enabled": _held(dye) > 0, "current": c == int(state["hairColor"]) })
+		out.append({ "color": c, "dye": dye, "enabled": near and _held(dye) > 0, "current": c == int(state["hairColor"]) })
 	return out
 
 ## The reason the styles are greyed, as an i18n key ("" when they are available).
