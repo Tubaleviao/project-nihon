@@ -16,6 +16,7 @@ const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const RegistryTable := preload("res://src/networking/registry_table.gd")
 const RegistryServer := preload("res://src/networking/registry_server.gd")
 const RegistryHeartbeat := preload("res://src/networking/registry_heartbeat.gd")
+const NetAddress := preload("res://src/networking/net_address.gd")
 const PublicServers := preload("res://src/menu/public_servers.gd")
 const RecentServers := preload("res://src/menu/recent_servers.gd")
 const MainMenu := preload("res://src/menu/main_menu.gd")
@@ -26,7 +27,7 @@ const I18n := preload("res://src/core/i18n.gd")
 const SEED_A := "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"
 const SEED_B := "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb"
 const WORLD := "22222222222222222222222222222222"
-const INFO := { "game_port": 7000, "status_port": 7001, "world_name": "Signed World", "region": "eu",
+const INFO := { "address": "203.0.113.5", "game_port": 7000, "status_port": 7001, "world_name": "Signed World", "region": "eu",
 	"protocol": ServerStatus.PROTOCOL_VERSION, "max_players": 16 }
 
 var _a: Dictionary = {}
@@ -38,6 +39,9 @@ func register() -> void:
 	_run_test("signing: a signed entry verifies; a changed field, another key's signature or a lower sequence is refused", _test_signed_entry)
 	_run_test("signing: the back-probe and the client's status query refuse an unsigned answer, another nonce and another key", _test_status_answers)
 	_run_test("signing: merging two registry answers keeps one entry per host key, the highest sequence", _test_merge)
+	_run_test("signing (392): a listing whose key or signature does not match its address is dropped, by the registry and the client", _test_relay_not_listed)
+	_run_test("signing (392): junk entries for a server's key, or for another key at its address, never replace it", _test_junk_entries)
+	_run_test("signing (392): a host signs only its own address or the one most registries see", _test_own_address)
 	_run_test("signing: a recent server whose key changed is flagged; the warning is in both catalogs", _test_recent_key)
 	_run_test("signing: gossip lists a server on a second registry, which keeps it when the first stops", _test_gossip)
 	_run_test("signing: --peer-list, --gossip-s and a registry's gossip peers", _test_boot_flags)
@@ -146,7 +150,7 @@ func _test_signed_entry() -> void:
 	var back := RegistryWire.decode_entry(JSON.parse_string(JSON.stringify(signed["entry"])), signed["sig"])
 	assert_true(RegistryWire.verify_entry(back), "and still after a trip through JSON (numbers come back as floats)")
 	for change in [{ "world_name": "Other World" }, { "game_port": 7002 }, { "status_port": 7003 }, { "seq": 101 },
-			{ "max_players": 99 }, { "region": "sa" }, { "world_id": "33333333333333333333333333333333" }]:
+			{ "max_players": 99 }, { "address": "198.51.100.66" }, { "region": "sa" }, { "world_id": "33333333333333333333333333333333" }]:
 		var forged: Dictionary = (signed["entry"] as Dictionary).duplicate()
 		forged.merge(change, true)
 		var fe := RegistryWire.decode_entry(forged, signed["sig"])
@@ -243,40 +247,24 @@ func _test_status_answers() -> void:
 		OS.delay_msec(5)
 	assert_eq(got, { "real": true, "copy": false, "nokey": false }, "verified only when signed by the expected key over this query")
 	probe.close()
-	# The client: the copied entry's address is refused and the next address, the real host's, is asked and shown.
+	# The client: an entry is asked only at the address it signs; the next signed entry is asked when that one is silent.
 	var ps := PublicServers.new()
-	var e := RegistryWire.decode_entry(RegistryWire.signed_entry(INFO, _a, 3)["entry"], RegistryWire.signed_entry(INFO, _a, 3)["sig"])
-	var at_copy := e.duplicate()
-	at_copy["ip"] = "10.0.0.66"
-	var at_real := e.duplicate()
-	at_real["ip"] = "10.0.0.1"
-	ps.apply_list(RegistryWire.merge_lists([[at_copy], [at_copy], [at_real]]))
-	ps.entry_checked[ps._check_key(ps.entries[0])] = RegistryWire.verify_entry(ps.entries[0])
-	assert_eq(ps.address_of(ps.entries[0]), "10.0.0.66", "the address most answers gave is asked first")
-	var key := str(e["key"])
-	assert_false(ps.apply_answer(key, { "ip": "10.0.0.66", "rtt_ms": 1, "status": good_status, "verified": false }),
-		"the copier's answer does not count")
-	ps._next_address(key)
+	var old := _signed_at("10.0.0.66", _a, 2)
+	var now := _signed_at("10.0.0.1", _a, 3)
+	ps.apply_list(RegistryWire.merge_lists([[old], [old], [now]]))
+	var top: Dictionary = ps.entries[0]
+	for s in top["signed"]:
+		ps.entry_checked[PublicServers.check_key(s)] = RegistryWire.verify_entry(s)
+	assert_eq(str(ps.candidate(top)["address"]), "10.0.0.1", "the newest entry is asked first, however many answers gave an older one")
+	var key := str(now["key"])
+	assert_false(ps.apply_answer(key, { "ip": "10.0.0.1", "rtt_ms": 1, "status": good_status, "verified": false }),
+		"an answer that does not verify does not count")
+	assert_false(ps.apply_answer(key, { "ip": "10.0.0.66", "rtt_ms": 1, "status": good_status, "verified": true }),
+		"nor one from an address the entry does not sign")
 	assert_true(ps.apply_answer(key, { "ip": "10.0.0.1", "rtt_ms": 9, "status": good_status, "verified": true }),
-		"the real host's signed answer does")
-	assert_eq(str(ps.rows()[0]["address"]), "10.0.0.1:7000", "and the row joins the real host")
+		"the host's signed answer at the signed address does")
+	assert_eq(str(ps.rows()[0]["address"]), "10.0.0.1:7000", "and the row joins it there")
 	assert_eq(str(ps.rows()[0]["host_key"]), key, "expecting its key in the hello")
-	# A registry that answers the real key with a huge sequence number and a junk signature cannot hide it.
-	var real_e := RegistryWire.decode_entry(RegistryWire.signed_entry(INFO, _a, 3)["entry"], RegistryWire.signed_entry(INFO, _a, 3)["sig"])
-	real_e["ip"] = "10.0.0.1"
-	var junk := real_e.duplicate()
-	junk["seq"] = 9007199254740992
-	junk["sig"] = PackedByteArray()
-	junk["sig"].resize(64)
-	var fb := PublicServers.new()
-	fb.apply_list(RegistryWire.merge_lists([[junk], [real_e]]))
-	var top: Dictionary = fb.entries[0]
-	assert_eq(int(top["seq"]), 9007199254740992, "the merge takes the highest sequence before any check")
-	fb.entry_checked[fb._check_key(top)] = RegistryWire.verify_entry(top)
-	assert_false(fb.entry_ok(top), "its signature fails")
-	assert_true(fb.fall_back(top), "so the client falls back to the next signed entry for the key")
-	fb.entry_checked[fb._check_key(top)] = RegistryWire.verify_entry(top)
-	assert_true(fb.entry_ok(top) and int(top["seq"]) == 3, "the real one, which verifies")
 	# The join from a public row checks the hello names the listed key.
 	var mm := MainMenu.new()
 	mm.recent_path = "user://test_signing_recent.json"
@@ -308,10 +296,11 @@ func _status_server(key: Dictionary) -> Node:
 	return s
 
 func _fake(ip: String, key_hex: String, seq: int, name: String = "W") -> Dictionary:
-	var e := RegistryWire.decode_entry({ "alg": "ed25519", "key": key_hex, "world_id": WORLD, "seq": seq, "game_port": 7000,
+	var e := RegistryWire.decode_entry({ "alg": "ed25519", "key": key_hex, "world_id": WORLD, "seq": seq,
+		"address": NetAddress.canonical_ip(ip), "game_port": 7000,
 		"status_port": 7001, "world_name": name, "region": "", "protocol": ServerStatus.PROTOCOL_VERSION, "max_players": 8 },
 		"00".repeat(64))
-	e["ip"] = ip
+	e["ip"] = e["address"]
 	e["players"] = 0
 	return e
 
@@ -324,20 +313,16 @@ func _test_merge() -> void:
 	assert_eq(merged.size(), 3, "one entry per host key")
 	var a: Dictionary = merged.filter(func(m: Dictionary) -> bool: return str(m["key"]) == ka)[0]
 	assert_eq([int(a["seq"]), str(a["world_name"])], [9, "New"], "the highest sequence number wins")
-	assert_eq(a["ips"], ["10.0.0.1", "2001:db8::1"], "with every address given for the key, the most-reported first")
-	assert_eq((a["candidates"] as Array).map(func(c: Dictionary) -> int: return int(c["seq"])), [5], "and the older entry kept to fall back to")
+	var at := func(m: Dictionary) -> Array: return (m["signed"] as Array).map(func(c: Dictionary) -> Array: return [str(c["address"]), int(c["seq"])])
+	assert_eq(at.call(a), [["10.0.0.1", 9], ["2001:db8:0:0:0:0:0:1", 9], ["10.0.0.1", 5]], "the newest entry of each family first, the older one kept behind them")
 	assert_eq(RegistryWire.merge_lists([second, first]).filter(func(m: Dictionary) -> bool: return str(m["key"]) == ka)[0]["seq"], 9,
 		"whatever order the answers came in")
 	var many: Array = []
 	for i in 10:
-		many.append(_fake("10.1.0.%d" % i, ka, 1))
-	assert_eq((RegistryWire.merge_lists([many])[0]["ips"] as Array).size(), RegistryWire.MAX_IPS_PER_LIST,
-		"one answer adds at most MAX_IPS_PER_LIST addresses for a key")
-	var crowd: Array = []
-	for i in 6:
-		crowd.append(_fake("1.0.0.%d" % i, ka, 1))
-	var with_real := RegistryWire.merge_lists([crowd, [_fake("10.9.9.9", ka, 1)]])
-	assert_true((with_real[0]["ips"] as Array).has("10.9.9.9"), "so one registry's junk addresses cannot crowd out another's real one")
+		many.append(_fake("10.1.0.%d" % i, ka, 100 + i))
+	assert_eq(at.call(RegistryWire.merge_lists([many])[0]), [["10.1.0.9", 109]], "one answer keeps one entry per key and family, its newest")
+	var with_real := RegistryWire.merge_lists([many, [_fake("10.9.9.9", ka, 1)]])
+	assert_true(at.call(with_real[0]).has(["10.9.9.9", 1]), "so one registry's junk entries cannot crowd out another's real one")
 	var flood: Array = []
 	for i in RegistryWire.MAX_LIST:
 		flood.append(_fake("10.2.%d.%d" % [i / 250, i % 250], "%064x" % (i + 1), 1))
@@ -345,6 +330,98 @@ func _test_merge() -> void:
 	assert_eq(mixed.size(), RegistryWire.MAX_LIST, "the merged list is capped")
 	assert_true(mixed.any(func(m: Dictionary) -> bool: return str(m["key"]) == kb),
 		"and one answer full of throwaway keys does not push another answer's servers out of it")
+
+## A relay at 198.51.100.66 wants to be listed for key A's server at 203.0.113.5: it can replay A's entry and pass the
+## status query on, so only the signed address tells them apart.
+func _test_relay_not_listed() -> void:
+	_keys()
+	var real := RegistryWire.signed_entry(INFO, _a, 10)
+	var t := RegistryTable.new()
+	assert_eq(str(t.heartbeat("198.51.100.66", RegistryWire.heartbeat(real), 0).get("code", "")), "address", "a replayed entry is refused from another address")
+	var moved: Dictionary = RegistryWire.heartbeat(real).duplicate(true)
+	moved["entry"]["address"] = "198.51.100.66"
+	assert_eq(str(t.heartbeat("198.51.100.66", moved, 1).get("code", "")), "bad_signature", "and with the relay's address written in, its signature fails")
+	assert_true(t.entries.is_empty(), "neither is even pending")
+	assert_true(bool(t.heartbeat("203.0.113.5", RegistryWire.heartbeat(real), 2)["ok"]), "the server's own heartbeat is taken")
+	assert_eq(t.queue_gossip(RegistryWire.decode_list({ "type": "gossip", "servers": [{ "ip": "198.51.100.66", "entry": real["entry"], "sig": real["sig"] }] }, "gossip")), 0,
+		"gossip naming another address than the signed one is dropped")
+	t.queue_gossip(RegistryWire.decode_list({ "type": "gossip", "servers": [{ "ip": "198.51.100.66", "entry": moved["entry"], "sig": moved["sig"] }] }, "gossip"))
+	assert_eq(t.take_gossip(3, 8), 0, "and with the address changed it does not verify")
+	# The client, from a registry that lists the relay anyway.
+	assert_eq(RegistryWire.decode_list({ "type": "list", "servers": [{ "ip": "198.51.100.66", "entry": real["entry"], "sig": real["sig"] }] }), [],
+		"the client drops an entry given at an address it does not sign")
+	var ps := PublicServers.new()
+	assert_eq(ps._probe, null, "closed")
+	ps._probe = ServerProbe.new()
+	assert_eq(ps._probe.open(), OK, "the client's probe opens")
+	ps.registries = []
+	ps._next_fetch_ms = 1 << 40
+	var good := _with_ip(real, "203.0.113.5")
+	var forged := RegistryWire.decode_entry(moved["entry"], moved["sig"])
+	assert_true(PublicServers.check_key(forged) != PublicServers.check_key(good), "the same sequence and signature over another address is another check")
+	ps.apply_list(RegistryWire.merge_lists([[forged]]))
+	for i in 4:
+		ps.poll(100 + i)
+	assert_true(ps.rows().is_empty() and ps._inflight.is_empty(), "a forged address is never asked and never shown")
+	ps.close()
+
+func _test_junk_entries() -> void:
+	_keys()
+	var real := _signed_at("127.0.0.1", _a, 3)
+	var key := str(real["key"])
+	# A whole answer of junk for A's key, each with a higher sequence number, beside the honest registry's answer.
+	var junk: Array = []
+	for i in RegistryWire.MAX_LIST:
+		var j := _fake("198.51.%d.%d" % [i / 250, i % 250 + 1], key, 9007199254740000 + i)
+		junk.append(j)
+	var ps := PublicServers.new()
+	ps.cache_path = "user://test_junk_cache.json"
+	ps._probe = ServerProbe.new()
+	assert_eq(ps._probe.open(), OK, "the client's probe opens")
+	ps._next_fetch_ms = 1 << 40
+	ps.apply_list(RegistryWire.merge_lists([junk, junk, [real]]))
+	assert_eq(ps.entries.size(), 1, "one row for the key")
+	for i in 6:
+		ps.poll(100 + i)
+	assert_eq(str(ps.candidate(ps.entries[0]).get("address", "")), "127.0.0.1", "the junk fails its check and the real entry is the one asked")
+	assert_eq(ps.rows().size(), 1, "which its row shows")
+	PublicServers.save_cache(ps.cache_path, ps.entries, ps.entry_checked)
+	assert_eq(PublicServers.load_cache(ps.cache_path).map(func(e: Dictionary) -> int: return int(e["seq"])), [3], "and the cache keeps only what did not fail")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ps.cache_path))
+	ps.close()
+	# The registry: another key at the server's address and port (a machine behind the same NAT).
+	var t := RegistryTable.new()
+	t.heartbeat("203.0.113.5", RegistryWire.heartbeat(RegistryWire.signed_entry(INFO, _a, 1)), 0)
+	var a_key := str(t.probe_due()[0]["key"])
+	t.probe_sent(a_key, 0)
+	assert_true(t.probe_answered(a_key, "203.0.113.5", { "game_port": 7000 }, true, 0), "A is listed")
+	assert_true(bool(t.heartbeat("203.0.113.5", RegistryWire.heartbeat(RegistryWire.signed_entry(INFO, _b, 9007199254740992)), 10)["ok"]), "B claims the same address and port")
+	assert_eq(t.listed().map(func(e: Dictionary) -> String: return str(e["entry"]["key"])), [key], "A stays listed, alone")
+	var due := t.probe_due()
+	assert_eq(due.map(func(p: Dictionary) -> PackedByteArray: return p["public_key"]), [_b["public_key"]], "only B has to prove itself")
+	t.probe_sent(str(due[0]["key"]), 10)
+	assert_eq(t.sweep(10 + RegistryTable.PROBE_TIMEOUT_MS + 1).size(), 1, "and goes when it cannot")
+	assert_true(bool(t.heartbeat("203.0.113.5", RegistryWire.heartbeat(RegistryWire.signed_entry(INFO, _a, 2)), 6000)["ok"]), "B's huge sequence number does not make A's next one stale")
+
+func _test_own_address() -> void:
+	var views := func(list: Array) -> Array:
+		return list.map(func(v: Array) -> Dictionary: return { "registry": v[0], "ip": "192.0.2.1", "address": v[1] })
+	var signed_for := func(seen: Array, own: Array = [], fixed: Array = []) -> Array:
+		return RegistryHeartbeat.accepted_views(views.call(seen), ["r1", "r2", "r3"], own, fixed).map(func(s: Dictionary) -> Array: return [s["registry"], s["address"]])
+	assert_eq(signed_for.call([["r1", "203.0.113.5"]]), [["r1", "203.0.113.5"]], "one registry: the address it sees")
+	assert_eq(signed_for.call([["r3", "198.51.100.66"], ["r2", "203.0.113.5"], ["r1", "203.0.113.5"]]), [["r1", "203.0.113.5"], ["r2", "203.0.113.5"]],
+		"a registry naming a relay's address is outvoted, and gets no signature for it")
+	assert_eq(signed_for.call([["r2", "198.51.100.66"], ["r1", "203.0.113.5"]]), [["r1", "203.0.113.5"]], "a tie goes to the registry listed first")
+	assert_eq(signed_for.call([["r1", "203.0.113.5"], ["r2", "192.168.1.9"]], ["192.168.1.9"]), [["r1", "203.0.113.5"], ["r2", "192.168.1.9"]],
+		"a registry on the same network sees one of this machine's own addresses")
+	assert_eq(signed_for.call([["r1", "203.0.113.5"], ["r1", "2001:db8:0:0:0:0:0:1"]]), [["r1", "2001:db8:0:0:0:0:0:1"], ["r1", "203.0.113.5"]], "each family on its own")
+	assert_eq(signed_for.call([["r1", "198.51.100.66"], ["r2", "203.0.113.5"]], [], ["203.0.113.5"]), [["r2", "203.0.113.5"]], "--public-address settles it")
+	for c in [["1.2.3.4", "1.2.3.4"], ["::1", "0:0:0:0:0:0:0:1"], ["2001:DB8::00a1", "2001:db8:0:0:0:0:0:a1"], ["::ffff:1.2.3.4", "1.2.3.4"],
+			["fe80::1%eth0", ""], ["example.org", ""], ["", ""]]:
+		assert_eq(NetAddress.canonical_ip(c[0]), c[1], "'%s' has one spelling" % c[0])
+	for own in IP.get_local_addresses():
+		if not own.contains("%"):
+			assert_eq(NetAddress.canonical_ip(own), own, "which is Godot's own (%s)" % own)
 
 func _test_recent_key() -> void:
 	var path := "user://test_recent_key.json"
@@ -391,7 +468,10 @@ func _test_gossip() -> void:
 	var forged := RegistryWire.decode_list(JSON.parse_string(JSON.stringify(RegistryWire.gossip([_with_ip(RegistryWire.signed_entry(INFO, _b, 99), "203.0.113.5")]))), "gossip")
 	t.offer_gossip("198.51.100.1", forged, 2)
 	t.take_gossip(2, 8)
-	assert_eq(str(t.entries.values()[0]["entry"]["key"]), (_a["public_key"] as PackedByteArray).hex_encode(), "gossip never replaces another key's entry")
+	assert_eq(t.listed().map(func(e: Dictionary) -> String: return str(e["entry"]["key"])), [(_a["public_key"] as PackedByteArray).hex_encode()],
+		"gossip never replaces another key's entry")
+	t.probe_sent(str(t.probe_due()[0]["key"]), 2)
+	assert_eq(t.sweep(2 + RegistryTable.PROBE_TIMEOUT_MS + 1).size(), 1, "and the other key's goes when it does not answer there")
 	var bad: Dictionary = gossip_msg.duplicate(true)
 	bad["servers"][0]["entry"]["world_name"] = "Forged"
 	bad["servers"][0]["entry"]["seq"] = 11
@@ -424,7 +504,7 @@ func _test_gossip() -> void:
 	r2.gossip_ms = 200
 	var info := INFO.duplicate()
 	info["status_port"] = host.local_port()
-	var hb: Dictionary = r1.handle("127.0.0.1", RegistryWire.heartbeat(RegistryWire.signed_entry(info, _a, 20)), Time.get_ticks_msec())
+	var hb: Dictionary = r1.handle("127.0.0.1", RegistryWire.heartbeat(RegistryWire.signed_entry(info.merged({ "address": "127.0.0.1" }, true), _a, 20)), Time.get_ticks_msec())
 	assert_eq(str(hb["type"]), "heartbeat_ok", "the host announces to the first registry only")
 	var deadline := Time.get_ticks_msec() + 20000
 	while Time.get_ticks_msec() < deadline and (r1.table.listed().is_empty() or r2.table.listed().is_empty()):
@@ -453,7 +533,7 @@ func _test_gossip() -> void:
 	assert_eq(r2.table.listed().size(), 1, "the first registry stops: the second still lists the host")
 	assert_eq(r2.handle("198.51.100.7", { "type": "list" }, Time.get_ticks_msec())["servers"].size(), 1, "and answers a client with it")
 	# A push from an address that is not a peer adds nothing (it only gets the pull).
-	var stranger: Dictionary = r2.handle("198.51.100.8", RegistryWire.gossip([_with_ip(RegistryWire.signed_entry(INFO, _b, 1), "203.0.113.77")]), Time.get_ticks_msec())
+	var stranger: Dictionary = r2.handle("198.51.100.8", RegistryWire.gossip([_signed_at("203.0.113.77", _b, 1)]), Time.get_ticks_msec())
 	assert_eq([str(stranger["type"]), int(stranger["queued"]), (stranger["servers"] as Array).size()], ["gossip_ok", 0, 1],
 		"a stranger's push is not queued, and it gets the listed entries back")
 	for n in [host, r1, r2, r3]:
@@ -464,6 +544,10 @@ func _with_ip(signed: Dictionary, ip: String) -> Dictionary:
 	var e := RegistryWire.decode_entry(signed["entry"], signed["sig"])
 	e["ip"] = ip
 	return e
+
+## Key `key`'s real signed entry for the address `ip`, decoded as a list gives it.
+func _signed_at(ip: String, key: Dictionary, seq: int) -> Dictionary:
+	return _with_ip(RegistryWire.signed_entry(INFO.merged({ "address": ip }, true), key, seq), NetAddress.canonical_ip(ip))
 
 func _registry(peers: Array) -> Node:
 	var reg := RegistryServer.new()

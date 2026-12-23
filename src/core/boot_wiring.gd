@@ -37,6 +37,9 @@ var world_name: String = ""
 ## `--region <tag>` (one of `RegistryWire.REGIONS`) and `--save-dir user://…/` (a second dedicated server on one
 ## machine keeps its own save).
 var public: bool = false
+## Phase 392 — `--public-address <ip>[,<ip>]`: the IPv4 and IPv6 address this server is listed at, for a host whose
+## registries might not agree on it. Without it the host signs the address they see it at (`RegistryHeartbeat`).
+var public_addresses: Array = []
 var region: String = ""
 var save_dir: String = ""
 ## Phase 228 — `--identity-dir`: where a client keeps its player key (`PlayerKey.DEFAULT_DIR` when absent). Two
@@ -128,6 +131,14 @@ func parse_host_args(args: PackedStringArray) -> void:
 				region = RegistryWire.region_of(v)
 				if region == "" and v != "":
 					Diag.warn("[Networking] unknown --region '%s' — no region" % v)
+			"--public-address":
+				public_addresses = []
+				for a in v.split(",", false):
+					var ip := NetAddress.canonical_ip(a.strip_edges())
+					if ip == "":
+						Diag.warn("[Networking] invalid --public-address '%s' — it must be an IP address" % a)
+					elif not public_addresses.any(func(o: String) -> bool: return NetAddress.is_v6(o) == NetAddress.is_v6(ip)):
+						public_addresses.append(ip)
 			"--import-policy":
 				if v in CharacterImport.POLICIES:
 					import_policy = v
@@ -172,6 +183,7 @@ func host_options(menu_world: Dictionary, dedicated: bool) -> Dictionary:
 		# A menu world follows its Play-page choices; a dedicated server or a CLI listen host its flags.
 		"public": bool(menu_world.get("public", false)) if not menu_world.is_empty() and not dedicated else public,
 		"registries": RegistryList.current(),
+		"public_addresses": public_addresses,   # Phase 392
 		"region": RegistryWire.region_of(menu_world.get("region", "")) if not menu_world.is_empty() and not dedicated else region,
 		"tls_dir": tls_dir(dedicated),   # Phase 323
 		"key_dir": tls_dir(dedicated),   # Phase 299: the host key lives beside the certificate

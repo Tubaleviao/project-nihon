@@ -57,6 +57,7 @@ var peer_list: Node = null
 ## Phase 298 — the heartbeat to the registries while a public host plays (a child of the slice), null otherwise.
 var heartbeat: Node = null
 var status_region: String = ""
+var public_addresses: Array = []   # Phase 392: `--public-address`
 var _status_port: int = 0
 ## Phase 297 — the host's status port (a child of the slice while hosting), null otherwise.
 var status_server: Node = null
@@ -124,6 +125,7 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	status_local_players = int(opts.get("local_players", status_local_players))
 	print("[Server] listening on port %d, max_clients %d" % [port, max_clients])
 	status_region = str(opts.get("region", ""))
+	public_addresses = opts.get("public_addresses", [])
 	start_status(int(opts.get("status_port", ServerStatus.default_status_port(port))), bind_address)
 	if bool(opts.get("public", false)):
 		start_heartbeat(opts.get("registries", []) as Array)
@@ -197,6 +199,7 @@ func start_heartbeat(registries: Array) -> void:
 	heartbeat.registries = registries
 	heartbeat.info = heartbeat_info
 	heartbeat.key = host_key
+	heartbeat.public_addresses = public_addresses
 	sl.add_child(heartbeat)
 	print("[Server] public: announcing to %s" % ", ".join(PackedStringArray(registries)))
 
