@@ -20,6 +20,7 @@ func register() -> void:
 	_run_test("motion guard: a forged altitude is refused; a fall, a jump and /fly stand", _test_height)
 	_run_test("motion guard: a body that hangs in the air is put on the ground, a falling one is not", _test_hang)
 	_run_test("motion guard: a respawn or a host teleport does not keep the old height", _test_arrival_height)
+	_run_test("motion guard: a reconnect or a repeated join gains no height and no way back", _test_rejoin)
 	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
 	_run_test("motion guard: an edit normal off unit length is refused and the shifted tile must be in reach", _test_normal)
 	_run_test("motion guard: the real host wires a bed, a spawn, its ground height and the join position", _test_wired)
@@ -169,6 +170,28 @@ func _test_arrival_height() -> void:
 	assert_near(_say(n, 1200.0, 500.0, 0.0).y, GROUND, "nor does a host teleport")
 	n.free()
 
+func _test_rejoin() -> void:
+	var n := _host()
+	var high := GROUND + MotionGuard.RISE_M
+	n._m2.motion.note_joined(PEER, Vector3(0.0, high, 0.0))
+	assert_near(_say(n, 0.0, high, 0.0).y, high, "the saved height stands")
+	assert_near(_say(n, 0.0, high + MotionGuard.RISE_M, 0.0).y, high, "but a reconnect climbs no further")
+	n._m2.motion.forget(PEER)
+	n.forget_player_id(PEER)
+	n.set_player_id(PEER, "player_5_1_cafe")
+	n._m2.motion.note_joined(PEER, Vector3(0.0, GROUND, 0.0))
+	_say(n, 0.0, GROUND, 0.0)
+	n._m2.motion._hang[PEER] = { "msec": 0, "y": GROUND, "aloft": false }
+	n._m2.motion.note_joined(PEER, Vector3(900.0, GROUND, 0.0))
+	assert_true(n._m2.motion._hang.has(PEER), "a repeated join keeps the gravity sample")
+	assert_true(_say(n, 900.0, GROUND, 0.0).x < 100.0, "and offers no jump to the stored position")
+	var used := [0]
+	n._m2.motion.place_used = func(_peer: int) -> void: used[0] += 1
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(0.0, GROUND, 900.0)]
+	_say(n, 0.0, GROUND, 900.0)
+	assert_eq(used[0], 1, "an accepted jump to a known place is reported as spent")
+	n.free()
+
 func _test_forget() -> void:
 	var n := _host()
 	n._m2.motion.note_joined(PEER, Vector3.ZERO)
@@ -187,6 +210,7 @@ func _test_normal() -> void:
 		assert_eq(NetPackets.edit_normal({ "normal": bad }), Vector3.ZERO, "%s is no direction" % str(bad))
 	assert_true(NetPackets.edited_point("place", Vector3.ZERO, Vector3.RIGHT).x > 0.0, "a side face places outwards")
 	assert_true(NetPackets.edited_point("mine", Vector3.ZERO, Vector3.RIGHT).x < 0.0, "and mines inwards")
+	assert_true(NetPackets.edited_point("pave", Vector3.ZERO, Vector3.RIGHT).x > 0.0, "a road tile steps as a placement")
 	var n := _host()
 	_open_work_gate(n)
 	_say(n, 0.0, GROUND, 0.0)
@@ -227,7 +251,17 @@ func _test_wired() -> void:
 	roads._connect_all()
 	assert_eq(n._m2.motion.places_of, roads.places_of, "the wiring gives the guard the host's places")
 	n._m2.motion.note_joined(PEER, Vector3(7.0, 2.0, 7.0))
-	assert_eq(roads.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "with no bed and no spawn recorded, where it joined")
+	assert_eq(roads.places_of(PEER), [], "a living player has nowhere to jump to")
+	reg.record_simulated_hp(pid, 0.0)
+	assert_eq(roads.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "after a death the host resolved, where it joined")
+	var other := PlayerRegistry.new()
+	add_child(other)
+	other.apply_player_data(pid, reg.get_player_data(pid))
+	assert_true(bool(other.get_record(pid).get("respawn_owed", false)), "the owed respawn survives a save")
+	other.free()
+	roads.place_used(PEER)
+	assert_eq(roads.places_of(PEER), [], "one death is one jump")
+	reg.record_simulated_hp(pid, 0.0)
 	reg.record_spawn(pid, Vector3(40.0, 2.0, 8.0))
 	reg.get_record(pid)["bed"] = WorldPos.pos_to_wire(WorldPos.from_world(70.0, 2.0, 9.0))
 	assert_eq(roads.places_of(PEER), [Vector3(70.0, 2.0, 9.0), Vector3(40.0, 2.0, 8.0)], "else its bed and its spawn")

@@ -796,6 +796,7 @@ func record_simulated_hp(player_id: String, hp: float) -> void:
 	var now := Time.get_unix_time_from_system()
 	if float(rec.get("respawn_deadline", 0.0)) <= now:
 		rec["respawn_deadline"] = now + RESPAWN_DELAY
+	rec["respawn_owed"] = true   # Phase 385: the one jump to the bed or spawn this death allows
 
 func record_appearance(player_id: String, recipe: Dictionary) -> void:
 	var rec := ensure_player(player_id)
@@ -1243,7 +1244,7 @@ func get_player_data(player_id: String) -> Dictionary:
 		"chunk":     [wp["chunk"].x, wp["chunk"].y],
 		"local":     [wp["local"].x, wp["local"].y, wp["local"].z],
 		"hp":        _resolved_hp(rec),
-		"respawn_deadline": float(rec.get("respawn_deadline", 0.0)),
+		"respawn_deadline": float(rec.get("respawn_deadline", 0.0)), "respawn_owed": bool(rec.get("respawn_owed", false)),
 		"status_effects": get_status_effects(player_id),
 		"appearance": rec.get("appearance", {}),
 		"technology": rec.get("technology", {}),
@@ -1326,7 +1327,7 @@ func apply_player_data(player_id: String, data: Dictionary) -> void:
 	# before this phase carries neither key and restores to the empty defaults.
 	rec["professions"] = data.get("professions", {}) if data.get("professions", {}) is Dictionary else {}
 	rec["titles"] = TitleRules.of_record(data)   # Phase 273
-	rec["craft_counter"] = maxi(0, int(data.get("craft_counter", 0)))
+	rec["craft_counter"] = maxi(0, int(data.get("craft_counter", 0))); rec["respawn_owed"] = bool(data.get("respawn_owed", false))
 	# Phase 36: skill tiers ride the record too; a payload without `skills` restores empty (every skill novice).
 	rec["skills"]     = data.get("skills", {})
 	# Phase 161: skill XP rides the record; a payload from before it restores to none.

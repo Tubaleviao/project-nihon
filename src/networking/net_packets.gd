@@ -1195,7 +1195,7 @@ const NORMAL_SLACK := 0.05   # a unit vector's rounding on the wire
 
 ## The point whose tile the edit really changes: half a tile along a side face's normal, as `_resolve_edit_tile` steps.
 static func edited_point(action: String, pos: Vector3, normal: Vector3) -> Vector3:
-	if normal.y > 0.5 or not action in ["mine", "place"]:
+	if normal.y > 0.5 or not action in ["mine", "place", RoadRules.OP]:
 		return pos
 	return pos + Vector3(normal.x, 0.0, normal.z) * (TerrainSlice.TILE_SIZE * 0.5 * (-1.0 if action == "mine" else 1.0))
 

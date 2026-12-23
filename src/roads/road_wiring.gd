@@ -52,16 +52,20 @@ static func foot_cap(slice: Object, at: Vector3, move_factor: float, admin_speed
 func _connect_all() -> void:
 	if root != null and root._networking != null:
 		root._networking._m2.motion.places_of = places_of
+		root._networking._m2.motion.place_used = place_used
 		root._networking._m2.motion.height_limit = height_limit
 		root._networking._m1.reports_held = func() -> bool: return root._is_client and root._snapshot_pending
 
 ## Phase 385 — where `peer` may appear without a host teleport (`MotionGuard.places_of`): its bed, and its spawn (or, with
-## none recorded, where it joined), which is where its client respawns it. None while a mount or carried body binds it.
+## none recorded, where it joined), which is where its client respawns it. Only after a death the host resolved (every
+## hit on a peer, `/kill` and `/respawn` included, is the host's), and none while a mount or carried body binds it.
 func places_of(peer: int) -> Array:
 	if root == null or root._registry == null or root._mount_wiring.peer_speed_cap(peer) > 0.0:
 		return []
 	var out: Array = extra_places.duplicate()
 	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))   # read only; a whole-record copy per report is waste
+	if not bool(rec.get("respawn_owed", false)):
+		return out
 	var bed: Variant = BedStore.from_record(rec)
 	if bed != null:
 		out.append(WorldPos.to_scene(bed, Vector2i.ZERO))
@@ -71,6 +75,12 @@ func places_of(peer: int) -> Array:
 	elif not joined.is_empty():
 		out.append(joined["pos"])
 	return out
+
+## The respawn jump was taken (`MotionGuard.place_used`): the next one needs another death.
+func place_used(peer: int) -> void:
+	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
+	if not rec.is_empty():
+		rec["respawn_owed"] = false
 
 ## The network harness's own meeting point (its client reports it instead of a body). Never set by a shipped host.
 var extra_places: Array = []

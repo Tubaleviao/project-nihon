@@ -37,6 +37,10 @@ var _ceiling: Dictionary = {}
 ## known one and height is not judged. The speed cap still is.
 var load_test: bool = false
 const RISE_M := 8.0   ## the slack over the ground, and over the body's own last height
+## A join gets only wire rounding over the saved height: more would be gained again by every reconnect.
+const JOIN_SLACK_M := 0.01
+## `(peer_id)`: a jump to one of `places_of` was accepted; the owner spends whatever allowed it.
+var place_used: Callable = Callable()
 ## Gravity is simulated by the client, so the host checks its effect: a body above `height_limit` must be at least
 ## `HANG_DROP_M` lower each `HANG_MSEC`. A real fall drops far more; a hover or a level walk through the air does not.
 const HANG_MSEC := 3000
@@ -61,13 +65,17 @@ func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> v
 		"pullback": pullback }
 
 ## The join snapshot put `peer` at `pos` (scene, chunk-zero frame).
+## A repeated join of a peer that has reported since its first one (the handshake is re-answered) changes nothing: it
+## would restart the gravity check and offer the stored position, which is behind the body, as an arrival.
 func note_joined(peer: int, pos: Vector3) -> void:
+	if joined_at.has(peer) and not _rejoined.has(peer):
+		return
 	joined_at[peer] = { "pos": pos, "msec": Time.get_ticks_msec() }
 	_rejoined[peer] = true
 	speed_ledger.erase(peer)
 	_ceiling.erase(peer)
 	_hang.erase(peer)
-	teleport_arrivals[peer] = { "pos": pos, "msec": Time.get_ticks_msec(), "pullback": false }   # a second join on one link (another character) is an arrival too
+	teleport_arrivals[peer] = { "pos": pos, "msec": Time.get_ticks_msec(), "pullback": false, "slack": JOIN_SLACK_M }   # the first report from it is an arrival
 
 func forget(peer: int) -> void:
 	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec, _rejoined, _nudged_msec, _hang]:
@@ -110,7 +118,7 @@ func _too_high(peer: int, pos: Vector3) -> bool:
 	if load_test or not height_limit.is_valid():
 		return false
 	if not _ceiling.has(peer) and joined_at.has(peer):
-		_ceiling[peer] = float(joined_at[peer]["pos"].y) + RISE_M   # a player who left in mid-air comes back there
+		_ceiling[peer] = float(joined_at[peer]["pos"].y) + JOIN_SLACK_M   # a player who left in mid-air comes back there
 	if pos.y > float(_ceiling.get(peer, -INF)):
 		var limit := float(height_limit.call(peer, pos))
 		if pos.y > limit:
@@ -184,7 +192,7 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 			teleport_arrivals.erase(peer)
 			speed_ledger.erase(peer)
 			_hang.erase(peer)
-			_ceiling[peer] = target.y + RISE_M   # the height of the old place does not come along
+			_ceiling[peer] = target.y + float(pending.get("slack", RISE_M))   # the height of the old place does not come along
 			return null
 	var max_budget: float = cap * SPEED_BUDGET_SECONDS
 	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": int(joined_at[peer]["msec"]) if _rejoined.has(peer) or not sl.has_last_known_state(peer) else now })
@@ -204,6 +212,8 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 		var place: Variant = _known_place(peer, pos)
 		if place != null:
 			clock[peer] = now
+			if place_used.is_valid():
+				place_used.call(peer)
 			speed_ledger.erase(peer)
 			_hang.erase(peer)
 			_ceiling[peer] = (place as Vector3).y + RISE_M   # the height of the old place does not come along
