@@ -9,6 +9,7 @@ extends Node
 ##         loose_regrown(id)                    — host → client state
 ##   OUT : loose_pick_requested                 — client → host
 ##         loose_picked / loose_regrown         — host authoritative
+const Gathered := preload("res://src/chat/gathered.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
@@ -451,6 +452,7 @@ func pick(id: String, player_id: String = "") -> Dictionary:
 	if foraged:
 		WorkSkills.grant(player_registry, player_id, WorkSkills.gather_row("plant"))   # #646 — foraging grows Foraging
 	_push_inventory(player_id, inv)
+	Gathered.tell(player_id, "pickup", { kind: units })   # Phase 372
 	GameBus.loose_picked.emit(id, regrow_at)
 	_broadcast_state({ "type": "loose_picked", "id": id, "regrow_at": regrow_at })
 	if render_visuals:

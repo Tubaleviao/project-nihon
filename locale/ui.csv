@@ -389,7 +389,6 @@ hud.carcass.refused.cancelled,Harvest cancelled.,Coleta cancelada.
 hud.carcass.refused.damaged,You were hit.,Você foi atingido.
 hud.carcass.refused.unknown_carcass,The body is gone.,O corpo sumiu.
 hud.carcass.refused.unavailable,You cannot do that right now.,Você não pode fazer isso agora.
-hud.carcass.done,You harvested {0} × {1}.,Você coletou {0} × {1}.
 hud.carcass.nothing,The cuts yielded nothing.,Os cortes não renderam nada.
 hud.gesture.refused.airborne,You need to stand on the ground for that.,Você precisa estar no chão para isso.
 hud.gesture.refused.dead,You cannot do that while down.,Você não pode fazer isso caído.
@@ -1195,7 +1194,6 @@ road.laid,Laid {0}.,Assentado: {0}.
 road.closed_site,"This ground is reserved: no road can be laid here.","Este terreno é reservado: nenhuma estrada pode ser assentada aqui."
 shovel.op.pave,pave,pavimentar
 fish.cast,You cast the line.,Você lançou a linha.
-fish.caught,You catch {0} x {1}.,Você pescou {0} x {1}.
 fish.lost,The fish got away: you moved.,O peixe escapou: você se mexeu.
 fish.refused.no_rod,You need a rod in your hand to fish.,Você precisa de uma vara na mão para pescar.
 fish.refused.far,That water is too far away.,Essa água está longe demais.
@@ -1268,3 +1266,8 @@ barber.refused.not_created,Create your character before changing your hair.,Crie
 barber.refused.rate,Slow down.,Mais devagar.
 barber.ok.style,You cut your hair into a new style.,Você cortou o cabelo em um novo estilo.
 barber.ok.color,You dyed your hair.,Você pintou o cabelo.
+chat.gathered,+{0} {1},+{0} {1}
+chat.gathered.line,Gathered: {0},Coletado: {0}
+chat.gathered.dropped,No room for: {0},Sem espaço para: {0}
+chat.gathered.partial,Gathered: {0} · no room for: {1},Coletado: {0} · sem espaço para: {1}
+options.gather_lines,Show what you gather in the chat,Mostrar no chat o que você coleta

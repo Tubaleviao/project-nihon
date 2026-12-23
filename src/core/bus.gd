@@ -510,6 +510,10 @@ signal item_drop_requested(item_id: String, quantity: int, position: Vector3)
 ## quantity : int
 signal item_picked_up(item_id: String, quantity: int)
 
+## Phase 372 — one gathering `work` (`Gathered.WORKS`) gave `player_id` ("" = this machine's own player) `items`
+## ({ id: units banked }); `dropped` did not fit. The host emits it; a client gets its own through the `gathered` packet.
+signal items_gathered(player_id: String, work: String, items: Dictionary, dropped: Dictionary)
+
 ## Emitted by InventorySlice when the inventory reaches capacity.
 signal inventory_full()
 

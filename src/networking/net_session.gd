@@ -1,6 +1,7 @@
 extends RefCounted
 ## The host session: hosting, the registry heartbeat, the status server, hello and snapshots, teleports, redaction (with the identity walk it uses), the host-to-client router `_route_h2c` and the character roster. Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: the client-to-host router and packet senders (`net_packets.gd`) or state relay and looks (`net_relay.gd`).
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const HeldItem := preload("res://src/character/held_item.gd")
 const ComboChain := preload("res://src/battle/combo_chain.gd")
 const WorkRefusal := preload("res://src/core/work_refusal.gd")
@@ -835,6 +836,10 @@ func _route_h2c(payload: Dictionary) -> void:
 						GameBus.item_picked_up.emit(r_item, mini(int(r_qty), 1000000))
 				elif str(payload.get("reason", "")) == "inventory_full":
 					GameBus.inventory_full.emit()
+		"gathered":
+			# Phase 372 — what our own gathering gave us; checked, then shown by the chat.
+			if sl._role == sl.Role.CLIENT and Gathered.WORKS.has(payload.get("work", "")):
+				Gathered.tell("", str(payload["work"]), Gathered.clean(payload.get("items", null)), Gathered.clean(payload.get("dropped", null)))
 		"pickup_removed":
 			if sl._role == sl.Role.CLIENT and payload.get("id", "") is String:
 				GameBus.peer_pickup_removed.emit(payload["id"])

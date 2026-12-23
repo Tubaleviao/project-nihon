@@ -39,6 +39,7 @@ extends RefCounted
 ## flatten paid in part `<Material>:<cells>`). A filled span is a tile-log op `{ "op": "add", "bottom", "top",
 ## "material": "", "fill": "<Material>" }`; a smooth tags each moved cell with the giver's material the same way.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
@@ -475,11 +476,13 @@ func _short(player_id: String) -> void:
 ## Bank a flatten's cut as a dig banks it; the units banked per material.
 func _bank_all(inventory: Node, player_id: String, units: Dictionary, at: Vector3) -> Dictionary:
 	var out: Dictionary = {}
+	var dropped := {}
 	for m in units:
 		var qty: int = int(units[m])
 		if qty <= 0 or inventory == null or not inventory.has_method("add_item"):
 			continue
 		var banked: int = d._bank(inventory, str(m), qty)
+		dropped[m] = qty - banked
 		if banked < qty and not s._is_remote_actor(player_id):
 			GameBus.inventory_full.emit()
 		if banked > 0:
@@ -488,6 +491,7 @@ func _bank_all(inventory: Node, player_id: String, units: Dictionary, at: Vector
 			GameBus.resource_gathered.emit(player_id, str(m), banked)
 			if s.is_authoritative:
 				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked)
+	Gathered.tell(player_id, "dig", out, dropped)   # Phase 372
 	return out
 
 ## Append the op's spans to the logs: every removed span, then every added one (a filled span names its `fill`), and

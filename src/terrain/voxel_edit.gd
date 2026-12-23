@@ -2,6 +2,7 @@ extends RefCounted
 ## Mine/place/settle edit authority, moved out of `VoxelSlice` verbatim (Phase 154).
 ## `s` is the owning slice; every moved method keeps a forwarder on the slice.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
@@ -161,8 +162,13 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 			GameBus.inventory_full.emit()
 		# Phase 260 — natural host rock sometimes knocks a loose stone loose: the input of the stone tools
 		# never runs out where there is rock. A pack too full for it simply leaves it.
-		if banked and host_rock and StoneTools.loose_stone_at(tile, float(span["bottom"])):
-			inventory.add_item(StoneTools.LOOSE_STONE, 1)
+		var stone: bool = banked and host_rock and StoneTools.loose_stone_at(tile, float(span["bottom"])) \
+			and inventory.add_item(StoneTools.LOOSE_STONE, 1)
+		if natural:   # Phase 372: a block taken apart is not gathered
+			var got := { material: quantity if banked else 0 }
+			if stone:
+				got[StoneTools.LOOSE_STONE] = int(got.get(StoneTools.LOOSE_STONE, 0)) + 1
+			Gathered.tell(player_id, "dig", got, { material: 0 if banked else quantity })
 	s._push_inventory(player_id)
 
 	var pos = Vector3(world_pos.x, float(span["top"]), world_pos.z)
