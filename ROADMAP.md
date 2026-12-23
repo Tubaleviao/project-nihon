@@ -728,7 +728,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 368 | A pick mines a stone boulder | Done |
 | 369 | A tutorial step already done is skipped | Done |
 | 370 | A shovel digs a handful, not a cartload | Open |
-| 371 | E skins a carcass | Open |
+| 371 | E skins a carcass | Done |
 | 372 | Every gathered item shows in the chat | Open |
 | 373 | A small sign when experience is earned | Open |
 | 374 | Respawn moves to the game options | Open |
