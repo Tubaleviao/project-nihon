@@ -8,6 +8,7 @@ const ConsumableRules := preload("res://src/inventory/consumable_rules.gd")
 const REASON_RATE := "hud.use.refused.rate"
 const REASON_NOT_HELD := "hud.use.refused.not_held"
 const REASON_DOWN := "hud.use.refused.down"
+const REASON_FULL := "hud.use.refused.full"
 ## Seconds between two use intents of one player; an intent inside it is dropped without an answer.
 const RATE_SECONDS := 0.25
 ## Running effects reach the body this often, so a heal over time is one packet a second, not one a frame.
@@ -16,6 +17,8 @@ const STEP_SECONDS := 1.0
 ## `(pid) -> Node` the pack, `(pid) -> bool` whether the body is up, `(pid, amount)` for a heal and for a hurt.
 var inventory_for: Callable
 var is_up: Callable
+## `(pid) -> bool` whether a heal would do nothing; the food is then kept.
+var is_full: Callable = func(_pid: String) -> bool: return false
 var heal: Callable
 var hurt: Callable
 ## `() -> float` seconds on a clock that never goes back (a test sets its own).
@@ -43,6 +46,8 @@ func use(pid: String, item_id: String) -> Dictionary:
 	var got := ConsumableRules.use(item_id, broken, _ready_at.get(pid, {}), now)
 	if str(got["reason"]) != "":
 		return _refused(str(got["reason"]))
+	if str(got["effect"].get("kind", "")) in ["heal", "heal_over_time"] and bool(is_full.call(pid)):
+		return _refused(REASON_FULL)
 	if not bool(inv.consume_items({ item_id: 1 })):
 		return _refused(REASON_NOT_HELD)
 	var cooldown_kind := str(got["cooldown_kind"])

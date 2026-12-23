@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 const ConsumableRules := preload("res://src/inventory/consumable_rules.gd")
 const ConsumableSlice := preload("res://src/inventory/consumable_slice.gd")
 const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
+const Hotbar := preload("res://src/ui/hotbar.gd")
 const UiScript := preload("res://src/ui/ui_slice.gd")
 const I18n := preload("res://src/core/i18n.gd")
 
@@ -111,6 +112,12 @@ func _test_host_heals() -> void:
 	assert_eq(inv.get_item_count("CookedFish"), 2, "costs no fish")
 	body["t"] += ConsumableRules.cooldown_of("heal")
 	s.tick()
+	s.is_full = func(_pid: String) -> bool: return float(body["hp"]) >= 100.0
+	body["hp"] = 100.0
+	assert_eq(s.use("p1", "CookedFish")["reason"], ConsumableSlice.REASON_FULL, "full health eats nothing")
+	assert_eq(inv.get_item_count("CookedFish"), 2, "and keeps the fish")
+	assert_true(I18n.has_key(ConsumableSlice.REASON_FULL), "with a catalog key")
+	body["t"] += 1.0
 	body["hp"] = 99.0
 	assert_eq(s.use("p1", "CookedFish")["reason"], "", "and works again after the cooldown")
 	assert_eq(body["hp"], 100.0, "health stops at the maximum")
@@ -165,6 +172,8 @@ func _test_ui() -> void:
 	assert_true(actions.call("CookedFish").has("use"), "food can be used")
 	assert_true(actions.call("AlchemyPotion").has("use"), "and a potion")
 	assert_false(actions.call("FerritePick").has("use"), "a pick cannot be eaten")
+	var hint: String = Hotbar.hint_for("CookedFish", Hotbar.KIND_NONE)
+	assert_true(hint.contains(I18n.content("item", "CookedFish")) and not hint.contains("CookedFish"), "the box names the food: %s" % hint)
 	ui.free()
 
 func _test_cooking() -> void:

@@ -19,6 +19,7 @@ var _own: Dictionary = {}
 func _connect_all() -> void:
 	slice.inventory_for = func(pid: String) -> Node: return root._registry.get_inventory(pid)
 	slice.is_up = is_up
+	slice.is_full = is_full
 	slice.heal = func(pid: String, amount: float) -> void: root._gesture_wiring._regen(pid, amount)
 	slice.hurt = _hurt
 	if root._player != null:
@@ -36,6 +37,13 @@ func is_up(pid: String) -> bool:
 	if pid == str(root._registry.local_player_id):
 		return root._player != null and bool(root._player.is_alive())
 	return root._registry.get_peer_id(pid) != 0 and not PlayerRegistry.is_downed(root._registry.get_hp(pid))
+
+## Whether a heal would do nothing for `pid`, by the same health the heal lands on (`GestureWiring._regen`).
+func is_full(pid: String) -> bool:
+	if pid == str(root._registry.local_player_id):
+		return root._player != null and float(root._player.get_hp()) >= float(root._player.max_hp)
+	var hp: float = root._registry.get_hp(pid)
+	return hp < 0.0 or hp >= float(root._registry.max_hp_of(pid))
 
 func _hurt(pid: String, amount: float) -> void:
 	GameBus.player_damaged.emit(amount, POISON_CAUSE, "player" if pid == str(root._registry.local_player_id) else pid)

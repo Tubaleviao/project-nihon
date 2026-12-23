@@ -1926,7 +1926,9 @@ gives each edible item its effect, its cooldown and what a spoiled one does. A r
 one `CookedFish` (18 health against 4 or 5 raw) at a hearth; the recipes come with Basic Carpentry and the `cooking`
 domain trains Alchemy. The host's `ConsumableSlice` checks the rate, the body, the pack and the cooldown, takes one
 unit and heals or poisons the body it simulates; a heal over time ends on death and nothing is saved. A player eats with
-E when nothing else is in reach and the selected hotbar box holds food, or with Use on the item. The HUD's status line
+E when nothing else is in reach and the selected hotbar box holds food, or with Use on the item. A heal at full
+health is refused and the food kept. Stacked items carry no per-unit condition yet, so no food in a pack can be
+spoiled and no potion broken in play: those rules are in the table and tested, and wait for that condition. The HUD's status line
 counts a running effect down. Stamina and void resistance have no runtime system, so those recipes are listed with the
 reason; no shipped item has a `regen` effect yet, but the factor is applied to rest. Harness step: `eat_cooked_fish`.
 

@@ -90,6 +90,7 @@ gesture.sit_ground,Sit on the ground,Sentar no chão
 gesture.wave,Wave,Acenar
 hotbar.fewer,Fewer boxes,Menos caixas
 hotbar.hint_block,{0},{0}
+hotbar.hint_use,{0}  ·  food or drink,{0}  ·  comida ou bebida
 hotbar.hint_gear,{0}  ·  worn,{0}  ·  vestido
 hotbar.hint_skill,{0}{1},{0}{1}
 hotbar.key_taken,{0} is already used by the game — pick another key,{0} já é usada pelo jogo — escolha outra tecla
@@ -731,6 +732,7 @@ hud.use.refused.spoiled,It has spoiled.,Estragou.
 hud.use.refused.rate,Not so fast.,Mais devagar.
 hud.use.refused.not_held,You have none left.,Você não tem mais nenhum.
 hud.use.refused.down,You are in no state to eat or drink.,Você não está em condições de comer ou beber.
+hud.use.refused.full,You are already in full health.,Sua vida já está cheia.
 hud.use.eat,You eat {0}.,Você come {0}.
 hud.use.drink,You drink {0}.,Você bebe {0}.
 hud.use.poisoned,{0} has gone bad. It poisons you.,{0} estragou e envenena você.
@@ -1160,6 +1162,7 @@ ui.work.craft.carpentry,carpentry,carpintaria
 ui.work.craft.alchemy,brewing,alquimia
 ui.work.craft.arcane,arcane forging,forja arcana
 ui.work.craft.tailoring,tailoring,costura
+ui.work.craft.cooking,cooking,culinária
 ui.work.gather.metal,mining metal,minerar metal
 ui.work.gather.stone,mining stone,minerar pedra
 ui.work.gather.wood,chopping wood,cortar madeira

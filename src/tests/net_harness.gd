@@ -365,8 +365,7 @@ func run(root: Node, role: String) -> void:
 	# and by what it renders to in THIS process's locale.
 	TranslationServer.set_locale("pt_BR" if role == "client" else "en")
 	GameBus.player_teleport.connect(_on_player_teleport)
-	# Phase 181 — the scenario creates characters through the intent, not the screen: a screen up from the
-	# first frame would hold the client's body for every step before the creation one.
+	# Phase 181 — characters are created through the intent: a screen up from the first frame would hold the client's body.
 	_root._creation_wiring.offered = true
 	GameBus.character_creation_resolved.connect(_on_creation_resolved)
 	print(format_line("ready", "ok", role))

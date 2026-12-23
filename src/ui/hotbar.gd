@@ -39,6 +39,7 @@ const COLUMNS := 9
 const SLOT_COUNT := 18            # row 1 = 0..8 (keys 1-9), row 2 = 9..17 (player-chosen keys)
 const SLOT_PX := 56.0
 const MORE_PX := 28.0
+const ConsumableRules := preload("res://src/inventory/consumable_rules.gd")
 const KIND_BLOCK := "block"
 const KIND_GEAR := "gear"
 const KIND_SKILL := "skill"
@@ -300,7 +301,9 @@ static func hint_for(entry: String, kind: String, tier: String = "") -> String:
 			return I18n.t("hotbar.hint_gear", [I18n.content("item", entry)])
 		KIND_SKILL:
 			return I18n.t("hotbar.hint_skill", [I18n.content("skill", skill_key(entry)), (" (%s)" % tier) if tier != "" else ""])
-	return entry
+	if ConsumableRules.is_edible(entry):   # Phase 341: food and drink put on the bar by hand
+		return I18n.t("hotbar.hint_use", [I18n.content("item", entry)])
+	return I18n.content("item", entry)
 
 ## Phase 229 — a skill box's state: { available, ability, tier_needed, reason }. A combat skill fires its highest
 ## ability the skill tier and the weapon both reach (`GearTiers.best_usable`); the box is unavailable when the
@@ -656,7 +659,7 @@ func _render(held: Dictionary = {}) -> void:
 			continue
 		b.modulate = Color.WHITE
 		var tex: Texture2D = icon_loader.call(entry) if icon_loader.is_valid() else null
-		var count := ("×%d" % int(held.get(entry, 0))) if kind == KIND_BLOCK else ""
+		var count := ("×%d" % int(held.get(entry, 0))) if kind == KIND_BLOCK or ConsumableRules.is_edible(entry) else ""
 		if tex != null:
 			b.icon = tex
 			b.text = count
