@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:89331a5dd29bbe67d06a0828ce4cfa99d2389e3c3051ef5604e23c00b7f3b494",
+  "schemaHash": "sha256:d5c4e9d742f88ee4ec0d9298d896b0da3caf0b37429c2e55f4cf4bff29a9bb20",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -54411,6 +54411,107 @@
                   }
                 ]
               }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Consumables": {
+        "name": "Consumables",
+        "tags": [
+          "world-system"
+        ],
+        "description": "What eating and drinking do: the effect of each edible item on health, the cooldown each kind of effect shares, and what a spoiled or broken one does. The host checks the item, the cooldown and the character, and applies the effect.",
+        "goal": "A catch, a ration or a potion is worth carrying (Phase 341)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "effects": {
+            "name": "effects",
+            "type": "json",
+            "description": "{ <item>: { use, effect: { kind, amount, factor, seconds }, broken } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "FieldRations": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal_over_time",
+                  "amount": 20,
+                  "seconds": 20
+                },
+                "broken": "refused"
+              },
+              "RiverTrout": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 4
+                },
+                "broken": "refused"
+              },
+              "LakeCarp": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 5
+                },
+                "broken": "refused"
+              },
+              "SeaMackerel": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 5
+                },
+                "broken": "refused"
+              },
+              "AlchemyPotion": {
+                "use": "drink",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 40
+                },
+                "broken": {
+                  "kind": "poison",
+                  "amount": 10,
+                  "seconds": 10
+                }
+              }
+            }
+          },
+          "cooldowns": {
+            "name": "cooldowns",
+            "type": "json",
+            "description": "{ <effect kind>: seconds before another item of that kind works }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "heal": 15,
+              "heal_over_time": 30,
+              "regen": 60
+            }
+          },
+          "withoutEffect": {
+            "name": "withoutEffect",
+            "type": "json",
+            "description": "{ <potion recipe>: why its own effect does nothing yet }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "RecipeStaminaPotion": "no stamina system at runtime",
+              "RecipeVoidResistPotion": "no void damage type to resist at runtime"
             }
           }
         },

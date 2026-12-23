@@ -725,6 +725,9 @@ hud.loose.refused.taken,Someone already picked that up.,Alguém já pegou isso.
 hud.loose.refused.rate_limited,Not so fast.,Não tão rápido.
 hud.loose.refused.out_of_reach,Too far to pick that up.,Longe demais para pegar isso.
 hud.loose.refused.no_inventory,Your pack has no room for that.,Sua mochila não tem espaço para isso.
+hud.use.refused.cooldown,Not yet. Wait a little before the next one.,Ainda não. Espere um pouco antes do próximo.
+hud.use.refused.not_edible,You cannot eat or drink that.,Você não pode comer nem beber isso.
+hud.use.refused.spoiled,It has spoiled.,Estragou.
 structure.refused.bad_args,Use /buildas private or /buildas clan.,Use /buildas private ou /buildas clan.
 structure.refused.no_structure,Stand at a structure you own.,Fique junto de uma estrutura sua.
 structure.refused.intact,It needs no repair.,Não precisa de reparo.
