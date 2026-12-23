@@ -2,15 +2,37 @@ extends RefCounted
 ## Phase 382 — a client sends an offer with a negative quantity: the host refuses it (the client is told why), no
 ## offer is recorded and its pack does not change. An honest offer in the same trade then completes, so the refusal is
 ## the quantity's and not a broken trade.
+## Phase 395 — `trade_packs_match`: that trade's completion is the moment both sides read the client's pack, the host its
+## record and the client the pack it shows, and the two are the same without waiting for any later sync.
 
 const ITEM := "wolf_fang"
 const DETAIL := "tampered-refused-honest-completed"
 
+## The client's pack when its trade completed, "" before that.
+var _pack_then: String = ""
+
 func trade_tampered_refused(h: Node) -> void:
-	if h._role == "host":
+	var host: bool = h._role == "host"
+	var pid: String = h._live_bound_id() if host else ""
+	var on_completed := func(_trade: Dictionary) -> void:
+		var pack: Node = h._root._trade._inventory_for(pid) if host else h._root._inventory
+		if pack != null and _pack_then == "":
+			_pack_then = pack_text(pack.get_contents())
+	GameBus.trade_completed.connect(on_completed)
+	if host:
 		await _host(h)
 	else:
 		await _client(h)
+	# The trade reaches the client before its completion packet does.
+	var read: bool = await h._await_until(func() -> bool: return _pack_then != "", h._step_timeout() * 3.0)
+	GameBus.trade_completed.disconnect(on_completed)
+	h._report("trade_packs_match", h.verdict(read and _pack_then.contains(ITEM + ":"), true), _pack_then if read else "never_completed")
+
+## Every item and its count, in one order on both sides, on one line.
+static func pack_text(contents: Dictionary) -> String:
+	var ids := contents.keys().filter(func(id: Variant) -> bool: return int(contents[id]) > 0)
+	ids.sort()
+	return ",".join(ids.map(func(id: Variant) -> String: return "%s:%d" % [id, int(contents[id])]))
 
 func _host(h: Node) -> void:
 	var trade: Node = h._root._trade
