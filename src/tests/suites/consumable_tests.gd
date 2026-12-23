@@ -7,6 +7,8 @@ const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
 const Hotbar := preload("res://src/ui/hotbar.gd")
 const UiScript := preload("res://src/ui/ui_slice.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const InteractInput := preload("res://src/player/interact_input.gd")
+const InputLabels := preload("res://src/ui/input_labels.gd")
 
 func register() -> void:
 	_run_test("consumables: each edible item's use gives its fabric row's effect", _test_effects)
@@ -17,6 +19,7 @@ func register() -> void:
 	_run_test("consumables: a heal over time ends on death, and a regen factor lasts its seconds", _test_host_over_time)
 	_run_test("consumables: the wire keeps a checked packet and drops a bad one; the HUD line is localized", _test_wire_and_hud)
 	_run_test("consumables: food and drink offer Use in the inventory", _test_ui)
+	_run_test("consumables: the use key ignores the lock chords, an emptied food box stays, and eating toasts", _test_key_box_toast)
 	_run_test("consumables: a raw fish cooks at a hearth and nowhere else", _test_cooking)
 
 func _table() -> Dictionary:
@@ -174,6 +177,36 @@ func _test_ui() -> void:
 	assert_false(actions.call("FerritePick").has("use"), "a pick cannot be eaten")
 	var hint: String = Hotbar.hint_for("CookedFish", Hotbar.KIND_NONE)
 	assert_true(hint.contains(I18n.content("item", "CookedFish")) and not hint.contains("CookedFish"), "the box names the food: %s" % hint)
+	ui.free()
+
+func _test_key_box_toast() -> void:
+	var asked: Array = []
+	var on_use := func() -> void: asked.append(true)
+	GameBus.hotbar_use_requested.connect(on_use)
+	var press: InputEventKey = null
+	for e: InputEvent in InputMap.action_get_events(InputLabels.INTERACT):
+		if e is InputEventKey:
+			press = e.duplicate()
+			break
+	assert_true(press != null, "interact has a key")
+	press.pressed = true
+	for chord: String in ["shift_pressed", "ctrl_pressed"]:
+		var held := press.duplicate() as InputEventKey
+		held.set(chord, true)
+		assert_false(InteractInput.try_use(held, true), "%s + interact does not eat" % chord)
+	assert_eq(asked.size(), 0, "and asks for nothing")
+	assert_true(InteractInput.try_use(press, true), "the bare key does")
+	assert_eq(asked.size(), 1, "once")
+	GameBus.hotbar_use_requested.disconnect(on_use)
+
+	var bar: Array = Hotbar.fill(["CookedFish", "Thornwood"], {}, func(_id: String) -> bool: return false)
+	assert_eq([bar[0], bar[1]], ["CookedFish", ""], "an eaten-up food keeps its box; a spent block does not")
+
+	var ui: Node = UiScript.new()
+	ui.push_toast("first")   # on screen, so what follows waits in the queue
+	ui._on_system_notice("hud.use.refused.full", [], "")
+	ui._on_system_notice("hud.carcass.done", [1, "x"], "")
+	assert_eq(ui.toast_queue(), [I18n.t("hud.use.refused.full")] as Array[String], "a use answer is a toast, other chat lines are not")
 	ui.free()
 
 func _test_cooking() -> void:
