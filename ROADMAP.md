@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 390 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -57,30 +57,29 @@ work in order.
 | 16 | 380 | A forge that looks like a forge |
 | 17 | 381 | Tools and weapons held the way they are held |
 | 18 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 19 | 390 | Shared state stays bounded |
-| 20 | 391 | A clan's chests and doors belong to the clan |
-| 21 | 392 | A server list you can trust |
-| 22 | 393 | Gates that gate |
-| 23 | 394 | Keys and handshakes, hardened |
-| 24 | 395 | Traders see their pack after a trade |
-| 25 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 26 | 397 | Client strings are throttled and parsed safely |
-| 27 | 398 | Native edge cases, proven or closed |
-| 28 | 399 | Workflow hygiene |
-| 29 | 400 | Docs that match the repository |
-| 30 | 341 | Eating, drinking and cooking: food and potions do something |
-| 31 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 32 | 338 | Farming: tilled soil, seeds and a harvest |
-| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 34 | 348 | Creatures keep hours: day, night and dusk activity |
-| 35 | 350 | Light in the dark: torches, campfires and lanterns |
-| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 37 | 345 | Blocking players and letters to offline friends |
-| 38 | 346 | Rebind every control from the controls window |
-| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 41 | 351 | Signs: placed boards that carry a short text |
-| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 19 | 391 | A clan's chests and doors belong to the clan |
+| 20 | 392 | A server list you can trust |
+| 21 | 393 | Gates that gate |
+| 22 | 394 | Keys and handshakes, hardened |
+| 23 | 395 | Traders see their pack after a trade |
+| 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 25 | 397 | Client strings are throttled and parsed safely |
+| 26 | 398 | Native edge cases, proven or closed |
+| 27 | 399 | Workflow hygiene |
+| 28 | 400 | Docs that match the repository |
+| 29 | 341 | Eating, drinking and cooking: food and potions do something |
+| 30 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 31 | 338 | Farming: tilled soil, seeds and a harvest |
+| 32 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 33 | 348 | Creatures keep hours: day, night and dusk activity |
+| 34 | 350 | Light in the dark: torches, campfires and lanterns |
+| 35 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 36 | 345 | Blocking players and letters to offline friends |
+| 37 | 346 | Rebind every control from the controls window |
+| 38 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 39 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 40 | 351 | Signs: placed boards that carry a short text |
+| 41 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3106,6 +3105,11 @@ Packet dedup keys on the client-chosen type string before the handshake (unbound
 ## Phase 390 — Shared state stays bounded
 
 The trade table never prunes and is deep-copied to every peer on each trade event; governance proposals are uncapped and never removed; market listings have no per-seller cap. Review of 2026-12-22, issues #954.
+
+**Done (2026-12-22).** A trade that ends leaves the table (its last state is synced once, to its parties); each player is
+sent only its own trades, and only when they change. The fabric holds the caps: `GovernanceSystem.limits` (open
+proposals per author and in all, closed ones and decisions kept, text lengths) and `MarketSystem.maxListingsPerSeller`,
+checked by `tools/check_economy.js`. A refusal tells the player why.
 
 - Finished trades are pruned and a peer is sent only its own trades; proposals are capped and expire; a per-seller listing cap in the fabric.
 

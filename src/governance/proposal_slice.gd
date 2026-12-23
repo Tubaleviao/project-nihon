@@ -57,6 +57,8 @@ const DEFAULT_RATIFICATION_THRESHOLD: float = 0.6
 const DEFAULT_QUORUM: int = 3
 const DEFAULT_WINDOW_SECONDS: float = 86400.0
 const DEFAULT_GUILD_MIN_TIER := "apprentice"
+## Phase 390 — how much governance state a host keeps and sends (fabric `limits`).
+const DEFAULT_LIMITS := { "openPerAuthor": 3, "open": 60, "closedKept": 40, "decisionsKept": 200, "titleChars": 120, "bodyChars": 2000 }
 
 ## Host authority (Phase 18). The host mutates + broadcasts; a client forwards
 ## intent and applies authoritative deltas.
@@ -70,6 +72,7 @@ var _quorum: int = DEFAULT_QUORUM
 var _window_seconds: float = DEFAULT_WINDOW_SECONDS
 var _guild_min_tier: String = DEFAULT_GUILD_MIN_TIER
 var _expiry_tick_accum: float = 0.0
+var limits: Dictionary = DEFAULT_LIMITS.duplicate()
 
 func _ready() -> void:
 	_load_governance_config()
@@ -100,6 +103,9 @@ func _load_governance_config() -> void:
 			_quorum = int(r["quorum"])
 		if r.has("windowSeconds"):
 			_window_seconds = float(r["windowSeconds"])
+	var lim: Variant = res.get("limits")
+	if lim is Dictionary:
+		limits.merge(lim, true)
 	var tier: String = str(res.get("guildMinTier"))
 	if tier != "":
 		_guild_min_tier = tier
@@ -117,11 +123,45 @@ func set_voting_window(seconds: float) -> void:
 func _now() -> float:
 	return Time.get_unix_time_from_system()
 
+## Phase 390 — why `author` may not submit this now: { key, args } for the player, or {} when they may.
+func submit_refusal(author: String, title: String, body: String) -> Dictionary:
+	if title.length() > int(limits["titleChars"]) or body.length() > int(limits["bodyChars"]):
+		return { "key": "proposal.refused.length", "args": [int(limits["titleChars"]), int(limits["bodyChars"])] }
+	var open := 0
+	var own := 0
+	for id in _proposals:
+		if is_open(id):
+			open += 1
+			if str(_proposals[id]["author"]) == author:
+				own += 1
+	if own >= int(limits["openPerAuthor"]):
+		return { "key": "proposal.refused.author", "args": [int(limits["openPerAuthor"])] }
+	if open >= int(limits["open"]):
+		return { "key": "proposal.refused.full", "args": [] }
+	return {}
+
+## Phase 390 — drop the oldest closed proposals past `closedKept` (lapsed and superseded ones before ratified ones, whose
+## outcome stays in the decisions log) and the oldest log entries past `decisionsKept`.
+func _prune() -> void:
+	var closed: Array = _proposals.keys().filter(func(id: String) -> bool: return str(_proposals[id].get("state", "")) != STATE_PROPOSED)
+	closed.sort_custom(func(a: String, b: String) -> bool:
+		var ra: bool = str(_proposals[a]["state"]) == STATE_ACCEPTED
+		var rb: bool = str(_proposals[b]["state"]) == STATE_ACCEPTED
+		if ra != rb:
+			return rb
+		return float(_proposals[a].get("submitted_at", 0.0)) < float(_proposals[b].get("submitted_at", 0.0)))
+	for i in maxi(0, closed.size() - int(limits["closedKept"])):
+		_proposals.erase(closed[i])
+	if _decisions_log.size() > int(limits["decisionsKept"]):
+		_decisions_log = _decisions_log.slice(-int(limits["decisionsKept"]))
+
 ## Submit a proposal for community vote. On the authoritative slice returns the
 ## proposal id; on a client forwards a submit intent and returns "".
 func submit_proposal(author: String, title: String, body: String) -> String:
 	if not is_authoritative:
 		GameBus.proposal_submit_intent.emit(author, title, body)
+		return ""
+	if not submit_refusal(author, title, body).is_empty():
 		return ""
 	var id := "proposal_%d" % _next_id
 	_next_id += 1
@@ -259,6 +299,8 @@ func apply_governance_data(data: Dictionary) -> void:
 			if entry is Dictionary:
 				_decisions_log.append(entry)
 	_next_id = int(data.get("next_id", _next_id))
+	if is_authoritative:
+		_prune()   # a save made before Phase 390
 
 # ---------------------------------------------------------------------------
 # Private
@@ -290,6 +332,11 @@ func _check_ratification(proposal_id: String) -> void:
 
 func _on_submit_intent(author: String, title: String, body: String) -> void:
 	if is_authoritative:
+		var refused := submit_refusal(author, title, body)
+		if not refused.is_empty():
+			if author != "player":
+				GameBus.system_message.emit(refused["key"], refused["args"], author)
+			return
 		submit_proposal(author, title, body)
 
 func _on_vote_intent(proposal_id: String, voter: String, verdict: String) -> void:
@@ -306,4 +353,5 @@ func _on_governance_synced(data: Dictionary) -> void:
 
 func _emit_synced() -> void:
 	if is_authoritative:
+		_prune()
 		GameBus.governance_synced.emit(get_governance_data())

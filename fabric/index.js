@@ -92,6 +92,7 @@ combos.validateCombos(combos.combosData()) // Phase 287
 workClips.validateWorkClips(workClips.workClipsData()) // Phase 281
 skillWheel.validateSkillWheel(skillWheel.skillWheelData(), skillWheel.skillWheelRefs()) // Phase 271
 skillFocus.validateSkillFocus(skillFocus.skillFocusData()) // Phase 272
+economy.validateEconomy(economy) // Phase 390
 titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
 fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 322

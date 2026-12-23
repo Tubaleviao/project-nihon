@@ -204,6 +204,7 @@ func _test_governance_and_trade_named() -> void:
 	offers[alice] = { "give": { "Thornwood": 1 }, "want": {} }
 	offers[PartyLabel.SELF] = { "give": {}, "want": { "Thornwood": 1 } }
 	var trade := { "id": "trade_0", "parties": [PartyLabel.SELF, alice], "offers": offers, "accepted": {}, "state": "pending" }
+	n.set_player_id(5, alice)   # Phase 390: a trade is sent to its parties
 	n._on_trade_synced({ "trades": { "trade_0": trade }, "next_id": 1 })
 	var t: Dictionary = (_sent(r[1], "trade_synced").get("data", {}) as Dictionary)["trades"]["trade_0"]
 	assert_eq(str((t["names"] as Dictionary).get(reg.public_handle(alice), "")), "Alice", "a trade names each party by handle")
@@ -325,7 +326,8 @@ func _test_legacy_local_id_never_sent() -> void:
 	var r := _host_net(reg)
 	var n: NetworkingSlice = r[0]
 	n._on_market_synced({ "listing_0": _listing(PartyLabel.SELF) })
-	var trade := { "id": "trade_0", "parties": [PartyLabel.SELF, "merchant"], "offers": { PartyLabel.SELF: { "give": {}, "want": {} } }, "accepted": {}, "state": "pending" }
+	var trade := { "id": "trade_0", "parties": [PartyLabel.SELF, "guest"], "offers": { PartyLabel.SELF: { "give": {}, "want": {} } }, "accepted": {}, "state": "pending" }
+	n.set_player_id(5, "guest")   # Phase 390: a trade is sent to its parties
 	n._on_trade_synced({ "trades": { "trade_0": trade }, "next_id": 1 })
 	for type in ["market_synced", "trade_synced"]:
 		var pkt := JSON.stringify(_sent(r[1], type))

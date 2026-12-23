@@ -104,7 +104,7 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 	# that one list is what keeps the two halves from drifting: three literals here and
 	# the constant there were two places to update, and the failure mode was a blob a
 	# client would adopt but nobody would redact.
-	snapshot.merge(root._networking.redact_social_state(_social_state()))
+	snapshot.merge(root._networking.redact_social_state(_social_state(peer_id)))
 	add_generation_records(snapshot, peer_id, aoi_center, not include_own_record)
 	if not full_edits:
 		snapshot["edits_aoi"] = [aoi_center.x, aoi_center.z, NetworkingSlice.EDITS_SCOPE_RADIUS]
@@ -222,11 +222,12 @@ func add_generation_records(snapshot: Dictionary, peer_id: int, aoi_center: Vect
 ## does and the identity walk the receiving client does pick it up. The three keys are
 ## still named in exactly one place each — this table says where the data lives, the
 ## constant says which blobs carry identities.
-func _social_state() -> Dictionary:
+## Phase 390 — the trades are only those the joining peer is a party to.
+func _social_state(peer_id: int) -> Dictionary:
 	return {
 		"market":     root._market.get_market_data(),
 		"governance": root._proposal.get_governance_data(),
-		"trade":      root._trade.get_trade_data(),
+		"trade":      root._networking._m3.trades_of(root._trade.get_trade_data(), root._networking.get_player_id(peer_id)),
 	}
 
 ## Phase 29 — the creature subset of the snapshot, filtered to the joining

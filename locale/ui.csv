@@ -124,6 +124,7 @@ market.list,List,Anunciar
 market.list_failed,Couldn't list {0} — check you have the quantity.,Não foi possível anunciar {0} — confira se você tem a quantidade.
 market.list_prompt,List an item for sale (item · qty · price):,Anunciar um item à venda (item · qtd · preço):
 market.listed,Listed {0} ×{1} @ {2}.,{0} ×{1} anunciado por {2}.
+market.refused.limit,You already have {0} items for sale. Wait for one to sell or expire.,Você já tem {0} itens à venda. Espere um ser vendido ou expirar.
 market.unknown_seller,unknown seller,vendedor desconhecido
 party.merchant,merchant,mercador
 party.unknown,unknown player,jogador desconhecido
@@ -132,6 +133,9 @@ party.you_bare,(you),(você)
 msg.unknown,(unreadable message),(mensagem ilegível)
 proposal.body_ph,Proposal body (optional),Texto da proposta (opcional)
 proposal.list,Proposals:,Propostas:
+proposal.refused.author,You already have {0} open proposals. Wait for one to close.,Você já tem {0} propostas abertas. Espere uma ser encerrada.
+proposal.refused.full,Too many proposals are open. Try again when one closes.,Há propostas abertas demais. Tente de novo quando uma for encerrada.
+proposal.refused.length,A proposal's title can have {0} characters and its text {1}.,O título de uma proposta pode ter {0} caracteres e o texto {1}.
 proposal.submit,Submit,Enviar
 proposal.submitted,Proposal submitted. Other players can now vote.,Proposta enviada. Outros jogadores já podem votar.
 proposal.title_ph,Proposal title,Título da proposta
