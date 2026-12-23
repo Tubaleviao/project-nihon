@@ -149,10 +149,15 @@ static func list(backups_dir: String) -> Array:
 	out.sort()
 	return out
 
-## The unix time of the newest snapshot under `backups_dir`, or 0 when there is none.
-static func newest_unix(backups_dir: String) -> int:
+## The unix time of the newest snapshot under `backups_dir` stamped no later than `now`, or 0 when there is none.
+static func newest_unix(backups_dir: String, now: int) -> int:
 	var all := list(backups_dir)
-	return 0 if all.is_empty() else maxi(BackupRules.unix_for(str(all.back())), 0)
+	all.reverse()
+	for s in all:
+		var t := BackupRules.unix_for(str(s))
+		if t <= now:
+			return maxi(t, 0)
+	return 0
 
 ## Total bytes of the files in a snapshot (from its manifest; 0 when unreadable).
 static func size_of(backups_dir: String, stamp: String) -> int:
@@ -194,7 +199,7 @@ static func verify_file_list(backups_dir: String, stamp: String) -> Array:
 			bad.append(rel)
 	return bad
 
-## Delete the snapshots `keep` does not list, and any over the disk cap. The deleted stamps.
+## Delete the snapshots `keep` does not list, and any over the disk cap (`over_cap` picks which). The deleted stamps.
 static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 	if DirAccess.dir_exists_absolute(backups_dir):   # a crashed snapshot's staging folder (prune runs on the snapshot's own thread, never beside one)
 		for d in DirAccess.get_directories_at(backups_dir):
@@ -210,7 +215,7 @@ static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 	var sizes := {}
 	for s in kept:
 		sizes[s] = size_of(backups_dir, s)
-	for s in BackupRules.over_cap(sizes, int(policy.get("max_bytes", BackupRules.DEFAULT_MAX_BYTES))):
+	for s in BackupRules.over_cap(sizes, int(policy.get("max_bytes", BackupRules.DEFAULT_MAX_BYTES)), now):
 		_remove_tree(backups_dir.path_join(s))
 		gone.append(s)
 	return gone
@@ -277,11 +282,14 @@ static func _put_back(save_dir: String, aside: String, moved: Array) -> void:
 
 ## Boot integrity: `[{ "path": rel, "why": "unparsable" | "bad_header", "restore_from": stamp or "" }]` for each broken
 ## world/player record (must parse as a JSON object) and region file (must carry `version` and `chunks`). `restore_from`
-## is the newest verified snapshot holding the same file whose copy is itself sound. Never repairs.
+## is the newest verified snapshot holding the same file whose copy is itself sound; one stamped later than `now` (the
+## clock was once wrong; < 0 = the system clock) is named only when no other holds it. Never repairs.
 ##
 ## #930: only the save's known file names are read (`checked_kind`), and a file that is gone by the time it is read
 ## (moved aside by a commit) is skipped, not reported. The server runs this on a worker thread after crash recovery.
-static func integrity_check(save_dir: String, backups_dir: String) -> Array:
+static func integrity_check(save_dir: String, backups_dir: String, now: int = -1) -> Array:
+	if now < 0:
+		now = int(Time.get_unix_time_from_system())
 	var problems: Array = []
 	var verified := {}   # stamp -> bool: each snapshot is hashed at most once per check
 	for rel in save_files(save_dir):
@@ -295,6 +303,8 @@ static func integrity_check(save_dir: String, backups_dir: String) -> Array:
 		var from := ""
 		var stamps := list(backups_dir)
 		stamps.reverse()
+		var later := func(s: String) -> bool: return BackupRules.unix_for(s) > now
+		stamps = stamps.filter(func(s: String) -> bool: return not later.call(s)) + stamps.filter(later)
 		for s in stamps:
 			if not FileAccess.file_exists(backups_dir.path_join(s).path_join(rel)):
 				continue

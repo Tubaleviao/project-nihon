@@ -72,7 +72,7 @@ static func keep(stamps: Array, policy: Dictionary, now: int) -> Array:
 static func _pick(newest_first: Array, span: int, offset: int, count: int, kept: Dictionary) -> void:
 	var seen := {}
 	for s in newest_first:
-		var slot := floori(float(unix_for(s) - offset) / float(span))
+		var slot := _slot(s, span, offset)
 		if seen.has(slot):
 			continue
 		if seen.size() >= count:
@@ -80,20 +80,39 @@ static func _pick(newest_first: Array, span: int, offset: int, count: int, kept:
 		seen[slot] = true
 		kept[s] = true
 
-## The stamps to delete so the total of `sizes` ({stamp: bytes}) fits `max_bytes`, oldest first, never the newest.
-static func over_cap(sizes: Dictionary, max_bytes: int) -> Array:
-	var stamps: Array = sizes.keys()
-	stamps.sort()   # oldest first
+## The stamps to delete so the total of `sizes` ({stamp: bytes}) fits `max_bytes`. The newest stamp not later than
+## `now` (the one just taken; `now` < 0 = no stamp is later) is never listed. Within that rule (Phase 384):
+## - the generations go last: first the older snapshots of a day that has a newer one, then of a week, then the oldest;
+## - stamps later than `now` are thinned apart from the real ones, from whichever side holds more, so neither a clock
+##   that was ahead nor one that is behind now lets one side push the other out.
+static func over_cap(sizes: Dictionary, max_bytes: int, now: int = -1) -> Array:
+	var past: Array = []
+	var future: Array = []
 	var total := 0
-	for s in stamps:
+	for s in sizes:
 		total += int(sizes[s])
+		(future if now >= 0 and unix_for(str(s)) > now else past).append(s)
+	past.sort()   # oldest first
+	future.sort()
 	var drop: Array = []
-	var i := 0
-	while total > max_bytes and i < stamps.size() - 1:
-		drop.append(stamps[i])
-		total -= int(sizes[stamps[i]])
-		i += 1
+	while total > max_bytes and past.size() + future.size() > 1:
+		var group := future if past.is_empty() or (not future.is_empty() and future.size() >= past.size()) else past
+		var victim: String = _victim(group)
+		group.erase(victim)
+		drop.append(victim)
+		total -= int(sizes[victim])
 	return drop
+
+## The stamp of `oldest_first` the cap drops next. Never the last one while there is another.
+static func _victim(oldest_first: Array) -> String:
+	for slot: Array in [[DAY, 0], [WEEK, WEEK_START]]:
+		for i in oldest_first.size() - 1:
+			if _slot(oldest_first[i], slot[0], slot[1]) == _slot(oldest_first[i + 1], slot[0], slot[1]):
+				return oldest_first[i]
+	return oldest_first[0]
+
+static func _slot(stamp: String, span: int, offset: int) -> int:
+	return floori(float(unix_for(stamp) - offset) / float(span))
 
 static func _days_in(year: int, month: int) -> int:
 	if month == 2:

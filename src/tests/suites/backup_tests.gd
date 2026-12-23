@@ -10,6 +10,7 @@ func register() -> void:
 	_run_test("backups: the policy keeps its hourly, daily and weekly picks and never the newest's loss", _test_rules_keep)
 	_run_test("backups 384: ten days of hourly snapshots hold hourly, daily and weekly generations", _test_rules_generations_384)
 	_run_test("backups 384: an outage keeps the snapshots from before it", _test_rules_gap_384)
+	_run_test("backups 384: the disk cap keeps generations and never drops the new snapshot", _test_cap_384)
 	_run_test("backups: stamps round-trip and bad ones are refused", _test_stamps)
 	_run_test("backups: a snapshot copies every save file and verifies; a live journal refuses it", _test_snapshot)
 	_run_test("backups: pruning respects the policy and the disk cap", _test_prune)
@@ -121,6 +122,53 @@ func _test_rules_gap_384() -> void:
 	var mixed := BackupRules.keep(before + ahead + [BackupRules.stamp_for(now)], policy, now)
 	assert_true(mixed.has(BackupRules.stamp_for(now)) and mixed.has(before[0]), "the real snapshots stay")
 	assert_true(mixed.filter(func(s: String) -> bool: return ahead.has(s)).size() <= 6 + 7 + 4, "and the future ones are pruned by the same policy")
+
+
+## Phase 384 — what the disk cap drops: the new snapshot never, the daily and weekly generations last.
+func _test_cap_384() -> void:
+	var now := BackupRules.unix_for("20261220-120000")
+	var sizes := {}
+	for h in 4:
+		sizes[BackupRules.stamp_for(now - h * 3600)] = 10
+	for d in [1, 2, 8]:
+		sizes[BackupRules.stamp_for(now - d * 86400)] = 10
+	var left := sizes.keys().filter(func(s: String) -> bool: return not BackupRules.over_cap(sizes, 40, now).has(s))
+	left.sort()
+	assert_eq(left, ["20261212-120000", "20261218-120000", "20261219-120000", "20261220-120000"], "the hours of today go before the days")
+	left = sizes.keys().filter(func(s: String) -> bool: return not BackupRules.over_cap(sizes, 20, now).has(s))
+	left.sort()
+	assert_eq(left, ["20261212-120000", "20261220-120000"], "then the older days of a week: last week stays")
+	# The clock was a year ahead: those stamps sort last, but the new one stays and the two sides share the cap.
+	var mixed := { BackupRules.stamp_for(now): 10, BackupRules.stamp_for(now - 3600): 10 }
+	for h in 6:
+		mixed[BackupRules.stamp_for(now + 365 * 86400 + h * 3600)] = 10
+	var drop := BackupRules.over_cap(mixed, 40, now)
+	assert_false(drop.has(BackupRules.stamp_for(now)) or drop.has(BackupRules.stamp_for(now - 3600)), "future stamps do not push real ones out")
+	assert_eq(drop.size(), 4, "down to the cap")
+	assert_eq(BackupRules.over_cap(mixed, 1, now).size(), 7, "a tiny cap leaves one")
+	assert_false(BackupRules.over_cap(mixed, 1, now).has(BackupRules.stamp_for(now)), "the new one")
+	# Through `prune`, on disk.
+	var root := _fresh_dir()
+	_fill(root)
+	var back := root.path_join("backups")
+	var save := root.path_join("save")
+	for t in [now + 365 * 86400, now + 366 * 86400, now]:
+		assert_eq(BackupStore.snapshot(save, back, BackupRules.stamp_for(t)), OK, "taken")
+	var one := BackupStore.size_of(back, BackupRules.stamp_for(now))
+	BackupStore.prune(back, { "hourly": 6, "daily": 7, "weekly": 4, "max_bytes": one }, now)
+	assert_eq(BackupStore.list(back), [BackupRules.stamp_for(now)], "the snapshot just taken survives the cap")
+	BackupStore._remove_tree(root)
+	# The boot check names a real snapshot before one stamped in the future.
+	root = _fresh_dir()
+	_fill(root)
+	back = root.path_join("backups")
+	save = root.path_join("save")
+	for t in [now - 86400, now + 365 * 86400]:
+		assert_eq(BackupStore.snapshot(save, back, BackupRules.stamp_for(t)), OK, "taken")
+	_put(save.path_join("world.json"), "{broken")
+	var report := BackupStore.integrity_check(save, back, now)
+	assert_eq(report[0]["restore_from"], BackupRules.stamp_for(now - 86400), "not the future one")
+	BackupStore._remove_tree(root)
 
 
 func _test_rules_keep() -> void:
