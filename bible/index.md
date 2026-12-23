@@ -142,6 +142,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Cement](entities/cement.md) — Ashite ground to a fine grey powder at a masonry bench
 - [Chest](entities/chest.md) — A plank box with a ferrite band and lock
 - [ChestnutHairDye](entities/chestnuthairdye.md) — A sealed flask of thornwood-tinted hair dye
+- [CookedFish](entities/cookedfish.md) — A fish roasted over a hearth
 - [Door](entities/door.md) — A plank door on ferrite hinges with a lock
 - [DuskfiberCloak](entities/duskfibercloak.md) — Hooded cloak woven from duskfiber bast
 - [DuskHairDye](entities/duskhairdye.md) — A sealed flask of grass-tinted hair dye
@@ -254,6 +255,9 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeChest](entities/recipechest.md) — Box eight thornwood planks and band them with a ferrite ingot, by hand
 - [RecipeChestnutHairDye](entities/recipechestnuthairdye.md) — Brew one flask of chestnut hair dye from aethermite dust and duskfiber
 - [RecipeConcrete](entities/recipeconcrete.md) — Cast two sacks of cement and one soil into four concrete at a masonry bench
+- [RecipeCookedCarp](entities/recipecookedcarp.md) — Roast a lake carp over a hearth until the skin crisps
+- [RecipeCookedMackerel](entities/recipecookedmackerel.md) — Roast a sea mackerel over a hearth until the skin crisps
+- [RecipeCookedTrout](entities/recipecookedtrout.md) — Roast a river trout over a hearth until the skin crisps
 - [RecipeDoor](entities/recipedoor.md) — Join six thornwood planks into a door on ferrite hinges, by hand
 - [RecipeDuskfiberCloak](entities/recipeduskfibercloak.md) — Weave three duskfiber strands into a duskfiber cloak at a carpentry bench
 - [RecipeDuskHairDye](entities/recipeduskhairdye.md) — Brew one flask of dusk hair dye from aethermite dust and duskfiber
@@ -399,6 +403,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [ClanTiers](entities/clantiers.md) — A clan's tier, from every building it owns wherever it stands, weighed by how durable and how rare each block's material is
 - [CombatCombos](entities/combatcombos.md) — Attack combos and hit timing: per weapon class the clip order, the window that keeps a chain going, the damage multiplier and impact time of each step, the stagger share and the knock-back of a struck target
 - [CombatSystem](entities/combatsystem.md) — Defines the rules governing all combat interactions — player vs creature, player vs player, and structure damage
+- [Consumables](entities/consumables.md) — What eating and drinking do: the effect of each edible item on health, the cooldown each kind of effect shares, and what a spoiled or broken one does
 - [CreaturePopulation](entities/creaturepopulation.md) — How many animals live in the world: the host's cap on live creatures and the ceiling on every species' per-chunk spawn chance
 - [DigBrushes](entities/digbrushes.md) — Which brush a dig makes: bare hands and each shovel or pick have a shape, a radius and the materials they cut; Mining skill grows the radius up to a cap; the rim is blended; yield is removed volume over a unit volume per material
 - [Equipment](entities/equipment.md) — Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table

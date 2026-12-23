@@ -8,7 +8,7 @@ name: Release
 # anything a release depends on (this workflow, the presets, the version, the changelog and its check,
 # the export playtest runner, the bot's gated steps and their boot gate, the native library). It uploads
 # the packages as a workflow artifact instead. A pull request that changes nothing but CHANGELOG.md and
-# the `config/version` line of project.godot (a release bump, `tools/version_only_change.sh`) runs only
+# the version in project.godot, package.json and its lock (a release bump, `tools/version_only_change.sh`) runs only
 # the version check: the tag's run builds and plays that same code minutes later.
 #
 # The native builds restore the SCons object caches that CI's native jobs save on main (same keys), so a
@@ -51,7 +51,7 @@ jobs:
 
       - name: Does this run build?
         # A tag or a manual run always builds. A pull request skips the builds when it only bumps the
-        # version: CHANGELOG.md, plus project.godot's config/version line. A failed diff builds.
+        # version: CHANGELOG.md, plus the version in project.godot, package.json and its lock. A failed diff builds.
         id: scope
         env:
           EVENT: ${{ github.event_name }}
@@ -72,13 +72,14 @@ jobs:
       - name: The tag matches the project version and has a changelog entry
         run: |
           tools/check_changelog.sh
-          tools/check_version.sh
           version="$(tools/check_changelog.sh --print-version)"
           echo "project.godot version: $version"
           if [ "$GITHUB_EVENT_NAME" = push ] && [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match application/config/version v$version"
             exit 1
           fi
+          # Only a pull request must be at the latest release or newer: a tag's or a manual run may rebuild an older one.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then tools/check_version.sh; else tools/check_version.sh --files-only; fi
 
       - name: The tag pins the newest art
         # Players' assets.pck is built from a release's assets-prod pin, so a tag must pin the private assets

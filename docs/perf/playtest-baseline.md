@@ -80,7 +80,7 @@ walk 59.8 / 41.3 / 42.6, craft 19.8 / 20.7 / 20.5, fight 12.2 / 11.6 / 12.2.
 Phase 174's numbers (walk 27.3 CI / 25.6 local, craft 22.6 / 27.1, fight 7.5 / 18.0, budgets 40 / 45 / 35)
 were taken on a spawn that changed every run: see "Process time (Phase 183)" below.
 
-p95 wall frame time on the same runs (llvmpipe): walk 95 ms, craft 120 ms, fight 104 ms. It is recorded
+p95 wall frame time on Phase 174's runs (2026-10-24, llvmpipe): walk 95 ms, craft 120 ms, fight 104 ms. It is recorded
 here and not gated: process is now about a quarter of the wall frame, so most of the frame is
 rendering (software) and engine work outside the scene tree's callbacks.
 

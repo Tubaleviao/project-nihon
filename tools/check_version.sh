@@ -3,7 +3,9 @@
 # `package-lock.json` must name the version of project.godot (`application/config/version`), and that version must be
 # the latest `v*` release tag or a newer one (a release PR bumps it before the tag exists).
 #
-#   tools/check_version.sh              # this repository, tags read from origin (local tags when it cannot be reached)
+#   tools/check_version.sh              # this repository, tags read from origin (local tags when it has none)
+#   tools/check_version.sh --files-only # only that the three files agree (a tag's or a manual release run,
+#                                       # which may rebuild an older release)
 #   tools/check_version.sh --self-test  # proves the check rejects each kind of mismatch
 set -uo pipefail
 
@@ -16,7 +18,7 @@ latest_of() {
   sed -nE 's#.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1
 }
 
-# check <dir> <latest tag's version>
+# check <dir> <latest tag's version, or --files-only>
 check() {
   local dir="$1" latest="$2" v got newest
   v="$(awk '/^\[/{ app = ($0 == "[application]") } app && /^config\/version=/{ sub(/^config\/version="/, ""); sub(/"$/, ""); print; exit }' "$dir/project.godot")"
@@ -28,6 +30,7 @@ check() {
       return 1
     fi
   done
+  if [ "$latest" = "--files-only" ]; then echo "check_version: $v everywhere"; return 0; fi
   [ -n "$latest" ] || { echo "check_version: no v* release tag to compare with" >&2; return 1; }
   newest="$(printf 'refs/tags/v%s\nrefs/tags/v%s\n' "$v" "$latest" | latest_of)"
   if [ "$newest" != "$v" ]; then
@@ -53,7 +56,9 @@ if [ "${1:-}" = "--self-test" ]; then
   expect 0 1.9.0 "a release PR's newer version was rejected"
   expect 1 1.11.0 "a version older than the latest release was accepted"
   expect 1 "" "a missing tag was accepted"
+  expect 0 --files-only "agreeing files were rejected by --files-only"
   write 1.10.0 0.0.1 1.10.0 1.10.0; expect 1 1.10.0 "a stale package.json was accepted"
+  expect 1 --files-only "--files-only accepted a stale package.json"
   write 1.10.0 1.10.0 0.0.1 1.10.0; expect 1 1.10.0 "a stale package-lock.json was accepted"
   write 1.10.0 1.10.0 1.10.0 0.0.1; expect 1 1.10.0 "a stale lock root was accepted"
   got="$(printf 'a\trefs/tags/v0.9.0\nb\trefs/tags/v0.10.0\nc\trefs/tags/v0.10.0^{}\nd\trefs/tags/v1.0.0-rc1\n' | latest_of)"
@@ -63,5 +68,7 @@ if [ "${1:-}" = "--self-test" ]; then
 fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tags="$(git -C "$root" ls-remote --tags origin 'v*' 2> /dev/null)" || tags="$(git -C "$root" show-ref --tags)"
+if [ "${1:-}" = "--files-only" ]; then check "$root" --files-only; exit; fi
+tags="$(git -C "$root" ls-remote --tags origin 'v*')" || echo "check_version: cannot read origin's tags, using local ones" >&2
+[ -n "$(latest_of <<< "$tags")" ] || tags="$(git -C "$root" show-ref --tags)"
 check "$root" "$(latest_of <<< "$tags")"
