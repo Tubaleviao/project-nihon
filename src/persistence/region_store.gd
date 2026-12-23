@@ -29,6 +29,7 @@ const SaveTxn := preload("res://src/persistence/save_txn.gd")
 const REGION_SIZE := 32
 const REGION_FORMAT_VERSION := 2
 const TerrainSliceScript := preload("res://src/terrain/terrain_slice.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
 ## Heights of a `gen` record are stored at this resolution (about 7 bytes each as JSON).
 const GEN_HEIGHT_STEP := TerrainSliceScript.GEN_HEIGHT_STEP
@@ -210,7 +211,7 @@ static func legacy_height_of(value: Variant) -> float:
 			var text := str(value)
 			if text.is_valid_float():
 				h = text.to_float()
-	return h if is_finite(h) else NAN
+	return h if VoxelConsts.edit_height_ok(h) else NAN   # Phase 398: a height outside the world is unreadable too
 
 ## True for the shapes `legacy_height_of` reads as a height.
 static func _is_legacy_height(value: Variant) -> bool:
@@ -235,6 +236,8 @@ static func overlay_entry(stored: Variant, entry: Dictionary) -> Dictionary:
 				# Phase 91 — a pre-Phase-41 bare height is not an op list; carry it as a typed `legacy`
 				# op, first, so `VoxelSlice` still migrates it against the tile's natural run.
 				old = [{ "op": LEGACY_OP, "height": legacy_height_of(old) }]
+			elif not old is Array:
+				Diag.warn("RegionStore: replacing an unreadable or out-of-world stored edit of tile '%s' (%s)" % [str(tile), str(old).left(40)])
 			if old is Array:
 				for op in old:
 					if ops_in.has(op):
@@ -543,19 +546,11 @@ func stage_region(region: Vector2i, chunks: Dictionary) -> Dictionary:
 	var target := path + SaveTxn.TMP_EXT if atomic_writes else path
 	if atomic_writes and fault.is_valid() and bool(fault.call("region_tmp")):
 		return { "err": ERR_CANT_CREATE, "ops": [] }
-	var file := FileAccess.open(target, FileAccess.WRITE)
-	if file == null:
-		var err := FileAccess.get_open_error()
-		Diag.error("RegionStore: cannot open %s for write — %s" % [target, error_string(err)])
-		return { "err": err, "ops": [] }
-	var wrote := file.store_string(JSON.stringify({ "version": REGION_FORMAT_VERSION, "chunks": chunks }))
-	file.close()
-	if not wrote:
-		# A short write (disk full) must not reach the live file: drop the temp and fail the region.
-		Diag.error("RegionStore: cannot write %s" % target)
-		if atomic_writes:
-			DirAccess.remove_absolute(target)
-		return { "err": ERR_FILE_CANT_WRITE, "ops": [] }
+	# A short write (disk full) must not reach the live file: `write_tmp` drops the temp and the region fails.
+	var text := JSON.stringify({ "version": REGION_FORMAT_VERSION, "chunks": chunks })
+	var werr: int = SaveTxn.write_tmp(target, text, fault) if atomic_writes else SaveTxn.write_bytes(target, text.to_utf8_buffer(), fault)
+	if werr != OK:
+		return { "err": werr, "ops": [] }
 	if not atomic_writes:
 		return { "err": OK, "ops": [] }
 	return { "err": OK, "ops": [{ "path": path, "tmp": target, "kind": "region" }] }

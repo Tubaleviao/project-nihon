@@ -8,6 +8,11 @@ Each report is a `--playtest-bot --playtest-no-budget` run. A step fails when th
 of its p95 process time exceeds budget * 1.25 (docs/perf/playtest-budget.json), so one noisy run on a
 shared runner does not fail an unrelated PR. Also fails when the native builder was not loaded.
 
+GitHub hands out runners of two speeds, and the slow ones read walk at 1.4x and craft at 2x the fast ones on
+the same commit. The runs measure their own machine: the record flight (near ring off, every chunk at full
+detail) is the same work on every run, so when the median of its worker ms per crossing is over the budget
+file's `slow_runner.record_worker_ms_over`, the steps named in that table are held to its budgets instead.
+
 Phase 189: also fails when the median over the runs of the flight step's collision and contents ms per
 attached chunk (`flight.near_ms_per_attach`, the phases the near ring removes) is over FLIGHT_MAX_SHARE of
 the median of its record flight, flown in the same run with the near ring off, i.e. the Phase 187 behaviour
@@ -19,11 +24,12 @@ Phase 190: also fails when the median worker ms per local chunk crossing of the 
 (`flight.worker_ms_per_crossing`, coarse chunks beyond the near ring) is over FLIGHT_WORKER_MAX_SHARE of the
 record flight's (`flight.record_worker_ms_per_crossing`, every chunk at full detail, i.e. Phase 189).
 
-Phase 263: also fails when the median over the runs of a step's edit-to-visible p95 time
-(`edit_visible.ms_p95`, from a dig's completion to its chunk's mesh attached) is over its budget, or a step named
+Phase 263: also fails when the median over the runs of a step's median edit-to-visible time
+(`edit_visible.ms_p50`, from a dig's completion to its chunk's mesh attached) is over its budget, or a step named
 there recorded no edit. The budget file's `edit_visible` table names it in frames at a target rate
 (`{ "target_fps": 60, "frames": { "mine": 2 } }`: 33.3 ms). PR #648 review: the time is gated, not the frames
-counted, because a main-thread build attaches in the frame it was asked for however long that frame is.
+counted, because a main-thread build attaches in the frame it was asked for however long that frame is. The p95 of
+the five or six edits a run makes is its worst one, which one runner stall decides, so it is printed, not gated.
 """
 import json
 import os
@@ -50,15 +56,32 @@ def bot_const(name, source=None):
 FLIGHT_MAX_SHARE = bot_const("FLIGHT_MAX_SHARE")
 FLIGHT_WORKER_MAX_SHARE = bot_const("FLIGHT_WORKER_MAX_SHARE")
 EDIT_VISIBLE_KEY = "edit_visible"
+SLOW_RUNNER_KEY = "slow_runner"
+
+
+def slow_runner_budgets(reports, budgets):
+    """The slow-runner budgets when the runs' own reference work says the machine is slow, else {}."""
+    table = budgets.get(SLOW_RUNNER_KEY, {})
+    refs = [s["flight"]["record_worker_ms_per_crossing"] for r in reports for s in r["steps"]
+            if s["step"] == "flight" and s.get("flight", {}).get("record_crossings", 0) > 0
+            and "record_worker_ms_per_crossing" in s["flight"]]
+    if not table or not refs:
+        return {}
+    ref, over = statistics.median(refs), float(table["record_worker_ms_over"])
+    slow = ref > over
+    print(f"runner: {'slow' if slow else 'normal'} (full-detail worker {ref:.1f} ms per crossing, slow over {over:.0f} ms)")
+    return {k: v for k, v in table.items() if k != "record_worker_ms_over"} if slow else {}
 
 
 def check(reports, budgets):
     failures = []
     if not all(r.get("native_builder") is True for r in reports):
         failures.append("native_builder is not true in every report (the GDScript fallback ran)")
+    slow = slow_runner_budgets(reports, budgets)
     for step, budget in budgets.items():
         if isinstance(budget, dict):
-            continue  # a table of its own (Phase 263: edit_visible)
+            continue  # a table of its own (edit_visible, slow_runner)
+        budget = slow.get(step, budget)
         p95s = [s["process_ms"]["p95"] for r in reports for s in r["steps"] if s["step"] == step]
         if not p95s:
             failures.append(f"step {step} is in no report")
@@ -136,8 +159,9 @@ def check_edit_visible(reports, budgets):
             failures.append(f"step {step}: no report recorded an edit-to-visible time")
             continue
         med = statistics.median(e["frames_p95"] for e in recs)
-        ms = statistics.median(e["ms_p95"] for e in recs)
-        line = (f"{step}: median edit-to-visible p95 {med:.0f} frames / {ms:.1f} ms of {len(recs)} runs "
+        ms = statistics.median(e["ms_p50"] for e in recs)
+        p95 = statistics.median(e["ms_p95"] for e in recs)
+        line = (f"{step}: median edit-to-visible {ms:.1f} ms of {len(recs)} runs (p95 {med:.0f} frames / {p95:.1f} ms) "
                 f"(queue {statistics.median(e['queue_ms_p95'] for e in recs):.1f} ms, "
                 f"build {statistics.median(e['build_ms_p95'] for e in recs):.1f} ms; "
                 f"limit {limit:.1f} ms, {frames} frames at {fps:.0f} Hz)")
@@ -145,7 +169,7 @@ def check_edit_visible(reports, budgets):
         if os.environ.get("GITHUB_ACTIONS") == "true":
             print(f"::notice title=Edit to visible::{line}")
         if ms > limit:
-            failures.append(f"step {step}: median edit-to-visible p95 {ms:.1f} ms is over {limit:.1f} ms "
+            failures.append(f"step {step}: median edit-to-visible {ms:.1f} ms is over {limit:.1f} ms "
                             f"({frames} frames at {fps:.0f} Hz)")
     return failures
 
@@ -192,9 +216,10 @@ def self_test():
         if (not check_flight_worker(reports)) != ok:
             print(f"self-test: the flight worker gate got '{name}' wrong")
             bad += 1
-    def edit(frames, edits=6, ms=None):
+    def edit(frames, edits=6, ms=None, p95=None):
+        ms = frames * 16.0 if ms is None else ms
         return {"steps": [{"step": "mine", "edit_visible": {
-            "edits": edits, "frames_p95": frames, "ms_p95": frames * 16.0 if ms is None else ms,
+            "edits": edits, "frames_p95": frames, "ms_p50": ms, "ms_p95": ms if p95 is None else p95,
             "queue_ms_p95": 0.0, "build_ms_p95": 5.0}}]}
     table = {"walk": 18, EDIT_VISIBLE_KEY: {"target_fps": 60, "frames": {"mine": 2}}}
     edit_cases = [
@@ -204,12 +229,29 @@ def self_test():
         ("one frame of 60 ms (a long main-thread build)", [edit(1, ms=60.0), edit(1, ms=55.0), edit(1, ms=70.0)], False),
         ("one frame of 34 ms, just over two frames at 60 Hz", [edit(1, ms=34.0)] * 3, False),
         ("two frames of 15 ms each", [edit(2, ms=30.0)] * 3, True),
+        ("a stall on one edit of two runs", [edit(1, ms=9.0, p95=60.0), edit(1, ms=9.0), edit(1, ms=9.0, p95=56.0)], True),
         ("no edit recorded", [edit(1, 0)], False),
         ("no mine step", [{"steps": []}], False),
     ]
     for name, reports, ok in edit_cases:
         if (not check_edit_visible(reports, table)) != ok:
             print(f"self-test: the edit-to-visible gate got '{name}' wrong")
+            bad += 1
+    def steps(walk, craft, ref):
+        return {"native_builder": True, "steps": [
+            {"step": "walk", "process_ms": {"p95": walk}}, {"step": "craft", "process_ms": {"p95": craft}},
+            {"step": "flight", "flight": {"record_crossings": 30, "record_worker_ms_per_crossing": ref}}]}
+    speeds = {"walk": 18, "craft": 24, SLOW_RUNNER_KEY: {"record_worker_ms_over": 115, "walk": 22, "craft": 38}}
+    speed_cases = [
+        ("a fast runner inside its budgets", [steps(18, 21, 90)] * 3, True),
+        ("a slow runner inside its budgets", [steps(25, 43, 130)] * 3, True),
+        ("a fast runner at the slow runner's times", [steps(25, 43, 90)] * 3, False),
+        ("a slow runner twice as slow again", [steps(25, 86, 130)] * 3, False),
+        ("one slow reference of three", [steps(18, 43, 130), steps(18, 43, 90), steps(18, 43, 90)], False),
+    ]
+    for name, reports, ok in speed_cases:
+        if (not check(reports, speeds)) != ok:
+            print(f"self-test: the process-time gate got '{name}' wrong")
             bad += 1
     if any("edit_visible" in f for f in check([{"native_builder": True, "steps": [
             {"step": "walk", "process_ms": {"p95": 1.0}}]}], table)):

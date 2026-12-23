@@ -1,9 +1,8 @@
 extends Node
 ## Game root — integration layer that owns all slices and wires them together.
 ##
-## Slices communicate exclusively through GameBus signals. This script
-## instantiates slices, sets cross-slice references that cannot travel the bus,
-## and drives the startup sequence (tests → GameData check → terrain boot).
+## Slices communicate exclusively through GameBus signals. This script instantiates slices, sets cross-slice
+## references that cannot travel the bus, and drives the startup (tests → GameData check → terrain boot).
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const RebaseDriver := preload("res://src/terrain/rebase_driver.gd")
 const Diag := preload("res://src/core/diag.gd")
@@ -64,7 +63,7 @@ const BedSlice := preload("res://src/world/bed_slice.gd")
 const SettlementWiring := preload("res://src/settlement/settlement_wiring.gd")
 const ClanWiring := preload("res://src/clan/clan_wiring.gd")
 const StructureWiring := preload("res://src/structure/structure_wiring.gd")
-const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd")
+const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const WritingWiring := preload("res://src/technology/writing_wiring.gd")
 const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
@@ -95,7 +94,7 @@ var _tutorial_wiring := TutorialWiring.new()
 var _settlement_wiring := SettlementWiring.new()
 var _clan_wiring := ClanWiring.new()
 var _structure_wiring := StructureWiring.new()
-var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new()   # Phase 322
+var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _consumable_wiring := ConsumableWiring.new()   # Phase 322
 var _station_wiring := StationWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
 var _writing_wiring := WritingWiring.new()
 var _crafting_wiring := CraftingWiring.new()
@@ -272,7 +271,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
@@ -630,6 +629,7 @@ func _build_and_boot() -> void:
 	_boot_wiring.prepare_stress_role()
 	_boot_wiring.prepare_playtest_bot()
 	_menu_wiring.apply_world(); _boot_wiring.apply_save_dir()   # Phase 298 — `--save-dir`
+	if _boot_wiring.refuse_unreadable_world(): return   # Phase 383
 	await preload("res://src/core/bake_boot.gd").new(self).warm()   # Phase 302 — bake off the main thread, progress screen
 	_boot_world()
 	_boot_wiring.start_stress_recorder()

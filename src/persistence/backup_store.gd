@@ -100,13 +100,10 @@ static func stage(save_dir: String, backups_dir: String, stamp: String, journals
 			return ERR_BUSY if not FileAccess.file_exists(save_dir.path_join(rel)) else rerr
 		var target := staging.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
-		var out := FileAccess.open(target, FileAccess.WRITE)
-		if out == null:
-			var err := FileAccess.get_open_error()
+		var err := SaveTxn.write_bytes(target, bytes)   # Phase 383: a short copy is not a snapshot
+		if err != OK:
 			_remove_tree(staging)
 			return err
-		out.store_buffer(bytes)
-		out.close()
 		manifest[rel] = { "size": bytes.size(), "sha256": _sha(bytes) }
 		if mid_copy.is_valid():
 			mid_copy.call()
@@ -116,14 +113,10 @@ static func stage(save_dir: String, backups_dir: String, stamp: String, journals
 	if SaveTxn.commits != commits_before or _journal_live(journals):
 		_remove_tree(staging)
 		return ERR_BUSY
-	var mf := FileAccess.open(staging.path_join(MANIFEST), FileAccess.WRITE)
-	if mf == null:
-		var merr := FileAccess.get_open_error()
+	var merr := SaveTxn.write_bytes(staging.path_join(MANIFEST), JSON.stringify({ "version": 1, "files": manifest }).to_utf8_buffer())
+	if merr != OK:
 		_remove_tree(staging)
-		return merr
-	mf.store_string(JSON.stringify({ "version": 1, "files": manifest }))
-	mf.close()
-	return OK
+	return merr
 
 ## Rename a staged snapshot into place. ERR_DOES_NOT_EXIST when nothing is staged under `stamp`.
 static func promote(backups_dir: String, stamp: String) -> int:
@@ -274,7 +267,7 @@ static func _live_files(save_dir: String) -> Array:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".json"):
 				continue
-			if f.ends_with(".journal") or f.ends_with(".bak") or f.ends_with(".tmp"):
+			if f.ends_with(".journal") or f.ends_with(".bak") or f.ends_with(".tmp") or f.ends_with(SaveTxn.PREV_EXT):
 				out.append(sub + f)
 	return out
 

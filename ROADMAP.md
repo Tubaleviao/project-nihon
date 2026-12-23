@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341, 398, 400 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,49 +40,45 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 382 | Trades cannot create or steal goods |
-| 2 | 383 | A world that cannot be read is never overwritten |
-| 3 | 384 | Backups that keep days and weeks |
-| 4 | 385 | The host checks where players go and what they reach |
-| 5 | 386 | A disconnect saves the newest state, on both sides |
-| 6 | 387 | The planet bake loads once per world |
-| 7 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 8 | 370 | A shovel digs a handful, not a cartload |
-| 9 | 371 | E skins a carcass |
-| 10 | 372 | Every gathered item shows in the chat |
-| 11 | 373 | A small sign when experience is earned |
-| 12 | 374 | Respawn moves to the game options |
-| 13 | 375 | The Barber opens only at a Stylist Bench |
-| 14 | 376 | Your bed and your benches on the world map |
-| 15 | 377 | A dead creature lies on its side |
-| 16 | 378 | A skinned carcass leaves its bones |
-| 17 | 379 | A smaller head |
-| 18 | 380 | A forge that looks like a forge |
-| 19 | 381 | Tools and weapons held the way they are held |
-| 20 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 21 | 390 | Shared state stays bounded |
-| 22 | 391 | A clan's chests and doors belong to the clan |
-| 23 | 392 | A server list you can trust |
-| 24 | 393 | Gates that gate |
-| 25 | 394 | Keys and handshakes, hardened |
-| 26 | 395 | Traders see their pack after a trade |
-| 27 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 28 | 397 | Client strings are throttled and parsed safely |
-| 29 | 398 | Native edge cases, proven or closed |
-| 30 | 399 | Workflow hygiene |
-| 31 | 400 | Docs that match the repository |
-| 32 | 341 | Eating, drinking and cooking: food and potions do something |
-| 33 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 34 | 338 | Farming: tilled soil, seeds and a harvest |
-| 35 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 36 | 348 | Creatures keep hours: day, night and dusk activity |
-| 37 | 350 | Light in the dark: torches, campfires and lanterns |
-| 38 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 39 | 345 | Blocking players and letters to offline friends |
-| 40 | 346 | Rebind every control from the controls window |
-| 41 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 42 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 43 | 351 | Signs: placed boards that carry a short text |
-| 44 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 384 | Backups that keep days and weeks |
+| 3 | 385 | The host checks where players go and what they reach |
+| 4 | 386 | A disconnect saves the newest state, on both sides |
+| 5 | 387 | The planet bake loads once per world |
+| 6 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 7 | 370 | A shovel digs a handful, not a cartload |
+| 8 | 371 | E skins a carcass |
+| 9 | 372 | Every gathered item shows in the chat |
+| 10 | 373 | A small sign when experience is earned |
+| 11 | 374 | Respawn moves to the game options |
+| 12 | 375 | The Barber opens only at a Stylist Bench |
+| 13 | 376 | Your bed and your benches on the world map |
+| 14 | 377 | A dead creature lies on its side |
+| 15 | 378 | A skinned carcass leaves its bones |
+| 16 | 379 | A smaller head |
+| 17 | 380 | A forge that looks like a forge |
+| 18 | 381 | Tools and weapons held the way they are held |
+| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 20 | 390 | Shared state stays bounded |
+| 21 | 391 | A clan's chests and doors belong to the clan |
+| 22 | 392 | A server list you can trust |
+| 23 | 393 | Gates that gate |
+| 24 | 394 | Keys and handshakes, hardened |
+| 25 | 395 | Traders see their pack after a trade |
+| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 27 | 397 | Client strings are throttled and parsed safely |
+| 28 | 399 | Workflow hygiene |
+| 29 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 30 | 338 | Farming: tilled soil, seeds and a harvest |
+| 31 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 32 | 348 | Creatures keep hours: day, night and dusk activity |
+| 33 | 350 | Light in the dark: torches, campfires and lanterns |
+| 34 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 35 | 345 | Blocking players and letters to offline friends |
+| 36 | 346 | Rebind every control from the controls window |
+| 37 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 38 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 39 | 351 | Signs: placed boards that carry a short text |
+| 40 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -1923,6 +1919,17 @@ Filed by autopilot on 2026-12-16. The fabric has food and potions (`FieldRations
 brewing potions, and Phase 338's crops are to be "edible or cookable through the existing food rules", but no runtime
 code eats, drinks or cooks anything: no use intent, no effect, no cooking recipe. A catch or a potion is only weight.
 
+**Done (2026-12-22).** `Consumables` (`fabric/gameplay/consumables.js`, checked by `tools/check_consumables.js` in CI)
+gives each edible item its effect, its cooldown and what a spoiled one does. A raw trout, carp or mackerel cooks into
+one `CookedFish` (18 health against 4 or 5 raw) at a hearth; the recipes come with Basic Carpentry and the `cooking`
+domain trains Alchemy. The host's `ConsumableSlice` checks the rate, the body, the pack and the cooldown, takes one
+unit and heals or poisons the body it simulates; a heal over time ends on death and nothing is saved. A player eats with
+E when nothing else is in reach and the selected hotbar box holds food, or with Use on the item. A heal at full
+health is refused and the food kept. Stacked items carry no per-unit condition yet, so no food in a pack can be
+spoiled and no potion broken in play: those rules are in the table and tested, and wait for that condition. The HUD's status line
+counts a running effect down. Stamina and void resistance have no runtime system, so those recipes are listed with the
+reason; no shipped item has a `regen` effect yet, but the factor is applied to rest. Harness step: `eat_cooked_fish`.
+
 - Fabric: a `consumables` table (`fabric/gameplay/consumables.js`): per edible item its effect (`heal` an amount, or
   `heal_over_time` an amount over seconds, or a `regen` factor on the Phase 159 rest regeneration (`GestureRules.regen_amount`) for a duration), a
   shared cooldown per effect kind (the potions brewed by `RecipeHealthPotion`, `RecipeStaminaPotion` and
@@ -3024,6 +3031,15 @@ Two Critical findings of the 2026-12-22 review. A negative quantity in an offer 
 
 A corrupt `world.json` boots a fresh world that the first save then overwrites (stations, clans, structures, chests and the roster are lost), and a failed write still replaces the good file. Review of 2026-12-22, issues #946, #956.
 
+Done: `PersistenceSlice.world_unreadable` tells an unreadable `world.json` (there, but not a non-empty JSON object) from
+a missing one. `BootWiring.refuse_unreadable_world` stops the boot before the bake: a dedicated server exits 1, a world
+opened from the menu returns there, and the log names the newest verified snapshot (`--restore-backup`) and the record
+the last save replaced. No world save or save job writes while the record is unreadable. Every save file goes through
+`SaveTxn.write_bytes`, which reads the length back before any rename. The replaced world record is kept as
+`world.json.prev` until the next good save (its own name, because recovery restores or sweeps a `.bak`). No fsync:
+Godot 4.7 has no binding for it, so a machine power loss can still tear the newest file; the boot check and `.prev` are
+what remain then.
+
 - `_read_json` tells a missing file from an unreadable one. An unreadable world refuses to boot with a clear log line (or restores the newest good backup, behind a flag), and is never overwritten.
 - Every `store_*` result is checked; the temp file is renamed only after a successful flush (fsync where the platform has it); the `.bak` is kept until the next good save.
 
@@ -3171,6 +3187,8 @@ Log lines that carry client strings are unthrottled, and `int()`/`float()` on no
 
 Unproven: a bad cache entry can free physics shapes off the main thread; an unbounded buffer can come from a damaged save; fused multiply-adds on arm64 may break bit-parity. Review of 2026-12-22, issues #972.
 
+**Done (2026-12-22).** Shapes: real. A cached chunk entry with a bad part after a good one made shapes on the worker and freed them there; `DiskChunkCache.decode` now checks everything, the heightmap's size included, before it makes the first shape. Buffers: real. An edit's height from a save (or a host's manifest) was never bounded, and the smooth mesher samples a column over its whole span; edits outside -100 m to 10,000 m are dropped with a warning, old bare heights and a packet's edit span too (chunk records and cache entries already had caps). Fused multiply-adds: ruled out on what ships. No arm64 library is built, so arm64 runs the GDScript reference; `-ffp-contract=off` closes the risk at the build, the reason is recorded in `native/README.md`, and a test fails if an arm64 library is listed without a parity job.
+
 - Each is proven with a test or ruled out with a recorded reason; shape frees deferred to the main thread; buffer sizes from saves capped; `-ffp-contract=off` for the native build.
 
 **Acceptance criteria**
@@ -3188,6 +3206,8 @@ Actions still on Node 20 (end-of-life); mutable action tags and no Dependabot; a
 ## Phase 400 — Docs that match the repository
 
 README Status still says "220+ phases"; #817 is open though Pages and Discussions are live; the perf baseline doc is stale; `package.json` says 0.0.1 instead of 0.4.0. Review of 2026-12-22, issues #974.
+
+**Done (2026-12-22).** `package.json` and its lock say 0.4.0, and `tools/check_version.sh` (CI, and the release workflow's first job) fails when they differ from `project.godot`; CI and the release dry run of a pull request also fail when that version is older than the latest `v*` release tag (a tag's or a manual run skips that, so an older release can be rebuilt); a release PR's newer version passes, and the release fast path now accepts the two JSON version lines. The README Status and the playtest baseline's measured column are current. Pages and Discussions are live (the wiki answers 200, `PAGES_ENABLED` is true), so #817 closes.
 
 - Update each; close #817; a check that `package.json` matches the latest release tag.
 
