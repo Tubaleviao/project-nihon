@@ -262,6 +262,13 @@ func _test_playtest_budget_gate() -> void:
 	for n in ["walk", "craft", "fight"]:
 		assert_true(table.has(n), "the budget table covers %s" % n)
 		assert_true(md.contains("| %s | %d |" % [n, int(table.get(n, -1))]), "playtest-baseline.md lists the %s budget" % n)
+	# The slow-runner table: read by the CI gate only, looser than the normal budgets, mirrored in the document.
+	var slow: Dictionary = table.get("slow_runner", {})
+	assert_true(md.contains("(%d ms) it holds" % int(slow.get("record_worker_ms_over", -1))), "playtest-baseline.md names the slow-runner line")
+	for n in ["walk", "craft"]:
+		assert_true(float(slow.get(n, 0.0)) > float(table[n]), "a slow runner's %s budget is over the normal one" % n)
+		assert_true(md.contains("%s %d ms (limit" % [n, int(slow.get(n, -1))]), "playtest-baseline.md lists the slow-runner %s budget" % n)
+	assert_eq(Bot.budget_failures(steps, { "slow_runner": slow }), [], "the slow-runner table is not read as a step")
 
 ## Phase 150 — the bot plays through the bus and the player's own keys: no direct slice mutation.
 func _test_playtest_bot_uses_intents() -> void:
