@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -69,19 +69,18 @@ work in order.
 | 28 | 398 | Native edge cases, proven or closed |
 | 29 | 399 | Workflow hygiene |
 | 30 | 400 | Docs that match the repository |
-| 31 | 341 | Eating, drinking and cooking: food and potions do something |
-| 32 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 33 | 338 | Farming: tilled soil, seeds and a harvest |
-| 34 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 35 | 348 | Creatures keep hours: day, night and dusk activity |
-| 36 | 350 | Light in the dark: torches, campfires and lanterns |
-| 37 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 38 | 345 | Blocking players and letters to offline friends |
-| 39 | 346 | Rebind every control from the controls window |
-| 40 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 41 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 42 | 351 | Signs: placed boards that carry a short text |
-| 43 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 31 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 32 | 338 | Farming: tilled soil, seeds and a harvest |
+| 33 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 34 | 348 | Creatures keep hours: day, night and dusk activity |
+| 35 | 350 | Light in the dark: torches, campfires and lanterns |
+| 36 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 37 | 345 | Blocking players and letters to offline friends |
+| 38 | 346 | Rebind every control from the controls window |
+| 39 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 40 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 41 | 351 | Signs: placed boards that carry a short text |
+| 42 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -1921,6 +1920,15 @@ Filed by autopilot on 2026-12-16. The fabric has food and potions (`FieldRations
 `items/food.js`, the three fish of Phase 322, which are "edible, and good cooked"), Alchemy recipes grant XP for
 brewing potions, and Phase 338's crops are to be "edible or cookable through the existing food rules", but no runtime
 code eats, drinks or cooks anything: no use intent, no effect, no cooking recipe. A catch or a potion is only weight.
+
+**Done (2026-12-22).** `Consumables` (`fabric/gameplay/consumables.js`, checked by `tools/check_consumables.js` in CI)
+gives each edible item its effect, its cooldown and what a spoiled one does. A raw trout, carp or mackerel cooks into
+one `CookedFish` (18 health against 4 or 5 raw) at a hearth; the recipes come with Basic Carpentry and the `cooking`
+domain trains Alchemy. The host's `ConsumableSlice` checks the rate, the body, the pack and the cooldown, takes one
+unit and heals or poisons the body it simulates; a heal over time ends on death and nothing is saved. A player eats with
+E when nothing else is in reach and the selected hotbar box holds food, or with Use on the item. The HUD's status line
+counts a running effect down. Stamina and void resistance have no runtime system, so those recipes are listed with the
+reason; no shipped item has a `regen` effect yet, but the factor is applied to rest. Harness step: `eat_cooked_fish`.
 
 - Fabric: a `consumables` table (`fabric/gameplay/consumables.js`): per edible item its effect (`heal` an amount, or
   `heal_over_time` an amount over seconds, or a `regen` factor on the Phase 159 rest regeneration (`GestureRules.regen_amount`) for a duration), a
