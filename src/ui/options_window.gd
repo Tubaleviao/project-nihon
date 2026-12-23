@@ -55,7 +55,7 @@ func _init() -> void:
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 	_tabs = TabContainer.new()
-	_tabs.custom_minimum_size = Vector2(0, 440)   # Phase 336 friend presence toggle + Phase 337 key backup rows
+	_tabs.custom_minimum_size = Vector2(0, 540)   # every Game tab row fits; with the frame, still inside a 648 px viewport
 	box.add_child(_tabs)
 	for t in TABS:
 		var page := VBoxContainer.new()
