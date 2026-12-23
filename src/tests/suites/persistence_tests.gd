@@ -4,6 +4,8 @@ const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 ## Phase 133 — the persistence tests, moved unchanged from the old single-file suite.
 
 
+const RoadRules := preload("res://src/roads/road_rules.gd")
+
 func register() -> void:
 	_run_test("persistence: an edit whose height is outside the world is dropped, so no column asks for a huge buffer (Phase 398)", _test_edit_heights_bounded)
 	_run_test("regions: an async read runs off the main thread and a chunk waits for it", _test_region_async_read_off_main)
@@ -2770,6 +2772,21 @@ func _test_edit_heights_bounded() -> void:
 	assert_true(is_nan(RegionStoreScript.legacy_height_of(1.0e12)) and is_nan(RegionStoreScript.legacy_height_of("-1e12")), "an old save's bare height too")
 	assert_eq(RegionStoreScript.legacy_height_of(12.5), 12.5, "a real one reads")
 	assert_true(NetworkingSlice.NetPackets.edit_span_of({ "edit_span": [1, 2, 0.0, 1.0e12] }).is_empty(), "and the span a packet names")
+	# The host's road and settle changes name heights too: a client refuses them outside the world.
+	var road := ""
+	var loose := ""
+	for id in GameData.MATERIALS:
+		if road == "" and RoadRules.is_road_material(str(id)):
+			road = str(id)
+		if loose == "" and v.is_granular(str(id)):
+			loose = str(id)
+	assert_true(bool(v._apply_edit("fill", Vector3(0.25, 1.0, 0.25), Vector3(0.0, 8.0, 0.0), loose)["applied"]), "ground to work on")
+	for bad in [1.0e12, INF, NAN]:
+		assert_true(not bool(v._apply_edit(RoadRules.OP, Vector3(0.25, bad, 0.25), Vector3.UP, road)["applied"]), "a road at %s is refused" % bad)
+		assert_true(not bool(v._apply_edit("settle", Vector3(0.25, bad, 0.25), Vector3(bad, 0.0, 0.0), loose)["applied"]), "a fall from %s is refused" % bad)
+		assert_true(not bool(v._apply_edit("settle", Vector3(0.25, 2.0, 0.25), Vector3(3.0, bad, 0.0), loose)["applied"]), "a fall to %s is refused" % bad)
+	assert_true(bool(v._apply_edit(RoadRules.OP, Vector3(0.25, 2.0, 0.25), Vector3.UP, road)["applied"]), "a road at a real height is laid")
+	assert_true(bool(v._apply_edit("settle", Vector3(0.25, 2.0, 0.25), Vector3(3.0, 1.0, 0.0), loose)["applied"]), "a real fall applies")
 	# A legacy stack longer than the world is tall reaches no further than the world does.
 	var stack: Array = []
 	stack.resize(100000)

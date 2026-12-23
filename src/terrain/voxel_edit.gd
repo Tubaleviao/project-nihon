@@ -991,6 +991,9 @@ func _apply_settle(position: Vector3, normal: Vector3, material: String) -> Dict
 	var from_top := normal.x
 	var to_bottom := normal.y
 	var height := from_top - from_bottom
+	# Phase 398: the host names all three heights; NaN passes every comparison below, so check them first.
+	if not VoxelConsts.edit_height_ok(from_bottom) or not VoxelConsts.edit_height_ok(from_top) or not VoxelConsts.edit_height_ok(to_bottom):
+		return { "applied": false }
 	if height <= 0.0 or to_bottom >= from_bottom or to_bottom < s.BEDROCK_DEPTH or from_top > s.build_ceiling() or material == "":
 		return { "applied": false }
 	if not s.is_granular(material):
