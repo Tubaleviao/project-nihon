@@ -115,3 +115,15 @@ static func try_cast(event: InputEvent, alive: bool, inventory: Node, facing: Ve
 	var ahead := facing * preload("res://src/world/fishing_rules.gd").reach()
 	GameBus.fish_intent.emit("cast", { "dx": ahead.x, "dz": ahead.y }, "")
 	return true
+
+## Phase 341 — the interact key with nothing to act on and no rod to cast eats or drinks what the selected hotbar box
+## holds (`ConsumableWiring` reads the box; nothing is sent when it holds no food or drink). Shift+E and Ctrl+E are the
+## pick-lock and hit chords, so a near miss on a door must not eat instead.
+static func try_use(event: InputEvent, alive: bool) -> bool:
+	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+		return false
+	var key := event as InputEventKey
+	if (key.shift_pressed and key.keycode != KEY_SHIFT) or (key.ctrl_pressed and key.keycode != KEY_CTRL):
+		return false
+	GameBus.hotbar_use_requested.emit()
+	return true

@@ -361,6 +361,7 @@ module.exports = {
       stackable: { type: 'boolean', description: 'False; one hearth per slot', defaultValue: false },
       shape: itemShape({ archetype: 'hearth', parts: { base: 'Ferrite', fuel: 'Thornwood' } }),
       durability: { type: 'integer', description: 'Structural integrity', defaultValue: 500 },
+      tier: { type: 'string', description: 'Gear tier of a hearth (Phase 229): the highest recipe tier cooked at it (Phase 341)', defaultValue: 'novice' },
     },
     relations: {
       plank: { name: 'plank', kind: 'hasOne', target: 'ThornwoodPlank' },
