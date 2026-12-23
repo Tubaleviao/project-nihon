@@ -7,6 +7,7 @@ extends RefCounted
 ## A delta goes to the client at every autosave and at shutdown (`issue_all`). The issuer state (sequence and
 ## baselines per player key) and the import ledger live in `portability.json` beside the host's save.
 
+const SaveTxn := preload("res://src/persistence/save_txn.gd")
 const Diag := preload("res://src/core/diag.gd")
 const ProgressDelta := preload("res://src/networking/progress_delta.gd")
 const CharacterImport := preload("res://src/networking/character_import.gd")
@@ -136,12 +137,7 @@ func _save() -> void:
 	if dir == "":
 		return
 	DirAccess.make_dir_recursive_absolute(dir)
-	var f := FileAccess.open(_path() + ".tmp", FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify({ "issuer": _issuer, "import": importer.to_save() }))
-	f.close()
-	DirAccess.rename_absolute(_path() + ".tmp", _path())
+	SaveTxn.replace_text(_path(), JSON.stringify({ "issuer": _issuer, "import": importer.to_save() }))
 
 func _load(legacy_dir: String = "") -> void:
 	var path := _path()
