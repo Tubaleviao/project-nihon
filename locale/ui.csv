@@ -795,6 +795,7 @@ placing.refused.far,That is too far away.,Isso está longe demais.
 placing.refused.blocked,There is no room for it there.,Não há espaço para isso ali.
 placing.refused.cap,You have placed too many stations. Pick one up first.,Você colocou estações demais. Recolha uma primeiro.
 placing.refused.not_owner,Only its owner picks a station up.,Só o dono recolhe uma estação.
+placing.refused.clan_role,Your clan role does not let you take that down.,Seu cargo no clã não permite recolher isso.
 placing.refused.no_station,There is no station within reach.,Não há estação ao seu alcance.
 placing.refused.full,Your pack has no room for it.,Sua mochila não tem espaço para isso.
 chest.item_entry,{0} × {1},{0} × {1}

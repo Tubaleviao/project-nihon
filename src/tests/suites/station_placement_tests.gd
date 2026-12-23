@@ -6,6 +6,8 @@ extends "res://src/tests/test_support.gd"
 
 const StationRules := preload("res://src/world/station_rules.gd")
 const StationPlacer := preload("res://src/player/station_placer.gd")
+const ChestSlice := preload("res://src/world/chest_slice.gd")
+const ClanSlice := preload("res://src/clan/clan_slice.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const Hotbar := preload("res://src/ui/hotbar.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
@@ -21,6 +23,7 @@ func register() -> void:
 	_run_test("stations: the use input emits one placement request with the rotation R turned", _test_request)
 	_run_test("stations: the host refuses a placement without the item and consumes one on success", _test_host_pays)
 	_run_test("stations: the owner picks a placed station up and gets its item back; others and the far owner are refused", _test_pick_up)
+	_run_test("stations (391): a clan's chest and door are the clan's: a former member neither opens, picks up nor passes them", _test_clan_lock_leaver)
 	_run_test("stations: a station's owner and rotation persist, and a client's copy carries no owner", _test_persistence)
 	_run_test("stations: a hotbar box with a station item is a station box, and selecting it arms the player", _test_hotbar_kind)
 	_run_test("stations: every placement notice has text in both catalog columns", _test_catalog)
@@ -235,6 +238,77 @@ func _test_pick_up() -> void:
 	assert_eq(r["w"].resolve("pick_up", { "id": npc }, "p1"), "not_owner", "a station nobody owns (a village's) cannot be picked up")
 	assert_eq(StationWiring.pickup_refusal({ "owner": "p1", "position": Vector3.ZERO }, "p1", null, 4.0), "far", "an unknown position fails closed")
 	_free_rig(r)
+
+## Phase 391 — p1 founds a clan, p2 places a chest and a door for it and leaves.
+func _test_clan_lock_leaver() -> void:
+	var r := _rig()
+	var st: StationSlice = r["st"]
+	r["reg"].ensure_player("p3")
+	var clans := ClanSlice.new()
+	clans.registry = r["reg"]
+	clans.now_sec = func() -> float: return 1000000.0
+	clans.mono_sec = func() -> float: return 1000000.0
+	add_child(clans)
+	clans.found("p1", "Oakhold")
+	for p in ["p2", "p3"]:
+		clans.invite("p1", p)
+		assert_eq(clans.join(p, "clan_1"), "", "%s joins" % p)
+	assert_eq(clans.set_role("p1", "p3", "guest"), "", "p3 is a guest")
+	var c := ChestSlice.new()
+	c.registry = r["reg"]
+	c.clans = clans
+	c.position_of = r["w"].position_of
+	c.build_mode_of = func(_pid: String) -> String: return "clan"
+	add_child(c)
+	r["root"]._chests = c
+	var spilled: Array = []
+	c.spill = func(item: String, qty: int, _at: Vector3) -> void: spilled.append([item, qty])
+	var gone := func(id: String) -> void: c.forget(id)
+	GameBus.station_removed.connect(gone)
+	var chest := st.place_station("chest", AT + Vector3(1, 0, 0), "p2")
+	var door := st.place_station("door", AT + Vector3(-1, 0, 0), "p2")
+	for id: String in [chest, door]:
+		assert_true(c.register(id, str(st.get_station(id)["type"]), st.get_station(id)["position"], "p2"), "p2 places %s for the clan" % id)
+	_inv(r, "p2").add_item("Ferrite", 5)
+	assert_eq(c.open("p2", chest), "", "a member opens it")
+	assert_eq(c.put("p2", chest, "Ferrite", 5), "", "and stocks it")
+	assert_eq(c.open("p2", door), "", "and passes the door")
+	assert_eq(c.open("p2", chest), "", "the chest is open again")
+	assert_eq(r["w"].owned_count("p2"), 2, "both count as p2's placements")
+	assert_eq(_pick(r, "p3", chest), "clan_role", "a guest's role does not take a clan chest down")
+	assert_eq(clans.leave("p2"), "", "p2 leaves with the chest open")
+	assert_eq(c.take("p2", chest, "Ferrite", 1), "locked", "nothing more comes out")
+	assert_eq(c.view("p2"), {}, "nor is its stock shown")
+	c.tick(0.1)
+	assert_eq(c.open_of("p2"), "", "and its window closes")
+	assert_eq(c.open("p2", chest), "locked", "the former member cannot open the chest")
+	assert_eq(c.set_mode("p2", chest, "everyone"), "not_owner", "nor change who may")
+	assert_eq(c.open("p2", door), "locked", "nor pass the door")
+	assert_eq(_pick(r, "p2", chest), "not_owner", "nor pick the chest up")
+	assert_eq(_pick(r, "p2", door), "not_owner", "nor the door")
+	assert_true(st.get_all_stations().size() == 2 and spilled.is_empty(), "both still stand and nothing spilled")
+	assert_eq(r["w"].owned_count("p2"), 0, "and they no longer count against p2's cap")
+	assert_eq(_pick(r, "p1", door), "", "the clan's founder takes the door down, though p2 placed it")
+	assert_eq(int(_inv(r, "p1").get_item_count("Door")), 1, "and gets its item")
+	assert_eq(_pick(r, "p1", chest), "", "and the chest")
+	assert_eq(spilled, [["Ferrite", 5]], "which spills what it held")
+	c.build_mode_of = Callable()
+	var own := st.place_station("chest", AT + Vector3(1, 0, 0), "p1")
+	c.register(own, "chest", AT + Vector3(1, 0, 0), "p1")
+	assert_eq(_pick(r, "p3", own), "not_owner", "a member's private chest stays theirs alone")
+	assert_eq(_pick(r, "p1", own), "", "and its owner picks it up")
+	var lost := st.place_station("chest", AT + Vector3(1, 0, 0), "p2")
+	c.register_clan_chest(lost, "chest", AT + Vector3(1, 0, 0), "clan_gone", {})
+	assert_eq(_pick(r, "p3", lost), "", "an abandoned clan's chest keeps no one out")
+	GameBus.station_removed.disconnect(gone)
+	r["root"]._chests = null
+	c.free()
+	clans.free()
+	_free_rig(r)
+
+func _pick(r: Dictionary, pid: String, id: String) -> String:
+	r["w"]._last_pick.clear()
+	return r["w"].resolve("pick_up", { "id": id }, pid)
 
 func _test_persistence() -> void:
 	var st := StationSlice.new()

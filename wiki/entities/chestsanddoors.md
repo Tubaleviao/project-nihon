@@ -15,7 +15,7 @@ Chests and doors open for their owner only, their clan or everyone, as the owner
 
 | Field | Type | Description |
 | ----- | ---- | ----------- |
-| rules | json | Chest and door table: { accessModes, defaultMode, setBy, stations, locks } (validated at fabric load) |
+| rules | json | Chest and door table: { accessModes, defaultMode, setBy, clanPickup, stations, locks } (validated at fabric load) |
 
 ## Related
 
