@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:1138dfa361d5df6a2ae4f9fa63da79a798e51a233e25e213835d8aeffe51323a",
+  "schemaHash": "sha256:4fbee33f725399250e818b4fbbc741edc01875c61cf0c4d17b0cc33b2e205a45",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -62001,6 +62001,15 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 3600
+          },
+          "maxListingsPerSeller": {
+            "name": "maxListingsPerSeller",
+            "type": "integer",
+            "description": "Listings one seller may have at a time (Phase 390): every listing is sent to every player",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 20
           }
         },
         "relations": {},
@@ -62049,6 +62058,22 @@
               "threshold": 0.6,
               "quorum": 3,
               "windowSeconds": 86400
+            }
+          },
+          "limits": {
+            "name": "limits",
+            "type": "json",
+            "description": "What a host keeps (Phase 390): open proposals per author and in all, closed proposals and decisions kept (oldest dropped first), and the length of a title and a text.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "openPerAuthor": 3,
+              "open": 60,
+              "closedKept": 40,
+              "decisionsKept": 200,
+              "titleChars": 120,
+              "bodyChars": 2000
             }
           },
           "guildMinTier": {

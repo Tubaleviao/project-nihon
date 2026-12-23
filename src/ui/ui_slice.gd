@@ -1272,6 +1272,10 @@ func _on_market_list_pressed() -> void:
 		qty = 1
 	if price < 0.0:
 		price = 0.0
+	if market_slice.at_listing_cap("player"):
+		if _market_feedback != null:
+			_market_feedback.text = I18n.t("market.refused.limit", [market_slice.max_per_seller])
+		return
 	var id: String = market_slice.list_item("player", item_id, qty, price)
 	if _market_feedback != null:
 		if id != "":
@@ -1287,6 +1291,11 @@ func _on_proposal_submit_pressed() -> void:
 	var body := _proposal_body.text if _proposal_body != null else ""
 	if title.strip_edges() == "":
 		return
+	var refused: Dictionary = proposal_slice.submit_refusal("player", title, body)
+	if not refused.is_empty():
+		if _proposal_feedback != null:
+			_proposal_feedback.text = I18n.t(refused["key"], refused["args"])
+		return   # the text stays, to shorten it or send it later
 	proposal_slice.submit_proposal("player", title, body)
 	_proposal_title.text = ""
 	_proposal_body.text = ""

@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = ""
 ratification = {"threshold":0.6,"quorum":3,"windowSeconds":86400}
+limits = {"openPerAuthor":3,"open":60,"closedKept":40,"decisionsKept":200,"titleChars":120,"bodyChars":2000}
 guildMinTier = "apprentice"
 guildSettlementLimit = 1
 settlementRuleChanges = ["tiers.claimRadius","roles","stockpile","abandonAfterDays"]

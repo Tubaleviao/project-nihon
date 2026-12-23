@@ -13,6 +13,7 @@ Defines the rules of the persistent player-run market. Players list items at a p
 | ---- | ---- | -------- | ----------- |
 | `id` | uuid | yes |  |
 | `defaultExpirySeconds` | integer | yes | Default listing lifetime in seconds before it expires and is removed |
+| `maxListingsPerSeller` | integer | yes | Listings one seller may have at a time (Phase 390): every listing is sent to every player |
 
 ## Behaviors
 
