@@ -575,7 +575,8 @@ func _test_forage_grows_foraging() -> void:
 	now[0] += regrow
 	host.tick()
 	var bonus_pick := {}
-	for it: Dictionary in branches:
+	# A regrown spot may hold another kind: choose from what lies there now, not from the list made at the start.
+	for it: Dictionary in _items_by_kind(host, p)[StoneTools.BRANCH]:
 		# _pick_at moves the clock 1 s on before it picks; a roll under 0.75 gives a master forager two units.
 		if not host.is_taken(str(it["id"])) and LooseItemSlice.forage_roll(str(it["id"]), now[0] + 1.0 + regrow) < 0.75:
 			bonus_pick = it
