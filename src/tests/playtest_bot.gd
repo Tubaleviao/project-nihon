@@ -788,6 +788,7 @@ func _finish(steps: Array) -> void:
 	report["adapter"] = RenderingServer.get_video_adapter_name()
 	report["driver"] = RenderingServer.get_current_rendering_driver_name()
 	report["budget_ms"] = budgets
+	report["calibration"] = preload("res://src/tests/runner_calibration.gd").measure()   # Phase 393
 	if not _write_report(report):
 		report["ok"] = false
 		(report["failures"] as Array).append("the report could not be written to %s" % OUT_DIR)
