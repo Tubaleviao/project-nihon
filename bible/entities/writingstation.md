@@ -16,7 +16,7 @@ A slanted plank desk with a fibre-bound shelf, where a known technology is writt
 | `weight` | decimal | yes | kg per writing station |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | False; one writing station per slot |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | `durability` | integer | yes | Structural integrity |
 
 ## Relations

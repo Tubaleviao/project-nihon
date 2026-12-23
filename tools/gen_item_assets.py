@@ -78,8 +78,8 @@ MATERIAL_COLORS = {
 
 # Archetype -> maximum AABB size (x, y, z) in metres at scale 1.
 ARCHETYPE_BOUNDS = {
-    "pick": (0.12, 0.80, 0.60), "axe": (0.10, 0.80, 0.40), "sword": (0.20, 0.75, 0.08),
-    "longsword": (0.22, 1.15, 0.10), "knife": (0.06, 0.40, 0.08), "saw": (0.10, 0.55, 0.14), "bow": (0.10, 1.15, 0.35), "shield": (0.60, 0.60, 0.12),
+    "pick": (0.12, 0.80, 0.60), "axe": (0.10, 0.80, 0.40), "sword": (0.08, 0.75, 0.20),
+    "longsword": (0.08, 1.15, 0.22), "knife": (0.06, 0.40, 0.08), "saw": (0.10, 0.55, 0.14), "bow": (0.10, 1.15, 0.35), "shield": (0.60, 0.60, 0.12),
     "helmet": (0.40, 0.40, 0.40), "chestplate": (0.70, 0.60, 0.35), "cloak": (0.70, 0.90, 0.20),
     "ingot": (0.30, 0.12, 0.16), "shard": (0.20, 0.34, 0.20), "dust": (0.30, 0.14, 0.30),
     "plank": (0.14, 0.06, 0.60), "block": (0.34, 0.34, 0.34), "orb": (0.25, 0.30, 0.25),
@@ -229,30 +229,36 @@ def _shifted(tris, d):
 # Archetypes: (shape parts, seed rng) -> {part: triangles}, grip at the origin.
 # ---------------------------------------------------------------------------
 def _pick(rng):
-    return {"handle": cylinder(1, -0.1, 0.55, (0, 0), 0.025, n=6),
-            "head": prism(2, -0.14, 0.14, (0, 0.53), (0.025, 0.035))
-            + prism(2, 0.14, 0.26, (0, 0.53), (0.025, 0.035), (0.008, 0.008))
-            + prism(2, -0.26, -0.14, (0, 0.53), (0.008, 0.008), (0.025, 0.035))}
+    """A shaft with a swollen foot and a long head whose two points droop."""
+    arms = []
+    for sgn in (1, -1):
+        arms += beam((0, 0.50, sgn * 0.05), (0, 0.49, sgn * 0.16), 0.018) + beam((0, 0.49, sgn * 0.15), (0, 0.455, sgn * 0.25), 0.010)
+    return {"handle": cylinder(1, -0.04, 0.54, (0, 0), 0.016, 0.019, n=6) + cylinder(1, -0.06, -0.03, (0, 0), 0.022, n=6),
+            "head": prism(1, 0.465, 0.53, (0, 0), (0.055, 0.026)) + arms}
 
 
 def _axe(rng):
-    return {"handle": cylinder(1, -0.1, 0.55, (0, 0), 0.025, n=6),
-            "head": prism(2, 0.0, 0.2, (0, 0.47), (0.016, 0.05), (0.01, 0.12))
-            + prism(2, -0.07, 0.0, (0, 0.5), (0.02, 0.04))}
+    """A slim shaft with a swollen foot; the head flares from the eye to the edge, a short poll behind."""
+    return {"handle": cylinder(1, -0.06, 0.50, (0, 0), 0.018, 0.016, n=6) + cylinder(1, -0.08, -0.05, (0, 0), 0.023, n=6),
+            "head": prism(1, 0.39, 0.48, (0, 0), (0.035, 0.026)) + prism(2, 0.03, 0.17, (0, 0.43), (0.018, 0.035), (0.004, 0.09))
+            + prism(2, -0.06, -0.03, (0, 0.435), (0.02, 0.03))}
 
 
 def _blade_weapon(length):
+    """A sword: pommel, hand-long grip, cross guard and a blade that narrows to its point; the edge is on +Z."""
     def build(rng):
-        return {"grip": cylinder(1, -0.1, 0.08, (0, 0), 0.02, n=6),
-                "blade": prism(0, -0.08, 0.08, (0.095, 0), (0.015, 0.02))
-                + prism(1, 0.11, length - 0.1, (0, 0), (0.008, 0.03))
-                + prism(1, length - 0.1, length, (0, 0), (0.008, 0.03), (0.004, 0.004))}
+        half = 0.022 + 0.012 * length
+        return {"grip": cylinder(1, -0.07, 0.055, (0, 0), 0.015, n=6) + cylinder(1, -0.10, -0.07, (0, 0), 0.024, 0.02, n=6),
+                "blade": prism(2, -0.09, 0.09, (0, 0.065), (0.016, 0.012))
+                + prism(1, 0.077, length - 0.09, (0, 0), (half, 0.008), (half * 0.8, 0.006))
+                + prism(1, length - 0.09, length, (0, 0), (half * 0.8, 0.006), (0.002, 0.002))}
     return build
 
 
 def _knife(rng):
-    return {"grip": cylinder(1, -0.08, 0.06, (0, 0), 0.02, n=6),
-            "blade": prism(1, 0.06, 0.26, (0, 0), (0.006, 0.025), (0.003, 0.004))}
+    return {"grip": cylinder(1, -0.06, 0.045, (0, 0), 0.015, 0.013, n=6),
+            "blade": prism(1, 0.045, 0.14, (0.004, 0), (0.021, 0.006), (0.019, 0.005))
+            + prism(1, 0.14, 0.20, (0.004, 0), (0.019, 0.005), (0.002, 0.002))}
 
 
 def _saw(rng):
@@ -402,13 +408,16 @@ def _lockpick(rng):
 
 
 def _shovel(rng):
-    return {"handle": cylinder(1, -0.1, 0.7, (0, 0), 0.022, n=6),
-            "head": prism(1, 0.68, 0.9, (0, 0), (0.012, 0.07), (0.008, 0.05))}
+    """A long shaft with a cross handle, a socket and a dished blade that narrows to its lip."""
+    return {"handle": cylinder(1, -0.10, 0.52, (0, 0), 0.017, n=6) + prism(0, -0.055, 0.055, (-0.11, 0), (0.014, 0.014)),
+            "head": prism(1, 0.48, 0.56, (0, 0), (0.022, 0.024), (0.012, 0.05)) + prism(1, 0.56, 0.70, (0, 0), (0.010, 0.075))
+            + prism(1, 0.70, 0.78, (0, 0), (0.010, 0.075), (0.004, 0.03))}
 
 
 def _hammer(rng):
-    return {"handle": cylinder(1, -0.08, 0.4, (0, 0), 0.02, n=6),
-            "head": prism(2, -0.08, 0.08, (0, 0.4), (0.035, 0.04))}
+    """A short shaft and a heavy head: a square face in front, a tapering peen behind."""
+    return {"handle": cylinder(1, -0.07, 0.36, (0, 0), 0.017, 0.015, n=6),
+            "head": prism(2, -0.02, 0.085, (0, 0.34), (0.034, 0.038)) + prism(2, -0.095, -0.02, (0, 0.34), (0.03, 0.008), (0.034, 0.034))}
 
 
 def _stick(rng):
@@ -497,7 +506,7 @@ def _workshop(rng):
 
 
 ARCHETYPES = {
-    "pick": _pick, "axe": _axe, "sword": _blade_weapon(0.58), "longsword": _blade_weapon(0.9),
+    "pick": _pick, "axe": _axe, "sword": _blade_weapon(0.52), "longsword": _blade_weapon(0.74),
     "knife": _knife, "saw": _saw, "bow": _bow,
     "shield": _shield, "helmet": _helmet, "chestplate": _chestplate, "cloak": _cloak, "ingot": _ingot,
     "shard": _shard, "dust": _dust, "plank": _plank, "block": _block, "orb": _orb, "tablet": _tablet,
@@ -536,7 +545,7 @@ def _linear_byte(c: int) -> int:
     return min(255, max(0, round(x * 255)))
 
 
-def build_glb(built) -> bytes:
+def build_glb(built, grip=(0, 0, 0)) -> bytes:
     positions, normals, colors, indices = [], [], [], []
     for _part, material, tris in built:
         rgba = bytes([_linear_byte(c) for c in MATERIAL_COLORS[material]] + [255])
@@ -561,7 +570,7 @@ def build_glb(built) -> bytes:
         "asset": {"version": "2.0", "generator": "gen_item_assets.py"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "Item", "children": [1, 2]}, {"name": "Model", "mesh": 0}, {"name": "grip"}],
+        "nodes": [{"name": "Item", "children": [1, 2]}, {"name": "Model", "mesh": 0}, {"name": "grip", **({"translation": list(grip)} if any(grip) else {})}],
         "meshes": [{"name": "Item", "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2},
                                                      "indices": 3, "mode": 4}]}],
         "buffers": [{"byteLength": len(blob.data)}],
@@ -712,6 +721,11 @@ def _validate(items: dict) -> None:
                 sys.exit(f"{item_id}: material {material} has no palette colour in gen_item_assets.py")
 
 
+def _grip_point(shape: dict) -> tuple:
+    """Where the palm holds the model (the fabric's `grip.at`), at the shape's scale."""
+    return tuple(_r5(v * shape.get("scale", 1)) for v in shape.get("grip", {}).get("at", (0, 0, 0)))
+
+
 def outputs(items: dict) -> dict:
     """relative path -> bytes for every generated file."""
     _validate(items)
@@ -721,7 +735,7 @@ def outputs(items: dict) -> dict:
         tris = sum(len(t) for _, _, t in built)
         if tris > MAX_TRIS:
             sys.exit(f"{item_id}: {tris} tris, budget is {MAX_TRIS}")
-        files[MODEL_DIR / f"{item_id}.glb.raw"] = build_glb(built)
+        files[MODEL_DIR / f"{item_id}.glb.raw"] = build_glb(built, _grip_point(shape))
         if item_id in VARIANT_ITEMS:
             for n in range(1, VARIANTS + 1):
                 files[MODEL_DIR / f"{item_id}_v{n}.glb.raw"] = files[MODEL_DIR / f"{item_id}.glb.raw"]

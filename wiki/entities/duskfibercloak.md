@@ -19,7 +19,7 @@ Hooded cloak woven from duskfiber bast. Provides minimal physical protection but
 | weight | decimal | kg |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | Always false for armour pieces |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Remaining durability points before condition degrades |
 | protection | json | Share of each damage type this piece takes off a hit (Phase 295): { slashing, blunt, piercing } |
 | repair | json | Structured repair spec: required station, materials consumed on repair, and skill guards (skill key + minimum tier). |

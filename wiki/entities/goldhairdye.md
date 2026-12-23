@@ -19,7 +19,7 @@ A sealed flask of aethermite-tinted hair dye. Painting the hair with it uses it 
 | weight | decimal | kg per flask |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | True; stacks in the pack |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Potency |
 
 ## States

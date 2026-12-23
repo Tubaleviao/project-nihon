@@ -16,7 +16,7 @@ A ferrite forge fed with aethermite, for binding magic into metal. Placed from t
 | `weight` | decimal | yes | kg per arcane forge |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | False; one arcane forge per slot |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | `durability` | integer | yes | Structural integrity |
 | `tier` | string | yes | Gear tier of a arcane forge (Phase 229): the highest recipe tier crafted at it |
 

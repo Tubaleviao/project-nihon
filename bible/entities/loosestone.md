@@ -15,7 +15,7 @@ A fist-sized stone picked off the ground or knocked loose from host rock. The he
 | `weight` | decimal | yes | kg per stone |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | True; stones stack |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 
 ## Relations
 
