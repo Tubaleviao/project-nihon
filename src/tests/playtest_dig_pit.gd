@@ -7,6 +7,7 @@ extends RefCounted
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const MAX_HOLDS := 6
+const MIN_HOLDS := 5   # one stone-shovel hold can already make the pit; the edit-to-visible gate needs several edits to judge
 const MIN_DEPTH := 1.0
 const MIN_WIDTH := 1.5
 const STEP := 0.5   # a tile
@@ -31,16 +32,20 @@ static func width(voxel: Node, c: Vector2, y0: float) -> float:
 		best = maxf(best, float(n) * STEP)
 	return best
 
-## Holds 2.. of the pit (`holds` already made). Returns `{ holds, depth, width, ok }`.
-static func run(bot: Node, c: Vector2, y0: float, holds: int) -> Dictionary:
+## Holds 2.. of the pit (`holds` already made). Returns `{ holds, depth, width, ok }`. The yield is handed back to
+## `before` (the shovel stays) ahead of each hold: one shovelful can fill the pack, and a dig with no room is refused.
+static func run(bot: Node, c: Vector2, y0: float, holds: int, before: Dictionary) -> Dictionary:
 	var voxel: Node = bot._root._voxel
+	var keep := before.duplicate()
+	keep["StoneShovel"] = bot._root._inventory.get_item_count("StoneShovel")
 	var edge := 0
-	while holds < MAX_HOLDS and (depth(voxel, c, y0) < MIN_DEPTH or width(voxel, c, y0) < MIN_WIDTH):
+	while holds < MIN_HOLDS or (holds < MAX_HOLDS and (depth(voxel, c, y0) < MIN_DEPTH or width(voxel, c, y0) < MIN_WIDTH)):
 		var at := c
-		if width(voxel, c, y0) < MIN_WIDTH:
+		if width(voxel, c, y0) < MIN_WIDTH or depth(voxel, c, y0) >= MIN_DEPTH:
 			at = c + EDGES[edge % EDGES.size()] * STEP
 			edge += 1
 		var spot := Vector3(at.x, float(voxel.get_voxel_height_at(at)) - 0.1, at.y)
+		hand_back(bot._root._inventory, keep)
 		var n: int = bot._mined.size()
 		await bot._hold_work("block", "", spot)
 		GameBus.block_mine_requested.emit(spot, Vector3.UP, "", {})

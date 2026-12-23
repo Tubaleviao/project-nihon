@@ -2,6 +2,7 @@ extends "res://src/core/wiring.gd"
 ## Persistence wiring (Phase 132) — Save lifecycle, local player restore and world-record loading.
 ## Moved out of game_root.gd; `root` is the GameRoot that owns the slices.
 
+const SaveTxn := preload("res://src/persistence/save_txn.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Diag := preload("res://src/core/diag.gd")
 const TickProbe := preload("res://src/core/tick_probe.gd")
@@ -670,13 +671,7 @@ static func _parse_dict(text: String) -> Dictionary:
 
 ## `data` written whole at full number precision through a temporary file renamed into place.
 static func _write_whole(path: String, data: Dictionary) -> void:
-	var tmp := path + ".id.tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify(data, "\t", false, true))
-	f.close()
-	DirAccess.rename_absolute(tmp, path)
+	SaveTxn.replace_text(path, JSON.stringify(data, "\t", false, true), Callable(), ".id.tmp")
 
 ## Phase 226 — the menu's character list chose who the local player is: bind it and load its record, as the
 ## world load would have (`load_world_records`), then the host boot goes on.

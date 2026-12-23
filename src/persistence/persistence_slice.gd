@@ -254,6 +254,22 @@ func journal_path() -> String:
 func players_journal_path() -> String:
 	return server_save_dir + "players.journal"
 
+## Phase 383 — true once `world.json` was found on disk but could not be read. The boot refuses such a world, and until
+## a read succeeds no world save, and no save job, writes anything: the bytes on disk may be all that is left of it.
+var world_unreadable := false
+
+## Read the world record for `load_world_record` and the save's own check: {} when there is no file, and
+## `world_unreadable` set when there is one that is not a non-empty JSON object (a real record is never empty).
+func _read_world() -> Dictionary:
+	world_unreadable = false
+	if not FileAccess.file_exists(world_path()):
+		return {}
+	var world := _read_json(world_path())
+	world_unreadable = world.is_empty()
+	if world_unreadable:
+		Diag.error("PersistenceSlice: %s exists but cannot be read — it is left as it is and nothing is saved over it" % world_path())
+	return world
+
 ## Phase 121 — test hook, see `SaveTxn`; also handed to the region store. Unset in production.
 var fault: Callable = Callable():
 	set(value):
@@ -321,6 +337,8 @@ func write_job(job: Dictionary) -> int:
 	if world is Dictionary and not (world as Dictionary).is_empty():
 		# Phase 61 — a failed world write does not stop the player records from being saved.
 		first_error = _write_world_payload(world, bool(job.get("incremental", false)))
+		if world_unreadable:
+			return first_error   # Phase 383: nor may players from a world that never loaded overwrite the real ones
 	var players: Variant = job.get("players", {})
 	if players is Dictionary:
 		for player_id in players:
@@ -357,6 +375,11 @@ func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
 	if not atomic_writes:
 		return _write_world_payload_in_place(payload, chunks if has_chunks else {}, incremental)
 	recover_interrupted_save()
+	# Phase 383 — before any region is staged: an unreadable record is never replaced, by a merge or by a full save.
+	var existing := load_world_record() if incremental else _read_world()
+	if world_unreadable:
+		region_store.last_failed_chunk_keys = []   # nothing was written: every chunk stays dirty
+		return ERR_FILE_CORRUPT
 	# Phase 61 — one unwritable region does not stop the rest of the regions from being staged;
 	# the first error is returned once everything that could be saved has been.
 	var staged := { "err": OK, "ops": [] }
@@ -378,10 +401,8 @@ func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
 			if partial != OK:
 				region_store.last_failed_chunk_keys = []
 		return region_err
-	if incremental:
-		var existing := load_world_record()
-		if not existing.is_empty():
-			payload = _merge_world(existing, payload)
+	if incremental and not existing.is_empty():
+		payload = _merge_world(existing, payload)
 	var world_tmp := world_path() + SaveTxn.TMP_EXT
 	var stage_err := _stage_json(world_tmp, payload, "world_tmp")
 	if stage_err != OK:
@@ -398,15 +419,17 @@ func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
 ## The `atomic_writes = false` path: regions first, the world record second, each written in place.
 func _write_world_payload_in_place(payload: Dictionary, chunks: Variant, incremental: bool) -> Error:
 	recover_interrupted_save()
+	var existing := load_world_record() if incremental else _read_world()
+	if world_unreadable:
+		region_store.last_failed_chunk_keys = []
+		return ERR_FILE_CORRUPT
 	var first_error: Error = OK
 	if chunks is Dictionary and not (chunks as Dictionary).is_empty():
 		first_error = region_store.write_chunks(chunks)
 	if first_error != OK:
 		return first_error
-	if incremental:
-		var existing := load_world_record()
-		if not existing.is_empty():
-			payload = _merge_world(existing, payload)
+	if incremental and not existing.is_empty():
+		payload = _merge_world(existing, payload)
 	var world_err := _write_json(world_path(), payload)
 	if world_err != OK:
 		region_store.last_failed_chunk_keys = []
@@ -417,31 +440,16 @@ func _stage_json(path: String, data: Dictionary, step: String) -> Error:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if fault.is_valid() and bool(fault.call(step)):
 		return ERR_CANT_CREATE
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		var err := FileAccess.get_open_error()
-		Diag.error("PersistenceSlice: cannot open %s for write — %s" % [path, error_string(err)])
-		return err
-	var wrote := file.store_string(JSON.stringify(data, "\t"))
-	file.close()
-	if not wrote:
-		Diag.error("PersistenceSlice: cannot write %s" % path)
-		DirAccess.remove_absolute(path)
-		return ERR_FILE_CANT_WRITE
-	return OK
+	return SaveTxn.write_tmp(path, JSON.stringify(data, "\t"), fault) as Error
 
 ## The GLOBAL world record on disk (seed, stations, creatures, local player id), or an
-## empty dict when there is none / it is unreadable. A missing record is NOT an error —
-## the server boots a fresh world. It carries NO chunks: a Phase 51 monolithic record is
+## empty dict when there is none / it is unreadable (`world_unreadable` tells the two apart,
+## Phase 383). A missing record is NOT an error — the server boots a fresh world. It carries NO chunks: a Phase 51 monolithic record is
 ## split into region files here, on first read (`_migrate_monolith`), so the record a
 ## caller sees is always the Phase 52 shape. Voxel edits come from `load_region_chunks`.
 func load_world_record() -> Dictionary:
 	recover_interrupted_save()
-	var path := world_path()
-	if not FileAccess.file_exists(path):
-		return {}
-	var world := _read_json(path)
-	return _migrate_monolith(world)
+	return _migrate_monolith(_read_world())
 
 ## The whole world: the global record with every region's chunks folded back into its
 ## `chunks` key. EAGER — it reads every region file — so the running server never calls
@@ -519,12 +527,10 @@ func save_players_together(records: Dictionary) -> Error:
 		var path := player_path(player_id)
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 		var tmp := path + SaveTxn.TMP_EXT
-		var file := FileAccess.open(tmp, FileAccess.WRITE)
-		if file == null:
+		var werr := SaveTxn.write_tmp(tmp, JSON.stringify(data, "\t"), fault) as Error
+		if werr != OK:
 			SaveTxn.discard(ops)
-			return FileAccess.get_open_error()
-		file.store_string(JSON.stringify(data, "\t"))
-		file.close()
+			return werr
 		ops.append({ "path": path, "tmp": tmp, "kind": "player" })
 	var err := SaveTxn.commit(ops, players_journal_path(), fault, [journal_path(), region_store.journal_path()])
 	if err != OK:
@@ -782,24 +788,9 @@ static func merge_creature_states(base: Variant, inc: Variant) -> Array:
 ## loss to "the last save", not to "a torn file".
 func _write_json(path: String, data: Dictionary) -> Error:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var target := path
-	if atomic_writes:
-		target = path + ".tmp"
-	var file := FileAccess.open(target, FileAccess.WRITE)
-	if file == null:
-		var err := FileAccess.get_open_error()
-		Diag.error("PersistenceSlice: cannot open %s for write — %s" % [target, error_string(err)])
-		return err
-	file.store_string(JSON.stringify(data, "\t"))
-	file.close()
-	if atomic_writes:
-		# DirAccess.rename_absolute is a static helper, so no open handle is
-		# needed; error_string() reports a failed rename.
-		var rename_err := DirAccess.rename_absolute(target, path)
-		if rename_err != OK:
-			Diag.error("PersistenceSlice: rename %s → %s failed — %s" % [target, path, error_string(rename_err)])
-			return rename_err
-	return OK
+	var text := JSON.stringify(data, "\t")
+	# Phase 383 — the rename happens only once every byte is in the temporary file.
+	return (SaveTxn.replace_text(path, text, fault) if atomic_writes else SaveTxn.write_bytes(path, text.to_utf8_buffer(), fault)) as Error
 
 func _read_json(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)

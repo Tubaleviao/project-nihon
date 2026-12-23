@@ -353,10 +353,9 @@ func run() -> void:
 	(bots[out] as Dictionary)["hold"] = true
 	await _walk(out, Vector2(out_home.x, out_home.z))   # back beside the clan's structure after the chest beat
 	var at4: Dictionary = (bots[out] as Dictionary)["anchor"]
-	var dig_at := WorldPos.normalized({ "chunk": at4["chunk"], "local": (at4["local"] as Vector3) + Vector3(-4.0, -0.5, 0.0) })
-	await _hold_work([[out, "block", "", dig_at]])
-	_slice(out).send_edit("mine", dig_at, Vector3.UP)
-	await get_tree().create_timer(1.0).timeout
+	# Phase 370: a shallow dig may cut less than one Soil, so it digs as the work beat does, deep enough to bank one.
+	await _hold_item(out, "StoneShovel")
+	await _dig_soil(out, 1)
 	var before: int = (live().get("refusals", []) as Array).size()
 	await _hold_item(out, "StoneHammer")
 	_slice(out).send_edit("place", WorldPos.normalized({ "chunk": at4["chunk"], "local": (at4["local"] as Vector3) + Vector3(4.0, 0.5, 0.0) }), Vector3.UP, "Soil")
