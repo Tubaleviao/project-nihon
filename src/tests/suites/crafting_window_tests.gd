@@ -340,7 +340,7 @@ func _test_categories_and_search() -> void:
 	var expect := { "RecipeStoneAxe": "work_gear", "RecipeSkinningKnife": "work_gear", "RecipeFerriteShortSword": "weapons",
 		"RecipeAethermiteBow": "weapons", "RecipeNoviceTunic": "armor", "RecipeForge": "building", "RecipeChest": "building",
 		"RecipeAshiteBlock": "building", "RecipeHealthPotion": "consumables", "RecipeFerriteIngot": "materials",
-		"RecipeThornwoodPlank": "materials" }
+		"RecipeThornwoodPlank": "materials", "RecipeCookedTrout": "consumables" }
 	for rid: String in expect:
 		assert_eq(CraftCatalog.category(rid), expect[rid], "%s is in %s" % [rid, expect[rid]])
 	for rid in GameData.RECIPES:

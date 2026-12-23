@@ -1250,7 +1250,7 @@ func _test_net_trade_intents_bind_connection_identity() -> void:
 		started.append([party_a, party_b])
 	var on_propose := func(trade_id: String, party: String, _give: Dictionary, _want: Dictionary) -> void:
 		proposed.append([trade_id, party])
-	var on_accept := func(trade_id: String, party: String) -> void:
+	var on_accept := func(trade_id: String, party: String, _seen_rev: int) -> void:
 		accepted.append([trade_id, party])
 	var on_reject := func(trade_id: String, party: String) -> void:
 		rejected.append([trade_id, party])
@@ -2102,6 +2102,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "character_roster", "after a client listing, making and entering its characters (Phase 226)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friends_list_offline", "after a friend leaving shown offline and an unfriend emptying both lists (Phase 336)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friend_request_received", "after a friend request the invited client sees its card, accepts, and the host records both (Phase 330)")
+	assert_eq(str(steps.pop_back().get("name", "")), "trade_tampered_refused", "after a client's negative offer refused and an honest one completed (Phase 382)")
 	assert_eq(str(steps.pop_back().get("name", "")), "trade_request_moves", "after a request the invited client moves through, is held once it accepts, and is freed on cancel (Phase 331)")
 	assert_eq(str(steps.pop_back().get("name", "")), "market_names_seller", "after each side's market naming the other seller (Phase 292)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_ferrite_full", "after a client digging ferrite for the whole hold, kept on both sides (Phase 325)")
@@ -2115,6 +2116,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_brush_synced", "after a client's shovel dig applied as one brush op, host and client holding the same runs (Phase 300)")
 	assert_eq(str(steps.pop_back().get("name", "")), "predicted_edit", "after a client's predicted dig kept and a refused one rolled back (Phase 263)")
 	assert_eq(str(steps.pop_back().get("name", "")), "vehicle_crossing", "after a client's raft placed, boarded and carried across a lake, beached and left by the host (Phase 234)")
+	assert_eq(str(steps.pop_back().get("name", "")), "eat_cooked_fish", "after a hurt client eating a cooked fish, and refused a second bite too soon (Phase 341)")
 	assert_eq(str(steps.pop_back().get("name", "")), "fish_catch_synced", "after a client casting a rod at water and receiving the catch (Phase 322)")
 	assert_eq(str(steps.pop_back().get("name", "")), "station_craft", "after a client crafting at a station and refused away from it (Phase 269)")
 	assert_eq(str(steps.pop_back().get("name", "")), "station_from_hotbar", "after a station crafted, placed from the hotbar and refused without its item (Phase 268)")
@@ -2284,7 +2286,7 @@ func _test_net_harness_bare_await_audit() -> void:
 	# And the file the audit guards, audited. Skipped with a note rather than passed when the
 	# source is not on disk (an exported build ships bytecode) — an audit that could not run
 	# is not evidence, which is also what `NetHarness._self_audit` says out loud.
-	for path in ["res://src/tests/net_harness.gd", "res://src/tests/net_harness_steps.gd"]:
+	for path in ["res://src/tests/net_harness.gd", "res://src/tests/net_harness_steps.gd", "res://src/tests/net_harness_trade.gd"]:
 		var src := FileAccess.open(path, FileAccess.READ)
 		if src == null:
 			continue
