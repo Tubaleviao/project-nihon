@@ -20,6 +20,8 @@ func register() -> void:
 	_run_test("trade 382: an offer swapped after the accept takes nothing until both accept again", _test_swap_after_accept_382)
 	_run_test("trade 382: an accept sent before the swap is refused", _test_stale_accept_382)
 	_run_test("trade 382: the same offer again keeps the accepts, so two players pressing accept finish", _test_same_offer_382)
+	_run_test("trade 382: one press each finishes a trade with nothing offered", _test_two_presses_382)
+	_run_test("trade 382: the open window redraws when the partner's offer changes", _test_window_redraws_382)
 	_run_test("trade 382: a side that does not get what it asked for does not trade", _test_want_checked_382)
 	_run_test("trade 382: an unusable saved offer or a negative consume moves nothing", _test_restored_offer_382)
 	_run_test("trade 382: the merchant's offer still completes from the window", _test_merchant_window_382)
@@ -131,6 +133,39 @@ func _test_same_offer_382() -> void:
 	_free_packs(r)
 
 
+func _test_two_presses_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	for party in ["x", "y"]:
+		t.propose(id, party, {}, {})
+		t.accept(id, party)
+	assert_eq(str(t.get_trade(id)["state"]), "completed", "one press each finishes it")
+	_free_packs(r)
+
+
+func _test_window_redraws_382() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var ui := UiSlice.new()
+	add_child(ui)
+	ui.trade_slice = t
+	ui._active_trade_id = r["id"]
+	ui.open_window(UiSlice.WINDOW_TRADE)
+	var box: VBoxContainer = ui._m2.trade_box
+	assert_eq(_live_rows(box), 0, "nothing offered yet")
+	t.propose(r["id"], "y", { "hawk_feather": 5 }, {})
+	assert_eq(_live_rows(box), 1, "the partner's offer is drawn without a press")
+	t.propose(r["id"], "y", {}, {})
+	assert_eq(_live_rows(box), 0, "and its withdrawal")
+	ui.free()
+	_free_packs(r)
+
+
+func _live_rows(box: VBoxContainer) -> int:
+	return box.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()).size()
+
+
 func _test_want_checked_382() -> void:
 	var r := _packs()
 	var t: TradeSlice = r["t"]
@@ -139,8 +174,14 @@ func _test_want_checked_382() -> void:
 	t.propose(id, "x", { "wolf_fang": 5 }, { "hawk_feather": 5 })
 	t.propose(id, "y", { "hawk_feather": 4 }, { "wolf_fang": 5 })
 	t.accept(id, "x")
-	assert_eq(str(t.accept(id, "y")["reason"]), "want_not_met", "four feathers are not five")
+	assert_eq(str(t.accept(id, "y")["reason"]), "trade.refused.want", "four feathers are not five")
 	assert_eq(_held(r), before, "both packs unchanged")
+	var told: Array = []
+	var on_message := func(key: String, _params: Array, to: String) -> void: told.append([key, to])
+	GameBus.system_message.connect(on_message)
+	GameBus.trade_accept_intent.emit(id, "y", t.partner_rev(id, "y"))
+	GameBus.system_message.disconnect(on_message)
+	assert_eq(told, [["trade.refused.want", "x"], ["trade.refused.want", "y"]], "both are told, once")
 	t.propose(id, "y", { "hawk_feather": 5 }, { "wolf_fang": 5 })
 	t.accept(id, "x")
 	assert_true(bool(t.accept(id, "y")["success"]), "the full ask trades")

@@ -895,6 +895,11 @@ func _route_h2c(payload: Dictionary) -> void:
 			if sl._role == sl.Role.CLIENT and (amount is float or amount is int) and is_finite(float(amount)) \
 					and float(amount) > 0.0:
 				GameBus.player_rest_healed.emit(minf(float(amount), MAX_REST_HEAL))
+		"item_used":
+			# Phase 341 — the host let us eat or drink: the sound and the HUD line; the heal comes as `player_healed`.
+			var used: Dictionary = preload("res://src/inventory/consumable_wiring.gd").read_used(payload)
+			if sl._role == sl.Role.CLIENT and not used.is_empty():
+				GameBus.consumable_used.emit(used["use"], used["kind"], used["seconds"])
 		"player_damaged":
 			# Phase 37 — a creature struck US on the host's authoritative simulation. The
 			# local body is the one that takes the hit, so the target is the local bucket
