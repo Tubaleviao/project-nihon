@@ -77,6 +77,8 @@ func _build_hud() -> void:
 	sl.hotbar.notice.connect(sl._notify)
 	sl._ui.add_child(sl.hotbar)
 
+	sl._ui.add_child(preload("res://src/ui/xp_sign.gd").new())   # Phase 373: beside the hotbar
+
 	# Under the health bar (top-left, see PlayerSlice._build_hud).
 	sl.window_dock = sl.WindowDockScript.new()
 	sl.window_dock.offset_left = 12.0

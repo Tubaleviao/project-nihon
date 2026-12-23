@@ -65,6 +65,7 @@ const SPEC := {
 	"fight_numbers": { "tab": "game", "type": "bool", "default": true },  # Phase 312 — floating damage numbers
 	"hit_stop": { "tab": "game", "type": "bool", "default": true },       # Phase 287 — a landed hit freezes the attacker 40 ms
 	"friend_toasts": { "tab": "game", "type": "bool", "default": true },  # Phase 336 — a friend came online or left
+	"xp_sign": { "tab": "game", "type": "bool", "default": true },   # Phase 373 — the small sign when experience is earned
 }
 
 ## The values in effect; `load_values` replaces them from the file.

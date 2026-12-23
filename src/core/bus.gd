@@ -379,6 +379,10 @@ signal skill_tier_recorded(player_id: String, skill: String, tier: String)
 ## `skill_tier_recorded` never leaves the host); the UI toasts and opens the page.
 signal own_skill_tier_gained(skill: String, tier: String)
 
+## Phase 373 — this machine's own player's XP in `skill` rose by `delta` since the last view of it (`SkillPage.take_xp`),
+## on the listen host as on a client.
+signal own_skill_xp_gained(skill: String, delta: int)
+
 ## Phase 204 — a clan intent: `action` is one of ClanSlice.ACTIONS (found, invite, uninvite, join, decline, leave,
 ## kick, role) and `args` its parameters (name, target, id, role). A client forwards it; the host binds the identity.
 signal clan_intent(action: String, args: Dictionary, player_id: String)
