@@ -13,6 +13,7 @@ const HOUR := 3600
 const DAY := 86400
 const WEEK := 604800
 const WEEK_START := 345600   # 1970-01-05, the first Monday
+const CLOCK_SLACK := DAY   # a stamp less than this ahead of the clock is a clock running a little behind, not a wrong one
 
 ## `{ "hourly": n, "daily": n, "weekly": n, "max_bytes": n }` from `--backup-policy=6,7,4[,bytes]` text.
 ## A bad or negative field falls back to its default.
@@ -82,7 +83,9 @@ static func _pick(newest_first: Array, span: int, offset: int, count: int, kept:
 
 ## The stamps to delete so the total of `sizes` ({stamp: bytes}) fits `max_bytes`. The newest stamp not later than
 ## `now` (the one just taken; `now` < 0 = no stamp is later) is never listed. Within that rule (Phase 384):
-## - the generations go last: first the older snapshots of a day that has a newer one, then of a week, then the oldest;
+## - the previous snapshot goes only when nothing else is left: the one just taken may hold damaged or griefed state;
+## - before it, the generations go last: first the older snapshots of a day that has a newer one, then of a week, then
+##   the oldest;
 ## - stamps later than `now` are thinned apart from the real ones, from whichever side holds more, so neither a clock
 ##   that was ahead nor one that is behind now lets one side push the other out.
 static func over_cap(sizes: Dictionary, max_bytes: int, now: int = -1) -> Array:
@@ -103,10 +106,11 @@ static func over_cap(sizes: Dictionary, max_bytes: int, now: int = -1) -> Array:
 		total -= int(sizes[victim])
 	return drop
 
-## The stamp of `oldest_first` the cap drops next. Never the last one while there is another.
+## The stamp of `oldest_first` the cap drops next. Never the last one while there is another, nor the one before it
+## while there is a third.
 static func _victim(oldest_first: Array) -> String:
 	for slot: Array in [[DAY, 0], [WEEK, WEEK_START]]:
-		for i in oldest_first.size() - 1:
+		for i in oldest_first.size() - 2:
 			if _slot(oldest_first[i], slot[0], slot[1]) == _slot(oldest_first[i + 1], slot[0], slot[1]):
 				return oldest_first[i]
 	return oldest_first[0]

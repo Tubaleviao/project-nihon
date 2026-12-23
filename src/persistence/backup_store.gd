@@ -282,8 +282,9 @@ static func _put_back(save_dir: String, aside: String, moved: Array) -> void:
 
 ## Boot integrity: `[{ "path": rel, "why": "unparsable" | "bad_header", "restore_from": stamp or "" }]` for each broken
 ## world/player record (must parse as a JSON object) and region file (must carry `version` and `chunks`). `restore_from`
-## is the newest verified snapshot holding the same file whose copy is itself sound; one stamped later than `now` (the
-## clock was once wrong; < 0 = the system clock) is named only when no other holds it. Never repairs.
+## is the newest verified snapshot holding the same file whose copy is itself sound; one stamped more than
+## `BackupRules.CLOCK_SLACK` later than `now` (the clock was once wrong; `now` < 0 = the system clock) is named only when
+## no other holds it. Never repairs.
 ##
 ## #930: only the save's known file names are read (`checked_kind`), and a file that is gone by the time it is read
 ## (moved aside by a commit) is skipped, not reported. The server runs this on a worker thread after crash recovery.
@@ -303,7 +304,7 @@ static func integrity_check(save_dir: String, backups_dir: String, now: int = -1
 		var from := ""
 		var stamps := list(backups_dir)
 		stamps.reverse()
-		var later := func(s: String) -> bool: return BackupRules.unix_for(s) > now
+		var later := func(s: String) -> bool: return BackupRules.unix_for(s) > now + BackupRules.CLOCK_SLACK
 		stamps = stamps.filter(func(s: String) -> bool: return not later.call(s)) + stamps.filter(later)
 		for s in stamps:
 			if not FileAccess.file_exists(backups_dir.path_join(s).path_join(rel)):

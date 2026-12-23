@@ -134,10 +134,24 @@ func _test_cap_384() -> void:
 		sizes[BackupRules.stamp_for(now - d * 86400)] = 10
 	var left := sizes.keys().filter(func(s: String) -> bool: return not BackupRules.over_cap(sizes, 40, now).has(s))
 	left.sort()
-	assert_eq(left, ["20261212-120000", "20261218-120000", "20261219-120000", "20261220-120000"], "the hours of today go before the days")
+	assert_eq(left, ["20261212-120000", "20261219-120000", "20261220-110000", "20261220-120000"], "the older hours of today go before the days")
 	left = sizes.keys().filter(func(s: String) -> bool: return not BackupRules.over_cap(sizes, 20, now).has(s))
 	left.sort()
-	assert_eq(left, ["20261212-120000", "20261220-120000"], "then the older days of a week: last week stays")
+	assert_eq(left, ["20261220-110000", "20261220-120000"], "the previous snapshot outlives every generation")
+	left = sizes.keys().filter(func(s: String) -> bool: return not BackupRules.over_cap(sizes, 30, now).has(s))
+	left.sort()
+	assert_eq(left, ["20261212-120000", "20261220-110000", "20261220-120000"], "then the older days of a week: last week stays")
+	# Hourly runs under a tight cap: the snapshot before the new one is always there to go back to.
+	var held := {}
+	for h in 24 * 20:
+		var t0: int = now + h * 3600
+		held[BackupRules.stamp_for(t0)] = 10
+		for s in BackupRules.over_cap(held, 40, t0):
+			held.erase(s)
+		if h > 0 and not held.has(BackupRules.stamp_for(t0 - 3600)):
+			assert_true(false, "the previous snapshot was dropped at hour %d" % h)
+			break
+	assert_eq(held.size(), 4, "and the cap holds")
 	# The clock was a year ahead: those stamps sort last, but the new one stays and the two sides share the cap.
 	var mixed := { BackupRules.stamp_for(now): 10, BackupRules.stamp_for(now - 3600): 10 }
 	for h in 6:
@@ -168,6 +182,9 @@ func _test_cap_384() -> void:
 	_put(save.path_join("world.json"), "{broken")
 	var report := BackupStore.integrity_check(save, back, now)
 	assert_eq(report[0]["restore_from"], BackupRules.stamp_for(now - 86400), "not the future one")
+	# A boot clock a little behind the newest snapshot does not send the operator to an older one.
+	report = BackupStore.integrity_check(save, back, now + 365 * 86400 - 600)
+	assert_eq(report[0]["restore_from"], BackupRules.stamp_for(now + 365 * 86400), "ten minutes ahead is still the newest")
 	BackupStore._remove_tree(root)
 
 
