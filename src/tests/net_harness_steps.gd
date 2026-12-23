@@ -469,16 +469,17 @@ func station_from_hotbar(h: Node) -> void:
 	var gone: bool = await h._await_until(func() -> bool: return inv.get_item_count("CarpentryBench") == 0, h._step_timeout())
 	var own_list := func() -> Array: return h._root._station_wiring.own_stations().filter(func(e: Dictionary) -> bool: return str(e["type"]) == "carpentry bench")
 	var told: bool = await h._await_until(func() -> bool: return (own_list.call() as Array).size() >= 1, h._step_timeout())
+	var told_n: int = (own_list.call() as Array).size()   # now: the host takes the bench down once it has seen the refusal
 	# Again with no bench in the pack: the placer is no longer armed, so ask the host directly as a modified
 	# client would; the host must refuse it.
 	GameBus.station_intent.emit("place", { "item": "CarpentryBench", "ox": -2.0, "oy": -0.9, "oz": 0.0, "rot": 0 }, "")
 	await h._await_settle(1.5 * h._time_scale)
 	var one_more: bool = h._root._station.get_all_stations().size() <= before + 1
-	var only_mine: bool = told and (own_list.call() as Array).size() == 1
+	var only_mine: bool = told and told_n == 1
 	GameBus.hotbar_station_selected.emit("")
 	var ok: bool = sent and seen_here and gone and one_more and only_mine
 	h._report("station_from_hotbar", h.verdict(ok, true), "placed-from-hotbar-refused-without-item" if ok
-		else "sent%d-seen%d-consumed%d-one%d-own%d" % [int(sent), int(seen_here), int(gone), int(one_more), (own_list.call() as Array).size()])
+		else "sent%d-seen%d-consumed%d-one%d-own%d" % [int(sent), int(seen_here), int(gone), int(one_more), told_n])
 
 ## Phase 269 — crafting at the station. The host gives the client's player four Thornwood and the carpentry
 ## technology, waits for the client to report where its body really stands, and stands a carpentry bench 1.5 m
