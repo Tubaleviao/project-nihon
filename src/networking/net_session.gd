@@ -104,6 +104,8 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 		sl.Diag.error("NetworkingSlice: DTLS setup failed on port %d — %s; not hosting" % [port, error_string(err)])
 		return err
 	sl._role = sl.Role.HOST
+	if sl.multiplayer is SceneMultiplayer:
+		(sl.multiplayer as SceneMultiplayer).server_relay = false   # Phase 389: clients never reach each other through the host
 	dtls_cert_pem = (pair["cert"] as X509Certificate).save_to_string()
 	dtls_cert_hash = HostTls.cert_hash(pair["cert"])
 	sl._attach_peer()

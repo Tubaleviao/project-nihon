@@ -16,6 +16,10 @@ func register() -> void:
 	_run_test("join key: replayed, expired, foreign, other-host, in-use and oversized proofs are refused", _test_refusals)
 	_run_test("join key: failed attempts are rate-limited per address", _test_rate_limit)
 	_run_test("join key: no intent of a peer is read before its key handshake", _test_unkeyed_dropped)
+	_run_test("join key (389): junk types open no receive channel, before or after the handshake", _test_channels_bounded)
+	_run_test("join key (389): an idle connection is dropped at its deadline, a joined one never", _test_deadlines)
+	_run_test("join key (389): a second join on one connection is ignored", _test_one_join)
+	_run_test("join key (389): the gate's packet types are the router's", _test_gate_types)
 	_run_test("join key: every refusal reason has a catalog key in en and pt_BR", _test_reason_keys)
 	_run_test("join key: a pre-Phase-228 id binds once to the first key, then is refused", _test_legacy_migration)
 	_run_test("join key: the roster keeps an account's key across a save", _test_roster_keys)
@@ -210,6 +214,73 @@ func _test_unkeyed_dropped() -> void:
 	GameBus.player_join_intent.disconnect(on_join)
 	n.free()
 	Diag.quiet = was_quiet
+
+const ConnGate := preload("res://src/networking/conn_gate.gd")
+
+func _test_channels_bounded() -> void:
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	var n := _host()
+	for i in 50:
+		n._accept_c2h(5, JSON.stringify({ "type": "junk_%d" % i, "seq": 0 }))
+		n._accept_c2h(5, JSON.stringify({ "type": "chat_intent", "seq": i }))
+	assert_eq(n._recv_seen.size(), 0, "before the handshake neither junk nor an intent opens a channel")
+	_key_peer(n, 5)
+	for i in 50:
+		n._accept_c2h(5, JSON.stringify({ "type": "junk_%d" % i, "seq": 0 }))
+	assert_eq(n._recv_seen.size(), 0, "after it junk still opens none")
+	assert_true(ConnGate.tracks("chat_intent", true) and not ConnGate.tracks("chat_intent", false), "a known type is tracked once the peer is known")
+	assert_true(ConnGate.tracks("key_hello", false), "the handshake's own types always are")
+	n.free()
+	Diag.quiet = was_quiet
+
+func _test_deadlines() -> void:
+	var gate := ConnGate.new()
+	for peer in [2, 3, 4]:
+		gate.opened(peer, 1000)
+	var keyed := func(peer: int) -> bool: return peer != 2
+	var joined := func(peer: int) -> bool: return peer == 4
+	var hs := int(ConnGate.HANDSHAKE_SECONDS * 1000.0)
+	assert_eq(gate.overdue(1000 + hs - 1, keyed, joined), [], "nobody is dropped before the deadline")
+	assert_eq(gate.overdue(1000 + hs, keyed, joined), [2], "the peer that proved no key is")
+	gate.closed(2)
+	assert_eq(gate.overdue(1000 + int(ConnGate.JOIN_SECONDS * 1000.0), keyed, joined), [3], "a keyed peer that never joins goes at the join deadline")
+	gate.closed(3)
+	assert_eq(gate.overdue(1 << 40, keyed, joined), [], "a joined peer is never dropped")
+
+func _test_one_join() -> void:
+	var n := _host()
+	var joins: Array = []
+	var on_join := func(peer: int, _c: String) -> void: joins.append(peer)
+	GameBus.player_join_intent.connect(on_join)
+	_key_peer(n, 5)
+	var join := { "type": "join_intent", "protocol": n._m3.ServerStatus.PROTOCOL_VERSION, "game_version": n._m3.ServerStatus.game_version() }
+	n._route_c2h(5, join)
+	n._route_c2h(5, join)
+	assert_eq(joins, [5, 5], "a join that bound nobody may be asked again")
+	n.set_player_id(5, "player_x")
+	n._route_c2h(5, join)
+	assert_eq(joins, [5, 5], "a joined peer's join is ignored")
+	assert_eq(n._m2.gate.repeat_joins, 1, "and counted")
+	GameBus.player_join_intent.disconnect(on_join)
+	n.free()
+
+func _test_gate_types() -> void:
+	var src := FileAccess.get_file_as_string("res://src/networking/net_packets.gd")
+	var body := src.substr(src.find("func _route_c2h("))
+	body = body.substr(body.find("match ptype:"))
+	body = body.substr(0, body.find("\nfunc "))
+	var arm := RegEx.create_from_string("(?m)^\\t\\t((?:\"[a-z_]+\"(?:, )?)+):")
+	var name := RegEx.create_from_string("\"([a-z_]+)\"")
+	var routed: Array = []
+	for m in arm.search_all(body):
+		for t in name.search_all(m.get_string(1)):
+			routed.append(t.get_string(1))
+	assert_true(routed.size() > 40, "the router's arms are read (%d)" % routed.size())
+	for t: String in routed:
+		assert_true(t in ConnGate.TYPES or t in ConnGate.PRE_KEY_TYPES, "%s is a known type" % t)
+	for t: String in ConnGate.TYPES:
+		assert_true(t in routed, "%s is routed" % t)
 
 func _test_reason_keys() -> void:
 	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)

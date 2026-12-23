@@ -1,0 +1,71 @@
+extends RefCounted
+## Phase 389 — what one connection may cost the host before it is a player: a deadline to prove its key, a longer one
+## to join, and receive channels only for packet types the host reads.
+
+## Seconds a connection has to complete the key handshake. Generous for a slow link: DTLS is already up when it starts.
+const HANDSHAKE_SECONDS := 20.0
+## Seconds a keyed connection has to enter the world, the character list and creation screen included.
+const JOIN_SECONDS := 600.0
+const CHECK_INTERVAL_MS := 250
+
+## The packet types a peer may send before its key is proven.
+const PRE_KEY_TYPES := ["key_hello", "key_proof", "join_intent", "roster_intent"]
+## Every other type `_route_c2h` reads (the suite compares this list with the router). Any other type gets no channel.
+const TYPES := ["bake_request", "player_moved", "craft_intent", "repair_intent", "research_intent",
+	"waystone_travel_intent", "bed_place_intent", "settlement_intent", "clan_intent", "chest_intent", "fish_intent",
+	"station_intent", "vehicle_intent", "writing_intent", "barber_intent", "tame_intent", "pickup_intent", "drop_intent",
+	"attack_intent", "aim_target", "ability_intent", "mount_intent", "dismount_intent", "chat_intent", "gesture_intent",
+	"held_intent", "creation_intent", "title_intent", "look_request", "harvest_intent", "carry_intent",
+	"carcass_drop_intent", "equip_intent", "block_edit_intent", "tree_chop_intent", "loose_pick_intent",
+	"work_start_intent", "work_cancel_intent", "market_list_intent", "market_buy_intent", "proposal_submit_intent",
+	"proposal_vote_intent", "proposal_supersede_intent", "trade_start_intent", "trade_propose_intent",
+	"trade_accept_intent", "trade_reject_intent", "friend_request_intent", "friend_answer_intent",
+	"friend_remove_intent", "friends_list_intent"]
+
+## The deadlines in force (the net harness shortens the first).
+var handshake_seconds := HANDSHAKE_SECONDS
+var join_seconds := JOIN_SECONDS
+## Connections dropped at a deadline since boot, and join intents ignored because the peer had joined.
+var dropped_total: int = 0
+var repeat_joins: int = 0
+
+## peer -> msec it connected, until it joins or leaves.
+var _waiting: Dictionary = {}
+var _next_check_ms: int = 0
+
+func opened(peer: int, now: int = Time.get_ticks_msec()) -> void:
+	_waiting[peer] = now
+
+func closed(peer: int) -> void:
+	_waiting.erase(peer)
+
+## Whether a packet of this type gets a dedup channel: a handshake type always, a known type once the peer is known.
+static func tracks(ptype: String, known_peer: bool) -> bool:
+	return ptype in PRE_KEY_TYPES or (known_peer and ptype in TYPES)
+
+## The connections past their deadline at `now`. `is_keyed` and `is_joined` take a peer id; a joined peer is no
+## longer watched.
+func overdue(now: int, is_keyed: Callable, is_joined: Callable) -> Array:
+	var out: Array = []
+	for peer: int in _waiting.keys():
+		if is_joined.call(peer):
+			_waiting.erase(peer)
+			continue
+		var limit := join_seconds if is_keyed.call(peer) else handshake_seconds
+		if now - int(_waiting[peer]) >= int(limit * 1000.0):
+			out.append(peer)
+	return out
+
+## Host, every frame: drop the connections past their deadline. `sl` is the NetworkingSlice.
+func tick(sl: Node) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _next_check_ms or _waiting.is_empty() or sl._role != sl.Role.HOST or sl._peer == null:
+		return
+	_next_check_ms = now + CHECK_INTERVAL_MS
+	var joined := func(peer: int) -> bool: return sl.get_player_id(peer) != ""
+	for peer: int in overdue(now, sl._m2.join_auth.is_keyed, joined):
+		_waiting.erase(peer)
+		dropped_total += 1
+		sl.Diag.warn("NetworkingSlice: peer %d did not join in time — dropped" % peer)
+		if sl._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and sl._peer.get_peer(peer) != null:
+			sl._peer.disconnect_peer(peer)

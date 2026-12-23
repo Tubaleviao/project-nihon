@@ -53,6 +53,14 @@ static func mark_baseline(h: Node) -> void:
 	if h._role == "host":
 		h.set_meta("key_refusals_before", int(h._root._networking._m2.join_auth.refusals_total))
 
+## The steps that need the harness client off the host: `key_identity`, then the connection limits (Phase 389; loaded
+## here, as that file uses this one's `_make_forger`).
+func last_steps(h: Node) -> void:
+	await key_identity(h)
+	var limits: GDScript = load("res://src/tests/net_harness_limits.gd")
+	limits.arm(h)
+	await limits.new().connection_limits(h)
+
 ## Phase 228 — a second client that copies the harness client's public key but not its private key is refused
 ## (`badSignature`), and binds nothing; then the harness client rejoins with its key and gets the same record.
 func key_identity(h: Node) -> void:

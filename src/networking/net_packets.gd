@@ -12,6 +12,7 @@ var sl: Node
 ## not keyed.
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 var join_auth: RefCounted
+var gate := preload("res://src/networking/conn_gate.gd").new()   # Phase 389: deadlines and known packet types
 ## Phase 228 — intents dropped because their peer had not completed the key handshake (the net harness reads it).
 var unkeyed_dropped: int = 0
 var _unkeyed_warn_ms: Dictionary = {}
@@ -554,6 +555,7 @@ func _drop_later(sender: int) -> void:
 		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_peer(sender) != null:
 			peer.disconnect_peer(sender))
 
+func peer_known(peer: int) -> bool: return join_auth.is_keyed(peer) or sl.get_player_id(peer) != ""
 func _drop_unkeyed(sender: int, ptype: String) -> void:
 	unkeyed_dropped += 1
 	var now := float(Time.get_ticks_msec())
@@ -581,13 +583,14 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		return
 	# A peer bound to a player is keyed too (a join needs a key); the bound half only lets an in-process caller that
 	# bound a peer directly (`set_player_id`) route its intents.
-	if not join_auth.is_keyed(sender) and sl.get_player_id(sender) == "":
+	if not peer_known(sender):
 		_drop_unkeyed(sender, ptype)
 		return
 	match ptype:
 		"bake_request":
 			sl._m3.bake.on_request(sender, payload)   # Phase 302: bounded and rate-limited there
 		"join_intent":
+			if sl.get_player_id(sender) != "": gate.repeat_joins += 1; return   # Phase 389: one join per connection
 			# Phase 33 — the registry owns resolution; the host answers with player_joined.
 			# Phase 53 — a first join may carry a friend's handle to spawn beside.
 			if sl.player_registry != null and sl.player_registry.has_method("note_friend_code"):
@@ -1404,11 +1407,7 @@ func on_block_changed(action: String, position: Vector3, normal: Vector3, materi
 	sl._broadcast_aoi(packet, position)
 
 ## Phase 19 — sequence dedup / gap detection.
-## Uses a per-type sliding window so reordered-but-unseen packets are accepted
-## (returned true) rather than silently dropped. Only true duplicates (the same
-## seq already in the seen window) and packets older than DEDUP_WINDOW behind
-## the frontier are dropped (returned false).
-## Gap warnings are rate-limited to one per second per (peer, type) channel.
+## A per-type sliding window: only a seq already seen, or one over DEDUP_WINDOW behind the frontier, is dropped (false).
 func _dedup(sender: int, payload: Dictionary) -> bool:
 	if not payload.has("seq"):
 		return true   # legacy packet without seq — accept
