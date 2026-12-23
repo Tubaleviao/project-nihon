@@ -21,6 +21,7 @@ func disconnect_all() -> void:
 	sl._jitter_buffer.clear()
 	_last_report = {}   # Phase 294 — a new connection hears the first report at once
 	sl._player_ids.clear()
+	sl._m2.gate.clear()   # Phase 389
 	# Phase 37 — a torn-down connection cannot complete the snapshot it was
 	# reassembling (see forget_player_id).
 	sl._snapshot_buffer.clear()

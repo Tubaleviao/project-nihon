@@ -1179,7 +1179,7 @@ func _accept_c2h(sender: int, wire: Variant) -> void:
 		return
 	if TickProbe.enabled:
 		TickProbe.count_in(sender, str(payload.get("type", "")), bytes.size())
-	if _m2.gate.tracks(str(payload.get("type", "")), _m2.peer_known(sender)) and not _dedup(sender, payload):   # Phase 389
+	if _m2.gate.tracks(str(payload.get("type", "")), _m2.peer_known(sender)) and not (_m2.gate.seq_ok(payload) and _dedup(sender, payload)):   # Phase 389
 		return
 	_route_c2h(sender, payload)
 
@@ -1450,8 +1450,8 @@ func _on_connected_to_server() -> void:
 ## handshake is the ONLY way a client gets an identity and a world, so a lost
 ## join_intent (or a lost snapshot) used to leave a connected client with
 ## nothing at all and no way to ask again. Each call gets a fresh `seq`, so the
-## retry is not swallowed by the receiver's dedup, and the host re-answers an
-## already-bound peer idempotently (PlayerRegistry.resolve_identity).
+## retry is not swallowed by the receiver's dedup. Phase 389 — the host answers it
+## only until it has bound the peer: the snapshot is then on the reliable channel.
 func request_handshake() -> void:
 	if _role != Role.CLIENT:
 		return

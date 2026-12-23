@@ -7,6 +7,8 @@ const HANDSHAKE_SECONDS := 20.0
 ## Seconds a keyed connection has to enter the world, the character list and creation screen included.
 const JOIN_SECONDS := 600.0
 const CHECK_INTERVAL_MS := 250
+## Past any counter a client reaches, and still exact as a float (JSON numbers are).
+const MAX_SEQ := 1 << 53
 
 ## The packet types a peer may send before its key is proven.
 const PRE_KEY_TYPES := ["key_hello", "key_proof", "join_intent", "roster_intent"]
@@ -20,7 +22,7 @@ const TYPES := ["bake_request", "player_moved", "craft_intent", "repair_intent",
 	"work_start_intent", "work_cancel_intent", "market_list_intent", "market_buy_intent", "proposal_submit_intent",
 	"proposal_vote_intent", "proposal_supersede_intent", "trade_start_intent", "trade_propose_intent",
 	"trade_accept_intent", "trade_reject_intent", "friend_request_intent", "friend_answer_intent",
-	"friend_remove_intent", "friends_list_intent"]
+	"friend_remove_intent", "friends_list_intent", "use_item_intent"]
 
 ## The deadlines in force (the net harness shortens the first).
 var handshake_seconds := HANDSHAKE_SECONDS
@@ -39,9 +41,19 @@ func opened(peer: int, now: int = Time.get_ticks_msec()) -> void:
 func closed(peer: int) -> void:
 	_waiting.erase(peer)
 
+## The host stopped: its connections went without a disconnect signal, and a later session must not chase them.
+func clear() -> void:
+	_waiting.clear()
+
 ## Whether a packet of this type gets a dedup channel: a handshake type always, a known type once the peer is known.
 static func tracks(ptype: String, known_peer: bool) -> bool:
 	return ptype in PRE_KEY_TYPES or (known_peer and ptype in TYPES)
+
+## Whether a client packet's sequence number is one a channel may keep: a finite number, zero or more (or none at all).
+## The dedup window never prunes below a frontier of 0, so counting down from there would grow it without end.
+static func seq_ok(payload: Dictionary) -> bool:
+	var seq: Variant = payload.get("seq", 0)
+	return (seq is int or seq is float) and is_finite(float(seq)) and seq >= 0 and seq < MAX_SEQ
 
 ## The connections past their deadline at `now`. `is_keyed` and `is_joined` take a peer id; a joined peer is no
 ## longer watched.

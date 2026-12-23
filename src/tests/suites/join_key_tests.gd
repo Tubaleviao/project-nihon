@@ -231,6 +231,16 @@ func _test_channels_bounded() -> void:
 	assert_eq(n._recv_seen.size(), 0, "after it junk still opens none")
 	assert_true(ConnGate.tracks("chat_intent", true) and not ConnGate.tracks("chat_intent", false), "a known type is tracked once the peer is known")
 	assert_true(ConnGate.tracks("key_hello", false), "the handshake's own types always are")
+	# Review: the window never pruned below its frontier, so a countdown from -1 kept every number it was sent.
+	for i in 50:
+		n._accept_c2h(5, JSON.stringify({ "type": "look_request", "seq": -1 - i }))
+	for bad: Variant in [[1], {}, "7", null, 1e300]:
+		n._accept_c2h(5, JSON.stringify({ "type": "look_request", "seq": bad }))
+	assert_eq(n._recv_seen.size(), 0, "a negative, huge or non-numeric sequence number opens no channel")
+	assert_true(ConnGate.seq_ok({}) and ConnGate.seq_ok({ "seq": 0 }) and ConnGate.seq_ok({ "seq": 65535.0 }), "a client's own numbers pass")
+	n._role = n.Role.CLIENT
+	n._rpc_c2h(JSON.stringify({ "type": "look_request", "seq": 0 }).to_utf8_buffer())
+	assert_eq(n._recv_seen.size(), 0, "and only a host reads client packets")
 	n.free()
 	Diag.quiet = was_quiet
 
@@ -247,6 +257,9 @@ func _test_deadlines() -> void:
 	assert_eq(gate.overdue(1000 + int(ConnGate.JOIN_SECONDS * 1000.0), keyed, joined), [3], "a keyed peer that never joins goes at the join deadline")
 	gate.closed(3)
 	assert_eq(gate.overdue(1 << 40, keyed, joined), [], "a joined peer is never dropped")
+	gate.opened(6, 1000)
+	gate.clear()
+	assert_eq(gate.overdue(1 << 40, keyed, joined), [], "a stopped host's connections are not chased by its next session")
 
 func _test_one_join() -> void:
 	var n := _host()

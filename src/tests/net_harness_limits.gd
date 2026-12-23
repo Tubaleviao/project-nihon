@@ -50,6 +50,11 @@ func connection_limits(h: Node) -> void:
 	else:
 		await _client(h)
 
+## The receive channels of peers that proved no key. The client of the step before may still be leaving when this one
+## starts, and a joined player's channels are not what the step measures.
+static func _unkeyed_channels(net: Node) -> int:
+	return net._recv_seen.keys().filter(func(k: String) -> bool: return not net._m2.peer_known(int(k.get_slice(":", 0)))).size()
+
 func _host(h: Node) -> void:
 	var net: Node = h._root._networking
 	var gate: RefCounted = net._m2.gate
@@ -61,7 +66,7 @@ func _host(h: Node) -> void:
 	var seen := { "peers": 0, "channels": 0 }
 	var watch := func() -> void:
 		seen["peers"] = maxi(seen["peers"], h._root.multiplayer.get_peers().size())
-		seen["channels"] = maxi(seen["channels"], net._recv_seen.size())
+		seen["channels"] = maxi(seen["channels"], _unkeyed_channels(net))
 	var full: bool = await h._await_until(func():
 		watch.call()
 		return int(seen["peers"]) >= IDLE, h._step_timeout() * 4.0)
@@ -73,9 +78,10 @@ func _host(h: Node) -> void:
 	var back: bool = emptied and await h._await_until(func(): return joined.size() >= 1, h._step_timeout() * 4.0)
 	var ignored: bool = back and await h._await_until(func(): return gate.repeat_joins > repeats_before, h._step_timeout() * 3.0)
 	GameBus.player_joined.disconnect(on_joined)
-	var ok := full and emptied and bounded and ignored and joined.size() == 1
-	h._report(TAG, h.verdict(ok, true), DETAIL if ok else "peers%d-dropped%d-channels%d-joins%d-ignored%d" % [seen["peers"],
-		gate.dropped_total - dropped_before, seen["channels"], joined.size(), int(ignored)])
+	var relay_off: bool = not (net.multiplayer as SceneMultiplayer).server_relay
+	var ok := full and emptied and bounded and ignored and joined.size() == 1 and relay_off
+	h._report(TAG, h.verdict(ok, true), DETAIL if ok else "peers%d-dropped%d-channels%d-joins%d-ignored%d-relayoff%d" % [seen["peers"],
+		gate.dropped_total - dropped_before, seen["channels"], joined.size(), int(ignored), int(relay_off)])
 
 func _client(h: Node) -> void:
 	await h._await_settle(2.0 * h._time_scale)
