@@ -210,8 +210,9 @@ func counter_offer(trade_id: String, party: String, give: Dictionary, want: Dict
 	return _set_offer(t, party, give, want)
 
 ## Phase 382 — the one place an offer is written. Quantities that are not positive integers refuse the whole offer
-## (a negative one would add items to the giver), and an offer that changed clears both sides' accepts: nobody is
-## held to terms they did not see. The same offer again is no change, so propose-then-accept from both sides ends.
+## (a negative one would add items to the giver), and an offer whose terms changed clears both sides' accepts: nobody
+## is held to terms they did not see. The same offer again is no change, and neither is a first offer of nothing, so
+## two players who each propose-then-accept once finish.
 func _set_offer(t: Dictionary, party: String, give: Dictionary, want: Dictionary) -> Dictionary:
 	var id := str(t["id"])
 	if str(t.get("state", "")) != "pending":
@@ -220,15 +221,24 @@ func _set_offer(t: Dictionary, party: String, give: Dictionary, want: Dictionary
 	var w: Variant = clean_counts(want)
 	if g == null or w == null:
 		return _fail(id, "trade.refused.quantity")
+	if not _all_known((g as Dictionary).keys() + (w as Dictionary).keys()):
+		return _fail(id, "trade.refused.unknown_item")
 	var offer := { "give": g, "want": w }
-	if t["offers"].get(party) != offer:
-		t["offers"][party] = offer
+	var changed: bool = t["offers"].get(party, { "give": {}, "want": {} }) != offer
+	t["offers"][party] = offer
+	if changed:
 		t["accepted"] = {}
 		if not t.has("revs"):
 			t["revs"] = {}   # a trade saved before Phase 382
 		t["revs"][party] = int(t["revs"].get(party, 0)) + 1
 	_emit_synced()
 	return _state(id)
+
+## True when every id names an item a pack can hold (the partner's window draws them).
+func _all_known(ids: Array) -> bool:
+	if inventory_slice == null or not inventory_slice.has_method("is_known_item"):
+		return true
+	return ids.all(func(i: Variant) -> bool: return inventory_slice.is_known_item(str(i)))
 
 ## Phase 382 — an offer map as { item_id: int }, or null when it is not one: every key a short non-empty string, every
 ## quantity a whole number from 1 to MAX_QUANTITY (JSON carries whole numbers as floats), at most MAX_OFFER_ITEMS kinds.
@@ -278,7 +288,15 @@ func accept(trade_id: String, party: String) -> Dictionary:
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
 	t["accepted"][party] = true
-	return _maybe_resolve(trade_id)
+	var r := _maybe_resolve(trade_id)
+	var key := _exchange_refusal(str(r.get("reason", "")))
+	if key != "":
+		# Both pressed and nothing moved: both are told why, once. The accepts are dropped, so resending one
+		# accept cannot repeat the line on the partner's screen.
+		t["accepted"] = {}
+		_emit_synced()
+		_tell_parties(t["parties"], key)
+	return r
 
 ## Reject a trade; the session is closed for both parties. `party` is validated
 ## against the trade's parties (a non-party cannot reject). On a client this
@@ -518,7 +536,7 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 	var give_a: Dictionary = sides[0]
 	var give_b: Dictionary = sides[2]
 	if not _covers(give_b, sides[1]) or not _covers(give_a, sides[3]):
-		return _fail(t["id"], "want_not_met")   # each side gets at least what it asked for (before the broker fee)
+		return _fail(t["id"], "trade.refused.want")   # each side gets at least what it asked for (before the broker fee)
 
 	var inv_a := _inventory_for(a)
 	var inv_b := _inventory_for(b)
@@ -652,13 +670,40 @@ func _on_accept_intent(trade_id: String, party: String, seen_rev: int) -> void:
 	if _trades.has(trade_id) and _is_party(_trades[trade_id], party) and seen_rev != partner_rev(trade_id, party):
 		_tell_refusal(party, _fail(trade_id, "trade.refused.changed"))
 		return
-	accept(trade_id, party)
+	var r := accept(trade_id, party)
+	# An exchange that failed was told to both sides by `accept`; this is the request's refusal.
+	if str(r.get("reason", "")) in ["trade.refused.busy", "trade.refused.not_target"]:
+		_tell_refusal(party, r)
 
 ## A client's refused offer or accept reaches that client, when the reason is one written for players.
 func _tell_refusal(party: String, r: Dictionary) -> void:
 	var reason := str(r.get("reason", ""))
-	if party != PARTY_PLAYER and reason in ["trade.refused.quantity", "trade.refused.changed"]:
+	if party != PARTY_PLAYER and reason.begins_with("trade.refused."):
 		GameBus.system_message.emit(reason, [], party)
+
+## The line for a failed exchange's reason, "" when the reason is not about the goods.
+static func _exchange_refusal(reason: String) -> String:
+	match reason.get_slice(":", 0):
+		"trade.refused.want":
+			return "trade.refused.want"
+		"trade.refused.quantity":
+			return "trade.refused.quantity"
+		"missing_goods":
+			return "trade.refused.missing_goods"
+		"inventory_full":
+			return "trade.refused.inventory_full"
+	return ""
+
+## Phase 382 — one line to each side. The host's own body is party "player", which the chat knows by its registry id;
+## the merchant reads nothing.
+func _tell_parties(parties: Array, key: String) -> void:
+	for p in parties:
+		var target := str(p)
+		if target == "merchant":
+			continue
+		if target == PARTY_PLAYER and _registry != null:
+			target = str(_registry.local_player_id)
+		GameBus.system_message.emit(key, [], target)
 
 func _on_reject_intent(trade_id: String, party: String) -> void:
 	if is_authoritative:
