@@ -624,6 +624,9 @@ jobs:
       - name: Check the stone-tool validation rejects bad tables
         run: node tools/check_stone_tools.js
 
+      - name: Check the consumables validation rejects bad tables (Phase 341)
+        run: node tools/check_consumables.js
+
       - name: Check the fishing validation rejects bad tables
         run: node tools/check_fishing.js
 

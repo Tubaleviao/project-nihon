@@ -29,6 +29,9 @@ Foundation woodworking knowledge. Unlocks the carpentry bench, plank milling, an
 | `unlocksRecipeDoor` | hasOne | [RecipeDoor](recipedoor.md) |  |
 | `unlocksRecipeRaft` | hasOne | [RecipeRaft](reciperaft.md) |  |
 | `unlocksRecipeWoodenRod` | hasOne | [RecipeWoodenRod](recipewoodenrod.md) |  |
+| `unlocksRecipeCookedTrout` | hasOne | [RecipeCookedTrout](recipecookedtrout.md) |  |
+| `unlocksRecipeCookedCarp` | hasOne | [RecipeCookedCarp](recipecookedcarp.md) |  |
+| `unlocksRecipeCookedMackerel` | hasOne | [RecipeCookedMackerel](recipecookedmackerel.md) |  |
 
 ### State machine
 
