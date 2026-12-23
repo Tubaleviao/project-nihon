@@ -281,7 +281,9 @@ func _test_host_cap() -> void:
 	n.set_transport(MemoryTransport.new([5, 6]))
 	n.peer_speed_cap = func(peer: int) -> float: return RoadWiring.foot_cap(v, n.get_last_known_state(peer), 1.0)
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_5_1_cafe")
 	_key_peer(n, 6)
+	n.set_player_id(6, "player_6_1_cafe")
 	var foot := PlayerSlice.SPEED * RoadWiring.FOOT_SLACK
 	var road := foot * RoadRules.walk_multiplier("StonePaving")
 	assert_near(RoadWiring.foot_cap(v, _xyz(20, 20), 1.0), road, "the cap on a road is the road's")
@@ -331,8 +333,8 @@ func _test_host_cap() -> void:
 	n._m2.motion.teleport_arrivals[6]["msec"] = Time.get_ticks_msec() - NetworkingSlice.NetPackets.MotionGuard.TELEPORT_ARRIVAL_GRACE_MSEC - 1000
 	n._route_c2h(6, { "type": "player_moved", "position": [stale.x, stale.y, stale.z] })
 	assert_true(n.get_last_known_state(6).x < stale.x - 0.1, "an arrival past the grace is judged as travel")
-	# On foot (no mount or carry cap) a jump past RELOCATE_M is the client's own respawn: a relocation, not travel. Under
-	# it, road speed off the road is still cut.
+	# A jump past the earned budget onto a place the host knows is the client's own respawn: a relocation, not travel.
+	# Anywhere else, road speed off the road is still cut.
 	var here: Vector3 = n.get_last_known_state(6)
 	var beds: Array = [here + Vector3(200.0, 0.0, 0.0), here + Vector3(400.0, 0.0, 0.0)]
 	n._m2.motion.places_of = func(_peer: int) -> Array: return beds   # Phase 385: only a place the host knows

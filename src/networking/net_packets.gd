@@ -521,6 +521,9 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 					"confirm": str(payload.get("confirm", "")).left(64),
 				}, sender)
 		"player_moved":
+			# Phase 385 — a keyed connection with no player yet has no body: its report would stand unjudged.
+			if sl.get_player_id(sender) == "":
+				return
 			# Phase 86 — a position that does not decode is refused, not read as the origin: the
 			# previous last-known state stands.
 			# Phase 119 — the packet is decoded and validated here, once, before any consumer
@@ -1182,8 +1185,6 @@ func forward_barber_intent(kind: String, value: Variant, _player_id: String) -> 
 func _work_host() -> Variant:
 	return sl.get_meta("work_host") if sl.has_meta("work_host") else null
 
-## A completion claim: true only when the sender's own session on this target has run out. No WorkHost wired
-## refuses (fails closed); `WorkHost.enforce = false` is a test-only switch.
 ## Phase 385 — an edit's face normal as a unit vector, or ZERO when the payload's is no direction: an edit steps along
 ## it (`VoxelEdit._resolve_edit_tile`), so an unclamped one moves the edited tile out of reach. ZERO refuses the edit.
 static func edit_normal(payload: Dictionary) -> Vector3:
@@ -1198,6 +1199,8 @@ static func edited_point(action: String, pos: Vector3, normal: Vector3) -> Vecto
 		return pos
 	return pos + Vector3(normal.x, 0.0, normal.z) * (TerrainSlice.TILE_SIZE * 0.5 * (-1.0 if action == "mine" else 1.0))
 
+## A completion claim: true only when the sender's own session on this target has run out. No WorkHost wired
+## refuses (fails closed); `WorkHost.enforce = false` is a test-only switch.
 func _work_claimed(sender: int, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> bool:
 	var host: Variant = _work_host()
 	if host == null:

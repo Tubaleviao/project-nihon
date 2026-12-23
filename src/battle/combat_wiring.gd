@@ -1068,7 +1068,12 @@ func _on_player_respawned(_position: Vector3) -> void:
 		root._character.reset_locomotion(root._character.get_player_character())
 	# Phase 87 — put the body on the exact spawn after rebasing the scene onto its chunk, so a player
 	# who died far from the spawn does not land on a quantised far-from-origin float32.
-	if root._player != null and root._rebase != null and not root._player.respawn_world_pos.is_empty():
-		root._rebase.rebase_to(root._player.respawn_world_pos["chunk"])
-		root._player.place_at_world_pos(root._player.respawn_world_pos)
+	# Where the body landed, not `respawn_world_pos`: a bed respawn must not be moved back to the original spawn.
+	if root._player != null and root._rebase != null:
+		var landed: Dictionary = root._player.respawned_at
+		if landed.is_empty():
+			landed = root._player.respawn_world_pos
+		if not landed.is_empty():
+			root._rebase.rebase_to(landed["chunk"])
+			root._player.place_at_world_pos(landed)
 	root._persistence_wiring.lift_after_respawn()

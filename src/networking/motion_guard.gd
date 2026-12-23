@@ -10,19 +10,23 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 ## peer_id -> { budget: metres of travel earned and unspent, msec: last report, pulled: last pull-back }.
 var speed_ledger: Dictionary = {}
 const SPEED_BUDGET_SECONDS := 1.0
-## A jump past this is no walk: on foot it stands only when it lands on a place the host knows (`places_of`).
-const RELOCATE_M := 32.0
-## One accepted relocation per peer per this long: a client cannot string 'respawns' together to outrun the cap.
+## A jump past this is a long relocation. Long and short ones are timed apart, so a lag catch-up beside home does not
+## use up the respawn that follows it.
+const LONG_RELOCATE_M := 32.0
+## One accepted relocation of each length per peer per this long: a client cannot string 'respawns' together.
 const RELOCATE_MIN_MSEC := 10000
 ## How far from a known place an arrival may be: a respawn beside a blocked bed takes the nearest free cell.
 const PLACE_SLACK_M := 8.0
 var _relocated_msec: Dictionary = {}
+var _nudged_msec: Dictionary = {}
 ## Phase 385 — `(peer_id) -> Array of scene Vector3 (chunk-zero frame)`: where `peer` may appear with no host teleport
 ## behind it. A client resolves its own death, so that is its bed and its spawn. Empty while it is mounted or carrying.
 ## Every other move (waystones, `/tp`, knock-backs) is the host's own teleport and arrives through `note_teleport`.
 var places_of: Callable = Callable()
 ## peer -> { pos, msec }: where the join snapshot put the peer. Its first report is judged as travel from there.
 var joined_at: Dictionary = {}
+## peer -> true from a join until its next report: the join position, not an earlier character's report, is where it is.
+var _rejoined: Dictionary = {}
 ## Phase 385 — `(peer_id, pos) -> float`: the highest a body may stand at `pos` (the host's ground or water there, plus
 ## a jump and whatever it stands on), INF when nothing bounds it (`/fly`). Unset: height is not judged.
 var height_limit: Callable = Callable()
@@ -53,10 +57,13 @@ func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> v
 ## The join snapshot put `peer` at `pos` (scene, chunk-zero frame).
 func note_joined(peer: int, pos: Vector3) -> void:
 	joined_at[peer] = { "pos": pos, "msec": Time.get_ticks_msec() }
+	_rejoined[peer] = true
+	speed_ledger.erase(peer)
+	_ceiling.erase(peer)
 	teleport_arrivals[peer] = { "pos": pos, "msec": Time.get_ticks_msec(), "pullback": false }   # a second join on one link (another character) is an arrival too
 
 func forget(peer: int) -> void:
-	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec]:
+	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec, _rejoined, _nudged_msec]:
 		d.erase(peer)
 
 ## The position the host accepts for `peer` instead of its report at `pos`, or null when the report stands. A refused
@@ -64,8 +71,14 @@ func forget(peer: int) -> void:
 func judge(sl: Node, peer: int, pos: Vector3) -> Variant:
 	var had: Variant = _last_place(sl, peer)
 	var capped: Variant = _clamp_to_speed_cap(sl, peer, pos)
+	_rejoined.erase(peer)
 	if capped != null:
-		return capped
+		# The height is a claim of its own: a report that is too fast must not carry a forged one through.
+		var held: Vector3 = capped
+		if _too_high(peer, held):
+			held.y = (had as Vector3).y
+		_pull_back(sl, peer, held)
+		return held
 	if _too_high(peer, pos):
 		# The whole report is refused: a forged height is no evidence of where the body is.
 		var back: Vector3 = had if had != null else Vector3(pos.x, float(_ceiling[peer]), pos.z)
@@ -75,7 +88,7 @@ func judge(sl: Node, peer: int, pos: Vector3) -> Variant:
 
 ## Where the host last had `peer`: its last report, else where the join put it, else null.
 func _last_place(sl: Node, peer: int) -> Variant:
-	if sl.has_last_known_state(peer):
+	if sl.has_last_known_state(peer) and not _rejoined.has(peer):
 		return sl.get_last_known_state(peer)
 	if load_test:
 		return null
@@ -107,21 +120,20 @@ func _pull_back(sl: Node, peer: int, accepted: Vector3) -> void:
 		note_teleport(peer, back, true)
 var _pulled_msec: Dictionary = {}
 
-## True when `pos` is at one of the places `peer` may appear at by itself.
-func _at_known_place(peer: int, pos: Vector3) -> bool:
+## The place `peer` may appear at by itself that `pos` is at, else null.
+func _known_place(peer: int, pos: Vector3) -> Variant:
 	if load_test:
-		return true
+		return pos
 	if not places_of.is_valid():
-		return false
+		return null
 	for place: Vector3 in places_of.call(peer):
 		if Vector2(pos.x - place.x, pos.z - place.z).length() <= PLACE_SLACK_M:
-			_ceiling[peer] = maxf(float(_ceiling.get(peer, -INF)), place.y + RISE_M)
-			return true
-	return false
+			return place
+	return null
 
 ## Issue #426 — the position the host accepts for `peer` when its report outruns `peer_speed_cap`, or null when the
-## report stands (no cap, first report, or within the earned travel budget). The peer is pulled back with a
-## teleport, at most once per SPEED_PULLBACK_MIN_MS. Horizontal travel only.
+## report stands (no cap, first report, within the earned travel budget, or an arrival at a known place). The caller
+## pulls the peer back. Horizontal travel only.
 func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 	var last: Variant = _last_place(sl, peer)
 	if not sl.peer_speed_cap.is_valid() or last == null:
@@ -146,25 +158,28 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 			_ceiling[peer] = maxf(float(_ceiling.get(peer, -INF)), target.y + RISE_M)
 			return null
 	var max_budget: float = cap * SPEED_BUDGET_SECONDS
-	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": now if sl.has_last_known_state(peer) else int(joined_at[peer]["msec"]) })
+	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": int(joined_at[peer]["msec"]) if _rejoined.has(peer) or not sl.has_last_known_state(peer) else now })
 	var elapsed := float(now - int(led["msec"])) / 1000.0
 	var limit := maxf(max_budget, cap * minf(elapsed, SPEED_STALL_SECONDS))
 	var budget := minf(float(led["budget"]) + cap * elapsed, limit)
 	led["msec"] = now
 	var from: Vector3 = fold_nearest(last, pos)
 	var gap := Vector2(pos.x - from.x, pos.z - from.z)
-	if gap.length() > RELOCATE_M and _at_known_place(peer, pos) \
-			and now - int(_relocated_msec.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
-		_relocated_msec[peer] = now
-		speed_ledger.erase(peer)
-		return null
 	if gap.length() <= budget:
 		led["budget"] = budget - gap.length()
 		speed_ledger[peer] = led
 		return null
+	# Past the budget it is no walk (a respawn may be a few metres past it): it stands on a place the host knows.
+	var clock: Dictionary = _relocated_msec if gap.length() > LONG_RELOCATE_M else _nudged_msec
+	if now - int(clock.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
+		var place: Variant = _known_place(peer, pos)
+		if place != null:
+			clock[peer] = now
+			speed_ledger.erase(peer)
+			_ceiling[peer] = maxf(float(_ceiling.get(peer, -INF)), (place as Vector3).y + RISE_M)
+			return null
 	led["budget"] = 0.0
 	var accepted := Vector3(from.x + gap.x / gap.length() * budget, pos.y, from.z + gap.y / gap.length() * budget)
-	_pull_back(sl, peer, accepted)
 	speed_ledger[peer] = led
 	return accepted
 

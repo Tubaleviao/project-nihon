@@ -282,7 +282,9 @@ func _test_remote_peer_exact_position() -> void:
 	var local := Vector3(12.345, 40.0, 7.891)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	_key_peer(n, 6)
+	n.set_player_id(6, "player_%d_1_cafe" % 6)
 	n._route_c2h(5, { "type": "player_moved", "position": wire })
 	assert_eq(n.get_last_known_exact(5).get("chunk"), chunk, "the host holds the exact chunk")
 	var reg := PlayerRegistry.new()
@@ -326,6 +328,7 @@ func _test_peer_exact_window_and_relay() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([7]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var chunk := Vector2i(600000, 3)
 	var local := Vector3(31.9, 0.0, 0.1)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
@@ -389,6 +392,7 @@ func _test_wire_compact_position() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var seen: Array = []
 	var cb := func(peer: int, _p: Vector3) -> void: seen.append(peer)
 	GameBus.remote_player_state.connect(cb)

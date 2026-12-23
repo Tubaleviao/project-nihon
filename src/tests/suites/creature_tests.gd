@@ -516,6 +516,7 @@ func _test_phase130_status_authority() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var held := [false]
 	n.peer_held = func(_peer: int) -> bool: return held[0]
 	n._route_c2h(5, { "type": "player_moved", "position": [1.0, 2.0, 3.0] })

@@ -13,6 +13,9 @@ const GROUND := 2.0
 func register() -> void:
 	_run_test("motion guard: a forged 500 m jump is held and pulled back, one to a known place stands once", _test_jump)
 	_run_test("motion guard: a forged first report is judged from the join position", _test_first_report)
+	_run_test("motion guard: an over-speed report cannot carry a forged height", _test_fast_and_high)
+	_run_test("motion guard: a report before a player is bound is dropped, a new join starts over", _test_before_join)
+	_run_test("motion guard: a respawn just past the budget stands, a refused one raises no height", _test_short_respawn)
 	_run_test("motion guard: a client reports no position before the join snapshot placed it", _test_reports_wait)
 	_run_test("motion guard: a forged altitude is refused; a fall, a jump and /fly stand", _test_height)
 	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
@@ -27,6 +30,7 @@ func _host() -> Node:
 	n.peer_speed_cap = func(_peer: int) -> float: return CAP
 	n._m2.motion.height_limit = func(_peer: int, _pos: Vector3) -> float: return GROUND + MotionGuard.RISE_M
 	_key_peer(n, PEER)
+	n.set_player_id(PEER, "player_5_1_cafe")
 	return n
 
 func assert_near(got: float, want: float, what: String) -> void:
@@ -65,6 +69,36 @@ func _test_first_report() -> void:
 	n = _host()
 	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
 	assert_near(_say(n, 100.0, 500.0, 100.0).y, GROUND, "a first report 500 m up is held at the join height")
+	n.free()
+
+func _test_fast_and_high() -> void:
+	var n := _host()
+	_say(n, 0.0, GROUND, 0.0)
+	var got := _say(n, 500.0, 400.0, 0.0)
+	assert_near(got.y, GROUND, "the capped position keeps the last height, not the forged one")
+	assert_true(got.x <= CAP * MotionGuard.SPEED_BUDGET_SECONDS + 0.5, "and is capped (got %s)" % got)
+	n.free()
+
+func _test_before_join() -> void:
+	var n := _host()
+	n.forget_player_id(PEER)
+	_say(n, 600.0, GROUND, 100.0)
+	assert_false(n.has_last_known_state(PEER), "a connection with no player reports nothing")
+	n.set_player_id(PEER, "player_5_1_cafe")
+	_say(n, 0.0, GROUND, 0.0)
+	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
+	assert_near(_say(n, 101.0, GROUND, 100.0).x, 101.0, "another character's first report is judged from its own join")
+	n.free()
+
+func _test_short_respawn() -> void:
+	var n := _host()
+	_say(n, 0.0, GROUND, 0.0)
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(25.0, 50.0, 0.0), Vector3(0.0, 90.0, 0.0)]
+	assert_near(_say(n, 25.0, GROUND, 0.0).x, 25.0, "a respawn 25 m away stands")
+	assert_true(_say(n, 0.0, GROUND, 0.0).x > 1.0, "a second one inside the pause is held")
+	assert_true(float(n._m2.motion._ceiling[PEER]) < 90.0, "and raises no height")
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(900.0, GROUND, 0.0)]
+	assert_near(_say(n, 900.0, GROUND, 0.0).x, 900.0, "a short one does not use up a long respawn")
 	n.free()
 
 func _test_reports_wait() -> void:
@@ -125,7 +159,6 @@ func _test_normal() -> void:
 	var seen: Array = []
 	var on_mine := func(_p: Vector3, normal: Vector3, _who: String, _e: Dictionary) -> void: seen.append(normal)
 	var on_place := func(_p: Vector3, normal: Vector3, _who: String, _m: String, _e: Dictionary) -> void: seen.append(normal)
-	n.set_player_id(PEER, "player_5_1_cafe")
 	GameBus.block_mine_requested.connect(on_mine)
 	GameBus.block_place_requested.connect(on_place)
 	n._route_c2h(PEER, { "type": "block_edit_intent", "action": "mine", "position": [1.0, 2.0, 1.0], "normal": [4000.0, 0.0, 0.0] })
