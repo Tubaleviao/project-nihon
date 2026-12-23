@@ -9,6 +9,7 @@ extends Node
 ##         loose_regrown(id)                    — host → client state
 ##   OUT : loose_pick_requested                 — client → host
 ##         loose_picked / loose_regrown         — host authoritative
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
@@ -504,7 +505,7 @@ func _on_pick_requested(id: String, player_id: String) -> void:
 	if is_authoritative:
 		var res := pick(id, player_id)
 		if not bool(res["success"]):
-			Diag.warn("[Loose] pick of %s by '%s' refused: %s" % [id, player_id, str(res["reason"])])
+			ClientInput.warn("loose_pick", "[Loose] pick of %s by '%s' refused: %s" % [ClientInput.clip(id), player_id, str(res["reason"])])
 			_tell(player_id, "hud.loose.refused." + str(res["reason"]))
 	elif networking != null and networking._role == networking.Role.CLIENT:
 		# The actor is dropped on purpose: the host binds it to the connection (a client naming one is only a claim).
@@ -529,7 +530,7 @@ func _on_pick_intent(peer: int, id: String) -> void:
 	if networking._within_reach(peer, Vector3(xz.x, y, xz.y), reach):
 		GameBus.loose_pick_requested.emit(id, actor)
 	else:
-		Diag.warn("[Loose] pick intent for %s from peer %d is out of reach — dropped" % [id, peer])
+		ClientInput.warn("loose_reach", "[Loose] pick intent for %s from peer %d is out of reach — dropped" % [ClientInput.clip(id), peer])
 		_tell(actor, "hud.loose.refused.out_of_reach")
 
 ## A keyed line for `player_id` alone ("" = this machine's player, named by its id: an empty target is a

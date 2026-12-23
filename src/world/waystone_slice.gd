@@ -21,6 +21,7 @@ extends Node
 ##   travel_cost(from_id, to_id) -> int
 ##   travel(from_id, to_id, player_id) -> String   "" when the player was moved, else a reason code
 
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const RecordSanitize := preload("res://src/persistence/record_sanitize.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
@@ -297,7 +298,7 @@ func _on_travel_intent(from_id: String, to_id: String, player_id: String) -> voi
 	var quiet := int(_suppressed.get(pid, 0))
 	_suppressed.erase(pid)
 	if reason != "rate_limited" or quiet > 0:
-		Diag.warn("WaystoneSlice: travel %s -> %s for %s refused: %s%s" % [from_id, to_id, pid, reason,
+		ClientInput.warn("waystone", "WaystoneSlice: travel %s -> %s for %s refused: %s%s" % [ClientInput.clip(from_id), ClientInput.clip(to_id), pid, reason,
 			" (%d throttled refusals since the last one)" % quiet if quiet > 0 else ""])
 	GameBus.waystone_travel_resolved.emit(pid, false, reason)
 

@@ -3,6 +3,8 @@ extends "res://src/tests/test_support.gd"
 
 
 func register() -> void:
+	_run_test("net: a client packet with a field of the wrong type is refused before any handler converts it (Phase 397)", _test_client_field_types)
+	_run_test("net: a flood of junk client strings writes a bounded number of short log lines (Phase 397)", _test_client_log_flood)
 	_run_test("wire: positions travel as chunk + local; old float arrays still read", _test_wire_chunk_local)
 	_run_test("wire: one validator for dictionaries and records", _test_one_wire_validator)
 	_run_test("wiring: game_root owns no bus connects",       _test_wiring_audit)
@@ -2411,3 +2413,106 @@ func _open_work_gate(n: Node) -> void:
 	var host = preload("res://src/core/work_host.gd").new()
 	host.enforce = false
 	n.set_meta("work_host", host)
+
+## The two registry calls the router makes without asking first.
+class JunkRegistry extends Node:
+	func equip_seq_of(_id: String) -> int:
+		return 0
+	func note_equip_seq(_id: String, _seq: int) -> void:
+		pass
+
+## Phase 397 — every client packet type with every kind of junk in every field a handler reads: no SCRIPT ERROR (CI and
+## the runner fail on one) and, for a field that must be a number, a flag or a table, no intent at all.
+func _test_client_field_types() -> void:
+	const ClientInput := preload("res://src/networking/client_input.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	ClientInput.reset_log()
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.emulate_network = true
+	n.set_player_id(5, "p5")
+	var listed: Array = []
+	var on_list := func(_seller: String, _item: String, qty: int, price: float) -> void: listed.append([qty, price])
+	GameBus.market_list_intent.connect(on_list)
+	var list := { "type": "market_list_intent", "item_id": "wolf_fang", "quantity": 2, "price": 1.5 }
+	n._route_c2h(5, list)
+	assert_eq(listed, [[2, 1.5]], "an honest listing passes")
+	var junk: Array = ["x", "12", "", null, [], [1], {}, { "a": 1 }, true, INF, NAN, 1.0e300]
+	for field in ["quantity", "price", "seq"]:
+		for v in junk:
+			var p := list.duplicate()
+			p[field] = v
+			n._accept_c2h(5, JSON.stringify(p).replace(":null", ":1e999") if v is float else JSON.stringify(p))
+			n._route_c2h(5, p)
+	assert_eq(listed.size(), 1, "no listing with a quantity, price or seq that is no number")
+	for pair in [["accept", 1], ["accept", "true"], ["accept", {}], ["give", []], ["want", "x"], ["give", null], ["peer_id", {}], ["qty", []]]:
+		assert_eq(ClientInput.fault({ "type": "t", pair[0]: pair[1] }), pair[0], "%s = %s is refused" % [pair[0], pair[1]])
+	assert_eq(ClientInput.fault({ "seq": 1.0, "quantity": 2, "accept": false, "give": {}, "text": [] }), "", "good fields pass, text is not judged")
+	GameBus.market_list_intent.disconnect(on_list)
+	# Every type the router knows, read from its own source, with junk in every field it reads.
+	var source := FileAccess.get_file_as_string("res://src/networking/net_packets.gd")
+	source = source.substr(source.find("\nfunc _route_c2h("))
+	source = source.left(source.find("\nfunc ", 5))
+	var types: Array = _quoted_after(source, "\n\t\t(\"[a-z_\", ]+\"):", true)
+	var fields: Array = _quoted_after(source, "payload\\.get\\(\"([a-z_]+)\"", false)
+	fields.erase("type")
+	assert_true(types.size() > 35 and fields.size() > 25, "the router's own types and fields (%d, %d)" % [types.size(), fields.size()])
+	n.player_registry = JunkRegistry.new()
+	for t in types:
+		for v in [[], { "a": [] }, null, "x"]:
+			for f in fields:
+				n._route_c2h(5, { "type": t, f: v })
+	assert_true(is_instance_valid(n), "%d junk packets are routed" % (types.size() * fields.size() * 4))
+	n.player_registry.free()
+	n.free()
+	ClientInput.reset_log()
+	Diag.quiet = was_quiet
+
+## The names a pattern's group 1 finds in `source`, once each; `many` when the group is itself a list of quoted names.
+func _quoted_after(source: String, pattern: String, many: bool) -> Array:
+	var out := {}
+	var re := RegEx.create_from_string(pattern)
+	for m in re.search_all(source):
+		for part in (m.get_string(1).split(",") if many else PackedStringArray([m.get_string(1)])):
+			out[part.strip_edges().trim_prefix("\"").trim_suffix("\"")] = true
+	return out.keys()
+
+func _test_client_log_flood() -> void:
+	const ClientInput := preload("res://src/networking/client_input.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	ClientInput.reset_log()
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	for peer in range(5, 15):
+		n.set_player_id(peer, "p%d" % peer)
+	var before := Diag.warn_count()
+	for i in 1000:
+		var peer := 5 + i % 10
+		n._route_c2h(peer, { "type": "junk\n[Server] fake line %d " % i + "x".repeat(500) })
+		n._route_c2h(peer, { "type": "market_list_intent", "quantity": "junk%d" % i })
+		n._dedup(peer, { "type": "gap%d" % (i / 2), "seq": 1 + 5 * (i % 2) })
+		n._refuse_unhandshaked(100 + i, "chat_intent")
+	var lines := Diag.warn_count() - before
+	assert_true(lines > 0 and lines <= 4 * ClientInput.LINES_PER_WINDOW * 2, "4000 junk packets write a handful of lines (%d)" % lines)
+	assert_eq(ClientInput.clip("a\nb\u001b[31m\u2028c"), "a?b?[31m?c", "one line, no control characters")
+	assert_eq(ClientInput.clip("x".repeat(500)).length(), ClientInput.MAX_LOG_CHARS, "and short")
+	assert_eq(ClientInput.clip([1, 2]), "[1, 2]", "whatever the type")
+	# A new window says how many were left out.
+	ClientInput.reset_log()
+	for i in 12:
+		assert_eq(ClientInput.warn("k", "line", 1000.0), i < ClientInput.LINES_PER_WINDOW, "line %d" % i)
+	assert_eq(int(ClientInput._windows["k"]["dropped"]), 12 - ClientInput.LINES_PER_WINDOW, "the rest are counted")
+	assert_true(ClientInput.warn("k", "line", 1000.0 + ClientInput.WINDOW_MS), "the next window logs again")
+	assert_true(ClientInput.warn("other", "line", 1000.0), "another kind has its own")
+	# The router logs a client's text through `warn` only.
+	var source := FileAccess.get_file_as_string("res://src/networking/net_packets.gd")
+	for line in source.split("\n"):
+		if line.contains("Diag.warn(") or line.contains("Diag.error("):
+			assert_false(line.contains("ptype") or line.contains("payload") or line.contains("action"), "not through ClientInput: " + line.strip_edges().left(90))
+	n.free()
+	ClientInput.reset_log()
+	Diag.quiet = was_quiet
