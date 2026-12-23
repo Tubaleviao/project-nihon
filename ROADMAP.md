@@ -39,48 +39,53 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 382 | Trades cannot create or steal goods |
-| 2 | 384 | Backups that keep days and weeks |
-| 3 | 385 | The host checks where players go and what they reach |
-| 4 | 386 | A disconnect saves the newest state, on both sides |
-| 5 | 387 | The planet bake loads once per world |
-| 6 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 7 | 370 | A shovel digs a handful, not a cartload |
-| 8 | 371 | E skins a carcass |
-| 9 | 372 | Every gathered item shows in the chat |
-| 10 | 373 | A small sign when experience is earned |
-| 11 | 374 | Respawn moves to the game options |
-| 12 | 375 | The Barber opens only at a Stylist Bench |
-| 13 | 376 | Your bed and your benches on the world map |
-| 14 | 377 | A dead creature lies on its side |
-| 15 | 378 | A skinned carcass leaves its bones |
-| 16 | 379 | A smaller head |
-| 17 | 380 | A forge that looks like a forge |
-| 18 | 381 | Tools and weapons held the way they are held |
-| 19 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 20 | 390 | Shared state stays bounded |
-| 21 | 391 | A clan's chests and doors belong to the clan |
-| 22 | 392 | A server list you can trust |
-| 23 | 393 | Gates that gate |
-| 24 | 394 | Keys and handshakes, hardened |
-| 25 | 395 | Traders see their pack after a trade |
-| 26 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 27 | 397 | Client strings are throttled and parsed safely |
-| 28 | 399 | Workflow hygiene |
-| 29 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 30 | 338 | Farming: tilled soil, seeds and a harvest |
-| 31 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 32 | 348 | Creatures keep hours: day, night and dusk activity |
-| 33 | 350 | Light in the dark: torches, campfires and lanterns |
-| 34 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 35 | 345 | Blocking players and letters to offline friends |
-| 36 | 346 | Rebind every control from the controls window |
-| 37 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 38 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 39 | 351 | Signs: placed boards that carry a short text |
-| 40 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 401 | The roadmap on a board, one spec file per phase, and a tidy root |
+| 2 | 382 | Trades cannot create or steal goods |
+| 3 | 384 | Backups that keep days and weeks |
+| 4 | 385 | The host checks where players go and what they reach |
+| 5 | 386 | A disconnect saves the newest state, on both sides |
+| 6 | 387 | The planet bake loads once per world |
+| 7 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 8 | 370 | A shovel digs a handful, not a cartload |
+| 9 | 371 | E skins a carcass |
+| 10 | 372 | Every gathered item shows in the chat |
+| 11 | 373 | A small sign when experience is earned |
+| 12 | 374 | Respawn moves to the game options |
+| 13 | 375 | The Barber opens only at a Stylist Bench |
+| 14 | 376 | Your bed and your benches on the world map |
+| 15 | 377 | A dead creature lies on its side |
+| 16 | 378 | A skinned carcass leaves its bones |
+| 17 | 379 | A smaller head |
+| 18 | 380 | A forge that looks like a forge |
+| 19 | 381 | Tools and weapons held the way they are held |
+| 20 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 21 | 390 | Shared state stays bounded |
+| 22 | 391 | A clan's chests and doors belong to the clan |
+| 23 | 392 | A server list you can trust |
+| 24 | 393 | Gates that gate |
+| 25 | 394 | Keys and handshakes, hardened |
+| 26 | 395 | Traders see their pack after a trade |
+| 27 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 28 | 397 | Client strings are throttled and parsed safely |
+| 29 | 399 | Workflow hygiene |
+| 30 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 31 | 338 | Farming: tilled soil, seeds and a harvest |
+| 32 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 33 | 348 | Creatures keep hours: day, night and dusk activity |
+| 34 | 350 | Light in the dark: torches, campfires and lanterns |
+| 35 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 36 | 345 | Blocking players and letters to offline friends |
+| 37 | 346 | Rebind every control from the controls window |
+| 38 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 39 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 40 | 351 | Signs: placed boards that carry a short text |
+| 41 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
+
+- **401 added first (owner, 2026-12-23).** Every phase PR edits this file's index, so they conflict with each other: on
+  2026-12-23, 23 of 26 open PRs conflicted in `ROADMAP.md`, 11 of them nowhere else. It starts only when no phase PR is
+  open (see its section); until then no other new phase starts, so the queue can drain.
 
 - **382–400 added (review, 2026-12-22).** A repository review found 32 issues (#944–#974; finding 10, the unprotected `main`, is #620 (done Phase 252 left it to the owner)). The Critical and High ones, 382–388 (trade dupes, lost worlds and backups, teleport and far edits, save races, the bake reload, terrain parity), come right after 362, before the playtest set: they lose players' data or let one player rob another. The Medium and Low ones, 389–400, follow the playtest set (after 381) and come before 341. 396 waits for the owner's design call.
 
@@ -3213,6 +3218,59 @@ README Status still says "220+ phases"; #817 is open though Pages and Discussion
 
 **Acceptance criteria**
 - The version check passes in CI.
+
+## Phase 401 — The roadmap on a board, one spec file per phase, and a tidy root
+
+Every phase PR edits the same lines of `ROADMAP.md` (the archived-phases line, the priority table), so every merge puts
+the other open PRs in conflict. On 2026-12-23, 23 of 26 open PRs conflicted there, 11 of them in no other file. The
+root also holds documents that do not need to be there. Owner's request, 2026-12-23.
+
+**Starts when** no phase PR is open: each one edits `ROADMAP.md`, so a restructure before that makes their conflicts
+worse. While this phase is first in the list, no other new phase starts; open PRs are reviewed, merged or closed.
+
+**The board**
+- The GitHub project "Development" (number 2) holds order and status: one short issue per open, parked or deferred
+  phase, titled `Phase <N>: <title>` and linking its spec file. Board position is the priority order, top first.
+  Done phases are not imported.
+- A phase PR says `Closes #<issue>`, and the board's workflow moves a closed issue to Done.
+- Board status is not a lock: `claim take` is still required before starting a phase.
+
+**The specs**
+- Each open, parked or deferred phase gets one file, `docs/roadmap/phase-<N>.md`: goal, tasks, acceptance criteria. A
+  phase PR edits only its own file. No file in the repository lists the order or status of phases.
+- Specs stay in the repository so they are reviewed in PRs and versioned with the code. Agents take instructions from
+  the spec file, never from issue comments, which anyone may be able to write.
+- `docs/roadmap/README.md` replaces `ROADMAP.md`: the introduction, the standing rules (human verification, follow-up
+  debt cap) and a link to the board. The arc introductions and "why this order" notes move to `docs/roadmap-history/`,
+  which stays where it is.
+
+**The root**
+- Move to `docs/`: `characters.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md` (GitHub also finds the
+  last three there).
+- Stay at the root: `README.md`, `LICENSE`, `THIRD_PARTY.md` (the notices kept beside the licence), `CHANGELOG.md` (read
+  by the release tooling), and `CLAUDE.md` and `AGENTS.md` (agents look for them there).
+- Update every reference: the path filters in `ci.yml` and `perf.yml`, `tools/check_front_door.sh`, the
+  `res://characters.md` test in `creation_tests.gd`, comments and fabric text (then regenerate), and links in documents.
+
+**The tools**
+- `tools/check_roadmap.js` checks the spec files instead of the index: file name matches heading, acceptance criteria
+  present, no duplicate phase number across open specs and history, no status table.
+- `claude-autopilot` (its own repository, its own PR, merged together with this one): picks the next phase from the
+  board and reads its spec file; replaces the `ROADMAP.md` hash that releases a parked project with one over the board
+  order and the spec files; skips the run when the GitHub API does not answer, rather than guessing an order; drops
+  the roadmap rule from `conflicts.py`; and updates its prompts.
+- `CLAUDE.md` and `CONTRIBUTING.md` describe the new workflow.
+
+**Acceptance criteria**
+- `node tools/check_roadmap.js` passes on the spec files and rejects a fixture for each rule above.
+- A CI check fails when `ROADMAP.md` exists at the root, or when a Markdown file outside the list above is added there.
+- A CI check finds no broken relative link in the tracked Markdown files outside `bible/` and `wiki/`.
+- A script compares the board with `docs/roadmap/` and passes: every spec has exactly one open issue on the board, and
+  every open phase issue has a spec.
+- Two branches that each finish a different phase merge into `main` in either order without a conflict (a scripted test
+  in a temporary repository).
+- `check_front_door.sh --self-test`, `npm run validate`, `npm run check-drift` and the full suite pass.
+- `claude-autopilot`'s tests cover choosing the next phase from a recorded board response, and the API failure case.
 
 ## Phase 236 — Changing hair style and colour: scissors and dye, at a Stylist Bench (done)
 
