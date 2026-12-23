@@ -33,21 +33,20 @@ Target for every step: p95 process time ≤ 16 ms. Since Phase 183 the budget IS
 
 | Step | Budget p95 process (ms) | Target (ms) | Measured p95 process (ms) |
 |---|---|---|---|
-| walk | 18 | 16 | 18.7 (CI) / 15.2 (local); 20.2 (CI, main, 2026-10-30) |
-| craft | 24 | 16 | 11.6 (CI) / 11.8 (local) |
-| fight | 23 | 16 | 9.4 (CI) / 5.5 (local) |
+| walk | 18 | 16 | 11.9–20.1 |
+| craft | 24 | 16 | 13.7–29.8 |
+| fight | 23 | 16 | 10.6–28.3 |
 
-"Measured" is the median of three runs on CI (GitHub runner, llvmpipe, the gate run of PR #523) and on
-the local box (2026-10-28, llvmpipe, `opengl3`, native builder loaded) on
-the pinned `PlaytestBot.WORLD_SEED` and `PlaytestBot.PLAYER_ID`. Per-run p95: walk 15.2 / 15.6 / 15.2,
-craft 12.1 / 11.8 / 11.6, fight 5.4 / 5.5 / 5.7.
+"Measured" is the lowest and highest 3-run median of the 19 normal-runner Perf runs on `main` from 2026-12-17 to
+2026-12-22 (GitHub runner, llvmpipe, native builder loaded), on the pinned `PlaytestBot.WORLD_SEED` and
+`PlaytestBot.PLAYER_ID`; the slow runners' figures are under "Slow runners".
 
 The current budgets, all with a 16 ms target:
 
-- **walk 18 ms** (limit 22.5 ms): CI walk sat closest to the limit (18.7 of 20 ms), and main's gate then failed at
+- **walk 18 ms** (limit 22.5 ms): CI walk sat closest to the old limit (18.7 of 20 ms in 2026-10), and main's gate then failed at
   20.2 ms with no change in the walk path (runner spread, PR #538).
 - **craft 24 ms** (limit 30 ms): main's 3-run median read 28.7 ms against 25.0 on 2026-12-20 with no change in the
-  craft path (PR #928). The 11.6 ms measured above still holds locally (13.4 ms in a `--playtest-profile` run,
+  craft path (PR #928). Locally it reads 13.4 ms (a `--playtest-profile` run,
   2026-12-22); the 39–46 ms medians that followed came from slow runners, below.
 - **fight 23 ms** (limit 28.75 ms): main's 3-run median read 20.4 ms against 20.0 on 2026-12-07, so PR #827 set it to
   18 ms; it then read 25.3 ms against 22.5, again with no change in the fight path, and PR #877 set it to 21 ms.
