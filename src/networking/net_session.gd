@@ -603,7 +603,7 @@ func _name_trade(t: Dictionary) -> void:
 		names[_own_id(str(p))] = party_name(str(p))
 	if t.get("parties") is Array:
 		t["parties"] = (t["parties"] as Array).map(func(p: Variant) -> String: return _own_id(str(p)))
-	for k in ["offers", "accepted"]:
+	for k in ["offers", "accepted", "revs"]:
 		if t.get(k) is Dictionary:
 			t[k] = _own_keys(t[k])
 	t["names"] = names

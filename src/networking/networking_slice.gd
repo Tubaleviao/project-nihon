@@ -1134,10 +1134,10 @@ func _on_trade_propose_intent(trade_id: String, party: String, give: Dictionary,
 		return
 	_broadcast({ "type": "trade_propose_intent", "trade_id": trade_id, "party": party, "give": give, "want": want })
 
-func _on_trade_accept_intent(trade_id: String, party: String) -> void:
+func _on_trade_accept_intent(trade_id: String, party: String, seen_rev: int) -> void:
 	if _role != Role.CLIENT:
 		return
-	_broadcast({ "type": "trade_accept_intent", "trade_id": trade_id, "party": party })
+	_broadcast({ "type": "trade_accept_intent", "trade_id": trade_id, "party": party, "seen_rev": seen_rev })
 
 func _on_trade_reject_intent(trade_id: String, party: String) -> void:
 	if _role != Role.CLIENT:
