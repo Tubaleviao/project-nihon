@@ -1096,6 +1096,10 @@ func market_names_seller(h: Node) -> void:
 ## Phase 331 — a trade is a request: the host asks the client; the client keeps moving while it is pending, is held
 ## once it accepts, and is free again after the trade is cancelled.
 func trade_request_moves(h: Node) -> void:
+	await _trade_request_moves(h)
+	await preload("res://src/tests/net_harness_trade.gd").new().trade_tampered_refused(h)   # Phase 382: `net_harness.gd` is at its line cap
+
+func _trade_request_moves(h: Node) -> void:
 	var trade: Node = h._root._trade
 	if h._role == "host":
 		var pid: String = h._live_bound_id()

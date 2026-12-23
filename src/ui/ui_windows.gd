@@ -879,7 +879,7 @@ func _on_pause_choice(intent: Signal) -> void:
 ## Phase 260 — a host notice (`notice.*`, e.g. a technology discovered) for this machine's player is also shown
 ## as a toast balloon, rendered from its key in the local locale; the chat keeps its line.
 func on_system_notice(key: String, args: Array, target_id: String) -> void:
-	if not (key.begins_with("notice.") or key.begins_with("hud.use.")):   # Phase 341: what eating did, or why not
+	if not (key.begins_with("notice.") or key.begins_with("hud.use.") or key.begins_with("trade.refused.")):   # Phase 341: what eating did, or why not; 382: why a trade did not move
 		return
 	if target_id != "" and not sl._belongs_to_local_player({ "player_id": target_id }):
 		return

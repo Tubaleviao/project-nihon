@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341, 398, 400, 372 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 372 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,45 +39,44 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 382 | Trades cannot create or steal goods |
-| 2 | 384 | Backups that keep days and weeks |
-| 3 | 385 | The host checks where players go and what they reach |
-| 4 | 386 | A disconnect saves the newest state, on both sides |
-| 5 | 387 | The planet bake loads once per world |
-| 6 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 7 | 370 | A shovel digs a handful, not a cartload |
-| 8 | 371 | E skins a carcass |
-| 9 | 373 | A small sign when experience is earned |
-| 10 | 374 | Respawn moves to the game options |
-| 11 | 375 | The Barber opens only at a Stylist Bench |
-| 12 | 376 | Your bed and your benches on the world map |
-| 13 | 377 | A dead creature lies on its side |
-| 14 | 378 | A skinned carcass leaves its bones |
-| 15 | 379 | A smaller head |
-| 16 | 380 | A forge that looks like a forge |
-| 17 | 381 | Tools and weapons held the way they are held |
-| 18 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 19 | 390 | Shared state stays bounded |
-| 20 | 391 | A clan's chests and doors belong to the clan |
-| 21 | 392 | A server list you can trust |
-| 22 | 393 | Gates that gate |
-| 23 | 394 | Keys and handshakes, hardened |
-| 24 | 395 | Traders see their pack after a trade |
-| 25 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 26 | 397 | Client strings are throttled and parsed safely |
-| 27 | 399 | Workflow hygiene |
-| 28 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 29 | 338 | Farming: tilled soil, seeds and a harvest |
-| 30 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 31 | 348 | Creatures keep hours: day, night and dusk activity |
-| 32 | 350 | Light in the dark: torches, campfires and lanterns |
-| 33 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 34 | 345 | Blocking players and letters to offline friends |
-| 35 | 346 | Rebind every control from the controls window |
-| 36 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 37 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 38 | 351 | Signs: placed boards that carry a short text |
-| 39 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 384 | Backups that keep days and weeks |
+| 2 | 385 | The host checks where players go and what they reach |
+| 3 | 386 | A disconnect saves the newest state, on both sides |
+| 4 | 387 | The planet bake loads once per world |
+| 5 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 6 | 370 | A shovel digs a handful, not a cartload |
+| 7 | 371 | E skins a carcass |
+| 8 | 373 | A small sign when experience is earned |
+| 9 | 374 | Respawn moves to the game options |
+| 10 | 375 | The Barber opens only at a Stylist Bench |
+| 11 | 376 | Your bed and your benches on the world map |
+| 12 | 377 | A dead creature lies on its side |
+| 13 | 378 | A skinned carcass leaves its bones |
+| 14 | 379 | A smaller head |
+| 15 | 380 | A forge that looks like a forge |
+| 16 | 381 | Tools and weapons held the way they are held |
+| 17 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 18 | 390 | Shared state stays bounded |
+| 19 | 391 | A clan's chests and doors belong to the clan |
+| 20 | 392 | A server list you can trust |
+| 21 | 393 | Gates that gate |
+| 22 | 394 | Keys and handshakes, hardened |
+| 23 | 395 | Traders see their pack after a trade |
+| 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 25 | 397 | Client strings are throttled and parsed safely |
+| 26 | 399 | Workflow hygiene |
+| 27 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 28 | 338 | Farming: tilled soil, seeds and a harvest |
+| 29 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 30 | 348 | Creatures keep hours: day, night and dusk activity |
+| 31 | 350 | Light in the dark: torches, campfires and lanterns |
+| 32 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 33 | 345 | Blocking players and letters to offline friends |
+| 34 | 346 | Rebind every control from the controls window |
+| 35 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 36 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 37 | 351 | Signs: placed boards that carry a short text |
+| 38 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3026,6 +3025,12 @@ models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
 ## Phase 382 — Trades cannot create or steal goods
 
 Two Critical findings of the 2026-12-22 review. A negative quantity in an offer adds items instead of taking them, and an accept survives a changed offer, so a player can take the partner's goods for nothing. Review of 2026-12-22, issues #944, #945.
+
+Done: `TradeSlice._set_offer` is the one place an offer is written. `clean_counts` refuses quantities that are not whole
+numbers of at least 1 (and bounds an offer's size), a changed offer clears both accepts (the same offer again, or a first
+offer of nothing, does not, so one press from each side ends), and the exchange checks each side's `want` against the other's `give`.
+An accept carries the revision of the partner's offer its sender saw (`seen_rev`), so one that crosses a swap on the
+wire is refused too; the accept's new field bumps `PROTOCOL_VERSION` to 5. Harness step `trade_tampered_refused`.
 
 - The host rejects any trade intent whose quantities are not positive integers, and `consume_items_with_durability` refuses a negative count.
 - `propose` and `counter_offer` clear both sides' `accepted`; resolving a trade checks both `give` and `want` against both packs.
