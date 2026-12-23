@@ -581,7 +581,12 @@ func _test_forage_grows_foraging() -> void:
 			bonus_pick = it
 			break
 	assert_false(bonus_pick.is_empty(), "a branch whose roll gives a master forager a bonus unit lies near the spawn")
+	var told: Array = []
+	var on_told := func(_who: String, _work: String, items: Dictionary, dropped: Dictionary) -> void: told.append([items, dropped])
+	GameBus.items_gathered.connect(on_told)
 	var tight_res := _pick_at(host, bonus_pick, "", now)
+	GameBus.items_gathered.disconnect(on_told)
+	assert_eq(told, [[{ StoneTools.BRANCH: 1 }, { StoneTools.BRANCH: 1 }]], "Phase 372: the bonus unit that did not fit is told as dropped")
 	assert_true(bool(tight_res["success"]), "a pick whose bonus unit does not fit still succeeds (%s)" % str(tight_res.get("reason", "")))
 	assert_eq(int(tight_res["units"]), 1, "with the base unit only")
 	assert_eq(tight.taken, 1, "and the inventory holds that one unit")

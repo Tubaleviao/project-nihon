@@ -12,6 +12,7 @@ const AIM := Vector3(16.25, 2.0, 16.25)
 
 func register() -> void:
 	_run_test("gathered: a dig tells its owner once what was banked; a full pack's rest is dropped", _test_dig)
+	_run_test("gathered: a mined slab tells its loose stone, kept or left", _test_loose_stone)
 	_run_test("gathered: a felled tree tells wood and branches", _test_fell)
 	_run_test("gathered: a pickup tells the item taken, on this machine and for a peer", _test_pickup)
 	_run_test("gathered: a harvest tells what went in the pack and what fell beside the body", _test_harvest)
@@ -70,6 +71,41 @@ func _test_dig() -> void:
 		assert_false((heard[0][3] as Dictionary).is_empty(), "the rest is reported as dropped")
 	inv.free()
 	v.free()
+
+## A pack with room for everything but a loose stone.
+class NoStoneRoom extends InventorySlice:
+	func add_item(item_id: String, quantity: int, durabilities: Array = [], quality: String = "") -> bool:
+		return item_id != "LooseStone" and super(item_id, quantity, durabilities, quality)
+
+func _test_loose_stone() -> void:
+	for room: bool in [true, false]:
+		var v := _make_voxel()
+		var inv: InventorySlice = InventorySlice.new() if room else NoStoneRoom.new()
+		add_child(inv)
+		inv._max_weight = 1.0e9
+		v.inventory_slice = inv
+		inv.add_item("StoneShovel", 1)
+		inv.add_item("StonePick", 1)
+		var hand := _rig_hand(inv, "StoneShovel")
+		var told := 0
+		var mines := 0
+		var heard := _during(func() -> void:
+			for _i in 48:
+				var at := Vector3(16.0, v.get_voxel_height_at(Vector2(16.0, 16.0)), 16.0)
+				if not bool(v.mine_block(at).get("success", false)):
+					hand["item"] = "StonePick" if hand["item"] == "StoneShovel" else "StoneShovel"
+					if not bool(v.mine_block(at).get("success", false)):
+						break)
+		for h: Array in heard:
+			mines += 1
+			told += int((h[2 if room else 3] as Dictionary).get("LooseStone", 0))
+			assert_false((h[3 if room else 2] as Dictionary).has("LooseStone"), "a loose stone is told on one side only")
+			assert_false((h[2] as Dictionary).is_empty(), "the rock itself is banked")
+		assert_true(told > 0, "a loose stone is told as %s (%d in %d mines)" % ["banked" if room else "dropped", told, mines])
+		if room:
+			assert_eq(told, inv.get_item_count("LooseStone"), "as many as the pack holds")
+		v.free()
+		inv.free()
 
 func _test_fell() -> void:
 	var reg := _registry()

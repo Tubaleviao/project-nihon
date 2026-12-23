@@ -163,13 +163,14 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 			GameBus.inventory_full.emit()
 		# Phase 260 — natural host rock sometimes knocks a loose stone loose: the input of the stone tools
 		# never runs out where there is rock. A pack too full for it simply leaves it.
-		var stone: bool = banked and host_rock and StoneTools.loose_stone_at(tile, float(span["bottom"])) \
-			and inventory.add_item(StoneTools.LOOSE_STONE, 1)
+		var stone: bool = banked and host_rock and StoneTools.loose_stone_at(tile, float(span["bottom"]))
+		var stone_kept: bool = stone and inventory.add_item(StoneTools.LOOSE_STONE, 1)
 		if natural:   # Phase 372: a block taken apart is not gathered
 			var got := { material: quantity if banked else 0 }
+			var dropped := { material: 0 if banked else quantity }
 			if stone:
-				got[StoneTools.LOOSE_STONE] = int(got.get(StoneTools.LOOSE_STONE, 0)) + 1
-			Gathered.tell(player_id, "dig", got, { material: 0 if banked else quantity })
+				(got if stone_kept else dropped)[StoneTools.LOOSE_STONE] = 1
+			Gathered.tell(player_id, "dig", got, dropped)
 	s._push_inventory(player_id)
 
 	var pos = Vector3(world_pos.x, float(span["top"]), world_pos.z)
