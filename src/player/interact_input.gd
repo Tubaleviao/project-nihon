@@ -47,6 +47,10 @@ static func bodies_near(carcasses: Node, here: Vector3, carrying: bool) -> Array
 			out.append({ "id": str(c["id"]), "pos": c["point"], "creature": str(body["creature"]) })
 	return out
 
+## Whether E acts on the body `id` now.
+func targets_carcass(id: String) -> bool:
+	return id != "" and str(target.get("kind", "")) == "carcass" and str(target.get("id", "")) == id
+
 ## Recompute the target for `player` (a PlayerSlice) and move the prompt over it.
 func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 	target = {}
@@ -134,4 +138,16 @@ static func try_cast(event: InputEvent, alive: bool, inventory: Node, facing: Ve
 		return false
 	var ahead := facing * preload("res://src/world/fishing_rules.gd").reach()
 	GameBus.fish_intent.emit("cast", { "dx": ahead.x, "dz": ahead.y }, "")
+	return true
+
+## Phase 341 — the interact key with nothing to act on and no rod to cast eats or drinks what the selected hotbar box
+## holds (`ConsumableWiring` reads the box; nothing is sent when it holds no food or drink). Shift+E and Ctrl+E are the
+## pick-lock and hit chords, so a near miss on a door must not eat instead.
+static func try_use(event: InputEvent, alive: bool) -> bool:
+	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+		return false
+	var key := event as InputEventKey
+	if (key.shift_pressed and key.keycode != KEY_SHIFT) or (key.ctrl_pressed and key.keycode != KEY_CTRL):
+		return false
+	GameBus.hotbar_use_requested.emit()
 	return true

@@ -68,7 +68,9 @@ static func live(carcasses: Node, id: String) -> String:
 	return id
 
 ## The harvest prompt for body `cid` given the tools in `inventory`, through I18n; "" when `cid` is "".
-static func prompt(carcasses: Node, cid: String, inventory: Node) -> String:
+## `e_acts`: whether the interact key acts on this body now. It acts on the target nearest the screen centre while
+## this prompt follows the pointer, so when they differ the prompt offers only the carry.
+static func prompt(carcasses: Node, cid: String, inventory: Node, e_acts: bool = true) -> String:
 	if cid == "":
 		return ""
 	var held: Array = []
@@ -91,6 +93,8 @@ static func prompt(carcasses: Node, cid: String, inventory: Node) -> String:
 		args.append(I18n.t(a) if str(a).begins_with("tool.") else I18n.resolve_arg(a))
 	# Phase 371: the catalog holds no key letter; the keys follow the prompt's own arguments.
 	if p[0] == "hud.carcass.harvest":
+		if not e_acts:
+			return I18n.t("hud.carcass.carry", [InputLabels.key_name(InputLabels.CARRY_KEY)])
 		args.append(InputLabels.action_keys(InputLabels.INTERACT))
 	args.append(InputLabels.key_name(InputLabels.CARRY_KEY))
 	return I18n.t(p[0], args)

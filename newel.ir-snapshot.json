@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:338cee44d5e1179d12f14a0756e7ab3d657314078553ea32d80d421d69f61df9",
+  "schemaHash": "sha256:9d754d34c5275630c2de93e5b6f08bdc6a444342a30c1858763e54d296c2a824",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -26002,6 +26002,170 @@
         "pii": [],
         "gdpr": {}
       },
+      "CookedFish": {
+        "name": "CookedFish",
+        "tags": [
+          "item"
+        ],
+        "description": "A fish roasted over a hearth. Mends far more than a raw one, and any catch will do.",
+        "goal": "The reward for carrying a catch home to a hearth (Phase 341)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per fish",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.6
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; cooked fish stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, and uniform scale (Phase 151)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "rations",
+              "parts": {
+                "body": "Thornwood",
+                "wrap": "Sand"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Cooked fish spoils over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "A spoiled fish cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "A spoiled fish cannot be eaten"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "Boat": {
         "name": "Boat",
         "tags": [
@@ -42079,6 +42243,291 @@
         "pii": [],
         "gdpr": {}
       },
+      "RecipeCookedTrout": {
+        "name": "RecipeCookedTrout",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Roast a river trout over a hearth until the skin crisps.",
+        "goal": "A catch is worth carrying home to the hearth (Phase 341)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry",
+              "cooking"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "cooking",
+              "station": "hearth",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "RiverTrout",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "CookedFish",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": []
+            }
+          }
+        },
+        "relations": {
+          "input": {
+            "name": "input",
+            "kind": "hasOne",
+            "target": "RiverTrout"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "CookedFish"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Roast one fish at a hearth",
+            "rules": [
+              "Requires a hearth",
+              "One raw fish yields one cooked fish"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeCookedCarp": {
+        "name": "RecipeCookedCarp",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Roast a lake carp over a hearth until the skin crisps.",
+        "goal": "A catch is worth carrying home to the hearth (Phase 341)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry",
+              "cooking"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "cooking",
+              "station": "hearth",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "LakeCarp",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "CookedFish",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": []
+            }
+          }
+        },
+        "relations": {
+          "input": {
+            "name": "input",
+            "kind": "hasOne",
+            "target": "LakeCarp"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "CookedFish"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Roast one fish at a hearth",
+            "rules": [
+              "Requires a hearth",
+              "One raw fish yields one cooked fish"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeCookedMackerel": {
+        "name": "RecipeCookedMackerel",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Roast a sea mackerel over a hearth until the skin crisps.",
+        "goal": "A catch is worth carrying home to the hearth (Phase 341)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry",
+              "cooking"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "cooking",
+              "station": "hearth",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "SeaMackerel",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "CookedFish",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": []
+            }
+          }
+        },
+        "relations": {
+          "input": {
+            "name": "input",
+            "kind": "hasOne",
+            "target": "SeaMackerel"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "CookedFish"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Roast one fish at a hearth",
+            "rules": [
+              "Requires a hearth",
+              "One raw fish yields one cooked fish"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "RecipeBoat": {
         "name": "RecipeBoat",
         "tags": [
@@ -46769,7 +47218,10 @@
                 "RecipeChest",
                 "RecipeDoor",
                 "RecipeRaft",
-                "RecipeWoodenRod"
+                "RecipeWoodenRod",
+                "RecipeCookedTrout",
+                "RecipeCookedCarp",
+                "RecipeCookedMackerel"
               ],
               "requires": [],
               "researchDuration": 10,
@@ -46822,6 +47274,21 @@
             "name": "unlocksRecipeWoodenRod",
             "kind": "hasOne",
             "target": "RecipeWoodenRod"
+          },
+          "unlocksRecipeCookedTrout": {
+            "name": "unlocksRecipeCookedTrout",
+            "kind": "hasOne",
+            "target": "RecipeCookedTrout"
+          },
+          "unlocksRecipeCookedCarp": {
+            "name": "unlocksRecipeCookedCarp",
+            "kind": "hasOne",
+            "target": "RecipeCookedCarp"
+          },
+          "unlocksRecipeCookedMackerel": {
+            "name": "unlocksRecipeCookedMackerel",
+            "kind": "hasOne",
+            "target": "RecipeCookedMackerel"
           }
         },
         "behaviors": {
@@ -48842,6 +49309,15 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 500
+          },
+          "tier": {
+            "name": "tier",
+            "type": "string",
+            "description": "Gear tier of a hearth (Phase 229): the highest recipe tier cooked at it (Phase 341)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "novice"
           }
         },
         "relations": {
@@ -50512,6 +50988,10 @@
                 "tailoring": {
                   "skill": "Tailoring",
                   "xp": 8
+                },
+                "cooking": {
+                  "skill": "Alchemy",
+                  "xp": 3
                 }
               },
               "gather": {
@@ -51538,7 +52018,8 @@
               "master forge": "hammer",
               "arcane forge": "hammer",
               "void-shielded workshop": "hammer",
-              "alchemy bench": null
+              "alchemy bench": null,
+              "hearth": null
             }
           },
           "abilities": {
@@ -51618,7 +52099,8 @@
               "arcane forge": "journeyman",
               "void-shielded workshop": "expert",
               "carpentry bench": "novice",
-              "masonry bench": "apprentice"
+              "masonry bench": "apprentice",
+              "hearth": "novice"
             }
           },
           "itemTiers": {
@@ -54419,6 +54901,115 @@
         "pii": [],
         "gdpr": {}
       },
+      "Consumables": {
+        "name": "Consumables",
+        "tags": [
+          "world-system"
+        ],
+        "description": "What eating and drinking do: the effect of each edible item on health, the cooldown each kind of effect shares, and what a spoiled or broken one does. The host checks the item, the cooldown and the character, and applies the effect.",
+        "goal": "A catch, a ration or a potion is worth carrying (Phase 341)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "effects": {
+            "name": "effects",
+            "type": "json",
+            "description": "{ <item>: { use, effect: { kind, amount, factor, seconds }, broken } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "FieldRations": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal_over_time",
+                  "amount": 20,
+                  "seconds": 20
+                },
+                "broken": "refused"
+              },
+              "RiverTrout": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 4
+                },
+                "broken": "refused"
+              },
+              "LakeCarp": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 5
+                },
+                "broken": "refused"
+              },
+              "SeaMackerel": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 5
+                },
+                "broken": "refused"
+              },
+              "CookedFish": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 18
+                },
+                "broken": "refused"
+              },
+              "AlchemyPotion": {
+                "use": "drink",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 40
+                },
+                "broken": {
+                  "kind": "poison",
+                  "amount": 10,
+                  "seconds": 10
+                }
+              }
+            }
+          },
+          "cooldowns": {
+            "name": "cooldowns",
+            "type": "json",
+            "description": "{ <effect kind>: seconds before another item of that kind works }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "heal": 15,
+              "heal_over_time": 30,
+              "regen": 60
+            }
+          },
+          "withoutEffect": {
+            "name": "withoutEffect",
+            "type": "json",
+            "description": "{ <potion recipe>: why its own effect does nothing yet }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "RecipeStaminaPotion": "no stamina system at runtime",
+              "RecipeVoidResistPotion": "no void damage type to resist at runtime"
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "NewcomerGrounds": {
         "name": "NewcomerGrounds",
         "tags": [
@@ -55068,6 +55659,24 @@
                 "pitchJitter": 0.05,
                 "loop": false
               },
+              "world.eat": {
+                "key": "sounds/sfx/world/eat",
+                "bus": "Effects",
+                "spatial": "2d",
+                "variants": 2,
+                "volumeDb": -8,
+                "pitchJitter": 0.05,
+                "loop": false
+              },
+              "world.drink": {
+                "key": "sounds/sfx/world/drink",
+                "bus": "Effects",
+                "spatial": "2d",
+                "variants": 2,
+                "volumeDb": -8,
+                "pitchJitter": 0.05,
+                "loop": false
+              },
               "item.StonePick.hit": {
                 "key": "sounds/sfx/items/StonePick/hit",
                 "bus": "Effects",
@@ -55161,6 +55770,14 @@
               "world.fish_catch": [
                 "sounds/sfx/world/fish_catch_01.ogg.raw",
                 "sounds/sfx/world/fish_catch_02.ogg.raw"
+              ],
+              "world.eat": [
+                "sounds/sfx/world/eat_01.ogg.raw",
+                "sounds/sfx/world/eat_02.ogg.raw"
+              ],
+              "world.drink": [
+                "sounds/sfx/world/drink_01.ogg.raw",
+                "sounds/sfx/world/drink_02.ogg.raw"
               ],
               "item.StonePick.hit": [
                 "sounds/sfx/items/StonePick/hit_01.ogg.raw",
