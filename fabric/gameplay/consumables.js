@@ -1,6 +1,6 @@
 const { defineEntity } = require('@newel/core')
 
-// Phase 341 — what eating and drinking do. Balance lives here; the host applies it (`ConsumableRules`, to come).
+// Phase 341 — what eating and drinking do. Balance lives here; the host applies it (`ConsumableRules`, `ConsumableSlice`).
 //
 // `effects`   edible item -> { use, effect, broken }.
 //             use     'eat' or 'drink'.
@@ -17,6 +17,7 @@ const CONSUMABLES = {
     RiverTrout:    { use: 'eat',   effect: { kind: 'heal', amount: 4 }, broken: 'refused' },
     LakeCarp:      { use: 'eat',   effect: { kind: 'heal', amount: 5 }, broken: 'refused' },
     SeaMackerel:   { use: 'eat',   effect: { kind: 'heal', amount: 5 }, broken: 'refused' },
+    CookedFish:    { use: 'eat',   effect: { kind: 'heal', amount: 18 }, broken: 'refused' },
     AlchemyPotion: { use: 'drink', effect: { kind: 'heal', amount: 40 }, broken: { kind: 'poison', amount: 10, seconds: 10 } },
   },
   cooldowns: { heal: 15, heal_over_time: 30, regen: 60 },
@@ -26,13 +27,14 @@ const CONSUMABLES = {
   },
 }
 const KINDS = ['heal', 'heal_over_time', 'regen']
+const HEARTH = 'hearth'
 const USES = ['eat', 'drink']
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const positive = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0
 
 const consumablesData = () => JSON.parse(JSON.stringify(CONSUMABLES))
 
-/** The fabric's edible items (food.js and the fish of fishing.js) and the recipes that brew a potion. */
+/** The fabric's edible items (food.js and the fish of fishing.js), the recipes that brew a potion and the cooking ones. */
 function consumablesRefs() {
   const fishing = require('./fishing')
   const fish = Object.values(fishing).filter(isObj).flatMap((t) => Object.values(t)).filter((w) => isObj(w) && Array.isArray(w.catches))
@@ -42,7 +44,9 @@ function consumablesRefs() {
     const r = e && e.fields && e.fields.recipe && e.fields.recipe.defaultValue
     return r && (r.outputs || []).some((o) => o.item === 'AlchemyPotion')
   }).map(([k]) => k)
-  return { edible: [...new Set([...Object.keys(require('./items/food')), ...fish])], potionRecipes: potions }
+  const cooking = Object.fromEntries(Object.entries(recipes).map(([k, e]) => [k, e && e.fields && e.fields.recipe && e.fields.recipe.defaultValue])
+    .filter(([, r]) => r && r.domain === 'cooking').map(([k, r]) => [k, r.station]))
+  return { cooking, edible: [...new Set([...Object.keys(require('./items/food')), ...fish])], potionRecipes: potions }
 }
 
 function consumablesProblems(data, refs) {
@@ -62,6 +66,9 @@ function consumablesProblems(data, refs) {
     if (b !== 'refused' && !(isObj(b) && b.kind === 'poison' && positive(b.amount) && positive(b.seconds))) {
       p.push(`${item}: broken must be 'refused' or a poison with an amount and seconds`)
     }
+  }
+  for (const [recipe, station] of Object.entries(refs.cooking || {})) {
+    if (station !== HEARTH) p.push(`${recipe} cooks at "${station}"; a cooking recipe's station is the ${HEARTH}`)
   }
   for (const [recipe, why] of Object.entries(data.withoutEffect || {})) {
     if (!refs.potionRecipes.includes(recipe)) p.push(`withoutEffect names ${recipe}, which brews no potion`)

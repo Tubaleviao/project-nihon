@@ -787,8 +787,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var w_item: Variant = payload.get("item_id", "")
 			GameBus.writing_intent.emit(str(payload.get("action", "")).left(16), str(w_item).left(64) if w_item is String else "", writer)
-		"barber_intent":   # Phase 236 (net_barber.gd)
-			preload("res://src/networking/net_barber.gd").route(sl, sender, payload)
+		"barber_intent": preload("res://src/networking/net_barber.gd").route(sl, sender, payload)   # Phase 236
+		"use_item_intent": preload("res://src/networking/net_use_item.gd").route(sl, sender, payload)   # Phase 341
 		"tame_intent":
 			# Phase 35 — and the same for taming: the flag and the companion bind
 			# to the connection's own player, never to a name in the payload.

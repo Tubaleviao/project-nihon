@@ -8,8 +8,9 @@ const refs = c.consumablesRefs()
 let failed = 0
 function expect(label, change, pattern) {
   const data = c.consumablesData()
-  change(data)
-  const problems = c.consumablesProblems(data, refs)
+  const r = JSON.parse(JSON.stringify(refs))
+  change(data, r)
+  const problems = c.consumablesProblems(data, r)
   const ok = pattern === null ? problems.length === 0 : problems.some((p) => pattern.test(p))
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${ok ? '' : ' — ' + JSON.stringify(problems)}`)
   if (!ok) failed++
@@ -23,4 +24,5 @@ expect('an unknown effect kind fails', (d) => { d.effects.RiverTrout.effect.kind
 expect('a kind with no cooldown fails', (d) => { delete d.cooldowns.heal }, /no cooldown for "heal"/)
 expect('a broken potion with no poison fails', (d) => { d.effects.AlchemyPotion.broken = {} }, /broken must be/)
 expect('a potion without an effect needs a reason', (d) => { d.withoutEffect.RecipeStaminaPotion = '' }, /needs a reason/)
+expect('a cooking recipe away from the hearth fails', (d, r) => { r.cooking.RecipeCookedTrout = 'forge' }, /RecipeCookedTrout cooks at "forge"/)
 process.exit(failed ? 1 : 0)

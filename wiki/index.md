@@ -144,6 +144,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Cement](entities/cement.md) — Ashite ground to a fine grey powder at a masonry bench
 - [Chest](entities/chest.md) — A plank box with a ferrite band and lock
 - [ChestnutHairDye](entities/chestnuthairdye.md) — A sealed flask of thornwood-tinted hair dye
+- [CookedFish](entities/cookedfish.md) — A fish roasted over a hearth
 - [Door](entities/door.md) — A plank door on ferrite hinges with a lock
 - [DuskfiberCloak](entities/duskfibercloak.md) — Hooded cloak woven from duskfiber bast
 - [DuskHairDye](entities/duskhairdye.md) — A sealed flask of grass-tinted hair dye
@@ -256,6 +257,9 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeChest](entities/recipechest.md) — Box eight thornwood planks and band them with a ferrite ingot, by hand
 - [RecipeChestnutHairDye](entities/recipechestnuthairdye.md) — Brew one flask of chestnut hair dye from aethermite dust and duskfiber
 - [RecipeConcrete](entities/recipeconcrete.md) — Cast two sacks of cement and one soil into four concrete at a masonry bench
+- [RecipeCookedCarp](entities/recipecookedcarp.md) — Roast a lake carp over a hearth until the skin crisps
+- [RecipeCookedMackerel](entities/recipecookedmackerel.md) — Roast a sea mackerel over a hearth until the skin crisps
+- [RecipeCookedTrout](entities/recipecookedtrout.md) — Roast a river trout over a hearth until the skin crisps
 - [RecipeDoor](entities/recipedoor.md) — Join six thornwood planks into a door on ferrite hinges, by hand
 - [RecipeDuskfiberCloak](entities/recipeduskfibercloak.md) — Weave three duskfiber strands into a duskfiber cloak at a carpentry bench
 - [RecipeDuskHairDye](entities/recipeduskhairdye.md) — Brew one flask of dusk hair dye from aethermite dust and duskfiber

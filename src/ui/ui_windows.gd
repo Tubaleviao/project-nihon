@@ -88,6 +88,10 @@ func technology_rows() -> Array:
 func writing_actions(item_id: String) -> Array:
 	return [{"action": "read", "label": sl.I18n.t("ui.read")}] if WritingRules.is_writing(item_id) else []
 
+## Phase 341 — food and drink offer Use; the host decides whether it does anything.
+func consumable_actions(item_id: String) -> Array:
+	return [{"action": "use", "label": sl.I18n.t("ui.use")}] if preload("res://src/inventory/consumable_rules.gd").is_edible(item_id) else []
+
 ## Phase 209 — write a book or blueprint; the host checks what the writer knows, the station and the cost.
 ## Phase 332 — the Writing Station window's content (`WritingWindow`), built with the windows.
 var writing_window: Control = null
@@ -774,9 +778,9 @@ static func without_worn(contents: Dictionary, worn: Dictionary) -> Dictionary:
 				out.erase(id)
 	return out
 
-## The action a double-click on an item slot runs: wear it, take it off (Character window), or read it ("" when the item has neither;
+## The action a double-click on an item slot runs: wear it, take it off (Character window), read it, or eat or drink it ("" when the item has neither;
 ## repair and the rest stay on the right-click menu).
-const PRIMARY_ACTIONS := ["equip", "unequip", "read"]
+const PRIMARY_ACTIONS := ["equip", "unequip", "read", "use"]
 static func primary_action(actions: Array) -> String:
 	for want in PRIMARY_ACTIONS:
 		for a in actions:
