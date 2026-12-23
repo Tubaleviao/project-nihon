@@ -16,9 +16,11 @@ const BedStore := preload("res://src/world/bed_store.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const MotionGuard := preload("res://src/networking/motion_guard.gd")
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 
 ## Slack over the exact walking speed: report batching and the step-up's advance (as `MountWiring.SPEED_SLACK`).
 const FOOT_SLACK := 1.25
+const STEP_TILES := 2   ## tiles around the body whose tops bound its height
 
 ## The road factor under `peer` as the host has it (1.0 off road, or for a peer with no known position).
 func road_factor(peer: int, mounted: bool) -> float:
@@ -64,7 +66,7 @@ func places_of(peer: int) -> Array:
 		return []
 	var out: Array = extra_places.duplicate()
 	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))   # read only; a whole-record copy per report is waste
-	if not bool(rec.get("respawn_owed", false)):
+	if Time.get_unix_time_from_system() > float(rec.get("respawn_owed_until", 0.0)):
 		return out
 	var bed: Variant = BedStore.from_record(rec)
 	if bed != null:
@@ -80,13 +82,14 @@ func places_of(peer: int) -> Array:
 func place_used(peer: int) -> void:
 	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
 	if not rec.is_empty():
-		rec["respawn_owed"] = false
+		rec["respawn_owed_until"] = 0.0
 
 ## The network harness's own meeting point (its client reports it instead of a body). Never set by a shipped host.
 var extra_places: Array = []
 
 ## Phase 385 — the highest `peer` may be at `pos` (`MotionGuard.height_limit`): the host's ground there, or the water a
-## body floats on, plus `RISE_M`. The columns a step around count too, so a wall's edge is no cheat.
+## body floats on, plus `RISE_M`. Every column within a step counts, diagonals too: the body's capsule rests on a tile
+## beside the one under its centre, and on a narrow wall that tile is the only high one.
 func height_limit(peer: int, pos: Vector3) -> float:
 	if root == null or root._voxel == null:
 		return INF
@@ -96,8 +99,9 @@ func height_limit(peer: int, pos: Vector3) -> float:
 		if Vector2(pos.x - place.x, pos.z - place.z).length() <= MotionGuard.PLACE_SLACK_M:
 			return place.y + MotionGuard.RISE_M
 	var top: float = Hydrology.level_for(root._terrain, pos.x, pos.z)
-	for off: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		top = maxf(top, float(root._voxel.get_voxel_height_at(Vector2(pos.x, pos.z) + off)))
+	for dx in range(-STEP_TILES, STEP_TILES + 1):
+		for dz in range(-STEP_TILES, STEP_TILES + 1):
+			top = maxf(top, float(root._voxel.get_voxel_height_at(Vector2(pos.x, pos.z) + Vector2(dx, dz) * TerrainSlice.TILE_SIZE)))
 	return top + MotionGuard.RISE_M
 
 ## The host's speed cap for `peer`: the lower of the on-foot, mounted and carried-body caps (0 = none applies).

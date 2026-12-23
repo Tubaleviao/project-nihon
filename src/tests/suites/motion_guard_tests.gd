@@ -257,10 +257,14 @@ func _test_wired() -> void:
 	var other := PlayerRegistry.new()
 	add_child(other)
 	other.apply_player_data(pid, reg.get_player_data(pid))
-	assert_true(bool(other.get_record(pid).get("respawn_owed", false)), "the owed respawn survives a save")
+	assert_true(float(other.get_record(pid).get("respawn_owed_until", 0.0)) > Time.get_unix_time_from_system(), "the owed respawn survives a save")
 	other.free()
 	roads.place_used(PEER)
 	assert_eq(roads.places_of(PEER), [], "one death is one jump")
+	reg.record_simulated_hp(pid, 0.0)
+	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() - 1.0
+	assert_eq(roads.places_of(PEER), [], "an unspent jump lapses, it is not saved up")
+	reg.get_record(pid)["respawn_deadline"] = 0.0
 	reg.record_simulated_hp(pid, 0.0)
 	reg.record_spawn(pid, Vector3(40.0, 2.0, 8.0))
 	reg.get_record(pid)["bed"] = WorldPos.pos_to_wire(WorldPos.from_world(70.0, 2.0, 9.0))
@@ -268,6 +272,9 @@ func _test_wired() -> void:
 	var top := float(v.get_voxel_height_at(Vector2(16.0, 16.0)))
 	var limit: float = roads.height_limit(PEER, Vector3(16.0, 300.0, 16.0))
 	assert_true(limit >= top + MotionGuard.RISE_M and limit < 300.0, "the height limit is the host's ground plus the slack (got %f)" % limit)
+	# A one-tile pillar beside and diagonal to the tile under the body's centre still holds it.
+	v.apply_edits({ "40,40": [{ "op": "add", "bottom": top, "top": top + 40.0, "material": "Stone" }] })
+	assert_true(roads.height_limit(PEER, Vector3(20.7, 300.0, 20.7)) >= top + 40.0, "a narrow pillar's edge bounds the height")
 	v.free()
 	root.free()
 	reg.free()
