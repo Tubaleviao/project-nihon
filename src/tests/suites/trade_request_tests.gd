@@ -127,10 +127,15 @@ func _test_same_offer_382() -> void:
 	var r := _packs()
 	var t: TradeSlice = r["t"]
 	var id: String = r["id"]
-	for party in ["x", "y", "x"]:   # the window's button proposes, then accepts
-		t.propose(id, party, {}, {})
-		t.accept(id, party)
-	assert_eq(str(t.get_trade(id)["state"]), "completed", "the first player's second press finishes it")
+	t.propose(id, "x", { "wolf_fang": 5 }, {})
+	t.accept(id, "x")
+	var rev := t.partner_rev(id, "y")
+	t.propose(id, "x", { "wolf_fang": 5 }, {})
+	assert_true(bool(t.get_trade(id)["accepted"].get("x", false)), "the same offer again keeps the accept")
+	assert_eq(t.partner_rev(id, "y"), rev, "and is not a new revision")
+	t.propose(id, "y", {}, {})
+	t.accept(id, "y")
+	assert_eq(str(t.get_trade(id)["state"]), "completed", "so the partner's accept finishes it")
 	assert_false(bool(t.propose(id, "x", { "wolf_fang": 1 }, {})["success"]), "a finished trade takes no offer")
 	_free_packs(r)
 
