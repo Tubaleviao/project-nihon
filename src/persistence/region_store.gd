@@ -236,6 +236,8 @@ static func overlay_entry(stored: Variant, entry: Dictionary) -> Dictionary:
 				# Phase 91 — a pre-Phase-41 bare height is not an op list; carry it as a typed `legacy`
 				# op, first, so `VoxelSlice` still migrates it against the tile's natural run.
 				old = [{ "op": LEGACY_OP, "height": legacy_height_of(old) }]
+			elif not old is Array:
+				Diag.warn("RegionStore: replacing an unreadable or out-of-world stored edit of tile '%s' (%s)" % [str(tile), str(old).left(40)])
 			if old is Array:
 				for op in old:
 					if ops_in.has(op):

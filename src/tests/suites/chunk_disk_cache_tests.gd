@@ -14,6 +14,7 @@ func register() -> void:
 	_run_test("disk cache: region file damage is a miss, never an error", _test_file_damage)
 	_run_test("disk cache: a corrupt entry is refused before any physics shape is made (Phase 398)", _test_corrupt_entry_makes_no_shape)
 	_run_test("disk cache: encode and decode keep arrays, shapes and heightmap", _test_encode_roundtrip)
+	_run_test("disk cache: a damaged generator heightmap is not used (Phase 398)", _test_damaged_gen_heights_refused)
 	_run_test("disk cache: every key part changes the key", _test_key_parts)
 	_run_test("disk cache: the byte cap evicts the least recently used entries", _test_lru_cap)
 	_run_test("disk cache: invalidate with a key keeps a newer entry", _test_invalidate_keyed)
@@ -166,6 +167,20 @@ func _test_corrupt_entry_makes_no_shape() -> void:
 	source = source.substr(source.find("static func decode("))
 	source = source.left(source.find("static func _is_faces("))
 	assert_true(source.rfind("return {}") < source.find("collision_shape("), "every check comes before the first shape")
+
+func _test_damaged_gen_heights_refused() -> void:
+	var cache := DiskChunkCache.new(_dir())
+	var n := TerrainSlice.CHUNK_SIZE * TerrainSlice.CHUNK_SIZE
+	var hm: Array = []
+	hm.resize(n)
+	hm.fill(1.0)
+	cache.write("gen", Vector2i.ZERO, 7, var_to_bytes(hm))
+	assert_eq(ChunkBuildQueue._gen_read(cache, Vector2i.ZERO, 7).size(), n, "a whole map reads")
+	for bad in [1.0e12, NAN, "x"]:
+		var damaged := hm.duplicate()
+		damaged[n - 1] = bad
+		cache.write("gen", Vector2i.ZERO, 7, var_to_bytes(damaged))
+		assert_eq(ChunkBuildQueue._gen_read(cache, Vector2i.ZERO, 7), [], "a map naming %s is generated again" % str(bad))
 
 func _test_key_parts() -> void:
 	var base := DiskChunkCache.key_of([1, [0], [5]])

@@ -2777,9 +2777,7 @@ func _test_edit_heights_bounded() -> void:
 	var table: Dictionary = v._normalise_edit_table({ "1,1": 5.0, "2,2": [{ "op": "legacy", "height": 5.0 }] }, { "1,1": stack, "2,2": stack })
 	for key in table:
 		var ops: Array = table[key]
-		assert_true(ops.size() < stack.size(), "%s: the ops below the world are dropped" % key)
-		assert_true(ops.all(func(op: Dictionary) -> bool: return VoxelConsts.edit_height_ok(op["bottom"]) and VoxelConsts.edit_height_ok(op["top"])),
-			"%s: every op kept is inside" % key)
+		assert_eq(ops, [], "%s: a stack reaching below the world is dropped whole, not painted over the ground" % key)
 	assert_eq(table.size(), 2, "both forms of the legacy height")
 	v.free()
 	Diag.quiet = was_quiet

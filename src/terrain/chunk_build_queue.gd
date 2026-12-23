@@ -641,7 +641,12 @@ static func _gen_read(gen: Variant, chunk: Vector2i, key: int) -> Array:
 	if raw.is_empty():
 		return []   # the probe's key index said hit but the entry is gone or unreadable: generate
 	var v: Variant = bytes_to_var(raw)
-	return v if v is Array and (v as Array).size() == TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE else []
+	if not v is Array or (v as Array).size() != TerrainSliceScript.CHUNK_SIZE * TerrainSliceScript.CHUNK_SIZE:
+		return []
+	for h in v:   # Phase 398: the meshers size their buffers from these; a damaged entry is generated again
+		if not DiskChunkCache.VoxelConsts.edit_height_ok(h):
+			return []
+	return v
 
 ## Phase 263 — the build `dispatch_worker_noise_build` hands a worker, as `{ job, result, revision }`: the main-thread
 ## gather is done here, the callable does the rest (it reads only what was gathered, so any thread may run it, and

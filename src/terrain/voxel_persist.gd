@@ -1,6 +1,9 @@
 extends RefCounted
+
 ## Edit table, manifest and dirty-chunk persistence for `VoxelSlice`, moved out verbatim (Phase 154).
 ## `s` is the owning slice; every public method keeps a forwarder on the slice.
+
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 
 var s: Node
 
@@ -71,7 +74,7 @@ func _normalise_edit_table(edits: Dictionary, materials: Dictionary) -> Dictiona
 		# already applies to an op whose kind this version cannot read.
 		var legacy_height = s._legacy_height_of(value)
 		if is_nan(legacy_height):
-			s.Diag.warn("VoxelSlice.apply_edits: dropping an unrecognized edit for '%s' (%s)"
+			s.Diag.warn("VoxelSlice.apply_edits: dropping an unrecognized or out-of-world edit for '%s' (%s)"
 				% [str(key), type_string(typeof(value))])
 			continue
 		var tile = s._key_to_tile(str(key))
@@ -79,10 +82,15 @@ func _normalise_edit_table(edits: Dictionary, materials: Dictionary) -> Dictiona
 	return next
 
 ## A legacy height and its materials stack as ops. Phase 398: the stack's length is the file's own, and it sets how far
-## the ops reach, so they pass the same height check as any other op.
+## the ops reach, so an entry that reaches below the world is dropped whole: half of it would repaint natural ground
+## with the stack's materials.
 func _migrate_legacy(key: Variant, height: float, tile: Vector2i, materials: Dictionary) -> Array:
 	var stack: Variant = materials.get(key, [])
-	return s._normalise_ops(s.VoxelRuns.legacy_edit_ops(height, s._base_top_for_tile(tile), stack if stack is Array else []), str(key))
+	var placed: Array = stack if stack is Array else []
+	if not VoxelConsts.edit_height_ok(height - placed.size() * s.STEP_HEIGHT):
+		s.Diag.warn("VoxelSlice: the legacy stack of tile '%s' reaches outside the world — dropped" % str(key))
+		return []
+	return s._normalise_ops(s.VoxelRuns.legacy_edit_ops(height, s._base_top_for_tile(tile), placed), str(key))
 
 ## Phase 91 — a typed op list, with a leading `legacy` op (a bare pre-Phase-41 height the region
 ## store carried through a depletion overlay) migrated exactly as a bare number is, then the other

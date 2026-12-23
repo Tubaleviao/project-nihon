@@ -671,5 +671,11 @@ func _test_native_no_fused_math() -> void:
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load("res://native/nihon_native.gdextension"), OK, "the extension file reads")
 	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
+	var arm_job := RegEx.create_from_string("(?m)^[^#\\n]*ubuntu-24\\.04-arm")
+	var mac_runner := RegEx.create_from_string("(?m)^[^#\\n]*\\bmacos-")
+	var release := FileAccess.get_file_as_string("res://.github/workflows/release.yml")
 	for key in cfg.get_section_keys("libraries"):
-		assert_true(not (key.contains("arm64") or key.contains("arm32")) or ci.contains("ubuntu-24.04-arm"), "%s has a parity job" % key)
+		# A key that names no x86 covers arm64 too. The one exception: the macOS keys, while no workflow builds macOS.
+		if key.contains("x86") or (key.begins_with("macos") and mac_runner.search(ci) == null and mac_runner.search(release) == null):
+			continue
+		assert_true(arm_job.search(ci) != null, "%s has a parity job" % key)
