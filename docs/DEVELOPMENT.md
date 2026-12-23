@@ -155,13 +155,14 @@ JSON frame with a size cap (`src/networking/registry_wire.gd`).
 | `--public` | a dedicated server | Announce this server to the registries every 30 s (a listen host: "Show in server list" on the Play page). Needs the status port. |
 | `--registries <a,b>` | any | The registries to use, overriding the player's saved list and `config/registries.json`. |
 | `--region <tag>` | a dedicated server | `sa`, `na`, `eu`, `af`, `as` or `oc`; shown translated in the list. |
+| `--public-address <ip>[,<ip>]` | a dedicated server | Phase 392: the IPv4 and IPv6 address to be listed at, when the registries might not agree on it. |
 | `--save-dir user://…/` | a dedicated server | Its own save folder (two servers on one machine). |
 | `--registries <a,b>` | a registry | Phase 299: the other registries this one gossips with (none without the flag). |
 | `--gossip-s <seconds>` | a registry | Phase 299: seconds between gossip rounds (default 180). |
 | `--peer-list` | a dedicated server | Phase 299: also serve the list this server has seen, on TCP at its game port, as a registry that gossips with its registries. |
 
 A heartbeat goes over TCP, so its source address cannot be spoofed, and once over each address family the registry
-resolves to. The registry takes the server's IP from the connection, never from the heartbeat, and lists the entry
+resolves to. The registry refuses an entry whose signed address is not the connection's source, and lists the entry
 only once that IP answers a status query on the heartbeat's status port. An entry that misses three heartbeats is
 dropped (about 90 s); its player counts come from the registry's own status queries. Per address (an IPv4 address or
 an IPv6 /64): at most 4 servers, 8 heartbeats per 30 s, 20 list queries per 10 s and 4 open connections; in all 64
@@ -174,11 +175,20 @@ Phase 299: every host has an Ed25519 key and a world id (`host_key.json`, beside
 the host's signed entry with a sequence number. The status answer is signed over the query's 16-byte nonce. A
 registry lists an entry only when its back-probe comes back signed by the entry's key, so a copied entry announced
 from another machine is never listed. Registries gossip their listed entries, and each back-probes what it is told
-before listing it. A client merges every registry's answer by host key, keeping the highest sequence number. It shows
+before listing it. A client merges every registry's answer by host key, trying the highest sequence number first. It shows
 a row only when the entry's signature holds and its own status query came back signed by that key. The row also
 shows the key's short fingerprint. The recent servers remember the key from the last join and warn when an address
 answers for another key. Ed25519 runs natively (`NativeEd25519`) or on the GDScript reference; on the reference a
 host signs at most 2 status answers a second.
+
+Phase 392: the entry also signs the address it is listed at (`nihon-entry-v2`), so a relay that passes status queries
+on cannot be listed for someone else's server; the registry, gossip and the client each drop an entry given anywhere
+else. A host learns its address by asking its registries (`{type: "address"}`) at the start of each round. It signs one
+of its machine's own addresses, or the one most registries name (the first in its list decides a tie), or only what
+`--public-address` says. Entries and sequence numbers are per host key: a registry keeps another key's entry at the
+same address beside a server's, and a client keeps the newest entry per key and address family from each registry and
+tries them in turn, so junk entries hide nothing. Hosts, registries and clients from before Phase 392 do not list or
+see newer ones, so update a registry together with its servers.
 
 ## Admin commands
 
