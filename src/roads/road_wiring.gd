@@ -61,7 +61,7 @@ func places_of(peer: int) -> Array:
 	if root == null or root._registry == null or root._mount_wiring.peer_speed_cap(peer) > 0.0:
 		return []
 	var out: Array = extra_places.duplicate()
-	var rec: Dictionary = root._registry.get_player_data(root._networking.get_player_id(peer))
+	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))   # read only; a whole-record copy per report is waste
 	var bed: Variant = BedStore.from_record(rec)
 	if bed != null:
 		out.append(WorldPos.to_scene(bed, Vector2i.ZERO))

@@ -18,6 +18,8 @@ func register() -> void:
 	_run_test("motion guard: a respawn just past the budget stands, a refused one raises no height", _test_short_respawn)
 	_run_test("motion guard: a client reports no position before the join snapshot placed it", _test_reports_wait)
 	_run_test("motion guard: a forged altitude is refused; a fall, a jump and /fly stand", _test_height)
+	_run_test("motion guard: a body that hangs in the air is put on the ground, a falling one is not", _test_hang)
+	_run_test("motion guard: a respawn or a host teleport does not keep the old height", _test_arrival_height)
 	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
 	_run_test("motion guard: an edit normal off unit length is refused and the shifted tile must be in reach", _test_normal)
 	_run_test("motion guard: the real host wires a bed, a spawn, its ground height and the join position", _test_wired)
@@ -135,12 +137,44 @@ func _test_height() -> void:
 	assert_near(_say(n, 1.5, 300.0, 0.0).y, 300.0, "a peer nothing bounds (/fly) stands at any height")
 	n.free()
 
+## Age the last gravity sample, as if `HANG_MSEC` had passed.
+func _tick(n: Node) -> void:
+	n._m2.motion._hang[PEER]["msec"] -= MotionGuard.HANG_MSEC
+
+func _test_hang() -> void:
+	var n := _host()
+	var high := [100.0]
+	n._m2.motion.height_limit = func(_peer: int, pos: Vector3) -> float: return (high[0] if pos.x < 1.0 else GROUND) + MotionGuard.RISE_M
+	_say(n, 0.0, 100.0, 0.0)
+	assert_near(_say(n, 1.5, 100.0, 0.0).y, 100.0, "a step off the cliff stands")
+	_tick(n)
+	assert_near(_say(n, 1.5, 100.0, 0.0).y, 100.0, "the first sample in the air only marks it")
+	_tick(n)
+	assert_near(_say(n, 1.5, 70.0, 0.0).y, 70.0, "a fall stands")
+	_tick(n)
+	assert_near(_say(n, 1.5, 70.0, 0.0).y, GROUND, "a body that stopped coming down is put on the ground")
+	assert_near(_say(n, 1.5, 70.0, 0.0).y, GROUND, "and cannot go back up")
+	n.free()
+
+func _test_arrival_height() -> void:
+	var n := _host()
+	n._m2.motion.height_limit = func(_peer: int, pos: Vector3) -> float: return (500.0 if pos.x < 100.0 else GROUND) + MotionGuard.RISE_M
+	_say(n, 0.0, 500.0, 0.0)
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(900.0, GROUND, 0.0)]
+	assert_true(_say(n, 900.0, 500.0, 0.0).x < 1.0, "a respawn that keeps the old height is refused")
+	n._m2.motion._relocated_msec.erase(PEER)
+	assert_near(_say(n, 900.0, GROUND, 0.0).y, GROUND, "the honest respawn stands")
+	n._m2.motion.note_teleport(PEER, WorldPos.from_world(1200.0, GROUND, 0.0))
+	_say(n, 1200.0, GROUND, 0.0)
+	assert_near(_say(n, 1200.0, 500.0, 0.0).y, GROUND, "nor does a host teleport")
+	n.free()
+
 func _test_forget() -> void:
 	var n := _host()
 	n._m2.motion.note_joined(PEER, Vector3.ZERO)
 	_say(n, 1.0, GROUND, 0.0)
 	n._m2.motion.forget(PEER)
-	for d: Dictionary in [n._m2.motion.joined_at, n._m2.motion._ceiling, n._m2.motion.speed_ledger, n._m2.motion.teleport_arrivals]:
+	for d: Dictionary in [n._m2.motion.joined_at, n._m2.motion._ceiling, n._m2.motion.speed_ledger, n._m2.motion.teleport_arrivals, n._m2.motion._hang]:
 		assert_false(d.has(PEER), "a leaving peer leaves nothing behind")
 	n._m2.motion.load_test = true
 	assert_near(_say(n, 700.0, 300.0, 0.0).x, 700.0, "a load test's bot may appear on its pattern")
