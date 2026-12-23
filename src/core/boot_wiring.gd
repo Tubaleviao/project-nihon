@@ -13,6 +13,7 @@ const PlanetBake := preload("res://src/terrain/planet_bake.gd")
 const BackupHost := preload("res://src/persistence/backup_host.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
 const BackupStore := preload("res://src/persistence/backup_store.gd")
+const SaveTxn := preload("res://src/persistence/save_txn.gd")
 const LocalWorlds := preload("res://src/menu/local_worlds.gd")
 const TestSuite := preload("res://src/tests/test_suite.gd")
 const NetHarness := preload("res://src/tests/net_harness.gd")
@@ -346,6 +347,39 @@ func run_net_harness(role: String) -> void:
 ## arg was given. CI publishes the files. Processing stops first: no slice is built on this boot.
 func bake_planet_if_asked(args: Array) -> bool:
 	return backup_tool_if_asked(args) or _bake_planet_if_asked(args)
+
+## Phase 383 — true when the save's `world.json` is there but cannot be read: the boot stops, because a fresh world
+## started over it would lose the stations, clans, chests and roster it holds. The file is left as it is; the log
+## names what can replace it. A world opened from the menu goes back to the menu with the reason; any other host quits 1.
+func refuse_unreadable_world() -> bool:
+	var persistence: Node = root._persistence
+	if root._is_client:
+		return false
+	persistence.load_world_record()
+	if not persistence.world_unreadable:
+		return false
+	root.set_process(false)
+	root.set_physics_process(false)
+	var path: String = persistence.world_path()
+	Diag.error("[Server] %s cannot be read — refusing to boot; the file is unchanged" % path)
+	for line in unreadable_world_help(path, BackupHost.backups_dir_for(persistence.server_save_dir)):
+		Diag.error("[Server] %s" % line)
+	if not root._menu_wiring.world.is_empty():
+		root.menu_return_requested.emit("menu.world.unreadable", [])
+	else:
+		root.get_tree().quit(1)
+	return true
+
+## What can stand in for the unreadable record at `path`: the newest verified snapshot with a sound copy, and the
+## record the last good save replaced.
+static func unreadable_world_help(path: String, backups: String) -> Array:
+	var out: Array = []
+	for p in BackupStore.integrity_check(path.get_base_dir(), backups):
+		if str(p["path"]) == path.get_file() and str(p["restore_from"]) != "":
+			out.append("verified snapshot %s holds it: run with --server -- --restore-backup %s" % [p["restore_from"], p["restore_from"]])
+	if FileAccess.file_exists(path + SaveTxn.PREV_EXT):
+		out.append("the record before the last save is %s: move the broken file away and rename it to %s" % [path + SaveTxn.PREV_EXT, path.get_file()])
+	return out
 
 ## Phase 347 — `--server -- --list-backups` prints the snapshots and quits 0; `--restore-backup <stamp>` verifies, moves
 ## the current save aside, copies the snapshot in and carries on booting (dedicated server only). A snapshot that does

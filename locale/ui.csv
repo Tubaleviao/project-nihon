@@ -894,6 +894,7 @@ menu.world.play,Play,Jogar
 menu.world.delete,Delete,Excluir
 menu.world.delete_confirm,Delete the world {0}? This cannot be undone.,Excluir o mundo {0}? Isso não pode ser desfeito.
 menu.world.delete_yes,"Yes, delete it","Sim, excluir"
+menu.world.unreadable,This world cannot be read. Its files were left unchanged; the log says what can restore it.,Este mundo não pode ser lido. Os arquivos não foram alterados; o log diz o que pode restaurá-lo.
 menu.world.none,No worlds yet. Create one below.,Nenhum mundo ainda. Crie um abaixo.
 menu.world.row,{0} · seed {1} · last played {2},{0} · semente {1} · jogado em {2}
 menu.world.row_never,{0} · seed {1} · never played,{0} · semente {1} · nunca jogado
