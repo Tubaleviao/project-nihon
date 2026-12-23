@@ -904,8 +904,9 @@ signal friend_presence_changed(friend_name: String, online: bool)
 ## (covers both propose and counter-offer).
 signal trade_propose_intent(trade_id: String, party: String, give: Dictionary, want: Dictionary)
 
-## Client → host: a non-authoritative slice wants to accept a trade.
-signal trade_accept_intent(trade_id: String, party: String)
+## Client → host: a non-authoritative slice wants to accept a trade. `seen_rev` is the revision of the partner's offer
+## it was looking at (Phase 382): the host refuses an accept of an offer that has changed since.
+signal trade_accept_intent(trade_id: String, party: String, seen_rev: int)
 
 ## Client → host: a non-authoritative slice wants to reject a trade.
 signal trade_reject_intent(trade_id: String, party: String)
