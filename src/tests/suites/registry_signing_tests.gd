@@ -34,6 +34,8 @@ var _b: Dictionary = {}
 
 func register() -> void:
 	_run_test("signing: Ed25519 and SHA-512 match the RFC 8032 and FIPS 180 vectors", _test_vectors)
+	_run_test("signing: small-order and non-canonical points are refused by both verifiers", _test_weak_points)
+	_run_test("signing: a key file is created where only its owner can reach it", _test_key_file_closed)
 	_run_test("signing: a host key is made once, owner-only, read back, and a broken one is replaced", _test_host_key)
 	_run_test("signing: a signed entry verifies; a changed field, another key's signature or a lower sequence is refused", _test_signed_entry)
 	_run_test("signing: the back-probe and the client's status query refuse an unsigned answer, another nonce and another key", _test_status_answers)
@@ -87,6 +89,73 @@ func _test_vectors() -> void:
 	assert_false(Ed25519.verify(_b["public_key"], PackedByteArray([0x72]), malleable), "a scalar of S + L is refused")
 	assert_false(Ed25519.verify(PackedByteArray([1, 2]), PackedByteArray(), sig2), "a key of the wrong size is false, not an error")
 	assert_true(Ed25519.sign(PackedByteArray([1]), PackedByteArray()).is_empty(), "a seed of the wrong size signs nothing")
+
+## Phase 394 — [key, message, signature] for every small-order point and for second spellings of a point. With the
+## identity as the key, S = 1 and R = the base point satisfy the equation for every message, and the zero signature
+## satisfies it for a small R: a verifier without the check accepts them.
+static func weak_point_cases() -> Array:
+	var base := ("58" + "66".repeat(31)).hex_decode()
+	var one := ("01" + "00".repeat(31)).hex_decode()
+	var zero := "00".repeat(32).hex_decode()
+	var forged := base.duplicate()
+	forged.append_array(one)
+	var nothing := one.duplicate()
+	nothing.append_array(zero)
+	var keys: Array = []
+	for hex in Ed25519.SMALL_ORDER_Y:
+		var k: PackedByteArray = (hex as String).hex_decode()
+		keys.append(k)
+		var negative := k.duplicate()
+		negative[31] |= 0x80
+		keys.append(negative)
+	for low in range(0xed, 0x100):   # y = p .. p + 18, each a second spelling of 0 .. 18
+		keys.append(("%02x" % low + "ff".repeat(30) + "7f").hex_decode())
+	var out: Array = []
+	for k in keys:
+		for m in 4:   # an order-2, 4 or 8 key fits a forged signature for some messages only
+			out.append([k, PackedByteArray([m]), forged])
+		out.append([k, PackedByteArray(), nothing])
+	return out
+
+func _test_weak_points() -> void:
+	for c in weak_point_cases():
+		assert_false(Ed25519.point_acceptable(c[0]), "%s is no key" % (c[0] as PackedByteArray).hex_encode())
+		assert_false(Ed25519.verify_gd(c[0], c[1], c[2]), "the reference refuses it")
+		assert_false(Ed25519.verify(c[0], c[1], c[2]), "and so does the verifier in use")
+	# The case is real: without the check this forgery satisfies the equation.
+	var forged: Array = weak_point_cases()[10]
+	assert_eq((forged[0] as PackedByteArray)[0], 1, "the identity as a key")
+	assert_eq(Ed25519._pack(Ed25519._scalarbase((forged[2] as PackedByteArray).slice(32, 64))), (forged[2] as PackedByteArray).slice(0, 32),
+		"S times the base point is R, and any multiple of the identity adds nothing")
+	_keys()
+	var honest := Ed25519.sign(_a["seed"], PackedByteArray([1]))
+	assert_true(Ed25519.point_acceptable(_a["public_key"]) and Ed25519.point_acceptable(honest.slice(0, 32)), "honest points pass")
+	assert_true(Ed25519.verify_gd(_a["public_key"], PackedByteArray([1]), honest), "and an honest signature verifies")
+	assert_true(Ed25519.point_acceptable(("ec" + "ff".repeat(29) + "fe7f").hex_decode()), "a y just under the prime is canonical")
+
+func _test_key_file_closed() -> void:
+	var dir := "user://test_key_file_394/"
+	_remove_dir(dir)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("key.json")
+	var closed := HostKey._make_closed_dir(path)
+	assert_true(DirAccess.dir_exists_absolute(closed), "the key is first written inside a directory of its own")
+	assert_eq(DirAccess.get_files_at(closed).size(), 0, "empty when its mode is set")
+	var unix := OS.get_name() in ["Linux", "macOS", "FreeBSD"]
+	if unix:
+		assert_eq(FileAccess.get_unix_permissions(closed) & 0x1ff, 0x1c0, "mode 0700: nobody else can reach a file in it")
+	DirAccess.remove_absolute(closed)
+	assert_eq(HostKey.save_owner_only(dir, path, "one"), OK, "saved")
+	assert_eq(HostKey.save_owner_only(dir, path, "two"), OK, "and saved over")
+	assert_eq(FileAccess.get_file_as_string(path), "two", "with the new text")
+	if unix:
+		assert_eq(FileAccess.get_unix_permissions(path) & 0x1ff, 0x180, "mode 0600 in place")
+	assert_eq([Array(DirAccess.get_files_at(dir)), DirAccess.get_directories_at(dir).size()], [["key.json"], 0], "nothing is left beside it")
+	# Every private file goes through that one writer: no other code sets an owner-only mode on a file it created open.
+	for file in ["host_key.gd", "host_tls.gd", "player_key.gd", "key_backup.gd"]:
+		var source := FileAccess.get_file_as_string("res://src/networking/" + file)
+		assert_eq(source.count("FileAccess.WRITE"), 1 if file == "host_key.gd" else 0, "%s writes keys through save_owner_only" % file)
+	_remove_dir(dir)
 
 func _test_host_key() -> void:
 	var dir := "user://test_host_key/"

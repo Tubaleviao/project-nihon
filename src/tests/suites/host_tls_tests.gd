@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("host tls: a dedicated server keeps it in its save folder, a listen host in user://", _test_dir)
 	_run_test("host tls: a DTLS client connects to a DTLS host and a plaintext ENet client gets nothing", _test_loopback)
 	_run_test("host tls: a client pinned to the host's certificate connects, one pinned to another does not", _test_pinned_loopback)
+	_run_test("host tls: before the host is verified a client hears only its hello and a version refusal", _test_unverified_host_unheard)
 	_run_test("host tls: the client pins only a certificate the host key signed, then reconnects pinned", _test_cert_hello)
 	_run_test("host tls: PROTOCOL_VERSION is at least 2, so a client of protocol 1 is refused with a reason", _test_protocol)
 	_run_test("host tls: a typed join reads the host's status first and does not dial a host of another protocol", _test_status_refusal)
@@ -294,3 +295,30 @@ func _test_cert_hello() -> void:
 	GameBus.join_refused.disconnect(on_refused)
 	n.free()
 	Diag.quiet = was_quiet
+
+## Phase 394 — `_rpc_h2c` (the one way in for host packets) drops everything but the hello until the certificate the
+## host vouched for is the one this connection runs on.
+func _test_unverified_host_unheard() -> void:
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.CLIENT
+	n._m3.cert_verified = false
+	var seen: Array = []
+	var on_teleport := func(_a = null, _b = null, _c = null, _d = null) -> void: seen.append(1)
+	GameBus.own_state_synced.connect(on_teleport)
+	var seq := [0]
+	var send := func(payload: Dictionary) -> void:
+		seq[0] += 1
+		payload["seq"] = seq[0]
+		n._rpc_h2c(NetworkingSlice.PacketCodec.encode(payload))
+	send.call({ "type": "own_state_synced", "data": {} })
+	assert_eq(seen.size(), 0, "an unverified host's packet changes nothing")
+	for t in ["player_moved", "block_changed", "snapshot_chunk", "teleport", "chat", "identity_assigned", "key_challenge", "key_accepted", ""]:
+		assert_false(n._m3.heeds({ "type": t }), "'%s' is dropped" % t)
+	for t in ["server_hello", "protocol_refused"]:
+		assert_true(n._m3.heeds({ "type": t }), "'%s' is heard" % t)
+	n._m3.cert_verified = true
+	send.call({ "type": "own_state_synced", "data": {} })
+	assert_eq(seen.size(), 1, "the verified host's packet is applied")
+	GameBus.own_state_synced.disconnect(on_teleport)
+	n.free()

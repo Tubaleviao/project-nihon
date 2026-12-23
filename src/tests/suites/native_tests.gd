@@ -147,6 +147,7 @@ func _test_native_ed25519_parity() -> void:
 		[pk1, empty, big_l], [pk1.slice(0, 31), empty, sig1], [pk1, empty, sig1.slice(0, 63)],
 		[bad_point, empty, sig1],
 	]
+	verify_cases.append_array(preload("res://src/tests/suites/registry_signing_tests.gd").weak_point_cases())   # Phase 394
 	assert_native_parity(ed, "verify", verify_cases, Ed25519Script.verify_gd)
 	var sha_cases: Array = []
 	for n in [0, 3, 111, 112, 127, 128, 129, 300]:

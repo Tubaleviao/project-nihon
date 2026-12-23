@@ -606,6 +606,14 @@ func _name_trade(t: Dictionary) -> void:
 			t[k] = _own_keys(t[k])
 	t["names"] = names
 
+## Phase 394 — what a client listens to before the host's certificate is verified: only the hello that carries the
+## certificate and the refusal of another version. Everything else on that connection is dropped (`_rpc_h2c`, the one
+## way in), so whoever answers the first, unpinned connection cannot place the player, chat or change the world.
+const PRE_VERIFY_TYPES := ["server_hello", "protocol_refused"]
+
+func heeds(payload: Dictionary) -> bool:
+	return cert_verified or str(payload.get("type", "")) in PRE_VERIFY_TYPES
+
 ## Route a host → client packet. Only host-originated types are handled.
 func _route_h2c(payload: Dictionary) -> void:
 	match str(payload.get("type", "")):
