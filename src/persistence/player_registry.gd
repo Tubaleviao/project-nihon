@@ -58,6 +58,7 @@ extends Node
 ##   apply_player_data(player_id, data) -> void
 ##   get_players_data() -> Dictionary / apply_players_data(data) -> void
 const Diag := preload("res://src/core/diag.gd")
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const TitleRules := preload("res://src/character/title_rules.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
@@ -1415,7 +1416,7 @@ func _refuse_equip(player_id: String, slot: String, item_key: String, worn: Dict
 		_schedule_trailing_revoke(player_id, EQUIP_REFUSE_INTERVAL_MSEC - (now - last))
 		return
 	_equip_refusals[player_id] = now
-	Diag.warn("PlayerRegistry: refused equip of '%s' into '%s' for %s" % [item_key, slot, player_id])
+	ClientInput.warn("equip", "PlayerRegistry: refused equip of '%s' into '%s' for %s" % [ClientInput.clip(item_key), ClientInput.clip(slot), player_id])
 	GameBus.equipment_revoked.emit(player_id, worn)
 
 ## Phase 70 — host: the sequence number of the equip action being applied for `player_id`

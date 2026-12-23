@@ -1246,7 +1246,7 @@ func _now() -> float:
 	return Time.get_unix_time_from_system()
 
 func _fail(reason: String) -> Dictionary:
-	Diag.warn("[Tree] chop FAILED — %s" % reason)
+	preload("res://src/networking/client_input.gd").warn("chop", "[Tree] chop FAILED — %s" % reason)
 	return { "success": false, "wood": "", "quantity": 0, "reason": reason }
 
 func _on_chop_requested(tree_id: String, player_id: String) -> void:

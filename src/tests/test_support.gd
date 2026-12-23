@@ -1433,6 +1433,7 @@ func _run_test(test_name: String, fn: Callable, modern_world: bool = false) -> v
 		TerrainSlice.set_world_circumference(TerrainSlice.fabric_circumference_km(), true)
 	else:
 		pin_legacy_world()   # a test that reset the process caches must not leave the next on another planet
+	preload("res://src/networking/client_input.gd").reset_log()   # Phase 397: no test inherits a spent log window
 	fn.call()
 	if modern_world:
 		pin_legacy_world()

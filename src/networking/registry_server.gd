@@ -16,6 +16,7 @@ extends Node
 ## verifying at most VERIFY_PER_POLL signatures a frame (VERIFY_PER_POLL_GD on the GDScript reference). A server
 ## announced to one registry so appears on the others, and a registry that goes away takes nothing with it.
 
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const RegistryTable := preload("res://src/networking/registry_table.gd")
 const RegistryExchange := preload("res://src/networking/registry_exchange.gd")
@@ -122,7 +123,7 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> void:
 	for ans in _probe.poll(now_ms):
 		var was_listed := bool(table.entries.get(str(ans["key"]), {}).get("listed", true))
 		if table.probe_answered(str(ans["key"]), str(ans["ip"]), ans["status"], bool(ans["verified"]), now_ms) and not was_listed:
-			print("[Registry] listed %s (%s)" % [str(ans["key"]), str(ans["status"]["world_name"])])
+			print("[Registry] listed %s (%s)" % [str(ans["key"]), ClientInput.clip(ans["status"]["world_name"])])
 	_poll_gossip(now_ms)
 	if now_ms - _last_sweep_ms >= 1000:
 		_last_sweep_ms = now_ms
