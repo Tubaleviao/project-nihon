@@ -13,9 +13,15 @@ const HostKey := preload("res://src/networking/host_key.gd")
 const PlayerKey := preload("res://src/networking/player_key.gd")
 
 const FORMAT := "nihon-player-key-backup"
-const VERSION := 1
+## 1 = Phase 337, at least 200,000 iterations; 2 = Phase 394, at least 600,000 (OWASP's figure for this KDF). Backups
+## are written as VERSION and every version here opens. The MAC covers the version, so one cannot pass for another.
+const VERSION := 2
 const KDF := "pbkdf2-hmac-sha256"
-const MIN_ITERATIONS := 200000
+const MIN_ITERATIONS_OF := { 1: 200000, 2: 600000 }
+const MIN_ITERATIONS := 600000
+## The weakest passphrase a new backup takes. Opening one asks nothing: old backups took any.
+const MIN_PASSPHRASE_CHARS := 12
+const MIN_DISTINCT_CHARS := 6
 const MAX_ITERATIONS := 5000000
 const SALT_BYTES := 16
 const IV_BYTES := 16
@@ -24,7 +30,18 @@ const MAX_FILE_BYTES := 4096
 ## The folder the running game keeps its key in (`--identity-dir` sets it at boot); the options window backs up and restores this one.
 static var identity_dir: String = "user://identity/"
 const REASONS := ["options.key.fail_format", "options.key.fail_version", "options.key.fail_iterations",
-	"options.key.fail_passphrase", "options.key.fail_write", "options.key.fail_empty", "options.key.fail_unreadable"]
+	"options.key.fail_passphrase", "options.key.fail_write", "options.key.fail_empty", "options.key.fail_unreadable",
+	"options.key.fail_weak"]
+
+## Why a new backup refuses `passphrase`: a reason key, or "". Spaces at the ends do not count.
+static func passphrase_fault(passphrase: String) -> String:
+	if passphrase.is_empty():
+		return "options.key.fail_empty"
+	var core := passphrase.strip_edges()
+	var distinct := {}
+	for c in core.to_lower():
+		distinct[c] = true
+	return "options.key.fail_weak" if core.length() < MIN_PASSPHRASE_CHARS or distinct.size() < MIN_DISTINCT_CHARS else ""
 
 static func pbkdf2(passphrase: String, salt: PackedByteArray, iterations: int) -> PackedByteArray:
 	var crypto := Crypto.new()
@@ -62,9 +79,9 @@ static func _pad(data: PackedByteArray) -> PackedByteArray:
 		out.append(n)
 	return out
 
-## The sealed text for `seed`, or "" when the passphrase is empty or the iteration count is under the floor.
+## The sealed text for `seed`, or "" when the passphrase is too weak or the iteration count is under the floor.
 static func seal(seed: PackedByteArray, passphrase: String, iterations: int = MIN_ITERATIONS) -> String:
-	if passphrase.is_empty() or iterations < MIN_ITERATIONS or seed.size() != Ed25519.SEED_BYTES:
+	if passphrase_fault(passphrase) != "" or iterations < MIN_ITERATIONS or seed.size() != Ed25519.SEED_BYTES:
 		return ""
 	var crypto := Crypto.new()
 	var salt := crypto.generate_random_bytes(SALT_BYTES)
@@ -93,12 +110,12 @@ static func inspect(text: String) -> Dictionary:
 	if str(d.get("format", "")) != FORMAT:
 		out["error"] = "options.key.fail_format"
 		return out
-	if not (d.get("version", null) is float or d.get("version", null) is int) or int(d["version"]) != VERSION \
+	if not (d.get("version", null) is float or d.get("version", null) is int) or not MIN_ITERATIONS_OF.has(int(d["version"])) \
 			or str(d.get("kdf", "")) != KDF:
 		out["error"] = "options.key.fail_version"
 		return out
 	var it: Variant = d.get("iterations", null)
-	if not (it is float or it is int) or int(it) < MIN_ITERATIONS or int(it) > MAX_ITERATIONS:
+	if not (it is float or it is int) or int(it) < int(MIN_ITERATIONS_OF[int(d["version"])]) or int(it) > MAX_ITERATIONS:
 		out["error"] = "options.key.fail_iterations"
 		return out
 	var salt := HostKey.hex_bytes(d.get("salt", null), SALT_BYTES)
@@ -150,8 +167,9 @@ static func _same(a: PackedByteArray, b: PackedByteArray) -> bool:
 
 ## Write the current key (in `dir`) sealed to `path`. Returns "" or a reason key.
 static func back_up(dir: String, path: String, passphrase: String, iterations: int = MIN_ITERATIONS) -> String:
-	if passphrase.is_empty():
-		return "options.key.fail_empty"
+	var fault := passphrase_fault(passphrase)
+	if fault != "":
+		return fault
 	var saved := PlayerKey.read_key(dir.path_join(PlayerKey.KEY_FILE))
 	if str(saved["error"]) != "":
 		return "options.key.fail_unreadable"

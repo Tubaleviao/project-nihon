@@ -1009,6 +1009,7 @@ options.key_restore,Restore key,Restaurar a chave
 options.key.backup_title,Back up your player key,Copiar a sua chave de jogador
 options.key.restore_title,Restore a player key,Restaurar uma chave de jogador
 options.key.passphrase,Passphrase,Senha
+options.key.passphrase_rule,"Choose a passphrase: at least {0} characters, {1} of them different. Nobody can recover it for you.","Escolha uma senha: pelo menos {0} caracteres, {1} deles diferentes. Ninguém pode recuperá-la por você."
 options.key.restore_ask,"This backup holds key {0}. Restoring replaces your current key (a copy is kept aside). Enter its passphrase.","Esta cópia guarda a chave {0}. Restaurar substitui a sua chave atual (uma cópia fica guardada). Digite a senha."
 options.key.backup_done,Key backed up. Keep the file and the passphrase safe.,Chave copiada. Guarde o arquivo e a senha em segurança.
 options.key.restore_done,Key restored: {0}. It is used the next time you join a host.,Chave restaurada: {0}. Ela vale na próxima vez que você entrar em um servidor.
@@ -1018,6 +1019,7 @@ options.key.fail_iterations,This backup's key stretching is below the safe minim
 options.key.fail_passphrase,Wrong passphrase or the file was changed.,Senha errada ou o arquivo foi alterado.
 options.key.fail_write,The key file could not be written.,Não foi possível gravar o arquivo da chave.
 options.key.fail_empty,Enter a passphrase.,Digite uma senha.
+options.key.fail_weak,"This passphrase is too easy to guess. Use a longer one, such as four or more random words.","Esta senha é fácil de adivinhar. Use uma mais longa, como quatro ou mais palavras aleatórias."
 options.key.fail_unreadable,The key file could not be read.,Não foi possível ler o arquivo da chave.
 options.key.working_backup,"Sealing your key with the passphrase, this takes a moment…","Protegendo a sua chave com a senha, isso leva um momento…"
 options.key.working_restore,"Opening the backup with the passphrase, this takes a moment…","Abrindo a cópia com a senha, isso leva um momento…"

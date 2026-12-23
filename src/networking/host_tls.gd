@@ -23,6 +23,7 @@ extends RefCounted
 ## Post-quantum: Godot's DTLS (mbedTLS) has no post-quantum key exchange, so the handshake is classical.
 
 const Diag := preload("res://src/core/diag.gd")
+const HostKeyFile := preload("res://src/networking/host_key.gd")
 
 const PAIR_FILE := "host_dtls.pem"
 const KEY_BITS := 2048
@@ -96,29 +97,9 @@ static func _make_pair() -> Dictionary:
 		return {}
 	return { "key": key, "cert": cert }
 
-## Write the pair to a temporary file made owner-only while still empty, then rename it over `path`.
+## Write the pair to `path`, a file only its owner can ever open.
 static func _save_pair(dir: String, path: String, key: CryptoKey, cert: X509Certificate) -> Error:
-	var err := DirAccess.make_dir_recursive_absolute(dir)
-	if err != OK and not DirAccess.dir_exists_absolute(dir):
-		return err
-	var tmp := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		return FileAccess.get_open_error()
-	f.close()
-	FileAccess.set_unix_permissions(tmp, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
-	f = FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		DirAccess.remove_absolute(tmp)
-		return FileAccess.get_open_error()
-	f.store_string(key.save_to_string() + cert.save_to_string())
-	err = f.get_error()
-	f.close()
-	if err == OK:
-		err = DirAccess.rename_absolute(tmp, path)
-	if err != OK:
-		DirAccess.remove_absolute(tmp)
-	return err
+	return HostKeyFile.save_owner_only(dir, path, key.save_to_string() + cert.save_to_string())
 
 ## The host's server options from the pair in `dir`, or null when no pair could be made.
 static func server_options(dir: String) -> TLSOptions:

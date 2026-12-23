@@ -1187,7 +1187,7 @@ func _accept_c2h(sender: int, wire: Variant) -> void:
 @rpc("authority", "reliable")
 func _rpc_h2c(bytes: PackedByteArray) -> void:
 	var payload = _parse(bytes)
-	if payload == null:
+	if payload == null or not _m3.heeds(payload):   # Phase 394: nothing from an unverified host
 		return
 	if TickProbe.enabled:
 		TickProbe.count_in(1, str(payload.get("type", "")), bytes.size())

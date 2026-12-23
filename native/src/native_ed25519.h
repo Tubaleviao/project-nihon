@@ -25,7 +25,8 @@ public:
 	PackedByteArray public_key(const PackedByteArray &p_seed) const;
 	// `Ed25519.sign_gd`: 64 bytes; empty unless the seed is 32 bytes.
 	PackedByteArray sign(const PackedByteArray &p_seed, const PackedByteArray &p_message) const;
-	// `Ed25519.verify_gd`: false on wrong sizes, S >= L, a point off the curve or a bad signature.
+	// `Ed25519.verify_gd`: false on wrong sizes, S >= L, a point that is off the curve, small-order or not
+	// canonically encoded, or a bad signature.
 	bool verify(const PackedByteArray &p_public_key, const PackedByteArray &p_message, const PackedByteArray &p_signature) const;
 	// `Ed25519.sha512_gd`: 64 bytes.
 	PackedByteArray sha512(const PackedByteArray &p_message) const;

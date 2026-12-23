@@ -4,8 +4,8 @@ extends RefCounted
 ## PlayerKeyIdentity (Phase 227) decides the algorithm: ed25519, every key, fingerprint and signature tagged with it.
 ## A host keeps one key in its data folder, beside its DTLS certificate (`user://` for a listen host, the save folder
 ## for a dedicated server), and loads the same key on every later boot: a key that changed is what a client's recent
-## servers warn about. The file holds the 32-byte private seed and a random world id, is made owner-only while still
-## empty and is renamed into place, as `HostTls` does. A missing or unreadable file is replaced by a new key, logged;
+## servers warn about. The file holds the 32-byte private seed and a random world id, is created owner-only
+## and renamed into place (`save_owner_only`). A missing or unreadable file is replaced by a new key, logged;
 ## an unreadable one is first moved aside to `host_key.json.bad-<unix time>`.
 ##
 ## A fingerprint is "<tag>:" + hex SHA-256 of the public key; its short form, shown to players, is the first
@@ -22,6 +22,9 @@ const ACCEPTED := ["ed25519"]
 const TAG_BYTES := { "ed25519": 1 }
 const SHORT_HEX_DIGITS := 16
 const WORLD_ID_BYTES := 16
+const OWNER_FILE := FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER
+const OWNER_DIR := OWNER_FILE | FileAccess.UNIX_EXECUTE_OWNER
+const OTHERS := 0x3f   ## the group and other bits
 const FIRST_BOOT := "no saved host key"
 
 ## { seed, public_key, fingerprint, world_id, created }. `seed` is empty only when no key could be made or saved and
@@ -82,22 +85,24 @@ static func read_key(path: String) -> Dictionary:
 static func _save(dir: String, path: String, seed: PackedByteArray, world_id: String) -> Error:
 	return save_owner_only(dir, path, JSON.stringify({ "algorithm": ALGORITHM, "seed": seed.hex_encode(), "world_id": world_id }))
 
-## Write `text` to `path` as a file only its owner can read: made owner-only while still empty, written to a
-## temporary name, then renamed into place (Phase 228's player key uses it too).
+## Write `text` to `path` as a file only its owner can read (Phase 228's player key and `HostTls` use it too).
+## Phase 394: Godot creates files with the process umask, so the file is created inside a new directory already made
+## owner-only: no other user can open it at any moment, even while it is empty. It gets its own owner-only mode there
+## and is then renamed into place. A system without Unix modes keeps the folder's own access rules.
 static func save_owner_only(dir: String, path: String, text: String) -> Error:
 	var err := DirAccess.make_dir_recursive_absolute(dir)
 	if err != OK and not DirAccess.dir_exists_absolute(dir):
 		return err
-	var tmp := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
+	var closed_dir := _make_closed_dir(path)
+	if closed_dir == "":
+		return ERR_CANT_CREATE
+	var tmp := closed_dir.path_join("key")
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		return FileAccess.get_open_error()
-	f.close()
-	FileAccess.set_unix_permissions(tmp, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
-	f = FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		DirAccess.remove_absolute(tmp)
-		return FileAccess.get_open_error()
+		err = FileAccess.get_open_error()
+		DirAccess.remove_absolute(closed_dir)
+		return err
+	FileAccess.set_unix_permissions(tmp, OWNER_FILE)
 	f.store_string(text)
 	err = f.get_error()
 	f.close()
@@ -105,7 +110,18 @@ static func save_owner_only(dir: String, path: String, text: String) -> Error:
 		err = DirAccess.rename_absolute(tmp, path)
 	if err != OK:
 		DirAccess.remove_absolute(tmp)
+	DirAccess.remove_absolute(closed_dir)
 	return err
+
+## A new, empty, owner-only directory beside `path`, or "" when it cannot be made. A file system that
+## ignores modes (FAT, some mounts) is said in the log: refusing would leave that player without a key.
+static func _make_closed_dir(path: String) -> String:
+	var made := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
+	if DirAccess.make_dir_absolute(made) != OK:
+		return ""
+	if FileAccess.set_unix_permissions(made, OWNER_DIR) == OK and FileAccess.get_unix_permissions(made) & OTHERS != 0:
+		Diag.warn("HostKey: %s is on a file system that ignores file modes; the key there is as private as its folder" % made.get_base_dir())
+	return made
 
 ## "<tag>:" + hex SHA-256 of `public_key`; "" for a key of the wrong size.
 static func fingerprint(public_key: PackedByteArray, tag: String = ALGORITHM) -> String:
