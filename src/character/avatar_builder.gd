@@ -9,6 +9,7 @@ extends RefCounted
 const RigTree := preload("res://src/character/rig_tree.gd")
 const CharacterMaterial := preload("res://src/character/character_material.gd")
 const Diag := preload("res://src/core/diag.gd")
+const CreationRules := preload("res://src/character/creation_rules.gd")
 const HAIR_KEY_FORMAT := "models/characters/hair/%s.glb.raw"
 const HAIR_SOCKET := "HairSocket"
 const HAIR_NODE := "Hair"
@@ -68,12 +69,24 @@ static func attach_head(rig_scene: Node3D, appearance: Dictionary) -> MeshInstan
 	var node := MeshInstance3D.new()
 	node.name = HEAD_NODE
 	node.mesh = mesh
+	node.scale = Vector3.ONE * _fit_head(skeleton, mesh, str(appearance.get("body", "")))
 	var socket := BoneAttachment3D.new()
 	socket.name = HEAD_SOCKET
 	socket.bone_name = HEAD_BONE
 	skeleton.add_child(socket)
 	socket.add_child(node)
 	return node
+
+## Phase 379 — the scale that gives the figure the fabric's head-to-height ratio, whatever size the mesh was made at.
+static func _fit_head(skeleton: Skeleton3D, mesh: Mesh, body: String) -> float:
+	var joint_y: float = skeleton.get_bone_global_rest(skeleton.find_bone(HEAD_BONE)).origin.y
+	var box := mesh.get_aabb()
+	return CreationRules.head_fit(CreationRules.body_head_ratio(body), joint_y, box.size.y, box.end.y)
+
+## The scale the head mesh of a rig scene is drawn at; 1 for a rig whose head is part of its body mesh.
+static func head_scale(rig_scene: Node3D) -> float:
+	var head := rig_scene.find_child(HEAD_NODE, true, false) as Node3D
+	return head.scale.y if head != null else 1.0
 
 ## The manifest key of a hair style's mesh, "" when the style has none (or none is listed).
 static func hair_key(hair_id: String) -> String:
@@ -83,8 +96,8 @@ static func hair_key(hair_id: String) -> String:
 	return key if AssetOverlay.has_key("meshes", key) else ""
 
 ## Where a hair mesh sits so its `anchor` lands on the head's `hair_anchor`, in the Head bone's space. `scale` is
-## the head's scale when the head is scaled outside the bone (an attachment on a scaled bone inherits it, so the
-## builder passes 1): the hair grows with the head and the two anchors still coincide.
+## the head mesh's own scale (`head_scale`; the bone is not scaled): the hair follows the head's size and the two
+## anchors still coincide.
 static func fit_transform(head_anchor: Vector3, hair_anchor: Vector3, scale: float = 1.0) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3.ONE * scale), (head_anchor - hair_anchor) * scale)
 
@@ -132,11 +145,13 @@ static func attach_hair(ch: Node, rig_scene: Node3D, appearance: Dictionary) -> 
 	node.name = HAIR_NODE
 	node.mesh = mesh
 	node.set_meta(HAIR_META, hair_id)
+	var fit := head_scale(rig_scene)
+	node.scale = Vector3.ONE * fit
 	var scalp: Variant = head_anchor(rig_scene)
 	if scalp != null:
 		var anchor: Variant = AssetOverlay.load_marker(key, HAIR_ANCHOR)
 		if anchor != null:
-			node.transform = fit_transform(scalp, anchor)
+			node.transform = fit_transform(scalp, anchor, fit)
 		elif not _warned_no_anchor.has(hair_id):
 			_warned_no_anchor[hair_id] = true
 			Diag.warn("[AvatarBuilder] hair %s has no '%s' node; placed at the bone origin" % [hair_id, HAIR_ANCHOR])

@@ -13,15 +13,16 @@ issue #674's follow-ups.
 
 ## Proportions
 
-- Head height over total height: 0.28 to 0.40 (`CharacterCreation.headRatio`), i.e. roughly 1:1.5 to 1:2.5
-  head to body. The placeholder is 0.40 m head on a 1.10 m figure (0.36).
+- Head height over total height: 0.22 to 0.28 (`CharacterCreation.headRatio`), about a quarter of the figure
+  (Phase 379). The size comes from `headScale` in the fabric: the game scales the head mesh, with its hair, to that
+  ratio, so a head may be modelled at any size as long as it stands on the Head joint.
 - Short limbs, small hands and feet, a wide head box wider than the shoulders.
 - A suite test (`creation: the placeholder body and head meshes measure within the chibi head ratio`)
-  measures the shipped meshes and fails if the ratio leaves the range.
+  measures the shipped meshes at the size the game draws them and fails if the ratio leaves the range.
 
 ## Silhouette
 
-- Readable at the default camera distance as: big round head, small torso, stubby legs.
+- Readable at the default camera distance as: round head, small torso, stubby legs.
 - Hair adds volume above and behind the head but never exceeds the head width by more than a hair box.
 - Equipment keeps the silhouette: helmets replace hair volume, not add to it.
 

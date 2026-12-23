@@ -25,6 +25,7 @@ func register() -> void:
 	_run_test("creation runtime: every hair key has a public placeholder (Phase 265)", _test_hair_placeholders)
 	_run_test("creation runtime: hair and head anchors coincide and the scalp gap stays within 1 cm, also at head scale 1.2 (Phase 284)", _test_hair_anchors_and_scalp_gap)
 	_run_test("creation runtime: a male and a female character attach their own body and head, the male's shoulder/hip ratio 15% above (Phase 286)", _test_body_types_differ)
+	_run_test("creation: Phase 379 the head, hair and helmet socket follow the fabric head size in the world and on the doll", _test_head_size)
 	_run_test("creation runtime: hair is fitted by its anchors, and a rig without one keeps the old placement (Phase 284)", _test_hair_fit_and_fallback)
 	_run_test("creation runtime: a new look with another body type swaps the attached body rig (Phase 286)", _test_look_change_swaps_body)
 	_run_test("creation runtime: every skin and icon key has a public placeholder at its size, and no orphan exists", _test_skin_placeholders)
@@ -776,4 +777,51 @@ func _test_look_change_swaps_body() -> void:
 	assert_true(ch.attach_default_rig(plain), "the default rig attaches")
 	assert_true(ch.apply_look(plain, { "gender": "masculine", "hair": "hair_m_crop", "hairColor": 129 }), "a created look applies")
 	assert_eq(ch._instances[plain]["rig_key"], "models/characters/bodies/chibi_body_m.glb.raw", "the created look wears its body")
+	ch.free()
+
+
+## Phase 379 — the drawn head over the drawn figure, measured on the rig's own nodes.
+func _drawn_head(scene: Node3D) -> Dictionary:
+	var skeleton := scene.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var joint: float = skeleton.get_bone_global_rest(skeleton.find_bone("Head")).origin.y
+	var head := scene.find_child(AvatarBuilder.HEAD_NODE, true, false) as MeshInstance3D
+	var box: AABB = head.transform * head.mesh.get_aabb()
+	return { "box": box, "ratio": box.size.y / (joint + box.end.y), "scale": head.scale.y }
+
+
+func _test_head_size() -> void:
+	var ch := CharacterSlice.new()
+	add_child(ch)
+	var bounds: Dictionary = CreationRules.data().get("headRatio")
+	for g in ["masculine", "feminine"]:
+		var recipe: Dictionary = ch.creation_recipe({ "gender": g, "hair": "hair_m_crop" if g == "masculine" else "hair_f_bob", "hairColor": 129 })
+		var want := CreationRules.head_ratio(CreationRules.preset(g).get("proportions"))
+		var iid: String = ch.create_character_from_recipe(recipe, Vector3.ZERO)
+		assert_true(ch.attach_default_rig(iid), "%s: a rig attaches" % g)
+		var scene: Node3D = ch._instances[iid]["rig_node"]
+		var world := _drawn_head(scene)
+		assert_true(world["ratio"] >= float(bounds["min"]) and world["ratio"] <= float(bounds["max"]), "%s: the drawn head is %.3f of the figure" % [g, world["ratio"]])
+		assert_true(absf(world["ratio"] - want) < 0.001, "%s: which is the fabric's own ratio (%.3f)" % [g, want])
+		# The hair's anchor lands on the scaled scalp, inside the head's box.
+		var hair := AvatarBuilder.hair_node(scene)
+		var anchor: Vector3 = AssetOverlay.load_marker(AvatarBuilder.hair_key(str(recipe["hair"])), AvatarBuilder.HAIR_ANCHOR)
+		var seat: Vector3 = hair.transform * anchor
+		assert_true((world["box"] as AABB).grow(0.002).has_point(seat), "%s: the hair sits on the head (%s in %s)" % [g, seat, world["box"]])
+		assert_true(absf(hair.scale.y - world["scale"]) < 0.001, "%s: the hair has the head's scale" % g)
+		# The helmet socket is within the head the landmarks describe.
+		var rig = ch._instances[iid]["rig"]
+		var props: Dictionary = ch._instances[iid]["appearance"]["proportions"]
+		var lm: Dictionary = CharacterSlice.SkeletonRig.compute_landmarks(rig.get_body_shape_coefficients(), props)
+		for socket in ["socket_head", "socket_face"]:
+			var y: float = ch._socket_offset(rig, socket, props).y
+			assert_true(y >= lm["head_top"] - lm["head_size"] and y <= lm["head_top"] + 0.001, "%s: %s is on the head" % [g, socket])
+		# The creation doll is built apart and must agree; so must a character saved with the old proportions.
+		var doll: Dictionary = ch.build_avatar("doll_" + str(g), recipe)
+		assert_true(absf(_drawn_head(doll["rig_node"])["ratio"] - want) < 0.001, "%s: the creation doll has the same head" % g)
+		(doll["root"] as Node).free()
+		var saved := recipe.duplicate(true)
+		saved["proportions"]["headScale"] = 2.6
+		var old: String = ch.create_character_from_recipe(saved, Vector3.ZERO)
+		ch.attach_default_rig(old)
+		assert_true(absf(_drawn_head(ch._instances[old]["rig_node"])["ratio"] - want) < 0.001, "%s: a character saved before has it too" % g)
 	ch.free()

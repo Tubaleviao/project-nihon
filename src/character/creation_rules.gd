@@ -318,3 +318,25 @@ static func head_ratio(props: Dictionary) -> float:
 	var coeffs: Dictionary = skel.get("bodyShapeCoefficients") if skel != null else {}
 	var lm: Dictionary = SkeletonRig.compute_landmarks(coeffs, props)
 	return float(lm["head_size"]) / float(lm["head_top"])
+
+
+## Phase 379 — the head ratio of a creation body (`chibi_body_m`), from the preset that wears it, so every view and
+## every saved character draws the size the fabric says now. 0 when no preset wears the body.
+static func body_head_ratio(body: String) -> float:
+	var d := data()
+	if d == null or body == "":
+		return 0.0
+	for g in d.get("genders"):
+		var res := preset(str(g))
+		if res != null and str(res.get("body")) == body:
+			return head_ratio(res.get("proportions"))
+	return 0.0
+
+
+## The scale that makes a head mesh `ratio` of the whole figure's height. The mesh stands on a joint `joint_y` above
+## the feet, spans `size_y` and ends `top_y` above the joint. 1 when the numbers give no sensible scale.
+static func head_fit(ratio: float, joint_y: float, size_y: float, top_y: float) -> float:
+	var room := size_y - ratio * top_y
+	if ratio <= 0.0 or ratio >= 1.0 or joint_y <= 0.0 or room <= 0.0:
+		return 1.0
+	return ratio * joint_y / room
