@@ -1363,7 +1363,6 @@ func _refuse_edit(peer: int, seq: int, reason: String = "refused") -> void:
 	edit_refusals_sent += 1
 	sl._deliver(peer, { "type": "block_edit_refused", "edit_seq": seq, "reason": reason })
 
-
 ## PR #648 review — host: the span the edit an intent asked for changed, `[tile x, tile z, bottom, top]`.
 func on_block_edit_span(tile: Vector2i, bottom: float, top: float) -> void:
 	if not _edit_ack.is_empty():
