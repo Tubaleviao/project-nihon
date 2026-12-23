@@ -424,7 +424,8 @@ static func flight_share_failures(steps: Array) -> Array:
 					float(f["worker_ms_per_crossing"]), wlimit, roundi(FLIGHT_WORKER_MAX_SHARE * 100.0)])
 	return out
 
-## Phase 263 — the edit-to-visible gate: a step named under `budgets.edit_visible.frames` fails when the p95 TIME
+## Phase 263 — the edit-to-visible gate: a step named under `budgets.edit_visible.frames` fails when the MEDIAN time
+## (of the step's five or six edits: a p95 of so few is the worst one, which a single runner stall decides)
 ## from an edit's completion to its chunk's mesh attached is over that many frames at `target_fps` (2 frames at
 ## 60 Hz: 33.3 ms), or when it recorded no edit at all. PR #648 review: time, not frames counted, because a build
 ## on the main thread attaches in the frame it was asked for however long that frame is. CI gates the median of
@@ -444,9 +445,9 @@ static func edit_visible_failures(steps: Array, budgets: Dictionary) -> Array:
 		var limit_ms := edit_visible_limit_ms(float(frames[name]), fps)
 		if int(e.get("edits", 0)) == 0:
 			out.append("step %s recorded no edit-to-visible time" % name)
-		elif float(e["ms_p95"]) > limit_ms:
-			out.append("step %s: an edit took %.1f ms (p95, %.0f frames) to show, over %.1f ms (%.0f frames at %.0f Hz)" % [
-				name, float(e["ms_p95"]), float(e["frames_p95"]), limit_ms, float(frames[name]), fps])
+		elif float(e["ms_p50"]) > limit_ms:
+			out.append("step %s: the median edit took %.1f ms to show (p95 %.1f ms, %.0f frames), over %.1f ms (%.0f frames at %.0f Hz)" % [
+				name, float(e["ms_p50"]), float(e["ms_p95"]), float(e["frames_p95"]), limit_ms, float(frames[name]), fps])
 	return out
 
 ## The edit-to-visible budget in ms: `frames` frames at `fps`.
@@ -463,7 +464,7 @@ static func edit_visible_record(samples: Array) -> Dictionary:
 		return v
 	return {
 		"edits": own.size(), "target_fps": EDIT_TARGET_FPS, "network_ms_p95": 0.0,
-		"frames_p95": percentile(col.call("frames"), 95.0), "ms_p95": percentile(col.call("total_ms"), 95.0),
+		"frames_p95": percentile(col.call("frames"), 95.0), "ms_p50": percentile(col.call("total_ms"), 50.0), "ms_p95": percentile(col.call("total_ms"), 95.0),
 		"queue_ms_p95": percentile(col.call("queue_ms"), 95.0), "build_ms_p95": percentile(col.call("build_ms"), 95.0), "job_ms_p95": percentile(col.call("job_ms"), 95.0),
 		"on_main_thread": own.filter(func(s: Dictionary) -> bool: return bool(s["sync"])).size(),
 		"prebuilt": own.filter(func(s: Dictionary) -> bool: return bool(s.get("prebuilt", false))).size(), "stale": own.filter(func(s: Dictionary) -> bool: return bool(s.get("stale", false))).size(),
@@ -1337,16 +1338,16 @@ func _step_mine() -> Array:
 	var ok: bool = await _until(func(): return _mined.size() > before, STEP_TIMEOUT_SECS)
 	var wk: String = str(_work_last[0]) if not _work_last.is_empty() else ""
 	if not ok or _work_bar_note != "" or not wk in ["dig", "mine"] or _work_clip != WorkAnim.clip_of(wk): return [false, (_work_bar_note if _work_bar_note != "" else "the '%s' hold played '%s', not '%s'" % [wk, _work_clip, WorkAnim.clip_of(wk)]) if ok else "no block_mined (work held %.1f s)" % held]   # 281: the clip
-	# Phase 300 — the pit: up to 5 more holds (each held for its work time first, as a player digs: the dug chunk is
+	# Phase 300 — the pit: 4 or 5 more holds (each held for its work time first, as a player digs: the dug chunk is
 	# built while the work runs, `EditPrebuild`) until it is 1 m deep and 1.5 m across. Phase 263: each edit is timed from its completion to its chunk's mesh attached.
-	var pit: Dictionary = await _DigPit.run(self, c, y0, 1)
+	var pit: Dictionary = await _DigPit.run(self, c, y0, 1, pack0)
 	_DigPit.hand_back(_root._inventory, pack0)
 	var own := func() -> int: return remesh.samples.slice(n0).filter(func(s: Dictionary) -> bool: return bool(s["primary"])).size()
 	await _until(func(): return own.call() >= int(pit["holds"]), STEP_TIMEOUT_SECS)
 	_edit_visible = edit_visible_record(remesh.samples.slice(n0))
 	var e := _edit_visible
-	return [int(e["edits"]) > 0 and bool(pit["ok"]), "pit %.2f m deep, %.1f m across in %d holds (first held %.1f s, mined %s); %d edits visible in %.0f frames / %.1f ms p95 (queue %.1f, build %.1f of which the job %.1f, %d on the main thread, %d prebuilt (%d stale), misses %s)" % [
-		float(pit["depth"]), float(pit["width"]), int(pit["holds"]), held, str(_mined.back()), int(e["edits"]), float(e["frames_p95"]), float(e["ms_p95"]), float(e["queue_ms_p95"]),
+	return [int(e["edits"]) > 0 and bool(pit["ok"]), "pit %.2f m deep, %.1f m across in %d holds (first held %.1f s, mined %s); %d edits visible in %.1f ms p50, %.0f frames / %.1f ms p95 (queue %.1f, build %.1f of which the job %.1f, %d on the main thread, %d prebuilt (%d stale), misses %s)" % [
+		float(pit["depth"]), float(pit["width"]), int(pit["holds"]), held, str(_mined.back()), int(e["edits"]), float(e["ms_p50"]), float(e["frames_p95"]), float(e["ms_p95"]), float(e["queue_ms_p95"]),
 		float(e["build_ms_p95"]), float(e["job_ms_p95"]), int(e["on_main_thread"]), int(e["prebuilt"]), int(e.get("stale", 0)), JSON.stringify(e["misses"])]]
 
 ## Phase 259 — hold work on a target the way the player does: ask the host to start it, wait for its duration, and
