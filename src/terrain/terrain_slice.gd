@@ -55,7 +55,9 @@ const HEIGHT_SCALE := 5.0    # world units peak-to-valley of the small-scale DET
 ## cross the seam as one cell step, and the local river cell is an exact divisor of the circumference.
 ## 19 = Phase 303 boulders: a chunk recorded at this version carries `o` (0 = its boulders are due, 1 = laid by the host as
 ## natural-ground fills, `BouldersRules.chunk_plan`) and the rocky band of each biome has no topsoil. The generator's ground is unchanged.
-const WORLDGEN_VERSION := 19
+## 20 = Phase 388 detail noise of a seed at or past 2^31: the native builder offset its far cells by the 64-bit seed where the GDScript
+## reference uses the noise's 32-bit one, so beyond about 65 km the mesh left `get_height_at` by up to 5 m. Both use the 32-bit seed now.
+const WORLDGEN_VERSION := 20
 ## The first worldgen version whose rivers are the planet bake's; a world recorded earlier keeps the local trace.
 const BAKE_WORLDGEN_VERSION := 14
 ## The first worldgen version whose macro height is the planet bake's; a world recorded at 14 keeps the noise shape.
