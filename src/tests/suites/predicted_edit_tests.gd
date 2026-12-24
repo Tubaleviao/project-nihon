@@ -812,6 +812,9 @@ func _test_neighbour_attach_budget() -> void:
 
 ## #649 — the pack is debited on the host's answer, so pending placements of a material count against it.
 func _test_predict_place_pending() -> void:
+	_with_unit_volume(0.03125, _check_predict_place_pending)   # Phase 370: one item a slab
+
+func _check_predict_place_pending() -> void:
 	var c := _client()
 	var v: VoxelSlice = c["v"]
 	var sent: Array = []

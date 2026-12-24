@@ -18,6 +18,7 @@ A stone-ringed fire pit that founds a settlement when placed. Phase 203 removed 
 | `stackable` | boolean | yes | False; one hearth per slot |
 | `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
 | `durability` | integer | yes | Structural integrity |
+| `tier` | string | yes | Gear tier of a hearth (Phase 229): the highest recipe tier cooked at it (Phase 341) |
 
 ## Relations
 

@@ -232,6 +232,7 @@ var _flight_mps: float = -1.0   ## Phase 194: the flight speed, read from the co
 ## coroutine that hits a script error or hangs never reaches its own restore). Called once, after the step.
 var _step_restore: Callable = Callable()
 var _mined: Array = []
+var _edits := 0   ## Phase 370: ground edits resolved (a dig under one item emits no `block_mined`)
 var _chopped: Array = []
 var _crafted: Array = []
 var _researched: Array = []
@@ -623,6 +624,7 @@ static func skyline_spread(rows: Array) -> int:
 # ---------------------------------------------------------------------------
 
 func _ready() -> void:
+	GameBus.block_edit_resolved.connect(func(_t: Vector2i, _y: float): _edits += 1)
 	GameBus.block_mined.connect(func(material: String, quantity: int, _p: Vector3): _mined.append([material, quantity]))
 	GameBus.tree_chopped.connect(func(id: String, wood: String, state: String, _r: float, _y: float): _chopped.append([id, wood, state]))
 	GameBus.work_started.connect(func(_k: String, duration: float, a: String, m: String):
@@ -1329,15 +1331,15 @@ func _step_mine() -> Array:
 	_DigPit.hold(self, "StoneShovel")
 	var c := Vector2(floorf((p.x + 2.0) / 0.5) * 0.5 + 0.25, floorf(p.z / 0.5) * 0.5 + 0.25)   # a tile centre two metres ahead, so the body never stands over the pit
 	var y0: float = _root._voxel.get_voxel_height_at(c)
-	var before := _mined.size()
+	var before := _edits
 	var spot := Vector3(c.x, y0 - 0.1, c.y)
 	var remesh: RefCounted = _root._chunk_manager._m1.remesh
 	var n0: int = remesh.samples.size()
 	var held: float = await _hold_work("block", "", spot, true)
 	GameBus.block_mine_requested.emit(spot, Vector3.UP, "", {})
-	var ok: bool = await _until(func(): return _mined.size() > before, STEP_TIMEOUT_SECS)
+	var ok: bool = await _until(func(): return _edits > before, STEP_TIMEOUT_SECS)
 	var wk: String = str(_work_last[0]) if not _work_last.is_empty() else ""
-	if not ok or _work_bar_note != "" or not wk in ["dig", "mine"] or _work_clip != WorkAnim.clip_of(wk): return [false, (_work_bar_note if _work_bar_note != "" else "the '%s' hold played '%s', not '%s'" % [wk, _work_clip, WorkAnim.clip_of(wk)]) if ok else "no block_mined (work held %.1f s)" % held]   # 281: the clip
+	if not ok or _work_bar_note != "" or not wk in ["dig", "mine"] or _work_clip != WorkAnim.clip_of(wk): return [false, (_work_bar_note if _work_bar_note != "" else "the '%s' hold played '%s', not '%s'" % [wk, _work_clip, WorkAnim.clip_of(wk)]) if ok else "no block_edit_resolved (work held %.1f s)" % held]   # 281: the clip
 	# Phase 300 — the pit: 4 or 5 more holds (each held for its work time first, as a player digs: the dug chunk is
 	# built while the work runs, `EditPrebuild`) until it is 1 m deep and 1.5 m across. Phase 263: each edit is timed from its completion to its chunk's mesh attached.
 	var pit: Dictionary = await _DigPit.run(self, c, y0, 1, pack0)
@@ -1347,7 +1349,7 @@ func _step_mine() -> Array:
 	_edit_visible = edit_visible_record(remesh.samples.slice(n0))
 	var e := _edit_visible
 	return [int(e["edits"]) > 0 and bool(pit["ok"]), "pit %.2f m deep, %.1f m across in %d holds (first held %.1f s, mined %s); %d edits visible in %.1f ms p50, %.0f frames / %.1f ms p95 (queue %.1f, build %.1f of which the job %.1f, %d on the main thread, %d prebuilt (%d stale), misses %s)" % [
-		float(pit["depth"]), float(pit["width"]), int(pit["holds"]), held, str(_mined.back()), int(e["edits"]), float(e["ms_p50"]), float(e["frames_p95"]), float(e["ms_p95"]), float(e["queue_ms_p95"]),
+		float(pit["depth"]), float(pit["width"]), int(pit["holds"]), held, str(_mined.back()) if not _mined.is_empty() else "nothing", int(e["edits"]), float(e["ms_p50"]), float(e["frames_p95"]), float(e["ms_p95"]), float(e["queue_ms_p95"]),
 		float(e["build_ms_p95"]), float(e["job_ms_p95"]), int(e["on_main_thread"]), int(e["prebuilt"]), int(e.get("stale", 0)), JSON.stringify(e["misses"])]]
 
 ## Phase 259 — hold work on a target the way the player does: ask the host to start it, wait for its duration, and

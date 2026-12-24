@@ -237,7 +237,7 @@ func _ready() -> void:
 	GameBus.research_points_synced.connect(_on_research_points_synced)
 	GameBus.technology_unlocked.connect(_on_technology_unlocked)
 	GameBus.own_skill_tier_gained.connect(_announce_tier); GameBus.skill_tier_recorded.connect(_on_skill_tier_recorded); GameBus.title_unlocked.connect(_m1.on_title_unlocked)   # Phase 272: a new tier toasts and opens its page; Phase 273: a new title toasts
-	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request())   # Phase 331
+	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request(); refresh_trade())   # Phase 331; 382: the offers on screen are the ones an accept agrees to
 	GameBus.system_message.connect(_on_system_notice)   # Phase 260: a notice is also a toast
 	GameBus.item_picked_up.connect(_on_item_picked_up)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
@@ -632,7 +632,7 @@ func item_actions(item_id: String, repairable = null) -> Array:
 	var actions: Array = []
 	if repairable.has(item_id):
 		actions.append({"action": "repair", "label": I18n.t("ui.repair")})
-	actions.append_array(_m2.writing_actions(item_id))
+	actions.append_array(_m2.writing_actions(item_id) + _m2.consumable_actions(item_id))
 	var slot := EquipmentRules.slot_of(item_id, GameData.ITEMS)
 	# The worn copy offers Unequip in the Character window, not Equip; a spare copy of the worn item may still
 	# be put on in its place.
@@ -651,6 +651,8 @@ static func action_intent(item_id: String, action: String) -> Dictionary:
 			return {"signal": "unequip", "args": [item_id]}
 		"read":
 			return {"signal": "writing_intent", "args": ["read", item_id, ""]}
+		"use":
+			return {"signal": "use_item_intent", "args": [item_id, ""]}
 	return {}
 
 ## Emit the bus intent for an item action. Returns false for an unknown action.
@@ -665,6 +667,8 @@ func dispatch_item_action(item_id: String, action: String) -> bool:
 			return _dispatch_equipment(str(intent["signal"]), item_id)
 		"writing_intent":
 			GameBus.writing_intent.emit("read", item_id, "")
+		"use_item_intent":
+			GameBus.use_item_intent.emit(item_id, "")
 		_:
 			return false
 	return true

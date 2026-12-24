@@ -90,6 +90,7 @@ gesture.sit_ground,Sit on the ground,Sentar no chão
 gesture.wave,Wave,Acenar
 hotbar.fewer,Fewer boxes,Menos caixas
 hotbar.hint_block,{0},{0}
+hotbar.hint_use,{0}  ·  food or drink,{0}  ·  comida ou bebida
 hotbar.hint_gear,{0}  ·  worn,{0}  ·  vestido
 hotbar.hint_skill,{0}{1},{0}{1}
 hotbar.key_taken,{0} is already used by the game — pick another key,{0} já é usada pelo jogo — escolha outra tecla
@@ -154,10 +155,16 @@ trade.none,No active trade.,Nenhuma troca ativa.
 trade.open,Trade {0} open.,Troca {0} aberta.
 trade.refused.busy,That player is already in a trade.,Esse jogador já está em uma troca.
 trade.refused.not_target,Only the invited player can accept this request.,Só o jogador convidado pode aceitar este pedido.
+trade.refused.changed,The other player changed their offer. Look again before you accept.,O outro jogador mudou a oferta. Confira de novo antes de aceitar.
+trade.refused.inventory_full,One side has no room for the goods.,Um dos lados não tem espaço para os itens.
+trade.refused.missing_goods,One side no longer holds what it offered.,Um dos lados não tem mais o que ofereceu.
 trade.refused.nobody,Nobody is near enough to trade with.,Ninguém está perto o bastante para trocar.
 trade.refused.not_open,This trade is not open yet.,Esta troca ainda não foi aberta.
+trade.refused.quantity,An offer needs whole quantities of at least 1.,Uma oferta precisa de quantidades inteiras de pelo menos 1.
 trade.refused.range,That player is too far away to trade.,Esse jogador está longe demais para trocar.
 trade.refused.self,You cannot trade with yourself.,Você não pode trocar consigo mesmo.
+trade.refused.unknown_item,That offer names an item that does not exist.,Essa oferta cita um item que não existe.
+trade.refused.want,An offer does not cover what the other side asked for.,Uma oferta não cobre o que o outro lado pediu.
 trade.rejected,Trade rejected.,Troca rejeitada.
 trade.request.accept,Accept,Aceitar
 trade.request.decline,Decline,Recusar
@@ -371,13 +378,14 @@ craft.refuse.tool_tier,Requires {0}: {1} tier.,Exige {0} de nível {1}.
 craft.refuse.station_tier,Requires {0}: {1} tier.,Exige {0} de nível {1}.
 combat.refuse.weapon_tier,Needs a weapon of {0} tier.,Exige uma arma de nível {0}.
 combat.refuse.skill_tier,Needs {0} at {1} tier.,Exige {0} no nível {1}.
-hud.carcass.harvest,X: harvest {0} · Z: carry,X: coletar {0} · Z: carregar
-hud.carcass.needs,Needs a {0} in hand to work this body · Z: carry,Precisa de {0} na mão para trabalhar este corpo · Z: carregar
+hud.carcass.harvest,{1}: skin for {0} · {2}: carry,{1}: esfolar para obter {0} · {2}: carregar
+hud.carcass.carry,{0}: carry,{0}: carregar
+hud.carcass.needs,Needs a {0} in hand to work this body · {1}: carry,Precisa de {0} na mão para trabalhar este corpo · {1}: carregar
 hold.needs_axe,Needs an axe in hand to chop a tree,Precisa de um machado na mão para cortar uma árvore
 hold.needs_pick,Needs a pick in hand to mine rock,Precisa de uma picareta na mão para minerar rocha
 hold.needs_shovel,Needs a shovel in hand to dig the ground,Precisa de uma pá na mão para cavar o chão
-hud.carcass.carrying,Z: put the body down,Z: largar o corpo
-hud.carcass.empty,Nothing left to take · Z: carry,Nada mais a aproveitar · Z: carregar
+hud.carcass.carrying,{0}: put the body down,{0}: largar o corpo
+hud.carcass.empty,Nothing left to take · {0}: carry,Nada mais a aproveitar · {0}: carregar
 hud.carcass.refused.out_of_range,Too far from the body.,Longe demais do corpo.
 hud.carcass.refused.no_tool,Nothing you carry can do that.,Nada do que você carrega serve para isso.
 hud.carcass.refused.empty,Nothing left to take.,Nada mais a aproveitar.
@@ -389,7 +397,6 @@ hud.carcass.refused.cancelled,Harvest cancelled.,Coleta cancelada.
 hud.carcass.refused.damaged,You were hit.,Você foi atingido.
 hud.carcass.refused.unknown_carcass,The body is gone.,O corpo sumiu.
 hud.carcass.refused.unavailable,You cannot do that right now.,Você não pode fazer isso agora.
-hud.carcass.done,You harvested {0} × {1}.,Você coletou {0} × {1}.
 hud.carcass.nothing,The cuts yielded nothing.,Os cortes não renderam nada.
 hud.gesture.refused.airborne,You need to stand on the ground for that.,Você precisa estar no chão para isso.
 hud.gesture.refused.dead,You cannot do that while down.,Você não pode fazer isso caído.
@@ -539,7 +546,7 @@ tutorial.craft_pick.body,Craft a stone pick from a branch and loose stones. It m
 tutorial.craft_shovel.title,A stone shovel,Uma pá de pedra
 tutorial.craft_shovel.body,Craft a stone shovel from a branch and a loose stone. It digs soil and sand.,Crie uma pá de pedra com um galho e uma pedra solta. Ela cava terra e areia.
 tutorial.dig.title,Dig,Cave
-tutorial.dig.body,"Dig into the ground with the shovel. {0} What you dig goes into your pack.","Cave o chão com a pá. {0} O que você cavar vai para a sua mochila."
+tutorial.dig.body,"Dig into the ground with the shovel. {0} What you dig goes into your pack; one dig may not be enough for a whole item.","Cave o chão com a pá. {0} O que você cavar vai para a sua mochila; um item inteiro pode pedir mais de uma cavada."
 tutorial.mine_stone.title,Mine rock,Minere rocha
 tutorial.mine_stone.body,"Mine a boulder or bare rock with the pick: only a pick takes rock. {0} Some boulders carry ferrite ore, which the forge smelts.","Minere um matacão ou rocha exposta com a picareta: só a picareta leva rocha. {0} Alguns matacões trazem minério de ferrita, que a forja funde."
 tutorial.hold_hint,Hold {0} until the bar fills.,Segure {0} até a barra encher.
@@ -580,7 +587,7 @@ tutorial.kill.body,Attack a creature until it falls. Some creatures fight back.,
 tutorial.craft_knife.title,A stone knife,Uma faca de pedra
 tutorial.craft_knife.body,Craft a stone knife from a branch and a loose stone. It skins and butchers what you hunt.,Crie uma faca de pedra com um galho e uma pedra solta. Ela esfola e corta o que você caçar.
 tutorial.harvest.title,Harvest,Aproveite a caça
-tutorial.harvest.body,"Harvest the carcass with your knife for meat and hide, or carry it home. A better knife yields more.","Aproveite a carcaça com a faca para obter carne e couro, ou carregue-a para casa. Uma faca melhor rende mais."
+tutorial.harvest.body,"With the knife in hand, press {1} at the carcass to skin it for meat and hide, or carry it home. A better knife yields more.","Com a faca na mão, aperte {1} na carcaça para esfolá-la e obter carne e couro, ou carregue-a para casa. Uma faca melhor rende mais."
 tutorial.respawn.title,Death is not the end,A morte não é o fim
 tutorial.respawn.body,"Your health regenerates over time, but nights and storms are dangerous. If you die, you come back at your bed.","Sua vida se regenera com o tempo, mas as noites e as tempestades são perigosas. Se você morrer, volta à sua cama."
 tutorial.map.title,The map,O mapa
@@ -618,6 +625,7 @@ tutorial.collapse,Hide the description,Ocultar a descrição
 tutorial.done,✓ Done,✓ Feito
 tutorial.counter,Step {0} of {1},Passo {0} de {1}
 hotbar.more_boxes,More boxes,Mais caixas
+hotbar.slabs_left,Slabs you can still place: {0},Lajes que ainda podem ser colocadas: {0}
 chat.field,Chat,Conversa
 settlement.specialty.woodworker,woodworker,carpinteiro
 settlement.specialty.smith,smith,ferreiro
@@ -718,6 +726,7 @@ structure.refused.build_required,You need a hammer in hand to build. A stone ham
 structure.refused.newcomer_ground,Nothing may be built on the heart of a newcomer ground. Build a little further out.,Nada pode ser construído no centro de um terreno de recém-chegados. Construa um pouco mais longe.
 hud.loose.picked,You pick up {0}.,Você pega {0}.
 interact.pick_up,Pick up,Pegar
+interact.skin,Skin {0},Esfolar {0}
 interact.open,Open,Abrir
 hud.loose.nothing,Nothing to pick up here.,Nada para pegar aqui.
 hud.loose.refused.no_item,That is not there anymore.,Isso não está mais aí.
@@ -725,6 +734,20 @@ hud.loose.refused.taken,Someone already picked that up.,Alguém já pegou isso.
 hud.loose.refused.rate_limited,Not so fast.,Não tão rápido.
 hud.loose.refused.out_of_reach,Too far to pick that up.,Longe demais para pegar isso.
 hud.loose.refused.no_inventory,Your pack has no room for that.,Sua mochila não tem espaço para isso.
+hud.use.refused.cooldown,Not yet. Wait a little before the next one.,Ainda não. Espere um pouco antes do próximo.
+hud.use.refused.not_edible,You cannot eat or drink that.,Você não pode comer nem beber isso.
+hud.use.refused.spoiled,It has spoiled.,Estragou.
+hud.use.refused.rate,Not so fast.,Mais devagar.
+hud.use.refused.not_held,You have none left.,Você não tem mais nenhum.
+hud.use.refused.down,You are in no state to eat or drink.,Você não está em condições de comer ou beber.
+hud.use.refused.full,You are already in full health.,Sua vida já está cheia.
+hud.use.eat,You eat {0}.,Você come {0}.
+hud.use.drink,You drink {0}.,Você bebe {0}.
+hud.use.poisoned,{0} has gone bad. It poisons you.,{0} estragou e envenena você.
+hud.effect.heal_over_time,mending,recuperação
+hud.effect.regen,well fed,bem alimentado
+hud.effect.poison,poison,veneno
+ui.use,Use,Usar
 structure.refused.bad_args,Use /buildas private or /buildas clan.,Use /buildas private ou /buildas clan.
 structure.refused.no_structure,Stand at a structure you own.,Fique junto de uma estrutura sua.
 structure.refused.intact,It needs no repair.,Não precisa de reparo.
@@ -737,7 +760,6 @@ structure.refused.too_many_floors,"Its weakest material cannot carry another flo
 structure.refused.overhang_too_far,That reaches too far out from a support for its material.,Isso se projeta longe demais de um apoio para o seu material.
 structure.refused.span_too_long,That span is too long to hang unsupported in its material.,Esse vão é longo demais para ficar sem apoio nesse material.
 structure.refused.too_slender,Too tall for its footprint in this material: widen it or use a stronger one.,Alto demais para a base nesse material: alargue-a ou use um mais forte.
-structure.respawn_button,Respawn,Renascer
 structure.build_private,Build: private,Construir: privado
 structure.build_clan,Build: clan,Construir: clã
 chat.usage.respawn,/respawn — kill your character and respawn at your bed or the world spawn,/respawn — mata seu personagem e renasce na sua cama ou no ponto inicial do mundo
@@ -861,7 +883,7 @@ vehicle.refuse.occupied,Someone is aboard.,Há alguém a bordo.
 vehicle.refuse.cap,You have placed too many vessels. Pick one up first.,Você colocou embarcações demais. Recolha uma primeiro.
 vehicle.refuse.no_item,You have no raft or boat in your pack.,Você não tem jangada nem barco na mochila.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
-controls.row20,Interact with what the E prompt shows: pick up an item or open a station or chest (Shift+E picks a lock; Ctrl+E hits it),Interagir com o que o E mostra: pegar um item ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia)
+controls.row20,"Interact with what the E prompt shows: pick up an item, skin a carcass or open a station or chest (Shift+E picks a lock; Ctrl+E hits it). With nothing there, eat or drink what the selected box holds","Interagir com o que o E mostra: pegar um item, esfolar uma carcaça ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia). Sem nada ali, comer ou beber o que a caixa selecionada guarda"
 controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}
@@ -1147,6 +1169,7 @@ ui.work.craft.carpentry,carpentry,carpintaria
 ui.work.craft.alchemy,brewing,alquimia
 ui.work.craft.arcane,arcane forging,forja arcana
 ui.work.craft.tailoring,tailoring,costura
+ui.work.craft.cooking,cooking,culinária
 ui.work.gather.metal,mining metal,minerar metal
 ui.work.gather.stone,mining stone,minerar pedra
 ui.work.gather.wood,chopping wood,cortar madeira
@@ -1195,7 +1218,6 @@ road.laid,Laid {0}.,Assentado: {0}.
 road.closed_site,"This ground is reserved: no road can be laid here.","Este terreno é reservado: nenhuma estrada pode ser assentada aqui."
 shovel.op.pave,pave,pavimentar
 fish.cast,You cast the line.,Você lançou a linha.
-fish.caught,You catch {0} x {1}.,Você pescou {0} x {1}.
 fish.lost,The fish got away: you moved.,O peixe escapou: você se mexeu.
 fish.refused.no_rod,You need a rod in your hand to fish.,Você precisa de uma vara na mão para pescar.
 fish.refused.far,That water is too far away.,Essa água está longe demais.
@@ -1271,3 +1293,11 @@ barber.ok.color,You dyed your hair.,Você pintou o cabelo.
 hud.xp_gain,+{0},+{0}
 hud.xp_gain_named,+{0} {1},+{0} {1}
 options.xp_sign,Show a small sign when you earn experience,Mostrar um pequeno aviso ao ganhar experiência
+chat.gathered,+{0} {1},+{0} {1}
+chat.gathered.line,Gathered: {0},Coletado: {0}
+chat.gathered.dropped,No room for: {0},Sem espaço para: {0}
+chat.gathered.partial,Gathered: {0} · no room for: {1},Coletado: {0} · sem espaço para: {1}
+options.gather_lines,Show what you gather in the chat,Mostrar no chat o que você coleta
+options.respawn,Respawn,Renascer
+options.respawn_ask,Respawn now? Your character dies here and comes back at your bed or the world spawn.,Renascer agora? Seu personagem morre aqui e volta na sua cama ou no ponto inicial do mundo.
+options.respawn_cancel,Cancel,Cancelar
