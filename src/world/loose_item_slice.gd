@@ -9,6 +9,7 @@ extends Node
 ##         loose_regrown(id)                    — host → client state
 ##   OUT : loose_pick_requested                 — client → host
 ##         loose_picked / loose_regrown         — host authoritative
+const Gathered := preload("res://src/chat/gathered.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
@@ -441,6 +442,7 @@ func pick(id: String, player_id: String = "") -> Dictionary:
 	var units := WorkSkills.forage_units(player_registry, player_id, 1, forage_roll(id, regrow_at)) if foraged else 1
 	if inv == null or not inv.has_method("add_item"):
 		return { "success": false, "reason": "no_inventory" }
+	var grown := units
 	if not inv.add_item(kind, units):
 		# A bonus unit that does not fit must not cost the pick: take the base unit when only it fits.
 		if units <= 1 or not inv.add_item(kind, 1):
@@ -451,6 +453,7 @@ func pick(id: String, player_id: String = "") -> Dictionary:
 	if foraged:
 		WorkSkills.grant(player_registry, player_id, WorkSkills.gather_row("plant"))   # #646 — foraging grows Foraging
 	_push_inventory(player_id, inv)
+	Gathered.tell(player_id, "pickup", { kind: units }, { kind: grown - units })   # Phase 372: a bonus unit that did not fit is said
 	GameBus.loose_picked.emit(id, regrow_at)
 	_broadcast_state({ "type": "loose_picked", "id": id, "regrow_at": regrow_at })
 	if render_visuals:

@@ -17,6 +17,7 @@ const EXPECT_FALLBACK_ARG := "--expect-fallback"
 
 func register() -> void:
 	_run_test("native: the loader picks native only when the extension loaded and the class exists", _test_native_mode_decision)
+	_run_test("native: no arm64 library ships without its parity job, and no build fuses multiply-adds (Phase 398)", _test_native_no_fused_math)
 	_run_test("native: the real loader matches the build (native present or fallback)",             _test_native_real_loader)
 	_run_test("native: only ported functions are routed natively",                                 _test_native_routes_only_ported)
 	_run_test("native: the general loader routes per class and function",                           _test_native_loader_routing)
@@ -24,6 +25,8 @@ func register() -> void:
 	_run_test("native: ed25519 and sha512 match the GDScript reference (Phase 299)",               _test_native_ed25519_parity)
 	_run_test("native: heightmap_for matches the GDScript reference on the fixed chunk set",       _test_native_heightmap_parity)
 	_run_test("native: heightmap_strip_for matches the GDScript reference on every side and depth (Phase 241 review)", _test_native_heightmap_strip_parity)
+	_run_test("native: heights match for a seed past 2^31 at 100 km (Phase 388)", _test_native_height_parity_large_seed)
+	_run_test("native: a pre-238 world builds beyond 1,000 km as the reference (Phase 388)", _test_native_runs_on_a_pre_238_world, true)
 	_run_test("native: heightmap_for matches on the 2,000 km planet inside, at and past the continent edge (Phase 238)", _test_native_heightmap_parity_small_planet, true)
 	_run_test("native: build_runs matches the GDScript reference on the fixed chunk set",          _test_native_build_runs_parity)
 	_run_test("native: build_chunk_arrays matches the GDScript reference on the fixed chunk set",  _test_native_chunk_arrays_parity)
@@ -215,6 +218,48 @@ func _test_native_heightmap_parity_small_planet() -> void:
 		cases.append([pos, seed_v, noise])
 	ChunkRecordsScript.clear()
 	assert_native_parity(CHUNK_BUILDER, "heightmap_for", cases, TerrainSlice.heightmap_for_gd, TerrainSlice.heightmap_for, "heightmap_for, masked small planet")
+
+## Phase 388 — the noise keeps 32 bits of the seed, so a seed at or past 2^31 reads another one than the raw 64-bit number:
+## both paths must take the noise's. 100 km out is past the first detail-noise cell, where the seed offsets the noise.
+func _test_native_height_parity_large_seed() -> void:
+	ChunkRecordsScript.clear()
+	for seed_v: int in [1 << 31, 4294967295, 3405691582]:
+		var noise := FastNoiseLite.new()
+		TerrainSlice.configure_noise(noise, seed_v)
+		assert_true(int(noise.seed) != seed_v, "seed %d does not fit the noise's 32 bits" % seed_v)
+		var cases: Array = []
+		var strips: Array = []
+		for pos: Vector2i in [Vector2i(3125, 0), Vector2i(-3125, 40), Vector2i(20, 3125), Vector2i(3125, -3125), Vector2i(3, 5)]:
+			cases.append([pos, seed_v, noise])
+			strips.append([pos, Vector2i(1, 0), seed_v, noise, 1])
+		if assert_native_parity(CHUNK_BUILDER, "heightmap_for", cases, TerrainSlice.heightmap_for_gd, TerrainSlice.heightmap_for, "heightmap_for, seed %d at 100 km" % seed_v) < 0:
+			return
+		assert_native_parity(CHUNK_BUILDER, "heightmap_strip_for", strips, TerrainSlice.heightmap_strip_for_gd, TerrainSlice.heightmap_strip_for, "heightmap_strip_for, seed %d at 100 km" % seed_v)
+
+## Phase 388 — a world saved before Phase 238 is 40,000 km round, and a process that booted on the fabric's 2,000 km planet
+## builds it too: the native config is read per planet size, so ground beyond 1,000 km builds as the reference does.
+func _test_native_runs_on_a_pre_238_world() -> void:
+	ChunkRecordsScript.clear()
+	var booted := VoxelSlice.native_runs_cfg()
+	var small := TerrainSlice.circumference_chunks()
+	TerrainSlice.adopt_record_circumference({"seed": 777001})
+	var big := TerrainSlice.circumference_chunks()
+	assert_true(big > small, "a record without a circumference is the older, larger planet")
+	assert_eq(int(VoxelSlice.native_runs_cfg()["circumference_chunks"]), big, "the native config follows the loaded world")
+	var seed_v := 777001
+	var noise := FastNoiseLite.new()
+	TerrainSlice.configure_noise(noise, seed_v)
+	@warning_ignore("integer_division")
+	for chunk: Vector2i in [Vector2i(small / 2 + 500, 7), Vector2i(-small / 2 - 500, -40), Vector2i(small + 3, 12)]:
+		var hm := TerrainSlice.heightmap_for(chunk, seed_v, noise)
+		assert_true(hm == TerrainSlice.heightmap_for_gd(chunk, seed_v, noise), "%s: the heights match the reference" % chunk)
+		var input := _native_runs_input(chunk, seed_v, noise, {}, {}, false)
+		var got := VoxelSlice.build_runs(chunk, hm, input)
+		assert_true(got.has("runs") and not (got["runs"] as Dictionary).is_empty(), "%s: the chunk builds" % chunk)
+		assert_true(got["runs"] == VoxelSlice.build_runs_gd(chunk, hm, input)["runs"], "%s: and its runs match the reference" % chunk)
+	TerrainSlice.set_world_circumference(TerrainSlice.fabric_circumference_km(), true)
+	assert_eq(TerrainSlice.circumference_chunks(), small, "back on the fabric's planet")
+	assert_true(is_same(VoxelSlice.native_runs_cfg(), booted), "which keeps its own config")
 
 func _test_native_heightmap_strip_parity() -> void:
 	var seed_v := 777001
@@ -513,9 +558,10 @@ func _test_native_build_runs_rejection_falls_back() -> void:
 	var good := VoxelSlice.native_runs_cfg()
 	var bad := good.duplicate()
 	bad["vein_cell"] = Callable()   # the native side fails its vein-callable check
-	NativeLoaderScript._memo["build_runs"] = bad
+	var memo_key := "build_runs:%d" % TerrainSlice.circumference_chunks()
+	NativeLoaderScript._memo[memo_key] = bad
 	var got := VoxelSlice.build_runs(chunk, hm, input)
-	NativeLoaderScript._memo["build_runs"] = good
+	NativeLoaderScript._memo[memo_key] = good
 	var want := VoxelSlice.build_runs_gd(chunk, hm, input)
 	assert_true(got.has("runs"), "a rejected native build still returns runs")
 	assert_true(got["runs"] == want["runs"], "the fallback runs are the GDScript reference")
@@ -551,6 +597,7 @@ func _test_native_files_present() -> void:
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load(NativeBuilder.EXTENSION_PATH), OK, "the .gdextension parses")
 	assert_eq(cfg.get_value("configuration", "entry_symbol", ""), "nihon_native_init", "entry symbol")
+	# `macos.release` is only declared: no CI job or release builds it since PR #977.
 	for key in ["linux.release.x86_64", "windows.release.x86_64", "macos.release"]:
 		assert_true(cfg.has_section_key("libraries", key), "a %s library is declared" % key)
 
@@ -662,3 +709,19 @@ func _test_native_release_flight_wired() -> void:
 	assert_false(BootWiringScript.playtest_allowed(false, false), "a shipped release build ignores --playtest-bot")
 	var md := FileAccess.get_file_as_string("res://docs/perf/playtest-baseline.md")
 	assert_true(md.contains("Release export (template_release)"), "playtest-baseline.md has a release column")
+
+## Phase 398 — the recorded reason there is no arm64 parity job (native/README.md) holds while no arm64 library is listed.
+func _test_native_no_fused_math() -> void:
+	var build := FileAccess.get_file_as_string("res://native/SConstruct")
+	assert_true(build.contains("-ffp-contract=off"), "multiply-adds are not fused, so the last bit matches GDScript")
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://native/nihon_native.gdextension"), OK, "the extension file reads")
+	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
+	var arm_job := RegEx.create_from_string("(?m)^[^#\\n]*ubuntu-24\\.04-arm")
+	var mac_runner := RegEx.create_from_string("(?m)^[^#\\n]*\\bmacos-")
+	var release := FileAccess.get_file_as_string("res://.github/workflows/release.yml")
+	for key in cfg.get_section_keys("libraries"):
+		# A key that names no x86 covers arm64 too. The one exception: the macOS keys, while no workflow builds macOS.
+		if key.contains("x86") or (key.begins_with("macos") and mac_runner.search(ci) == null and mac_runner.search(release) == null):
+			continue
+		assert_true(arm_job.search(ci) != null, "%s has a parity job" % key)
