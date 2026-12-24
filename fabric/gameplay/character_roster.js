@@ -88,6 +88,7 @@ const RECORD_KEYS = {
   local:             'position',
   hp:                'hp',
   respawn_deadline:  'hp',
+  respawn_owed_until: 'hp',
   status_effects:    'statusEffects',
   appearance:        'body',
   creation:          'body',

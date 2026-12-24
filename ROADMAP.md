@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,44 +39,43 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 385 | The host checks where players go and what they reach |
-| 2 | 386 | A disconnect saves the newest state, on both sides |
-| 3 | 387 | The planet bake loads once per world |
-| 4 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 5 | 370 | A shovel digs a handful, not a cartload |
-| 6 | 371 | E skins a carcass |
-| 7 | 372 | Every gathered item shows in the chat |
-| 8 | 373 | A small sign when experience is earned |
-| 9 | 374 | Respawn moves to the game options |
-| 10 | 375 | The Barber opens only at a Stylist Bench |
-| 11 | 376 | Your bed and your benches on the world map |
-| 12 | 377 | A dead creature lies on its side |
-| 13 | 378 | A skinned carcass leaves its bones |
-| 14 | 379 | A smaller head |
-| 15 | 380 | A forge that looks like a forge |
-| 16 | 381 | Tools and weapons held the way they are held |
-| 17 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 18 | 390 | Shared state stays bounded |
-| 19 | 391 | A clan's chests and doors belong to the clan |
-| 20 | 392 | A server list you can trust |
-| 21 | 393 | Gates that gate |
-| 22 | 394 | Keys and handshakes, hardened |
-| 23 | 395 | Traders see their pack after a trade |
-| 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 25 | 397 | Client strings are throttled and parsed safely |
-| 26 | 399 | Workflow hygiene |
-| 27 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 28 | 338 | Farming: tilled soil, seeds and a harvest |
-| 29 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 30 | 348 | Creatures keep hours: day, night and dusk activity |
-| 31 | 350 | Light in the dark: torches, campfires and lanterns |
-| 32 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 33 | 345 | Blocking players and letters to offline friends |
-| 34 | 346 | Rebind every control from the controls window |
-| 35 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 36 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 37 | 351 | Signs: placed boards that carry a short text |
-| 38 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 386 | A disconnect saves the newest state, on both sides |
+| 2 | 387 | The planet bake loads once per world |
+| 3 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 4 | 370 | A shovel digs a handful, not a cartload |
+| 5 | 371 | E skins a carcass |
+| 6 | 372 | Every gathered item shows in the chat |
+| 7 | 373 | A small sign when experience is earned |
+| 8 | 374 | Respawn moves to the game options |
+| 9 | 375 | The Barber opens only at a Stylist Bench |
+| 10 | 376 | Your bed and your benches on the world map |
+| 11 | 377 | A dead creature lies on its side |
+| 12 | 378 | A skinned carcass leaves its bones |
+| 13 | 379 | A smaller head |
+| 14 | 380 | A forge that looks like a forge |
+| 15 | 381 | Tools and weapons held the way they are held |
+| 16 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 17 | 390 | Shared state stays bounded |
+| 18 | 391 | A clan's chests and doors belong to the clan |
+| 19 | 392 | A server list you can trust |
+| 20 | 393 | Gates that gate |
+| 21 | 394 | Keys and handshakes, hardened |
+| 22 | 395 | Traders see their pack after a trade |
+| 23 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 24 | 397 | Client strings are throttled and parsed safely |
+| 25 | 399 | Workflow hygiene |
+| 26 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 27 | 338 | Farming: tilled soil, seeds and a harvest |
+| 28 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 29 | 348 | Creatures keep hours: day, night and dusk activity |
+| 30 | 350 | Light in the dark: torches, campfires and lanterns |
+| 31 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 32 | 345 | Blocking players and letters to offline friends |
+| 33 | 346 | Rebind every control from the controls window |
+| 34 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 35 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 36 | 351 | Signs: placed boards that carry a short text |
+| 37 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3069,6 +3068,8 @@ the one just taken is never dropped.
 ## Phase 385 — The host checks where players go and what they reach
 
 Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, the first report after connecting is never capped, height is never checked), against the fabric's own `NoTeleportation` principle; and an unclamped edit normal lets a block be placed 1 km away. Review of 2026-12-22, issues #948, #949.
+
+**Done (2026-12-22).** `src/networking/motion_guard.gd` judges every movement report on the host. A jump past the earned travel budget stands only within 8 m of a place the host knows for that peer (its bed, or its recorded spawn), once per death the host resolved and once per 10 s; waystones, `/tp`, `/bring` and knock-backs are the host's own teleports and are recognised as such. The first report is judged as travel from the position the join snapshot sent. A connection with no player bound reports nothing. A body may climb only to the host's ground or water at its position plus 8 m (`/fly` is exempt); a fall keeps its height, and the ground is looked up only when a report passes the last ceiling. A refused report is held and the player teleported back. An edit's normal must be a unit vector, and the reach check runs on the clicked point and on the shifted tile. Tests: `motion_guard_tests.gd` and the harness step `forged_motion_refused`. Gravity is checked by its effect: a body above that limit that has not come down 3 m in 3 s is put on the ground.
 
 - A relocation is accepted only to a host-known destination (bed, spawn, waystone, road travel); the first report is checked against the saved position; height is checked against the ground.
 - The host normalises the edit normal and runs the reach check on the final, shifted tile.
