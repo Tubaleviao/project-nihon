@@ -37,11 +37,15 @@ static func clean(raw: Variant) -> Dictionary:
 		if out.size() >= MAX_KINDS:
 			break
 		var n: Variant = raw[id]
-		if not (id is String) or not (GameData.ITEMS.has(id) or GameData.MATERIALS.has(id)):
+		if not (id is String) or not _known(id):
 			continue
 		if (n is int or n is float) and is_finite(float(n)) and float(n) >= 1.0:
 			out[id] = int(minf(float(n), float(MAX_UNITS)))
 	return out
+
+## A fabric item or material, or a creature drop (`raw_boar_meat`), which has only a catalog name.
+static func _known(id: String) -> bool:
+	return GameData.ITEMS.has(id) or GameData.MATERIALS.has(id) or I18n.has_content("item", id)
 
 ## The chat line for one work, as a key + args the box renders in the player's locale (and again after a language switch).
 static func message(items: Dictionary, dropped: Dictionary) -> Dictionary:

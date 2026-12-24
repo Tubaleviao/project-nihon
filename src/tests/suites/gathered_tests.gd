@@ -330,6 +330,8 @@ func _test_client_packet() -> void:
 	if heard.size() == 2:
 		assert_eq(heard[0], ["", "dig", { "LooseStone": 2 }, { "Thornwood": 1 }], "known ids with real counts, as this machine's own")
 		assert_eq((heard[1][2] as Dictionary).size(), Gathered.MAX_KINDS, "the kinds are bounded")
+	heard = _during(func() -> void: n._route_h2c({ "type": "gathered", "work": "harvest", "items": { "raw_boar_meat": 2, "boar_hide": 1 } }))
+	assert_eq(heard, [["", "harvest", { "raw_boar_meat": 2, "boar_hide": 1 }, {}]], "a creature's raw drops are known by their names")
 	n._role = NetworkingSlice.Role.HOST
 	heard = _during(func() -> void: n._route_h2c({ "type": "gathered", "work": "dig", "items": { "LooseStone": 2 } }))
 	assert_eq(heard, [], "a host takes none")
