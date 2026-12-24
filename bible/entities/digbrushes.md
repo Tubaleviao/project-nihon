@@ -23,4 +23,5 @@ Which brush a dig makes: bare hands and each shovel or pick have a shape, a radi
 | `flattenToleranceSteps` | integer | yes | Flatten leaves every column within this many STEP_HEIGHT steps of the target plane (Phase 301) |
 | `brushes` | json | yes | { hands \| <tool item>: { shape: sphere\|cylinder\|box, radius, cuts: [material], ops: [dig\|fill\|flatten\|smooth] } } |
 | `unitVolume` | json | yes | { default: m3 per yielded unit, overrides: { <material>: m3 } } |
+| `maxItemsPerDig` | json | yes | Most items of one material one dig may give, by tool category: { hands \| pick \| shovel: { novice (the brush radius), cap (radiusCap) } } (Phase 370) |
 

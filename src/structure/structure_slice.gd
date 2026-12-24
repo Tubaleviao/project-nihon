@@ -83,6 +83,9 @@ var now_hour: Callable = func() -> int: return 0
 var weather_at: Callable = Callable()
 ## `(tile: Vector2i, bottom: float, top: float) -> void` removes one block from the world (a block worn away).
 var remove_block: Callable = Callable()
+## Phase 370 — `Callable(pid, inventory, { material: blocks }) -> bool`: pay for blocks as placing them does (a block
+## of loose ground costs its share of an item). Unset, a block is an item.
+var pay: Callable = Callable()
 var mono_sec: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 
 ## sid -> { id, kind, owner, builder, anchor: Vector2i, wear, wear_hour, credit {material: f},
@@ -1023,7 +1026,7 @@ func build_blocker(player_id: String, pos: Vector3) -> String:
 
 # ── repair ───────────────────────────────────────────────────────────────
 
-## `{ material: units }` repairing `sid` to full costs: `repair.share` of each material's blocks times the
+## `{ material: blocks' worth }` repairing `sid` to full costs: `repair.share` of each material's blocks times the
 ## fraction of their durability restored, rounded up.
 func repair_cost(sid: int) -> Dictionary:
 	var s: Dictionary = _structures.get(sid, {})
@@ -1057,11 +1060,15 @@ func repair(player_id: String, sid: int) -> String:
 	var inv: Node = registry.get_inventory(pid) if registry != null and registry.has_method("get_inventory") else null
 	if inv == null or not inv.has_method("consume_items"):
 		return "no_inventory"
-	for m: String in cost:
-		if inv.get_item_count(m) < int(cost[m]):
+	if pay.is_valid():
+		if not pay.call(pid, inv, cost):
 			return "missing_materials"
-	if not inv.consume_items(cost):
-		return "missing_materials"
+	else:
+		for m: String in cost:
+			if inv.get_item_count(m) < int(cost[m]):
+				return "missing_materials"
+		if not inv.consume_items(cost):
+			return "missing_materials"
 	var s: Dictionary = _structures[sid]
 	s["wear"] = 0.0
 	s["hurt"] = 0.0

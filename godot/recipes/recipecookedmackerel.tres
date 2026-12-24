@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/recipes/recipecookedmackerel.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+domain = 0
+outputCount = 0
+recipe = {"domain":"cooking","station":"hearth","requiredTier":"novice","inputs":[{"item":"SeaMackerel","quantity":1}],"outputs":[{"item":"CookedFish","quantity":1}],"skillGuards":[]}
+description = "Roast a sea mackerel over a hearth until the skin crisps."
+tags = ["recipe"]

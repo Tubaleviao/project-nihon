@@ -1097,8 +1097,8 @@ func _test_hud_hotbar_pure() -> void:
 		assert_false(_HotbarScript.bind_allowed(k), "game key %d cannot be a shortcut" % k)
 	for k in [KEY_F7, KEY_F5, KEY_0, KEY_I, KEY_K]:
 		assert_true(_HotbarScript.bind_allowed(k), "key %d may be a shortcut" % k)
-	for k in [KEY_X, KEY_Z]:
-		assert_false(_HotbarScript.bind_allowed(k), "harvest and carry keys %d cannot be a shortcut" % k)
+	assert_false(_HotbarScript.bind_allowed(KEY_Z), "the carry key cannot be a shortcut")
+	assert_true(_HotbarScript.bind_allowed(KEY_X), "X is free since E skins (Phase 371)")
 	var binds := []
 	for i in 18:
 		binds.append(0)

@@ -82,12 +82,12 @@ func _on_technology_record_changed(player_id: String) -> void:
 	_on_research_points_synced(player_id, 0)
 
 ## Phase 124 — the host resolved a gather: pay the fabric's `gather` research points.
-func _on_resource_gathered(player_id: String, _material: String, quantity: int) -> void:
+func _on_resource_gathered(player_id: String, _material: String, slabs: int) -> void:
 	if root._is_client:
 		return
 	var pid := player_id if player_id != "" else root._registry.local_player_id
-	# Scaled by the quantity, then held by the balance ceiling and the per-window cap.
-	root._technology.grant_points(pid, "gather", root._technology.points_for("gather") * clampi(quantity, 0, 64))
+	# Scaled by the ground worked, then held by the balance ceiling and the per-window cap.
+	root._technology.grant_points(pid, "gather", root._technology.points_for("gather") * clampi(slabs, 0, 64))
 
 ## Phase 118 — an unlock the host resolved for a REMOTE peer changed its record's
 ## professions; push the owner's copy (the local player is live here already).
