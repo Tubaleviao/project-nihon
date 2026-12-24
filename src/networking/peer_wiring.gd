@@ -90,7 +90,6 @@ func _on_player_joined(peer_id: int, player_id: String, reconnected: bool) -> vo
 	TickProbe.begin("snapshots")
 	root._snapshot_wiring.send_snapshot(peer_id, root._snapshot_wiring.build_snapshot(peer_id))
 	TickProbe.end()
-	root._voxel._edit._dig.push_credit(player_id)   # Phase 370
 	root._trade.friends.note_presence(player_id, true)   # Phase 336: its list to it, and its friends see it online
 
 ## Phase 53 — the local (host / offline) player's placement on a boot with no saved position:

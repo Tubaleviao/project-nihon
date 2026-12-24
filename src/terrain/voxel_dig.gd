@@ -109,9 +109,10 @@ func _on_credit_synced(owner_id: String, slabs: Dictionary) -> void:
 		_client_credit = slabs.duplicate()
 	GameBus.inventory_changed.emit()   # the hotbar re-reads what can be placed
 
-## Host: the credit of `player_id`, sent to its owner.
-func push_credit(player_id: String) -> void:
-	GameBus.dig_credit_synced.emit(player_id, credit_slabs(_remainders_of(player_id)))
+## Client: the credit the join snapshot carries, set before the pack is (the pack's own change redraws the bar; an
+## `inventory_changed` here would empty its boxes first).
+func set_client_credit(slabs: Dictionary) -> void:
+	_client_credit = slabs.duplicate()
 
 ## Phase 370 — host: what placing one slab of `material` takes from the pack, `{ need, remainder }`: a whole item, or for a
 ## material counted by a larger unit its share of one, the rest of the last item broken into staying in the player's remainder.
@@ -130,16 +131,27 @@ func keep_remainder(player_id: String, material: String, remainder: float) -> vo
 	rem[material] = remainder
 	_store_remainders(player_id, rem)
 
-## Phase 370 — host: the items `slabs` single slabs of `material` give back (a dismantled block, a one-slab dig). The part of
-## an item is kept in the player's remainder, as a brush dig's is, so a slab never gives more than placing it took.
-func bank_slabs(player_id: String, material: String, slabs: int) -> int:
+## Phase 370 — host: `{ qty, remainder }` of the items `slabs` single slabs of `material` give back (a dismantled block, a
+## one-slab dig). The part of an item stays in the player's remainder, as a brush dig's does, so a slab never gives more
+## than placing it took. Nothing is stored: the caller keeps `remainder` (-1 for a material counted by the slab) once
+## the items are in the pack, so a full pack does not lose the slabs saved before.
+func bank_plan(player_id: String, material: String, slabs: int) -> Dictionary:
 	var uc := unit_cells(material)
 	if uc <= 1.0 or slabs <= 0:
-		return slabs
+		return { "qty": slabs, "remainder": -1.0 }
 	var total := float(_remainders_of(player_id).get(material, 0.0)) + float(slabs) / uc
 	var qty := int(floorf(total + EPS))
-	keep_remainder(player_id, material, maxf(total - float(qty), 0.0))
-	return qty
+	return { "qty": qty, "remainder": maxf(total - float(qty), 0.0) }
+
+## `bank_plan`, kept at once; the items given.
+func bank_slabs(player_id: String, material: String, slabs: int) -> int:
+	var plan_: Dictionary = bank_plan(player_id, material, slabs)
+	keep_remainder(player_id, material, float(plan_["remainder"]))
+	return int(plan_["qty"])
+
+## Phase 370 — whether the pack could take one more item of `material`: a part item teaches nothing to a full pack.
+static func has_room(inventory: Node, material: String) -> bool:
+	return inventory == null or not inventory.has_method("can_add_items") or bool(inventory.can_add_items({ material: 1 }))
 
 # --- wire ---------------------------------------------------------------------
 
@@ -430,7 +442,8 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		fail["no_cut"] = true
 		return fail
 	var inventory: Node = e.inventory_for(player_id)
-	var y := yield_of(result, _remainders_of(player_id))
+	var had := _remainders_of(player_id)
+	var y := yield_of(result, had)
 	if tool_name != "hands" and inventory != null and inventory.has_method("use_item"):
 		if not inventory.use_item(tool_name, "dig" if WorkTime.action_for_material(_first_material(result)) == "dig" else "mine"):
 			return fail
@@ -441,7 +454,6 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 	var cell := { "bottom": float(span["bottom"]), "top": float(span["bottom"]) + float(DigBrush.STEP_MM) / 1000.0 }
 	var host_rock := bool(e._natural_yield(span["tile"], cell).get("host", false))
 	_apply(op, result, y["deplete"], level, true)
-	_store_remainders(player_id, y["remainders"])
 	var banked_total := 0
 	var best := ""
 	var best_qty := 0
@@ -449,7 +461,8 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		var qty: int = int(y["units"][m])
 		var cells := int(result["volume"].get(m, 0))
 		if qty <= 0:
-			_worked(player_id, str(m), slabs_worked(str(m), cells, 0, 0))
+			if has_room(inventory, str(m)):
+				_worked(player_id, str(m), slabs_worked(str(m), cells, 0, 0))
 			continue
 		var banked := 0
 		if inventory != null and inventory.has_method("add_item"):
@@ -459,6 +472,8 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		if banked > 0:
 			banked_total += banked
 			GameBus.block_mined.emit(str(m), banked, world_pos)
+		elif unit_cells(str(m)) > 1.0:
+			y["remainders"][m] = float(had.get(m, 0.0))   # nothing fitted: the slabs saved before stay
 		_worked(player_id, str(m), slabs_worked(str(m), cells, qty, banked))
 		if qty > best_qty:
 			best_qty = qty
@@ -466,6 +481,7 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 	if banked_total > 0 and host_rock and StoneTools.loose_stone_at(span["tile"], float(span["bottom"])):
 		inventory.add_item(StoneTools.LOOSE_STONE, 1)   # a pack too full for it simply leaves it
 	s._push_inventory(player_id)
+	_store_remainders(player_id, y["remainders"])   # after the pack: a client's box must not see neither
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
 	GameBus.block_span_edited.emit(span["tile"], float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_edit_span.emit(span["tile"], float(span["bottom"]), float(span["top"]))

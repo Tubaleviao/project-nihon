@@ -459,21 +459,27 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 		result = _named(result, fill, cells)
 	if is_empty_result(result) or (tool_name != "hands" and inventory != null and inventory.has_method("use_item") \
 			and not inventory.use_item(tool_name, "dig")):
-		if not spent.is_empty():
+		for m in spent:
+			inventory.add_item(str(m), int(spent[m]))   # the fill back: a refused op costs nothing
+		if not spent.is_empty():   # after the items, so the bar's box is never left with neither
 			var back: Dictionary = d._remainders_of(player_id)
 			back.erase(fill)
 			if rem_before.has(fill):
 				back[fill] = rem_before[fill]
 			d._store_remainders(player_id, back)
-		for m in spent:
-			inventory.add_item(str(m), int(spent[m]))   # the fill back: a refused op costs nothing
 		return fail
 	var units := _bank_all(inventory, player_id, y_units, cut_volume, _centre_m(op))
+	for m in y_units:
+		if int(y_units[m]) <= 0 or units.has(m) or VoxelDig.unit_cells(str(m)) <= 1.0:
+			continue
+		# Nothing fitted: the slabs saved before stay (beside what the fill left of the same material).
+		var had := float(rem_before.get(m, 0.0))
+		rem[m] = minf(had + float(rem.get(m, 0.0)), 1.0 - VoxelDig.EPS) if str(m) == fill else had
 	_apply(op, result, deplete, e._edit_level(player_id), true)
-	d._store_remainders(player_id, rem)
 	if kind == "flatten":
 		note_plane(player_id, op)
 	s._push_inventory(player_id)
+	d._store_remainders(player_id, rem)   # after the pack: a client's box must not see neither
 	var span := span_of(op, result)
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
 	GameBus.block_span_edited.emit(span["tile"], float(span["bottom"]), float(span["top"]))   # #913 review
@@ -494,7 +500,7 @@ func _bank_all(inventory: Node, player_id: String, units: Dictionary, volume: Di
 	for m in units:
 		var qty: int = int(units[m])
 		var cells := int(volume.get(m, 0))
-		if qty <= 0:
+		if qty <= 0 and VoxelDig.has_room(inventory, str(m)):
 			d._worked(player_id, str(m), VoxelDig.slabs_worked(str(m), cells, 0, 0))
 		if qty <= 0 or inventory == null or not inventory.has_method("add_item"):
 			continue

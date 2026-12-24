@@ -143,8 +143,10 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		quantity = 0   # a destroyer gets nothing (`StructureDurability.destroyerGets`)
 	# Phase 370: one soil slab is worked ground even when it completes no item.
 	var part_item := vein.is_empty() and quantity > 0 and VoxelDig.unit_cells(material) > 1.0
+	var bank: Dictionary = {}
 	if vein.is_empty():
-		quantity = _dig.bank_slabs(player_id, material, quantity)   # Phase 370: a slab of soil is part of an item
+		bank = _dig.bank_plan(player_id, material, quantity)   # Phase 370: a slab of soil is part of an item
+		quantity = int(bank["qty"])
 	s._append_edit(tile, { "op": "remove", "bottom": span["bottom"], "top": span["top"] })
 	if verdict == "dismantle" or verdict == "destroy":
 		s.structures.commit_mine(plan)
@@ -169,14 +171,18 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		if banked and host_rock and StoneTools.loose_stone_at(tile, float(span["bottom"])):
 			inventory.add_item(StoneTools.LOOSE_STONE, 1)
 	s._push_inventory(player_id)
+	# Phase 370: kept after the pack is sent; a full pack keeps the slabs saved before.
+	if not bank.is_empty() and (quantity <= 0 or banked):
+		_dig.keep_remainder(player_id, material, float(bank["remainder"]))
 
 	var pos = Vector3(world_pos.x, float(span["top"]), world_pos.z)
 	if quantity > 0:
 		GameBus.block_mined.emit(material, quantity, pos)
 	# Phase 124 — only a natural yield that reached the pack counts as gathering; a
 	# placed block mined back would otherwise be a research-point farm.
-	var worked := VoxelDig.slabs_worked(material, 1, quantity, quantity if banked else 0) if part_item \
-		else (quantity if banked else 0)
+	var worked := quantity if banked else 0
+	if part_item and (quantity > 0 or VoxelDig.has_room(inventory, material)):
+		worked = VoxelDig.slabs_worked(material, 1, quantity, worked)
 	if natural and worked > 0:
 		GameBus.resource_gathered.emit(player_id, material, worked)
 	# Phase 207 — work grows the worker's skill: a gathered natural yield by its material's family, once per

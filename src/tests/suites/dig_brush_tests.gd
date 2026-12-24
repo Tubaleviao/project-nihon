@@ -28,6 +28,7 @@ func register() -> void:
 	_run_test("dig brush: a placed soil slab costs its share of an item and gives no more back (Phase 370)", _test_soil_slab_cost)
 	_run_test("dig brush: a broken item stays placeable, on the host and on a client (Phase 370)", _test_soil_credit)
 	_run_test("dig brush: research and skill XP follow the ground worked, not the items banked (Phase 370)", _test_soil_worked)
+	_run_test("dig brush: a full pack keeps the slabs saved toward an item and teaches nothing (Phase 370)", _test_soil_full_pack)
 	_run_test("dig brush: the yield remainder is saved with the player and sanitised", _test_remainder_saved)
 	_run_test("dig brush: the host plans the radius from its own tool and tier, a client's op is bounded", _test_host_plans_radius)
 	_run_test("dig brush: a host dig digs the ground, banks the yield by volume and broadcasts one op", _test_host_dig)
@@ -367,6 +368,34 @@ func _test_soil_worked() -> void:
 	assert_true(cells > 0 and cells < uc, "the slabs cut, not the whole item it completed (%d)" % cells)
 	inv.free()
 	v.free()
+
+func _test_soil_full_pack() -> void:
+	var uc := VoxelDig.unit_cells("Soil")
+	var saved := (uc - 1.0) / uc
+	for brush in [false, true]:
+		var v := _make_voxel()
+		v._edit.brush_enabled = brush
+		var inv := _inventory(v, {})
+		inv._max_weight = 0.0
+		v._edit._dig._local_remainder[""] = { "Soil": saved }
+		var worked: Array = []
+		var on_gather := func(_pid: String, _material: String, slabs: int) -> void: worked.append(slabs)
+		GameBus.resource_gathered.connect(on_gather)
+		assert_true(bool(v.mine_block(AIM, Vector3.UP, "")["success"]), "the ground is still dug")
+		if not brush:
+			assert_true(worked.is_empty(), "an item that did not fit is no work")
+			v._edit._dig._local_remainder[""] = {}
+			v.mine_block(AIM + Vector3(1.0, 0.0, 0.0), Vector3.UP, "")
+			assert_true(worked.is_empty(), "nor is a part item while the pack is full")
+		else:
+			assert_true(absf(float(v._edit._dig._remainders_of("").get("Soil", 0.0)) - saved) < 1.0e-6, "the saved slabs stay")
+		GameBus.resource_gathered.disconnect(on_gather)
+		if not brush:
+			v._edit._dig._local_remainder[""] = { "Soil": saved }
+			v.mine_block(AIM + Vector3(2.0, 0.0, 0.0), Vector3.UP, "")
+			assert_true(absf(float(v._edit._dig._remainders_of("").get("Soil", 0.0)) - saved) < 1.0e-6, "the saved slabs stay (one slab)")
+		inv.free()
+		v.free()
 
 func _test_remainder_saved() -> void:
 	var reg := PlayerRegistry.new()
