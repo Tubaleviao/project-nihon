@@ -41,6 +41,8 @@ const RISE_M := 8.0   ## the slack over the ground, and over the body's own last
 const JOIN_SLACK_M := 0.01
 ## `(peer_id)`: a jump to one of `places_of` was accepted; the owner spends whatever allowed it.
 var place_used: Callable = Callable()
+## `(peer_id)`: a report within the travel budget stood; the owner lapses a respawn jump the body did not need.
+var walked: Callable = Callable()
 ## Gravity is simulated by the client, so the host checks its effect: a body above `height_limit` must be at least
 ## `HANG_DROP_M` lower each `HANG_MSEC`. A real fall drops far more; a hover or a level walk through the air does not.
 const HANG_MSEC := 3000
@@ -205,6 +207,8 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 	if gap.length() <= budget:
 		led["budget"] = budget - gap.length()
 		speed_ledger[peer] = led
+		if walked.is_valid():
+			walked.call(peer)
 		return null
 	# Past the budget it is no walk (a respawn may be a few metres past it): it stands on a place the host knows.
 	var clock: Dictionary = _relocated_msec if gap.length() > LONG_RELOCATE_M else _nudged_msec
@@ -214,6 +218,7 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 			clock[peer] = now
 			if place_used.is_valid():
 				place_used.call(peer)
+			teleport_arrivals.erase(peer)   # a death push's landing, never reported by the dead body, is no way back
 			speed_ledger.erase(peer)
 			_hang.erase(peer)
 			_ceiling[peer] = (place as Vector3).y + RISE_M   # the height of the old place does not come along

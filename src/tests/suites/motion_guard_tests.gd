@@ -104,6 +104,14 @@ func _test_short_respawn() -> void:
 	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(900.0, GROUND, 0.0)]
 	assert_near(_say(n, 900.0, GROUND, 0.0).x, 900.0, "a short one does not use up a long respawn")
 	n.free()
+	# A death push teleports the dead body, which never reports from there: the respawn drops that arrival.
+	n = _host()
+	_say(n, 0.0, GROUND, 0.0)
+	n._m2.motion.note_teleport(PEER, WorldPos.from_world(60.0, GROUND, 0.0))
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(900.0, GROUND, 0.0)]
+	assert_near(_say(n, 900.0, GROUND, 0.0).x, 900.0, "the respawn stands")
+	assert_true(absf(_say(n, 60.0, GROUND, 0.0).x - 60.0) > 1.0, "and there is no jump back to where the body was thrown")
+	n.free()
 
 func _test_reports_wait() -> void:
 	var n := _host()
@@ -265,6 +273,14 @@ func _test_wired() -> void:
 	reg.record_simulated_hp(pid, 0.0)
 	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() - 1.0
 	assert_eq(roads.places_of(PEER), [], "an unspent jump lapses, it is not saved up")
+	assert_eq(n._m2.motion.walked, roads.walked, "the wiring hears of walked reports")
+	reg.get_record(pid)["respawn_deadline"] = 0.0
+	reg.record_simulated_hp(pid, 0.0)
+	roads.walked(PEER)
+	assert_false(roads.places_of(PEER).is_empty(), "a report from before the respawn is due keeps the jump")
+	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() + PlayerRegistry.RESPAWN_OWED_GRACE - 1.0
+	roads.walked(PEER)
+	assert_eq(roads.places_of(PEER), [], "a respawned body that only walked keeps none")
 	reg.get_record(pid)["respawn_deadline"] = 0.0
 	reg.record_simulated_hp(pid, 0.0)
 	reg.record_spawn(pid, Vector3(40.0, 2.0, 8.0))

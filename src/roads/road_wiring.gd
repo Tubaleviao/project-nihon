@@ -13,6 +13,7 @@ const AdminRules := preload("res://src/admin/admin_rules.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
+const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const MotionGuard := preload("res://src/networking/motion_guard.gd")
@@ -55,6 +56,7 @@ func _connect_all() -> void:
 	if root != null and root._networking != null:
 		root._networking._m2.motion.places_of = places_of
 		root._networking._m2.motion.place_used = place_used
+		root._networking._m2.motion.walked = walked
 		root._networking._m2.motion.height_limit = height_limit
 		root._networking._m1.reports_held = func() -> bool: return root._is_client and root._snapshot_pending
 
@@ -82,6 +84,14 @@ func places_of(peer: int) -> Array:
 func place_used(peer: int) -> void:
 	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
 	if not rec.is_empty():
+		rec["respawn_owed_until"] = 0.0
+
+## A dead body reports nothing, so a report past the respawn's due time is from the respawned body: if it stood as
+## travel, the respawn needed no jump, and none is kept for walking away first (`MotionGuard.walked`).
+func walked(peer: int) -> void:
+	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
+	var owed := float(rec.get("respawn_owed_until", 0.0))
+	if owed > 0.0 and Time.get_unix_time_from_system() >= owed - PlayerRegistry.RESPAWN_OWED_GRACE:
 		rec["respawn_owed_until"] = 0.0
 
 ## The network harness's own meeting point (its client reports it instead of a body). Never set by a shipped host.
