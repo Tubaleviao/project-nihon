@@ -10,7 +10,7 @@ export XDG_DATA_HOME="$work/xdg"
 port="${CHECK_PORT:-19733}"
 tools/run_server.sh --port "$port" --status-port "$((port + 1))" > "$work/log" 2>&1 &
 pid=$!
-fail() { echo "::error::$1"; kill -TERM "$pid" 2>/dev/null; tail -n 40 "$work/log"; exit 1; }
+fail() { echo "::error::$1"; kill -TERM "$pid" 2>/dev/null; for _ in $(seq 15); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done; tail -n 40 "$work/log"; exit 1; }
 for _ in $(seq 120); do
 	grep -q "\[Server\] listening on port" "$work/log" && break
 	kill -0 "$pid" 2>/dev/null || fail "the server died while booting"

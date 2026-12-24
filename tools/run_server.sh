@@ -27,7 +27,7 @@ stop() {
 trap stop TERM INT
 
 # Its own session: Ctrl+C in a terminal goes to the whole foreground group, and must not reach the server directly.
-setsid "${cmd[@]}" &
+setsid --wait "${cmd[@]}" &   # --wait: setsid must not fork and exit when the caller leads its group
 pid=$!
 # `wait` returns early when a trapped signal arrives: wait again until the server is really gone.
 while :; do

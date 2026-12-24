@@ -222,7 +222,7 @@ func collect_save_job(incremental: bool) -> Dictionary:
 var _handovers: Dictionary = {}
 
 func note_handover(player_id: String) -> void:
-	if not root._is_client:
+	if root != null and not root._is_client:
 		_handovers[player_id] = true
 
 func _on_trade_completed(trade: Dictionary) -> void:
@@ -232,12 +232,18 @@ func _on_trade_completed(trade: Dictionary) -> void:
 func _on_chest_resolved(player_id: String, action: String, ok: bool, _reason: String) -> void:
 	if ok and action in CHEST_MOVES:
 		note_handover(player_id)
+const DEPARTING_SAVE_MIN_MS := 10000
+var _last_departing_save_ms: int = -1
 const CHEST_MOVES := ["take", "put", "pick", "place", "hit"]   # a broken or taken chest spills its goods
 
 ## A departing player's save. After a hand-over it is a whole save (the world with its chests and every online player, one
 ## transaction), written before the disconnect goes on; otherwise the player's own record is enough.
 func save_departing(player_id: String) -> void:
-	if _handovers.has(player_id) or _handovers.has("*"):
+	var now_ms := Time.get_ticks_msec()
+	# Rate limit: a client can mark itself with a drop and a pickup, so it must not be able to force a
+	# synchronous whole-world save on every reconnect. Inside the window the single-record write below applies.
+	if (_handovers.has(player_id) or _handovers.has("*")) and (_last_departing_save_ms < 0 or now_ms - _last_departing_save_ms >= DEPARTING_SAVE_MIN_MS):
+		_last_departing_save_ms = now_ms
 		flush_save()
 		save_everything(true)
 		flush_save()

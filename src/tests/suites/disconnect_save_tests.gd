@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("disconnect save: an interrupted job is rolled back on both records at the next boot", _test_interrupted)
 	_run_test("disconnect save: after a hand-over both sides are on disk; without one only the player's record", _test_handover)
 	_run_test("disconnect save: a trade, a chest move and a market deal are hand-overs; a failed save keeps them", _test_what_counts)
+	_run_test("disconnect save: a hand-over departure inside the rate-limit window writes only its own record", _test_departing_rate_limit)
 
 func _store(name: String) -> PersistenceSlice:
 	var s := PersistenceSlice.new()
@@ -141,8 +142,20 @@ func _test_handover() -> void:
 	r["reg"].get_inventory(A).consume_items({ ITEM: 6 })
 	w.chest = 6
 	w._on_chest_resolved(A, "put", true, "")
+	w._last_departing_save_ms = -1   # past the rate-limit window
 	w.save_departing(A)
 	assert_eq([_ore(s, A) if s.load_player(A)["inventory"].has(ITEM) else 0, int(s.load_world()["chests"]["ore"])], [0, 6], "a chest is saved with the pack that filled it")
+	_drop_rig(r)
+
+func _test_departing_rate_limit() -> void:
+	var r := _rig("ratelimit")
+	var w: Wiring = r["w"]
+	w._on_trade_completed({ "parties": [A, B] })
+	w.save_departing(A)
+	assert_eq(w.full, 2, "a first hand-over departure saves everything")
+	w._on_trade_completed({ "parties": [A, B] })
+	w.save_departing(A)
+	assert_eq(w.full, 2, "a second one inside the window writes only its own record")
 	_drop_rig(r)
 
 func _test_what_counts() -> void:
@@ -159,6 +172,7 @@ func _test_what_counts() -> void:
 	assert_true(w._handovers.has("*"), "a refund that names nobody marks everyone")
 	w.unwire()
 	r["s"].fault = func(at: String) -> bool: return at == "world_rename"
+	w._last_departing_save_ms = -1
 	w.save_departing(A)
 	r["s"].fault = Callable()
 	assert_true(w._handovers.has("*"), "a failed save leaves the next departure to save everything")
