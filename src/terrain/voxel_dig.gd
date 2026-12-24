@@ -14,6 +14,7 @@ extends RefCounted
 ## client's intent carries only the aim. A peer applying a `dig` bounds the op (`DigBrush.problem`, the fabric's
 ## radius cap) and looks the tool up in the fabric table.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const WorkTime := preload("res://src/core/work_time.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
@@ -476,6 +477,8 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 	var host_rock := bool(e._natural_yield(span["tile"], cell).get("host", false))
 	_apply(op, result, y["deplete"], level, true)
 	var banked_total := 0
+	var got := {}   # Phase 372: what the owner is told
+	var dropped := {}
 	var best := ""
 	var best_qty := 0
 	for m in y["units"]:
@@ -488,6 +491,8 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		var banked := 0
 		if inventory != null and inventory.has_method("add_item"):
 			banked = _bank(inventory, str(m), qty)
+		got[str(m)] = banked
+		dropped[str(m)] = qty - banked
 		if banked < qty and not s._is_remote_actor(player_id):
 			GameBus.inventory_full.emit()
 		if banked > 0:
@@ -500,9 +505,11 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 			best_qty = qty
 			best = str(m)
 	if banked_total > 0 and host_rock and StoneTools.loose_stone_at(span["tile"], float(span["bottom"])):
-		inventory.add_item(StoneTools.LOOSE_STONE, 1)   # a pack too full for it simply leaves it
+		# a pack too full for it simply leaves it
+		(got if inventory.add_item(StoneTools.LOOSE_STONE, 1) else dropped)[StoneTools.LOOSE_STONE] = 1
 	s._push_inventory(player_id)
 	_store_remainders(player_id, y["remainders"])   # after the pack: a client's box must not see neither
+	Gathered.tell(player_id, "dig", got, dropped)
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
 	GameBus.block_span_edited.emit(span["tile"], float(span["bottom"]), float(span["top"]))   # #913 review
 	GameBus.block_edit_span.emit(span["tile"], float(span["bottom"]), float(span["top"]))

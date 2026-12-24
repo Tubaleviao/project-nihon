@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 374 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,8 +39,7 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 372 | Every gathered item shows in the chat |
-| 2 | 373 | A small sign when experience is earned |
+| 1 | 373 | A small sign when experience is earned |
 | 3 | 375 | The Barber opens only at a Stylist Bench |
 | 4 | 376 | Your bed and your benches on the world map |
 | 5 | 377 | A dead creature lies on its side |
@@ -718,7 +717,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 369 | A tutorial step already done is skipped | Done |
 | 370 | A shovel digs a handful, not a cartload | Done |
 | 371 | E skins a carcass | Done |
-| 372 | Every gathered item shows in the chat | Open |
+| 372 | Every gathered item shows in the chat | Done |
 | 373 | A small sign when experience is earned | Open |
 | 374 | Respawn moves to the game options | Done |
 | 375 | The Barber opens only at a Stylist Bench | Open |
@@ -2838,6 +2837,14 @@ pickups, stations, chests and doors but not carcasses.
 Owner's request, 2026-12-21: everything the player gathers should appear in the chat window. Only loose pickups have
 an event with a quantity (`GameBus.item_picked_up`); mining, digging, chopping, foraging, carcass harvest and fishing
 reach the client only as a new inventory (`inventory_synced`).
+
+**Done (2026-12-23):** the host emits `GameBus.items_gathered(player_id, work, items, dropped)` once per gathering work
+(`src/chat/gathered.gd`; works `dig`, `fell`, `pickup`, `harvest`, `fish`) with the counts banked and what did not fit;
+a remote gatherer gets it as a `gathered` packet, sent to that peer alone and checked on arrival. The chat shows one
+line per work, stored as a key and params ("Gathered: +4 Soil, +1 Loose stone", "No room for: ..."), replacing the
+separate harvest and catch messages. "Show what you gather in the chat" in the Game options turns it off. A placed
+block taken apart, crafting, trades and chest moves tell nothing. Tests: `gathered_tests.gd`, `newcomer_grounds_tests.gd`
+and the harness step `dig_brush_synced` (the digger's machine shows its line, the host's player none).
 
 - The host tells the owner what each gathering work gave: a `gathered` packet / `GameBus.items_gathered(owner,
   items)` from the places that bank gathered items (pickup, dig and mine banking, felling, foraging, carcass harvest,

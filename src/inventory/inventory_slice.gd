@@ -657,6 +657,7 @@ func _try_pickup(pickup_id: String, item_id: String, quantity: int, durabilities
 		return
 
 	GameBus.item_picked_up.emit(item_id, quantity)
+	preload("res://src/chat/gathered.gd").tell("", "pickup", { item_id: quantity })   # Phase 372
 
 	# Re-check full state after pickup.
 	if get_total_slots_used() >= _max_slots or _current_weight >= _max_weight:
