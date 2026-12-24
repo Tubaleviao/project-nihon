@@ -1428,8 +1428,15 @@ func _try_tame() -> void:
 func _carcass_prompt() -> String:
 	if carrying:
 		return I18n.t("hud.carcass.carrying", [InputLabels.key_name(InputLabels.CARRY_KEY)])
-	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)
+	var cid := _carry_candidate()
 	return CarcassHover.prompt(carcass_slice, cid, inventory_slice, _interact.targets_carcass(cid))
+
+## The body Z carries and the prompt names: the one under the pointer, else the one E offers to skin.
+func _carry_candidate() -> String:
+	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)
+	if cid == "" and str(_interact.target.get("kind", "")) == "carcass":
+		cid = CarcassHover.live(carcass_slice, str(_interact.target["id"]))
+	return cid
 
 ## Phase 161 — ask the host to carry the body under the pointer (the one the prompt names), or put the carried one
 ## down. The host re-checks range and capacity; this is only the affordance.
@@ -1439,7 +1446,7 @@ func _try_carry() -> void:
 	if carrying:
 		GameBus.carcass_drop_intent.emit("")
 		return
-	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)
+	var cid := _carry_candidate()
 	if cid != "":
 		GameBus.carry_intent.emit(cid, "")
 

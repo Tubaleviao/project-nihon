@@ -7,6 +7,7 @@ extends RefCounted
 const InteractTarget := preload("res://src/player/interact_target.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const CarcassHover := preload("res://src/player/carcass_hover.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 
@@ -36,15 +37,19 @@ static func prompt_text(c: Dictionary) -> String:
 	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")), args)]
 
 ## Phase 371 — the uncarried bodies in harvest reach of `here` with something left to take, as `InteractTarget.gather`
-## candidates. None while the player carries one.
-static func bodies_near(carcasses: Node, here: Vector3, carrying: bool) -> Array:
+## candidates. None while the player carries one. With an `inventory`, only a body the held tool can work at least one
+## entry of is offered, so E keeps its other jobs (casting a rod, eating) beside a body it could not skin.
+static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventory: Node = null) -> Array:
 	var out: Array = []
 	if carcasses == null or carrying:
 		return out
 	for c: Dictionary in CarcassHover.candidates(carcasses, here, Vector3.ZERO):
 		var body: Dictionary = carcasses.view_of(str(c["id"]))
-		if not (body["entries"] as Array).is_empty():
-			out.append({ "id": str(c["id"]), "pos": c["point"], "creature": str(body["creature"]) })
+		if (body["entries"] as Array).is_empty():
+			continue
+		if inventory != null and CarcassRules.prompt_for(body["entries"], CarcassHover.held_tools(inventory), false)[0] != "hud.carcass.harvest":
+			continue
+		out.append({ "id": str(c["id"]), "pos": c["point"], "creature": str(body["creature"]) })
 	return out
 
 ## Whether E acts on the body `id` now.
@@ -70,7 +75,7 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
 		var vehicles: Array = vehicles_near.call(here) if vehicles_near.is_valid() else []
 		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles,
-			bodies_near(player.carcass_slice, here, player.carrying))
+			bodies_near(player.carcass_slice, here, player.carrying, player.inventory_slice))
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()

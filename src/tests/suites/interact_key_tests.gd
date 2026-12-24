@@ -237,6 +237,10 @@ func _test_carcass_target() -> void:
 	assert_eq(bodies.map(func(b: Dictionary) -> String: return b["id"]), [cid], "the body in reach is offered")
 	assert_eq(InteractInput.bodies_near(carcasses, Vector3(0.0, 0.0, 50.0), false), [], "one out of reach is not")
 	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, true), [], "nor any while a body is carried")
+	var bare := InventorySlice.new()
+	add_child(bare)
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false, bare), [], "no tool in hand: E is left to its other jobs")
+	bare.free()
 	var loose: Array = [{ "id": "L1", "pos": Vector3(2.0, 0.0, -2.0) }]
 	var cands := InteractTarget.gather(Vector3.ZERO, [], loose, [], bodies)
 	var ahead := InteractTarget.pick(cands, Vector3.ZERO, Vector3(0.0, 0.0, -1.0))

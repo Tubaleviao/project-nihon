@@ -67,26 +67,32 @@ static func live(carcasses: Node, id: String) -> String:
 		return ""
 	return id
 
+## The tool names the player can work a body with: those of the held item (or the pack without a hand), a fully worn
+## tool not counting, as on the host.
+static func held_tools(inventory: Node) -> Array:
+	var held: Array = []
+	if inventory == null:
+		return held
+	var worn: Dictionary = inventory.get_durability_data()
+	var pool: Array = inventory.get_contents().keys()
+	if inventory.has_hand():
+		# Phase 309 — only the held item counts, as on the host.
+		pool = [inventory.held_item()] if inventory.held_item() != "" else []
+	for item in pool:
+		if not has_usable_copy(worn, str(item)):
+			continue
+		for t: Dictionary in CarcassRules.tools_of(str(item)):
+			if not held.has(t["tool"]):
+				held.append(t["tool"])
+	return held
+
 ## The harvest prompt for body `cid` given the tools in `inventory`, through I18n; "" when `cid` is "".
 ## `e_acts`: whether the interact key acts on this body now. It acts on the target nearest the screen centre while
 ## this prompt follows the pointer, so when they differ the prompt offers only the carry.
 static func prompt(carcasses: Node, cid: String, inventory: Node, e_acts: bool = true) -> String:
 	if cid == "":
 		return ""
-	var held: Array = []
-	if inventory != null:
-		# A fully worn tool does not count: the host refuses it too.
-		var worn: Dictionary = inventory.get_durability_data()
-		var pool: Array = inventory.get_contents().keys()
-		if inventory.has_hand():
-			# Phase 309 — only the held item counts, as on the host.
-			pool = [inventory.held_item()] if inventory.held_item() != "" else []
-		for item in pool:
-			if not has_usable_copy(worn, str(item)):
-				continue
-			for t: Dictionary in CarcassRules.tools_of(str(item)):
-				if not held.has(t["tool"]):
-					held.append(t["tool"])
+	var held: Array = held_tools(inventory)
 	var p: Array = CarcassRules.prompt_for(carcasses.view_of(cid)["entries"], held, false)
 	var args: Array = []
 	for a in p[1]:
