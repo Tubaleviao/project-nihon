@@ -597,6 +597,7 @@ func _test_native_files_present() -> void:
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load(NativeBuilder.EXTENSION_PATH), OK, "the .gdextension parses")
 	assert_eq(cfg.get_value("configuration", "entry_symbol", ""), "nihon_native_init", "entry symbol")
+	# `macos.release` is only declared: no CI job or release builds it since PR #977.
 	for key in ["linux.release.x86_64", "windows.release.x86_64", "macos.release"]:
 		assert_true(cfg.has_section_key("libraries", key), "a %s library is declared" % key)
 
