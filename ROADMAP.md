@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 370 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,40 +39,39 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 387 | The planet bake loads once per world |
-| 2 | 371 | E skins a carcass |
-| 3 | 372 | Every gathered item shows in the chat |
-| 4 | 373 | A small sign when experience is earned |
-| 5 | 374 | Respawn moves to the game options |
-| 6 | 375 | The Barber opens only at a Stylist Bench |
-| 7 | 376 | Your bed and your benches on the world map |
-| 8 | 377 | A dead creature lies on its side |
-| 9 | 378 | A skinned carcass leaves its bones |
-| 10 | 379 | A smaller head |
-| 11 | 380 | A forge that looks like a forge |
-| 12 | 381 | Tools and weapons held the way they are held |
-| 13 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 14 | 390 | Shared state stays bounded |
-| 15 | 391 | A clan's chests and doors belong to the clan |
-| 16 | 392 | A server list you can trust |
-| 17 | 393 | Gates that gate |
-| 18 | 394 | Keys and handshakes, hardened |
-| 19 | 395 | Traders see their pack after a trade |
-| 20 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 21 | 397 | Client strings are throttled and parsed safely |
-| 22 | 399 | Workflow hygiene |
-| 23 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 24 | 338 | Farming: tilled soil, seeds and a harvest |
-| 25 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 26 | 348 | Creatures keep hours: day, night and dusk activity |
-| 27 | 350 | Light in the dark: torches, campfires and lanterns |
-| 28 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 29 | 345 | Blocking players and letters to offline friends |
-| 30 | 346 | Rebind every control from the controls window |
-| 31 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 32 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 33 | 351 | Signs: placed boards that carry a short text |
-| 34 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 371 | E skins a carcass |
+| 2 | 372 | Every gathered item shows in the chat |
+| 3 | 373 | A small sign when experience is earned |
+| 4 | 374 | Respawn moves to the game options |
+| 5 | 375 | The Barber opens only at a Stylist Bench |
+| 6 | 376 | Your bed and your benches on the world map |
+| 7 | 377 | A dead creature lies on its side |
+| 8 | 378 | A skinned carcass leaves its bones |
+| 9 | 379 | A smaller head |
+| 10 | 380 | A forge that looks like a forge |
+| 11 | 381 | Tools and weapons held the way they are held |
+| 12 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 13 | 390 | Shared state stays bounded |
+| 14 | 391 | A clan's chests and doors belong to the clan |
+| 15 | 392 | A server list you can trust |
+| 16 | 393 | Gates that gate |
+| 17 | 394 | Keys and handshakes, hardened |
+| 18 | 395 | Traders see their pack after a trade |
+| 19 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 20 | 397 | Client strings are throttled and parsed safely |
+| 21 | 399 | Workflow hygiene |
+| 22 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 23 | 338 | Farming: tilled soil, seeds and a harvest |
+| 24 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 25 | 348 | Creatures keep hours: day, night and dusk activity |
+| 26 | 350 | Light in the dark: torches, campfires and lanterns |
+| 27 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 28 | 345 | Blocking players and letters to offline friends |
+| 29 | 346 | Rebind every control from the controls window |
+| 30 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 31 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 32 | 351 | Signs: placed boards that carry a short text |
+| 33 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3096,6 +3095,8 @@ The disconnect save races the threaded autosave, so an older player snapshot can
 ## Phase 387 — The planet bake loads once per world
 
 Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstalls the bake synchronously: a sha256 and a 500k-cell loop on the main thread while chunk workers read the same dictionary without a lock. Review of 2026-12-22, issues #951.
+
+**Done (2026-12-22).** `TerrainSlice.set_world_seed` and `set_world_circumference` return at once for the world already adopted, so a re-scope snapshot clears no cache and reloads no bake. A joining client's bake file is read, hashed and parsed on the `BakeJob` worker, and `Hydrology` swaps in a whole new bake table rather than changing the one chunk workers read. Tests: `planet_bake_tests.gd`, and a second harness scenario (`NET_HARNESS_WORLD=baked tools/net_harness.sh`, in CI) on an 800 km baked planet: a client walks over an area-of-interest boundary and back, keeps the same bake table, and draws no frame over 250 ms.
 
 - `set_world_seed` is a no-op for an unchanged seed; a new bake is built off-thread and published atomically.
 - The harness world gets a bake so the path is tested.

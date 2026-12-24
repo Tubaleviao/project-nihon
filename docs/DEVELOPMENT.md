@@ -43,6 +43,8 @@ Four entry points; the first two are deliberately separate:
 #    process on loopback, drives a scripted session over real ENet, and asserts the two
 #    sides' log lines agree. Needs a Godot 4.7 binary:
 GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/net_harness.sh
+# The short second scenario, on a world with a planet bake (Phase 387):
+NET_HARNESS_WORLD=baked GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/net_harness.sh
 #    Phase 297: NET_HARNESS_ADDRESS=::1 runs it over IPv6 loopback (CI runs both), and
 #    NET_HARNESS_PORT moves it off 7777 (and the status port off 7778), e.g. beside a live server.
 
