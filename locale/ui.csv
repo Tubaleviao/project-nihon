@@ -1289,6 +1289,9 @@ barber.refused.not_created,Create your character before changing your hair.,Crie
 barber.refused.rate,Slow down.,Mais devagar.
 barber.ok.style,You cut your hair into a new style.,Você cortou o cabelo em um novo estilo.
 barber.ok.color,You dyed your hair.,Você pintou o cabelo.
+hud.xp_gain,+{0},+{0}
+hud.xp_gain_named,+{0} {1},+{0} {1}
+options.xp_sign,Show a small sign when you earn experience,Mostrar um pequeno aviso ao ganhar experiência
 chat.gathered,+{0} {1},+{0} {1}
 chat.gathered.line,Gathered: {0},Coletado: {0}
 chat.gathered.dropped,No room for: {0},Sem espaço para: {0}
