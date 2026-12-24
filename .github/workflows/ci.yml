@@ -326,6 +326,9 @@ jobs:
             exit 1
           fi
 
+      - name: SIGTERM saves the world (Phase 386)
+        run: GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/check_server_stop.sh
+
   host-boot:
     name: Listen host reaches the world (first ring placed)
     # A manual dispatch skips this job (the manual crowd stress run is in perf.yml).
