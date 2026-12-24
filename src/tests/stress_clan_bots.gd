@@ -202,14 +202,15 @@ func run() -> void:
 	if opened and not held.is_empty():
 		var tid := str((live().get("world", {}).get("trade_ids", []) as Array).back())
 		# Phase 331: a trade is a request; the invited side accepts it to open the trade before anything is offered.
-		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })
 		await get_tree().create_timer(0.6).timeout
 		_slice(giver).send_trade("propose", { "trade_id": tid, "party": "x", "give": held, "want": {} })
 		await get_tree().create_timer(0.6).timeout
 		_slice(taker).send_trade("propose", { "trade_id": tid, "party": "x", "give": {}, "want": {} })
 		await get_tree().create_timer(0.6).timeout
-		_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x" })
-		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+		# Phase 382: the partner's offer revision each saw (the taker's offer of nothing never counts).
+		_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })
+		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 1 })
 	var traded := await _until(func(): return _seen("trade"), 10.0)
 	_beat("trade", "host completed %d trade(s); offered %s; request opened %s" % [int(live().get("world", {}).get("trades", 0)), JSON.stringify(held), str(opened)], traded)
 	await _walk(giver, Vector2(giver_home.x, giver_home.z))
@@ -576,14 +577,15 @@ func _gift(giver: int, taker: int, item: String, qty: int) -> void:
 	if ids.is_empty():
 		return
 	var tid := str(ids.back())
-	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })   # Phase 331: the invited side opens the trade
+	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })   # Phase 331: the invited side opens the trade
 	await get_tree().create_timer(0.6).timeout
 	_slice(giver).send_trade("propose", { "trade_id": tid, "party": "x", "give": { item: qty }, "want": {} })
 	await get_tree().create_timer(0.6).timeout
 	_slice(taker).send_trade("propose", { "trade_id": tid, "party": "x", "give": {}, "want": {} })
 	await get_tree().create_timer(0.6).timeout
-	_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x" })
-	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+	# Phase 382: the partner's offer revision each saw (the taker's offer of nothing never counts).
+	_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })
+	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 1 })
 	await get_tree().create_timer(1.0).timeout
 
 ## Walk bot `i` (held on its anchor) to ground point `goal` (x, z in metres) at 4 m/s, under the host's foot cap,

@@ -17,6 +17,7 @@ const EXPECT_FALLBACK_ARG := "--expect-fallback"
 
 func register() -> void:
 	_run_test("native: the loader picks native only when the extension loaded and the class exists", _test_native_mode_decision)
+	_run_test("native: no arm64 library ships without its parity job, and no build fuses multiply-adds (Phase 398)", _test_native_no_fused_math)
 	_run_test("native: the real loader matches the build (native present or fallback)",             _test_native_real_loader)
 	_run_test("native: only ported functions are routed natively",                                 _test_native_routes_only_ported)
 	_run_test("native: the general loader routes per class and function",                           _test_native_loader_routing)
@@ -551,6 +552,7 @@ func _test_native_files_present() -> void:
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load(NativeBuilder.EXTENSION_PATH), OK, "the .gdextension parses")
 	assert_eq(cfg.get_value("configuration", "entry_symbol", ""), "nihon_native_init", "entry symbol")
+	# `macos.release` is only declared: no CI job or release builds it since PR #977.
 	for key in ["linux.release.x86_64", "windows.release.x86_64", "macos.release"]:
 		assert_true(cfg.has_section_key("libraries", key), "a %s library is declared" % key)
 
@@ -662,3 +664,19 @@ func _test_native_release_flight_wired() -> void:
 	assert_false(BootWiringScript.playtest_allowed(false, false), "a shipped release build ignores --playtest-bot")
 	var md := FileAccess.get_file_as_string("res://docs/perf/playtest-baseline.md")
 	assert_true(md.contains("Release export (template_release)"), "playtest-baseline.md has a release column")
+
+## Phase 398 — the recorded reason there is no arm64 parity job (native/README.md) holds while no arm64 library is listed.
+func _test_native_no_fused_math() -> void:
+	var build := FileAccess.get_file_as_string("res://native/SConstruct")
+	assert_true(build.contains("-ffp-contract=off"), "multiply-adds are not fused, so the last bit matches GDScript")
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://native/nihon_native.gdextension"), OK, "the extension file reads")
+	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
+	var arm_job := RegEx.create_from_string("(?m)^[^#\\n]*ubuntu-24\\.04-arm")
+	var mac_runner := RegEx.create_from_string("(?m)^[^#\\n]*\\bmacos-")
+	var release := FileAccess.get_file_as_string("res://.github/workflows/release.yml")
+	for key in cfg.get_section_keys("libraries"):
+		# A key that names no x86 covers arm64 too. The one exception: the macOS keys, while no workflow builds macOS.
+		if key.contains("x86") or (key.begins_with("macos") and mac_runner.search(ci) == null and mac_runner.search(release) == null):
+			continue
+		assert_true(arm_job.search(ci) != null, "%s has a parity job" % key)

@@ -162,6 +162,7 @@ var _hp_label: Label = null
 ## fed the same way). It holds the local bucket "player" only; the host owns the damage.
 var _status_view := StatusEffects.new()
 var _status_label: Label = null
+var extra_status: Callable   # Phase 341 — `() -> String`: the running food and potion effects, after the status line
 ## Phase 175 — one icon per active status effect, under the status text (top-right).
 var _status_icons: HBoxContainer = null
 var _status_icon_signature: String = ""
@@ -277,7 +278,8 @@ func _on_locale_changed(_locale: String) -> void:
 func _update_status_label() -> void:
 	var active := status_effects_active()
 	if _status_label != null:
-		_status_label.text = status_line(active)
+		var extra := str(extra_status.call()) if extra_status.is_valid() else ""
+		_status_label.text = status_line(active) + (", " if extra != "" and not active.is_empty() else "") + extra
 	_refresh_status_icons(active)
 
 ## Phase 175 — the HUD status row: the icon of each active effect, in the order of the text line.
@@ -528,7 +530,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# X key → work the nearest body with the tool in hand; Z key → carry it, or put the carried one down.
 	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_X or event.keycode == KEY_Z):
 		_try_carcass(event.keycode == KEY_X)
-	if not _interact.handle(event, _alive): InteractInput.try_cast(event, _alive, inventory_slice, get_facing())   # Phase 311: E picks up, opens a station, a chest or a door; Phase 322: or casts a held rod
+	if not _interact.handle(event, _alive) and not InteractInput.try_cast(event, _alive, inventory_slice, get_facing()):   # Phase 311: E picks up, opens a station, a chest or a door; Phase 322: or casts a held rod
+		InteractInput.try_use(event, _alive)   # Phase 341: or eats or drinks what the selected box holds
 	if InputLabels.is_bare_action_press(event, InputLabels.TOGGLE_EQUIPMENT):   # Phase 279: T strips/re-dons all gear
 		GameBus.character_equipment_toggle_requested.emit()
 
@@ -1104,6 +1107,8 @@ func set_respawn_world_pos(wp: Dictionary) -> void:
 ## Phase 185 — the exact `{chunk, local}` a respawn lands on instead of `respawn_world_pos` (the owner's
 ## bed), or `{}` for the original spawn. Set by the bed wiring.
 var respawn_target_fn: Callable = Callable()
+## Where the last respawn landed (bed or original spawn), `{}` for a float spawn point.
+var respawned_at: Dictionary = {}
 
 func _respawn() -> void:
 	_hp = max_hp
@@ -1120,6 +1125,7 @@ func _respawn() -> void:
 			var bc: Vector2i = target["chunk"]
 			var bl: Vector3 = target["local"]
 			spawn_pos = Vector3(bc.x * WorldPos.CHUNK_METERS + bl.x, bl.y, bc.y * WorldPos.CHUNK_METERS + bl.z)
+	respawned_at = target
 	if target.is_empty():
 		spawn_at(spawn_pos)
 	else:

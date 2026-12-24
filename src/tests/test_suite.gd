@@ -65,6 +65,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/structure_limits_tests.gd",
 	"res://src/tests/suites/chest_tests.gd",
 	"res://src/tests/suites/fishing_tests.gd",
+	"res://src/tests/suites/consumable_tests.gd",   # Phase 341
 	"res://src/tests/suites/writing_tests.gd",
 	"res://src/tests/suites/barber_tests.gd",
 	"res://src/tests/suites/creature_exact_tests.gd",
@@ -141,6 +142,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/registry_signing_tests.gd",   # Phase 299
 	"res://src/tests/suites/host_tls_tests.gd",   # Phase 323
 	"res://src/tests/suites/join_key_tests.gd",   # Phase 228
+	"res://src/tests/suites/motion_guard_tests.gd",   # Phase 385
 	"res://src/tests/suites/key_backup_tests.gd",   # Phase 337
 	"res://src/tests/suites/character_import_tests.gd",   # Phase 230
 ]

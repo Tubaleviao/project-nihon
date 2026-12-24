@@ -12,6 +12,7 @@ const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
 const BouldersRules := preload("res://src/terrain/boulders_rules.gd")
 const ToolRefusal := preload("res://src/core/tool_refusal.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
@@ -817,8 +818,9 @@ func _compact_ops(tile: Vector2i) -> Array:
 ## defaulting an unrecognized or corrupt op to `remove` turns a damaged save into
 ## silent terrain damage, while a dropped op is inert — the only safe reading of an
 ## op this version does not understand.
-func _normalise_ops(ops: Array) -> Array:
+func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
 	var out: Array = []
+	var dropped := 0
 	for op in ops:
 		if not (op is Dictionary):
 			continue
@@ -834,6 +836,9 @@ func _normalise_ops(ops: Array) -> Array:
 			continue
 		if kind != "add" and kind != "remove":
 			continue
+		if not VoxelConsts.edit_height_ok(o.get("bottom", 0.0)) or not VoxelConsts.edit_height_ok(o.get("top", 0.0)):
+			dropped += 1   # Phase 398
+			continue
 		var entry := {
 			"op":     kind,
 			"bottom": float(o.get("bottom", 0.0)),
@@ -848,6 +853,8 @@ func _normalise_ops(ops: Array) -> Array:
 					and VoxelShape.taggable().has(fill):
 				entry["fill"] = fill
 		out.append(entry)
+	if dropped > 0:
+		s.Diag.warn("VoxelSlice: %d edit(s) of tile '%s' name a height outside the world — dropped" % [dropped, tile_key])
 	return out
 
 ## Apply a block edit's terrain mutation (tile resolution + run edit + chunk
@@ -988,6 +995,9 @@ func _apply_settle(position: Vector3, normal: Vector3, material: String) -> Dict
 	var from_top := normal.x
 	var to_bottom := normal.y
 	var height := from_top - from_bottom
+	# Phase 398: the host names all three heights; NaN passes every comparison below, so check them first.
+	if not VoxelConsts.edit_height_ok(from_bottom) or not VoxelConsts.edit_height_ok(from_top) or not VoxelConsts.edit_height_ok(to_bottom):
+		return { "applied": false }
 	if height <= 0.0 or to_bottom >= from_bottom or to_bottom < s.BEDROCK_DEPTH or from_top > s.build_ceiling() or material == "":
 		return { "applied": false }
 	if not s.is_granular(material):
