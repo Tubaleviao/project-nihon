@@ -1277,12 +1277,11 @@ win.friends,Friends,Amigos
 dock.friends,Friends,Amigos
 options.friend_toasts,Show when friends come online or leave,Avisar quando amigos entram ou saem
 win.barber,Barber,Barbeiro
-ui.barber_open,Barber,Barbeiro
 ui.barber_styles,Hair style (scissors and a Stylist Bench),Estilo de cabelo (tesoura e uma Banca de Estilista)
 ui.barber_colors,Hair colour (a dye of its family),Cor do cabelo (uma tintura da família)
 barber.refused.needs_scissors,You need scissors to change your hair style.,Você precisa de uma tesoura para mudar o estilo do cabelo.
 barber.refused.needs_dye,You need the matching hair dye to change your hair colour.,Você precisa da tintura certa para mudar a cor do cabelo.
-barber.refused.needs_stylist_bench,You need to be at the {0} to change your hair style.,Você precisa estar em: {0} para mudar o estilo do cabelo.
+barber.refused.needs_stylist_bench,You need to be at the {0} to change your hair.,Você precisa estar em: {0} para mudar o cabelo.
 barber.refused.unknown_style,That hair style is not available.,Esse estilo de cabelo não está disponível.
 barber.refused.unknown_color,That hair colour is not available.,Essa cor de cabelo não está disponível.
 barber.refused.unknown_kind,That hair change is not available.,Essa mudança de cabelo não está disponível.

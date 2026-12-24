@@ -459,11 +459,6 @@ func build_equipment_content() -> Control:
 	sl._character_grid = GridContainer.new()
 	sl._character_grid.columns = sl.INVENTORY_COLUMNS
 	vbox.add_child(sl._character_grid)
-	var barber: Button = Button.new()   # Phase 236 — the Barber window, from the Character window
-	barber.name = "BarberButton"
-	barber.text = sl.I18n.t("ui.barber_open")
-	barber.pressed.connect(func() -> void: sl.open_window(sl.WINDOW_BARBER))
-	vbox.add_child(barber)
 	return vbox
 
 func _build_ui() -> void:

@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,35 +39,34 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 3 | 375 | The Barber opens only at a Stylist Bench |
-| 4 | 376 | Your bed and your benches on the world map |
-| 5 | 377 | A dead creature lies on its side |
-| 6 | 378 | A skinned carcass leaves its bones |
-| 7 | 379 | A smaller head |
-| 8 | 380 | A forge that looks like a forge |
-| 9 | 381 | Tools and weapons held the way they are held |
-| 10 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 11 | 390 | Shared state stays bounded |
-| 12 | 391 | A clan's chests and doors belong to the clan |
-| 13 | 392 | A server list you can trust |
-| 14 | 393 | Gates that gate |
-| 15 | 394 | Keys and handshakes, hardened |
-| 16 | 395 | Traders see their pack after a trade |
-| 17 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 18 | 397 | Client strings are throttled and parsed safely |
-| 19 | 399 | Workflow hygiene |
-| 20 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 21 | 338 | Farming: tilled soil, seeds and a harvest |
-| 22 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 23 | 348 | Creatures keep hours: day, night and dusk activity |
-| 24 | 350 | Light in the dark: torches, campfires and lanterns |
-| 25 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 26 | 345 | Blocking players and letters to offline friends |
-| 27 | 346 | Rebind every control from the controls window |
-| 28 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 29 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 30 | 351 | Signs: placed boards that carry a short text |
-| 31 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 376 | Your bed and your benches on the world map |
+| 2 | 377 | A dead creature lies on its side |
+| 3 | 378 | A skinned carcass leaves its bones |
+| 4 | 379 | A smaller head |
+| 5 | 380 | A forge that looks like a forge |
+| 6 | 381 | Tools and weapons held the way they are held |
+| 7 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 8 | 390 | Shared state stays bounded |
+| 9 | 391 | A clan's chests and doors belong to the clan |
+| 10 | 392 | A server list you can trust |
+| 11 | 393 | Gates that gate |
+| 12 | 394 | Keys and handshakes, hardened |
+| 13 | 395 | Traders see their pack after a trade |
+| 14 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 15 | 397 | Client strings are throttled and parsed safely |
+| 16 | 399 | Workflow hygiene |
+| 17 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 18 | 338 | Farming: tilled soil, seeds and a harvest |
+| 19 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 20 | 348 | Creatures keep hours: day, night and dusk activity |
+| 21 | 350 | Light in the dark: torches, campfires and lanterns |
+| 22 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 23 | 345 | Blocking players and letters to offline friends |
+| 24 | 346 | Rebind every control from the controls window |
+| 25 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 26 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 27 | 351 | Signs: placed boards that carry a short text |
+| 28 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -719,7 +718,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 372 | Every gathered item shows in the chat | Done |
 | 373 | A small sign when experience is earned | Done |
 | 374 | Respawn moves to the game options | Done |
-| 375 | The Barber opens only at a Stylist Bench | Open |
+| 375 | The Barber opens only at a Stylist Bench | Done |
 | 376 | Your bed and your benches on the world map | Open |
 | 377 | A dead creature lies on its side | Open |
 | 378 | A skinned carcass leaves its bones | Open |
@@ -2902,6 +2901,11 @@ inside a 648 px viewport. The playtest bot sends the command itself, as before. 
 Owner's request, 2026-12-21: the Barber button should not be in the Character window; the barber is reached only at a
 built Stylist Bench. Today the Character sheet has a `BarberButton` (`ui_sheet_hud.gd`, `ui.barber_open`) beside E at
 the bench (`ui_crafting.gd`).
+
+**Done (2026-12-23):** the Character sheet has no Barber button, and the Barber window opens only from a Stylist Bench
+used with E; walking out of its reach closes it. The host asks for the bench for a dye's colour as well as for a style
+(`needs_stylist_bench`, nothing consumed), and the window greys the colours away from one. Tests: `barber_tests.gd` and
+the harness step `barber_color_synced`, whose host now stands a bench beside the client.
 
 - The Character sheet loses the Barber button. E at a placed Stylist Bench is the only way the Barber window opens,
   and walking out of reach closes it (as the crafting windows).

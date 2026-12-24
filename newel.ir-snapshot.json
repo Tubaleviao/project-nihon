@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:0c09308d2382384b72922d6bd890d2ea9c8ffe9fa32f2fc2c80cf703ad2a390b",
+  "schemaHash": "sha256:8991e537f30b7f49e61b0fa0b2b877bedb323e1efedd2bc6bebdb0ede06a6917",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -55469,7 +55469,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with the dye of its colour family. The host checks the item and the bench in reach and updates the look.",
+        "description": "Changing a hair style or colour after creation: a style with scissors, a colour with the dye of its colour family, both at a placed Stylist Bench. The host checks the item and the bench in reach and updates the look.",
         "goal": "A look is changed by crafted tools, never by a free menu (Phase 236)",
         "fields": {
           "id": {
@@ -55551,7 +55551,7 @@
             "name": "dye",
             "description": "Change the hair colour to one the creation screen offers",
             "rules": [
-              "Needs the dye of the colour's family in the pack",
+              "Needs the dye of the colour's family in the pack and a Stylist Bench within station reach",
               "One dye is used up"
             ],
             "auth": {
