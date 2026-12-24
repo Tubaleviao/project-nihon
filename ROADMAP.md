@@ -2988,8 +2988,8 @@ with a modest head (the owner's reference: Ragnarok Online's character proportio
 `fabric/gameplay/characters/appearances.js`).
 
 **Done (2026-12-22).** `headScale` is 1.7 and `CHIBI_RANGE` 0.22 to 0.28, so the head is 0.25 of the figure.
-`AvatarBuilder` scales the head mesh to the ratio its body's preset gives (`CreationRules.head_fit`), and the hair with
-it, so placeholder and production heads both follow the fabric without being remodelled, and characters saved with the
+`AvatarBuilder` scales the head mesh to the presets' mean ratio (`CreationRules.body_head_ratio`, `head_fit`; one head
+size for both genders, since the rig bodies do not apply a preset's `height`), and the hair with it, so placeholder and production heads both follow the fabric without being remodelled, and characters saved with the
 old proportions get the new head too. The camera orbits a fixed point 2.0 m above the feet, over the head before and
 after, so it did not change.
 

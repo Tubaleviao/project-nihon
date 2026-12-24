@@ -115,7 +115,7 @@ class Doll extends SubViewportContainer:
 		pivot = Node3D.new()
 		viewport.add_child(pivot)
 		var cam := Camera3D.new()
-		cam.position = Vector3(0.0, 0.95, 3.1)
+		cam.position = Vector3(0.0, 0.7, 3.1)
 		cam.fov = 38.0
 		viewport.add_child(cam)
 		var sun := DirectionalLight3D.new()

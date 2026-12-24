@@ -320,17 +320,24 @@ static func head_ratio(props: Dictionary) -> float:
 	return float(lm["head_size"]) / float(lm["head_top"])
 
 
-## Phase 379 — the head ratio of a creation body (`chibi_body_m`), from the preset that wears it, so every view and
-## every saved character draws the size the fabric says now. 0 when no preset wears the body.
+## Phase 379 — the head ratio of a creation body (`chibi_body_m`), from the presets as the fabric says now, so every
+## view and every saved character draws that size. It is the mean over the genders: the rig bodies do not apply a
+## preset's `height`, so a per-preset ratio would draw the taller preset with the smaller head and the shorter figure.
+## 0 when no preset wears the body.
 static func body_head_ratio(body: String) -> float:
 	var d := data()
 	if d == null or body == "":
 		return 0.0
+	var sum := 0.0
+	var count := 0
+	var worn := false
 	for g in d.get("genders"):
 		var res := preset(str(g))
-		if res != null and str(res.get("body")) == body:
-			return head_ratio(res.get("proportions"))
-	return 0.0
+		if res != null:
+			sum += head_ratio(res.get("proportions"))
+			count += 1
+			worn = worn or str(res.get("body")) == body
+	return sum / count if worn else 0.0
 
 
 ## The scale that makes a head mesh `ratio` of the whole figure's height. The mesh stands on a joint `joint_y` above
