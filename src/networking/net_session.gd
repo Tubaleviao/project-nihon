@@ -464,7 +464,7 @@ func send_teleport(peer_id: int, position: Dictionary) -> bool:
 	teleport_due_ms[peer_id] = _last_due_ms   # Phase 320: the landing deadline starts when it leaves the link
 	if position.get("chunk") is Vector2i and position.get("local") is Vector3:
 		sl._teleport_pending[peer_id] = { "pos": sl.WorldPos.normalized(position), "msec": Time.get_ticks_msec() }
-		sl._m2.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
+		sl._m2.motion.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
 	return true
 
 func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: Dictionary = {}) -> void:
@@ -904,6 +904,9 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 37 — a creature struck US on the host's authoritative simulation. The
 			# local body is the one that takes the hit, so the target is the local bucket
 			# id the bus has always used for it.
+			var after := float(payload.get("hp", -1.0))
+			if after >= 0.0:
+				GameBus.player_hp_synced.emit(after + float(payload.get("damage", 0.0)))   # what the host held before the hit
 			GameBus.player_damaged.emit(
 				float(payload.get("damage", 0.0)),
 				str(payload.get("attacker_id", "")),
