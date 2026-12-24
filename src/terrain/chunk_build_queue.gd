@@ -805,9 +805,9 @@ func flush_gen_write(entry: Dictionary) -> bool:
 func _note_cost(entry: Dictionary) -> void:
 	if entry.is_empty():
 		return
-	flush_gen_write(entry)
 	if bool(entry.get("superseded", false)):
-		return
+		return   # Phase 388: a later dispatch owns the mesh and the map; this build may have read the generator before a record landed
+	flush_gen_write(entry)
 	var result: Array = entry["result"]
 	if result.size() > 2 and result[0] is Dictionary and int((result[0] as Dictionary).get("lod", VoxelCoarse.FULL)) == VoxelCoarse.FULL:
 		remesh.note_cost(str(entry["key"]), int(result[2]))
@@ -827,6 +827,22 @@ func on_chunk_recorded(chunk_pos: Vector2i, canon: Vector2i, rec: Dictionary) ->
 	if sl.tree_slice != null and sl.tree_slice.has_method("on_chunk_recorded"):
 		sl.tree_slice.on_chunk_recorded(canon)
 	rebuild_coarse_around(chunk_pos, rec)
+
+## Client: the host's snapshot brought new ground records for `changed` and dropped those of `pruned` (canonical chunks).
+## Phase 388 — each one rebuilds whether it is built or still on a worker: a build in flight may have read the generator
+## before the record landed, so it is superseded, and the map a neighbour guessed for the chunk is dropped with it.
+## #614 — a record that moved a chunk's edge off the generator also rebuilds the coarse chunks round it, each once.
+func on_records_synced(changed: Array, pruned: Array) -> void:
+	var asked := {}
+	for c: Vector2i in changed + pruned:
+		if asked.has(c):
+			continue
+		asked[c] = true
+		if sl.voxel_slice != null and sl.voxel_slice.get("_guess_heightmaps") is Dictionary:
+			sl.voxel_slice._guess_heightmaps.erase(sl._chunk_key(c))
+		sl.request_rebuild(c)
+	for c: Vector2i in changed:
+		rebuild_coarse_around(c, ChunkRecords.get_record(TerrainSliceScript.wrap_chunk(c)), asked)
 
 ## #614 — a coarse chunk caps the corners on its edge with its neighbours' border tiles (`VoxelCoarse.edge_tops`),
 ## read once when it was built. An unrecorded neighbour's tiles come from the plain generator, and a record

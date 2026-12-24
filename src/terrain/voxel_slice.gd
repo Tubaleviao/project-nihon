@@ -609,10 +609,10 @@ static func build_runs(chunk_pos: Vector2i, heightmap: Array, input: Dictionary)
 			BouldersRules.thin_runs(native["runs"], func(xz: Vector2) -> String: return blended_biome(xz, bm, biome_of(xz, bm)))
 			return native
 	return build_runs_gd(chunk_pos, heightmap, input)
-## Phase 168 — what the native `build_runs` cannot read itself, snapshotted once (fabric tables are fixed
-## after boot) and warmed from `_ready`; `NativeBuilder.memo` fills it under a lock for a worker that gets there first.
+## Phase 168 — what the native `build_runs` cannot read itself, snapshotted once per planet size (Phase 388: a loaded world
+## may have another than the boot one) and warmed from `_ready`; `NativeBuilder.memo` fills it under a lock for a worker that gets there first.
 static func native_runs_cfg() -> Dictionary:
-	return NativeBuilder.memo("build_runs", _make_native_runs_cfg)
+	return NativeBuilder.memo("build_runs:%d" % TerrainSlice.circumference_chunks(), _make_native_runs_cfg)
 
 static func _make_native_runs_cfg() -> Dictionary:
 	OreField.warm()
