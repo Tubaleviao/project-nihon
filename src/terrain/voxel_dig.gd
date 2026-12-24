@@ -114,15 +114,38 @@ func _on_credit_synced(owner_id: String, slabs: Dictionary) -> void:
 func set_client_credit(slabs: Dictionary) -> void:
 	_client_credit = slabs.duplicate()
 
-## Phase 370 — host: what placing one slab of `material` takes from the pack, `{ need, remainder }`: a whole item, or for a
+## Phase 370 — host: what placing `slabs` slabs of `material` takes from the pack, `{ need, remainder }`: a whole item, or for a
 ## material counted by a larger unit its share of one, the rest of the last item broken into staying in the player's remainder.
-func place_cost(player_id: String, material: String) -> Dictionary:
+func place_cost(player_id: String, material: String, slabs: int = 1) -> Dictionary:
 	var uc := unit_cells(material)
 	if uc <= 1.0:
-		return { "need": 1, "remainder": -1.0 }
+		return { "need": slabs, "remainder": -1.0 }
 	var have := float(_remainders_of(player_id).get(material, 0.0))
-	var need := maxi(int(ceilf(1.0 / uc - have - EPS)), 0)
-	return { "need": need, "remainder": clampf(have + float(need) - 1.0 / uc, 0.0, 1.0 - EPS) }
+	var share := float(slabs) / uc
+	var need := maxi(int(ceilf(share - have - EPS)), 0)
+	return { "need": need, "remainder": clampf(have + float(need) - share, 0.0, 1.0 - EPS) }
+
+## Phase 370 — host: pay `{ material: slabs }` from `inventory` and the player's remainder (a repair). All or nothing.
+func pay_slabs(player_id: String, inventory: Node, cost: Dictionary) -> bool:
+	var before := _remainders_of(player_id)
+	var after := before.duplicate()
+	var items: Dictionary = {}
+	for m in cost:
+		var c := place_cost(player_id, str(m), int(cost[m]))
+		var need := int(c["need"])
+		if need > 0:
+			if int(inventory.get_item_count(str(m))) < need:
+				return false
+			items[m] = need
+		if float(c["remainder"]) >= 0.0:
+			after[m] = float(c["remainder"])
+	# The rest of an item is credited before it leaves the pack, so its hotbar box stays.
+	if after != before:
+		_store_remainders(player_id, after)
+	if not items.is_empty() and not inventory.consume_items(items):
+		_store_remainders(player_id, before)
+		return false
+	return true
 
 func keep_remainder(player_id: String, material: String, remainder: float) -> void:
 	if remainder < 0.0:
