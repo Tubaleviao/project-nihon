@@ -141,6 +141,8 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		quantity = int(plan["quantity"])   # the share the block's durability and the dismantler's skill allow
 	elif not natural and verdict == "destroy":
 		quantity = 0   # a destroyer gets nothing (`StructureDurability.destroyerGets`)
+	# Phase 370: one soil slab is worked ground even when it completes no item.
+	var part_item := vein.is_empty() and quantity > 0 and VoxelDig.unit_cells(material) > 1.0
 	if vein.is_empty():
 		quantity = _dig.bank_slabs(player_id, material, quantity)   # Phase 370: a slab of soil is part of an item
 	s._append_edit(tile, { "op": "remove", "bottom": span["bottom"], "top": span["top"] })
@@ -173,16 +175,19 @@ func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: Str
 		GameBus.block_mined.emit(material, quantity, pos)
 	# Phase 124 — only a natural yield that reached the pack counts as gathering; a
 	# placed block mined back would otherwise be a research-point farm.
-	if natural and banked:
-		GameBus.resource_gathered.emit(player_id, material, quantity)
+	var worked := VoxelDig.slabs_worked(material, 1, quantity, quantity if banked else 0) if part_item \
+		else (quantity if banked else 0)
+	if natural and worked > 0:
+		GameBus.resource_gathered.emit(player_id, material, worked)
 	# Phase 207 — work grows the worker's skill: a gathered natural yield by its material's family, once per
 	# unit banked, a dismantled block as dismantling (a destroyed one grows nothing). A block its own placer
 	# takes apart again is an undo: the build XP it earned comes back off and no dismantle XP is granted, so
 	# placing and dismantling one block over and over grows nothing (as Phase 124 keeps a placed block mined
 	# back from counting as gathering).
 	if s.is_authoritative:
-		if natural and banked:
-			WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(material), quantity * VoxelDig.slabs_per_item(material))
+		if natural:
+			if worked > 0:
+				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(material), worked)
 		elif verdict == "dismantle":
 			var worker := str(plan.get("player_id", player_id))
 			if worker != "" and str(plan.get("placed_by", "")) == worker:
@@ -375,9 +380,15 @@ func place_block(world_pos: Vector3, normal: Vector3, material: String = "", pla
 		return false
 	if inventory != null and inventory.has_method("drop_item"):
 		var cost: Dictionary = _dig.place_cost(player_id, chosen)   # Phase 370: a slab of soil costs its share of an item
-		if int(cost["need"]) > 0 and not inventory.drop_item(chosen, int(cost["need"])):
+		var need := int(cost["need"])
+		if need > 0 and inventory.has_method("get_item_count") and int(inventory.get_item_count(chosen)) < need:
 			return false
+		# The rest of the item is credited before it leaves the pack, so its hotbar box stays.
+		var before: Dictionary = _dig._remainders_of(player_id)
 		_dig.keep_remainder(player_id, chosen, float(cost["remainder"]))
+		if need > 0 and not inventory.drop_item(chosen, need):
+			_dig._store_remainders(player_id, before)
+			return false
 
 	s._append_edit(tile, { "op": "add", "bottom": span["bottom"], "top": span["top"], "material": chosen })
 	if s.structures != null:
@@ -1181,7 +1192,7 @@ func _on_place_requested(position: Vector3, normal: Vector3, player_id: String, 
 func _holds(material: String) -> bool:
 	var inv: Node = s.inventory_slice
 	return material != "" and inv != null and inv.has_method("get_item_count") \
-		and int(inv.get_item_count(material)) > s._predict.pending_places(material)
+		and int(inv.get_item_count(material)) * VoxelDig.slabs_per_item(material) + int(_dig.loose_credit().get(material, 0)) > s._predict.pending_places(material)
 
 ## Client-side application of a host-authoritative block edit (see block_changed).
 ## Delegates to the shared _apply_edit helper so host and client derive the same

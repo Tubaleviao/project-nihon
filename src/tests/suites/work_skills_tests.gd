@@ -114,8 +114,8 @@ func _test_each_kind() -> void:
 	var m: Dictionary = v.mine_block(at.call(10, 2.0), Vector3.UP, "p1")
 	assert_true(bool(m["success"]) and int(m["quantity"]) > 0, "p1 mines natural ground")
 	var row := WorkSkills.gather_row(str(m["material"]))
-	assert_eq(_gained(before, _xp(reg)), { "p1": { str(row["skill"]): int(row["xp"]) * int(m["quantity"]) * preload("res://src/terrain/voxel_dig.gd").slabs_per_item(str(m["material"])) } },
-		"mining %s grows %s once per slab the banked items stand for" % [m["material"], row["skill"]])
+	assert_eq(_gained(before, _xp(reg)), { "p1": { str(row["skill"]): int(row["xp"]) * int(m["quantity"]) } },
+		"mining %s grows %s once per slab dug, even the one that completes an item" % [m["material"], row["skill"]])
 
 	# Building: each placed block.
 	before = _xp(reg)

@@ -418,21 +418,31 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 		return fail
 	var inventory: Node = e.inventory_for(player_id)
 	var rem: Dictionary = d._remainders_of(player_id)
+	var rem_before := rem.duplicate()
 	var deplete: Dictionary = {}
 	var y_units: Dictionary = {}
 	var cuts := not (result["removes"] as Array).is_empty()
+	var cut_volume: Dictionary = {}
 	if cuts and kind == "flatten":
 		var y: Dictionary = d.yield_of(result, rem)
 		rem = y["remainders"]
 		deplete = y["deplete"]
 		y_units = y["units"]
+		cut_volume = (result["volume"] as Dictionary).duplicate()   # `_named` rewrites `result` below
 	var fill := ""
 	var cells := -1
 	var spent: Dictionary = {}
 	if int(result["added"]) > 0 and kind != "smooth":
 		var sp := spend_plan(inventory, rem, int(result["added"]), kind == "flatten")
-		if not sp.is_empty() and int(sp["need"]) > 0 and not inventory.consume_items({ sp["material"]: int(sp["need"]) }):
-			sp = {}
+		if not sp.is_empty() and int(sp["need"]) > 0:
+			# Phase 370: the rest of the item is credited before the item leaves the pack, so its box stays on the bar.
+			var before: Dictionary = d._remainders_of(player_id)
+			var credited := before.duplicate()
+			credited[sp["material"]] = float(sp["remainder"])
+			d._store_remainders(player_id, credited)
+			if not inventory.consume_items({ sp["material"]: int(sp["need"]) }):
+				sp = {}
+			d._store_remainders(player_id, before if sp.is_empty() else credited)
 		if sp.is_empty():
 			_short(player_id)
 			if kind == "fill" or not cuts:
@@ -449,10 +459,16 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 		result = _named(result, fill, cells)
 	if is_empty_result(result) or (tool_name != "hands" and inventory != null and inventory.has_method("use_item") \
 			and not inventory.use_item(tool_name, "dig")):
+		if not spent.is_empty():
+			var back: Dictionary = d._remainders_of(player_id)
+			back.erase(fill)
+			if rem_before.has(fill):
+				back[fill] = rem_before[fill]
+			d._store_remainders(player_id, back)
 		for m in spent:
 			inventory.add_item(str(m), int(spent[m]))   # the fill back: a refused op costs nothing
 		return fail
-	var units := _bank_all(inventory, player_id, y_units, _centre_m(op))
+	var units := _bank_all(inventory, player_id, y_units, cut_volume, _centre_m(op))
 	_apply(op, result, deplete, e._edit_level(player_id), true)
 	d._store_remainders(player_id, rem)
 	if kind == "flatten":
@@ -473,10 +489,13 @@ func _short(player_id: String) -> void:
 	GameBus.system_message.emit("notice.ground_fill_short", [I18n.ref("item", fill_materials())], player_id)
 
 ## Bank a flatten's cut as a dig banks it; the units banked per material.
-func _bank_all(inventory: Node, player_id: String, units: Dictionary, at: Vector3) -> Dictionary:
+func _bank_all(inventory: Node, player_id: String, units: Dictionary, volume: Dictionary, at: Vector3) -> Dictionary:
 	var out: Dictionary = {}
 	for m in units:
 		var qty: int = int(units[m])
+		var cells := int(volume.get(m, 0))
+		if qty <= 0:
+			d._worked(player_id, str(m), VoxelDig.slabs_worked(str(m), cells, 0, 0))
 		if qty <= 0 or inventory == null or not inventory.has_method("add_item"):
 			continue
 		var banked: int = d._bank(inventory, str(m), qty)
@@ -485,9 +504,7 @@ func _bank_all(inventory: Node, player_id: String, units: Dictionary, at: Vector
 		if banked > 0:
 			out[m] = banked
 			GameBus.block_mined.emit(str(m), banked, at)
-			GameBus.resource_gathered.emit(player_id, str(m), banked)
-			if s.is_authoritative:
-				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked * VoxelDig.slabs_per_item(str(m)))
+		d._worked(player_id, str(m), VoxelDig.slabs_worked(str(m), cells, qty, banked))
 	return out
 
 ## Append the op's spans to the logs: every removed span, then every added one (a filled span names its `fill`), and

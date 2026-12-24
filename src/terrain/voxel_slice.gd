@@ -307,8 +307,8 @@ var chunk_manager: Node = null
 ## or rolled back, on the host's answer (`EditPrediction`). Set by game_root before _ready().
 var is_authoritative: bool = true
 
-## Material used by place_block; cycled via cycle_place_material(). Empty until
-## the player cycles onto a material they actually hold in inventory.
+## place_block's material (cycle_place_material()); empty until the player cycles onto one they can place.
+func loose_credit() -> Dictionary: return _edit._dig.loose_credit()   # Phase 370: { material: slabs } of broken items
 var _place_material: String = ""
 
 ## Phase 65 — season tint per biome (`set_season_tints`) and the terrain material each biome's

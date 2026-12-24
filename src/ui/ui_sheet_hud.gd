@@ -62,6 +62,8 @@ func _build_hud() -> void:
 	sl.hotbar.icon_loader = func(item_id: String) -> Texture2D: return sl._load_item_icon(sl.item_icon_key(item_id))
 	sl.hotbar.held_provider = func() -> Dictionary:
 		return sl.inventory_slice.get_contents() if sl.inventory_slice != null else {}
+	sl.hotbar.credit_provider = func() -> Dictionary:
+		return sl.voxel_slice.loose_credit() if sl.voxel_slice != null else {}
 	sl.hotbar.tier_provider = func() -> Dictionary:
 		return sl.crafting_slice.get_skills() if sl.crafting_slice != null else {}
 	sl.hotbar.weapon_provider = func() -> Array: return GearTiers.wielded_items(sl.character_slice, sl.inventory_slice)

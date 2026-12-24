@@ -625,6 +625,7 @@ tutorial.collapse,Hide the description,Ocultar a descrição
 tutorial.done,✓ Done,✓ Feito
 tutorial.counter,Step {0} of {1},Passo {0} de {1}
 hotbar.more_boxes,More boxes,Mais caixas
+hotbar.slabs_left,Slabs left from a broken item: {0},Lajes restantes de um item aberto: {0}
 chat.field,Chat,Conversa
 settlement.specialty.woodworker,woodworker,carpinteiro
 settlement.specialty.smith,smith,ferreiro

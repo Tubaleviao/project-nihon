@@ -35,6 +35,7 @@ var _local_remainder: Dictionary = {}
 func _init(slice: Node, edit: RefCounted) -> void:
 	s = slice
 	e = edit
+	GameBus.dig_credit_synced.connect(_on_credit_synced)
 
 # --- the fabric table ---------------------------------------------------------
 
@@ -76,6 +77,41 @@ static func unit_cells(material: String) -> float:
 ## per slab of ground worked, so counting soil by the shovelful changed the items only.
 static func slabs_per_item(material: String) -> int:
 	return maxi(1, roundi(unit_cells(material)))
+
+## Phase 370 — the slabs of ground worked that a yield of `qty` banked as `banked` stands for. Items of rock, ore and wood
+## are slabs; a loose material counts the `cells` cut (in full when the yield was under one item), less the share lost
+## to a full pack. Never derived from the items alone: a placed slab's remainder would pay out a whole item's XP.
+static func slabs_worked(material: String, cells: int, qty: int, banked: int) -> int:
+	if unit_cells(material) <= 1.0:
+		return banked
+	return cells if qty <= 0 else roundi(float(cells) * float(banked) / float(qty))
+
+## `{ material: whole slabs }` the remainders `rem` still pay for, of the materials counted by a larger unit.
+static func credit_slabs(rem: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for m in rem:
+		var uc := unit_cells(str(m))
+		var slabs := int(floorf(float(rem[m]) * uc + EPS * uc))
+		if uc > 1.0 and slabs > 0:
+			out[str(m)] = slabs
+	return out
+
+## `{ material: slabs }` this machine's player can still place: the host's own record, or what the host last sent.
+var _client_credit: Dictionary = {}
+
+func loose_credit() -> Dictionary:
+	return credit_slabs(_remainders_of("")) if s.is_authoritative else _client_credit
+
+func _on_credit_synced(owner_id: String, slabs: Dictionary) -> void:
+	if not is_instance_valid(s) or s._is_remote_actor(owner_id):
+		return
+	if not s.is_authoritative:
+		_client_credit = slabs.duplicate()
+	GameBus.inventory_changed.emit()   # the hotbar re-reads what can be placed
+
+## Host: the credit of `player_id`, sent to its owner.
+func push_credit(player_id: String) -> void:
+	GameBus.dig_credit_synced.emit(player_id, credit_slabs(_remainders_of(player_id)))
 
 ## Phase 370 — host: what placing one slab of `material` takes from the pack, `{ need, remainder }`: a whole item, or for a
 ## material counted by a larger unit its share of one, the rest of the last item broken into staying in the player's remainder.
@@ -342,8 +378,10 @@ func _store_remainders(player_id: String, rem: Dictionary) -> void:
 		var rec: Dictionary = registry.ensure_player(pid)
 		if not rec.is_empty():
 			rec["dig_remainder"] = rem
+			GameBus.dig_credit_synced.emit(pid, credit_slabs(rem))
 			return
 	_local_remainder[player_id] = rem
+	GameBus.dig_credit_synced.emit(player_id, credit_slabs(rem))
 
 # --- work time (Phase 259) -----------------------------------------------------------
 
@@ -409,7 +447,9 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 	var best_qty := 0
 	for m in y["units"]:
 		var qty: int = int(y["units"][m])
+		var cells := int(result["volume"].get(m, 0))
 		if qty <= 0:
+			_worked(player_id, str(m), slabs_worked(str(m), cells, 0, 0))
 			continue
 		var banked := 0
 		if inventory != null and inventory.has_method("add_item"):
@@ -419,9 +459,7 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 		if banked > 0:
 			banked_total += banked
 			GameBus.block_mined.emit(str(m), banked, world_pos)
-			GameBus.resource_gathered.emit(player_id, str(m), banked)
-			if s.is_authoritative:
-				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked * slabs_per_item(str(m)))
+		_worked(player_id, str(m), slabs_worked(str(m), cells, qty, banked))
 		if qty > best_qty:
 			best_qty = qty
 			best = str(m)
@@ -435,6 +473,14 @@ func dig(p: Dictionary, world_pos: Vector3, normal: Vector3, player_id: String) 
 	GameBus.block_changed.emit("dig", Vector3(c[0], c[1], c[2]) * 0.001, normal, encode(op, tool_name, y["deplete"]))
 	return { "success": true, "material": best, "quantity": best_qty, "position": world_pos, "player_id": player_id,
 		"units": y["units"], "banked": banked_total }
+
+## Phase 370 — research points and skill XP for `slabs` slabs of `material` dug.
+func _worked(player_id: String, material: String, slabs: int) -> void:
+	if slabs <= 0:
+		return
+	GameBus.resource_gathered.emit(player_id, material, slabs)
+	if s.is_authoritative:
+		WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(material), slabs)
 
 func _first_material(result: Dictionary) -> String:
 	var best := ""
