@@ -260,7 +260,8 @@ func _test_world_refusal() -> void:
 	GameBus.structure_resolved.disconnect(on_res)
 	assert_eq(placed, n, "a soil post stands one floor high")
 	assert_eq(reasons, ["too_many_floors"], "the block on the second floor is refused, and the builder is told why")
-	assert_eq(int(inv.get_item_count("Soil")), 1, "the refused block is not spent")
+	var uc := preload("res://src/terrain/voxel_dig.gd").unit_cells("Soil")   # Phase 370: slabs one item lays
+	assert_eq(int(inv.get_item_count("Soil")), n + 1 - ceili(float(n) / uc), "the post took its share of soil, the refused block nothing")
 	assert_true(is_equal_approx(v.column_top_at_tile(Vector2i(0, 0)), 2.0 + 0.125 * n), "and the world holds no block for it")
 	_free_rig(r)
 	v.free()

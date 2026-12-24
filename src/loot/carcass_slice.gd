@@ -102,6 +102,13 @@ func view_of(id: String) -> Dictionary:
 	return { "id": id, "creature": c["creature"], "position": c["position"], "entries": (c["entries"] as Array).duplicate(true),
 		"carrier": c["carrier"], "mode": c["mode"], "mass": c["mass"], "remaining": c["remaining"] }
 
+## The yield entries left on `id`, read in place: the caller must not change them.
+func entries_of(id: String) -> Array:
+	return _carcasses[id]["entries"] if _carcasses.has(id) else []
+
+func creature_of(id: String) -> String:
+	return str(_carcasses[id]["creature"]) if _carcasses.has(id) else ""
+
 ## Tick the decay clock; a body whose time ran out is removed (a carried one is dropped with it).
 func advance(delta: float) -> void:
 	for id in _carcasses.keys():

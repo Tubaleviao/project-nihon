@@ -87,7 +87,7 @@ func is_cancelled() -> bool:
 func _run() -> void:
 	var r := PlanetBake.ensure(str(plan.path), int(plan.seed), int(plan.w), int(plan.h), float(plan.circ), PlanetBake.RIVER_FLOW, "", report, int(plan.get("version", PlanetBake.BAKE_VERSION)), is_cancelled)
 	_mutex.lock()
-	_result = { "hash": r.hash, "loaded": r.loaded, "cancelled": bool(r.get("cancelled", false)) }
+	_result = { "hash": r.hash, "loaded": r.loaded, "cancelled": bool(r.get("cancelled", false)), "bake": r.bake }
 	_overall = 1.0
 	_done = true
 	_mutex.unlock()
@@ -97,7 +97,8 @@ func is_done() -> bool:
 	return bool(snapshot().done)
 
 
-## Join the thread (call once `is_done()`, or to abandon the job) and return { hash, loaded }.
+## Join the thread (call once `is_done()`, or to abandon the job) and return { hash, loaded, cancelled, bake }: the
+## bake itself, parsed and checked on the worker (Phase 387), so adopting it costs the main thread nothing.
 func finish() -> Dictionary:
 	if _thread != null:
 		_thread.wait_to_finish()

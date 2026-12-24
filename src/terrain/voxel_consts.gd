@@ -9,7 +9,16 @@ const STEP_HEIGHT := 0.125     # world units per quantised height step (smooth, 
 const BEDROCK_DEPTH := -96.0   # cannot mine below this — the world's floor
 ## Phase 211 — the fabric's `buildCeiling` default (9,400 m); `build_ceiling()` is what placement reads.
 const MAX_HEIGHT    := 9400.0
+## Phase 398 — the heights an edit read from a save or a packet may name: the world's floor to its ceiling, with room to
+## spare. The smooth mesher samples a column over its whole span, so an unchecked height from a damaged file asked for
+## a buffer of any size.
+const EDIT_MIN_Y := -100.0
+const EDIT_MAX_Y := 10000.0
 const FALLBACK_TERRAIN_COLOR := Color(0.35, 0.60, 0.28)
+
+## Phase 398 — true when `v` is a number an edit's height can be.
+static func edit_height_ok(v: Variant) -> bool:
+	return (v is float or v is int) and float(v) >= EDIT_MIN_Y and float(v) <= EDIT_MAX_Y   # false for NAN too
 
 ## Tile X wrapped into [-C*CHUNK_SIZE/2, C*CHUNK_SIZE/2) where C is the circumference in chunks.
 static func canonical_tile(tile: Vector2i) -> Vector2i:

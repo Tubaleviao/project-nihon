@@ -19,6 +19,11 @@ const DEATH_DEFAULT := "death"
 const DEATH_BACK := "death_back"
 const DEATH_FORWARD := "death_forward"
 const DEATH_SIDE := "death_side"
+## Phase 377 — which side a four-legged or long body rolls onto: its own left or right.
+const DEATH_SIDE_LEFT := "death_side_left"
+const DEATH_SIDE_RIGHT := "death_side_right"
+## The fabric's `skeleton` kinds that only ever fall onto a side.
+const SIDE_KINDS := ["QuadrupedSkeleton", "SerpentSkeleton"]
 
 
 ## Metres thrown: a light hit gives MIN_PUSH_M, a hit that takes all of `max_hp` gives MAX_PUSH_M, and
@@ -52,8 +57,13 @@ static func landing(pos: Vector3, killer_pos: Vector3, damage: float, max_hp: fl
 ## The death clip for a body facing `facing_yaw` (radians about +Y, a -Z-forward model) hit along the
 ## flat direction `hit_dir` (killer to body): struck from behind it falls on its face, from the front it
 ## is thrown backwards, from the side it falls sideways. No direction (a zero vector) is plain `death`.
-static func variant(hit_dir: Vector3, facing_yaw: float) -> String:
+## Phase 377 — a body of one of `SIDE_KINDS` rolls onto the side away from the blow, whatever its angle: hit from its
+## right it falls to the left. With nothing to tell the side (no direction, or straight along the body) it falls right.
+static func variant(hit_dir: Vector3, facing_yaw: float, skeleton_kind: String = "") -> String:
 	var flat := Vector3(hit_dir.x, 0.0, hit_dir.z)
+	if SIDE_KINDS.has(skeleton_kind):
+		var right := Basis(Vector3.UP, facing_yaw) * Vector3(1.0, 0.0, 0.0)
+		return DEATH_SIDE_LEFT if flat.dot(right) < -0.0001 else DEATH_SIDE_RIGHT
 	if flat.length_squared() < 0.000001:
 		return DEATH_DEFAULT
 	var forward := Basis(Vector3.UP, facing_yaw) * Vector3(0.0, 0.0, -1.0)

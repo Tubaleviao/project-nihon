@@ -63,7 +63,7 @@ const BedSlice := preload("res://src/world/bed_slice.gd")
 const SettlementWiring := preload("res://src/settlement/settlement_wiring.gd")
 const ClanWiring := preload("res://src/clan/clan_wiring.gd")
 const StructureWiring := preload("res://src/structure/structure_wiring.gd")
-const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd")
+const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const WritingWiring := preload("res://src/technology/writing_wiring.gd")
 const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
@@ -94,7 +94,7 @@ var _tutorial_wiring := TutorialWiring.new()
 var _settlement_wiring := SettlementWiring.new()
 var _clan_wiring := ClanWiring.new()
 var _structure_wiring := StructureWiring.new()
-var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new()   # Phase 322
+var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _consumable_wiring := ConsumableWiring.new()   # Phase 322
 var _station_wiring := StationWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
 var _writing_wiring := WritingWiring.new()
 var _crafting_wiring := CraftingWiring.new()
@@ -158,7 +158,7 @@ var _clans:       Node
 var _structures:  Node   # Phase 205 — the host's structure index (who owns each placed block)
 var _chests:      Node   # Phase 208 — chests and doors: owner, access mode, items and locks
 var _writing:     Node   # Phase 209 — books and blueprints: write what you know, read to learn
-var _barber:      Node   # Phase 236 — a hair style at a Stylist Bench with scissors, a colour with a dye
+var _barber:      Node   # Phase 236 — at a Stylist Bench: a hair style with scissors, a colour with a dye
 var _weather:     WeatherSlice
 ## Phase 129 — the host's status effects, ticked from the clock tick; null on a client.
 var _status:      StatusEffects
@@ -271,7 +271,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 

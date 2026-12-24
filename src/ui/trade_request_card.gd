@@ -111,7 +111,11 @@ func window_closed() -> void:
 func accept_pressed() -> void:
 	if sl.trade_slice == null or sl._active_trade_id == "":
 		return
-	sl.trade_slice.propose(sl._active_trade_id, "player", {}, { "hawk_feather": 10 })
+	# Phase 382: the player's first offer clears the accepts, so the merchant agrees again. A player is asked for nothing here.
+	var merchant: bool = "merchant" in sl.trade_slice.get_trade(sl._active_trade_id).get("parties", [])
+	sl.trade_slice.propose(sl._active_trade_id, "player", {}, { "hawk_feather": 10 } if merchant else {})
+	if merchant:
+		sl.trade_slice.accept(sl._active_trade_id, "merchant")
 	sl.trade_slice.accept(sl._active_trade_id, "player")
 	sl.refresh_trade()
 	sl.refresh_inventory()

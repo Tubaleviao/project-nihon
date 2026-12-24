@@ -797,16 +797,43 @@ DEATH_VARIANTS = [("death_back", DEATH_TIMES, _death(0, 1)),
                   ("death_side", DEATH_TIMES, _death(2, 1))]
 
 
-def _grounded_death(clips: list) -> None:
+def _rested_death(axis: int, sign: float, parts: list) -> dict:
+    """`_death` lifted by the body's own shape, so the lowest corner of `parts` rests on y = 0 at the end."""
+    turn = math.radians(sign * 85)
+    low = float("inf")
+    for _bone, c, s in parts:
+        for ax in (-1, 1):
+            for ay in (-1, 1):
+                side = c[0] + ax * s[0] / 2 if axis == 2 else -(c[2] + ax * s[2] / 2)
+                low = min(low, side * math.sin(turn) + (c[1] + ay * s[1] / 2) * math.cos(turn))
+    return {**_death(axis, sign), "Root:t": [(0, 0, 0), (0, -low / 2, 0), (0, -low, 0)]}
+
+
+# Phase 377 — four-legged and long bodies only ever roll onto a side: pitched 85 degrees they stood on the nose.
+def _side_variants(parts: list) -> list:
+    return [("death_side_left", DEATH_TIMES, _rested_death(2, 1, parts)),
+            ("death_side_right", DEATH_TIMES, _rested_death(2, -1, parts))]
+
+
+# The bird's forward fall rests on its beak instead of burying it; its spread wings carry the other two.
+BIRD_VARIANTS = [DEATH_VARIANTS[0], ("death_forward", DEATH_TIMES, _rested_death(0, -1, BIRD_PARTS)), DEATH_VARIANTS[2]]
+# A person's shoulder is wider than DEATH_LIFT_M: the sideways fall is lifted so the lower arm lies on the ground.
+PLAYER_SIDE_LIFT_M = 0.15
+PLAYER_VARIANTS = DEATH_VARIANTS[:2] + [("death_side", DEATH_TIMES, {
+    **_death(2, 1), "Root:t": [(0, 0, 0), (0, PLAYER_SIDE_LIFT_M / 2, 0), (0, PLAYER_SIDE_LIFT_M, 0)]})]
+
+
+def _grounded_death(clips: list, variants: list) -> None:
     """Lift the plain `death` to rest on the ground too, then add the variants."""
     for name, _times, channels in clips:
         if name == "death":
             channels["Root:t"] = [(0, 0, 0), (0, DEATH_LIFT_M / 2, 0), (0, DEATH_LIFT_M, 0)]
-    clips.extend(DEATH_VARIANTS)
+    clips.extend(variants)
 
 
-for _clips in (PLAYER_CLIPS, WOLF_CLIPS, BIRD_CLIPS, SERPENT_CLIPS):
-    _grounded_death(_clips)
+for _clips, _variants in ((PLAYER_CLIPS, PLAYER_VARIANTS), (BIRD_CLIPS, BIRD_VARIANTS),
+                          (WOLF_CLIPS, _side_variants(WOLF_PARTS)), (SERPENT_CLIPS, _side_variants(SERPENT_PARTS))):
+    _grounded_death(_clips, _variants)
 
 # Phase 159 — one clip per fabric Gesture (`fabric/gameplay/gestures.js`), on the player rig only. Poses
 # (sit, sit_ground, lie_down, kneel) end in the held position and the runtime holds the last key; the

@@ -625,8 +625,8 @@ func chop_tree(tree_id: String, player_id: String = "") -> Dictionary:
 		# Phase 260 — a felled tree also drops branches, the haft of every stone tool. A pack with room for
 		# the wood but not the branches still fells the tree; the branches are left.
 		var branches := StoneTools.fell_branches()
-		if branches > 0:
-			inventory.add_item(StoneTools.BRANCH, branches)
+		var kept: bool = branches > 0 and inventory.add_item(StoneTools.BRANCH, branches)
+		preload("res://src/chat/gathered.gd").tell(player_id, "fell", { wood: CHOP_YIELD, StoneTools.BRANCH: branches if kept else 0 }, { StoneTools.BRANCH: 0 if kept else branches })   # Phase 372
 	WorkSkills.grant(player_registry, player_id, WorkSkills.gather_row(wood), CHOP_YIELD)   # Phase 207 — per unit, as mining
 	_push_inventory(player_id)
 	_set_chopped(tree_id, _fall.yaw_for(tree_id, tpos, player_id))
