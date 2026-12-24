@@ -12,6 +12,8 @@ const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 signal closed
 ## Phase 327 — the Game tab's Controls button; the host of the window (the Esc menu) closes this window and opens the controls window.
 signal controls_requested
+## Phase 374 — the Game tab's Respawn button, confirmed; the Esc menu closes and the `/respawn` command goes out.
+signal respawn_requested
 
 const TABS := ["sound", "graphics", "game"]
 
@@ -21,6 +23,8 @@ var _labels: Array = []   # [{ node, key }] re-localized on a language switch
 var _language_button: Button = null
 var _close_button: Button = null
 var _controls_button: Button = null
+var _respawn_button: Button = null
+var _respawn_confirm: ConfirmationDialog = null
 var _key_ui: VBoxContainer = null   # Phase 337: Back up key / Restore key
 var _choices := {}   # setting key → OptionButton, its items re-localized on a language switch
 var _world_note: Label = null
@@ -34,6 +38,8 @@ var in_world := false:
 			_world_note.visible = v
 		if _controls_button != null:
 			_controls_button.visible = v
+		if _respawn_button != null:
+			_respawn_button.visible = v
 
 func _init() -> void:
 	name = "OptionsWindow"
@@ -156,6 +162,19 @@ func _build_game_extras(page: VBoxContainer) -> void:
 	_controls_button.pressed.connect(func() -> void: controls_requested.emit())
 	page.add_child(_controls_button)
 	_labels.append({ "node": _controls_button, "key": "controls" })
+	_respawn_button = Button.new()
+	_respawn_button.name = "respawn_button"
+	_respawn_button.focus_mode = Control.FOCUS_NONE
+	_respawn_button.visible = in_world
+	_respawn_button.pressed.connect(func() -> void: _respawn_confirm.popup_centered())
+	page.add_child(_respawn_button)
+	_labels.append({ "node": _respawn_button, "key": "respawn" })
+	_respawn_confirm = ConfirmationDialog.new()   # it kills the character: ask first
+	_respawn_confirm.name = "respawn_confirm"
+	_respawn_confirm.dialog_autowrap = true
+	_respawn_confirm.min_size = Vector2i(420, 0)
+	_respawn_confirm.confirmed.connect(func() -> void: respawn_requested.emit())
+	add_child(_respawn_confirm)
 	_key_ui = preload("res://src/ui/key_backup_ui.gd").new()   # Phase 337
 	page.add_child(_key_ui)
 
@@ -200,6 +219,10 @@ func relocalize() -> void:
 	if _key_ui != null:
 		_key_ui.relocalize()
 	_close_button.text = I18n.t("options.close")
+	_respawn_confirm.title = I18n.t("options.respawn")
+	_respawn_confirm.dialog_text = I18n.t("options.respawn_ask")
+	_respawn_confirm.ok_button_text = I18n.t("options.respawn")
+	_respawn_confirm.cancel_button_text = I18n.t("options.respawn_cancel")
 	for key in _choices:
 		var o: OptionButton = _choices[key]
 		var vals: Array = GameSettings.SPEC[key]["values"]

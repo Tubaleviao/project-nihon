@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,7 +40,6 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 373 | A small sign when experience is earned |
-| 2 | 374 | Respawn moves to the game options |
 | 3 | 375 | The Barber opens only at a Stylist Bench |
 | 4 | 376 | Your bed and your benches on the world map |
 | 5 | 377 | A dead creature lies on its side |
@@ -720,7 +719,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 371 | E skins a carcass | Done |
 | 372 | Every gathered item shows in the chat | Done |
 | 373 | A small sign when experience is earned | Open |
-| 374 | Respawn moves to the game options | Open |
+| 374 | Respawn moves to the game options | Done |
 | 375 | The Barber opens only at a Stylist Bench | Open |
 | 376 | Your bed and your benches on the world map | Open |
 | 377 | A dead creature lies on its side | Open |
@@ -2884,6 +2883,11 @@ The host grants XP in `PlayerRegistry.grant_skill_xp`; the client gets the `skil
 Owner's request, 2026-12-21: the respawn button should not be in the attributes window but in the game options menu.
 Today it is the first entry of the Character sheet's own row (`ui_sheet_hud.gd`, `structure.respawn_button`, sends
 `/respawn`).
+
+**Done (2026-12-23):** the options window's Game tab has a Respawn button, shown only in a world, that asks first
+(`options.respawn_ask`), then closes the Esc menu and sends the same `/respawn` line, so the host's cooldown and
+destination rules are untouched. The Character sheet keeps only the two build-as buttons. The Game tab is taller, still
+inside a 648 px viewport. The playtest bot sends the command itself, as before. Test: `pause_menu_tests.gd`.
 
 - The Character sheet loses the respawn button (the build-as buttons stay). The options window's Game tab gets a
   Respawn button, shown only in a world (as the Controls button), that asks to confirm, closes the menu and sends the

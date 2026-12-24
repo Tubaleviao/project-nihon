@@ -760,7 +760,6 @@ structure.refused.too_many_floors,"Its weakest material cannot carry another flo
 structure.refused.overhang_too_far,That reaches too far out from a support for its material.,Isso se projeta longe demais de um apoio para o seu material.
 structure.refused.span_too_long,That span is too long to hang unsupported in its material.,Esse vão é longo demais para ficar sem apoio nesse material.
 structure.refused.too_slender,Too tall for its footprint in this material: widen it or use a stronger one.,Alto demais para a base nesse material: alargue-a ou use um mais forte.
-structure.respawn_button,Respawn,Renascer
 structure.build_private,Build: private,Construir: privado
 structure.build_clan,Build: clan,Construir: clã
 chat.usage.respawn,/respawn — kill your character and respawn at your bed or the world spawn,/respawn — mata seu personagem e renasce na sua cama ou no ponto inicial do mundo
@@ -1296,3 +1295,6 @@ chat.gathered.line,Gathered: {0},Coletado: {0}
 chat.gathered.dropped,No room for: {0},Sem espaço para: {0}
 chat.gathered.partial,Gathered: {0} · no room for: {1},Coletado: {0} · sem espaço para: {1}
 options.gather_lines,Show what you gather in the chat,Mostrar no chat o que você coleta
+options.respawn,Respawn,Renascer
+options.respawn_ask,Respawn now? Your character dies here and comes back at your bed or the world spawn.,Renascer agora? Seu personagem morre aqui e volta na sua cama ou no ponto inicial do mundo.
+options.respawn_cancel,Cancel,Cancelar
