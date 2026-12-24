@@ -11,6 +11,31 @@ const AttributeRules := preload("res://src/character/attribute_rules.gd")
 static var local_xp: Dictionary = {}
 ## Whether a host sync has set `local_xp` (the first one only seeds it: no tier toasts for what was already earned).
 static var xp_known: bool = false
+## Whose XP `local_xp` is: another player's table (a switched character, another world) seeds again.
+static var xp_owner: String = ""
+
+## Phase 373 — the one way a fresh XP table of the local player `owner` comes in, on the host and on a client: it
+## replaces `local_xp`, emits `GameBus.own_skill_xp_gained` per skill that rose, and returns the skills that reached a
+## higher tier as [skill, tier] pairs for the caller to announce. The first table only seeds.
+static func take_xp(fresh: Dictionary, owner: String) -> Array:
+	var before := local_xp
+	var known := xp_known and xp_owner == owner
+	xp_known = true
+	xp_owner = owner
+	local_xp = fresh   # first, so the page a tier toast opens reads the new XP
+	var tiers: Array = []
+	if not known:
+		return tiers
+	for skill in fresh:
+		var was := int(before.get(skill, 0))
+		var now := int(fresh[skill])
+		if now <= was:
+			continue
+		GameBus.own_skill_xp_gained.emit(str(skill), now - was)
+		var tier := WorkSkills.tier_for_xp(now)
+		if SkillTiers.rank(tier) > SkillTiers.rank(WorkSkills.tier_for_xp(was)):
+			tiers.append([str(skill), tier])
+	return tiers
 
 ## A synced XP table, bounded.
 static func sanitize_xp(data: Variant) -> Dictionary:

@@ -65,6 +65,7 @@ const SPEC := {
 	"fight_numbers": { "tab": "game", "type": "bool", "default": true },  # Phase 312 — floating damage numbers
 	"hit_stop": { "tab": "game", "type": "bool", "default": true },       # Phase 287 — a landed hit freezes the attacker 40 ms
 	"friend_toasts": { "tab": "game", "type": "bool", "default": true },  # Phase 336 — a friend came online or left
+	"xp_sign": { "tab": "game", "type": "bool", "default": true },   # Phase 373 — the small sign when experience is earned
 	"gather_lines": { "tab": "game", "type": "bool", "default": true },   # Phase 372 — what the player gathers, in the chat
 }
 
