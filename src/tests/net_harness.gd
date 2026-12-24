@@ -213,7 +213,7 @@ static func steps() -> Array:
 		{ "name": "book_teaches_client", "compare": true }, { "name": "write_book_at_station", "compare": true },
 		{ "name": "mount_dismount", "compare": true },
 		{ "name": "self_respawn", "compare": true },
-		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true },
+		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "eat_cooked_fish", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "trade_tampered_refused", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true },
 	]
 
 ## The step names, comma-joined — the payload of the `plan` line the runner prints
@@ -365,8 +365,7 @@ func run(root: Node, role: String) -> void:
 	# and by what it renders to in THIS process's locale.
 	TranslationServer.set_locale("pt_BR" if role == "client" else "en")
 	GameBus.player_teleport.connect(_on_player_teleport)
-	# Phase 181 — the scenario creates characters through the intent, not the screen: a screen up from the
-	# first frame would hold the client's body for every step before the creation one.
+	# Phase 181 — characters are created through the intent: a screen up from the first frame would hold the client's body.
 	_root._creation_wiring.offered = true
 	GameBus.character_creation_resolved.connect(_on_creation_resolved)
 	print(format_line("ready", "ok", role))
@@ -488,6 +487,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().station_from_hotbar(self)
 	await LateSteps.new().station_craft(self)
 	await LateSteps.new().fish_catch_synced(self)   # Phase 322
+	await preload("res://src/tests/net_harness_eat.gd").new().eat_cooked_fish(self)   # Phase 341
 	await VehicleSteps.new().vehicle_crossing(self)
 	await LateSteps.new().predicted_edit(self)
 	await LateSteps.new().dig_brush_synced(self)
@@ -500,7 +500,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().pick_mines_rock(self)
 	await DigSteps.new().dig_ferrite_full(self)   # Phase 325
 	await LateSteps.new().market_names_seller(self)
-	await LateSteps.new().trade_request_moves(self)   # Phase 331
+	await LateSteps.new().trade_request_moves(self)   # Phase 331, then 382
 	await LateSteps.new().friend_request_received(self)   # Phase 330, then Phase 336's friends_list_offline
 	await LateSteps.new().character_roster(self)
 	await LateSteps.new().planet_bake_fetch(self)

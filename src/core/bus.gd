@@ -347,6 +347,13 @@ signal barber_resolved(player_id: String, kind: String, value: Variant, ok: bool
 signal lock_pick_started(player_id: String, station_id: String, seconds: float)
 signal lock_pick_resolved(player_id: String, station_id: String, reason: String, broke: bool)
 
+## Phase 341 — eat or drink one `item_id`. A client forwards it; the host binds the identity and checks the pack, the
+## cooldown and the rate (ConsumableSlice). `hotbar_use_requested` is the interact key with nothing else to act on.
+signal use_item_intent(item_id: String, player_id: String)
+signal hotbar_use_requested()
+## Phase 341 — this machine's player ate or drank (`use` "eat" or "drink"); `kind` runs for `seconds` (0 for at once).
+signal consumable_used(use: String, kind: String, seconds: float)
+
 ## Phase 322 — a fishing intent: `action` is "cast" (`args` { dx, dz }: the metres from the angler to the water, which
 ## the host checks against its own record of where they stand, the rod in their hand, the reach and the rate). A client
 ## forwards it; the host binds the identity (FishingSlice).
@@ -897,8 +904,9 @@ signal friend_presence_changed(friend_name: String, online: bool)
 ## (covers both propose and counter-offer).
 signal trade_propose_intent(trade_id: String, party: String, give: Dictionary, want: Dictionary)
 
-## Client → host: a non-authoritative slice wants to accept a trade.
-signal trade_accept_intent(trade_id: String, party: String)
+## Client → host: a non-authoritative slice wants to accept a trade. `seen_rev` is the revision of the partner's offer
+## it was looking at (Phase 382): the host refuses an accept of an offer that has changed since.
+signal trade_accept_intent(trade_id: String, party: String, seen_rev: int)
 
 ## Client → host: a non-authoritative slice wants to reject a trade.
 signal trade_reject_intent(trade_id: String, party: String)

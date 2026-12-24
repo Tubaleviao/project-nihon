@@ -1352,8 +1352,8 @@ static func _runs_equal(a: Array, b: Array) -> bool:
 static func _legacy_height_of(value: Variant) -> float:
 	return RegionStore.legacy_height_of(value)
 
-func _normalise_ops(ops: Array) -> Array:
-	return _edit._normalise_ops(ops)
+func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
+	return _edit._normalise_ops(ops, tile_key)
 
 func _apply_edit(action: String, position: Vector3, normal: Vector3, material: String, level: int = 1) -> Dictionary:
 	return _edit._apply_edit(action, position, normal, material, level)   # `level`: an EditRemesh level (1: not this player's)
