@@ -36,7 +36,7 @@ jobs:
   changes:
     name: Classify changed paths
     # `light` is true when every changed path is a roadmap file, a docs-only path (the list above) or a
-    # release bump: CHANGELOG.md, and project.godot when only its `config/version` line changed
+    # release bump: CHANGELOG.md, and project.godot, package.json and its lock when only the version changed
     # (`tools/version_only_change.sh`). The roadmap and the changelog still need `check_roadmap.js` and
     # `check_changelog.sh` (in `fabric`, which always runs), but not the suite, boots, harness, playtest,
     # stress or exports, so those skip. Anything unclear (a manual run, a new branch, a failed diff)
@@ -75,9 +75,9 @@ jobs:
                 assets/README.md|native/README.md|docs/DEVELOPMENT.md|docs/media/*) ;;
                 LICENSE|CONTRIBUTING.md|CODE_OF_CONDUCT.md|SECURITY.md|THIRD_PARTY.md|native/THIRD_PARTY.md) ;;
                 CHANGELOG.md) ;;
-                project.godot)
+                project.godot|package.json|package-lock.json)
                   if ! tools/version_only_change.sh "$base"; then
-                    light=false; echo "runs full CI: project.godot changes more than config/version"; break
+                    light=false; echo "runs full CI: $f changes more than the version"; break
                   fi ;;
                 *) light=false; echo "runs full CI: $f"; break ;;
               esac
@@ -627,6 +627,9 @@ jobs:
       - name: Check the stone-tool validation rejects bad tables
         run: node tools/check_stone_tools.js
 
+      - name: Check the consumables validation rejects bad tables (Phase 341)
+        run: node tools/check_consumables.js
+
       - name: Check the fishing validation rejects bad tables
         run: node tools/check_fishing.js
 
@@ -660,6 +663,11 @@ jobs:
           tools/check_changelog.sh --self-test
           tools/version_only_change.sh --self-test
           tools/check_changelog.sh
+
+      - name: Check package.json has the project version, the latest release or newer (Phase 400)
+        run: |
+          tools/check_version.sh --self-test
+          tools/check_version.sh
 
   net-harness:
     name: Two-client network harness (loopback ENet, ${{ matrix.address }})

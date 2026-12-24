@@ -90,6 +90,7 @@ gesture.sit_ground,Sit on the ground,Sentar no chão
 gesture.wave,Wave,Acenar
 hotbar.fewer,Fewer boxes,Menos caixas
 hotbar.hint_block,{0},{0}
+hotbar.hint_use,{0}  ·  food or drink,{0}  ·  comida ou bebida
 hotbar.hint_gear,{0}  ·  worn,{0}  ·  vestido
 hotbar.hint_skill,{0}{1},{0}{1}
 hotbar.key_taken,{0} is already used by the game — pick another key,{0} já é usada pelo jogo — escolha outra tecla
@@ -154,10 +155,16 @@ trade.none,No active trade.,Nenhuma troca ativa.
 trade.open,Trade {0} open.,Troca {0} aberta.
 trade.refused.busy,That player is already in a trade.,Esse jogador já está em uma troca.
 trade.refused.not_target,Only the invited player can accept this request.,Só o jogador convidado pode aceitar este pedido.
+trade.refused.changed,The other player changed their offer. Look again before you accept.,O outro jogador mudou a oferta. Confira de novo antes de aceitar.
+trade.refused.inventory_full,One side has no room for the goods.,Um dos lados não tem espaço para os itens.
+trade.refused.missing_goods,One side no longer holds what it offered.,Um dos lados não tem mais o que ofereceu.
 trade.refused.nobody,Nobody is near enough to trade with.,Ninguém está perto o bastante para trocar.
 trade.refused.not_open,This trade is not open yet.,Esta troca ainda não foi aberta.
+trade.refused.quantity,An offer needs whole quantities of at least 1.,Uma oferta precisa de quantidades inteiras de pelo menos 1.
 trade.refused.range,That player is too far away to trade.,Esse jogador está longe demais para trocar.
 trade.refused.self,You cannot trade with yourself.,Você não pode trocar consigo mesmo.
+trade.refused.unknown_item,That offer names an item that does not exist.,Essa oferta cita um item que não existe.
+trade.refused.want,An offer does not cover what the other side asked for.,Uma oferta não cobre o que o outro lado pediu.
 trade.rejected,Trade rejected.,Troca rejeitada.
 trade.request.accept,Accept,Aceitar
 trade.request.decline,Decline,Recusar
@@ -725,6 +732,20 @@ hud.loose.refused.taken,Someone already picked that up.,Alguém já pegou isso.
 hud.loose.refused.rate_limited,Not so fast.,Não tão rápido.
 hud.loose.refused.out_of_reach,Too far to pick that up.,Longe demais para pegar isso.
 hud.loose.refused.no_inventory,Your pack has no room for that.,Sua mochila não tem espaço para isso.
+hud.use.refused.cooldown,Not yet. Wait a little before the next one.,Ainda não. Espere um pouco antes do próximo.
+hud.use.refused.not_edible,You cannot eat or drink that.,Você não pode comer nem beber isso.
+hud.use.refused.spoiled,It has spoiled.,Estragou.
+hud.use.refused.rate,Not so fast.,Mais devagar.
+hud.use.refused.not_held,You have none left.,Você não tem mais nenhum.
+hud.use.refused.down,You are in no state to eat or drink.,Você não está em condições de comer ou beber.
+hud.use.refused.full,You are already in full health.,Sua vida já está cheia.
+hud.use.eat,You eat {0}.,Você come {0}.
+hud.use.drink,You drink {0}.,Você bebe {0}.
+hud.use.poisoned,{0} has gone bad. It poisons you.,{0} estragou e envenena você.
+hud.effect.heal_over_time,mending,recuperação
+hud.effect.regen,well fed,bem alimentado
+hud.effect.poison,poison,veneno
+ui.use,Use,Usar
 structure.refused.bad_args,Use /buildas private or /buildas clan.,Use /buildas private ou /buildas clan.
 structure.refused.no_structure,Stand at a structure you own.,Fique junto de uma estrutura sua.
 structure.refused.intact,It needs no repair.,Não precisa de reparo.
@@ -861,7 +882,7 @@ vehicle.refuse.occupied,Someone is aboard.,Há alguém a bordo.
 vehicle.refuse.cap,You have placed too many vessels. Pick one up first.,Você colocou embarcações demais. Recolha uma primeiro.
 vehicle.refuse.no_item,You have no raft or boat in your pack.,Você não tem jangada nem barco na mochila.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
-controls.row20,Interact with what the E prompt shows: pick up an item or open a station or chest (Shift+E picks a lock; Ctrl+E hits it),Interagir com o que o E mostra: pegar um item ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia)
+controls.row20,"Interact with what the E prompt shows: pick up an item or open a station or chest (Shift+E picks a lock; Ctrl+E hits it). With nothing there, eat or drink what the selected box holds","Interagir com o que o E mostra: pegar um item ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia). Sem nada ali, comer ou beber o que a caixa selecionada guarda"
 controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}
@@ -1147,6 +1168,7 @@ ui.work.craft.carpentry,carpentry,carpintaria
 ui.work.craft.alchemy,brewing,alquimia
 ui.work.craft.arcane,arcane forging,forja arcana
 ui.work.craft.tailoring,tailoring,costura
+ui.work.craft.cooking,cooking,culinária
 ui.work.gather.metal,mining metal,minerar metal
 ui.work.gather.stone,mining stone,minerar pedra
 ui.work.gather.wood,chopping wood,cortar madeira

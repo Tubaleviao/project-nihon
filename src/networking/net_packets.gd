@@ -7,6 +7,7 @@ const WorkRefusal := preload("res://src/core/work_refusal.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 var sl: Node
 ## Phase 228 — the keyed join's verifier (host): no intent but `key_hello` / `key_proof` is read from a peer it has
 ## not keyed.
@@ -787,8 +788,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var w_item: Variant = payload.get("item_id", "")
 			GameBus.writing_intent.emit(str(payload.get("action", "")).left(16), str(w_item).left(64) if w_item is String else "", writer)
-		"barber_intent":   # Phase 236 (net_barber.gd)
-			preload("res://src/networking/net_barber.gd").route(sl, sender, payload)
+		"barber_intent": preload("res://src/networking/net_barber.gd").route(sl, sender, payload)   # Phase 236
+		"use_item_intent": preload("res://src/networking/net_use_item.gd").route(sl, sender, payload)   # Phase 341
 		"tame_intent":
 			# Phase 35 — and the same for taming: the flag and the companion bind
 			# to the connection's own player, never to a name in the payload.
@@ -1121,12 +1122,11 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if proposer == "":
 				sl._refuse_unhandshaked(sender, "trade_propose_intent")
 				return
-			GameBus.trade_propose_intent.emit(
-				str(payload.get("trade_id", "")),
-				proposer,
-				payload.get("give", {}),
-				payload.get("want", {})
-			)
+			var give: Variant = payload.get("give", {})
+			var want: Variant = payload.get("want", {})
+			if not (give is Dictionary and want is Dictionary):
+				return   # Phase 382: not an offer (the quantities are the trade slice's to check)
+			GameBus.trade_propose_intent.emit(str(payload.get("trade_id", "")), proposer, give, want)
 		"trade_accept_intent":
 			# Phase 36 — THE trade finding: `party` used to pass through verbatim,
 			# so a client could accept AS the other side and commit the other
@@ -1135,10 +1135,10 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if accepter == "":
 				sl._refuse_unhandshaked(sender, "trade_accept_intent")
 				return
-			GameBus.trade_accept_intent.emit(
-				str(payload.get("trade_id", "")),
-				accepter
-			)
+			var seen: Variant = payload.get("seen_rev")
+			# Phase 382: no revision matches nothing.
+			GameBus.trade_accept_intent.emit(str(payload.get("trade_id", "")), accepter,
+				int(seen) if (seen is int or seen is float) else -1)
 		"trade_reject_intent":
 			# Phase 36 — and a client may only reject on its own behalf (a spoofed
 			# reject closed another player's session for both sides).
@@ -1362,7 +1362,6 @@ func _refuse_edit(peer: int, seq: int, reason: String = "refused") -> void:
 	edit_refusals_sent += 1
 	sl._deliver(peer, { "type": "block_edit_refused", "edit_seq": seq, "reason": reason })
 
-
 ## PR #648 review — host: the span the edit an intent asked for changed, `[tile x, tile z, bottom, top]`.
 func on_block_edit_span(tile: Vector2i, bottom: float, top: float) -> void:
 	if not _edit_ack.is_empty():
@@ -1376,7 +1375,7 @@ static func edit_span_of(payload: Dictionary) -> Dictionary:
 	for x in v:
 		if not (x is int or x is float) or not is_finite(float(x)) or absf(float(x)) > 1.0e15:
 			return {}
-	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]):
+	if float(v[0]) != floorf(float(v[0])) or float(v[1]) != floorf(float(v[1])) or float(v[3]) < float(v[2]) or not VoxelConsts.edit_height_ok(v[2]) or not VoxelConsts.edit_height_ok(v[3]):   # Phase 398
 		return {}
 	return { "tile": Vector2i(int(v[0]), int(v[1])), "bottom": float(v[2]), "top": float(v[3]) }
 
