@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341, 398, 400, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,45 +39,43 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 382 | Trades cannot create or steal goods |
-| 2 | 384 | Backups that keep days and weeks |
-| 3 | 385 | The host checks where players go and what they reach |
-| 4 | 386 | A disconnect saves the newest state, on both sides |
-| 5 | 387 | The planet bake loads once per world |
-| 6 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 7 | 370 | A shovel digs a handful, not a cartload |
-| 8 | 372 | Every gathered item shows in the chat |
-| 9 | 373 | A small sign when experience is earned |
-| 10 | 374 | Respawn moves to the game options |
-| 11 | 375 | The Barber opens only at a Stylist Bench |
-| 12 | 376 | Your bed and your benches on the world map |
-| 13 | 377 | A dead creature lies on its side |
-| 14 | 378 | A skinned carcass leaves its bones |
-| 15 | 379 | A smaller head |
-| 16 | 380 | A forge that looks like a forge |
-| 17 | 381 | Tools and weapons held the way they are held |
-| 18 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 19 | 390 | Shared state stays bounded |
-| 20 | 391 | A clan's chests and doors belong to the clan |
-| 21 | 392 | A server list you can trust |
-| 22 | 393 | Gates that gate |
-| 23 | 394 | Keys and handshakes, hardened |
-| 24 | 395 | Traders see their pack after a trade |
-| 25 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 26 | 397 | Client strings are throttled and parsed safely |
-| 27 | 399 | Workflow hygiene |
-| 28 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 29 | 338 | Farming: tilled soil, seeds and a harvest |
-| 30 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 31 | 348 | Creatures keep hours: day, night and dusk activity |
-| 32 | 350 | Light in the dark: torches, campfires and lanterns |
-| 33 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 34 | 345 | Blocking players and letters to offline friends |
-| 35 | 346 | Rebind every control from the controls window |
-| 36 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 37 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 38 | 351 | Signs: placed boards that carry a short text |
-| 39 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 385 | The host checks where players go and what they reach |
+| 2 | 386 | A disconnect saves the newest state, on both sides |
+| 3 | 387 | The planet bake loads once per world |
+| 4 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
+| 5 | 370 | A shovel digs a handful, not a cartload |
+| 6 | 372 | Every gathered item shows in the chat |
+| 7 | 373 | A small sign when experience is earned |
+| 8 | 374 | Respawn moves to the game options |
+| 9 | 375 | The Barber opens only at a Stylist Bench |
+| 10 | 376 | Your bed and your benches on the world map |
+| 11 | 377 | A dead creature lies on its side |
+| 12 | 378 | A skinned carcass leaves its bones |
+| 13 | 379 | A smaller head |
+| 14 | 380 | A forge that looks like a forge |
+| 15 | 381 | Tools and weapons held the way they are held |
+| 16 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 17 | 390 | Shared state stays bounded |
+| 18 | 391 | A clan's chests and doors belong to the clan |
+| 19 | 392 | A server list you can trust |
+| 20 | 393 | Gates that gate |
+| 21 | 394 | Keys and handshakes, hardened |
+| 22 | 395 | Traders see their pack after a trade |
+| 23 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 24 | 397 | Client strings are throttled and parsed safely |
+| 25 | 399 | Workflow hygiene |
+| 26 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 27 | 338 | Farming: tilled soil, seeds and a harvest |
+| 28 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 29 | 348 | Creatures keep hours: day, night and dusk activity |
+| 30 | 350 | Light in the dark: torches, campfires and lanterns |
+| 31 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 32 | 345 | Blocking players and letters to offline friends |
+| 33 | 346 | Rebind every control from the controls window |
+| 34 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 35 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 36 | 351 | Signs: placed boards that carry a short text |
+| 37 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3023,6 +3021,12 @@ models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
 
 Two Critical findings of the 2026-12-22 review. A negative quantity in an offer adds items instead of taking them, and an accept survives a changed offer, so a player can take the partner's goods for nothing. Review of 2026-12-22, issues #944, #945.
 
+Done: `TradeSlice._set_offer` is the one place an offer is written. `clean_counts` refuses quantities that are not whole
+numbers of at least 1 (and bounds an offer's size), a changed offer clears both accepts (the same offer again, or a first
+offer of nothing, does not, so one press from each side ends), and the exchange checks each side's `want` against the other's `give`.
+An accept carries the revision of the partner's offer its sender saw (`seen_rev`), so one that crosses a swap on the
+wire is refused too; the accept's new field bumps `PROTOCOL_VERSION` to 5. Harness step `trade_tampered_refused`.
+
 - The host rejects any trade intent whose quantities are not positive integers, and `consume_items_with_durability` refuses a negative count.
 - `propose` and `counter_offer` clear both sides' `accepted`; resolving a trade checks both `give` and `want` against both packs.
 
@@ -3052,6 +3056,12 @@ what remain then.
 ## Phase 384 — Backups that keep days and weeks
 
 `_pick` buckets snapshots by age from now, so the newest always wins day 0 and week 0 and nothing ever ages into day 1: backups keep about 6 hours, and after a 6–24 h outage the first new snapshot prunes every older one. Review of 2026-12-22, issues #947.
+
+Done: `BackupRules._pick` keeps the newest snapshot of each of the newest `count` UTC calendar slots (hour, day, week from
+Monday) that hold one. A slot is not an age, so the last snapshot of a day stays that day's, and only slots that hold a
+snapshot count, so an outage ages nothing out. Stamps later than now follow the policy on their own. The disk cap thins
+older snapshots of a day first, then of a week, then the oldest; the previous snapshot goes only after all of those, and
+the one just taken is never dropped.
 
 - Buckets by calendar slot (or the oldest per bucket), so the daily and weekly generations fill as time passes.
 - An outage never prunes every older snapshot: the newest N pre-gap snapshots are kept.
@@ -3138,11 +3148,11 @@ Listings carry unsigned addresses, so a relay host can list itself for someone e
 
 ## Phase 393 — Gates that gate
 
-The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); macOS capacity cancels the native build in 11 of 33 main runs and Gate health ignores it; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
+The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); a cancelled required job counts as green in Gate health; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
 
 - Timing relative to a calibration workload on the same runner; budget raises need a recorded cause.
 - `check_roadmap.js` parses the real tables and fails on zero rows; 356–358 fixed; done means merged into `main`.
-- macOS job retried; a cancelled required job is not green; `fail-fast: false` in the release matrix.
+- A cancelled required job is not green; `fail-fast: false` in the release matrix.
 - Visual checks labelled `human-verification`, outside the cap; functional Perf scenarios on every `main` push.
 
 **Acceptance criteria**
