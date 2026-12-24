@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 206 — the circle around every structure: its size, the lookup, no foreign building, no spawns.
 ## Phase 210 — clan tiers from the structure index: score by durability and rarity, tier changes, the audit.
 
+const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const StructureSlice := preload("res://src/structure/structure_slice.gd")
 const StructureRules := preload("res://src/structure/structure_rules.gd")
 const ClanSlice := preload("res://src/clan/clan_slice.gd")
@@ -30,6 +31,7 @@ func register() -> void:
 	_run_test("structure: a block indexed again is taken from its old structure; a natural span is nobody's", _test_stale_records)
 	_run_test("structure: an axe hit on someone else's block wears the axe", _test_axe_wears)
 	_run_test("structure: a repair restores durability for its share of materials, only by the owner", _test_repair)
+	_run_test("structure: a repair of loose ground costs its share of an item (Phase 370)", _test_repair_loose)
 	_run_test("structure: the index saves and loads, server downtime wears nothing, and malformed entries drop", _test_persistence)
 	_run_test("structure: blocks worn to nothing collapse in a bounded sweep, and the owner is told", _test_collapse_sweep)
 	_run_test("structure: a station or a chop on someone else's structure is refused", _test_station_tree_guard)
@@ -337,6 +339,30 @@ func _test_repair() -> void:
 	assert_eq(st.repair("p1", sid), "", "the owner repairs")
 	assert_eq(_count(r, "p1", "Ashite"), 5 - int(cost["Ashite"]), "spending exactly the cost")
 	assert_eq(st.block_durability(Vector2i(30, 2), 2.0625)["fraction"], 1.0, "back to full durability")
+	_free_rig(r)
+
+## Phase 370 — repairing loose ground costs what placing it does, not a whole item a block.
+func _test_repair_loose() -> void:
+	var r := _rig()
+	var st: StructureSlice = r["st"]
+	var v: Node = r["v"]
+	st.pay = v._edit._dig.pay_slabs
+	for i in 4:
+		assert_true(_place(r, "p1", 30, 2, 2.0 + 0.125 * i, "Soil"), "block %d" % i)
+	var sid := _sid(r, 30, 2, 2.0)
+	r["hour"][0] += _hours_to_wear(0.25)
+	var inv: Node = r["reg"].get_inventory("p1")
+	var items := _count(r, "p1", "Soil")
+	var rest := float(v._edit._dig._remainders_of("p1").get("Soil", 0.0))
+	var blocks := int(st.repair_cost(sid)["Soil"])
+	assert_eq(st.repair("p1", sid), "", "the owner repairs out of the broken item")
+	assert_eq(_count(r, "p1", "Soil"), items, "no whole item is taken for a block's worth")
+	var left := float(v._edit._dig._remainders_of("p1").get("Soil", 0.0))
+	assert_true(absf(rest - left - float(blocks) / VoxelDig.unit_cells("Soil")) < 1.0e-6, "the share of an item is (%f, %f)" % [rest, left])
+	r["hour"][0] += _hours_to_wear(0.25)
+	inv.drop_item("Soil", _count(r, "p1", "Soil"))
+	v._edit._dig._store_remainders("p1", {})
+	assert_eq(st.repair("p1", sid), "missing_materials", "with neither an item nor a rest it is refused")
 	_free_rig(r)
 
 func _test_persistence() -> void:

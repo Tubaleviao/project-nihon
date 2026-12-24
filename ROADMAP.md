@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 372 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,44 +39,37 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 384 | Backups that keep days and weeks |
-| 2 | 385 | The host checks where players go and what they reach |
-| 3 | 386 | A disconnect saves the newest state, on both sides |
-| 4 | 387 | The planet bake loads once per world |
-| 5 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 6 | 370 | A shovel digs a handful, not a cartload |
-| 7 | 371 | E skins a carcass |
-| 8 | 373 | A small sign when experience is earned |
-| 9 | 374 | Respawn moves to the game options |
-| 10 | 375 | The Barber opens only at a Stylist Bench |
-| 11 | 376 | Your bed and your benches on the world map |
-| 12 | 377 | A dead creature lies on its side |
-| 13 | 378 | A skinned carcass leaves its bones |
-| 14 | 379 | A smaller head |
-| 15 | 380 | A forge that looks like a forge |
-| 16 | 381 | Tools and weapons held the way they are held |
-| 17 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 18 | 390 | Shared state stays bounded |
-| 19 | 391 | A clan's chests and doors belong to the clan |
-| 20 | 392 | A server list you can trust |
-| 21 | 393 | Gates that gate |
-| 22 | 394 | Keys and handshakes, hardened |
-| 23 | 395 | Traders see their pack after a trade |
-| 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 25 | 397 | Client strings are throttled and parsed safely |
-| 26 | 399 | Workflow hygiene |
-| 27 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 28 | 338 | Farming: tilled soil, seeds and a harvest |
-| 29 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 30 | 348 | Creatures keep hours: day, night and dusk activity |
-| 31 | 350 | Light in the dark: torches, campfires and lanterns |
-| 32 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 33 | 345 | Blocking players and letters to offline friends |
-| 34 | 346 | Rebind every control from the controls window |
-| 35 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 36 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 37 | 351 | Signs: placed boards that carry a short text |
-| 38 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 373 | A small sign when experience is earned |
+| 2 | 374 | Respawn moves to the game options |
+| 3 | 375 | The Barber opens only at a Stylist Bench |
+| 4 | 376 | Your bed and your benches on the world map |
+| 5 | 377 | A dead creature lies on its side |
+| 6 | 378 | A skinned carcass leaves its bones |
+| 7 | 379 | A smaller head |
+| 8 | 380 | A forge that looks like a forge |
+| 9 | 381 | Tools and weapons held the way they are held |
+| 10 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 11 | 390 | Shared state stays bounded |
+| 12 | 391 | A clan's chests and doors belong to the clan |
+| 13 | 392 | A server list you can trust |
+| 14 | 393 | Gates that gate |
+| 15 | 394 | Keys and handshakes, hardened |
+| 16 | 395 | Traders see their pack after a trade |
+| 17 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 18 | 397 | Client strings are throttled and parsed safely |
+| 19 | 399 | Workflow hygiene |
+| 20 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 21 | 338 | Farming: tilled soil, seeds and a harvest |
+| 22 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 23 | 348 | Creatures keep hours: day, night and dusk activity |
+| 24 | 350 | Light in the dark: torches, campfires and lanterns |
+| 25 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 26 | 345 | Blocking players and letters to offline friends |
+| 27 | 346 | Rebind every control from the controls window |
+| 28 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 29 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 30 | 351 | Signs: placed boards that carry a short text |
+| 31 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -723,8 +716,8 @@ options; the bed and benches should be on the world map; earned XP should show; 
 |---|---|---|
 | 368 | A pick mines a stone boulder | Done |
 | 369 | A tutorial step already done is skipped | Done |
-| 370 | A shovel digs a handful, not a cartload | Open |
-| 371 | E skins a carcass | Open |
+| 370 | A shovel digs a handful, not a cartload | Done |
+| 371 | E skins a carcass | Done |
 | 372 | Every gathered item shows in the chat | Done |
 | 373 | A small sign when experience is earned | Open |
 | 374 | Respawn moves to the game options | Open |
@@ -2797,6 +2790,13 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 `fabric/world/materials/soils.js`) and a fresh pack carries 40 kg (`carryCapacityKg`, base strength,
 `fabric/gameplay/attributes.js`), so a fresh pack holds about 26 Soil.
 
+**Done.** Every soil-family material (Soil, Sand, Grass, Snow…) has a `unitVolume` override of 1.5 m³ in `fabric/gameplay/dig_brushes.js`: a stone shovel's novice dig in flat ground cuts 1.66 m³ and gives 1 item, a 1.5 m brush about 9. (1.5 rather than the brush's whole 1.77 m³, because the cut rounds to 53 of its 56 slabs and a dig would often have given nothing.) Rock and ore keep the slab. The hole keeps its size. `maxItemsPerDig` caps what one dig gives per tool category, at the brush's own radius and at `radiusCap`, and the validator fails a table past it.
+
+- Placing a soil slab costs its share of an item (`VoxelDig.place_cost`, 48 slabs an item) and taking one back returns the same share (`bank_plan`), through the player's saved dig remainder, so a volume dug, filled, placed or dismantled always counts the same.
+- Skill XP and research points stay per slab of ground worked (`slabs_worked`: the slabs cut, never the items banked), so digging teaches what it did and a remainder pays none out twice.
+- A broken item stays placeable: the hotbar box, R and prediction count its remaining slabs (`loose_credit`; the host sends them to the owner alone, `dig_credit_synced`).
+- Tests in `dig_brush_tests.gd` (one dig gives the target, 20 digs fit a 40 kg pack, rock unchanged, slab cost and return) and `tools/check_dig_brush.js` (a table over the cap).
+
 - Soil, sand and other loose ground give far fewer items per dig: a per-material `unitVolume` override in the fabric
   (`overrides.Soil` and the other soils) sized so a stone shovel's tier-0 dig gives 1 item (`unitVolume` about the
   0.75 m brush's volume, 1.75 m³), so a fresh 40 kg pack takes about 26 digs and the 1.5 m brush gives about 8. The hole dug keeps its size; only the items change. Stone and ore yields are unchanged.
@@ -2814,6 +2814,10 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 Owner's request, 2026-12-21: skinning a creature is on X; it should be E, the interact key (Phase 311). Today
 `player_slice.gd` binds KEY_X to `_try_carcass(true)` (harvest) and Z to carry/drop, and `InteractInput` knows
 pickups, stations, chests and doors but not carcasses.
+
+**Done.** A carcass in harvest reach with something left on it is an interact target (`InteractInput.bodies_near`, `InteractTarget.gather`): the prompt reads "[E] Skin <creature>" and E sends the harvest intent. The interactable nearest the aim still wins, so a pickup nearer the aim takes E, and a carcass the held item can work wins over a held rod's cast (one it cannot work is not a target). A target behind the camera is not offered. X does nothing (and may be bound to a hotbar box); Z keeps carry and drop. The `hud.carcass.*` texts hold no key letters: `CarcassHover.prompt` passes them from `InputLabels`. The controls row for E and the tutorial's harvest step name it.
+
+- Tests in `interact_key_tests.gd`: one intent on E and none on X, target choice, and the texts in every locale with a catalog audit.
 
 - A carcass in reach is an interact target (`InteractInput.refresh`): E starts its harvest, with the E hint naming
   it ("Skin <creature>"). A loose pickup nearer the aim wins, as today; a carcass wins over a held rod's cast.
@@ -3062,6 +3066,12 @@ what remain then.
 
 `_pick` buckets snapshots by age from now, so the newest always wins day 0 and week 0 and nothing ever ages into day 1: backups keep about 6 hours, and after a 6–24 h outage the first new snapshot prunes every older one. Review of 2026-12-22, issues #947.
 
+Done: `BackupRules._pick` keeps the newest snapshot of each of the newest `count` UTC calendar slots (hour, day, week from
+Monday) that hold one. A slot is not an age, so the last snapshot of a day stays that day's, and only slots that hold a
+snapshot count, so an outage ages nothing out. Stamps later than now follow the policy on their own. The disk cap thins
+older snapshots of a day first, then of a week, then the oldest; the previous snapshot goes only after all of those, and
+the one just taken is never dropped.
+
 - Buckets by calendar slot (or the oldest per bucket), so the daily and weekly generations fill as time passes.
 - An outage never prunes every older snapshot: the newest N pre-gap snapshots are kept.
 
@@ -3071,6 +3081,8 @@ what remain then.
 ## Phase 385 — The host checks where players go and what they reach
 
 Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, the first report after connecting is never capped, height is never checked), against the fabric's own `NoTeleportation` principle; and an unclamped edit normal lets a block be placed 1 km away. Review of 2026-12-22, issues #948, #949.
+
+**Done (2026-12-22).** `src/networking/motion_guard.gd` judges every movement report on the host. A jump past the earned travel budget stands only within 8 m of a place the host knows for that peer (its bed, or its recorded spawn), once per death the host resolved and once per 10 s; waystones, `/tp`, `/bring` and knock-backs are the host's own teleports and are recognised as such. The first report is judged as travel from the position the join snapshot sent. A connection with no player bound reports nothing. A body may climb only to the host's ground or water at its position plus 8 m (`/fly` is exempt); a fall keeps its height, and the ground is looked up only when a report passes the last ceiling. A refused report is held and the player teleported back. An edit's normal must be a unit vector, and the reach check runs on the clicked point and on the shifted tile. Tests: `motion_guard_tests.gd` and the harness step `forged_motion_refused`. Gravity is checked by its effect: a body above that limit that has not come down 3 m in 3 s is put on the ground.
 
 - A relocation is accepted only to a host-known destination (bed, spawn, waystone, road travel); the first report is checked against the saved position; height is checked against the ground.
 - The host normalises the edit normal and runs the reach check on the final, shifted tile.
@@ -3082,6 +3094,8 @@ Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, t
 
 The disconnect save races the threaded autosave, so an older player snapshot can land last (a dupe with an item hand-over); and a disconnect saves the player but not the world, so after a SIGTERM or crash chests and the trade partner roll back while the departed player keeps the goods. Review of 2026-12-22, issues #950, #957.
 
+**Done (2026-12-22).** Every player write takes a generation when its data is read; a write older than the one on disk is dropped (`PersistenceSlice._write_player`), so an autosave collected before a disconnect cannot replace the disconnect's record. A save job commits the players in the world's own `SaveTxn`. A trade, a chest move, a market deal or a ground pickup marks its players, and the departure of a marked player saves the world and every online player together before the disconnect goes on; other departures write one record as before. Godot delivers nothing on SIGTERM, so `tools/run_server.sh` runs the server, turns SIGTERM and Ctrl+C into the shutdown request and waits for the full save (a CI step sends the signal). Tests: `disconnect_save_tests.gd`. Limit: a server started without the wrapper still dies at once on SIGTERM and keeps the last save, in which both sides of a hand-over agree.
+
 - Player writes carry a generation; a write older than the last written generation is dropped (or the disconnect save waits for the in-flight autosave).
 - A disconnect after a hand-over saves both sides together (`SaveTxn`, as for friendships); SIGTERM runs a full save.
 
@@ -3092,6 +3106,8 @@ The disconnect save races the threaded autosave, so an older player snapshot can
 
 Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstalls the bake synchronously: a sha256 and a 500k-cell loop on the main thread while chunk workers read the same dictionary without a lock. Review of 2026-12-22, issues #951.
 
+**Done (2026-12-22).** `TerrainSlice.set_world_seed` and `set_world_circumference` return at once for the world already adopted, so a re-scope snapshot clears no cache and reloads no bake. A joining client's bake file is read, hashed and parsed on the `BakeJob` worker, and `Hydrology` swaps in a whole new bake table rather than changing the one chunk workers read. Tests: `planet_bake_tests.gd`, and a second harness scenario (`NET_HARNESS_WORLD=baked tools/net_harness.sh`, in CI) on an 800 km baked planet: a client walks over an area-of-interest boundary and back, keeps the same bake table, and draws no frame over 250 ms.
+
 - `set_world_seed` is a no-op for an unchanged seed; a new bake is built off-thread and published atomically.
 - The harness world gets a bake so the path is tested.
 
@@ -3101,6 +3117,11 @@ Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstal
 ## Phase 388 — Native and GDScript terrain agree, and late terrain records rebuild
 
 For seeds ≥ 2³¹ the native builder offsets detail noise by the 64-bit seed while GDScript uses FastNoiseLite's 32-bit seed: beyond about 65 km the mesh and `get_height_at` differ by up to 5 m (half of fresh `--server` worlds). A generation record that arrives mid-build never rebuilds its chunk, and the native builder memoizes the planet size at startup. Review of 2026-12-22, issues #952, #960.
+
+**Done.** The native chunk builder offsets the detail noise's far cells by the noise object's own 32-bit seed, as `TerrainSlice.detail_of` does, instead of the raw 64-bit world seed (native version 16; `WORLDGEN_VERSION` 20, because unrecorded land beyond about 65 km changes for a seed at or past 2³¹; recorded chunks keep their record). Ground records a snapshot brings or drops go through `chunk_build_queue.gd` `on_records_synced`: every such chunk that is loaded rebuilds, built or still on a worker, a build in flight is superseded, the height map a neighbour's seam guessed for it is dropped, and a superseded build no longer stores its map in the disk cache. The native build config is kept per planet size.
+
+- `native_tests.gd`: heights and strips match the reference for three seeds past 2³¹ at 100 km; a world record without a circumference builds beyond 1,000 km as the reference after a boot on the fabric's planet.
+- `terrain_stream_tests.gd`: a record delivered while the chunk is on a worker is what the built chunk stands on, and a pruned one puts a built chunk back on the generator.
 
 - Both paths derive the same 32-bit noise seed (bump `WORLDGEN_VERSION` only if existing worlds change).
 - A record arriving during a build marks the chunk dirty for a rebuild; the planet size is read per world.
@@ -3147,11 +3168,11 @@ Listings carry unsigned addresses, so a relay host can list itself for someone e
 
 ## Phase 393 — Gates that gate
 
-The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); macOS capacity cancels the native build in 11 of 33 main runs and Gate health ignores it; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
+The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); a cancelled required job counts as green in Gate health; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
 
 - Timing relative to a calibration workload on the same runner; budget raises need a recorded cause.
 - `check_roadmap.js` parses the real tables and fails on zero rows; 356–358 fixed; done means merged into `main`.
-- macOS job retried; a cancelled required job is not green; `fail-fast: false` in the release matrix.
+- A cancelled required job is not green; `fail-fast: false` in the release matrix.
 - Visual checks labelled `human-verification`, outside the cap; functional Perf scenarios on every `main` push.
 
 **Acceptance criteria**

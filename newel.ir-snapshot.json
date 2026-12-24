@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:1138dfa361d5df6a2ae4f9fa63da79a798e51a233e25e213835d8aeffe51323a",
+  "schemaHash": "sha256:0c09308d2382384b72922d6bd890d2ea9c8ffe9fa32f2fc2c80cf703ad2a390b",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -52442,7 +52442,34 @@
             "pii": false,
             "defaultValue": {
               "default": 0.03125,
-              "overrides": {}
+              "overrides": {
+                "Grass": 1.5,
+                "Soil": 1.5,
+                "Sand": 1.5,
+                "Snow": 1.5
+              }
+            }
+          },
+          "maxItemsPerDig": {
+            "name": "maxItemsPerDig",
+            "type": "json",
+            "description": "Most items of one material one dig may give, by tool category: { hands | pick | shovel: { novice (the brush radius), cap (radiusCap) } } (Phase 370)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "hands": {
+                "novice": 1,
+                "cap": 10
+              },
+              "shovel": {
+                "novice": 2,
+                "cap": 10
+              },
+              "pick": {
+                "novice": 17,
+                "cap": 453
+              }
             }
           }
         },
@@ -62986,6 +63013,7 @@
               "local": "position",
               "hp": "hp",
               "respawn_deadline": "hp",
+              "respawn_owed_until": "hp",
               "status_effects": "statusEffects",
               "appearance": "body",
               "creation": "body",
@@ -66855,7 +66883,9 @@
               {
                 "id": "harvest",
                 "chapter": "first_hunt",
-                "inputs": [],
+                "inputs": [
+                  "interact"
+                ],
                 "requires": [
                   "kill",
                   "craft_knife"

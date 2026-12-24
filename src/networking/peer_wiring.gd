@@ -214,11 +214,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	fold_last_known_state(peer_id, player_id)
 	root._combat_wiring.refresh_status_records()
 	root._combat_wiring.forget_swinger(player_id)
+	root._registry.record_last_seen(player_id, Time.get_unix_time_from_system())   # Phase 336: the friends list's "last seen"
+	root._persistence_wiring.save_departing(player_id)   # Phase 386: before the status clear, which a whole save would read
 	if root._status != null:
 		root._status.clear(player_id)
 		root._status.take_dirty()
-	root._registry.record_last_seen(player_id, Time.get_unix_time_from_system())   # Phase 336: the friends list's "last seen"
-	root._persistence.save_player(player_id, root._registry.get_player_data(player_id))
 	root._registry.unbind_peer(peer_id)
 	# A stale AOI cell for a peer_id ENet may hand to the next connection would
 	# suppress that peer's very first re-scoped snapshot.

@@ -129,7 +129,7 @@ jobs:
   native-linux:
     name: Native builder (linux)
     # Its own job, not a leg of the matrix below: the jobs that run the Linux binary (native-suite,
-    # playtest, export-native) need only this one, so they no longer wait for the macOS build.
+    # playtest, export-native) need only this one, so they do not wait for the Windows build.
     # A manual dispatch skips this job (the manual crowd stress run is in perf.yml).
     needs: changes
     if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.light != 'true'
@@ -325,6 +325,9 @@ jobs:
             echo "::error::script/parse/compile errors present in the server boot log"
             exit 1
           fi
+
+      - name: SIGTERM saves the world (Phase 386)
+        run: GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/check_server_stop.sh
 
   host-boot:
     name: Listen host reaches the world (first ring placed)
@@ -712,6 +715,17 @@ jobs:
           echo "::warning::net-harness failed once; retrying (a real bug fails twice)"
           NET_HARNESS_LOGDIR="$NET_HARNESS_LOGDIR-retry" tools/net_harness.sh
 
+      - name: Run the baked-world scenario (Phase 387)
+        env:
+          GODOT: /tmp/godot/Godot_v4.7-stable_linux.x86_64
+          NET_HARNESS_LOGDIR: ${{ runner.temp }}/net-harness-baked
+          NET_HARNESS_WORLD: baked
+          NET_HARNESS_ADDRESS: ${{ matrix.address }}
+        run: |
+          tools/net_harness.sh && exit 0
+          echo "::warning::the baked scenario failed once; retrying (a real bug fails twice)"
+          tools/net_harness.sh
+
       - name: Upload harness logs
         # Diagnostics only: the driver has already failed the job by this point, and the
         # two processes' logs are what says WHICH step broke.
@@ -722,6 +736,7 @@ jobs:
           path: |
             ${{ runner.temp }}/net-harness
             ${{ runner.temp }}/net-harness-retry
+            ${{ runner.temp }}/net-harness-baked
           if-no-files-found: ignore
 
   registry-harness:
