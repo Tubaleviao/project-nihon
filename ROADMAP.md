@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,7 +39,6 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 371 | E skins a carcass |
 | 2 | 372 | Every gathered item shows in the chat |
 | 3 | 373 | A small sign when experience is earned |
 | 4 | 374 | Respawn moves to the game options |
@@ -719,7 +718,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 368 | A pick mines a stone boulder | Done |
 | 369 | A tutorial step already done is skipped | Done |
 | 370 | A shovel digs a handful, not a cartload | Done |
-| 371 | E skins a carcass | Open |
+| 371 | E skins a carcass | Done |
 | 372 | Every gathered item shows in the chat | Open |
 | 373 | A small sign when experience is earned | Open |
 | 374 | Respawn moves to the game options | Open |
@@ -2816,6 +2815,10 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 Owner's request, 2026-12-21: skinning a creature is on X; it should be E, the interact key (Phase 311). Today
 `player_slice.gd` binds KEY_X to `_try_carcass(true)` (harvest) and Z to carry/drop, and `InteractInput` knows
 pickups, stations, chests and doors but not carcasses.
+
+**Done.** A carcass in harvest reach with something left on it is an interact target (`InteractInput.bodies_near`, `InteractTarget.gather`): the prompt reads "[E] Skin <creature>" and E sends the harvest intent. The interactable nearest the aim still wins, so a pickup nearer the aim takes E, and a carcass the held item can work wins over a held rod's cast (one it cannot work is not a target). A target behind the camera is not offered. X does nothing (and may be bound to a hotbar box); Z keeps carry and drop. The `hud.carcass.*` texts hold no key letters: `CarcassHover.prompt` passes them from `InputLabels`. The controls row for E and the tutorial's harvest step name it.
+
+- Tests in `interact_key_tests.gd`: one intent on E and none on X, target choice, and the texts in every locale with a catalog audit.
 
 - A carcass in reach is an interact target (`InteractInput.refresh`): E starts its harvest, with the E hint naming
   it ("Skin <creature>"). A loose pickup nearer the aim wins, as today; a carcass wins over a held rod's cast.

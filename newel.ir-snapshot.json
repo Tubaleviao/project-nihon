@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:bc53f3a8028b5bb306b53a0359d62e81237b382125d3cd2d9975725c4c7825ba",
+  "schemaHash": "sha256:0c09308d2382384b72922d6bd890d2ea9c8ffe9fa32f2fc2c80cf703ad2a390b",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -66883,7 +66883,9 @@
               {
                 "id": "harvest",
                 "chapter": "first_hunt",
-                "inputs": [],
+                "inputs": [
+                  "interact"
+                ],
                 "requires": [
                   "kill",
                   "craft_knife"
