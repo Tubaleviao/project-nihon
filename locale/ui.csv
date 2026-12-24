@@ -547,7 +547,7 @@ tutorial.craft_pick.body,Craft a stone pick from a branch and loose stones. It m
 tutorial.craft_shovel.title,A stone shovel,Uma pá de pedra
 tutorial.craft_shovel.body,Craft a stone shovel from a branch and a loose stone. It digs soil and sand.,Crie uma pá de pedra com um galho e uma pedra solta. Ela cava terra e areia.
 tutorial.dig.title,Dig,Cave
-tutorial.dig.body,"Dig into the ground with the shovel. {0} What you dig goes into your pack.","Cave o chão com a pá. {0} O que você cavar vai para a sua mochila."
+tutorial.dig.body,"Dig into the ground with the shovel. {0} What you dig goes into your pack; one dig may not be enough for a whole item.","Cave o chão com a pá. {0} O que você cavar vai para a sua mochila; um item inteiro pode pedir mais de uma cavada."
 tutorial.mine_stone.title,Mine rock,Minere rocha
 tutorial.mine_stone.body,"Mine a boulder or bare rock with the pick: only a pick takes rock. {0} Some boulders carry ferrite ore, which the forge smelts.","Minere um matacão ou rocha exposta com a picareta: só a picareta leva rocha. {0} Alguns matacões trazem minério de ferrita, que a forja funde."
 tutorial.hold_hint,Hold {0} until the bar fills.,Segure {0} até a barra encher.
@@ -626,6 +626,7 @@ tutorial.collapse,Hide the description,Ocultar a descrição
 tutorial.done,✓ Done,✓ Feito
 tutorial.counter,Step {0} of {1},Passo {0} de {1}
 hotbar.more_boxes,More boxes,Mais caixas
+hotbar.slabs_left,Slabs you can still place: {0},Lajes que ainda podem ser colocadas: {0}
 chat.field,Chat,Conversa
 settlement.specialty.woodworker,woodworker,carpinteiro
 settlement.specialty.smith,smith,ferreiro

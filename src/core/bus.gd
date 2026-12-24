@@ -424,8 +424,13 @@ signal status_effects_synced(target_id: String, effects: Array)
 signal knockback_requested(target_id: String, attacker_id: String, tiles: int)
 
 ## Phase 124 — the host resolved a gather (a mined resource) for `player_id` ("" is the
-## local player). The host grants the fabric's `gather` research points on it.
-signal resource_gathered(player_id: String, material: String, quantity: int)
+## local player). The host grants the fabric's `gather` research points on it. `slabs` is the ground worked, in slabs
+## (Phase 370: not the items banked, since an item of soil is many slabs).
+signal resource_gathered(player_id: String, material: String, slabs: int)
+
+## Phase 370 — the whole slabs `owner_id` can still place out of items already broken into, `{ material: slabs }`.
+## The host emits it when the dig remainder changes and sends it to the owner's peer alone, which re-emits it as "".
+signal dig_credit_synced(owner_id: String, slabs: Dictionary)
 
 # ---------------------------------------------------------------------------
 # Battle — death signals

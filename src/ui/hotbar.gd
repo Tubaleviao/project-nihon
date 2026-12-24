@@ -79,6 +79,8 @@ var save_path: String = ""
 var icon_loader: Callable = Callable()
 ## `Callable() -> Dictionary` of item id -> quantity held; set by the UI slice.
 var held_provider: Callable = Callable()
+## `Callable() -> Dictionary` of material -> slabs still placeable out of broken items (Phase 370); set by the UI slice.
+var credit_provider: Callable = Callable()
 ## `Callable() -> Dictionary` of skill key -> tier name; set by the UI slice.
 var tier_provider: Callable = Callable()
 ## Phase 229 — `Callable() -> String`: the item the local player wields (held, else worn main hand; "" bare).
@@ -225,18 +227,21 @@ static func ordered_skills(tiers: Dictionary) -> Array:
 ## item for which `usable.call(id)` is true, that is not yet on the bar and was not taken
 ## off by hand (`declined`), takes the first free box of the bottom row, in sorted order, so the
 ## result is deterministic. Boxes never reshuffle.
-static func fill(current: Array, held: Dictionary, usable: Callable, declined: Dictionary = {}) -> Array:
+static func fill(current: Array, held: Dictionary, usable: Callable, declined: Dictionary = {}, credit: Dictionary = {}) -> Array:
 	var out: Array = []
 	for i in SLOT_COUNT:
 		var id := str(current[i]) if i < current.size() else ""
 		# Phase 341 — an eaten-up food keeps its box: auto-fill would never put it back.
-		var keep := id != "" and (is_skill(id) or int(held.get(id, 0)) > 0 or ConsumableRules.is_edible(id))
+		var keep := id != "" and (is_skill(id) or int(held.get(id, 0)) > 0 or credit.has(id) or ConsumableRules.is_edible(id))
 		out.append(id if keep else "")
 	var keys: Array = held.keys()
+	for key in credit:   # Phase 370: a broken item still places
+		if not held.has(key):
+			keys.append(key)
 	keys.sort()
 	for key in keys:
 		var id := str(key)
-		if int(held[key]) <= 0 or out.has(id) or declined.has(id) or not bool(usable.call(id)):
+		if (int(held.get(key, 0)) <= 0 and not credit.has(key)) or out.has(id) or declined.has(id) or not bool(usable.call(id)):
 			continue
 		var free := out.find("")
 		if free == -1 or free >= COLUMNS:
@@ -424,14 +429,19 @@ func set_expanded(open: bool) -> void:
 ## Re-read what is held, update the boxes, and re-announce the selection if its item changed.
 func refresh() -> void:
 	var held: Dictionary = held_provider.call() if held_provider.is_valid() else {}
+	var credit := _credit()
 	for id in _declined.keys():
-		if int(held.get(id, 0)) <= 0:
+		if int(held.get(id, 0)) <= 0 and not credit.has(id):
 			_declined.erase(id)
 	var before := selected_item()
-	slots = fill(slots, held, _is_usable, _declined)
+	slots = fill(slots, held, _is_usable, _declined, credit)
 	_render(held)
 	if selected_item() != before:
 		_announce_selection()
+
+## Phase 370 — `{ material: slabs }` still placeable out of broken items.
+func _credit() -> Dictionary:
+	return credit_provider.call() if credit_provider.is_valid() else {}
 
 ## Empty a box by hand. An item taken off stays off until it is used up.
 func clear_slot(index: int) -> void:
@@ -627,6 +637,7 @@ func _render(held: Dictionary = {}) -> void:
 	if held.is_empty() and held_provider.is_valid():
 		held = held_provider.call()
 	var tiers: Dictionary = tier_provider.call() if tier_provider.is_valid() else {}
+	var credit := _credit()
 	var weapon: Variant = weapon_provider.call() if weapon_provider.is_valid() else ""
 	if _row2 != null:
 		_row2.visible = expanded
@@ -659,8 +670,11 @@ func _render(held: Dictionary = {}) -> void:
 				b.tooltip_text += "\n" + I18n.reason_text(str(state["reason"]))
 			continue
 		b.modulate = DIMMED if ConsumableRules.is_edible(entry) and int(held.get(entry, 0)) <= 0 else Color.WHITE
+		var slabs := int(credit.get(entry, 0))
 		var tex: Texture2D = icon_loader.call(entry) if icon_loader.is_valid() else null
 		var count := ("×%d" % int(held.get(entry, 0))) if kind == KIND_BLOCK or ConsumableRules.is_edible(entry) else ""
+		if slabs > 0 and int(held.get(entry, 0)) <= 0:
+			count = "+%d" % slabs   # Phase 370: no whole item left, but these slabs still place
 		if tex != null:
 			b.icon = tex
 			b.text = count
@@ -669,6 +683,8 @@ func _render(held: Dictionary = {}) -> void:
 		else:
 			b.text = ("%s\n%s" % [I18n.content("item", entry).substr(0, 1).to_upper(), count]).strip_edges()
 		b.tooltip_text = hint_for(entry, kind)
+		if slabs > 0:
+			b.tooltip_text += "\n" + I18n.t("hotbar.slabs_left", [slabs])
 
 func _box(picked: bool, hover: bool) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

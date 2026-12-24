@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,7 +39,6 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 370 | A shovel digs a handful, not a cartload |
 | 2 | 372 | Every gathered item shows in the chat |
 | 3 | 373 | A small sign when experience is earned |
 | 4 | 374 | Respawn moves to the game options |
@@ -718,7 +717,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 |---|---|---|
 | 368 | A pick mines a stone boulder | Done |
 | 369 | A tutorial step already done is skipped | Done |
-| 370 | A shovel digs a handful, not a cartload | Open |
+| 370 | A shovel digs a handful, not a cartload | Done |
 | 371 | E skins a carcass | Done |
 | 372 | Every gathered item shows in the chat | Open |
 | 373 | A small sign when experience is earned | Open |
@@ -2791,6 +2790,13 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 (`VoxelDig.yield_of`): about 56 Soil a dig. Soil weighs 1.5 kg an item (its `density`,
 `fabric/world/materials/soils.js`) and a fresh pack carries 40 kg (`carryCapacityKg`, base strength,
 `fabric/gameplay/attributes.js`), so a fresh pack holds about 26 Soil.
+
+**Done.** Every soil-family material (Soil, Sand, Grass, Snow…) has a `unitVolume` override of 1.5 m³ in `fabric/gameplay/dig_brushes.js`: a stone shovel's novice dig in flat ground cuts 1.66 m³ and gives 1 item, a 1.5 m brush about 9. (1.5 rather than the brush's whole 1.77 m³, because the cut rounds to 53 of its 56 slabs and a dig would often have given nothing.) Rock and ore keep the slab. The hole keeps its size. `maxItemsPerDig` caps what one dig gives per tool category, at the brush's own radius and at `radiusCap`, and the validator fails a table past it.
+
+- Placing a soil slab costs its share of an item (`VoxelDig.place_cost`, 48 slabs an item) and taking one back returns the same share (`bank_plan`), through the player's saved dig remainder, so a volume dug, filled, placed or dismantled always counts the same.
+- Skill XP and research points stay per slab of ground worked (`slabs_worked`: the slabs cut, never the items banked), so digging teaches what it did and a remainder pays none out twice.
+- A broken item stays placeable: the hotbar box, R and prediction count its remaining slabs (`loose_credit`; the host sends them to the owner alone, `dig_credit_synced`).
+- Tests in `dig_brush_tests.gd` (one dig gives the target, 20 digs fit a 40 kg pack, rock unchanged, slab cost and return) and `tools/check_dig_brush.js` (a table over the cap).
 
 - Soil, sand and other loose ground give far fewer items per dig: a per-material `unitVolume` override in the fabric
   (`overrides.Soil` and the other soils) sized so a stone shovel's tier-0 dig gives 1 item (`unitVolume` about the

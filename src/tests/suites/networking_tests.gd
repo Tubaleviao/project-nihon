@@ -635,6 +635,9 @@ func _test_quit_after_boot_predicate() -> void:
 ## and the actor's own client is pushed the result on `inventory_synced` (addressed to its
 ## owner, so networking delivers it to that peer alone — Phase 37).
 func _test_net_remote_mine_credits_the_actor() -> void:
+	_with_unit_volume(0.03125, _check_net_remote_mine_credits_the_actor)   # Phase 370: one item a slab, so a single slab shows in the pack
+
+func _check_net_remote_mine_credits_the_actor() -> void:
 	var reg := PlayerRegistry.new()
 	add_child(reg)
 	reg.set_local_player("player_host_1")

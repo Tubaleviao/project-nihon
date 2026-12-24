@@ -12,6 +12,8 @@ const ChunkRecords     := preload("res://src/terrain/chunk_records.gd")
 const CreatureSlice    := preload("res://src/creature/creature_slice.gd")
 const NetworkingSlice  := preload("res://src/networking/networking_slice.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
+const VoxelDig         := preload("res://src/terrain/voxel_dig.gd")
+const RecordSanitize   := preload("res://src/persistence/record_sanitize.gd")
 const TechnologySlice  := preload("res://src/technology/technology_slice.gd")
 const PlayerRegistry   := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice      := preload("res://src/player/player_slice.gd")
@@ -125,6 +127,8 @@ func snapshot_own_record(player_id: String) -> Dictionary:
 	var snapshot := {}
 	snapshot["inventory"] = own.get("inventory", {})
 	snapshot["inventory_durability"] = own.get("inventory_durability", {})
+	# Phase 370: the slabs left of broken items travel with the pack, so a rejoining bar keeps their boxes.
+	snapshot["dig_credit"] = VoxelDig.credit_slabs(RecordSanitize.sanitize_remainders(own.get("dig_remainder", {})))
 	snapshot["technology"] = TechnologySlice.wire_statuses(own.get("technology", {}))
 	# Phase 35 — taming flags (`wolfBondHolder`) and the companion bindings are
 	# part of the peer's own record, so they ride the same own-record payload.
@@ -445,6 +449,8 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 	root._creation_wiring.apply_own(data)
 	if data.has("creatures") and data["creatures"] is Array:
 		root._creature.apply_snapshot_creatures(data["creatures"])
+	if data.get("dig_credit", null) is Dictionary:
+		root._voxel._edit._dig.set_client_credit(data["dig_credit"])
 	if data.has("inventory") and data["inventory"] is Dictionary:
 		root._inventory.replace_contents(data["inventory"], data.get("inventory_durability", {}))
 	if data.has("market") and data["market"] is Dictionary:

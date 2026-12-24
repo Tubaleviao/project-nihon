@@ -78,6 +78,7 @@ func _init(slice: Node) -> void:
 	sl = slice
 	bake = preload("res://src/networking/bake_net.gd").new(slice)
 	GameBus.peer_connected.connect(_send_server_hello)
+	GameBus.dig_credit_synced.connect(_on_dig_credit_synced)   # Phase 370
 
 ## Start an authoritative ENet server. Sets the slice to HOST role.
 ## Prints one boot line on success (the same line a dedicated server and a
@@ -483,6 +484,15 @@ func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: 
 		"durabilities": durabilities,
 	}
 	sl._deliver(peer, packet)
+
+## Phase 370 — host → the owner's peer alone, like the pack it belongs to.
+func _on_dig_credit_synced(owner_id: String, slabs: Dictionary) -> void:
+	if sl._role != sl.Role.HOST:
+		return
+	var peer = sl._peer_for_inventory_owner(owner_id)
+	if peer == 0:
+		return
+	sl._deliver(peer, { "type": "dig_credit_synced", "slabs": slabs })
 
 ## Phase 118 — host → the crafter's peer ALONE: a void burst resolved against them. The
 ## packet carries no player id (the receiving machine knows who it is), and a burst that
@@ -916,6 +926,10 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 129 — addressed to us alone; the slice validates each entry.
 			if sl._role == sl.Role.CLIENT and payload.get("effects", null) is Array:
 				GameBus.status_effects_synced.emit("player", payload["effects"])
+		"dig_credit_synced":
+			var slabs: Variant = payload.get("slabs", {})
+			if sl._role == sl.Role.CLIENT and slabs is Dictionary:
+				GameBus.dig_credit_synced.emit("", slabs)
 		"void_burst_resolved":
 			# Phase 118 — addressed to us alone; the player id is the local bucket.
 			GameBus.void_burst_resolved.emit({
