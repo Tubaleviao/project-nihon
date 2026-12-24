@@ -805,9 +805,9 @@ func flush_gen_write(entry: Dictionary) -> bool:
 func _note_cost(entry: Dictionary) -> void:
 	if entry.is_empty():
 		return
-	flush_gen_write(entry)
 	if bool(entry.get("superseded", false)):
-		return
+		return   # Phase 388: a later dispatch owns the mesh and the map; this build may have read the generator before a record landed
+	flush_gen_write(entry)
 	var result: Array = entry["result"]
 	if result.size() > 2 and result[0] is Dictionary and int((result[0] as Dictionary).get("lod", VoxelCoarse.FULL)) == VoxelCoarse.FULL:
 		remesh.note_cost(str(entry["key"]), int(result[2]))
