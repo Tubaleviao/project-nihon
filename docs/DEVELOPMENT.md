@@ -293,7 +293,8 @@ A release is a `v*` tag on `main`; `.github/workflows/release.yml` does the rest
 5. Watch the run (`gh run watch`). It builds the native library on Linux and Windows (reusing the SCons
    object caches CI saved on `main`, so unchanged `native/` sources only link), exports Linux and
    Windows, plays the bot's `create`, `walk` and `mine` steps on the Linux export under xvfb, and only
-   then creates the GitHub Release with four assets (two games, two native libraries).
+   then creates the GitHub Release with six assets: the Linux and Windows games, the Linux and Windows native libraries, the planet bake `.bin`
+   and its `.sha256`. There is no macOS build (the `macOS` export preset stays for local use, and nothing tests it).
 6. Smoke-test each download on its platform: it starts, the menu shows the new version, a new world loads.
    File what breaks as an issue against the release.
 

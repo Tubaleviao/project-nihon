@@ -54,6 +54,7 @@ func _host(peers: Array) -> NetworkingSlice:
 	n.set_transport(MemoryTransport.new(peers))
 	for p in peers:
 		_key_peer(n, int(p))   # Phase 228: only a keyed peer's reports are read
+		n.set_player_id(int(p), "player_%d_1_cafe" % int(p))
 	n.memory_transport().outbox.clear()   # the handshake's answers are not relays
 	return n
 
