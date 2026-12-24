@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 374 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,38 +39,37 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 2 | 372 | Every gathered item shows in the chat |
-| 3 | 373 | A small sign when experience is earned |
-| 4 | 374 | Respawn moves to the game options |
-| 5 | 375 | The Barber opens only at a Stylist Bench |
-| 6 | 376 | Your bed and your benches on the world map |
-| 7 | 377 | A dead creature lies on its side |
-| 8 | 378 | A skinned carcass leaves its bones |
-| 9 | 379 | A smaller head |
-| 10 | 380 | A forge that looks like a forge |
-| 11 | 381 | Tools and weapons held the way they are held |
-| 12 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 13 | 390 | Shared state stays bounded |
-| 14 | 391 | A clan's chests and doors belong to the clan |
-| 15 | 392 | A server list you can trust |
-| 16 | 393 | Gates that gate |
-| 17 | 394 | Keys and handshakes, hardened |
-| 18 | 395 | Traders see their pack after a trade |
-| 19 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 20 | 397 | Client strings are throttled and parsed safely |
-| 21 | 399 | Workflow hygiene |
-| 22 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 23 | 338 | Farming: tilled soil, seeds and a harvest |
-| 24 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 25 | 348 | Creatures keep hours: day, night and dusk activity |
-| 26 | 350 | Light in the dark: torches, campfires and lanterns |
-| 27 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 28 | 345 | Blocking players and letters to offline friends |
-| 29 | 346 | Rebind every control from the controls window |
-| 30 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 31 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 32 | 351 | Signs: placed boards that carry a short text |
-| 33 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 372 | Every gathered item shows in the chat |
+| 2 | 373 | A small sign when experience is earned |
+| 3 | 375 | The Barber opens only at a Stylist Bench |
+| 4 | 376 | Your bed and your benches on the world map |
+| 5 | 377 | A dead creature lies on its side |
+| 6 | 378 | A skinned carcass leaves its bones |
+| 7 | 379 | A smaller head |
+| 8 | 380 | A forge that looks like a forge |
+| 9 | 381 | Tools and weapons held the way they are held |
+| 10 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 11 | 390 | Shared state stays bounded |
+| 12 | 391 | A clan's chests and doors belong to the clan |
+| 13 | 392 | A server list you can trust |
+| 14 | 393 | Gates that gate |
+| 15 | 394 | Keys and handshakes, hardened |
+| 16 | 395 | Traders see their pack after a trade |
+| 17 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 18 | 397 | Client strings are throttled and parsed safely |
+| 19 | 399 | Workflow hygiene |
+| 20 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 21 | 338 | Farming: tilled soil, seeds and a harvest |
+| 22 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 23 | 348 | Creatures keep hours: day, night and dusk activity |
+| 24 | 350 | Light in the dark: torches, campfires and lanterns |
+| 25 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 26 | 345 | Blocking players and letters to offline friends |
+| 27 | 346 | Rebind every control from the controls window |
+| 28 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 29 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 30 | 351 | Signs: placed boards that carry a short text |
+| 31 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -721,7 +720,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 371 | E skins a carcass | Done |
 | 372 | Every gathered item shows in the chat | Open |
 | 373 | A small sign when experience is earned | Open |
-| 374 | Respawn moves to the game options | Open |
+| 374 | Respawn moves to the game options | Done |
 | 375 | The Barber opens only at a Stylist Bench | Open |
 | 376 | Your bed and your benches on the world map | Open |
 | 377 | A dead creature lies on its side | Open |
@@ -2877,6 +2876,11 @@ The host grants XP in `PlayerRegistry.grant_skill_xp`; the client gets the `skil
 Owner's request, 2026-12-21: the respawn button should not be in the attributes window but in the game options menu.
 Today it is the first entry of the Character sheet's own row (`ui_sheet_hud.gd`, `structure.respawn_button`, sends
 `/respawn`).
+
+**Done (2026-12-23):** the options window's Game tab has a Respawn button, shown only in a world, that asks first
+(`options.respawn_ask`), then closes the Esc menu and sends the same `/respawn` line, so the host's cooldown and
+destination rules are untouched. The Character sheet keeps only the two build-as buttons. The Game tab is taller, still
+inside a 648 px viewport. The playtest bot sends the command itself, as before. Test: `pause_menu_tests.gd`.
 
 - The Character sheet loses the respawn button (the build-as buttons stay). The options window's Game tab gets a
   Respawn button, shown only in a world (as the Controls button), that asks to confirm, closes the menu and sends the
