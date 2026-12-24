@@ -1,6 +1,7 @@
 extends RefCounted
-## Which body the pointer is over. A body's harvest prompt shows, and the harvest/carry key acts, only while
-## the pointer is on it (and the player is within harvest range), not whenever a body happens to be near.
+## Which body the pointer is over. A body's prompt shows, and the carry key acts, only while the pointer is on
+## it (and the player is within harvest range), not whenever a body happens to be near. The interact key skins
+## the body `InteractInput` targets instead (Phase 371).
 
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const I18n := preload("res://src/core/i18n.gd")

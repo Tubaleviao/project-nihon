@@ -19,6 +19,7 @@ func register() -> void:
 	_run_test("interact key: the host takes the chest the client names when it is in reach", _test_host_takes_the_named_lock)
 	_run_test("interact key: E at a carcass sends one harvest intent, X sends none, Z still carries (Phase 371)", _test_e_skins)
 	_run_test("interact key: a pickup nearer the aim takes E from a carcass; an emptied or carried body is no target (Phase 371)", _test_carcass_target)
+	_run_test("interact key: nothing behind the camera is a target (Phase 371)", _test_behind_camera)
 	_run_test("interact key: the pointed body's prompt offers the skin key only when E acts on that body (Phase 371)", _test_body_prompt_matches_e)
 	_run_test("interact key: the skin hint, the controls row and the hunting step name E in every locale, no carcass text writes a key (Phase 371)", _test_skin_texts)
 
@@ -190,6 +191,7 @@ func _test_e_skins() -> void:
 	var cid := str(carcasses.create_for_death("ForestBoar", Vector3.ZERO, "p1"))
 	ps.carcass_slice = carcasses
 	ps._aimed_carcass_id = cid
+	ps._interact.target["id"] = cid
 	var harvests: Array = []
 	var carries: Array = []
 	var casts: Array = []
@@ -202,14 +204,18 @@ func _test_e_skins() -> void:
 	GameBus.harvest_intent.connect(on_harvest)
 	GameBus.carry_intent.connect(on_carry)
 	GameBus.fish_intent.connect(on_cast)
-	# A rod in hand: the carcass still wins over the cast.
+	# A rod in hand and a body it can work (an entry that needs no tool): the body wins over the cast.
+	var entry: Dictionary = (carcasses._carcasses[cid]["entries"][0] as Dictionary).duplicate(true)
+	entry["tool"] = "none"
+	carcasses._carcasses[cid]["entries"] = [entry]
 	var inv := InventorySlice.new()
 	add_child(inv)
 	inv.add_item("WoodenRod", 1)
 	_rig_hand(inv, "WoodenRod")
 	ps.inventory_slice = inv
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false, inv).size(), 1, "the body is offered to the rod hand")
 	_feed(ps, _key(KEY_E))
-	assert_eq(harvests, ["c1"], "E sends one harvest intent for the target")
+	assert_eq(harvests, [cid], "E sends one harvest intent for the target")
 	assert_eq(casts, [], "and casts no rod")
 	assert_eq(uses, [], "nor eats what the selected box holds (Phase 341)")
 	GameBus.hotbar_use_requested.disconnect(on_use)
@@ -222,6 +228,9 @@ func _test_e_skins() -> void:
 	_feed(ps, _key(KEY_Z))
 	assert_eq(carries, [cid], "Z carries the body under the pointer")
 	assert_eq(harvests.size(), 1, "and does not harvest it")
+	ps._aimed_carcass_id = ""
+	_feed(ps, _key(KEY_Z))
+	assert_eq(carries.size(), 1, "with the pointer on no body, Z carries none, though E targets one")
 	GameBus.harvest_intent.disconnect(on_harvest)
 	GameBus.carry_intent.disconnect(on_carry)
 	GameBus.fish_intent.disconnect(on_cast)
@@ -241,6 +250,14 @@ func _test_carcass_target() -> void:
 	add_child(bare)
 	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false, bare), [], "no tool in hand: E is left to its other jobs")
 	bare.free()
+	for case: Array in [["SkinningKnife", [cid]], ["WoodenRod", []]]:
+		var inv := InventorySlice.new()
+		add_child(inv)
+		inv.add_item(case[0], 1)
+		_rig_hand(inv, case[0])
+		var offered := InteractInput.bodies_near(carcasses, Vector3.ZERO, false, inv)
+		assert_eq(offered.map(func(b: Dictionary) -> String: return b["id"]), case[1], "%s in hand" % case[0])
+		inv.free()
 	var loose: Array = [{ "id": "L1", "pos": Vector3(2.0, 0.0, -2.0) }]
 	var cands := InteractTarget.gather(Vector3.ZERO, [], loose, [], bodies)
 	var ahead := InteractTarget.pick(cands, Vector3.ZERO, Vector3(0.0, 0.0, -1.0))
@@ -248,6 +265,31 @@ func _test_carcass_target() -> void:
 	assert_eq(InteractTarget.pick(cands, Vector3.ZERO, Vector3(1.0, 0.0, -1.0))["kind"], "loose", "a pickup nearer the aim takes E")
 	carcasses._carcasses[cid]["entries"] = []
 	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false), [], "an emptied body is no target")
+	carcasses.free()
+
+func _test_behind_camera() -> void:
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	var cid := str(carcasses.create_for_death("ForestBoar", Vector3(0.0, 0.0, 1.0), "p1"))
+	var entry: Dictionary = (carcasses._carcasses[cid]["entries"][0] as Dictionary).duplicate(true)
+	entry["tool"] = "none"
+	carcasses._carcasses[cid]["entries"] = [entry]
+	var ps := PlayerSlice.new()
+	var stations := StationSlice.new()
+	var cam := Camera3D.new()
+	add_child(cam)
+	ps.carcass_slice = carcasses
+	ps.station_slice = stations
+	ps._camera = cam
+	# The camera looks along -Z from the player's place: the body at +Z is behind it.
+	ps._interact.refresh(ps, null, true)
+	assert_eq(ps._interact.target, {}, "a body behind the camera is no target")
+	cam.rotation.y = PI
+	ps._interact.refresh(ps, null, true)
+	assert_eq(str(ps._interact.target.get("id", "")), cid, "turned toward it, it is")
+	cam.free()
+	stations.free()
+	ps.free()
 	carcasses.free()
 
 func _test_body_prompt_matches_e() -> void:

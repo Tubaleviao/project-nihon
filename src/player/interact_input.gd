@@ -43,13 +43,18 @@ static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventor
 	var out: Array = []
 	if carcasses == null or carrying:
 		return out
-	for c: Dictionary in CarcassHover.candidates(carcasses, here, Vector3.ZERO):
-		var body: Dictionary = carcasses.view_of(str(c["id"]))
-		if (body["entries"] as Array).is_empty():
+	var near := CarcassHover.candidates(carcasses, here, Vector3.ZERO)
+	if near.is_empty():
+		return out
+	var held: Array = CarcassHover.held_tools(inventory)
+	for c: Dictionary in near:
+		var id := str(c["id"])
+		var entries: Array = carcasses.entries_of(id)
+		if entries.is_empty():
 			continue
-		if inventory != null and CarcassRules.prompt_for(body["entries"], CarcassHover.held_tools(inventory), false)[0] != "hud.carcass.harvest":
+		if inventory != null and CarcassRules.prompt_for(entries, held, false)[0] != "hud.carcass.harvest":
 			continue
-		out.append({ "id": str(c["id"]), "pos": c["point"], "creature": str(body["creature"]) })
+		out.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id) })
 	return out
 
 ## Whether E acts on the body `id` now.
@@ -79,11 +84,14 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()
-		var los := func(c: Dictionary) -> bool: return (c["pos"] as Vector3).distance_to(here) < 1.5 or _clear(cam, origin, c["pos"] as Vector3, body)
+		# Nothing behind the camera is a target: its prompt could not be drawn.
+		var los := func(c: Dictionary) -> bool:
+			var at := c["pos"] as Vector3
+			return not cam.is_position_behind(at + origin) and (at.distance_to(here) < 1.5 or _clear(cam, origin, at, body))
 		target = InteractTarget.pick(cands, eye, fwd, los)
 	if _prompt == null:
 		return
-	if target.is_empty() or cam == null or cam.is_position_behind((target["pos"] as Vector3) + player._origin.value):
+	if target.is_empty() or cam == null:
 		_prompt.visible = false
 		return
 	_prompt.text = prompt_text(target)
