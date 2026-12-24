@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 372 — everything a player gathers shows in the chat: each gathering work tells its owner once what was banked
 ## and what did not fit, the owner's chat shows it as one line, and nobody else hears of it.
 
+const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const GameRoot := preload("res://src/core/game_root.gd")
 const Gathered := preload("res://src/chat/gathered.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
@@ -43,6 +44,12 @@ func _registry() -> PlayerRegistry:
 		reg.ensure_player(p)
 	return reg
 
+## Save almost a whole item of every loose material for `pid`, so the next slab dug completes one.
+func _near_whole_item(v: Node, pid: String) -> void:
+	for m in GameData.MATERIALS:
+		if VoxelDig.unit_cells(str(m)) > 1.0:
+			v._edit._dig.keep_remainder(pid, str(m), 0.999)
+
 func _test_dig() -> void:
 	var v := VoxelSlice.new()
 	add_child(v)
@@ -54,6 +61,7 @@ func _test_dig() -> void:
 	inv.add_item("StonePick", 1)
 	_rig_hand(inv, "StonePick")
 	var before: Dictionary = inv.get_contents().duplicate()
+	_near_whole_item(v, "p1")   # Phase 370: a part item gathers nothing yet; the saved slabs make this dig one whole item
 	var heard := _during(func() -> void: assert_true(bool(v.mine_block(AIM, Vector3.UP, "p1").get("success", false)), "the dig lands"))
 	assert_eq(heard.size(), 1, "one dig, one event")
 	if heard.size() == 1:
@@ -64,6 +72,7 @@ func _test_dig() -> void:
 			assert_eq(int(heard[0][2][id]), int(now.get(id, 0)) - int(before.get(id, 0)), "%s: the count banked" % id)
 	inv.consume_items(heard[0][2] if heard.size() == 1 else {})
 	inv._max_slots = inv.get_total_slots_used()   # no room for a new stack
+	_near_whole_item(v, "p1")
 	heard = _during(func() -> void: v.mine_block(AIM + Vector3(4.0, 0.0, 4.0), Vector3.UP, "p1"))
 	assert_eq(heard.size(), 1, "a full pack's dig is told too")
 	if heard.size() == 1:
