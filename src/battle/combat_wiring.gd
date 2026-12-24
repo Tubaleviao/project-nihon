@@ -175,6 +175,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.combat_hit_synced, _on_combat_hit_synced)
 	connect_bus(GameBus.combat_hit_detail_synced, _on_combat_hit_detail_synced)
 	connect_bus(GameBus.player_damaged, _on_local_player_damaged)
+	connect_bus(GameBus.player_hp_synced, _on_player_hp_synced)
 	connect_bus(GameBus.block_mine_requested, _on_mine_swing)
 	connect_bus(GameBus.player_damaged, on_player_damaged)
 	connect_bus(GameBus.player_died, _on_player_died)
@@ -895,7 +896,7 @@ func on_player_damaged(damage: float, attacker_id: String, target_id: String) ->
 	var simulated := PlayerRegistry.simulated_hp_after_hit(
 		root._registry.get_hp(target_id), damage, root._registry.max_hp_of(target_id))
 	root._registry.record_simulated_hp(target_id, simulated)
-	root._networking.send_player_damaged(peer, damage, attacker_id)
+	root._networking.send_player_damaged(peer, damage, attacker_id, simulated)
 	# Phase 157 — the killing blow throws a peer's body like any other: the host picks the spot, the
 	# peer's client is teleported there.
 	if PlayerRegistry.is_downed(simulated) and not was_downed and root._networking.has_last_known_state(peer):
@@ -908,6 +909,16 @@ func on_player_damaged(damage: float, attacker_id: String, target_id: String) ->
 		root._status.clear(target_id)
 		for t in root._status.take_dirty():
 			push_status_effects(str(t), status_now())
+
+## Client: the host's HP for our body before a hit (Phase 385: both sides must see the same death).
+func _on_player_hp_synced(hp: float) -> void:
+	if root._is_client and root._player != null:
+		adopt_host_hp(root._player, hp)
+
+## A dead body is left to its respawn: `set_hp` would stand it up.
+static func adopt_host_hp(body: Object, hp: float) -> void:
+	if body.is_alive() and hp > 0.0:
+		body.set_hp(hp)
 
 ## Phase 178 — a defending player's derived stat for BattleSlice: the local body ("player" or "") reads the
 ## host's own record, a peer its record by id. Neutral for a target nobody models.
@@ -1068,7 +1079,12 @@ func _on_player_respawned(_position: Vector3) -> void:
 		root._character.reset_locomotion(root._character.get_player_character())
 	# Phase 87 — put the body on the exact spawn after rebasing the scene onto its chunk, so a player
 	# who died far from the spawn does not land on a quantised far-from-origin float32.
-	if root._player != null and root._rebase != null and not root._player.respawn_world_pos.is_empty():
-		root._rebase.rebase_to(root._player.respawn_world_pos["chunk"])
-		root._player.place_at_world_pos(root._player.respawn_world_pos)
+	# Where the body landed, not `respawn_world_pos`: a bed respawn must not be moved back to the original spawn.
+	if root._player != null and root._rebase != null:
+		var landed: Dictionary = root._player.respawned_at
+		if landed.is_empty():
+			landed = root._player.respawn_world_pos
+		if not landed.is_empty():
+			root._rebase.rebase_to(landed["chunk"])
+			root._player.place_at_world_pos(landed)
 	root._persistence_wiring.lift_after_respawn()

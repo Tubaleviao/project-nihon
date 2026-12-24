@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:9d754d34c5275630c2de93e5b6f08bdc6a444342a30c1858763e54d296c2a824",
+  "schemaHash": "sha256:eeec372223c697f94a2f8387f14052f17f76dc9726a3f4be6c9e9c1c22311057",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -62986,6 +62986,7 @@
               "local": "position",
               "hp": "hp",
               "respawn_deadline": "hp",
+              "respawn_owed_until": "hp",
               "status_effects": "statusEffects",
               "appearance": "body",
               "creation": "body",

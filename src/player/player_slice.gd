@@ -1107,6 +1107,8 @@ func set_respawn_world_pos(wp: Dictionary) -> void:
 ## Phase 185 — the exact `{chunk, local}` a respawn lands on instead of `respawn_world_pos` (the owner's
 ## bed), or `{}` for the original spawn. Set by the bed wiring.
 var respawn_target_fn: Callable = Callable()
+## Where the last respawn landed (bed or original spawn), `{}` for a float spawn point.
+var respawned_at: Dictionary = {}
 
 func _respawn() -> void:
 	_hp = max_hp
@@ -1123,6 +1125,7 @@ func _respawn() -> void:
 			var bc: Vector2i = target["chunk"]
 			var bl: Vector3 = target["local"]
 			spawn_pos = Vector3(bc.x * WorldPos.CHUNK_METERS + bl.x, bl.y, bc.y * WorldPos.CHUNK_METERS + bl.z)
+	respawned_at = target
 	if target.is_empty():
 		spawn_at(spawn_pos)
 	else:
