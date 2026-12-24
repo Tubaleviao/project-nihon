@@ -307,9 +307,9 @@ var chunk_manager: Node = null
 ## or rolled back, on the host's answer (`EditPrediction`). Set by game_root before _ready().
 var is_authoritative: bool = true
 
-func loose_credit() -> Dictionary: return _edit._dig.loose_credit()   # Phase 370: { material: slabs } of broken items
-## place_block's material (cycle_place_material()); empty until the player cycles onto one they can place.
-var _place_material: String = ""
+func loose_credit(player_id: String = "") -> Dictionary: return _edit._dig.loose_credit(player_id)   # Phase 370: { material: slabs } of broken items
+func pay_slabs(player_id: String, inventory: Node, cost: Dictionary) -> bool: return _edit._dig.pay_slabs(player_id, inventory, cost)
+var _place_material: String = ""   # place_block's material (cycle_place_material()); empty until cycled onto a placeable one
 
 ## Phase 65 — season tint per biome (`set_season_tints`) and the terrain material each biome's
 ## chunks wear. A chunk's surface and deposit overlay share its biome's instance; a biome with no

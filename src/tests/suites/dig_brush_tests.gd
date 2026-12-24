@@ -289,6 +289,12 @@ func _test_shovel_handful() -> void:
 	pack.free()
 	v.free()
 
+## One slab given back, planned and kept as `mine_block` does.
+func _bank(dig: RefCounted, material: String) -> int:
+	var plan: Dictionary = dig.bank_plan("", material, 1)
+	dig.keep_remainder("", material, float(plan["remainder"]))
+	return int(plan["qty"])
+
 func _test_soil_slab_cost() -> void:
 	var v := _brush_voxel()
 	var dig: RefCounted = v._edit._dig
@@ -303,17 +309,26 @@ func _test_soil_slab_cost() -> void:
 	assert_eq(spent, items, "an item lays %d slabs, the next slab breaks into another" % uc)
 	var back := 0
 	for i in uc + 1:
-		back += dig.bank_slabs("", "Soil", 1)
+		back += _bank(dig, "Soil")
 	assert_eq(back, items, "taking them all back gives what they cost, never more")
 	assert_true(float(dig._remainders_of("").get("Soil", 0.0)) < 1.0e-6, "and leaves nothing over")
 	assert_eq(int(dig.place_cost("", "Concrete")["need"]), 1, "a block of anything else costs one item")
-	assert_eq(dig.bank_slabs("", "Concrete", 1), 1, "and gives one back")
+	assert_eq(_bank(dig, "Concrete"), 1, "and gives one back")
 	# Through the slice: one item places several blocks, and the last item is spent on the first of them.
 	var inv := _inventory(v, { "StoneHammer": 1, "Soil": 1 })
 	_rig_hand(inv, "StoneHammer")
 	assert_true(v.place_block(AIM, Vector3.UP, "Soil"), "a soil block is placed")
 	assert_eq(inv.get_item_count("Soil"), 0, "it breaks into the item")
 	assert_true(v.place_block(AIM + Vector3(1.0, 0.0, 0.0), Vector3.UP, "Soil"), "the rest of the item lays the next one")
+	# Dismantling through the slice returns a slab's share, not an item.
+	var had := int(v.loose_credit().get("Soil", 0))
+	var at := AIM + Vector3(1.0, 0.0, 0.0)
+	at.y = v.get_voxel_height_at(Vector2(at.x, at.z))   # the top of the block just laid
+	v._edit.brush_enabled = false
+	assert_true(bool(v.mine_block(at, Vector3.UP, "")["success"]), "a placed soil block is taken back")
+	v._edit.brush_enabled = true
+	assert_eq(int(v.loose_credit().get("Soil", 0)), had + 1, "it gives its slab back")
+	assert_eq(inv.get_item_count("Soil"), 0, "not a whole item")
 	dig._local_remainder.clear()
 	assert_false(v.place_block(AIM + Vector3(2.0, 0.0, 0.0), Vector3.UP, "Soil"), "with neither an item nor a rest there is no block")
 	inv.free()

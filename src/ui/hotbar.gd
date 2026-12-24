@@ -670,8 +670,11 @@ func _render(held: Dictionary = {}) -> void:
 				b.tooltip_text += "\n" + I18n.reason_text(str(state["reason"]))
 			continue
 		b.modulate = DIMMED if ConsumableRules.is_edible(entry) and int(held.get(entry, 0)) <= 0 else Color.WHITE
+		var slabs := int(credit.get(entry, 0))
 		var tex: Texture2D = icon_loader.call(entry) if icon_loader.is_valid() else null
 		var count := ("×%d" % int(held.get(entry, 0))) if kind == KIND_BLOCK or ConsumableRules.is_edible(entry) else ""
+		if slabs > 0 and int(held.get(entry, 0)) <= 0:
+			count = "+%d" % slabs   # Phase 370: no whole item left, but these slabs still place
 		if tex != null:
 			b.icon = tex
 			b.text = count
@@ -680,7 +683,6 @@ func _render(held: Dictionary = {}) -> void:
 		else:
 			b.text = ("%s\n%s" % [I18n.content("item", entry).substr(0, 1).to_upper(), count]).strip_edges()
 		b.tooltip_text = hint_for(entry, kind)
-		var slabs := int(credit.get(entry, 0))
 		if slabs > 0:
 			b.tooltip_text += "\n" + I18n.t("hotbar.slabs_left", [slabs])
 

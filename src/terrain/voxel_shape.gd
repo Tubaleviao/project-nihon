@@ -423,9 +423,11 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	var y_units: Dictionary = {}
 	var cuts := not (result["removes"] as Array).is_empty()
 	var cut_volume: Dictionary = {}
+	var cut_rem: Dictionary = {}   # the remainders the cut alone leaves
 	if cuts and kind == "flatten":
 		var y: Dictionary = d.yield_of(result, rem)
 		rem = y["remainders"]
+		cut_rem = rem.duplicate()
 		deplete = y["deplete"]
 		y_units = y["units"]
 		cut_volume = (result["volume"] as Dictionary).duplicate()   # `_named` rewrites `result` below
@@ -472,9 +474,9 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	for m in y_units:
 		if int(y_units[m]) <= 0 or units.has(m) or VoxelDig.unit_cells(str(m)) <= 1.0:
 			continue
-		# Nothing fitted: the slabs saved before stay (beside what the fill left of the same material).
-		var had := float(rem_before.get(m, 0.0))
-		rem[m] = minf(had + float(rem.get(m, 0.0)), 1.0 - VoxelDig.EPS) if str(m) == fill else had
+		# Nothing fitted: the slabs saved before stay, less what a fill of the same material took of them.
+		var taken := float(rem.get(m, 0.0)) - float(cut_rem.get(m, 0.0))
+		rem[m] = clampf(float(rem_before.get(m, 0.0)) + taken, 0.0, 1.0 - VoxelDig.EPS)
 	_apply(op, result, deplete, e._edit_level(player_id), true)
 	if kind == "flatten":
 		note_plane(player_id, op)

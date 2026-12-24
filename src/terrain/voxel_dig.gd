@@ -99,8 +99,8 @@ static func credit_slabs(rem: Dictionary) -> Dictionary:
 ## `{ material: slabs }` this machine's player can still place: the host's own record, or what the host last sent.
 var _client_credit: Dictionary = {}
 
-func loose_credit() -> Dictionary:
-	return credit_slabs(_remainders_of("")) if s.is_authoritative else _client_credit
+func loose_credit(player_id: String = "") -> Dictionary:
+	return credit_slabs(_remainders_of(player_id)) if s.is_authoritative else _client_credit
 
 func _on_credit_synced(owner_id: String, slabs: Dictionary) -> void:
 	if not is_instance_valid(s) or s._is_remote_actor(owner_id):
@@ -165,12 +165,6 @@ func bank_plan(player_id: String, material: String, slabs: int) -> Dictionary:
 	var total := float(_remainders_of(player_id).get(material, 0.0)) + float(slabs) / uc
 	var qty := int(floorf(total + EPS))
 	return { "qty": qty, "remainder": maxf(total - float(qty), 0.0) }
-
-## `bank_plan`, kept at once; the items given.
-func bank_slabs(player_id: String, material: String, slabs: int) -> int:
-	var plan_: Dictionary = bank_plan(player_id, material, slabs)
-	keep_remainder(player_id, material, float(plan_["remainder"]))
-	return int(plan_["qty"])
 
 ## Phase 370 — whether the pack could take one more item of `material`: a part item teaches nothing to a full pack.
 static func has_room(inventory: Node, material: String) -> bool:
@@ -405,6 +399,8 @@ func _remainders_of(player_id: String) -> Dictionary:
 	return RecordSanitize.sanitize_remainders(_local_remainder.get(player_id, {}))
 
 func _store_remainders(player_id: String, rem: Dictionary) -> void:
+	var before := credit_slabs(_remainders_of(player_id))
+	var after := credit_slabs(rem)
 	var registry: Object = s.player_registry
 	if registry != null and registry.has_method("ensure_player"):
 		var pid := player_id
@@ -413,10 +409,12 @@ func _store_remainders(player_id: String, rem: Dictionary) -> void:
 		var rec: Dictionary = registry.ensure_player(pid)
 		if not rec.is_empty():
 			rec["dig_remainder"] = rem
-			GameBus.dig_credit_synced.emit(pid, credit_slabs(rem))
+			if after != before:
+				GameBus.dig_credit_synced.emit(pid, after)
 			return
 	_local_remainder[player_id] = rem
-	GameBus.dig_credit_synced.emit(player_id, credit_slabs(rem))
+	if after != before:
+		GameBus.dig_credit_synced.emit(player_id, after)
 
 # --- work time (Phase 259) -----------------------------------------------------------
 
