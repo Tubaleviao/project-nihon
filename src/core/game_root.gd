@@ -158,7 +158,7 @@ var _clans:       Node
 var _structures:  Node   # Phase 205 — the host's structure index (who owns each placed block)
 var _chests:      Node   # Phase 208 — chests and doors: owner, access mode, items and locks
 var _writing:     Node   # Phase 209 — books and blueprints: write what you know, read to learn
-var _barber:      Node   # Phase 236 — a hair style at a Stylist Bench with scissors, a colour with a dye
+var _barber:      Node   # Phase 236 — at a Stylist Bench: a hair style with scissors, a colour with a dye
 var _weather:     WeatherSlice
 ## Phase 129 — the host's status effects, ticked from the clock tick; null on a client.
 var _status:      StatusEffects

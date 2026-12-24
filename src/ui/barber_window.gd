@@ -1,9 +1,9 @@
 extends VBoxContainer
-## Phase 236 — the Barber window, opened from the Character window or with E at a placed Stylist Bench. It lists the
-## hair styles of the player's gender and the hair colours the creation screen offers. A style needs scissors in the
-## pack and a Stylist Bench within station reach: away from one the styles are greyed with the reason shown. A colour
-## needs the matching dye. The client only sends the choice (`barber_intent`); the host checks the item and the bench
-## in reach itself and answers with a system message and the new look.
+## Phase 236 — the Barber window, opened only with E at a placed Stylist Bench (Phase 375). It lists the hair styles
+## of the player's gender and the hair colours the creation screen offers. A style needs scissors in the pack, a colour
+## the matching dye, and both a Stylist Bench within station reach: without them the choices are greyed. The client only
+## sends the choice (`barber_intent`); the host checks the item and the bench in reach itself and answers with a system
+## message and the new look.
 
 const I18n := preload("res://src/core/i18n.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")

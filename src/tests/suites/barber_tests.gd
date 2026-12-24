@@ -1,7 +1,7 @@
 extends "res://src/tests/test_support.gd"
 ## Phase 236 — changing a hair style or colour after creation. A style needs scissors (worn by one) and a placed Stylist
-## Bench in reach; a colour needs the matching dye (one used up); the host refuses a missing item, a style away from a
-## bench, and an id or colour outside the creation tables. The Stylist Bench is built at a carpentry bench and placed like
+## Bench in reach; a colour needs the matching dye (one used up) and the bench too; the host refuses a missing item, a
+## change away from a bench, and an id or colour outside the creation tables. The Stylist Bench is built at a carpentry bench and placed like
 ## the other stations. Every Barber label and refusal key exists in both locales.
 
 const BarberSlice := preload("res://src/character/barber_slice.gd")
@@ -9,6 +9,7 @@ const BarberRules := preload("res://src/character/barber_rules.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
 
+const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")
 const UiSliceScript := preload("res://src/ui/ui_slice.gd")
 
 const AT := Vector3(10.5, 2.125, 10.5)
@@ -197,6 +198,18 @@ func _test_bench_opens() -> void:
 	assert_false(ui.check_station_reach(Vector3(1.0, 0.0, 0.0)), "in reach it stays")
 	assert_true(ui.check_station_reach(Vector3(200.0, 0.0, 0.0)), "out of reach")
 	assert_false(ui.is_window_open(UiSliceScript.WINDOW_BARBER), "it closes")
+	# Switching between station windows keeps the new station, so walking away still closes it.
+	var desk: String = stations.place_station(CraftCatalog.WRITING_STATION, Vector3(-2.0, 0.0, 0.0))
+	for ids: Array in [[desk, bench, UiSliceScript.WINDOW_BARBER], [bench, desk, UiSliceScript.WINDOW_WRITING]]:
+		GameBus.station_window_requested.emit(ids[0])
+		GameBus.station_window_requested.emit(ids[1])
+		assert_eq(ui.station_id, ids[1], "the switched-to station is remembered")
+		assert_true(ui.check_station_reach(Vector3(200.0, 0.0, 0.0)), "walking away still closes it")
+		assert_false(ui.is_window_open(ids[2]), "closed after a switch")
+	GameBus.station_window_requested.emit(bench)
+	ui._close_all_windows()
+	ui.open_window(UiSliceScript.WINDOW_BARBER)
+	assert_false(ui.is_window_open(UiSliceScript.WINDOW_BARBER), "closing every window forgets the bench")
 	ui.free()
 	stations.free()
 
