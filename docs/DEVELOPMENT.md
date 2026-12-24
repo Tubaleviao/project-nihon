@@ -97,6 +97,11 @@ and covered on every boot.
 
 ## Hosting: ports, IPv6 and LAN discovery
 
+Run a dedicated server through `tools/run_server.sh` (Phase 386): Godot delivers nothing on SIGTERM, so a server started
+directly dies at once and loses what happened since its last save. The script turns SIGTERM and Ctrl+C into the server's
+shutdown request and waits for the full save; give systemd or docker at least 60 s before they kill.
+`tools/check_server_stop.sh` tests it.
+
 Phase 297. A listen host and a dedicated server take these user args (after `--`):
 
 | Flag | Default | Meaning |
