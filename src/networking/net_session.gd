@@ -78,6 +78,7 @@ func _init(slice: Node) -> void:
 	sl = slice
 	bake = preload("res://src/networking/bake_net.gd").new(slice)
 	GameBus.peer_connected.connect(_send_server_hello)
+	GameBus.dig_credit_synced.connect(_on_dig_credit_synced)   # Phase 370
 
 ## Start an authoritative ENet server. Sets the slice to HOST role.
 ## Prints one boot line on success (the same line a dedicated server and a
@@ -464,7 +465,7 @@ func send_teleport(peer_id: int, position: Dictionary) -> bool:
 	teleport_due_ms[peer_id] = _last_due_ms   # Phase 320: the landing deadline starts when it leaves the link
 	if position.get("chunk") is Vector2i and position.get("local") is Vector3:
 		sl._teleport_pending[peer_id] = { "pos": sl.WorldPos.normalized(position), "msec": Time.get_ticks_msec() }
-		sl._m2.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
+		sl._m2.motion.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
 	return true
 
 func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: Dictionary = {}) -> void:
@@ -483,6 +484,15 @@ func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: 
 		"durabilities": durabilities,
 	}
 	sl._deliver(peer, packet)
+
+## Phase 370 — host → the owner's peer alone, like the pack it belongs to.
+func _on_dig_credit_synced(owner_id: String, slabs: Dictionary) -> void:
+	if sl._role != sl.Role.HOST:
+		return
+	var peer = sl._peer_for_inventory_owner(owner_id)
+	if peer == 0:
+		return
+	sl._deliver(peer, { "type": "dig_credit_synced", "slabs": slabs })
 
 ## Phase 118 — host → the crafter's peer ALONE: a void burst resolved against them. The
 ## packet carries no player id (the receiving machine knows who it is), and a burst that
@@ -601,7 +611,7 @@ func _name_trade(t: Dictionary) -> void:
 		names[_own_id(str(p))] = party_name(str(p))
 	if t.get("parties") is Array:
 		t["parties"] = (t["parties"] as Array).map(func(p: Variant) -> String: return _own_id(str(p)))
-	for k in ["offers", "accepted"]:
+	for k in ["offers", "accepted", "revs"]:
 		if t.get(k) is Dictionary:
 			t[k] = _own_keys(t[k])
 	t["names"] = names
@@ -895,10 +905,18 @@ func _route_h2c(payload: Dictionary) -> void:
 			if sl._role == sl.Role.CLIENT and (amount is float or amount is int) and is_finite(float(amount)) \
 					and float(amount) > 0.0:
 				GameBus.player_rest_healed.emit(minf(float(amount), MAX_REST_HEAL))
+		"item_used":
+			# Phase 341 — the host let us eat or drink: the sound and the HUD line; the heal comes as `player_healed`.
+			var used: Dictionary = preload("res://src/inventory/consumable_wiring.gd").read_used(payload)
+			if sl._role == sl.Role.CLIENT and not used.is_empty():
+				GameBus.consumable_used.emit(used["use"], used["kind"], used["seconds"])
 		"player_damaged":
 			# Phase 37 — a creature struck US on the host's authoritative simulation. The
 			# local body is the one that takes the hit, so the target is the local bucket
 			# id the bus has always used for it.
+			var after := float(payload.get("hp", -1.0))
+			if after >= 0.0:
+				GameBus.player_hp_synced.emit(after + float(payload.get("damage", 0.0)))   # what the host held before the hit
 			GameBus.player_damaged.emit(
 				float(payload.get("damage", 0.0)),
 				str(payload.get("attacker_id", "")),
@@ -908,6 +926,10 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 129 — addressed to us alone; the slice validates each entry.
 			if sl._role == sl.Role.CLIENT and payload.get("effects", null) is Array:
 				GameBus.status_effects_synced.emit("player", payload["effects"])
+		"dig_credit_synced":
+			var slabs: Variant = payload.get("slabs", {})
+			if sl._role == sl.Role.CLIENT and slabs is Dictionary:
+				GameBus.dig_credit_synced.emit("", slabs)
 		"void_burst_resolved":
 			# Phase 118 — addressed to us alone; the player id is the local bucket.
 			GameBus.void_burst_resolved.emit({

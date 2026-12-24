@@ -1219,9 +1219,9 @@ func _apply_build_entry(task_id: int) -> bool:
 	var key: String = str(entry["key"])
 	var result: Array = entry["result"]
 	worker_usec += int(result[2]) if result.size() > 2 else 0   # Phase 190: the work was done, attached or not
-	_m1.flush_gen_write(entry)   # Phase 319: a heightmap this build generated is stored on a cache worker
 	if bool(entry.get("superseded", false)):
-		return false   # a later dispatch for this chunk owns the mesh
+		return false   # a later dispatch for this chunk owns the mesh, and the map (Phase 388: this one's key may name an older record)
+	_m1.flush_gen_write(entry)   # Phase 319: a heightmap this build generated is stored on a cache worker
 	if not _loaded.has(key):
 		return false   # streamed out while it built: nothing to attach it to
 	var arrays: Dictionary = {}

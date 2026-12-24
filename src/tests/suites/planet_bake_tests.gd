@@ -722,6 +722,17 @@ func _test_bake_async() -> void:
 	assert_eq(adopted[0], 1, "bake_adopted fired once")
 	assert_true(Hydrology.has_bake(seed_v), "the rivers are the baked ones now")
 	assert_true(slice.planet_bake_hash() != "", "and the bake's hash is known")
+	# Phase 387 — a re-scope snapshot names the same world again: nothing a chunk worker reads is touched.
+	var table: Dictionary = Hydrology._baked
+	slice._corner_caches["probe"] = true
+	TerrainSlice.set_world_circumference(TerrainSlice.circumference_km(), WorldShape.mask_enabled())
+	slice.set_world_seed(seed_v, false)
+	assert_true(is_same(Hydrology._baked, table), "the same seed again does not reload the bake")
+	assert_true(slice._corner_caches.has("probe"), "nor clear the height caches")
+	slice.set_world_seed(seed_v + 1, false)
+	assert_false(is_same(Hydrology._baked, table), "another seed does")
+	assert_true(table.has(seed_v) and is_same(Hydrology._baked_before, table), "and the table a worker may still be reading is left whole")
+	assert_false(slice._corner_caches.has("probe"), "with the height caches cleared")
 	slice.free()
 	Hydrology.clear_all_bakes()
 	var d := DirAccess.open(dir)

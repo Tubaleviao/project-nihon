@@ -1096,6 +1096,10 @@ func market_names_seller(h: Node) -> void:
 ## Phase 331 — a trade is a request: the host asks the client; the client keeps moving while it is pending, is held
 ## once it accepts, and is free again after the trade is cancelled.
 func trade_request_moves(h: Node) -> void:
+	await _trade_request_moves(h)
+	await preload("res://src/tests/net_harness_trade.gd").new().trade_tampered_refused(h)   # Phase 382: `net_harness.gd` is at its line cap
+
+func _trade_request_moves(h: Node) -> void:
 	var trade: Node = h._root._trade
 	if h._role == "host":
 		var pid: String = h._live_bound_id()
@@ -1799,6 +1803,7 @@ func road_walk_synced(h: Node) -> void:
 		ok = laid_seen and laid == ROAD_TILES and not pulled_on_road and corrected
 		detail = "road%d-%s-%s" % [laid, "walked" if not pulled_on_road else "not_walked", "corrected" if corrected else "not_corrected"]
 	h._report("road_walk_synced", h.verdict(ok, true), detail)
+	await preload("res://src/tests/net_harness_motion.gd").new().forged_motion_refused(h)
 
 ## Phase 300 — one slab mined with the brush off: `sand_settles` checks the sand lands exactly one step down, and a
 ## brush dig would cut several steps under it.

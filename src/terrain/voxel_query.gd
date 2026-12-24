@@ -105,7 +105,7 @@ func cycle_place_material() -> String:
 	return s._place_material
 
 ## Sorted material keys the player can actually place: every GameData.MATERIALS
-## key held in the inventory. With no inventory wired, falls back to all keys.
+## key held in the inventory or still paid for by a broken item (`loose_credit`). With no inventory wired, falls back to all keys.
 func _buildable_materials() -> Array:
 	var keys: Array = GameData.MATERIALS.keys()
 	keys.sort()
@@ -113,7 +113,7 @@ func _buildable_materials() -> Array:
 		return keys
 	var out: Array = []
 	for key in keys:
-		if s.inventory_slice.get_item_count(str(key)) > 0:
+		if s.inventory_slice.get_item_count(str(key)) > 0 or int(s.loose_credit().get(str(key), 0)) > 0:
 			out.append(str(key))
 	return out
 

@@ -307,9 +307,9 @@ var chunk_manager: Node = null
 ## or rolled back, on the host's answer (`EditPrediction`). Set by game_root before _ready().
 var is_authoritative: bool = true
 
-## Material used by place_block; cycled via cycle_place_material(). Empty until
-## the player cycles onto a material they actually hold in inventory.
-var _place_material: String = ""
+func loose_credit(player_id: String = "") -> Dictionary: return _edit._dig.loose_credit(player_id)   # Phase 370: { material: slabs } of broken items
+func pay_slabs(player_id: String, inventory: Node, cost: Dictionary) -> bool: return _edit._dig.pay_slabs(player_id, inventory, cost)
+var _place_material: String = ""   # place_block's material (cycle_place_material()); empty until cycled onto a placeable one
 
 ## Phase 65 — season tint per biome (`set_season_tints`) and the terrain material each biome's
 ## chunks wear. A chunk's surface and deposit overlay share its biome's instance; a biome with no
@@ -609,10 +609,10 @@ static func build_runs(chunk_pos: Vector2i, heightmap: Array, input: Dictionary)
 			BouldersRules.thin_runs(native["runs"], func(xz: Vector2) -> String: return blended_biome(xz, bm, biome_of(xz, bm)))
 			return native
 	return build_runs_gd(chunk_pos, heightmap, input)
-## Phase 168 — what the native `build_runs` cannot read itself, snapshotted once (fabric tables are fixed
-## after boot) and warmed from `_ready`; `NativeBuilder.memo` fills it under a lock for a worker that gets there first.
+## Phase 168 — what the native `build_runs` cannot read itself, snapshotted once per planet size (Phase 388: a loaded world
+## may have another than the boot one) and warmed from `_ready`; `NativeBuilder.memo` fills it under a lock for a worker that gets there first.
 static func native_runs_cfg() -> Dictionary:
-	return NativeBuilder.memo("build_runs", _make_native_runs_cfg)
+	return NativeBuilder.memo("build_runs:%d" % TerrainSlice.circumference_chunks(), _make_native_runs_cfg)
 
 static func _make_native_runs_cfg() -> Dictionary:
 	OreField.warm()
@@ -1352,8 +1352,8 @@ static func _runs_equal(a: Array, b: Array) -> bool:
 static func _legacy_height_of(value: Variant) -> float:
 	return RegionStore.legacy_height_of(value)
 
-func _normalise_ops(ops: Array) -> Array:
-	return _edit._normalise_ops(ops)
+func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
+	return _edit._normalise_ops(ops, tile_key)
 
 func _apply_edit(action: String, position: Vector3, normal: Vector3, material: String, level: int = 1) -> Dictionary:
 	return _edit._apply_edit(action, position, normal, material, level)   # `level`: an EditRemesh level (1: not this player's)
