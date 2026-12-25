@@ -47,6 +47,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.station_placed, _on_station_placed)
 	connect_bus(GameBus.station_removed, _on_station_removed)
 	connect_bus(GameBus.station_synced, _on_station_synced)
+	connect_bus(GameBus.player_joined, _on_player_joined)
 
 # --- intents ---------------------------------------------------------------------------------------------
 
@@ -199,11 +200,102 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 
 # --- the stations on every machine -----------------------------------------------------------------------
 
+## Phase 376 — the local player's own placed stations, the bed apart (`bed_synced` tells where that is):
+## [{ type, pos: {chunk, local} }]. `_own_rev` moves when the list does.
+var _own: Array = []
+var _own_rev: int = 0
+## Host: what each remote player was last told, and whether a station came or went since.
+var _own_sent: Dictionary = {}
+var _own_dirty: bool = true
+
+func own_stations() -> Array:
+	return _own
+
+func own_revision() -> int:
+	return _own_rev
+
+## Host: { player id: [wire entry] } of every placed station but the beds.
+func _owned_by_player() -> Dictionary:
+	var out: Dictionary = {}
+	var bed := str(root._station._bed_rules().get("stationType", ""))
+	for e: Dictionary in root._station.get_station_data():
+		var owner := str(e.get("owner", ""))
+		if owner == "" or str(e["type"]) == bed:
+			continue
+		if not out.has(owner):
+			out[owner] = []
+		if (out[owner] as Array).size() < MAX_STATIONS_PER_PLAYER:
+			out[owner].append({ "type": str(e["type"]), "position": e["position"] })
+	return out
+
+## Host, once a second (PeerWiring's flush): tell each remote player online their own stations when that list changed
+## or they just joined, on the owner-only channel. Nobody is told another player's.
+func push_own_views() -> void:
+	if root._is_client or root._station == null or root._registry == null:
+		return
+	var online: Array = root._registry.get_online_player_ids()
+	for pid: String in _own_sent.keys():
+		if not online.has(pid):
+			_own_sent.erase(pid)
+	var local := str(root._registry.local_player_id)
+	var waiting := online.filter(func(p: String) -> bool: return p != local and not _own_sent.has(p) and root._registry.get_peer_id(p) != 0)
+	if not _own_dirty and waiting.is_empty():
+		return
+	var lists := _owned_by_player()
+	if _own_dirty:
+		_own_dirty = false
+		_adopt_own(lists.get(local, []))
+	if root._networking == null or not root._networking.is_host():
+		return
+	for pid: String in online:
+		var peer: int = root._registry.get_peer_id(pid)
+		if pid == local or peer == 0:
+			continue
+		var list: Array = lists.get(pid, [])
+		if _own_sent.has(pid) and _own_sent[pid] == list:
+			continue
+		_own_sent[pid] = list
+		root._networking.send_own_state(peer, { "own_stations": list })
+
+## A new connection knows nothing yet, even one that came back within a second.
+func _on_player_joined(_peer: int, player_id: String, _reconnected: bool) -> void:
+	_own_sent.erase(player_id)
+
+func _adopt_own(entries: Array) -> void:
+	var list: Array = []
+	for e: Variant in entries.slice(0, MAX_STATIONS_PER_PLAYER):
+		if not (e is Dictionary) or not WorldPos.is_wire(e.get("position", null)):
+			continue
+		var type := str(e.get("type", "")).left(32)
+		if StationRules.station_types().has(type) or root._station.placeable_station_types().has(type):
+			list.append({ "type": type, "pos": WorldPos.pos_from_wire(e["position"]) })
+	if list != _own:
+		_own = list
+		_own_rev += 1
+
+## Phase 376 — the world map draws this player's stations and bed, the minimap the bed alone.
+func attach_map(map: Control, minimap: Control) -> void:
+	map.own_places = own_places
+	map.own_places_rev = func() -> Array: return [_own_rev, root._bed_wiring.own_bed().hash()]
+	minimap.bed_of = func() -> Dictionary: return root._bed_wiring.own_bed()
+
+## What the map marks: [{ type, item (its icon's), pos, bed }], the bed last so it is drawn over the rest.
+func own_places() -> Array:
+	var out: Array = []
+	for s: Dictionary in _own:
+		out.append({ "type": s["type"], "item": root._station.placement_item(s["type"]), "pos": s["pos"], "bed": false })
+	var bed: Dictionary = root._bed_wiring.own_bed()
+	if not bed.is_empty():
+		var type := str(root._station._bed_rules().get("stationType", ""))
+		out.append({ "type": type, "item": root._station.placement_item(type), "pos": bed, "bed": true })
+	return out
+
 ## Host: a station stood up: every client gets it (without its owner: a client sees public handles only), and
 ## a remote placer's machine is told it was theirs.
 func _on_station_placed(station_id: String, type: String, _position: Vector3) -> void:
 	if root._is_client:
 		return
+	_own_dirty = true
 	var owner := str(root._station.get_station(station_id).get("owner", ""))
 	if owner != "" and owner == str(root._registry.local_player_id):
 		GameBus.station_placed_by_me.emit(station_id, type)
@@ -219,6 +311,7 @@ func _on_station_placed(station_id: String, type: String, _position: Vector3) ->
 			root._networking.send_own_state(peer, { "station_placed": station_id })
 
 func _on_station_removed(station_id: String) -> void:
+	_own_dirty = true
 	if root._is_client or root._networking == null or not root._networking.has_method("_broadcast"):
 		return
 	root._networking._broadcast({ "type": "station_gone", "id": station_id })
@@ -234,6 +327,8 @@ func _on_station_synced(action: String, entry: Dictionary) -> void:
 
 ## Client: the host's view of this player says it placed `station_placed`: the local tutorial hears of it.
 func apply_own_view(data: Dictionary) -> void:
+	if root._is_client and data.get("own_stations", null) is Array:
+		_adopt_own(data["own_stations"])   # Phase 376
 	var id := str(data.get("station_placed", "")).left(32)
 	if id == "" or not root._is_client:
 		return

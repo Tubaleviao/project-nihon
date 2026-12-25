@@ -19,7 +19,7 @@ Jagged single-edged blade carved from a stabilised voidite shard. The only weapo
 | weight | decimal | kg |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | Always false for weapons |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Remaining durability points before condition degrades |
 | equipmentCategory | string | Equipment category (Phase 295): knife, sword, axe, hammer, pick, shovel… |
 | traits | json | Traits and strengths (Phase 295): { <Trait>: { strength, grade? } }; the working part's material may raise them |

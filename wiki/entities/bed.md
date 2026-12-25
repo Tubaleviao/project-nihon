@@ -19,7 +19,7 @@ A plank frame with a straw pallet. Placed as a bed station; the bed a player pla
 | weight | decimal | kg per bed |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | False; one bed per slot |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Structural integrity |
 
 ## Related

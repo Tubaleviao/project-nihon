@@ -965,7 +965,7 @@ var _inbound_exact: Dictionary = {}
 var peer_held: Callable = Callable()
 
 ## Issue #426 — host: `(peer_id) -> float`, a peer's top horizontal speed in m/s (0 = uncapped; a carrier's comes from
-## its body). A report that outruns it is clamped and the peer is teleported back (see `_clamp_to_speed_cap`).
+## its body). A report that outruns it is clamped and the peer is teleported back (see `MotionGuard`).
 var peer_speed_cap: Callable = Callable()
 ## Phase 182 — `(player_id) -> bool`: whether a player is an admin (ChatSlice.is_admin), told to its
 ## client with its identity.
@@ -1058,7 +1058,7 @@ func send_aim_share(peer_id: int, creature_key: String, share: float) -> void: _
 func send_combat_hit(attacker_key: String, defender_key: String, outcome: String, position: Vector3, clip: String = "", damage: float = -1.0, hp_share: float = -1.0) -> void: _m2.send_combat_hit(attacker_key, defender_key, outcome, position, clip, damage, hp_share)
 
 func send_creature_killed(peer_id: int, creature_id: String) -> void: _m2.send_creature_killed(peer_id, creature_id)
-func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> void: _m2.send_player_damaged(peer_id, damage, attacker_id)
+func send_player_damaged(peer_id: int, damage: float, attacker_id: String, hp: float = -1.0) -> void: _m2.send_player_damaged(peer_id, damage, attacker_id, hp)
 
 func _on_void_burst_resolved(result: Dictionary) -> void:
 	_m3._on_void_burst_resolved(result)

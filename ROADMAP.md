@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 389 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,44 +39,27 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 384 | Backups that keep days and weeks |
-| 2 | 385 | The host checks where players go and what they reach |
-| 3 | 386 | A disconnect saves the newest state, on both sides |
-| 4 | 387 | The planet bake loads once per world |
-| 5 | 388 | Native and GDScript terrain agree, and late terrain records rebuild |
-| 6 | 370 | A shovel digs a handful, not a cartload |
-| 7 | 371 | E skins a carcass |
-| 8 | 372 | Every gathered item shows in the chat |
-| 9 | 373 | A small sign when experience is earned |
-| 10 | 374 | Respawn moves to the game options |
-| 11 | 375 | The Barber opens only at a Stylist Bench |
-| 12 | 376 | Your bed and your benches on the world map |
-| 13 | 377 | A dead creature lies on its side |
-| 14 | 378 | A skinned carcass leaves its bones |
-| 15 | 379 | A smaller head |
-| 16 | 380 | A forge that looks like a forge |
-| 17 | 381 | Tools and weapons held the way they are held |
-| 18 | 390 | Shared state stays bounded |
-| 19 | 391 | A clan's chests and doors belong to the clan |
-| 20 | 392 | A server list you can trust |
-| 21 | 393 | Gates that gate |
-| 22 | 394 | Keys and handshakes, hardened |
-| 23 | 395 | Traders see their pack after a trade |
-| 24 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 25 | 397 | Client strings are throttled and parsed safely |
-| 26 | 399 | Workflow hygiene |
-| 27 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 28 | 338 | Farming: tilled soil, seeds and a harvest |
-| 29 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 30 | 348 | Creatures keep hours: day, night and dusk activity |
-| 31 | 350 | Light in the dark: torches, campfires and lanterns |
-| 32 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 33 | 345 | Blocking players and letters to offline friends |
-| 34 | 346 | Rebind every control from the controls window |
-| 35 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 36 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 37 | 351 | Signs: placed boards that carry a short text |
-| 38 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 390 | Shared state stays bounded |
+| 2 | 391 | A clan's chests and doors belong to the clan |
+| 3 | 392 | A server list you can trust |
+| 4 | 393 | Gates that gate |
+| 5 | 394 | Keys and handshakes, hardened |
+| 6 | 395 | Traders see their pack after a trade |
+| 7 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 8 | 397 | Client strings are throttled and parsed safely |
+| 9 | 399 | Workflow hygiene |
+| 10 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 11 | 338 | Farming: tilled soil, seeds and a harvest |
+| 12 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 13 | 348 | Creatures keep hours: day, night and dusk activity |
+| 14 | 350 | Light in the dark: torches, campfires and lanterns |
+| 15 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 16 | 345 | Blocking players and letters to offline friends |
+| 17 | 346 | Rebind every control from the controls window |
+| 18 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 19 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 20 | 351 | Signs: placed boards that carry a short text |
+| 21 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -723,18 +706,18 @@ options; the bed and benches should be on the world map; earned XP should show; 
 |---|---|---|
 | 368 | A pick mines a stone boulder | Done |
 | 369 | A tutorial step already done is skipped | Done |
-| 370 | A shovel digs a handful, not a cartload | Open |
-| 371 | E skins a carcass | Open |
-| 372 | Every gathered item shows in the chat | Open |
-| 373 | A small sign when experience is earned | Open |
-| 374 | Respawn moves to the game options | Open |
-| 375 | The Barber opens only at a Stylist Bench | Open |
-| 376 | Your bed and your benches on the world map | Open |
-| 377 | A dead creature lies on its side | Open |
-| 378 | A skinned carcass leaves its bones | Open |
-| 379 | A smaller head | Open |
-| 380 | A forge that looks like a forge | Open |
-| 381 | Tools and weapons held the way they are held | Open |
+| 370 | A shovel digs a handful, not a cartload | Done |
+| 371 | E skins a carcass | Done |
+| 372 | Every gathered item shows in the chat | Done |
+| 373 | A small sign when experience is earned | Done |
+| 374 | Respawn moves to the game options | Done |
+| 375 | The Barber opens only at a Stylist Bench | Done |
+| 376 | Your bed and your benches on the world map | Done |
+| 377 | A dead creature lies on its side | Done |
+| 378 | A skinned carcass leaves its bones | Done |
+| 379 | A smaller head | Done |
+| 380 | A forge that looks like a forge | Done |
+| 381 | Tools and weapons held the way they are held | Done |
 
 ## Phase 225 — The options window
 
@@ -2797,6 +2780,13 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 `fabric/world/materials/soils.js`) and a fresh pack carries 40 kg (`carryCapacityKg`, base strength,
 `fabric/gameplay/attributes.js`), so a fresh pack holds about 26 Soil.
 
+**Done.** Every soil-family material (Soil, Sand, Grass, Snow…) has a `unitVolume` override of 1.5 m³ in `fabric/gameplay/dig_brushes.js`: a stone shovel's novice dig in flat ground cuts 1.66 m³ and gives 1 item, a 1.5 m brush about 9. (1.5 rather than the brush's whole 1.77 m³, because the cut rounds to 53 of its 56 slabs and a dig would often have given nothing.) Rock and ore keep the slab. The hole keeps its size. `maxItemsPerDig` caps what one dig gives per tool category, at the brush's own radius and at `radiusCap`, and the validator fails a table past it.
+
+- Placing a soil slab costs its share of an item (`VoxelDig.place_cost`, 48 slabs an item) and taking one back returns the same share (`bank_plan`), through the player's saved dig remainder, so a volume dug, filled, placed or dismantled always counts the same.
+- Skill XP and research points stay per slab of ground worked (`slabs_worked`: the slabs cut, never the items banked), so digging teaches what it did and a remainder pays none out twice.
+- A broken item stays placeable: the hotbar box, R and prediction count its remaining slabs (`loose_credit`; the host sends them to the owner alone, `dig_credit_synced`).
+- Tests in `dig_brush_tests.gd` (one dig gives the target, 20 digs fit a 40 kg pack, rock unchanged, slab cost and return) and `tools/check_dig_brush.js` (a table over the cap).
+
 - Soil, sand and other loose ground give far fewer items per dig: a per-material `unitVolume` override in the fabric
   (`overrides.Soil` and the other soils) sized so a stone shovel's tier-0 dig gives 1 item (`unitVolume` about the
   0.75 m brush's volume, 1.75 m³), so a fresh 40 kg pack takes about 26 digs and the 1.5 m brush gives about 8. The hole dug keeps its size; only the items change. Stone and ore yields are unchanged.
@@ -2814,6 +2804,10 @@ and the soil must be dropped before digging on. The shovel brush is a 0.75 m sph
 Owner's request, 2026-12-21: skinning a creature is on X; it should be E, the interact key (Phase 311). Today
 `player_slice.gd` binds KEY_X to `_try_carcass(true)` (harvest) and Z to carry/drop, and `InteractInput` knows
 pickups, stations, chests and doors but not carcasses.
+
+**Done.** A carcass in harvest reach with something left on it is an interact target (`InteractInput.bodies_near`, `InteractTarget.gather`): the prompt reads "[E] Skin <creature>" and E sends the harvest intent. The interactable nearest the aim still wins, so a pickup nearer the aim takes E, and a carcass the held item can work wins over a held rod's cast (one it cannot work is not a target). A target behind the camera is not offered. X does nothing (and may be bound to a hotbar box); Z keeps carry and drop. The `hud.carcass.*` texts hold no key letters: `CarcassHover.prompt` passes them from `InputLabels`. The controls row for E and the tutorial's harvest step name it.
+
+- Tests in `interact_key_tests.gd`: one intent on E and none on X, target choice, and the texts in every locale with a catalog audit.
 
 - A carcass in reach is an interact target (`InteractInput.refresh`): E starts its harvest, with the E hint naming
   it ("Skin <creature>"). A loose pickup nearer the aim wins, as today; a carcass wins over a held rod's cast.
@@ -2834,6 +2828,14 @@ pickups, stations, chests and doors but not carcasses.
 Owner's request, 2026-12-21: everything the player gathers should appear in the chat window. Only loose pickups have
 an event with a quantity (`GameBus.item_picked_up`); mining, digging, chopping, foraging, carcass harvest and fishing
 reach the client only as a new inventory (`inventory_synced`).
+
+**Done (2026-12-23):** the host emits `GameBus.items_gathered(player_id, work, items, dropped)` once per gathering work
+(`src/chat/gathered.gd`; works `dig`, `fell`, `pickup`, `harvest`, `fish`) with the counts banked and what did not fit;
+a remote gatherer gets it as a `gathered` packet, sent to that peer alone and checked on arrival. The chat shows one
+line per work, stored as a key and params ("Gathered: +4 Soil, +1 Loose stone", "No room for: ..."), replacing the
+separate harvest and catch messages. "Show what you gather in the chat" in the Game options turns it off. A placed
+block taken apart, crafting, trades and chest moves tell nothing. Tests: `gathered_tests.gd`, `newcomer_grounds_tests.gd`
+and the harness step `dig_brush_synced` (the digger's machine shows its line, the host's player none).
 
 - The host tells the owner what each gathering work gave: a `gathered` packet / `GameBus.items_gathered(owner,
   items)` from the places that bank gathered items (pickup, dig and mine banking, felling, foraging, carcass harvest,
@@ -2873,6 +2875,11 @@ Owner's request, 2026-12-21: the respawn button should not be in the attributes 
 Today it is the first entry of the Character sheet's own row (`ui_sheet_hud.gd`, `structure.respawn_button`, sends
 `/respawn`).
 
+**Done (2026-12-23):** the options window's Game tab has a Respawn button, shown only in a world, that asks first
+(`options.respawn_ask`), then closes the Esc menu and sends the same `/respawn` line, so the host's cooldown and
+destination rules are untouched. The Character sheet keeps only the two build-as buttons. The Game tab is taller, still
+inside a 648 px viewport. The playtest bot sends the command itself, as before. Test: `pause_menu_tests.gd`.
+
 - The Character sheet loses the respawn button (the build-as buttons stay). The options window's Game tab gets a
   Respawn button, shown only in a world (as the Controls button), that asks to confirm, closes the menu and sends the
   same `/respawn` intent. The host's checks are unchanged.
@@ -2888,6 +2895,11 @@ Owner's request, 2026-12-21: the Barber button should not be in the Character wi
 built Stylist Bench. Today the Character sheet has a `BarberButton` (`ui_sheet_hud.gd`, `ui.barber_open`) beside E at
 the bench (`ui_crafting.gd`).
 
+**Done (2026-12-23):** the Character sheet has no Barber button, and the Barber window opens only from a Stylist Bench
+used with E; walking out of its reach closes it. The host asks for the bench for a dye's colour as well as for a style
+(`needs_stylist_bench`, nothing consumed), and the window greys the colours away from one. Tests: `barber_tests.gd` and
+the harness step `barber_color_synced`, whose host now stands a bench beside the client.
+
 - The Character sheet loses the Barber button. E at a placed Stylist Bench is the only way the Barber window opens,
   and walking out of reach closes it (as the crafting windows).
 - A dye's colour change, which Phase 236 allowed away from a bench, also needs the bench in reach now (one place to
@@ -2902,6 +2914,13 @@ the bench (`ui_crafting.gd`).
 Owner's request, 2026-12-21: the player should see their bed and the benches they built on the world map. The map
 (`src/ui/map_window.gd`, `_draw_markers`) draws the player, Home (the respawn point), waystones, claims and waypoints.
 A client's station list carries no owner (`get_station_data(with_owner=false)`), so it cannot tell its own.
+
+**Done (2026-12-23):** once a second, when a station came or went or a player joined, the host tells each remote player
+their own stations (`own_stations`: type and position, at most 64) on the owner-only channel
+(`StationWiring.push_own_views`); the bed keeps its own sync. The world map draws each with its item icon, the bed on a
+bed-coloured disc and with an arrow when off screen, and names the one under the cursor; the minimap draws the bed.
+The map's "Home" and "Waystone" labels are translated now. Tests: `station_placement_tests.gd` and the harness step
+`station_from_hotbar` (the client is told its bench and not the host player's, and the other way round).
 
 - The host sends the owner a list of their own placed stations (type and position, no other player's), on join and on
   place or dismantle, through the own view (the Phase 268 `apply_own_view` path), and the bed it already syncs
@@ -2919,6 +2938,14 @@ A client's station list carries no owner (`get_station_data(with_owner=false)`),
 Owner's playtest, 2026-12-21: creatures die with the head on the ground and the rear in the air. The death clips
 (`tools/gen_placeholder_glb.py`, `_death`) turn Root 85° about X for `death_forward` / `death_back`, which on a
 four-legged body pitches it nose-down; `DeathPush.variant` picks them from the hit direction.
+
+**Done (2026-12-23):** `DeathPush.variant` takes the fabric's `skeleton` kind, and a quadruped or serpent only rolls onto
+its left or right side, away from the blow (its right with no direction). Their placeholders ship `death_side_left` and
+`death_side_right`, lifted by the body's own shape so it rests on the ground, and no longer ship the pitching clips.
+The old grounded test judged only the first clip of each rig (a pose cached outside the tree); repaired, it also found
+the bird's forward fall and the player's sideways fall sinking, both fixed. A carcass with no dying model to adopt lies
+on its right side. The `assets-prod/` models follow in https://github.com/Tubaleviao/project-nihon-assets/issues/142; until then the game plays
+their one `death_side` clip. Tests: `death_tests.gd`. The look is issue #935.
 
 - Four-legged and long bodies (wolf, boar, deer, serpent: the skeleton kind in the fabric) die only by rolling onto a
   side, left or right from the hit direction; the body ends flat on the ground (no part below or floating above it),
@@ -2944,6 +2971,13 @@ four-legged body pitches it nose-down; `DeathPush.variant` picks them from the h
 Owner's request, 2026-12-21: after skinning a creature the player should see its bones, so it is clear no skin or
 meat is left. Today `CarcassSlice.resolve_harvest` removes a carcass whose entries are all worked.
 
+**Done (2026-12-23):** a body whose last entry is worked stays as a skeleton (`CarcassSlice.is_skeleton`: no entry
+left) for the fabric's `skeletonSeconds` (120, under every `corpseSeconds`; `check_harvest.js`). It refuses harvest and
+carry with "nothing left", a carrier lets go of it, it is saved and synced, and a body with something left is found
+before nearer bones. It is drawn from one placeholder per skeleton kind
+(`models/carcass/<kind>.glb.raw`, `gen_placeholder_glb.py`), lying as in Phase 377. Tests: `carcass_tests.gd` and the
+harness step `carcass_synced` (the client sees the skeleton of a body the host worked off).
+
 - A carcass with nothing left becomes a skeleton: it stays, drawn as bones (a placeholder bone model per skeleton
   kind, generated with the creature placeholders, placeholder rule), in the lying pose of Phase 377, and decays on
   its own, shorter timer (fabric). It offers no harvest and no carry; E on it says nothing is left.
@@ -2961,6 +2995,12 @@ Owner's request, 2026-12-21: the character's head is too big; the look the owner
 with a modest head (the owner's reference: Ragnarok Online's character proportions), not a large one. The head is
 `headSizeFactor` (0.21, `fabric/gameplay/characters/skeletons.js`) times `headScale` (2.6 in `CHIBI_PROPORTIONS`,
 `fabric/gameplay/characters/appearances.js`).
+
+**Done (2026-12-22).** `headScale` is 1.7 and `CHIBI_RANGE` 0.22 to 0.28, so the head is 0.25 of the figure.
+`AvatarBuilder` scales the head mesh to the presets' mean ratio (`CreationRules.body_head_ratio`, `head_fit`; one head
+size for both genders, since the rig bodies do not apply a preset's `height`), and the hair with it, so placeholder and production heads both follow the fabric without being remodelled, and characters saved with the
+old proportions get the new head too. The camera orbits a fixed point 2.0 m above the feet, over the head before and
+after, so it did not change.
 
 - `headScale` goes down in the fabric so the head is about a quarter of the body height (from about 0.34 today by
   `headRatio` in `creation.js`; 0.25 is `headScale` about 1.7), with hair, hats and the creation doll following it
@@ -2981,6 +3021,10 @@ with a modest head (the owner's reference: Ragnarok Online's character proportio
 Owner's request, 2026-12-21: the forge looks ugly. Its placeholder (`_forge` in `tools/gen_item_assets.py`) is a
 squat box with a stick chimney and three thin beams.
 
+**Done (2026-12-22).** The `forge` archetype is five parts (`hearth`, `hood`, `anvil`, `bellows`, `coal`), used by the
+forge, the master forge and the arcane forge. A model with a glowing part has one surface per part, named after it; the
+coals burn as embers, or in the fuel's own colour for a magic fuel. Footprint and height are the old model's exactly.
+
 - A new forge model in the same budget style as the other stations: a stone hearth with a rounded firepot and glowing
   coals (an emissive part), a hood and chimney that taper, an anvil beside it and bellows on the side. Same footprint
   and foot height as today, so placement and reach are unchanged.
@@ -2997,6 +3041,11 @@ Owner's request, 2026-12-21: the way tools and weapons sit in the hand looks clu
 not help much. Today `HeldItem.in_hand` (`src/character/held_item.gd`) applies one `HAND_TILT` (40°) and `PALM`
 offset to every item, the only per-item data being a model's optional `grip_pos` / `grip_rot`, and the placeholder
 models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
+
+**Done (2026-12-22).** `GRIPS` in `fabric/gameplay/items/shape.js` gives every hand archetype its grip point, tilt, facing
+and distance off the body; it reaches the game in the item's `shape.grip` and `HeldItem.in_hand` reads it. The
+validator refuses an item that works, deals damage or has a hand category without one. Picks, axes, swords, knives,
+shovels and hammers were remodelled. A thing that is no hand tool keeps the old hold.
 
 - A grip per archetype in the fabric (`fabric/gameplay/items/`: grip point along the handle, the angle of the head
   or blade to the forearm, which hand edge the head faces), read by `grip_of` in place of the global tilt, so an axe
@@ -3054,6 +3103,12 @@ what remain then.
 
 `_pick` buckets snapshots by age from now, so the newest always wins day 0 and week 0 and nothing ever ages into day 1: backups keep about 6 hours, and after a 6–24 h outage the first new snapshot prunes every older one. Review of 2026-12-22, issues #947.
 
+Done: `BackupRules._pick` keeps the newest snapshot of each of the newest `count` UTC calendar slots (hour, day, week from
+Monday) that hold one. A slot is not an age, so the last snapshot of a day stays that day's, and only slots that hold a
+snapshot count, so an outage ages nothing out. Stamps later than now follow the policy on their own. The disk cap thins
+older snapshots of a day first, then of a week, then the oldest; the previous snapshot goes only after all of those, and
+the one just taken is never dropped.
+
 - Buckets by calendar slot (or the oldest per bucket), so the daily and weekly generations fill as time passes.
 - An outage never prunes every older snapshot: the newest N pre-gap snapshots are kept.
 
@@ -3063,6 +3118,8 @@ what remain then.
 ## Phase 385 — The host checks where players go and what they reach
 
 Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, the first report after connecting is never capped, height is never checked), against the fabric's own `NoTeleportation` principle; and an unclamped edit normal lets a block be placed 1 km away. Review of 2026-12-22, issues #948, #949.
+
+**Done (2026-12-22).** `src/networking/motion_guard.gd` judges every movement report on the host. A jump past the earned travel budget stands only within 8 m of a place the host knows for that peer (its bed, or its recorded spawn), once per death the host resolved and once per 10 s; waystones, `/tp`, `/bring` and knock-backs are the host's own teleports and are recognised as such. The first report is judged as travel from the position the join snapshot sent. A connection with no player bound reports nothing. A body may climb only to the host's ground or water at its position plus 8 m (`/fly` is exempt); a fall keeps its height, and the ground is looked up only when a report passes the last ceiling. A refused report is held and the player teleported back. An edit's normal must be a unit vector, and the reach check runs on the clicked point and on the shifted tile. Tests: `motion_guard_tests.gd` and the harness step `forged_motion_refused`. Gravity is checked by its effect: a body above that limit that has not come down 3 m in 3 s is put on the ground.
 
 - A relocation is accepted only to a host-known destination (bed, spawn, waystone, road travel); the first report is checked against the saved position; height is checked against the ground.
 - The host normalises the edit normal and runs the reach check on the final, shifted tile.
@@ -3074,6 +3131,8 @@ Clients can teleport (any on-foot jump over 32 m is a "relocation" every 10 s, t
 
 The disconnect save races the threaded autosave, so an older player snapshot can land last (a dupe with an item hand-over); and a disconnect saves the player but not the world, so after a SIGTERM or crash chests and the trade partner roll back while the departed player keeps the goods. Review of 2026-12-22, issues #950, #957.
 
+**Done (2026-12-22).** Every player write takes a generation when its data is read; a write older than the one on disk is dropped (`PersistenceSlice._write_player`), so an autosave collected before a disconnect cannot replace the disconnect's record. A save job commits the players in the world's own `SaveTxn`. A trade, a chest move, a market deal or a ground pickup marks its players, and the departure of a marked player saves the world and every online player together before the disconnect goes on; other departures write one record as before. Godot delivers nothing on SIGTERM, so `tools/run_server.sh` runs the server, turns SIGTERM and Ctrl+C into the shutdown request and waits for the full save (a CI step sends the signal). Tests: `disconnect_save_tests.gd`. Limit: a server started without the wrapper still dies at once on SIGTERM and keeps the last save, in which both sides of a hand-over agree.
+
 - Player writes carry a generation; a write older than the last written generation is dropped (or the disconnect save waits for the in-flight autosave).
 - A disconnect after a hand-over saves both sides together (`SaveTxn`, as for friendships); SIGTERM runs a full save.
 
@@ -3084,6 +3143,8 @@ The disconnect save races the threaded autosave, so an older player snapshot can
 
 Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstalls the bake synchronously: a sha256 and a 500k-cell loop on the main thread while chunk workers read the same dictionary without a lock. Review of 2026-12-22, issues #951.
 
+**Done (2026-12-22).** `TerrainSlice.set_world_seed` and `set_world_circumference` return at once for the world already adopted, so a re-scope snapshot clears no cache and reloads no bake. A joining client's bake file is read, hashed and parsed on the `BakeJob` worker, and `Hydrology` swaps in a whole new bake table rather than changing the one chunk workers read. Tests: `planet_bake_tests.gd`, and a second harness scenario (`NET_HARNESS_WORLD=baked tools/net_harness.sh`, in CI) on an 800 km baked planet: a client walks over an area-of-interest boundary and back, keeps the same bake table, and draws no frame over 250 ms.
+
 - `set_world_seed` is a no-op for an unchanged seed; a new bake is built off-thread and published atomically.
 - The harness world gets a bake so the path is tested.
 
@@ -3093,6 +3154,11 @@ Every re-scope snapshot carries `seed`, and `set_world_seed` clears and reinstal
 ## Phase 388 — Native and GDScript terrain agree, and late terrain records rebuild
 
 For seeds ≥ 2³¹ the native builder offsets detail noise by the 64-bit seed while GDScript uses FastNoiseLite's 32-bit seed: beyond about 65 km the mesh and `get_height_at` differ by up to 5 m (half of fresh `--server` worlds). A generation record that arrives mid-build never rebuilds its chunk, and the native builder memoizes the planet size at startup. Review of 2026-12-22, issues #952, #960.
+
+**Done.** The native chunk builder offsets the detail noise's far cells by the noise object's own 32-bit seed, as `TerrainSlice.detail_of` does, instead of the raw 64-bit world seed (native version 16; `WORLDGEN_VERSION` 20, because unrecorded land beyond about 65 km changes for a seed at or past 2³¹; recorded chunks keep their record). Ground records a snapshot brings or drops go through `chunk_build_queue.gd` `on_records_synced`: every such chunk that is loaded rebuilds, built or still on a worker, a build in flight is superseded, the height map a neighbour's seam guessed for it is dropped, and a superseded build no longer stores its map in the disk cache. The native build config is kept per planet size.
+
+- `native_tests.gd`: heights and strips match the reference for three seeds past 2³¹ at 100 km; a world record without a circumference builds beyond 1,000 km as the reference after a boot on the fabric's planet.
+- `terrain_stream_tests.gd`: a record delivered while the chunk is on a worker is what the built chunk stands on, and a pruned one puts a built chunk back on the generator.
 
 - Both paths derive the same 32-bit noise seed (bump `WORLDGEN_VERSION` only if existing worlds change).
 - A record arriving during a build marks the chunk dirty for a rebuild; the planet size is read per world.
@@ -3144,11 +3210,11 @@ Listings carry unsigned addresses, so a relay host can list itself for someone e
 
 ## Phase 393 — Gates that gate
 
-The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); macOS capacity cancels the native build in 11 of 33 main runs and Gate health ignores it; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
+The CI gates have drifted: the timing gate measures the runner (budgets raised three times in 12 days while green medians rose 1.5–2×); `tools/check_roadmap.js` parses 4-column rows but every table has 3, so it checks nothing (the roadmap contradicts itself on 356–358, and 362 was marked done on a side-branch merge); a cancelled required job counts as green in Gate health; the follow-up cap counts visual checks and the functional Perf scenarios run only with a label. Review of 2026-12-22, issues #961, #962, #963, #964.
 
 - Timing relative to a calibration workload on the same runner; budget raises need a recorded cause.
 - `check_roadmap.js` parses the real tables and fails on zero rows; 356–358 fixed; done means merged into `main`.
-- macOS job retried; a cancelled required job is not green; `fail-fast: false` in the release matrix.
+- A cancelled required job is not green; `fail-fast: false` in the release matrix.
 - Visual checks labelled `human-verification`, outside the cap; functional Perf scenarios on every `main` push.
 
 **Acceptance criteria**

@@ -29,6 +29,7 @@ func register() -> void:
 	_run_test("pause: --menu-join opens the menu (it is not a skip flag)", _test_menu_join_arg)
 	_run_test("pause: every Esc menu key is in both catalog columns", _test_catalog)
 	_run_test("controls (Phase 327): the Game tab fits 1280x720, has the Controls button and the restart action, not the list", _test_game_tab)
+	_run_test("options respawn (Phase 374): asks, then sends one /respawn; only in a world, and not in the Character sheet", _test_respawn_button)
 	_run_test("controls (Phase 327): the Controls button closes the options window and opens the controls window", _test_controls_button)
 	_run_test("controls (Phase 327): every input-map action has a row; the window has no restart control", _test_controls_rows)
 
@@ -323,6 +324,42 @@ func _find_tabs(n: Node) -> TabContainer:
 		if t != null:
 			return t
 	return null
+
+func _test_respawn_button() -> void:
+	_no_focus()
+	var menu := preload("res://src/ui/options_window.gd").new()
+	add_child(menu)
+	menu.open()
+	assert_false((_find_node(menu, "respawn_button") as Button).visible, "the main menu's options have no Respawn")
+	menu.free()
+	var ui := _new_hud_ui()
+	for b in ui._m1.sheet_own_row.get_children():
+		assert_false(I18n.t("options.respawn") == (b as Button).text, "the Character sheet has none either")
+	var said: Array = []
+	var on_said := func(line: String, who: String) -> void: said.append([line, who])
+	GameBus.chat_intent.connect(on_said)
+	ui.open_pause_menu()
+	ui.pause_menu.button("options").pressed.emit()
+	var opts: Control = ui.pause_menu.options_window()
+	var button := _find_node(opts, "respawn_button") as Button
+	assert_true(button.visible, "in a world the Game tab has it")
+	assert_eq(button.text, I18n.t("options.respawn"), "with its label")
+	button.pressed.emit()
+	assert_eq(said, [], "pressing only asks")
+	var ask := _find_node(opts, "respawn_confirm") as ConfirmationDialog
+	assert_eq(ask.dialog_text, I18n.t("options.respawn_ask"), "with the question")
+	ask.hide()
+	assert_eq(said, [], "turning it down sends nothing")
+	ask.confirmed.emit()
+	GameBus.chat_intent.disconnect(on_said)
+	assert_eq(said, [["/respawn", ""]], "confirming sends one /respawn")
+	assert_false(ui.is_pause_menu_open(), "and closes the menu")
+	assert_false(opts.is_open(), "with the options window")
+	ui.free()
+	var cats: Dictionary = I18n.parse_csv("res://locale/ui.csv")["catalog"]
+	for loc: String in cats:
+		for key in ["options.respawn", "options.respawn_ask", "options.respawn_cancel"]:
+			assert_true(str(cats[loc].get(key, "")) != "", "%s has %s" % [loc, key])
 
 func _test_controls_button() -> void:
 	_no_focus()

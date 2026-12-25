@@ -54,7 +54,7 @@ const WINDOW_ADMIN     := "admin"   # Phase 182 — admins only (`is_admin`)
 const WINDOW_WRITING   := "writing" # Phase 332 — opened with E at a writing station, like WINDOW_STATION
 const WINDOW_STATION   := "station" # Phase 269 — opened by using a placed crafting station (U), never by a hotkey
 const WINDOW_FRIENDS   := "friends" # Phase 336 — the friends list (Alt + F)
-const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: from the Character window, or E at a Stylist Bench
+const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: E at a Stylist Bench, the only way in (Phase 375)
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
@@ -455,11 +455,13 @@ func open_window(panel: String) -> void:
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
 		return
 	if panel == WINDOW_CRAFTING and _repair_feedback != null: _repair_feedback.text = ""
-	if panel == WINDOW_STATION and station_id == "": return   # Phase 269 — only a station opens its window
+	if (panel == WINDOW_STATION or panel == WINDOW_BARBER) and station_id == "": return   # Phase 269, 375 — only a station opens its window
 	if not p.visible: Sound.play("ui.window_open")   # Phase 276 — every window opens through here
+	var used_station := station_id   # closing another station window clears it
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():
 		if other != panel and _panels[other].visible and not _m2.is_companion(panel, other): close_window(other)   # Phase 365
+	if panel in [WINDOW_STATION, WINDOW_WRITING, WINDOW_BARBER]: station_id = used_station
 	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
@@ -494,6 +496,7 @@ func _close_all_windows() -> void:
 	for panel in _panels:
 		_panels[panel].visible = false
 	_open_order.clear()
+	station_id = ""
 	_m2.companion_opened = ""   # Phase 365
 	_drag_key = ""
 	clear_window_focus()   # Phase 317

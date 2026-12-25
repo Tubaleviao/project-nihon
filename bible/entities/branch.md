@@ -15,7 +15,7 @@ A straight stick picked off the ground or trimmed from a felled tree. The handle
 | `weight` | decimal | yes | kg per branch |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | True; branches stack |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 
 ## Relations
 

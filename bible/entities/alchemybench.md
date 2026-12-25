@@ -16,7 +16,7 @@ A plank table set with aethermite-lined bowls for brewing. Placed from the hotba
 | `weight` | decimal | yes | kg per alchemy bench |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | False; one alchemy bench per slot |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | `durability` | integer | yes | Structural integrity |
 | `tier` | string | yes | Gear tier of a alchemy bench (Phase 229): the highest recipe tier crafted at it |
 

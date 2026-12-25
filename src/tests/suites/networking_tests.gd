@@ -282,7 +282,9 @@ func _test_remote_peer_exact_position() -> void:
 	var local := Vector3(12.345, 40.0, 7.891)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	_key_peer(n, 6)
+	n.set_player_id(6, "player_%d_1_cafe" % 6)
 	n._route_c2h(5, { "type": "player_moved", "position": wire })
 	assert_eq(n.get_last_known_exact(5).get("chunk"), chunk, "the host holds the exact chunk")
 	var reg := PlayerRegistry.new()
@@ -326,6 +328,7 @@ func _test_peer_exact_window_and_relay() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([7]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var chunk := Vector2i(600000, 3)
 	var local := Vector3(31.9, 0.0, 0.1)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
@@ -389,6 +392,7 @@ func _test_wire_compact_position() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var seen: Array = []
 	var cb := func(peer: int, _p: Vector3) -> void: seen.append(peer)
 	GameBus.remote_player_state.connect(cb)
@@ -631,6 +635,9 @@ func _test_quit_after_boot_predicate() -> void:
 ## and the actor's own client is pushed the result on `inventory_synced` (addressed to its
 ## owner, so networking delivers it to that peer alone — Phase 37).
 func _test_net_remote_mine_credits_the_actor() -> void:
+	_with_unit_volume(0.03125, _check_net_remote_mine_credits_the_actor)   # Phase 370: one item a slab, so a single slab shows in the pack
+
+func _check_net_remote_mine_credits_the_actor() -> void:
 	var reg := PlayerRegistry.new()
 	add_child(reg)
 	reg.set_local_player("player_host_1")
@@ -2127,6 +2134,7 @@ func _test_net_harness_step_table() -> void:
 	steps = steps.slice(0, steps.size() - 1)
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "self_respawn",
 		"and ends with a player respawned outside a stranger's walls (Phase 205)")
+	assert_eq(str(steps.pop_at(steps.size() - 2).get("name", "")), "forged_motion_refused", "after a client's forged height, 500 m jump and 4000-length edit normal refused (Phase 385)")
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "mount_dismount",
 		"after a tamed wolf mounted and left (Phase 216)")
 	steps = steps.slice(0, steps.size() - 2) + [steps[steps.size() - 1]]

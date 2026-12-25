@@ -421,6 +421,9 @@
   "meshes": {
     "models/placeholder_rig.glb.raw": "models/placeholder_rig.glb.raw",
     "models/player_rig.glb.raw": "models/player_rig.glb.raw",
+    "models/carcass/QuadrupedSkeleton.glb.raw": "models/carcass/QuadrupedSkeleton.glb.raw",
+    "models/carcass/BirdSkeleton.glb.raw": "models/carcass/BirdSkeleton.glb.raw",
+    "models/carcass/SerpentSkeleton.glb.raw": "models/carcass/SerpentSkeleton.glb.raw",
     "models/creatures/GraywolfPack.glb.raw": "models/creatures/GraywolfPack.glb.raw",
     "models/creatures/ForestBoar.glb.raw": "models/creatures/ForestBoar.glb.raw",
     "models/creatures/SteppeBison.glb.raw": "models/creatures/SteppeBison.glb.raw",

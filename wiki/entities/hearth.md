@@ -19,7 +19,7 @@ A stone-ringed fire pit that founds a settlement when placed. Phase 203 removed 
 | weight | decimal | kg per hearth |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | False; one hearth per slot |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Structural integrity |
 | tier | string | Gear tier of a hearth (Phase 229): the highest recipe tier cooked at it (Phase 341) |
 

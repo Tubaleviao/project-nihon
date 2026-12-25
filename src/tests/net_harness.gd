@@ -58,6 +58,7 @@ const WritingSteps := preload("res://src/tests/net_harness_writing.gd")   # Phas
 const KeySteps := preload("res://src/tests/net_harness_key.gd")   # Phase 228
 const DigSteps := preload("res://src/tests/net_harness_dig.gd")   # Phase 325
 const PortabilitySteps := preload("res://src/tests/net_harness_portability.gd")   # Phase 230
+const BakedSteps := preload("res://src/tests/net_harness_baked.gd")   # Phase 387: the baked-world scenario
 const I18n := preload("res://src/core/i18n.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
@@ -211,7 +212,7 @@ static func steps() -> Array:
 		{ "name": "structure_damage", "compare": true },
 		{ "name": "chest_take_refused", "compare": true },
 		{ "name": "book_teaches_client", "compare": true }, { "name": "write_book_at_station", "compare": true },
-		{ "name": "mount_dismount", "compare": true },
+		{ "name": "mount_dismount", "compare": true }, { "name": "forged_motion_refused", "compare": true },   # runs after road_walk_synced
 		{ "name": "self_respawn", "compare": true },
 		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "eat_cooked_fish", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "trade_tampered_refused", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true }, { "name": "connection_limits", "compare": true },
 	]
@@ -227,7 +228,7 @@ static func steps() -> Array:
 ## of which steps compare.
 static func plan_detail() -> String:
 	var names: Array = []
-	for s in steps():
+	for s in (BakedSteps.steps() if BakedSteps.wanted() else steps()):
 		names.append(str(s.get("name", "")) + ("" if bool(s.get("compare", true)) else "*"))
 	return ",".join(names)
 
@@ -378,6 +379,9 @@ func run(root: Node, role: String) -> void:
 	print(format_line("plan", "ok", plan_detail()))
 	if not _self_audit():
 		return
+	if BakedSteps.wanted():
+		await BakedSteps.new().run(self)
+		return
 	if _role == "host":
 		_fresh_save_dir()
 		# Phase 238: the scenario's geometry (RENDEZVOUS on a ~2 m spawn plain, the far peer 100 km east on
@@ -388,8 +392,8 @@ func run(root: Node, role: String) -> void:
 		if _failed:
 			return
 		_root._boot_server()
-		# Every scenario step stands its peer at RENDEZVOUS (the pinned seed's tree chunk), so a
-		# join WITHOUT a friend code is placed there; the friend-code step uses the real placer.
+		# Every step stands its peer at RENDEZVOUS, so a join with no friend code goes there (with one, the real placer).
+		_root._road_wiring.extra_places = [RENDEZVOUS]   # Phase 385: the client reports it from anywhere
 		_root._registry.set_spawn_placer(func(player_id: String, code: String) -> Dictionary:
 			if code == "":
 				return { "position": RENDEZVOUS, "source": "search", "message": "" }
@@ -404,15 +408,10 @@ func run(root: Node, role: String) -> void:
 			return
 		preload("res://src/tests/bare_hands_fixture.gd").allow(_root)   # Phase 363: digs and chops by hand
 	else:
-		# The client's own `_broadcast_state()` is switched OFF for the run: it emits `player_state_sync_requested` every 30
-		# physics ticks with wherever the local body happens to be standing, which would fight the ONE position report the
-		# scenario needs the host to hold (see `_report_position`). This is the same switch a headless boot uses, and it
-		# touches presentation only — the body's liveness and its respawn countdown, which the reconnect step asserts on,
-		# are unaffected.
+		# The client's own `_broadcast_state()` is switched OFF for the run: twice a second it would report the local body,
+		# against the ONE position the host must hold (see `_report_position`). It touches presentation only.
 		_root._player.render_visuals = false
-		# Mirror `game_root._boot_client()`, with the SPOOFED id in place of the cached
-		# one. Deliberately not `_boot_client()`: that reads the persisted identity, and
-		# the first join is the one the identity claim is about.
+		# As `game_root._boot_client()`, but claiming the SPOOFED id: the first join is what the identity claim is about.
 		_root._networking.claimed_player_id = SPOOFED_ID
 		var err: Error = LateSteps.join_host(self)
 		_root._snapshot_pending = true
@@ -493,7 +492,7 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().dig_brush_synced(self)
 	await LateSteps.new().ground_flatten_synced(self)
 	await LateSteps.new().ground_flatten_host(self)
-	await LateSteps.new().road_walk_synced(self)
+	await LateSteps.new().road_walk_synced(self)   # Phase 385 runs forged_motion_refused after it
 	await LateSteps.new().client_attack_lands(self)
 	await LateSteps.new().client_aim_share(self)
 	await LateSteps.new().client_loot_synced(self)
@@ -1447,8 +1446,8 @@ func _step_far_peers_simulated() -> void:
 		# re-centre is rate-limited and capped per move). A peer only gets there when the HOST
 		# places it, as a spawn placement does: the host records where it put the peer and opens
 		# the window there, then the client's own reports agree with it.
-		# The placement is repeated until the window is there: the client may still be mid-
-		# reconnect (new peer id) or sending its earlier near-origin reports when this step starts.
+		# Repeated until the window is there: the client may still be mid-reconnect or sending near-origin reports.
+		_root._road_wiring.extra_places.append(pos)
 		var place := func() -> void:
 			var placed: int = _root._registry.get_peer_id(_bound_id())
 			if placed <= 0:
@@ -1664,7 +1663,7 @@ func _step_spawn_near_friend() -> void:
 	var radius: float = float(_root.SpawnFinder.rule()["friend_radius"]) + 1.0
 	if _role == "host":
 		var old_id := _bound_player_id
-		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", (61.0 + _root._networking._m2.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)
+		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", (61.0 + _root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)
 		if not ok:
 			_report("spawn_near_friend", "fail", "no_new_identity")
 			return
@@ -1681,7 +1680,7 @@ func _step_spawn_near_friend() -> void:
 			"near-friend" if dist <= radius else "placed_%dm_away" % int(dist))
 		return
 	var old_handle := str(_root._networking.claimed_handle)
-	await _await_settle(1.0 + _root._networking._m2.RELOCATE_MIN_MSEC / 1000.0)   # Phase 235: the far step's jump used the relocation window
+	await _await_settle(1.0 + _root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0)   # Phase 235: the far step's jump used the relocation window
 	# Re-pin the friend's position and let it reach the host before leaving (a delayed link may still hold an earlier one).
 	_report_position()
 	await _await_settle(2.0 * _time_scale)

@@ -45,9 +45,13 @@ func remember_player_state(peer_id: int, position: Vector3, exact: Dictionary = 
 ## is still sent.
 var _last_report: Dictionary = {}
 const REPORT_KEEPALIVE_MS := 500.0
+## Phase 385 — `() -> bool`: true while this client waits for the snapshot that places its body. Until then the body
+## stands at the boot's spawn point, and the host, which judges the first report from where it put the peer, would hold
+## a report of that as a jump. Unset: never held.
+var reports_held: Callable = Callable()
 
 func _on_player_state_sync_requested(payload: Dictionary) -> void:
-	if not sl._connected():
+	if not sl._connected() or (reports_held.is_valid() and bool(reports_held.call())):
 		return
 	var pos: Vector3 = payload.get("position", Vector3.ZERO)
 	# Phase 86 — the exact `{chunk, local}` position rides the wire when the sender holds one, so the
@@ -318,9 +322,7 @@ func forget_player_id(peer_id: int) -> void:
 	sl._m3.bake.forget(peer_id)   # Phase 302
 	sl._rate_warn_ms.erase(peer_id)
 	_look_buckets.erase(peer_id)
-	sl._m2.speed_ledger.erase(peer_id)
-	sl._m2._relocated_msec.erase(peer_id)
-	sl._m2.teleport_arrivals.erase(peer_id)
+	sl._m2.motion.forget(peer_id)
 	# Phase 37 — and so is snapshot reassembly: a snapshot that lost a chunk is never
 	# completed, so its buffer entry lived for the whole session (one leak per lost
 	# chunk, on a connection that may be long gone). The parts are keyed by

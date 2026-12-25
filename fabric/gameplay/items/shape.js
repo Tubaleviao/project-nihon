@@ -42,11 +42,56 @@ const ARCHETYPES = {
   nails:      ['body'],
   // Phase 366 — placed stations, each with its own look.
   workbench:  ['top', 'feet'],
-  forge:      ['body', 'fuel'],
+  forge:      ['hearth', 'hood', 'anvil', 'bellows', 'coal'],
   desk:       ['desk', 'shelf'],
   masonry:    ['slab', 'frame'],
   alchemy:    ['table', 'bowls'],
   workshop:   ['cabinet', 'lining'],
+}
+
+// Phase 381 — how each archetype that is used in the hand is held, in the hand's own frame while the arm hangs:
+//   at    the grip point on the model, metres (the model's `grip` node; it goes to the palm)
+//   tilt  degrees from the forearm's line towards the front, of the model's +Y (the shaft, head end up)
+//   face  where the model's +Z (edge, or a shield's face) looks: `swing` the way a swing comes down, `back` the
+//         other way, `out` away from the body
+//   out   metres the item is moved away from the body
+// A sword leans on from the forearm; a hafted tool is held near its end, square to the arm, head to the front; a pick
+// and a shovel by the shaft; a knife points down; a shield lies along the forearm.
+const GRIPS = {
+  pick:      { at: [0, 0.10, 0], tilt: 70, face: 'swing', out: 0.03 },
+  axe:       { at: [0, 0, 0], tilt: 70, face: 'swing', out: 0.03 },
+  hammer:    { at: [0, 0, 0], tilt: 70, face: 'swing', out: 0.03 },
+  shovel:    { at: [0, 0.22, 0], tilt: 65, face: 'swing', out: 0.04 },
+  sword:     { at: [0, 0, 0], tilt: 48, face: 'swing', out: 0.03 },
+  longsword: { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.03 },
+  knife:     { at: [0, 0, 0], tilt: 20, face: 'swing', out: 0.03 },
+  saw:       { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.03 },
+  bow:       { at: [0, 0, 0], tilt: 90, face: 'back', out: 0.03 },
+  lockpick:  { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.02 },
+  shield:    { at: [0, -0.10, -0.03], tilt: 180, face: 'out', out: 0.05 },
+  rod:       { at: [0, 0.02, -0.38], tilt: -20, face: 'back', out: 0.03 },
+}
+const FACES = ['swing', 'back', 'out']
+// The equipment categories worn on the body; every other category is used in the hand.
+const WORN = ['helmet', 'armor', 'clothing', 'cloak']
+
+// Whether an item is used in the hand: it does work, deals damage, or its equipment category is a hand one.
+function isHeld(ent) {
+  const v = (k) => ent.fields[k] && ent.fields[k].defaultValue
+  const any = (o) => o && Object.keys(o).length > 0
+  const category = v('equipmentCategory')
+  return !!(any(v('works')) || any(v('combatDamage')) || (category && !WORN.includes(category)))
+}
+
+function gripProblems(archetype, grip) {
+  if (!grip) return [`archetype "${archetype}" is used in the hand but has no grip`]
+  const num = (x) => typeof x === 'number' && Number.isFinite(x)
+  const problems = []
+  if (!(Array.isArray(grip.at) && grip.at.length === 3 && grip.at.every((x) => num(x) && Math.abs(x) <= 1))) problems.push(`archetype "${archetype}" grip.at must be three numbers within 1 m`)
+  if (!(num(grip.tilt) && Math.abs(grip.tilt) <= 180)) problems.push(`archetype "${archetype}" grip.tilt must be -180..180`)
+  if (!FACES.includes(grip.face)) problems.push(`archetype "${archetype}" grip.face must be one of ${FACES.join(', ')}`)
+  if (!(num(grip.out) && grip.out >= 0 && grip.out <= 0.2)) problems.push(`archetype "${archetype}" grip.out must be 0..0.2`)
+  return problems
 }
 
 // Materials an item's `hasOne` relations name but its shape deliberately does not draw (e.g. an
@@ -58,8 +103,8 @@ const UNSHOWN = new WeakMap()
 function itemShape({ archetype, parts, scale = 1, unshown = [] }) {
   const field = {
     type: 'json',
-    description: 'Item shape: archetype, material per named part, and uniform scale (Phase 151)',
-    defaultValue: { archetype, parts, scale },
+    description: 'Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)',
+    defaultValue: { archetype, parts, scale, ...(GRIPS[archetype] ? { grip: GRIPS[archetype] } : {}) },
   }
   UNSHOWN.set(field, unshown)
   return field
@@ -78,6 +123,7 @@ function shapeProblems(entities, materialNames) {
     const parts = ARCHETYPES[shape.archetype]
     if (!parts) { problems.push(`${name}: unknown archetype "${shape.archetype}"`); continue }
     if (!(typeof shape.scale === 'number' && shape.scale > 0)) problems.push(`${name}: scale must be a positive number`)
+    if (shape.grip || isHeld(ent)) problems.push(...gripProblems(shape.archetype, shape.grip).map((p) => `${name}: ${p}`))
     const given = shape.parts || {}
     for (const part of Object.keys(given)) {
       if (!parts.includes(part)) problems.push(`${name}: part "${part}" is not in archetype "${shape.archetype}"`)
@@ -111,4 +157,4 @@ function validateShapes(entities, materialNames) {
   if (problems.length) throw new Error('Item shape validation failed:\n  ' + problems.join('\n  '))
 }
 
-module.exports = { ARCHETYPES, itemShape, shapeProblems, validateShapes }
+module.exports = { ARCHETYPES, GRIPS, isHeld, itemShape, shapeProblems, validateShapes }

@@ -15,3 +15,4 @@ extends Resource
 @export var flattenToleranceSteps: int
 @export var brushes: Dictionary
 @export var unitVolume: Dictionary
+@export var maxItemsPerDig: Dictionary

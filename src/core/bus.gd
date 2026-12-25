@@ -386,6 +386,10 @@ signal skill_tier_recorded(player_id: String, skill: String, tier: String)
 ## `skill_tier_recorded` never leaves the host); the UI toasts and opens the page.
 signal own_skill_tier_gained(skill: String, tier: String)
 
+## Phase 373 — this machine's own player's XP in `skill` rose by `delta` since the last view of it (`SkillPage.take_xp`),
+## on the listen host as on a client.
+signal own_skill_xp_gained(skill: String, delta: int)
+
 ## Phase 204 — a clan intent: `action` is one of ClanSlice.ACTIONS (found, invite, uninvite, join, decline, leave,
 ## kick, role) and `args` its parameters (name, target, id, role). A client forwards it; the host binds the identity.
 signal clan_intent(action: String, args: Dictionary, player_id: String)
@@ -424,8 +428,13 @@ signal status_effects_synced(target_id: String, effects: Array)
 signal knockback_requested(target_id: String, attacker_id: String, tiles: int)
 
 ## Phase 124 — the host resolved a gather (a mined resource) for `player_id` ("" is the
-## local player). The host grants the fabric's `gather` research points on it.
-signal resource_gathered(player_id: String, material: String, quantity: int)
+## local player). The host grants the fabric's `gather` research points on it. `slabs` is the ground worked, in slabs
+## (Phase 370: not the items banked, since an item of soil is many slabs).
+signal resource_gathered(player_id: String, material: String, slabs: int)
+
+## Phase 370 — the whole slabs `owner_id` can still place out of items already broken into, `{ material: slabs }`.
+## The host emits it when the dig remainder changes and sends it to the owner's peer alone, which re-emits it as "".
+signal dig_credit_synced(owner_id: String, slabs: Dictionary)
 
 # ---------------------------------------------------------------------------
 # Battle — death signals
@@ -516,6 +525,10 @@ signal item_drop_requested(item_id: String, quantity: int, position: Vector3)
 ## item_id  : String — GameData item key
 ## quantity : int
 signal item_picked_up(item_id: String, quantity: int)
+
+## Phase 372 — one gathering `work` (`Gathered.WORKS`) gave `player_id` ("" = this machine's own player) `items`
+## ({ id: units banked }); `dropped` did not fit. The host emits it; a client gets its own through the `gathered` packet.
+signal items_gathered(player_id: String, work: String, items: Dictionary, dropped: Dictionary)
 
 ## Emitted by InventorySlice when the inventory reaches capacity.
 signal inventory_full()
@@ -1043,6 +1056,9 @@ signal own_held_item_synced(item_id: String)
 
 ## Phase 196 — client: the host's restRegen healed our own resting body by `amount` HP.
 signal player_rest_healed(amount: float)
+
+## Client: the host's HP for our own body just before a hit it is about to report.
+signal player_hp_synced(hp: float)
 
 ## Emitted by TamingSlice with the outcome of a tame attempt.
 ## result : Dictionary — { instance_id, creature_id, success, reason, result,

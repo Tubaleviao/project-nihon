@@ -15,6 +15,9 @@ const FALLBACK_BOX := 0.25
 ## Metadata keys a model resource may carry for its grip (offset in metres, rotation in degrees).
 const GRIP_POS_META := "grip_pos"
 const GRIP_ROT_META := "grip_rot"
+## The node of an item model that marks its hand point.
+const GRIP_NODE := "grip"
+const GameDataReader := preload("res://src/core/game_data_reader.gd")
 ## Phase 280 — a station in the slot is carried, not held: shrunk so its longest edge is CARRY_EXTENT metres and
 ## held at the chest, in front of the body between both hands (follow-up #719), never a full-size station.
 const CARRY_SOCKET := "socket_chest"
@@ -109,6 +112,8 @@ func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 	var bone: String = rig.socket_to_bone(socket)
 	var offset: Vector3 = sl._socket_offset(rig, socket, props) - rig.get_bone_global_rest(bone)
 	var grip := grip_of(model)
+	if model != null and not model.has_meta(GRIP_POS_META):
+		grip["pos"] = -grip_point(shown)
 	if carried:
 		# Centred on the chest and pushed forward to the hands' reach; no grip (both hands hold the body).
 		var s := carry_scale(mesh.get_aabb().size)
@@ -119,7 +124,7 @@ func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 	# Phase 356 fix — a rig scene (the glTF body, public placeholder included) hides the procedural body and its
 	# skeleton: the item hangs on the scene's own bone, so it shows and follows the clips. The procedural rig
 	# is the fallback for a body with no rig scene (or a scene without the bone).
-	if not _attach_to_scene(inst, mesh, socket, bone, offset + grip["pos"], grip["pos"]):
+	if not _attach_to_scene(inst, mesh, socket, bone, offset + grip["pos"], grip["pos"], hold_of(shown)):
 		rig.attach(socket, mesh, "SKINNED", offset + grip["pos"])
 		mesh.rotation_degrees = grip["rot"]
 	if carried:
@@ -146,7 +151,7 @@ static func scene_skeleton(inst: Dictionary) -> Skeleton3D:
 ## offset and the mesh's rotation are in the body root's axes), and that orientation at rest, whatever the scene bone's
 ## axes or the scene's import scale. False (nothing attached) when there is no scene skeleton or it lacks the bone.
 func _attach_to_scene(inst: Dictionary, mesh: MeshInstance3D, socket: String, bone: String, local: Vector3,
-		grip_pos := Vector3.ZERO) -> bool:
+		grip_pos := Vector3.ZERO, hold := {}) -> bool:
 	var skel := scene_skeleton(inst)
 	if skel == null or bone == "":
 		return false
@@ -160,7 +165,7 @@ func _attach_to_scene(inst: Dictionary, mesh: MeshInstance3D, socket: String, bo
 	skel.add_child(att)
 	att.add_child(mesh)
 	if socket == SOCKET:
-		mesh.transform = in_hand(mesh.transform.basis, grip_pos, bone_rest.basis.get_scale().x)
+		mesh.transform = in_hand(mesh.transform.basis, grip_pos, bone_rest.basis.get_scale().x, hold)
 	else:
 		mesh.transform = bone_rest.affine_inverse() * Transform3D(mesh.transform.basis, bone_rest.origin + local)
 	mesh.set_meta("deformation_mode", "SKINNED")
@@ -168,23 +173,49 @@ func _attach_to_scene(inst: Dictionary, mesh: MeshInstance3D, socket: String, bo
 	mesh.set_meta("attached_bone", bone)
 	return true
 
-## Tilt (degrees) of a held tool's shaft from the forearm line towards the back of the hand.
-const HAND_TILT := 40.0
 ## Distance (metres, along the hand bone) from the wrist to the palm, where the grip sits.
 const PALM := 0.06
+## How a thing that is no hand tool (a material, food, a book) sits in the hand; tools have their own grip in the fabric.
+const LOOSE_HOLD := { "tilt": 40.0, "face": "swing", "out": 0.0 }
 
-## Phase 356 fix — where a tool sits in the rig scene's hand, in the hand bone's own frame (in the glTF rig +Y runs from
-## the wrist out past the fingers, and +Z faces forward while the arm hangs). The model's +Y (shaft, head end) leans
-## HAND_TILT from the forearm line towards +Z, and its +Z (the edge) faces the swing, so the chop and mine clips strike
-## with the head, not the handle, and a hanging hand carries the head low and forward. `grip` is the model's own grip
-## (rotation, and the offset that brings its grip point to the palm); `bone_scale` undoes the scene's import scale.
-static func in_hand(grip: Basis, grip_pos: Vector3, bone_scale: float) -> Transform3D:
-	var t := deg_to_rad(HAND_TILT)
+## Phase 381 — the fabric's grip of an item's archetype (`shape.grip`: { at, tilt, face, out }), or LOOSE_HOLD.
+static func hold_of(item_id: String) -> Dictionary:
+	var res: Resource = GameData.ITEMS.get(item_id, null)
+	var shape: Dictionary = GameDataReader.json_field(res, "shape", {}) if res != null else {}
+	return shape.get("grip", LOOSE_HOLD)
+
+## item id -> the `grip` node's position in its model (zero without one), read once per item.
+static var _grip_points: Dictionary = {}
+
+## Phase 381 — the point of the item's model the palm holds: its `grip` node, which the generator puts at the fabric's
+## `at` and a production model puts at its own hand point.
+static func grip_point(item_id: String) -> Vector3:
+	if not _grip_points.has(item_id):
+		var key: String = AssetOverlay.item_model_key(item_id)
+		var at: Variant = AssetOverlay.load_marker(key, GRIP_NODE) if AssetOverlay.has_key("meshes", key) else null
+		_grip_points[item_id] = at if at is Vector3 else Vector3.ZERO
+	return _grip_points[item_id]
+
+## The directions of a held model's axes in the hand bone's frame. In the glTF rig +Y runs from the wrist out past the
+## fingers, +Z faces forward and +X away from the body while the arm hangs. The model's +Y (shaft, head end) leans
+## `tilt` from the forearm's line towards the front; its +Z faces the way a swing comes down, the other way, or out.
+static func hold_basis(hold: Dictionary) -> Basis:
+	var t := deg_to_rad(float(hold.get("tilt", LOOSE_HOLD["tilt"])))
 	var up := Vector3(0.0, cos(t), sin(t))
-	var edge := Vector3(0.0, sin(t), -cos(t))
-	var hold := Basis(up.cross(edge), up, edge)
+	var face := Vector3(0.0, sin(t), -cos(t))
+	match str(hold.get("face", "swing")):
+		"back": face = -face
+		"out": face = Vector3.RIGHT
+	return Basis(up.cross(face), up, face)
+
+## Phase 356 fix, Phase 381 — where a tool sits in the rig scene's hand, in the hand bone's own frame: turned by its
+## `hold`, its grip point on the palm, `out` metres off the body. `grip` is the model's own grip (rotation, and the
+## offset that brings its grip point to the origin); `bone_scale` undoes the scene's import scale.
+static func in_hand(grip: Basis, grip_pos: Vector3, bone_scale: float, hold := {}) -> Transform3D:
+	var turn := hold_basis(hold)
 	var s := 1.0 / bone_scale if bone_scale > 0.0 else 1.0
-	return Transform3D(hold.scaled(Vector3(s, s, s)) * grip, (Vector3(0.0, PALM, 0.0) + hold * (grip * grip_pos)) * s)
+	var palm := Vector3(float(hold.get("out", 0.0)), PALM, 0.0)
+	return Transform3D(turn.scaled(Vector3(s, s, s)) * grip, (palm + turn * (grip * grip_pos)) * s)
 
 ## The transform from `node`'s space to `root`'s, by walking the parents (no scene tree needed).
 static func to_root(node: Node, root: Node) -> Transform3D:

@@ -19,7 +19,7 @@ A plank bench with a fibre-bound shelf of combs, where hair is cut into another 
 | weight | decimal | kg per stylist bench |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | False; one stylist bench per slot |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Structural integrity |
 
 ## Related

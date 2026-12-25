@@ -16,7 +16,7 @@ A bent ferrite pin on a thornwood grip. Picks the lock of a chest or door; a fai
 | `weight` | decimal | yes | kg; affects carry capacity |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | Whether multiple instances stack in inventory |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | `durability` | integer | yes | Remaining durability points before condition degrades |
 | `equipmentCategory` | string | yes | Equipment category (Phase 295): knife, sword, axe, hammer, pick, shovel… |
 | `traits` | json | yes | Traits and strengths (Phase 295): { <Trait>: { strength, grade? } }; the working part's material may raise them |

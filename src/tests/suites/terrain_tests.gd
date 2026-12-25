@@ -2666,7 +2666,8 @@ func _test_ore_blob_crosses_chunk_border() -> void:
 
 ## Mine a surfacing vein out slice by slice: each vein slice yields its quantity (> 1),
 ## the reserve runs out exactly, and what is left of the blob yields host rock.
-func _test_ore_vein_yields_and_exhausts() -> void:
+func _test_ore_vein_yields_and_exhausts() -> void: _with_unit_volume(0.03125, _check_ore_vein_yields_and_exhausts)   # Phase 370: one item a slab
+func _check_ore_vein_yields_and_exhausts() -> void:
 	var found := _find_surface_vein(0)
 	if found.is_empty():
 		assert_true(false, "a vein breaks the surface of a flat chunk somewhere")
@@ -2690,8 +2691,7 @@ func _test_ore_vein_yields_and_exhausts() -> void:
 				var hit := OreField.vein_at(0, chunk, Vector2i(tx, tz), depth)
 				if not hit.is_empty() and str(hit["id"]) == id:
 					slices.append([Vector2i(tx, tz), k])
-	assert_true(slices.size() * int(vein["quantity"]) > int(vein["reserve"]),
-		"the blob holds more slices than its reserve pays for (%d slices)" % slices.size())
+	assert_true(slices.size() * int(vein["quantity"]) > int(vein["reserve"]), "the blob holds more slices than its reserve pays for (%d slices)" % slices.size())
 	var vein_units := 0
 	var max_yield := 0
 	var host_after := ""

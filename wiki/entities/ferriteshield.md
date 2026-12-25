@@ -19,7 +19,7 @@ Round shield of ferrite-plated hardwood. Blocks melee and missile strikes at the
 | weight | decimal | kg |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | Always false for shields |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Remaining durability points before condition degrades |
 | protection | json | Share of each damage type this piece takes off a hit (Phase 295): { slashing, blunt, piercing } |
 | equipmentCategory | string | Equipment category (Phase 295): knife, sword, axe, hammer, pick, shovel… |
