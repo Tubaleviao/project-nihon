@@ -318,6 +318,9 @@ func _test_closed_site_refuses_edits() -> void:
 	inv.free()
 
 func _test_voxel_mine_yields_material() -> void:
+	_with_unit_volume(0.03125, _check_voxel_mine_yields_material)   # Phase 370: one item a slab, so a single slab shows in the pack
+
+func _check_voxel_mine_yields_material() -> void:
 	var v := _make_voxel()
 	var inv := _builder_inventory(v)
 	assert_eq(v.get_voxel_height_at(Vector2(16.0, 16.0)), 2.0, "flat chunk height is 2.0")

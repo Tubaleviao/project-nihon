@@ -30,7 +30,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.peer_look_synced, _on_peer_look_synced)
 	connect_bus(GameBus.barber_resolved, _on_barber_resolved)
 
-## Phase 236 — the host's barber: changing a hair style (scissors, Stylist Bench) or colour (a dye) after creation.
+## Phase 236 — the host's barber: changing a hair style (scissors) or colour (a dye) at a Stylist Bench after creation.
 func make_barber(ctx: GameRoot) -> Node:
 	root = ctx
 	var slice := BarberSlice.new()

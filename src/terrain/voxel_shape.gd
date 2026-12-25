@@ -39,6 +39,7 @@ extends RefCounted
 ## flatten paid in part `<Material>:<cells>`). A filled span is a tile-log op `{ "op": "add", "bottom", "top",
 ## "material": "", "fill": "<Material>" }`; a smooth tags each moved cell with the giver's material the same way.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
@@ -418,21 +419,33 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 		return fail
 	var inventory: Node = e.inventory_for(player_id)
 	var rem: Dictionary = d._remainders_of(player_id)
+	var rem_before := rem.duplicate()
 	var deplete: Dictionary = {}
 	var y_units: Dictionary = {}
 	var cuts := not (result["removes"] as Array).is_empty()
+	var cut_volume: Dictionary = {}
+	var cut_rem: Dictionary = {}   # the remainders the cut alone leaves
 	if cuts and kind == "flatten":
 		var y: Dictionary = d.yield_of(result, rem)
 		rem = y["remainders"]
+		cut_rem = rem.duplicate()
 		deplete = y["deplete"]
 		y_units = y["units"]
+		cut_volume = (result["volume"] as Dictionary).duplicate()   # `_named` rewrites `result` below
 	var fill := ""
 	var cells := -1
 	var spent: Dictionary = {}
 	if int(result["added"]) > 0 and kind != "smooth":
 		var sp := spend_plan(inventory, rem, int(result["added"]), kind == "flatten")
-		if not sp.is_empty() and int(sp["need"]) > 0 and not inventory.consume_items({ sp["material"]: int(sp["need"]) }):
-			sp = {}
+		if not sp.is_empty() and int(sp["need"]) > 0:
+			# Phase 370: the rest of the item is credited before the item leaves the pack, so its box stays on the bar.
+			var before: Dictionary = d._remainders_of(player_id)
+			var credited := before.duplicate()
+			credited[sp["material"]] = float(sp["remainder"])
+			d._store_remainders(player_id, credited)
+			if not inventory.consume_items({ sp["material"]: int(sp["need"]) }):
+				sp = {}
+			d._store_remainders(player_id, before if sp.is_empty() else credited)
 		if sp.is_empty():
 			_short(player_id)
 			if kind == "fill" or not cuts:
@@ -451,13 +464,25 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 			and not inventory.use_item(tool_name, "dig")):
 		for m in spent:
 			inventory.add_item(str(m), int(spent[m]))   # the fill back: a refused op costs nothing
+		if not spent.is_empty():   # after the items, so the bar's box is never left with neither
+			var back: Dictionary = d._remainders_of(player_id)
+			back.erase(fill)
+			if rem_before.has(fill):
+				back[fill] = rem_before[fill]
+			d._store_remainders(player_id, back)
 		return fail
-	var units := _bank_all(inventory, player_id, y_units, _centre_m(op))
+	var units := _bank_all(inventory, player_id, y_units, cut_volume, _centre_m(op))
+	for m in y_units:
+		if int(y_units[m]) <= 0 or units.has(m) or VoxelDig.unit_cells(str(m)) <= 1.0:
+			continue
+		# Nothing fitted: the slabs saved before stay, less what a fill of the same material took of them.
+		var taken := float(rem.get(m, 0.0)) - float(cut_rem.get(m, 0.0))
+		rem[m] = clampf(float(rem_before.get(m, 0.0)) + taken, 0.0, 1.0 - VoxelDig.EPS)
 	_apply(op, result, deplete, e._edit_level(player_id), true)
-	d._store_remainders(player_id, rem)
 	if kind == "flatten":
 		note_plane(player_id, op)
 	s._push_inventory(player_id)
+	d._store_remainders(player_id, rem)   # after the pack: a client's box must not see neither
 	var span := span_of(op, result)
 	GameBus.block_edit_resolved.emit(span["tile"], float(span["top"]))
 	GameBus.block_span_edited.emit(span["tile"], float(span["bottom"]), float(span["top"]))   # #913 review
@@ -473,21 +498,25 @@ func _short(player_id: String) -> void:
 	GameBus.system_message.emit("notice.ground_fill_short", [I18n.ref("item", fill_materials())], player_id)
 
 ## Bank a flatten's cut as a dig banks it; the units banked per material.
-func _bank_all(inventory: Node, player_id: String, units: Dictionary, at: Vector3) -> Dictionary:
+func _bank_all(inventory: Node, player_id: String, units: Dictionary, volume: Dictionary, at: Vector3) -> Dictionary:
 	var out: Dictionary = {}
+	var dropped := {}
 	for m in units:
 		var qty: int = int(units[m])
+		var cells := int(volume.get(m, 0))
+		if qty <= 0 and VoxelDig.has_room(inventory, str(m)):
+			d._worked(player_id, str(m), VoxelDig.slabs_worked(str(m), cells, 0, 0))
 		if qty <= 0 or inventory == null or not inventory.has_method("add_item"):
 			continue
 		var banked: int = d._bank(inventory, str(m), qty)
+		dropped[m] = qty - banked
 		if banked < qty and not s._is_remote_actor(player_id):
 			GameBus.inventory_full.emit()
 		if banked > 0:
 			out[m] = banked
 			GameBus.block_mined.emit(str(m), banked, at)
-			GameBus.resource_gathered.emit(player_id, str(m), banked)
-			if s.is_authoritative:
-				WorkSkills.grant(s.player_registry, player_id, WorkSkills.gather_row(str(m)), banked)
+		d._worked(player_id, str(m), VoxelDig.slabs_worked(str(m), cells, qty, banked))
+	Gathered.tell(player_id, "dig", out, dropped)   # Phase 372
 	return out
 
 ## Append the op's spans to the logs: every removed span, then every added one (a filled span names its `fill`), and

@@ -1106,6 +1106,10 @@ func market_names_seller(h: Node) -> void:
 ## Phase 331 — a trade is a request: the host asks the client; the client keeps moving while it is pending, is held
 ## once it accepts, and is free again after the trade is cancelled.
 func trade_request_moves(h: Node) -> void:
+	await _trade_request_moves(h)
+	await preload("res://src/tests/net_harness_trade.gd").new().trade_tampered_refused(h)   # Phase 382: `net_harness.gd` is at its line cap
+
+func _trade_request_moves(h: Node) -> void:
 	var trade: Node = h._root._trade
 	if h._role == "host":
 		var pid: String = h._live_bound_id()
@@ -1497,6 +1501,9 @@ func dig_brush_synced(h: Node) -> void:
 		if action == "dig":
 			ops.append(material)
 	GameBus.block_changed.connect(on_changed)
+	# Phase 372: the digger's own machine is told what the dig gave and shows it; the host's player, the other of the
+	# two players here, gets no line of it.
+	var lines_before: int = _gathered_lines(h)
 	var detail := ""
 	var ok := false
 	if h._role == "host":
@@ -1510,6 +1517,9 @@ func dig_brush_synced(h: Node) -> void:
 		await h._await_settle(1.5 * h._time_scale)
 		detail = _dig_runs(voxel, ops) if dug else "no_dig_came-added%d-bound%s" % [int(added), bound]
 		ok = dug
+		if _gathered_lines(h) != lines_before:
+			ok = false
+			detail = "host_shows_the_clients_gathered_line"
 		# A shovelful is many units: take the yield back so later steps (loot pickup) find the pack under its carry
 		# limit. The shovel stays: the client may hold it, and a swing's held item must still be in the host's pack.
 		var extra: Dictionary = {}
@@ -1536,8 +1546,15 @@ func dig_brush_synced(h: Node) -> void:
 		await h._await_settle(1.5 * h._time_scale)
 		detail = _dig_runs(voxel, ops) if got else "never_dug"
 		ok = got
+		if got and not await h._await_until(func() -> bool: return _gathered_lines(h) == lines_before + 1, h._step_timeout()):
+			ok = false
+			detail = "gathered_lines%d-want%d" % [_gathered_lines(h), lines_before + 1]
 	GameBus.block_changed.disconnect(on_changed)
 	h._report("dig_brush_synced", h.verdict(ok, true), detail)
+
+## Phase 372 — the gathered lines this peer's chat has shown.
+func _gathered_lines(h: Node) -> int:
+	return (h._root._chat.lines() as Array).filter(func(l: Dictionary) -> bool: return str((l["msg"] as Dictionary).get("key", "")).begins_with("chat.gathered")).size()
 
 ## The canonical runs of every tile the last `dig` op's bounds touch: one string both peers must hold.
 func _dig_runs(voxel: Node, ops: Array) -> String:
@@ -1809,6 +1826,7 @@ func road_walk_synced(h: Node) -> void:
 		ok = laid_seen and laid == ROAD_TILES and not pulled_on_road and corrected
 		detail = "road%d-%s-%s" % [laid, "walked" if not pulled_on_road else "not_walked", "corrected" if corrected else "not_corrected"]
 	h._report("road_walk_synced", h.verdict(ok, true), detail)
+	await preload("res://src/tests/net_harness_motion.gd").new().forged_motion_refused(h)
 
 ## Phase 300 — one slab mined with the brush off: `sand_settles` checks the sand lands exactly one step down, and a
 ## brush dig would cut several steps under it.

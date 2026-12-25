@@ -2,11 +2,13 @@ extends RefCounted
 ## Phase 311 — E is the one interact key. Each frame it finds the target (`InteractTarget`: the interactable in
 ## reach nearest the screen centre, in line of sight), draws an "E" prompt over it with the action's name, and a
 ## press of the `interact` action acts on that target and nothing else: pick a loose item up, open a station's
-## window, open a chest or door; Shift+E picks a lock, Ctrl+E hits it.
+## window, open a chest or door, skin a carcass (Phase 371); Shift+E picks a lock, Ctrl+E hits it.
 
 const InteractTarget := preload("res://src/player/interact_target.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const CarcassRules := preload("res://src/loot/carcass_rules.gd")
+const CarcassHover := preload("res://src/player/carcass_hover.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 
 ## The candidate E acts on now ({} for none).
@@ -29,7 +31,38 @@ func attach(hud: Node) -> void:
 
 ## The prompt's text for a candidate: the key's label, then the action's name.
 static func prompt_text(c: Dictionary) -> String:
-	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")))] if not c.is_empty() else ""
+	if c.is_empty():
+		return ""
+	var args: Array = [I18n.content("creature", str(c["creature"]))] if c.has("creature") else []
+	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")), args)]
+
+## Phase 371 — the uncarried bodies in harvest reach of `here` with something left to take, as `InteractTarget.gather`
+## candidates. None while the player carries one. With an `inventory`, only a body the held tool can work at least one
+## entry of is offered, so E keeps its other jobs (casting a rod, eating) beside a body it could not skin. Phase 378 —
+## with no such body, bones in reach are offered (whatever is held), so E on them says nothing is left.
+static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventory: Node = null) -> Array:
+	var out: Array = []
+	if carcasses == null or carrying:
+		return out
+	var near := CarcassHover.candidates(carcasses, here, Vector3.ZERO)
+	if near.is_empty():
+		return out
+	var held: Array = CarcassHover.held_tools(inventory)
+	var bones: Array = []
+	for c: Dictionary in near:
+		var id := str(c["id"])
+		var entries: Array = carcasses.entries_of(id)
+		if entries.is_empty():
+			bones.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id), "name_key": "interact.bones" })
+			continue
+		if inventory != null and CarcassRules.prompt_for(entries, held, false)[0] != "hud.carcass.harvest":
+			continue
+		out.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id) })
+	return out if not out.is_empty() else bones
+
+## Whether E acts on the body `id` now.
+func targets_carcass(id: String) -> bool:
+	return id != "" and str(target.get("kind", "")) == "carcass" and str(target.get("id", "")) == id
 
 ## Recompute the target for `player` (a PlayerSlice) and move the prompt over it.
 func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
@@ -49,15 +82,19 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 				var h: float = float(ground.call(xz)) if ground.is_valid() else NAN
 				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
 		var vehicles: Array = vehicles_near.call(here) if vehicles_near.is_valid() else []
-		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles)
+		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles,
+			bodies_near(player.carcass_slice, here, player.carrying, player.inventory_slice))
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()
-		var los := func(c: Dictionary) -> bool: return (c["pos"] as Vector3).distance_to(here) < 1.5 or _clear(cam, origin, c["pos"] as Vector3, body)
+		# Nothing behind the camera is a target: its prompt could not be drawn.
+		var los := func(c: Dictionary) -> bool:
+			var at := c["pos"] as Vector3
+			return not cam.is_position_behind(at + origin) and (at.distance_to(here) < 1.5 or _clear(cam, origin, at, body))
 		target = InteractTarget.pick(cands, eye, fwd, los)
 	if _prompt == null:
 		return
-	if target.is_empty() or cam == null or cam.is_position_behind((target["pos"] as Vector3) + player._origin.value):
+	if target.is_empty() or cam == null:
 		_prompt.visible = false
 		return
 	_prompt.text = prompt_text(target)
@@ -94,6 +131,9 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 		"station":
 			if not shift and not ctrl:
 				GameBus.station_window_requested.emit(str(t["id"]))
+		"carcass":
+			if not shift and not ctrl:
+				GameBus.harvest_intent.emit(str(t["id"]), "")
 		"lock":
 			GameBus.chest_intent.emit("pick" if shift else ("hit" if ctrl else "use"), { "id": str(t["id"]) }, "")
 		"vehicle":
@@ -114,4 +154,16 @@ static func try_cast(event: InputEvent, alive: bool, inventory: Node, facing: Ve
 		return false
 	var ahead := facing * preload("res://src/world/fishing_rules.gd").reach()
 	GameBus.fish_intent.emit("cast", { "dx": ahead.x, "dz": ahead.y }, "")
+	return true
+
+## Phase 341 — the interact key with nothing to act on and no rod to cast eats or drinks what the selected hotbar box
+## holds (`ConsumableWiring` reads the box; nothing is sent when it holds no food or drink). Shift+E and Ctrl+E are the
+## pick-lock and hit chords, so a near miss on a door must not eat instead.
+static func try_use(event: InputEvent, alive: bool) -> bool:
+	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+		return false
+	var key := event as InputEventKey
+	if (key.shift_pressed and key.keycode != KEY_SHIFT) or (key.ctrl_pressed and key.keycode != KEY_CTRL):
+		return false
+	GameBus.hotbar_use_requested.emit()
 	return true

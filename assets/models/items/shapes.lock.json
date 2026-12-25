@@ -237,7 +237,7 @@
     "ArcaneForge": {
       "archetype": "forge",
       "scale": 1,
-      "hash": "de3d9aa06c4f3c8e"
+      "hash": "f3be6456c5ecf6f1"
     },
     "AshiteBlock": {
       "archetype": "block",
@@ -434,6 +434,11 @@
       "scale": 1,
       "hash": "76128d90d428300f"
     },
+    "CookedFish": {
+      "archetype": "rations",
+      "scale": 1,
+      "hash": "dc3293a960b616d0"
+    },
     "Door": {
       "archetype": "door",
       "scale": 1,
@@ -502,7 +507,7 @@
     "Forge": {
       "archetype": "forge",
       "scale": 1,
-      "hash": "9239680b7c21b50b"
+      "hash": "48c7f8e918cee6a0"
     },
     "FrostHairDye": {
       "archetype": "potion",
@@ -547,7 +552,7 @@
     "MasterForge": {
       "archetype": "forge",
       "scale": 1,
-      "hash": "84a66d4a1f3dc4fb"
+      "hash": "f49d1911884f2fe4"
     },
     "NightHairDye": {
       "archetype": "potion",

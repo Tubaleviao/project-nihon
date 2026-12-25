@@ -6,8 +6,6 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Diag := preload("res://src/core/diag.gd")
 const SkillFocus := preload("res://src/character/skill_focus.gd")
 const SkillPage := preload("res://src/character/skill_page.gd")
-const WorkSkills := preload("res://src/character/work_skills.gd")
-const SkillTiers := preload("res://src/core/skill_tiers.gd")
 const TerrainSlice     := preload("res://src/terrain/terrain_slice.gd")
 const CreatureAI       := preload("res://src/creature/creature_ai.gd")
 const NetworkingSlice  := preload("res://src/networking/networking_slice.gd")
@@ -214,11 +212,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	fold_last_known_state(peer_id, player_id)
 	root._combat_wiring.refresh_status_records()
 	root._combat_wiring.forget_swinger(player_id)
+	root._registry.record_last_seen(player_id, Time.get_unix_time_from_system())   # Phase 336: the friends list's "last seen"
+	root._persistence_wiring.save_departing(player_id)   # Phase 386: before the status clear, which a whole save would read
 	if root._status != null:
 		root._status.clear(player_id)
 		root._status.take_dirty()
-	root._registry.record_last_seen(player_id, Time.get_unix_time_from_system())   # Phase 336: the friends list's "last seen"
-	root._persistence.save_player(player_id, root._registry.get_player_data(player_id))
 	root._registry.unbind_peer(peer_id)
 	# A stale AOI cell for a peer_id ENet may hand to the next connection would
 	# suppress that peer's very first re-scoped snapshot.
@@ -447,15 +445,9 @@ func tick(delta: float) -> void:
 			root._registry.flush_attribute_syncs()
 			SkillFocus.local_view = SkillFocus.view_of_record(root._registry.get_record(root._registry.local_player_id))
 			var own_xp: Dictionary = root._registry.get_record(root._registry.local_player_id).get("skill_xp", {}).duplicate()
-			# The host's own player gets the tier toast too (a remote client's comes with its synced view).
-			if SkillPage.xp_known:
-				for skill in own_xp:
-					var now_tier := WorkSkills.tier_for_xp(int(own_xp[skill]))
-					var was_tier := WorkSkills.tier_for_xp(int(SkillPage.local_xp.get(skill, 0)))
-					if SkillTiers.rank(now_tier) > SkillTiers.rank(was_tier):
-						GameBus.own_skill_tier_gained.emit(str(skill), now_tier)
-			SkillPage.xp_known = true
-			SkillPage.local_xp = own_xp
+			# The host's own player gets the XP sign and tier toast too (a remote client's come with its synced view).
+			for t: Array in SkillPage.take_xp(own_xp, str(root._registry.local_player_id)):
+				GameBus.own_skill_tier_gained.emit(t[0], t[1])
 
 ## Phase 272 — last focus view sent per remote player, so only a changed one is sent again.
 var _focus_sent: Dictionary = {}
@@ -820,17 +812,8 @@ func on_own_state_synced(data: Dictionary) -> void:
 	if data.has("skill_focus_view"):
 		SkillFocus.local_view = SkillFocus.sanitize_view(data["skill_focus_view"])
 	if data.has("skill_xp"):
-		var fresh := SkillPage.sanitize_xp(data["skill_xp"])
-		var before: Dictionary = SkillPage.local_xp
-		var known: bool = SkillPage.xp_known
-		SkillPage.xp_known = true
-		SkillPage.local_xp = fresh   # first, so the page a tier toast opens reads the new XP
-		if known:
-			for skill in fresh:
-				var now_tier := WorkSkills.tier_for_xp(int(fresh[skill]))
-				var was_tier := WorkSkills.tier_for_xp(int(before.get(skill, 0)))
-				if SkillTiers.rank(now_tier) > SkillTiers.rank(was_tier):
-					GameBus.own_skill_tier_gained.emit(str(skill), now_tier)
+		for t: Array in SkillPage.take_xp(SkillPage.sanitize_xp(data["skill_xp"]), str(root._registry.local_player_id)):
+			GameBus.own_skill_tier_gained.emit(t[0], t[1])
 	root._waystone_wiring.apply_own_view(data)
 	root._bed_wiring.apply_own_view(data)
 	if data.get("settlement_view", null) is Dictionary:

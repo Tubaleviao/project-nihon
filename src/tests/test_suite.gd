@@ -65,6 +65,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/structure_limits_tests.gd",
 	"res://src/tests/suites/chest_tests.gd",
 	"res://src/tests/suites/fishing_tests.gd",
+	"res://src/tests/suites/consumable_tests.gd",   # Phase 341
 	"res://src/tests/suites/writing_tests.gd",
 	"res://src/tests/suites/barber_tests.gd",
 	"res://src/tests/suites/creature_exact_tests.gd",
@@ -94,6 +95,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/death_tests.gd",
 	"res://src/tests/suites/combat_net_tests.gd",
 	"res://src/tests/suites/loot_net_tests.gd",
+	"res://src/tests/suites/gathered_tests.gd",
 	"res://src/tests/suites/gesture_tests.gd",
 	"res://src/tests/suites/held_item_tests.gd",
 	"res://src/tests/suites/remote_body_tests.gd",
@@ -129,6 +131,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/tech_tree_tests.gd",           # Phase 270
 	"res://src/tests/suites/skill_wheel_tests.gd",         # Phase 271
 	"res://src/tests/suites/skill_focus_tests.gd",         # Phase 272
+	"res://src/tests/suites/xp_sign_tests.gd",             # Phase 373
 	"res://src/tests/suites/station_placement_tests.gd",   # Phase 268
 	"res://src/tests/suites/crafting_window_tests.gd",   # Phase 269
 	"res://src/tests/suites/predicted_edit_tests.gd",   # Phase 263
@@ -141,8 +144,10 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/registry_signing_tests.gd",   # Phase 299
 	"res://src/tests/suites/host_tls_tests.gd",   # Phase 323
 	"res://src/tests/suites/join_key_tests.gd",   # Phase 228
+	"res://src/tests/suites/motion_guard_tests.gd",   # Phase 385
 	"res://src/tests/suites/key_backup_tests.gd",   # Phase 337
 	"res://src/tests/suites/character_import_tests.gd",   # Phase 230
+	"res://src/tests/suites/disconnect_save_tests.gd",   # Phase 386
 ]
 ## A suite file may not outgrow this (Phase 133): split it by system instead.
 const MAX_SUITE_LINES := 3000

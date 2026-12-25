@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = ""
 rules = {"scissors":"Scissors","station":"stylist bench","stationItem":"StylistBench","scissorsWear":1,"dyes":{"NightHairDye":{"colors":[33,37]},"ChestnutHairDye":{"colors":[41,45]},"GoldHairDye":{"colors":[49,53]},"EmberHairDye":{"colors":[58,62]},"FrostHairDye":{"colors":[129,133]},"DuskHairDye":{"colors":[138,151]}}}
-description = "Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with the dye of its colour family. The host checks the item and the bench in reach and updates the look."
+description = "Changing a hair style or colour after creation: a style with scissors, a colour with the dye of its colour family, both at a placed Stylist Bench. The host checks the item and the bench in reach and updates the look."
 tags = ["world-system"]

@@ -76,6 +76,12 @@ MATERIAL_COLORS = {
     "Snow": (226, 234, 240),
 }
 
+# Parts that give off light (Phase 380). A model with one has a surface per part, named after it.
+GLOW_PARTS = {"coal"}
+EMBER = (255, 112, 32)
+GLOW_INK = "ember"   # the icon ramp of a part that glows as embers
+OWN_GLOW = {"Aethermite", "Lumenfite", "Voidite"}
+
 # Archetype -> maximum AABB size (x, y, z) in metres at scale 1.
 ARCHETYPE_BOUNDS = {
     "pick": (0.12, 0.80, 0.60), "axe": (0.10, 0.80, 0.40), "sword": (0.20, 0.75, 0.08),
@@ -449,15 +455,24 @@ def _workbench(rng):
 
 
 def _forge(rng):
-    """Forge: a squat stone hearth with a chimney at the back and a fire of logs in its pit."""
-    body = prism(1, 0.0, 0.5, (0.02, 0), (0.33, 0.42)) + prism(1, 0.5, 0.58, (0.18, 0), (0.15, 0.36)) \
-        + prism(1, 0.5, 1.1, (-0.22, 0), (0.12, 0.16), (0.07, 0.1))
-    fuel = []
-    for k in range(3):
-        ang = k * math.pi / 3
-        c, s_ = math.cos(ang), math.sin(ang)
-        fuel += beam((-0.14 * c, 0.56, 0.04 - 0.1 * s_), (0.14 * c, 0.56, 0.04 + 0.1 * s_), 0.03)
-    return {"body": body, "fuel": fuel}
+    """Forge: a stone hearth with a round firepot of glowing coals under a tapering hood and chimney, an anvil
+    on its stump beside it and a bellows blowing in from the back (Phase 380)."""
+    pot = (0.02, -0.14)   # z, x of the fire
+    hearth = prism(1, 0.0, 0.08, (-0.02, -0.14), (0.32, 0.28)) + prism(1, 0.08, 0.44, (-0.02, -0.14), (0.29, 0.25)) \
+        + cylinder(1, 0.44, 0.54, pot, 0.19, 0.23, 10)
+    coal = cylinder(1, 0.53, 0.56, pot, 0.19, 0.17)
+    for z, x, r in ((0.09, -0.20, 0.06), (0.08, -0.07, 0.055), (-0.05, -0.13, 0.065), (0.02, -0.15, 0.05)):
+        coal += bipyramid((x, 0.575, z), [r] * 4, 0.05, 0.03, rng)
+    hood = prism(1, 0.44, 0.78, (-0.28, -0.14), (0.05, 0.22)) \
+        + prism(1, 0.76, 0.94, (-0.09, -0.14), (0.24, 0.26), (0.10, 0.11)) \
+        + prism(1, 0.94, 1.1, (-0.09, -0.14), (0.10, 0.11), (0.07, 0.08))
+    anvil = prism(1, 0.0, 0.22, (0.16, 0.29), (0.10, 0.09), (0.08, 0.07)) \
+        + prism(1, 0.22, 0.32, (0.16, 0.29), (0.05, 0.04)) + prism(1, 0.32, 0.40, (0.14, 0.29), (0.12, 0.055)) \
+        + prism(2, 0.26, 0.35, (0.29, 0.37), (0.04, 0.03), (0.01, 0.01))
+    bellows = prism(1, 0.0, 0.26, (-0.17, 0.33), (0.08, 0.04)) \
+        + prism(0, 0.18, 0.42, (0.36, -0.17), (0.04, 0.05), (0.13, 0.13)) \
+        + prism(0, 0.08, 0.20, (0.36, -0.17), (0.025, 0.025))
+    return {"hearth": hearth, "hood": hood, "anvil": anvil, "bellows": bellows, "coal": coal}
 
 
 def _desk(rng):
@@ -536,7 +551,61 @@ def _linear_byte(c: int) -> int:
     return min(255, max(0, round(x * 255)))
 
 
+def glow_color(material: str) -> tuple:
+    """Linear 0..1 light of a glowing part: a magic fuel burns in its own colour, any other as embers."""
+    return tuple(round(_linear_byte(c) / 255.0, 4) for c in (MATERIAL_COLORS[material] if material in OWN_GLOW else EMBER))
+
+
+def _split_surfaces(built, blob):
+    """One primitive and one named material per part, so a part can glow: -> (primitives, accessors, materials)."""
+    primitives, accessors, materials = [], [], []
+    for part, material, tris in built:
+        glows = part in GLOW_PARTS
+        rgba = bytes([_linear_byte(c) for c in (EMBER if glows and material not in OWN_GLOW else MATERIAL_COLORS[material])] + [255])
+        pos, nor = [], []
+        for a, b, c in tris:
+            n = _norm(_cross(_sub(b, a), _sub(c, a)))
+            for p in (a, b, c):
+                pos.extend(p)
+                nor.extend(_r5(v) for v in n)
+        count, first = len(pos) // 3, len(accessors)
+        views = [
+            blob.add(struct.pack("<%df" % len(pos), *pos), 34962, 12),
+            blob.add(struct.pack("<%df" % len(nor), *nor), 34962, 12),
+            blob.add(rgba * count, 34962, 4),
+            blob.add(struct.pack("<%dH" % count, *range(count)), 34963),
+        ]
+        accessors += [
+            {"bufferView": views[0], "componentType": 5126, "count": count, "type": "VEC3",
+             "min": [min(pos[i::3]) for i in range(3)], "max": [max(pos[i::3]) for i in range(3)]},
+            {"bufferView": views[1], "componentType": 5126, "count": count, "type": "VEC3"},
+            {"bufferView": views[2], "componentType": 5121, "normalized": True, "count": count, "type": "VEC4"},
+            {"bufferView": views[3], "componentType": 5123, "count": count, "type": "SCALAR"},
+        ]
+        primitives.append({"attributes": {"POSITION": first, "NORMAL": first + 1, "COLOR_0": first + 2},
+                           "indices": first + 3, "mode": 4, "material": len(materials)})
+        mat = {"name": part, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0}}
+        if glows:
+            mat["emissiveFactor"] = list(glow_color(material))
+        materials.append(mat)
+    return primitives, accessors, materials
+
+
 def build_glb(built) -> bytes:
+    if any(part in GLOW_PARTS for part, _, _ in built):
+        blob = Blob()
+        primitives, accessors, materials = _split_surfaces(built, blob)
+        return _glb({
+            "asset": {"version": "2.0", "generator": "gen_item_assets.py"},
+            "scene": 0,
+            "scenes": [{"nodes": [0]}],
+            "nodes": [{"name": "Item", "children": [1, 2]}, {"name": "Model", "mesh": 0}, {"name": "grip"}],
+            "meshes": [{"name": "Item", "primitives": primitives}],
+            "materials": materials,
+            "buffers": [{"byteLength": len(blob.data)}],
+            "bufferViews": blob.views,
+            "accessors": accessors,
+        }, blob)
     positions, normals, colors, indices = [], [], [], []
     for _part, material, tris in built:
         rgba = bytes([_linear_byte(c) for c in MATERIAL_COLORS[material]] + [255])
@@ -588,7 +657,7 @@ SUN = _norm((-0.5, 0.6, 0.62))   # view space: from the top left, towards the vi
 
 def ramp(material):
     """(outline, shadow, base, highlight) sRGB for a material."""
-    base = MATERIAL_COLORS[material]
+    base = EMBER if material == GLOW_INK else MATERIAL_COLORS[material]
     out = lambda k: tuple(min(255, round(c * k)) for c in base)  # noqa: E731
     high = tuple(round(c + (255 - c) * 0.4) for c in base)
     return (out(0.3), out(0.62), base, high)
@@ -603,7 +672,9 @@ def _view(p):
 
 def render_icon(built) -> bytes:
     tris = []  # (view points, band-ramp index, part material)
-    for _part, material, ts in built:
+    for part, material, ts in built:
+        if part in GLOW_PARTS and material not in OWN_GLOW:
+            material = GLOW_INK
         for t in ts:
             v = [_view(p) for p in t]
             n = _norm(_cross(_sub(v[1], v[0]), _sub(v[2], v[0])))
