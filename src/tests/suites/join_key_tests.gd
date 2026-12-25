@@ -19,6 +19,8 @@ func register() -> void:
 	_run_test("join key (389): junk types open no receive channel, before or after the handshake", _test_channels_bounded)
 	_run_test("join key (389): an idle connection is dropped at its deadline, a joined one never", _test_deadlines)
 	_run_test("join key (389): a second join on one connection is ignored", _test_one_join)
+	_run_test("join key (389): keyed connections that never join cannot fill the server", _test_unjoined_cap)
+	_run_test("join key (389): the other clients are told that a player left", _test_peer_left)
 	_run_test("join key (389): the gate's packet types are the router's", _test_gate_types)
 	_run_test("join key: every refusal reason has a catalog key in en and pt_BR", _test_reason_keys)
 	_run_test("join key: a pre-Phase-228 id binds once to the first key, then is refused", _test_legacy_migration)
@@ -260,6 +262,48 @@ func _test_deadlines() -> void:
 	gate.opened(6, 1000)
 	gate.clear()
 	assert_eq(gate.overdue(1 << 40, keyed, joined), [], "a stopped host's connections are not chased by its next session")
+
+func _test_unjoined_cap() -> void:
+	var gate := ConnGate.new()
+	gate.set_slots(20)
+	assert_eq(gate.unjoined_limit, 10, "half the slots")
+	gate.set_slots(4)
+	assert_eq(gate.unjoined_limit, ConnGate.MIN_UNJOINED, "never fewer than the floor")
+	var keyed := func(_peer: int) -> bool: return true
+	var joined := func(_peer: int) -> bool: return false
+	for i in ConnGate.MIN_UNJOINED + 2:
+		gate.opened(2 + i, 1000 + i)
+	var wait := int(ConnGate.CROWDED_SECONDS * 1000.0)
+	assert_eq(gate.overdue(1000 + wait - 1, keyed, joined), [], "a fresh crowd is left alone")
+	assert_eq(gate.overdue(1001 + wait, keyed, joined), [2, 3], "then the oldest over the cap go")
+	gate.closed(2)
+	gate.closed(3)
+	assert_eq(gate.overdue(1 << 18, keyed, joined), [], "and nobody at or under it")
+
+func _test_peer_left() -> void:
+	var host := _host()
+	var sent := MemoryTransport.new([5, 6, 7])
+	host.set_transport(sent)
+	for peer in [5, 6]:
+		host.set_player_id(peer, "player_%d" % peer)
+	sent.outbox.clear()   # binding announces each identity
+	host._on_peer_disconnected(7)
+	assert_eq(sent.outbox, [], "a connection that never joined had no body to remove")
+	sent.connected = [6]
+	host._on_peer_disconnected(5)
+	assert_eq(sent.outbox, [{ "peer_id": 6, "payload": { "type": "peer_left", "peer": 5 } }], "the others are told")
+	host.free()
+	var client := NetworkingSlice.new()
+	client._role = NetworkingSlice.Role.CLIENT
+	var gone: Array = []
+	var on_gone := func(peer: int) -> void: gone.append(peer)
+	GameBus.peer_disconnected.connect(on_gone)
+	for bad: Variant in [1, 0, -3, "5", null]:
+		client._route_h2c({ "type": "peer_left", "peer": bad })
+	client._route_h2c({ "type": "peer_left", "peer": 5.0 })
+	assert_eq(gone, [5], "the client runs its departed-peer cleanup, never for the host's id")
+	GameBus.peer_disconnected.disconnect(on_gone)
+	client.free()
 
 func _test_one_join() -> void:
 	var n := _host()

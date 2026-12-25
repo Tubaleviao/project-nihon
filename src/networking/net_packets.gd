@@ -471,13 +471,18 @@ func _drop_later(sender: int) -> void:
 func peer_known(peer: int) -> bool: return join_auth.is_keyed(peer) or sl.get_player_id(peer) != ""
 func _drop_unkeyed(sender: int, ptype: String) -> void:
 	unkeyed_dropped += 1
+	if _may_warn(sender):
+		sl.Diag.warn("NetworkingSlice: %s from peer %d before its key handshake — dropped" % [ptype.left(32), sender])
+
+## One warning per peer per interval for refused packets, so a peer cannot write the host's log at packet rate.
+func _may_warn(sender: int) -> bool:
 	var now := float(Time.get_ticks_msec())
 	if now - float(_unkeyed_warn_ms.get(sender, -sl.MALFORMED_WARN_INTERVAL_MS)) < sl.MALFORMED_WARN_INTERVAL_MS:
-		return
+		return false
 	if _unkeyed_warn_ms.size() > 256:
 		_unkeyed_warn_ms.clear()
 	_unkeyed_warn_ms[sender] = now
-	sl.Diag.warn("NetworkingSlice: %s from peer %d before its key handshake — dropped" % [ptype.left(32), sender])
+	return true
 
 ## Route a client → host packet. Only client-originated types are accepted;
 ## host-only types sent by a malicious client are dropped and logged.
@@ -1099,8 +1104,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		_:
 			# Clients may not send host-authoritative types (block_changed,
 			# inventory_synced, etc.) — drop anything else and log it.
-			sl.Diag.warn("NetworkingSlice: unexpected type '%s' from client %d — dropped" \
-				% [payload.get("type", ""), sender])
+			if _may_warn(sender):
+				sl.Diag.warn("NetworkingSlice: unexpected type '%s' from client %d — dropped" % [ptype.left(32), sender])
 
 ## Drain the emulator queue, delivering due packets via the real RPC.
 func _drain_emulator(now_ms: float = -1.0) -> void:
