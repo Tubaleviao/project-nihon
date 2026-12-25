@@ -1095,6 +1095,38 @@ def character_parts() -> dict:
     return out
 
 
+# Phase 378 — what a fully worked body leaves, one per fabric skeleton kind: a static heap of bones in the lying pose of
+# Phase 377 (on the right side, feet toward -X, head toward -Z), its lowest face on y = 0.
+def _bone_boxes() -> dict:
+    ribs = lambda z0, n, step, w, h: [((-w / 2, h / 2 + 0.05, z0 + i * step), (w, 0.03, 0.03)) for i in range(n)] + [
+        ((-w, h / 4 + 0.02, z0 + i * step), (0.03, h / 2, 0.03)) for i in range(n)]
+    quad = [((0.0, 0.04, -0.02), (0.06, 0.06, 0.82)),                                    # spine
+            ((0.03, 0.08, -0.56), (0.13, 0.13, 0.20)), ((0.0, 0.05, -0.70), (0.08, 0.07, 0.12)),   # skull, muzzle
+            ((0.0, 0.05, 0.36), (0.18, 0.09, 0.12)), ((0.0, 0.02, 0.56), (0.03, 0.03, 0.26))]      # pelvis, tail
+    quad += ribs(-0.24, 5, 0.09, 0.22, 0.18)
+    for z in (-0.32, -0.20, 0.30, 0.42):
+        quad += [((-0.26, 0.025, z), (0.26, 0.04, 0.04)), ((-0.50, 0.02, z + 0.03), (0.22, 0.03, 0.03))]
+    bird = [((0.0, 0.03, 0.04), (0.04, 0.05, 0.34)), ((0.01, 0.05, -0.24), (0.08, 0.08, 0.10)),
+            ((0.0, 0.03, -0.34), (0.03, 0.03, 0.10)),
+            ((-0.24, 0.02, 0.0), (0.40, 0.025, 0.03)), ((-0.40, 0.015, 0.14), (0.03, 0.02, 0.28)),
+            ((0.24, 0.02, 0.0), (0.40, 0.025, 0.03)), ((0.40, 0.015, 0.14), (0.03, 0.02, 0.28))]
+    bird += ribs(-0.06, 3, 0.07, 0.10, 0.10)
+    serpent = [((0.02, 0.06, -0.92), (0.14, 0.11, 0.20))]
+    for i in range(12):
+        z = -0.76 + i * 0.12
+        serpent += [((0.0, 0.03, z), (0.05, 0.05, 0.09)), ((-0.07, 0.05, z), (0.12, 0.02, 0.02)), ((-0.12, 0.03, z), (0.02, 0.05, 0.02))]
+    return {"QuadrupedSkeleton": quad, "BirdSkeleton": bird, "SerpentSkeleton": serpent}
+
+
+def carcass_bones() -> dict:
+    """{GLB path: bytes} for the bones of each creature skeleton kind."""
+    out = {}
+    for kind, boxes in _bone_boxes().items():
+        low = min(c[1] - s[1] / 2 for c, s in boxes)
+        out[OUT.parent / "carcass" / f"{kind}.glb.raw"] = build_static([((c[0], c[1] - low, c[2]), s) for c, s in boxes], "Bones")
+    return out
+
+
 LOOP_CLIPS = ("idle", "walk", "run", "fall")
 MIN_PEAK_DEGREES = 10.0
 RIGS = lambda: {"player": PLAYER_CLIPS, "wolf": WOLF_CLIPS, "bird": BIRD_CLIPS, "serpent": SERPENT_CLIPS}
@@ -1135,7 +1167,7 @@ if __name__ == "__main__":
         for line in found:
             print(line)
         sys.exit(1 if found else 0)
-    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **character_parts()}
+    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **carcass_bones(), **character_parts()}
     for path, data in outputs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

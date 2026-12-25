@@ -264,7 +264,15 @@ func _test_carcass_target() -> void:
 	assert_eq([ahead["kind"], ahead["id"]], ["carcass", cid], "looking at the body: E skins it")
 	assert_eq(InteractTarget.pick(cands, Vector3.ZERO, Vector3(1.0, 0.0, -1.0))["kind"], "loose", "a pickup nearer the aim takes E")
 	carcasses._carcasses[cid]["entries"] = []
-	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false), [], "an emptied body is no target")
+	var rod := InventorySlice.new()
+	add_child(rod)
+	var bones := InteractInput.bodies_near(carcasses, Vector3.ZERO, false, rod)
+	assert_eq(bones.map(func(b: Dictionary) -> String: return b["id"]), [cid], "bones are offered to any hand (Phase 378)")
+	assert_eq(InteractTarget.gather(Vector3.ZERO, [], [], [], bones)[0]["name_key"], "interact.bones", "under their own name")
+	rod.free()
+	var full := str(carcasses.create_for_death("ForestBoar", Vector3(1.0, 0.0, -2.0), "p1"))
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false).map(func(b: Dictionary) -> String: return b["id"]),
+		[full], "a body with something left takes E before bones")
 	carcasses.free()
 
 func _test_behind_camera() -> void:

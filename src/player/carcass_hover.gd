@@ -57,10 +57,14 @@ static func candidates(carcasses: Node, here: Vector3, origin: Vector3) -> Array
 	return out
 
 ## The uncarried body in harvest range of `here` (world) under the pointer ray `from`/`dir` (scene), not behind
-## terrain nearer than `max_t`; "" when none.
+## terrain nearer than `max_t`; "" when none. Bones answer only when the ray is on no body with something left.
 static func hovered(carcasses: Node, here: Vector3, origin: Vector3, from: Vector3, dir: Vector3, max_t: float = INF) -> String:
 	var list := candidates(carcasses, here, origin)
-	return under_ray(from, dir, list, RADIUS_M, max_t) if not list.is_empty() else ""
+	if list.is_empty():
+		return ""
+	var full := list.filter(func(c: Dictionary) -> bool: return not carcasses.is_skeleton(str(c["id"])))
+	var id := under_ray(from, dir, full, RADIUS_M, max_t)
+	return id if id != "" else under_ray(from, dir, list, RADIUS_M, max_t)
 
 ## `id` while that body still exists and nobody carries it ("" otherwise).
 static func live(carcasses: Node, id: String) -> String:

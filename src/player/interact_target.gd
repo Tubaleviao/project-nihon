@@ -12,7 +12,7 @@ const REACH_M := 3.0
 ## The candidates within reach of `pos`. `stations` is `StationSlice.get_all_stations()`; `loose` the loose items
 ## near the player (`{id, pos: Vector3}`); `vehicles` the boats and rafts (`{id, pos: Vector3, aboard: bool}`, `pos`
 ## in the same scene frame as `pos`). A vehicle offers to board, or to disembark when the player is aboard it.
-## `carcasses` the bodies in harvest reach with something left on them (`{id, pos, creature}`, Phase 371).
+## `carcasses` the bodies E can act on (`{id, pos, creature, name_key?}`, Phase 371; bones name their own key, 378).
 static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array = [], carcasses: Array = []) -> Array:
 	var out: Array = []
 	for s in stations:
@@ -37,7 +37,7 @@ static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array 
 		out.append({ "kind": "vehicle", "id": str(v.get("id", "")), "pos": at, "aboard": aboard,
 			"name_key": "vehicle.disembark" if aboard else "vehicle.board" })
 	for b: Dictionary in carcasses:
-		out.append({ "kind": "carcass", "id": str(b.get("id", "")), "pos": b["pos"], "name_key": "interact.skin",
+		out.append({ "kind": "carcass", "id": str(b.get("id", "")), "pos": b["pos"], "name_key": str(b.get("name_key", "interact.skin")),
 			"creature": str(b.get("creature", "")) })
 	return out
 

@@ -385,7 +385,7 @@ hold.needs_axe,Needs an axe in hand to chop a tree,Precisa de um machado na mão
 hold.needs_pick,Needs a pick in hand to mine rock,Precisa de uma picareta na mão para minerar rocha
 hold.needs_shovel,Needs a shovel in hand to dig the ground,Precisa de uma pá na mão para cavar o chão
 hud.carcass.carrying,{0}: put the body down,{0}: largar o corpo
-hud.carcass.empty,Nothing left to take · {0}: carry,Nada mais a aproveitar · {0}: carregar
+hud.carcass.empty,Only bones: nothing left to take,Só ossos: nada mais a aproveitar
 hud.carcass.refused.out_of_range,Too far from the body.,Longe demais do corpo.
 hud.carcass.refused.no_tool,Nothing you carry can do that.,Nada do que você carrega serve para isso.
 hud.carcass.refused.empty,Nothing left to take.,Nada mais a aproveitar.
@@ -727,6 +727,7 @@ structure.refused.newcomer_ground,Nothing may be built on the heart of a newcome
 hud.loose.picked,You pick up {0}.,Você pega {0}.
 interact.pick_up,Pick up,Pegar
 interact.skin,Skin {0},Esfolar {0}
+interact.bones,Examine bones: {0},Examinar ossos: {0}
 interact.open,Open,Abrir
 hud.loose.nothing,Nothing to pick up here.,Nada para pegar aqui.
 hud.loose.refused.no_item,That is not there anymore.,Isso não está mais aí.

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:9bcb519159abecb8ff5437b81c96e7767b710f73e2539b5f2cf7d544dd2e6d68",
+  "schemaHash": "sha256:bb6bb4591c2f65b1f9497c6a6acd9e90515c343d0150e42abc8686f1a139b10c",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -63986,6 +63986,15 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": 24
+          },
+          "skeletonSeconds": {
+            "name": "skeletonSeconds",
+            "type": "integer",
+            "description": "Seconds the bones of a fully worked body stay (Phase 378); shorter than any corpseSeconds",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 120
           }
         },
         "relations": {},

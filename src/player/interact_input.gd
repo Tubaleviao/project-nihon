@@ -38,7 +38,8 @@ static func prompt_text(c: Dictionary) -> String:
 
 ## Phase 371 — the uncarried bodies in harvest reach of `here` with something left to take, as `InteractTarget.gather`
 ## candidates. None while the player carries one. With an `inventory`, only a body the held tool can work at least one
-## entry of is offered, so E keeps its other jobs (casting a rod, eating) beside a body it could not skin.
+## entry of is offered, so E keeps its other jobs (casting a rod, eating) beside a body it could not skin. Phase 378 —
+## with no such body, bones in reach are offered (whatever is held), so E on them says nothing is left.
 static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventory: Node = null) -> Array:
 	var out: Array = []
 	if carcasses == null or carrying:
@@ -47,15 +48,17 @@ static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventor
 	if near.is_empty():
 		return out
 	var held: Array = CarcassHover.held_tools(inventory)
+	var bones: Array = []
 	for c: Dictionary in near:
 		var id := str(c["id"])
 		var entries: Array = carcasses.entries_of(id)
 		if entries.is_empty():
+			bones.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id), "name_key": "interact.bones" })
 			continue
 		if inventory != null and CarcassRules.prompt_for(entries, held, false)[0] != "hud.carcass.harvest":
 			continue
 		out.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id) })
-	return out
+	return out if not out.is_empty() else bones
 
 ## Whether E acts on the body `id` now.
 func targets_carcass(id: String) -> bool:

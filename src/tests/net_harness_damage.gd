@@ -93,6 +93,11 @@ static func run_carcass_synced(h: Node) -> void:
 			return
 		var at: Vector3 = h._root._networking.get_last_known_state(peer) + Vector3(2.0, 0.0, 0.0)
 		var cid: String = h._root._carcass.create_for_death("ForestBoar", at, "harness")
+		# Phase 378: a second body worked to the bones stays, and the other machine sees it as a skeleton.
+		var bones: String = h._root._carcass.create_for_death("GlimmerFox", at + Vector3(0.0, 0.0, 2.0), "harness")
+		for tool: String in ["knife", "bonetool"]:
+			h._root._carcass.resolve_harvest(bones, tool, 1.0, 10, RandomNumberGenerator.new())
+		var boned: bool = h._root._carcass.is_skeleton(bones)
 		await h._await_settle(2.0)
 		var pool: Array = h._root._carcass.workable_entries(cid, "knife")
 		var rolls := RandomNumberGenerator.new()
@@ -114,7 +119,7 @@ static func run_carcass_synced(h: Node) -> void:
 		# fixed 4 s was the client's whole window to see it carried, too short under a lossy link.
 		await h._await_settle(6.0 * h._time_scale)
 		h._root._carcass_wiring.position_probe = Callable()
-		h._report("carcass_synced", h.verdict(carried and followed and not pool.is_empty(), true), "worked-and-carried" if carried and followed else ("carry_refused" if not carried else "did_not_follow"))
+		h._report("carcass_synced", h.verdict(carried and followed and boned and not pool.is_empty(), true), "worked-and-carried" if carried and followed and boned else ("no_skeleton" if not boned else "carry_refused" if not carried else "did_not_follow"))
 		return
 	var slice: Node = h._root._carcass
 	# Every position seen per body (a new one when it moved 0.25 m), not only the first: under a lossy link
@@ -141,7 +146,8 @@ static func run_carcass_synced(h: Node) -> void:
 	# position need not match the host's last report of it. The bar is the host's own (within 0.5 m of the
 	# walk's end): finishing earlier disconnects this peer while the body is still on its way, and the host
 	# then drops it short of where its check looks.
-	var saw_follow: bool = saw_worked and await h._await_until(func():
+	var saw_bones: bool = saw_worked and await h._await_until(func(): return slice.ids().any(func(id): return slice.is_skeleton(id)), h._step_timeout())
+	var saw_follow: bool = saw_bones and await h._await_until(func():
 		for id in slice.ids():
 			note.call(id)
 			var c: Dictionary = slice.get_carcass(id)
@@ -151,4 +157,4 @@ static func run_carcass_synced(h: Node) -> void:
 				if (c["position"] as Vector3).distance_to(at) > 3.5:
 					return true
 		return false, h._step_timeout())
-	h._report("carcass_synced", h.verdict(saw_worked and saw_follow, true), "worked-and-carried" if saw_worked and saw_follow else ("entries_not_synced" if not saw_worked else "carry_not_followed"))
+	h._report("carcass_synced", h.verdict(saw_worked and saw_follow, true), "worked-and-carried" if saw_worked and saw_follow else ("entries_not_synced" if not saw_worked else "skeleton_not_seen" if not saw_bones else "carry_not_followed"))
