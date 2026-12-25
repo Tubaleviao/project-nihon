@@ -11,6 +11,7 @@ rarity = 1
 stackable = false
 shape = {"archetype":"hearth","parts":{"base":"Ferrite","fuel":"Thornwood"},"scale":1}
 durability = 500
+tier = "novice"
 state_machine_field = "condition"
 initial_state = "pristine"
 description = "A stone-ringed fire pit that founds a settlement when placed. Phase 203 removed its claim and its research site; Phase 204 returns each placed hearth to its founder as this item when settlements become clans."

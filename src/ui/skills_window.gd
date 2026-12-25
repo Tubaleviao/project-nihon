@@ -54,7 +54,7 @@ func open_skill(skill: String, node_id: String = "") -> void:
 ## Host: copy the registry's own XP into the page's table now (the periodic copy can be a second old).
 static func sync_xp(reg: Object, pid: String) -> void:
 	if reg != null and reg.has_method("get_record"):
-		SkillPage.local_xp = (reg.get_record(pid).get("skill_xp", {}) as Dictionary).duplicate()
+		SkillPage.take_xp((reg.get_record(pid).get("skill_xp", {}) as Dictionary).duplicate(), str(reg.local_player_id) if "local_player_id" in reg else pid)   # the caller announces the tier
 
 static func xp_hash() -> int:
 	return SkillPage.local_xp.hash()

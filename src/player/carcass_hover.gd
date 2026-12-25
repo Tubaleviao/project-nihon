@@ -1,9 +1,11 @@
 extends RefCounted
-## Which body the pointer is over. A body's harvest prompt shows, and the harvest/carry key acts, only while
-## the pointer is on it (and the player is within harvest range), not whenever a body happens to be near.
+## Which body the pointer is over. A body's prompt shows, and the carry key acts, only while the pointer is on
+## it (and the player is within harvest range), not whenever a body happens to be near. The interact key skins
+## the body `InteractInput` targets instead (Phase 371).
 
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const InputLabels := preload("res://src/ui/input_labels.gd")
 
 ## The smallest pick radius (metres) around a body's centre; heavier bodies get a larger one (`radius_for`).
 const RADIUS_M := 0.9
@@ -66,28 +68,42 @@ static func live(carcasses: Node, id: String) -> String:
 		return ""
 	return id
 
+## The tool names the player can work a body with: those of the held item (or the pack without a hand), a fully worn
+## tool not counting, as on the host.
+static func held_tools(inventory: Node) -> Array:
+	var held: Array = []
+	if inventory == null:
+		return held
+	var worn: Dictionary = inventory.get_durability_data()
+	var pool: Array = inventory.get_contents().keys()
+	if inventory.has_hand():
+		# Phase 309 — only the held item counts, as on the host.
+		pool = [inventory.held_item()] if inventory.held_item() != "" else []
+	for item in pool:
+		if not has_usable_copy(worn, str(item)):
+			continue
+		for t: Dictionary in CarcassRules.tools_of(str(item)):
+			if not held.has(t["tool"]):
+				held.append(t["tool"])
+	return held
+
 ## The harvest prompt for body `cid` given the tools in `inventory`, through I18n; "" when `cid` is "".
-static func prompt(carcasses: Node, cid: String, inventory: Node) -> String:
+## `e_acts`: whether the interact key acts on this body now. It acts on the target nearest the screen centre while
+## this prompt follows the pointer, so when they differ the prompt offers only the carry.
+static func prompt(carcasses: Node, cid: String, inventory: Node, e_acts: bool = true) -> String:
 	if cid == "":
 		return ""
-	var held: Array = []
-	if inventory != null:
-		# A fully worn tool does not count: the host refuses it too.
-		var worn: Dictionary = inventory.get_durability_data()
-		var pool: Array = inventory.get_contents().keys()
-		if inventory.has_hand():
-			# Phase 309 — only the held item counts, as on the host.
-			pool = [inventory.held_item()] if inventory.held_item() != "" else []
-		for item in pool:
-			if not has_usable_copy(worn, str(item)):
-				continue
-			for t: Dictionary in CarcassRules.tools_of(str(item)):
-				if not held.has(t["tool"]):
-					held.append(t["tool"])
+	var held: Array = held_tools(inventory)
 	var p: Array = CarcassRules.prompt_for(carcasses.view_of(cid)["entries"], held, false)
 	var args: Array = []
 	for a in p[1]:
 		args.append(I18n.t(a) if str(a).begins_with("tool.") else I18n.resolve_arg(a))
+	# Phase 371: the catalog holds no key letter; the keys follow the prompt's own arguments.
+	if p[0] == "hud.carcass.harvest":
+		if not e_acts:
+			return I18n.t("hud.carcass.carry", [InputLabels.key_name(InputLabels.CARRY_KEY)])
+		args.append(InputLabels.action_keys(InputLabels.INTERACT))
+	args.append(InputLabels.key_name(InputLabels.CARRY_KEY))
 	return I18n.t(p[0], args)
 
 ## True unless `item` is durable and every copy is at 0 durability.

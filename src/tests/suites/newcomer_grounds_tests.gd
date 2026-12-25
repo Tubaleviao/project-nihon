@@ -147,7 +147,12 @@ func _test_pick_and_regrow() -> void:
 	assert_false(it.is_empty(), "an item lies near the spawn")
 	var xz: Vector2 = it["xz"]
 	host.local_position = func() -> Vector3: return Vector3(xz.x, 0.0, xz.y)
+	var told: Array = []
+	var on_told := func(who: String, work: String, items: Dictionary, _dropped: Dictionary) -> void: told.append([who, work, items])
+	GameBus.items_gathered.connect(on_told)
 	var res: Dictionary = host.pick(str(it["id"]), "")
+	GameBus.items_gathered.disconnect(on_told)
+	assert_eq(told, [["", "pickup", { str(it["kind"]): 1 }]], "Phase 372: one gathered event with the unit banked")
 	assert_true(bool(res["success"]), "picked (%s)" % str(res.get("reason", "")))
 	assert_eq(inv.get_item_count(str(it["kind"])), 1, "the item is in the pack")
 	assert_true(host.is_taken(str(it["id"])), "and gone from the host")
@@ -570,13 +575,19 @@ func _test_forage_grows_foraging() -> void:
 	now[0] += regrow
 	host.tick()
 	var bonus_pick := {}
-	for it: Dictionary in branches:
+	# A regrown spot may hold another kind: choose from what lies there now, not from the list made at the start.
+	for it: Dictionary in _items_by_kind(host, p)[StoneTools.BRANCH]:
 		# _pick_at moves the clock 1 s on before it picks; a roll under 0.75 gives a master forager two units.
 		if not host.is_taken(str(it["id"])) and LooseItemSlice.forage_roll(str(it["id"]), now[0] + 1.0 + regrow) < 0.75:
 			bonus_pick = it
 			break
 	assert_false(bonus_pick.is_empty(), "a branch whose roll gives a master forager a bonus unit lies near the spawn")
+	var told: Array = []
+	var on_told := func(_who: String, _work: String, items: Dictionary, dropped: Dictionary) -> void: told.append([items, dropped])
+	GameBus.items_gathered.connect(on_told)
 	var tight_res := _pick_at(host, bonus_pick, "", now)
+	GameBus.items_gathered.disconnect(on_told)
+	assert_eq(told, [[{ StoneTools.BRANCH: 1 }, { StoneTools.BRANCH: 1 }]], "Phase 372: the bonus unit that did not fit is told as dropped")
 	assert_true(bool(tight_res["success"]), "a pick whose bonus unit does not fit still succeeds (%s)" % str(tight_res.get("reason", "")))
 	assert_eq(int(tight_res["units"]), 1, "with the base unit only")
 	assert_eq(tight.taken, 1, "and the inventory holds that one unit")

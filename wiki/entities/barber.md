@@ -7,7 +7,7 @@ title: "Barber"
 
 `world-system`
 
-Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with the dye of its colour family. The host checks the item and the bench in reach and updates the look.
+Changing a hair style or colour after creation: a style with scissors, a colour with the dye of its colour family, both at a placed Stylist Bench. The host checks the item and the bench in reach and updates the look.
 
 > A look is changed by crafted tools, never by a free menu (Phase 236)
 
@@ -32,7 +32,7 @@ Change the hair style to another the creation screen offers
 Change the hair colour to one the creation screen offers
 
 **Conditions:**
-- Needs the dye of the colour's family in the pack
+- Needs the dye of the colour's family in the pack and a Stylist Bench within station reach
 - One dye is used up
 
 

@@ -5,6 +5,7 @@ extends Node
 ## checks the water there itself, the rod in the hand, the reach and the rate, and refuses with a code in REASONS
 ## (`fish.refused.<code>` in the catalog). Moving away or letting go of the rod cancels a cast.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const FishingRules := preload("res://src/world/fishing_rules.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 
@@ -138,6 +139,7 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 		return
 	if not inv.add_item(str(got["item"]), int(got["qty"])):
 		GameBus.fish_resolved.emit(pid, "", 0, "full")
+		Gathered.tell(pid, "fish", {}, { str(got["item"]): int(got["qty"]) })
 		return
 	# The rod wears one point when a catch lands (after the add: a failed cast costs nothing, and a last-point rod
 	# does not cancel its own cast).
@@ -145,6 +147,7 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 		inv.use_item(rod, "fish")
 	WorkSkills.grant(registry, pid, WorkSkills.gather_row("fish"))
 	GameBus.fish_resolved.emit(pid, str(got["item"]), int(got["qty"]), "")
+	Gathered.tell(pid, "fish", { str(got["item"]): int(got["qty"]) })   # Phase 372
 
 func _on_intent(action: String, args: Dictionary, player_id: String) -> void:
 	if not is_host or action != "cast":

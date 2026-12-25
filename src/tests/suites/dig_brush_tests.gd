@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 
 const DigBrush := preload("res://src/terrain/dig_brush.gd")
 const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
+const Hotbar := preload("res://src/ui/hotbar.gd")
 const WorkSkillsRef := preload("res://src/character/work_skills.gd")
 const WorkTimeRef := preload("res://src/core/work_time.gd")
 const RecordSanitize := preload("res://src/persistence/record_sanitize.gd")
@@ -23,6 +24,11 @@ func register() -> void:
 	_run_test("dig brush: a side dig into a cliff leaves a roof run above the hole", _test_side_dig_roof)
 	_run_test("dig brush: shapes and the smooth rim (cylinder, box, k) cut what their distance says", _test_shapes_and_blend)
 	_run_test("dig brush: 20 small digs and one large dig of the same volume yield the same, a vein's reserve falls by the yield", _test_yield_conservation)
+	_run_test("dig brush: a shovel digs a handful of soil, 20 digs fit a fresh pack, a pick in rock yields as before (Phase 370)", _test_shovel_handful)
+	_run_test("dig brush: a placed soil slab costs its share of an item and gives no more back (Phase 370)", _test_soil_slab_cost)
+	_run_test("dig brush: a broken item stays placeable, on the host and on a client (Phase 370)", _test_soil_credit)
+	_run_test("dig brush: research and skill XP follow the ground worked, not the items banked (Phase 370)", _test_soil_worked)
+	_run_test("dig brush: a full pack keeps the slabs saved toward an item and teaches nothing (Phase 370)", _test_soil_full_pack)
 	_run_test("dig brush: the yield remainder is saved with the player and sanitised", _test_remainder_saved)
 	_run_test("dig brush: the host plans the radius from its own tool and tier, a client's op is bounded", _test_host_plans_radius)
 	_run_test("dig brush: a host dig digs the ground, banks the yield by volume and broadcasts one op", _test_host_dig)
@@ -206,13 +212,6 @@ func _test_shapes_and_blend() -> void:
 func _res_of(material: String, cells: int) -> Dictionary:
 	return { "tiles": [], "volume": { material: cells }, "veins": {} }
 
-func _with_unit_volume(vol: float, fn: Callable) -> void:
-	var res: Resource = GameData.WORLD_SYSTEMS["DigBrushes"]
-	var saved: Variant = (res.get("unitVolume") as Dictionary).duplicate(true)
-	res.set("unitVolume", { "default": vol, "overrides": {} })
-	fn.call()
-	res.set("unitVolume", saved)
-
 func _test_yield_conservation() -> void:
 	_with_unit_volume(0.03125 * 3.0, func() -> void:
 		var v := _brush_voxel()
@@ -246,6 +245,172 @@ func _test_yield_conservation() -> void:
 		assert_true(paid <= 9 and v.OreField.remaining(vein, v._vein_taken) == 9 - paid, "the reserve fell by the yield, not past empty")
 		assert_eq(paid, 9, "a vein dug long enough pays out its whole reserve")
 		v.free())
+
+## Phase 370 — loose ground is counted by the shovelful: the fabric's unit volume, not the slab.
+func _test_shovel_handful() -> void:
+	var fab: Dictionary = VoxelDig.brush_of("StoneShovel")
+	var target := 4.0 / 3.0 * PI * pow(float(fab["radius"]), 3.0) / (VoxelDig.unit_cells("Soil") * VoxelDig.SLAB_M3)
+	assert_true(target > 0.9 and target < 2.0, "the fabric's shovelful is about one item (%.2f)" % target)
+	var v := _brush_voxel()
+	var inv := _inventory(v, { "StoneShovel": 1 })
+	var first := v.mine_block(AIM, Vector3.UP, "")
+	assert_true(bool(first["success"]), "the shovel digs")
+	assert_true(int(first["units"].get("Soil", 0)) >= 1 and absf(float(first["units"].get("Soil", 0)) - target) <= 1.0,
+		"one dig in soil yields the target (%s)" % str(first["units"]))
+	inv.free()
+	# A fresh pack at base strength takes 20 digs, each on its own spot, and loses none of them.
+	var pack := InventorySlice.new()
+	add_child(pack)
+	v.inventory_slice = pack
+	pack.add_item("StoneShovel", 1)
+	_rig_hand(pack, "StoneShovel")
+	pack._max_weight = 40.0   # `carryCapacityKg` at base strength
+	var full: Array = []
+	var on_full := func() -> void: full.append(true)
+	GameBus.inventory_full.connect(on_full)
+	var yielded := 0
+	for i in 20:
+		var at := Vector3(6.25 + 5.0 * float(i % 5), 2.0, 6.25 + 5.0 * float(i / 5))
+		if at.is_equal_approx(AIM):
+			at.x += 2.5
+		var r := v.mine_block(at, Vector3.UP, "")
+		assert_true(bool(r["success"]), "dig %d" % i)
+		for m in r["units"]:
+			yielded += int(r["units"][m])
+	GameBus.inventory_full.disconnect(on_full)
+	assert_true(full.is_empty(), "20 digs never fill the pack (%.1f kg)" % pack.get_current_weight())
+	assert_eq(pack.get_item_count("Soil"), yielded, "and every item dug is in it")
+	assert_true(yielded >= 20 and yielded <= 40, "about one or two items a dig (%d)" % yielded)
+	# Rock and ore keep the slab as their unit.
+	for rock in ["Ashite", "Ferrite", "Voidite", "Lumenfite"]:
+		assert_eq(VoxelDig.unit_cells(rock), 1.0, "%s is still counted by the slab" % rock)
+	var y: Dictionary = v._edit._dig.yield_of(_res_of("Ashite", 17), {})
+	assert_eq(int(y["units"]["Ashite"]), 17, "a pick's 17 slabs of rock are 17 items, as before")
+	pack.free()
+	v.free()
+
+## One slab given back, planned and kept as `mine_block` does.
+func _bank(dig: RefCounted, material: String) -> int:
+	var plan: Dictionary = dig.bank_plan("", material, 1)
+	dig.keep_remainder("", material, float(plan["remainder"]))
+	return int(plan["qty"])
+
+func _test_soil_slab_cost() -> void:
+	var v := _brush_voxel()
+	var dig: RefCounted = v._edit._dig
+	var uc := int(VoxelDig.unit_cells("Soil"))
+	assert_true(uc > 1, "an item of soil is many slabs (%d)" % uc)
+	var items := 2
+	var spent := 0
+	for i in uc + 1:
+		var cost: Dictionary = dig.place_cost("", "Soil")
+		spent += int(cost["need"])
+		dig.keep_remainder("", "Soil", float(cost["remainder"]))
+	assert_eq(spent, items, "an item lays %d slabs, the next slab breaks into another" % uc)
+	var back := 0
+	for i in uc + 1:
+		back += _bank(dig, "Soil")
+	assert_eq(back, items, "taking them all back gives what they cost, never more")
+	assert_true(float(dig._remainders_of("").get("Soil", 0.0)) < 1.0e-6, "and leaves nothing over")
+	assert_eq(int(dig.place_cost("", "Concrete")["need"]), 1, "a block of anything else costs one item")
+	assert_eq(_bank(dig, "Concrete"), 1, "and gives one back")
+	# Through the slice: one item places several blocks, and the last item is spent on the first of them.
+	var inv := _inventory(v, { "StoneHammer": 1, "Soil": 1 })
+	_rig_hand(inv, "StoneHammer")
+	assert_true(v.place_block(AIM, Vector3.UP, "Soil"), "a soil block is placed")
+	assert_eq(inv.get_item_count("Soil"), 0, "it breaks into the item")
+	assert_true(v.place_block(AIM + Vector3(1.0, 0.0, 0.0), Vector3.UP, "Soil"), "the rest of the item lays the next one")
+	# Dismantling through the slice returns a slab's share, not an item.
+	var had := int(v.loose_credit().get("Soil", 0))
+	var at := AIM + Vector3(1.0, 0.0, 0.0)
+	at.y = v.get_voxel_height_at(Vector2(at.x, at.z))   # the top of the block just laid
+	v._edit.brush_enabled = false
+	assert_true(bool(v.mine_block(at, Vector3.UP, "")["success"]), "a placed soil block is taken back")
+	v._edit.brush_enabled = true
+	assert_eq(int(v.loose_credit().get("Soil", 0)), had + 1, "it gives its slab back")
+	assert_eq(inv.get_item_count("Soil"), 0, "not a whole item")
+	dig._local_remainder.clear()
+	assert_false(v.place_block(AIM + Vector3(2.0, 0.0, 0.0), Vector3.UP, "Soil"), "with neither an item nor a rest there is no block")
+	inv.free()
+	v.free()
+
+func _test_soil_credit() -> void:
+	var v := _brush_voxel()
+	var uc := int(VoxelDig.unit_cells("Soil"))
+	var inv := _inventory(v, { "StoneHammer": 1, "Soil": 1 })
+	_rig_hand(inv, "StoneHammer")
+	var sent: Array = []
+	var on_credit := func(_owner: String, slabs: Dictionary) -> void: sent.append(slabs.duplicate())
+	GameBus.dig_credit_synced.connect(on_credit)
+	assert_true(v.place_block(AIM, Vector3.UP, "Soil"), "a soil block is placed")
+	GameBus.dig_credit_synced.disconnect(on_credit)
+	assert_eq(int(sent.back().get("Soil", 0)), uc - 1, "the owner is told the rest of the item")
+	assert_eq(int(v.loose_credit().get("Soil", 0)), uc - 1, "and the host reads it")
+	assert_true(v._buildable_materials().has("Soil"), "R still reaches the material")
+	var usable := func(_id: String) -> bool: return true
+	var bar: Array = Hotbar.fill(["Soil"], {}, usable, {}, v.loose_credit())
+	assert_eq(str(bar[0]), "Soil", "and its box stays on the bar")
+	assert_eq(str(Hotbar.fill(["Soil"], {}, usable)[0]), "", "with nothing left the box empties")
+	# A client knows the credit only from the host.
+	v.is_authoritative = false
+	assert_eq(int(v.loose_credit().get("Soil", 0)), 0, "nothing is assumed")
+	GameBus.dig_credit_synced.emit("", { "Soil": 5 })
+	assert_eq(int(v.loose_credit().get("Soil", 0)), 5, "the host's word is kept")
+	v.is_authoritative = true
+	inv.free()
+	v.free()
+
+func _test_soil_worked() -> void:
+	var uc := int(VoxelDig.unit_cells("Soil"))
+	assert_eq(VoxelDig.slabs_worked("Soil", 1, 1, 1), 1, "one slab completing an item is one slab of work")
+	assert_eq(VoxelDig.slabs_worked("Soil", 20, 0, 0), 20, "a dig under one item still counts its slabs")
+	assert_eq(VoxelDig.slabs_worked("Soil", uc * 2, 2, 1), uc, "a full pack takes its share")
+	assert_eq(VoxelDig.slabs_worked("Ashite", 17, 17, 9), 9, "rock counts the units banked, as before")
+	var v := _brush_voxel()
+	var inv := _inventory(v, {})
+	v._edit._dig._local_remainder[""] = { "Soil": 0.99 }
+	var worked: Array = []
+	var on_gather := func(_pid: String, material: String, slabs: int) -> void:
+		if material == "Soil":
+			worked.append(slabs)
+	GameBus.resource_gathered.connect(on_gather)
+	var r := v.mine_block(AIM, Vector3.UP, "")
+	GameBus.resource_gathered.disconnect(on_gather)
+	assert_true(bool(r["success"]), "a bare-handed dig")
+	var cells := 0
+	for m in worked:
+		cells += int(m)
+	assert_true(cells > 0 and cells < uc, "the slabs cut, not the whole item it completed (%d)" % cells)
+	inv.free()
+	v.free()
+
+func _test_soil_full_pack() -> void:
+	var uc := VoxelDig.unit_cells("Soil")
+	var saved := (uc - 1.0) / uc
+	for brush in [false, true]:
+		var v := _make_voxel()
+		v._edit.brush_enabled = brush
+		var inv := _inventory(v, {})
+		inv._max_weight = 0.0
+		v._edit._dig._local_remainder[""] = { "Soil": saved }
+		var worked: Array = []
+		var on_gather := func(_pid: String, _material: String, slabs: int) -> void: worked.append(slabs)
+		GameBus.resource_gathered.connect(on_gather)
+		assert_true(bool(v.mine_block(AIM, Vector3.UP, "")["success"]), "the ground is still dug")
+		if not brush:
+			assert_true(worked.is_empty(), "an item that did not fit is no work")
+			v._edit._dig._local_remainder[""] = {}
+			v.mine_block(AIM + Vector3(1.0, 0.0, 0.0), Vector3.UP, "")
+			assert_true(worked.is_empty(), "nor is a part item while the pack is full")
+		else:
+			assert_true(absf(float(v._edit._dig._remainders_of("").get("Soil", 0.0)) - saved) < 1.0e-6, "the saved slabs stay")
+		GameBus.resource_gathered.disconnect(on_gather)
+		if not brush:
+			v._edit._dig._local_remainder[""] = { "Soil": saved }
+			v.mine_block(AIM + Vector3(2.0, 0.0, 0.0), Vector3.UP, "")
+			assert_true(absf(float(v._edit._dig._remainders_of("").get("Soil", 0.0)) - saved) < 1.0e-6, "the saved slabs stay (one slab)")
+		inv.free()
+		v.free()
 
 func _test_remainder_saved() -> void:
 	var reg := PlayerRegistry.new()
@@ -326,7 +491,7 @@ func _test_host_dig() -> void:
 	assert_eq(str(changes[0][0]), "dig", "with the dig action")
 	assert_eq(spans.size(), 1, "and one edit span")
 	var soil := inv.get_item_count("Soil") + inv.get_item_count("Grass")
-	assert_true(soil > 8, "a shovelful yields many units (%d)" % soil)
+	assert_true(soil >= 1, "a shovelful yields soil (%d)" % soil)
 	var removed := 0.0
 	for key in v._edits:
 		for op in v._edits[key]:
@@ -335,7 +500,7 @@ func _test_host_dig() -> void:
 	var units := 0
 	for m in r["units"]:
 		units += int(r["units"][m])
-	assert_true(absf(removed / 0.03125 - float(units)) < 1.5, "%.1f cells removed, %d units yielded: the yield is the volume over the unit volume" % [removed / 0.03125, units])
+	assert_true(absf(removed / 0.03125 / VoxelDig.unit_cells("Soil") - float(units)) <= 1.0, "%.1f cells removed, %d units yielded: the yield is the volume over the unit volume" % [removed / 0.03125, units])
 	assert_true(int(r["banked"]) <= units and int(r["banked"]) > 0, "a pack that cannot hold it all takes what fits")
 	# Hands: the brush is smaller. The old single slab stays the smallest case.
 	var hands := _brush_voxel()

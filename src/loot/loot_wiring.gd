@@ -9,6 +9,7 @@ extends "res://src/core/wiring.gd"
 ## pickup at all (each lived only on the host), so nothing it was owed on the ground, a full bag's harvest
 ## overflow included, could be picked up, and it could not drop anything.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
@@ -40,6 +41,15 @@ func _connect_all() -> void:
 	connect_bus(GameBus.peer_pickup_synced, _on_view_synced)
 	connect_bus(GameBus.peer_pickup_removed, _on_view_removed)
 	connect_bus(GameBus.peer_disconnected, _on_peer_disconnected)
+	connect_bus(GameBus.items_gathered, _on_items_gathered)   # Phase 372
+
+## Phase 372 — host: what a remote player gathered goes to that player's peer alone.
+func _on_items_gathered(player_id: String, work: String, items: Dictionary, dropped: Dictionary) -> void:
+	if not _is_host() or Gathered.is_local(player_id, root._registry):
+		return
+	var peer: int = root._registry.get_peer_id(player_id)
+	if peer != 0:
+		root._networking._deliver(peer, { "type": "gathered", "work": work, "items": items, "dropped": dropped })
 
 func _is_host() -> bool:
 	return not root._is_client and root._networking != null and root._networking.is_host()
@@ -163,8 +173,10 @@ func on_pickup_intent(pickup_id: String, player_id: String) -> bool:
 	if not inv.add_item(item, qty, p.get("durabilities", [])):
 		root._loot.spawn_pickup(item, qty, at, p.get("durabilities", []))   # cannot happen after can_add_items; never lose goods
 		return false
+	root._persistence_wiring.note_handover(player_id)   # Phase 386
 	root._peer_wiring.sync_peer_own_state({ "success": true, "player_id": player_id })
 	root._networking._deliver(peer, { "type": "pickup_result", "ok": true, "item": item, "qty": qty })
+	Gathered.tell(player_id, "pickup", { item: qty })
 	return true
 
 ## Host: a peer drops up to `quantity` of `item_id` at `at` from its reported body (clamped to
@@ -195,6 +207,7 @@ func on_drop_intent(item_id: String, quantity: int, at: Vector3, player_id: Stri
 		return false
 	var offset := at.limit_length(DROP_MAX_OFFSET_M) if at.is_finite() else Vector3.ZERO
 	root._loot.spawn_pickup(item_id, take, root._networking.get_last_known_state(peer) + offset, res.get("removed", []))
+	root._persistence_wiring.note_handover(player_id)   # Phase 386
 	root._peer_wiring.sync_peer_own_state({ "success": true, "player_id": player_id })
 	return true
 

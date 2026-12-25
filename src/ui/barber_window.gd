@@ -1,9 +1,9 @@
 extends VBoxContainer
-## Phase 236 — the Barber window, opened from the Character window or with E at a placed Stylist Bench. It lists the
-## hair styles of the player's gender and the hair colours the creation screen offers. A style needs scissors in the
-## pack and a Stylist Bench within station reach: away from one the styles are greyed with the reason shown. A colour
-## needs the matching dye. The client only sends the choice (`barber_intent`); the host checks the item and the bench
-## in reach itself and answers with a system message and the new look.
+## Phase 236 — the Barber window, opened only with E at a placed Stylist Bench (Phase 375). It lists the hair styles
+## of the player's gender and the hair colours the creation screen offers. A style needs scissors in the pack, a colour
+## the matching dye, and both a Stylist Bench within station reach: without them the choices are greyed. The client only
+## sends the choice (`barber_intent`); the host checks the item and the bench in reach itself and answers with a system
+## message and the new look.
 
 const I18n := preload("res://src/core/i18n.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
@@ -85,9 +85,10 @@ func color_rows() -> Array:
 	var out: Array = []
 	if not CreationRules.is_created(state):
 		return out
+	var near := bench_in_reach()
 	for c: int in CreationRules.color_options():
 		var dye := BarberRules.dye_for(c)
-		out.append({ "color": c, "dye": dye, "enabled": _held(dye) > 0, "current": c == int(state["hairColor"]) })
+		out.append({ "color": c, "dye": dye, "enabled": near and _held(dye) > 0, "current": c == int(state["hairColor"]) })
 	return out
 
 ## The reason the styles are greyed, as an i18n key ("" when they are available).
