@@ -629,12 +629,22 @@ static func _features_in(seed_v: int, x0: float, z0: float, x1: float, z1: float
 
 static var _baked: Dictionary = {}   # seed → { bake: Dictionary, cell: float (m), macro: bool }
 
+## Phase 387 — chunk workers read `_baked` without a lock, so the table is never changed in place: a new one is built
+## whole and swapped in. The table before it is kept until the next swap, for a worker still reading it.
+static var _baked_before: Dictionary = {}
+
+static func _publish(table: Dictionary) -> void:
+	_baked_before = _baked
+	_baked = table
+
 ## Phase 245 — read this seed's rivers from `bake` (`PlanetBake.bake_planet`), whose cells are `circumference_m / w`
 ## metres wide, instead of tracing them. Clears every cache. Main thread, before chunks build.
 ## Phase 302: with `macro` the macro height is the bake's too (`TerrainSlice.macro_height`); a world recorded at
 ## worldgen 14 keeps the noise macro height under its baked rivers.
 static func use_bake(seed_v: int, bake: Dictionary, circumference_m: float, macro: bool = true) -> void:
-	_baked[seed_v] = { "bake": bake, "cell": circumference_m / float(int(bake["w"])), "macro": macro }
+	var next := _baked.duplicate()
+	next[seed_v] = { "bake": bake, "cell": circumference_m / float(int(bake["w"])), "macro": macro }
+	_publish(next)
 	reset_cache()
 
 ## The bake entry (`{ bake, cell, macro }`) whose macro height this seed's ground reads, or null. Any thread.
@@ -643,11 +653,17 @@ static func macro_bake(seed_v: int) -> Variant:
 	return bk if bk != null and bool(bk["macro"]) else null
 
 static func clear_bake(seed_v: int) -> void:
-	_baked.erase(seed_v)
+	var next := _baked.duplicate()
+	next.erase(seed_v)
+	_publish(next)
 	reset_cache()
 
 static func clear_all_bakes() -> void:
-	_baked.clear()
+	if not _baked.is_empty():
+		_publish({})
+
+static func has_any_bake() -> bool:
+	return not _baked.is_empty()
 
 static func has_bake(seed_v: int) -> bool:
 	return _baked.has(seed_v)

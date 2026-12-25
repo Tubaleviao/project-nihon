@@ -30,6 +30,7 @@ func register() -> void:
 	_run_test("held item: the host refuses an item not in the pack, an unknown id and a skill entry", _test_host_refusals)
 	_run_test("held item (367): an empty box is bare hands on the host; a skill box and no choice yet keep the worn main hand", _test_empty_box_is_bare_on_host)
 	_run_test("held item: changes over the rate limit are dropped", _test_rate_limit)
+	_run_test("held item (370): a broken item stays in the hand while its slabs still place", _test_slab_credit_is_held)
 	_run_test("held item: a refused box clears the hand, a rate-limited change lands later", _test_refused_clears_and_defers)
 	_run_test("held item: using up the held item syncs empty", _test_pack_empties)
 	_run_test("held item: the hotbar selection is the held item and a skill box holds nothing", _test_hotbar_emits)
@@ -346,6 +347,23 @@ func _test_empty_box_is_bare_on_host() -> void:
 	assert_eq(f["seen"][-1], ["p1", MAIN], "and syncs it")
 	GameBus.held_item_intent.emit("", "p1")
 	assert_eq(gr._held_item_wiring.hand_of("p1"), "", "only an empty box empties it")
+	_free_host(f)
+
+
+## Phase 370 — the slabs left of a broken item count as holding the material.
+func _test_slab_credit_is_held() -> void:
+	var f := _host_fixture()
+	var gr: Node = f["gr"]
+	var v: Node = (load("res://src/terrain/voxel_slice.gd") as GDScript).new()
+	v.player_registry = gr._registry
+	gr._voxel = v
+	v._edit._dig._store_remainders("p1", { "Soil": 0.5 })
+	GameBus.held_item_intent.emit("Soil", "p1")
+	assert_eq(gr._held_item_wiring.hand_of("p1"), "Soil", "no whole item, but slabs to place")
+	v._edit._dig._store_remainders("p1", {})
+	assert_eq(gr._held_item_wiring.hand_of("p1"), "", "the last slab spent empties the hand")
+	gr._voxel = null
+	v.free()
 	_free_host(f)
 
 

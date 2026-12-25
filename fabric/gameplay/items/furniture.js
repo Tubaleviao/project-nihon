@@ -151,7 +151,7 @@ module.exports = {
     goal: 'The first station: made by hand from what the newcomer grounds give (Phase 268)',
   }),
   Forge: stationItem({
-    type: 'forge', tier: 'novice', weight: 15.0, archetype: 'forge', parts: { body: 'Ashite', fuel: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
+    type: 'forge', tier: 'novice', weight: 15.0, archetype: 'forge', parts: { hearth: 'Ashite', hood: 'Ashite', anvil: 'Ashite', bellows: 'Thornwood', coal: 'Thornwood' }, relations: ['Ashite', 'Thornwood'],
     description: 'A stone hearth with a plank bellows, hot enough to smelt ferrite.',
     goal: 'The smithing station, built at a carpentry bench (Phase 268)',
   }),
@@ -176,12 +176,12 @@ module.exports = {
     goal: 'The alchemy station, built at a carpentry bench (Phase 268)',
   }),
   MasterForge: stationItem({
-    type: 'master forge', tier: 'master', weight: 20.0, archetype: 'forge', parts: { body: 'Ferrite', fuel: 'Ashite' }, relations: ['Ferrite', 'Ashite'],
+    type: 'master forge', tier: 'master', weight: 20.0, archetype: 'forge', parts: { hearth: 'Ashite', hood: 'Ferrite', anvil: 'Ferrite', bellows: 'Ferrite', coal: 'Ashite' }, relations: ['Ferrite', 'Ashite'],
     description: 'A ferrite-clad forge on cut stone that holds the heat veilsteel needs.',
     goal: 'The master smithing station, built at a forge (Phase 268)',
   }),
   ArcaneForge: stationItem({
-    type: 'arcane forge', tier: 'journeyman', weight: 20.0, archetype: 'forge', parts: { body: 'Ferrite', fuel: 'Aethermite' }, relations: ['Ferrite', 'Aethermite'],
+    type: 'arcane forge', tier: 'journeyman', weight: 20.0, archetype: 'forge', parts: { hearth: 'Ferrite', hood: 'Ferrite', anvil: 'Ferrite', bellows: 'Ferrite', coal: 'Aethermite' }, relations: ['Ferrite', 'Aethermite'],
     description: 'A ferrite forge fed with aethermite, for binding magic into metal.',
     goal: 'The arcane forging station, built at a forge (Phase 268)',
   }),

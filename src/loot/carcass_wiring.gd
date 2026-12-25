@@ -8,12 +8,12 @@ extends "res://src/core/wiring.gd"
 ## the player's Skinning level and the tool's efficiency, wears the tool, grants XP and puts the items in the
 ## bag (on the ground when it is full). Client: `peer_carcass_synced` / `peer_carcass_removed` keep the view.
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
-const I18n := preload("res://src/core/i18n.gd")
 
 ## How far a harvester may drift from where the action began before it is cancelled.
 const MOVE_CANCEL_M := 0.6
@@ -247,8 +247,13 @@ func _finish(player_id: String) -> void:
 	var items: Array = root._carcass.resolve_harvest(cid, category, float(a["efficiency"]), level_of(player_id), _rng,
 			root._registry.stat_of(_pid(player_id), "gatherYieldFactor"), root._registry.stat_of(_pid(player_id), "harvestQualityBonus"))
 	var inv := _inventory_of(player_id)
+	var got := {}
+	var dropped := {}
 	for it in items:
-		if inv == null or not inv.add_item(str(it["item"]), int(it["quantity"]), [], str(it.get("quality", ""))):
+		var fits: bool = inv != null and inv.add_item(str(it["item"]), int(it["quantity"]), [], str(it.get("quality", "")))
+		var to: Dictionary = got if fits else dropped
+		to[str(it["item"])] = int(to.get(str(it["item"]), 0)) + int(it["quantity"])
+		if not fits:
 			if root._loot != null:
 				root._loot.spawn_pickup(str(it["item"]), int(it["quantity"]), pos)
 	if str(a["item"]) != "" and inv != null:
@@ -258,6 +263,7 @@ func _finish(player_id: String) -> void:
 		root._peer_wiring.sync_peer_own_state({ "success": true, "player_id": player_id })
 	WorkSkills.grant(root._registry, _pid(player_id), WorkSkills.gather_row("carcass"))   # Phase 207 — the WorkSkills carcass row
 	GameBus.harvest_resolved.emit(player_id, cid, "", items)
+	Gathered.tell(player_id, "harvest", got, dropped)   # Phase 372: the chat line of the harvest
 
 ## Tell the harvester how it went, as a key + args the client renders in its own locale.
 func _on_resolved(player_id: String, _carcass_id: String, reason: String, items: Array) -> void:
@@ -268,9 +274,6 @@ func _on_resolved(player_id: String, _carcass_id: String, reason: String, items:
 		return
 	if items.is_empty():
 		GameBus.system_message.emit("hud.carcass.nothing", [], player_id)
-		return
-	for it in items:
-		GameBus.system_message.emit("hud.carcass.done", [int(it["quantity"]), I18n.ref("item", str(it["item"]))], player_id)
 
 func _on_carry_intent(carcass_id: String, player_id: String) -> void:
 	if root._is_client or root._carcass == null:
@@ -370,6 +373,8 @@ func tick(delta: float) -> void:
 			_cancel(pid, "moved")
 		elif not root._carcass.has_carcass(a["carcass"]):
 			_cancel(pid, "unknown_carcass")
+		elif root._carcass.is_skeleton(a["carcass"]):
+			_cancel(pid, "empty")   # someone else worked it to the bones
 		else:
 			a["remaining"] = float(a["remaining"]) - delta
 			if float(a["remaining"]) <= 0.0:

@@ -17,6 +17,11 @@ func register() -> void:
 	_run_test("interact key: the target is the interactable nearest the screen centre in line of sight; E acts on it alone", _test_target_nearest_the_centre)
 	_run_test("interact key: Shift+E picks a lock, Ctrl+E hits it, E uses it", _test_shift_ctrl_on_lock)
 	_run_test("interact key: the host takes the chest the client names when it is in reach", _test_host_takes_the_named_lock)
+	_run_test("interact key: E at a carcass sends one harvest intent, X sends none, Z still carries (Phase 371)", _test_e_skins)
+	_run_test("interact key: a pickup nearer the aim takes E from a carcass; an emptied or carried body is no target (Phase 371)", _test_carcass_target)
+	_run_test("interact key: nothing behind the camera is a target (Phase 371)", _test_behind_camera)
+	_run_test("interact key: the pointed body's prompt offers the skin key only when E acts on that body (Phase 371)", _test_body_prompt_matches_e)
+	_run_test("interact key: the skin hint, the controls row and the hunting step name E in every locale, no carcass text writes a key (Phase 371)", _test_skin_texts)
 
 func _key(code: int, alt: bool = false) -> InputEventKey:
 	var e := InputEventKey.new()
@@ -176,3 +181,180 @@ func _test_host_takes_the_named_lock() -> void:
 	cs.close("p1")
 	assert_eq(cs.resolve("use", { "id": "zzz" }, "p1"), "", "an unknown id falls back to the nearest")
 	assert_eq(cs.open_of("p1"), "a", "a")
+
+# --- Phase 371: E skins a carcass ---
+
+func _test_e_skins() -> void:
+	var ps := _player_with({ "kind": "carcass", "id": "c1", "pos": Vector3.ZERO, "name_key": "interact.skin", "creature": "ForestBoar" })
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	var cid := str(carcasses.create_for_death("ForestBoar", Vector3.ZERO, "p1"))
+	ps.carcass_slice = carcasses
+	ps._aimed_carcass_id = cid
+	ps._interact.target["id"] = cid
+	var harvests: Array = []
+	var carries: Array = []
+	var casts: Array = []
+	var uses: Array = []
+	var on_use := func() -> void: uses.append(1)
+	GameBus.hotbar_use_requested.connect(on_use)
+	var on_harvest := func(id: String, _pid: String) -> void: harvests.append(id)
+	var on_carry := func(id: String, _pid: String) -> void: carries.append(id)
+	var on_cast := func(action: String, _args: Dictionary, _pid: String) -> void: casts.append(action)
+	GameBus.harvest_intent.connect(on_harvest)
+	GameBus.carry_intent.connect(on_carry)
+	GameBus.fish_intent.connect(on_cast)
+	# A rod in hand and a body it can work (an entry that needs no tool): the body wins over the cast.
+	var entry: Dictionary = (carcasses._carcasses[cid]["entries"][0] as Dictionary).duplicate(true)
+	entry["tool"] = "none"
+	carcasses._carcasses[cid]["entries"] = [entry]
+	var inv := InventorySlice.new()
+	add_child(inv)
+	inv.add_item("WoodenRod", 1)
+	_rig_hand(inv, "WoodenRod")
+	ps.inventory_slice = inv
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false, inv).size(), 1, "the body is offered to the rod hand")
+	_feed(ps, _key(KEY_E))
+	assert_eq(harvests, [cid], "E sends one harvest intent for the target")
+	assert_eq(casts, [], "and casts no rod")
+	assert_eq(uses, [], "nor eats what the selected box holds (Phase 341)")
+	GameBus.hotbar_use_requested.disconnect(on_use)
+	var echo := _key(KEY_E)
+	echo.echo = true
+	_feed(ps, echo)
+	_feed(ps, _key(KEY_X))
+	assert_eq(harvests.size(), 1, "a held E and X send none")
+	assert_eq(carries, [], "nor a carry")
+	_feed(ps, _key(KEY_Z))
+	assert_eq(carries, [cid], "Z carries the body under the pointer")
+	assert_eq(harvests.size(), 1, "and does not harvest it")
+	ps._aimed_carcass_id = ""
+	_feed(ps, _key(KEY_Z))
+	assert_eq(carries.size(), 1, "with the pointer on no body, Z carries none, though E targets one")
+	GameBus.harvest_intent.disconnect(on_harvest)
+	GameBus.carry_intent.disconnect(on_carry)
+	GameBus.fish_intent.disconnect(on_cast)
+	inv.free()
+	carcasses.free()
+	ps.free()
+
+func _test_carcass_target() -> void:
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	var cid := str(carcasses.create_for_death("ForestBoar", Vector3(0.0, 0.0, -2.0), "p1"))
+	var bodies := InteractInput.bodies_near(carcasses, Vector3.ZERO, false)
+	assert_eq(bodies.map(func(b: Dictionary) -> String: return b["id"]), [cid], "the body in reach is offered")
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3(0.0, 0.0, 50.0), false), [], "one out of reach is not")
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, true), [], "nor any while a body is carried")
+	var bare := InventorySlice.new()
+	add_child(bare)
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false, bare), [], "no tool in hand: E is left to its other jobs")
+	bare.free()
+	for case: Array in [["SkinningKnife", [cid]], ["WoodenRod", []]]:
+		var inv := InventorySlice.new()
+		add_child(inv)
+		inv.add_item(case[0], 1)
+		_rig_hand(inv, case[0])
+		var offered := InteractInput.bodies_near(carcasses, Vector3.ZERO, false, inv)
+		assert_eq(offered.map(func(b: Dictionary) -> String: return b["id"]), case[1], "%s in hand" % case[0])
+		inv.free()
+	var loose: Array = [{ "id": "L1", "pos": Vector3(2.0, 0.0, -2.0) }]
+	var cands := InteractTarget.gather(Vector3.ZERO, [], loose, [], bodies)
+	var ahead := InteractTarget.pick(cands, Vector3.ZERO, Vector3(0.0, 0.0, -1.0))
+	assert_eq([ahead["kind"], ahead["id"]], ["carcass", cid], "looking at the body: E skins it")
+	assert_eq(InteractTarget.pick(cands, Vector3.ZERO, Vector3(1.0, 0.0, -1.0))["kind"], "loose", "a pickup nearer the aim takes E")
+	carcasses._carcasses[cid]["entries"] = []
+	var rod := InventorySlice.new()
+	add_child(rod)
+	var bones := InteractInput.bodies_near(carcasses, Vector3.ZERO, false, rod)
+	assert_eq(bones.map(func(b: Dictionary) -> String: return b["id"]), [cid], "bones are offered to any hand (Phase 378)")
+	assert_eq(InteractTarget.gather(Vector3.ZERO, [], [], [], bones)[0]["name_key"], "interact.bones", "under their own name")
+	rod.free()
+	var full := str(carcasses.create_for_death("ForestBoar", Vector3(1.0, 0.0, -2.0), "p1"))
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false).map(func(b: Dictionary) -> String: return b["id"]),
+		[full], "a body with something left takes E before bones")
+	carcasses.free()
+
+func _test_behind_camera() -> void:
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	var cid := str(carcasses.create_for_death("ForestBoar", Vector3(0.0, 0.0, 1.0), "p1"))
+	var entry: Dictionary = (carcasses._carcasses[cid]["entries"][0] as Dictionary).duplicate(true)
+	entry["tool"] = "none"
+	carcasses._carcasses[cid]["entries"] = [entry]
+	var ps := PlayerSlice.new()
+	var stations := StationSlice.new()
+	var cam := Camera3D.new()
+	add_child(cam)
+	ps.carcass_slice = carcasses
+	ps.station_slice = stations
+	ps._camera = cam
+	# The camera looks along -Z from the player's place: the body at +Z is behind it.
+	ps._interact.refresh(ps, null, true)
+	assert_eq(ps._interact.target, {}, "a body behind the camera is no target")
+	cam.rotation.y = PI
+	ps._interact.refresh(ps, null, true)
+	assert_eq(str(ps._interact.target.get("id", "")), cid, "turned toward it, it is")
+	cam.free()
+	stations.free()
+	ps.free()
+	carcasses.free()
+
+func _test_body_prompt_matches_e() -> void:
+	var was := TranslationServer.get_locale()
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	var cid := str(carcasses.create_for_death("ForestBoar", Vector3.ZERO, "p1"))
+	# An entry that needs no tool, so an empty hand can work the body.
+	var entry: Dictionary = (carcasses._carcasses[cid]["entries"][0] as Dictionary).duplicate(true)
+	entry["tool"] = "none"
+	carcasses._carcasses[cid]["entries"] = [entry]
+	var ps := _player_with({ "kind": "carcass", "id": cid, "pos": Vector3.ZERO, "name_key": "interact.skin", "creature": "ForestBoar" })
+	ps.carcass_slice = carcasses
+	ps._aimed_carcass_id = cid
+	var skin := InputLabels.action_keys(InputLabels.INTERACT) + ":"
+	var carry := InputLabels.key_name(InputLabels.CARRY_KEY) + ":"
+	for loc: String in I18nScript.locales():
+		TranslationServer.set_locale(loc)
+		ps._interact.target = { "kind": "carcass", "id": cid }
+		var text: String = ps._carcass_prompt()
+		assert_true(text.begins_with(skin) and text.contains(carry) and text.contains(I18nScript.content("item", str(entry["item"]))),
+			"%s: E acts on the pointed body: skin key, item and carry key (%s)" % [loc, text])
+		for other: Dictionary in [{}, { "kind": "loose", "id": "L1" }, { "kind": "carcass", "id": "another" }]:
+			ps._interact.target = other
+			text = ps._carcass_prompt()
+			assert_true(text.begins_with(carry) and not text.contains(skin), "%s: E acts elsewhere (%s): only the carry (%s)" % [loc, other, text])
+	TranslationServer.set_locale(was)
+	ps.free()
+	carcasses.free()
+
+func _test_skin_texts() -> void:
+	var was := TranslationServer.get_locale()
+	var e := InputLabels.action_keys(InputLabels.INTERACT)
+	var carry := InputLabels.key_name(InputLabels.CARRY_KEY)
+	# A capital alone; the Portuguese articles A and O count only where a key would stand ("A:", "[O]").
+	var letter := RegEx.create_from_string("(^|[^A-Za-zÀ-ÿ{])([B-NP-Z]|[AO](?=\\s*[:)\\]]))([^A-Za-zÀ-ÿ}]|$)")
+	var csv := FileAccess.open("res://locale/ui.csv", FileAccess.READ)
+	var head := csv.get_csv_line()
+	var audited := 0
+	while not csv.eof_reached():
+		var row := csv.get_csv_line()
+		if row.size() < head.size() or not row[0].begins_with("hud.carcass."):
+			continue
+		audited += 1
+		for i in range(1, head.size()):
+			assert_true(letter.search(row[i]) == null, "%s (%s) has no key letter written into it: %s" % [row[0], head[i], row[i]])
+	assert_true(audited > 10, "the carcass texts were audited (%d)" % audited)
+	assert_true(letter.search("X: harvest") != null and letter.search("Nothing · Z: carry") != null, "the audit sees a key letter")
+	for loc: String in I18nScript.locales():
+		TranslationServer.set_locale(loc)
+		var hint := InteractInput.prompt_text({ "kind": "carcass", "name_key": "interact.skin", "creature": "ForestBoar" })
+		assert_true(hint.contains("[%s]" % e) and hint.contains(I18nScript.content("creature", "ForestBoar")), "%s: the hint names E and the creature (%s)" % [loc, hint])
+		var rows := InputLabels.controls_rows().filter(func(r: Dictionary) -> bool: return r["action"] == "interact")
+		assert_eq(str(rows[0]["keys"]), e, "%s: the controls row is E's" % loc)
+		assert_true(str(rows[0]["desc"]).to_lower().contains("carca"), "%s: and names the carcass" % loc)
+		var body := preload("res://src/tutorial/tutorial_card.gd").body_text({ "id": "harvest", "inputs": ["interact"] })
+		assert_true(RegEx.create_from_string("\\b%s\\b" % e).search(body) != null, "%s: the hunting step names E (%s)" % [loc, body])
+		var text := I18nScript.t("hud.carcass.harvest", ["Meat", e, carry])
+		assert_true(text.contains(e + ":") and text.contains(carry + ":"), "%s: the body's prompt names both keys (%s)" % [loc, text])
+	TranslationServer.set_locale(was)
