@@ -942,8 +942,8 @@ PLAYER_CLIPS.extend(WORK_CLIPS)
 # ---------------------------------------------------------------------------
 # `models/characters/bodies/<body>.glb.raw`: the two gender bodies of the creation presets
 # (fabric/gameplay/characters/appearances.js), skinned to HumanoidSkeleton with every player clip, like
-# player_rig. Chibi: about 1.1 m tall, a 0.40 m head (a third of the height), short limbs, big hands
-# and boots. `models/characters/heads/<head>.glb.raw`: the head alone, origin at the Head joint.
+# player_rig. Chibi: about 1.1 m tall, short limbs, big hands and boots. The head is modelled at
+# 0.40 m and drawn scaled to the fabric head ratio (Phase 379). `models/characters/heads/<head>.glb.raw`: the head alone, origin at the Head joint.
 # `models/characters/hair/<hair>.glb.raw`: one static mesh of boxes per hair style of
 # fabric/gameplay/characters/creation.js, origin at the Head joint, drawn from the style's `shape`.
 CHAR_DIR = OUT.parent / "characters"

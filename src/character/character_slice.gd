@@ -704,7 +704,7 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 		if child is Node3D and child != impostor:
 			(child as Node3D).visible = false
 	root.add_child(rig_root)
-	AvatarBuilder.dress(self, rig_root, inst["appearance"])
+	AvatarBuilder.dress(self, rig_root, inst["appearance"]); AvatarBuilder._fit_impostor(self, rig_root, impostor as MeshInstance3D)
 	RigTree.prepare_library(player)
 	if player.has_animation("attack"):
 		inst["locomotion"].attack_duration = player.get_animation("attack").length

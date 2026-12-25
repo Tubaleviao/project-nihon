@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:8991e537f30b7f49e61b0fa0b2b877bedb323e1efedd2bc6bebdb0ede06a6917",
+  "schemaHash": "sha256:d36eda2d1192337ed5b76427b9ae49a68b71c64ce35c1c3e29d162922ac10577",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -65112,7 +65112,7 @@
               "shoulderWidth": 1.1,
               "armLength": 0.7,
               "legLength": 0.55,
-              "headScale": 2.6
+              "headScale": 1.7
             }
           },
           "skinColor": {
@@ -65250,7 +65250,7 @@
               "shoulderWidth": 0.9,
               "armLength": 0.7,
               "legLength": 0.55,
-              "headScale": 2.6
+              "headScale": 1.7
             }
           },
           "skinColor": {
@@ -66350,8 +66350,8 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "min": 0.28,
-              "max": 0.4
+              "min": 0.22,
+              "max": 0.28
             }
           },
           "refusals": {

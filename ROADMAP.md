@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,31 +41,30 @@ work in order.
 |---|---|---|
 | 1 | 376 | Your bed and your benches on the world map |
 | 2 | 378 | A skinned carcass leaves its bones |
-| 3 | 379 | A smaller head |
-| 4 | 380 | A forge that looks like a forge |
-| 5 | 381 | Tools and weapons held the way they are held |
-| 6 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 7 | 390 | Shared state stays bounded |
-| 8 | 391 | A clan's chests and doors belong to the clan |
-| 9 | 392 | A server list you can trust |
-| 10 | 393 | Gates that gate |
-| 11 | 394 | Keys and handshakes, hardened |
-| 12 | 395 | Traders see their pack after a trade |
-| 13 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 14 | 397 | Client strings are throttled and parsed safely |
-| 15 | 399 | Workflow hygiene |
-| 16 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 17 | 338 | Farming: tilled soil, seeds and a harvest |
-| 18 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 19 | 348 | Creatures keep hours: day, night and dusk activity |
-| 20 | 350 | Light in the dark: torches, campfires and lanterns |
-| 21 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 22 | 345 | Blocking players and letters to offline friends |
-| 23 | 346 | Rebind every control from the controls window |
-| 24 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 25 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 26 | 351 | Signs: placed boards that carry a short text |
-| 27 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 380 | A forge that looks like a forge |
+| 4 | 381 | Tools and weapons held the way they are held |
+| 5 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 6 | 390 | Shared state stays bounded |
+| 7 | 391 | A clan's chests and doors belong to the clan |
+| 8 | 392 | A server list you can trust |
+| 9 | 393 | Gates that gate |
+| 10 | 394 | Keys and handshakes, hardened |
+| 11 | 395 | Traders see their pack after a trade |
+| 12 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 13 | 397 | Client strings are throttled and parsed safely |
+| 14 | 399 | Workflow hygiene |
+| 15 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 16 | 338 | Farming: tilled soil, seeds and a harvest |
+| 17 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 18 | 348 | Creatures keep hours: day, night and dusk activity |
+| 19 | 350 | Light in the dark: torches, campfires and lanterns |
+| 20 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 21 | 345 | Blocking players and letters to offline friends |
+| 22 | 346 | Rebind every control from the controls window |
+| 23 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 24 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 25 | 351 | Signs: placed boards that carry a short text |
+| 26 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -721,7 +720,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 376 | Your bed and your benches on the world map | Open |
 | 377 | A dead creature lies on its side | Done |
 | 378 | A skinned carcass leaves its bones | Open |
-| 379 | A smaller head | Open |
+| 379 | A smaller head | Done |
 | 380 | A forge that looks like a forge | Open |
 | 381 | Tools and weapons held the way they are held | Open |
 
@@ -2987,6 +2986,12 @@ Owner's request, 2026-12-21: the character's head is too big; the look the owner
 with a modest head (the owner's reference: Ragnarok Online's character proportions), not a large one. The head is
 `headSizeFactor` (0.21, `fabric/gameplay/characters/skeletons.js`) times `headScale` (2.6 in `CHIBI_PROPORTIONS`,
 `fabric/gameplay/characters/appearances.js`).
+
+**Done (2026-12-22).** `headScale` is 1.7 and `CHIBI_RANGE` 0.22 to 0.28, so the head is 0.25 of the figure.
+`AvatarBuilder` scales the head mesh to the presets' mean ratio (`CreationRules.body_head_ratio`, `head_fit`; one head
+size for both genders, since the rig bodies do not apply a preset's `height`), and the hair with it, so placeholder and production heads both follow the fabric without being remodelled, and characters saved with the
+old proportions get the new head too. The camera orbits a fixed point 2.0 m above the feet, over the head before and
+after, so it did not change.
 
 - `headScale` goes down in the fabric so the head is about a quarter of the body height (from about 0.34 today by
   `headRatio` in `creation.js`; 0.25 is `headScale` about 1.7), with hair, hats and the creation doll following it
