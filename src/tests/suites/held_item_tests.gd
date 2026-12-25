@@ -23,6 +23,8 @@ func register() -> void:
 	_run_test("held item (367): on a rig body the worn main hand is drawn until a box is chosen; an empty box empties the hand", _test_rig_draws_worn_main)
 	_run_test("held item: a grip on the model offsets the mesh", _test_grip)
 	_run_test("held item: a tool in the rig's hand leads with its head", _test_rig_tool_head)
+	_run_test("held item (381): every archetype sits in the hand by its fabric grip", _test_fabric_grips)
+	_run_test("held item (381): the head of every held archetype stays out of the body, standing, walking and swinging", _test_heads_clear_the_body)
 	_run_test("held item: a main hand worn or cleared under a held item keeps one mesh in the hand", _test_equip_under_held)
 	_run_test("held item: the swing reads the held item", _test_attack_clip)
 	_run_test("held item: the host refuses an item not in the pack, an unknown id and a skill entry", _test_host_refusals)
@@ -741,3 +743,100 @@ func _test_one_source_for_the_hand() -> void:
 		var text := FileAccess.get_file_as_string(path)
 		assert_true(text != "", "%s is readable" % path)
 		assert_false(text.contains("wielded(") or text.contains("held_item_of("), "%s reads the hand through held_for_work, not the avatar" % path)
+
+
+## One item of each archetype that has a grip in the fabric: archetype -> item id.
+func _gripped_items() -> Dictionary:
+	var out := {}
+	for id: String in GameData.ITEMS:
+		var shape: Dictionary = GameData.ITEMS[id].get("shape")
+		if shape.has("grip"):
+			out[shape["archetype"]] = id
+	return out
+
+
+func _test_fabric_grips() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	var items := _gripped_items()
+	for a in ["pick", "axe", "hammer", "shovel", "sword", "longsword", "knife", "saw", "bow", "shield", "rod", "lockpick"]:
+		assert_true(items.has(a), "%s has a grip" % a)
+	for a: String in items:
+		var grip: Dictionary = GameData.ITEMS[items[a]].get("shape")["grip"]
+		assert_true(ch.set_held_item(iid, items[a]), "%s is held" % a)
+		var node := ch.held_node_of(iid) as MeshInstance3D
+		var skel := HeldItem.scene_skeleton(ch._instances[iid])
+		var bone_scale: float = (HeldItem.to_root(skel, ch._instances[iid]["root"]) * skel.get_bone_global_rest(skel.find_bone("Hand_R"))).basis.get_scale().x
+		var at := Vector3(grip["at"][0], grip["at"][1], grip["at"][2])
+		var palm := node.transform * at * bone_scale
+		assert_true(palm.distance_to(Vector3(grip["out"], HeldItem.PALM, 0.0)) < 0.001, "%s: its grip point is in the palm (%s)" % [a, palm])
+		var shaft := node.transform.basis.y.normalized()
+		assert_true(absf(rad_to_deg(shaft.angle_to(Vector3.UP)) - absf(float(grip["tilt"]))) < 0.1, "%s: tilted %s degrees from the forearm" % [a, grip["tilt"]])
+		var face := node.transform.basis.z.normalized()
+		var want: Vector3 = { "swing": Vector3(0.0, shaft.z, -shaft.y), "back": Vector3(0.0, -shaft.z, shaft.y), "out": Vector3.RIGHT }[grip["face"]]
+		assert_true(face.distance_to(want) < 0.001, "%s: faces %s" % [a, grip["face"]])
+	assert_eq(HeldItem.hold_of("Soil"), HeldItem.LOOSE_HOLD, "a block has no grip of its own")
+	ch.free()
+
+
+## Pose of `bone` at `time` of `anim`, in the skeleton's space (parent chain; no frame runs in the suite).
+func _clip_pose(skel: Skeleton3D, anim: Animation, time: float, bone: int) -> Transform3D:
+	var out := Transform3D.IDENTITY
+	while bone != -1:
+		var local := skel.get_bone_rest(bone)
+		for t in anim.get_track_count():
+			if str(anim.track_get_path(t).get_concatenated_subnames()) != skel.get_bone_name(bone):
+				continue
+			if anim.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				local.basis = Basis(anim.rotation_track_interpolate(t, time)).scaled(local.basis.get_scale())
+			elif anim.track_get_type(t) == Animation.TYPE_POSITION_3D:
+				local.origin = anim.position_track_interpolate(t, time)
+		out = local * out
+		bone = skel.get_bone_parent(bone)
+	return out
+
+
+## The body as a capsule from the hips to the neck, `BODY_RADIUS` thick (the torso is 0.24 m deep).
+const BODY_RADIUS := 0.12
+
+func _test_heads_clear_the_body() -> void:
+	var ch := CharacterSlice.new()
+	add_child(ch)
+	for g in ["masculine", "feminine"]:
+		var iid: String = ch.create_character_from_recipe(ch.creation_recipe({ "gender": g, "hair": "hair_m_crop" if g == "masculine" else "hair_f_bob", "hairColor": 129 }), Vector3.ZERO)
+		assert_true(ch.attach_default_rig(iid), "%s: a rig attaches" % g)
+		var scene: Node3D = ch._instances[iid]["rig_node"]
+		var skel := HeldItem.scene_skeleton(ch._instances[iid])
+		var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var items := _gripped_items()
+		for a: String in items:
+			ch.set_held_item(iid, items[a])
+			var node := ch.held_node_of(iid) as MeshInstance3D
+			# The head is the end of the model farthest from the palm.
+			var palm := node.transform.affine_inverse() * Vector3(0.0, HeldItem.PALM, 0.0)
+			var head := palm
+			for s in node.mesh.get_surface_count():
+				for v: Vector3 in node.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+					if v.distance_to(palm) > head.distance_to(palm):
+						head = v
+			var clips := ["idle", "walk", "run", ch.attack_clip_of(iid)]
+			if a in ["pick", "axe", "shovel"]:
+				clips.append({ "pick": "mine", "axe": "chop", "shovel": "dig" }[a])
+			for clip: String in clips:
+				assert_true(player.has_animation(clip), "the rig has %s" % clip)
+				var anim := player.get_animation(clip)
+				var nearest := INF
+				var moved := false
+				var first := _clip_pose(skel, anim, 0.0, skel.find_bone("Hand_R"))
+				for k in 13:
+					var time := anim.length * k / 12.0
+					var hand := _clip_pose(skel, anim, time, skel.find_bone("Hand_R"))
+					moved = moved or not hand.is_equal_approx(first)
+					var at := hand * node.transform * head
+					var hips := _clip_pose(skel, anim, time, skel.find_bone("Hips")).origin
+					var neck := _clip_pose(skel, anim, time, skel.find_bone("Neck")).origin
+					nearest = minf(nearest, at.distance_to(Geometry3D.get_closest_point_to_segment(at, hips, neck)))
+				assert_true(moved or clip == "idle", "%s moves the hand" % clip)
+				assert_true(nearest > BODY_RADIUS, "%s: the %s's head stays out of the body in %s (%.2f m)" % [g, a, clip, nearest])
+	ch.free()

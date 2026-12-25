@@ -24,6 +24,14 @@ expect('a valid fixture passes', s.shapeProblems(item({ archetype: 'sword', part
 expect('an item with no shape fails', s.shapeProblems(item(null), materials), /has no shape/);
 expect('archetype spaceship fails', s.shapeProblems(item({ archetype: 'spaceship', parts: { hull: 'Ferrite' } }), materials), /unknown archetype "spaceship"/);
 expect('parts.blade naming a missing material fails', s.shapeProblems(item({ archetype: 'sword', parts: { blade: 'Unobtainium', grip: 'Thornwood' } }), materials), /missing material "Unobtainium"/);
+const tool = (fields) => { const it = item({ archetype: 'ingot', parts: { body: 'Ferrite' } }); Object.assign(it.Fixture.fields, fields); return it; };
+expect('an item used in the hand with no grip fails', s.shapeProblems(tool({ works: { defaultValue: { mine: 1 } } }), materials), /used in the hand but has no grip/);
+expect('a weapon category with no grip fails', s.shapeProblems(tool({ equipmentCategory: { defaultValue: 'spear' } }), materials), /has no grip/);
+expect('a worn category needs no grip', s.shapeProblems(tool({ equipmentCategory: { defaultValue: 'helmet' } }), materials), null);
+const badGrip = (g) => { const it = item({ archetype: 'sword', parts: { blade: 'Ferrite', grip: 'Thornwood' } }); it.Fixture.fields.shape.defaultValue.grip = g; return it; };
+expect('a grip with a bad face fails', s.shapeProblems(badGrip({ at: [0, 0, 0], tilt: 10, face: 'up', out: 0 }), materials), /grip.face/);
+expect('a grip with a bad tilt fails', s.shapeProblems(badGrip({ at: [0, 0, 0], tilt: 400, face: 'out', out: 0 }), materials), /grip.tilt/);
+expect('a grip point off the model fails', s.shapeProblems(badGrip({ at: [0, 9], tilt: 10, face: 'out', out: 0 }), materials), /grip.at/);
 expect('a part outside the archetype fails', s.shapeProblems(item({ archetype: 'ingot', parts: { body: 'Ferrite', blade: 'Ferrite' } }), materials), /part "blade" is not in archetype/);
 expect('a missing part fails', s.shapeProblems(item({ archetype: 'sword', parts: { blade: 'Ferrite' } }), materials), /part "grip" has no material/);
 expect('a non-positive scale fails', s.shapeProblems(item({ archetype: 'ingot', parts: { body: 'Ferrite' }, scale: 0 }), materials), /scale/);

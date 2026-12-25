@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,7 +39,6 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 381 | Tools and weapons held the way they are held |
 | 2 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
 | 3 | 390 | Shared state stays bounded |
 | 4 | 391 | A clan's chests and doors belong to the clan |
@@ -719,7 +718,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 378 | A skinned carcass leaves its bones | Done |
 | 379 | A smaller head | Done |
 | 380 | A forge that looks like a forge | Done |
-| 381 | Tools and weapons held the way they are held | Open |
+| 381 | Tools and weapons held the way they are held | Done |
 
 ## Phase 225 — The options window
 
@@ -3043,6 +3042,11 @@ Owner's request, 2026-12-21: the way tools and weapons sit in the hand looks clu
 not help much. Today `HeldItem.in_hand` (`src/character/held_item.gd`) applies one `HAND_TILT` (40°) and `PALM`
 offset to every item, the only per-item data being a model's optional `grip_pos` / `grip_rot`, and the placeholder
 models (`tools/gen_item_assets.py`) put the origin at the grip with +Z forward.
+
+**Done (2026-12-22).** `GRIPS` in `fabric/gameplay/items/shape.js` gives every hand archetype its grip point, tilt, facing
+and distance off the body; it reaches the game in the item's `shape.grip` and `HeldItem.in_hand` reads it. The
+validator refuses an item that works, deals damage or has a hand category without one. Picks, axes, swords, knives,
+shovels and hammers were remodelled. A thing that is no hand tool keeps the old hold.
 
 - A grip per archetype in the fabric (`fabric/gameplay/items/`: grip point along the handle, the angle of the head
   or blade to the forearm, which hand edge the head faces), read by `grip_of` in place of the global tilt, so an axe
