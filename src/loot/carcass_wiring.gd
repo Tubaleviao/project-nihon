@@ -373,6 +373,8 @@ func tick(delta: float) -> void:
 			_cancel(pid, "moved")
 		elif not root._carcass.has_carcass(a["carcass"]):
 			_cancel(pid, "unknown_carcass")
+		elif root._carcass.is_skeleton(a["carcass"]):
+			_cancel(pid, "empty")   # someone else worked it to the bones
 		else:
 			a["remaining"] = float(a["remaining"]) - delta
 			if float(a["remaining"]) <= 0.0:

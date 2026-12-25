@@ -141,7 +141,8 @@ static func region_key(position: Vector3) -> String:
 	var chunk := Vector2i(floori(position.x / TerrainSlice.CHUNK_METERS), floori(position.z / TerrainSlice.CHUNK_METERS))
 	return RegionStore.region_key(RegionStore.region_of_chunk(chunk))
 
-## Past `maxCarcassesPerRegion` in a region the body with the least time left decays first.
+## Past `maxCarcassesPerRegion` in a region bones go before any body with something left (even `keep`, so bones never
+## cost a player loot), then the one with the least time left.
 func _enforce_region_cap(position: Vector3, keep: String) -> void:
 	var cap := int(CarcassRules.rule_f("maxCarcassesPerRegion", 24.0))
 	var key := region_key(position)
@@ -152,12 +153,17 @@ func _enforce_region_cap(position: Vector3, keep: String) -> void:
 	while here.size() > cap:
 		var oldest := ""
 		for id in here:
-			if id != keep and (oldest == "" or float(_carcasses[id]["remaining"]) < float(_carcasses[oldest]["remaining"])):
+			if (id != keep or is_skeleton(id)) and (oldest == "" or _decays_before(id, oldest)):
 				oldest = id
 		if oldest == "":
 			return
 		here.erase(oldest)
 		remove(oldest)
+
+func _decays_before(a: String, b: String) -> bool:
+	if is_skeleton(a) != is_skeleton(b):
+		return is_skeleton(a)
+	return float(_carcasses[a]["remaining"]) < float(_carcasses[b]["remaining"])
 
 # ---------------------------------------------------------------------------
 # Host: harvest
@@ -438,8 +444,12 @@ func _place(id: String) -> void:
 	if not render_visuals or not _carcasses.has(id) or not is_inside_tree():
 		return
 	if is_skeleton(id) and not _bones.has(id):
-		_free_node(id)   # the flesh is gone: bones take its place
+		var old: Node3D = _nodes.get(id, null)
+		var yaw := old.basis.get_euler().y if old != null else 0.0
+		_free_node(id)   # the flesh is gone: bones take its place, facing the way it lay
 		_build_own(id)
+		if _nodes.has(id):
+			(_nodes[id] as Node3D).rotation.y = yaw
 		return
 	var node: Node3D = _nodes.get(id, null)
 	if node != null:

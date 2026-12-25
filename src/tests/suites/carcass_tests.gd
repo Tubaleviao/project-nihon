@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 161 — harvesting at runtime: a kill leaves a body, a tool works it, a player carries it.
 
 const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
+const CarcassHover := preload("res://src/player/carcass_hover.gd")
 
 
 
@@ -29,6 +30,7 @@ func register() -> void:
 	_run_test("carcass: a body with no model to adopt draws the creature's own, never a white block", _test_own_body_model)
 	_run_test("carcass: a fully worked body is a skeleton: saved, refused, and gone after the fabric's time (Phase 378)", _test_skeleton)
 	_run_test("carcass: the bones are drawn in place of the body, one model per skeleton kind (Phase 378)", _test_skeleton_drawn)
+	_run_test("carcass: bones give way to bodies: pointer, region cap, a second harvester (Phase 378)", _test_bones_give_way)
 	_run_test("carcass: a carried body rides on the carrier's shoulders, a dragged one stays down", _test_carried_body_lift)
 
 
@@ -623,6 +625,41 @@ func _test_carried_body_lift() -> void:
 	_free_fixture(f)
 
 
+func _test_bones_give_way() -> void:
+	var f := _fixture()
+	var sl: Node = f["sl"]
+	# A second harvester's action is cancelled once the body is bones.
+	var cid: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1")
+	f["at"][0] = Vector3(1, 0, 0)
+	f["inv"].add_item("SkinningKnife", 1)
+	var got: Array = []
+	var h := func(_p: String, _c: String, reason: String, _items: Array) -> void: got.append(reason)
+	GameBus.harvest_resolved.connect(h)
+	GameBus.harvest_intent.emit(cid, "p1")
+	_to_bones(sl, cid)
+	f["gr"]._carcass_wiring.tick(0.1)
+	GameBus.harvest_resolved.disconnect(h)
+	assert_eq(got, ["empty"], "the harvest stops when someone else finishes the body")
+	# The pointer takes a full body over bones on the same ray; bones alone still answer.
+	var full: String = sl.create_for_death("ForestBoar", Vector3(1.4, 0, 0), "p1")
+	var from := Vector3(1, 10, 0)
+	assert_eq(CarcassHover.hovered(sl, Vector3(1, 0, 0), Vector3.ZERO, from, Vector3.DOWN), full, "the full body is under the pointer")
+	sl.remove(full)
+	assert_eq(CarcassHover.hovered(sl, Vector3(1, 0, 0), Vector3.ZERO, from, Vector3.DOWN), cid, "with none, the bones are")
+	# The region cap drops bones before any body with loot, however little time that body has left.
+	var cap := int(CarcassRules.rule_f("maxCarcassesPerRegion", 24.0))
+	var first := ""
+	for i in cap - 1:
+		var id: String = sl.create_for_death("ForestBoar", Vector3(2, 0, 2), "p1")
+		if first == "":
+			first = id
+	sl._carcasses[first]["remaining"] = 1.0
+	sl.create_for_death("ForestBoar", Vector3(2, 0, 2), "p1")
+	assert_false(sl.has_carcass(cid), "the bones make room")
+	assert_true(sl.has_carcass(first), "the body with loot stays")
+	_free_fixture(f)
+
+
 ## Phase 378 — work every entry of body `id` off.
 func _to_bones(sl: Node, id: String) -> void:
 	for tool in CarcassRules.TOOL_CATEGORIES:
@@ -699,7 +736,9 @@ func _test_skeleton_drawn() -> void:
 	var id: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1")
 	sl.tick_visuals(CarcassSlice.ADOPT_WAIT_SECONDS + 0.1)
 	assert_false(sl._nodes[id] is MeshInstance3D, "the body draws the creature")
+	(sl._nodes[id] as Node3D).rotation.y = 1.0
 	_to_bones(sl, id)
+	assert_true(is_equal_approx((sl._nodes[id] as Node3D).rotation.y, 1.0), "the bones face the way the body lay")
 	assert_true(sl._nodes[id] is MeshInstance3D and (sl._nodes[id] as MeshInstance3D).mesh != null, "worked off, the bones")
 	assert_eq(sl.get_child_count(), 1, "in place of the body")
 	var dying := Node3D.new()
