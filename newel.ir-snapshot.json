@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:d36eda2d1192337ed5b76427b9ae49a68b71c64ce35c1c3e29d162922ac10577",
+  "schemaHash": "sha256:9bcb519159abecb8ff5437b81c96e7767b710f73e2539b5f2cf7d544dd2e6d68",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -29244,8 +29244,11 @@
             "defaultValue": {
               "archetype": "forge",
               "parts": {
-                "body": "Ashite",
-                "fuel": "Thornwood"
+                "hearth": "Ashite",
+                "hood": "Ashite",
+                "anvil": "Ashite",
+                "bellows": "Thornwood",
+                "coal": "Thornwood"
               },
               "scale": 1
             }
@@ -31490,8 +31493,11 @@
             "defaultValue": {
               "archetype": "forge",
               "parts": {
-                "body": "Ferrite",
-                "fuel": "Ashite"
+                "hearth": "Ashite",
+                "hood": "Ferrite",
+                "anvil": "Ferrite",
+                "bellows": "Ferrite",
+                "coal": "Ashite"
               },
               "scale": 1
             }
@@ -31710,8 +31716,11 @@
             "defaultValue": {
               "archetype": "forge",
               "parts": {
-                "body": "Ferrite",
-                "fuel": "Aethermite"
+                "hearth": "Ferrite",
+                "hood": "Ferrite",
+                "anvil": "Ferrite",
+                "bellows": "Ferrite",
+                "coal": "Aethermite"
               },
               "scale": 1
             }

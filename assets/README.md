@@ -24,7 +24,8 @@ public clone**. This directory holds the public side of that split.
 
 Every item has a model and an icon, both written by `tools/gen_item_assets.py` from the item's
 `shape` in the generated item data (`godot/items/`): `models/items/<ItemId>.glb.raw` (one closed
-mesh, at most 300 tris, origin at the grip, a `grip` node, +Z forward, one vertex colour per part)
+mesh, at most 300 tris, origin at the grip, a `grip` node, +Z forward, one vertex colour per part; a model with a
+glowing part, such as a forge's `coal`, has one surface per part, its material named after the part)
 and `icons/items/<ItemId>.png.raw` (32x32 RGBA, a software render of the same triangles).
 Every other stack a player can hold (the 12 materials and the outputs of the creature harvest tables: hides,
 meat, bones, trophies) gets an icon at the same key from `tools/gen_holdable_icons.py` (a material from its

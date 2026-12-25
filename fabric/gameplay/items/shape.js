@@ -42,7 +42,7 @@ const ARCHETYPES = {
   nails:      ['body'],
   // Phase 366 — placed stations, each with its own look.
   workbench:  ['top', 'feet'],
-  forge:      ['body', 'fuel'],
+  forge:      ['hearth', 'hood', 'anvil', 'bellows', 'coal'],
   desk:       ['desk', 'shelf'],
   masonry:    ['slab', 'frame'],
   alchemy:    ['table', 'bowls'],
