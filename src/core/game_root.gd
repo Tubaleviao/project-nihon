@@ -482,7 +482,7 @@ func _build_and_boot() -> void:
 		_ui.map_window.minimap       = _minimap
 		_ui.map_window.terrain_slice = _terrain
 		_ui.map_window.player_slice  = _player
-		_ui.map_window.waystone_slice = _waystones
+		_ui.map_window.waystone_slice = _waystones; _station_wiring.attach_map(_ui.map_window, _minimap)   # Phase 376
 	_trade.inventory_slice    = _inventory
 	_market.inventory_slice   = _inventory
 	# Host-only, like the demo sequence in _boot_host(): the seeded counterparty

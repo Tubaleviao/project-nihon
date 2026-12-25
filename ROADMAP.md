@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,30 +39,29 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 376 | Your bed and your benches on the world map |
-| 2 | 381 | Tools and weapons held the way they are held |
-| 3 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 4 | 390 | Shared state stays bounded |
-| 5 | 391 | A clan's chests and doors belong to the clan |
-| 6 | 392 | A server list you can trust |
-| 7 | 393 | Gates that gate |
-| 8 | 394 | Keys and handshakes, hardened |
-| 9 | 395 | Traders see their pack after a trade |
-| 10 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 11 | 397 | Client strings are throttled and parsed safely |
-| 12 | 399 | Workflow hygiene |
-| 13 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 14 | 338 | Farming: tilled soil, seeds and a harvest |
-| 15 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 16 | 348 | Creatures keep hours: day, night and dusk activity |
-| 17 | 350 | Light in the dark: torches, campfires and lanterns |
-| 18 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 19 | 345 | Blocking players and letters to offline friends |
-| 20 | 346 | Rebind every control from the controls window |
-| 21 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 22 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 23 | 351 | Signs: placed boards that carry a short text |
-| 24 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 381 | Tools and weapons held the way they are held |
+| 2 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
+| 3 | 390 | Shared state stays bounded |
+| 4 | 391 | A clan's chests and doors belong to the clan |
+| 5 | 392 | A server list you can trust |
+| 6 | 393 | Gates that gate |
+| 7 | 394 | Keys and handshakes, hardened |
+| 8 | 395 | Traders see their pack after a trade |
+| 9 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 10 | 397 | Client strings are throttled and parsed safely |
+| 11 | 399 | Workflow hygiene |
+| 12 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 13 | 338 | Farming: tilled soil, seeds and a harvest |
+| 14 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 15 | 348 | Creatures keep hours: day, night and dusk activity |
+| 16 | 350 | Light in the dark: torches, campfires and lanterns |
+| 17 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 18 | 345 | Blocking players and letters to offline friends |
+| 19 | 346 | Rebind every control from the controls window |
+| 20 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 21 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 22 | 351 | Signs: placed boards that carry a short text |
+| 23 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -715,7 +714,7 @@ options; the bed and benches should be on the world map; earned XP should show; 
 | 373 | A small sign when experience is earned | Done |
 | 374 | Respawn moves to the game options | Done |
 | 375 | The Barber opens only at a Stylist Bench | Done |
-| 376 | Your bed and your benches on the world map | Open |
+| 376 | Your bed and your benches on the world map | Done |
 | 377 | A dead creature lies on its side | Done |
 | 378 | A skinned carcass leaves its bones | Done |
 | 379 | A smaller head | Done |
@@ -2917,6 +2916,13 @@ the harness step `barber_color_synced`, whose host now stands a bench beside the
 Owner's request, 2026-12-21: the player should see their bed and the benches they built on the world map. The map
 (`src/ui/map_window.gd`, `_draw_markers`) draws the player, Home (the respawn point), waystones, claims and waypoints.
 A client's station list carries no owner (`get_station_data(with_owner=false)`), so it cannot tell its own.
+
+**Done (2026-12-23):** once a second, when a station came or went or a player joined, the host tells each remote player
+their own stations (`own_stations`: type and position, at most 64) on the owner-only channel
+(`StationWiring.push_own_views`); the bed keeps its own sync. The world map draws each with its item icon, the bed on a
+bed-coloured disc and with an arrow when off screen, and names the one under the cursor; the minimap draws the bed.
+The map's "Home" and "Waystone" labels are translated now. Tests: `station_placement_tests.gd` and the harness step
+`station_from_hotbar` (the client is told its bench and not the host player's, and the other way round).
 
 - The host sends the owner a list of their own placed stations (type and position, no other player's), on join and on
   place or dismantle, through the own view (the Phase 268 `apply_own_view` path), and the bed it already syncs

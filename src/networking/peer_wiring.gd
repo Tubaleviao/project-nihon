@@ -440,6 +440,7 @@ func tick(delta: float) -> void:
 			# and each remote owner is told their aged view when it changed (focus decays with no grant to send it).
 			SkillFocus.advance_online(root._registry, _attr_sync_elapsed)
 			_sync_focus_views()
+			root._station_wiring.push_own_views()   # Phase 376
 			_attr_sync_elapsed = 0.0
 			root._registry.flush_attribute_syncs()
 			SkillFocus.local_view = SkillFocus.view_of_record(root._registry.get_record(root._registry.local_player_id))
