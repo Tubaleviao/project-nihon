@@ -434,6 +434,11 @@
       "scale": 1,
       "hash": "76128d90d428300f"
     },
+    "CookedFish": {
+      "archetype": "rations",
+      "scale": 1,
+      "hash": "dc3293a960b616d0"
+    },
     "Door": {
       "archetype": "door",
       "scale": 1,

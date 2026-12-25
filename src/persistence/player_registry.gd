@@ -88,6 +88,7 @@ const RegistryAccounts := preload("res://src/persistence/registry_accounts.gd")
 ## Phase 39 — how long a host-simulated peer stays down before its health reads back
 ## full. The Phase 37 cooldown shape, applied to the one deadline a body carries.
 const RESPAWN_DELAY := PlayerRules.RESPAWN_DELAY
+const RESPAWN_OWED_GRACE := 30.0   ## Phase 385: how late past its due time a respawn's jump may arrive
 
 ## Authoritative (host / dedicated server) or not (client). A client owns no
 ## records: it caches the id the host assigned and receives its state in the
@@ -796,6 +797,7 @@ func record_simulated_hp(player_id: String, hp: float) -> void:
 	var now := Time.get_unix_time_from_system()
 	if float(rec.get("respawn_deadline", 0.0)) <= now:
 		rec["respawn_deadline"] = now + RESPAWN_DELAY
+	rec["respawn_owed_until"] = float(rec["respawn_deadline"]) + RESPAWN_OWED_GRACE   # Phase 385: one jump, never saved up
 
 func record_appearance(player_id: String, recipe: Dictionary) -> void:
 	var rec := ensure_player(player_id)
@@ -1243,7 +1245,7 @@ func get_player_data(player_id: String) -> Dictionary:
 		"chunk":     [wp["chunk"].x, wp["chunk"].y],
 		"local":     [wp["local"].x, wp["local"].y, wp["local"].z],
 		"hp":        _resolved_hp(rec),
-		"respawn_deadline": float(rec.get("respawn_deadline", 0.0)),
+		"respawn_deadline": float(rec.get("respawn_deadline", 0.0)), "respawn_owed_until": float(rec.get("respawn_owed_until", 0.0)),
 		"status_effects": get_status_effects(player_id),
 		"appearance": rec.get("appearance", {}),
 		"technology": rec.get("technology", {}),
@@ -1326,7 +1328,7 @@ func apply_player_data(player_id: String, data: Dictionary) -> void:
 	# before this phase carries neither key and restores to the empty defaults.
 	rec["professions"] = data.get("professions", {}) if data.get("professions", {}) is Dictionary else {}
 	rec["titles"] = TitleRules.of_record(data)   # Phase 273
-	rec["craft_counter"] = maxi(0, int(data.get("craft_counter", 0)))
+	rec["craft_counter"] = maxi(0, int(data.get("craft_counter", 0))); rec["respawn_owed_until"] = float(data.get("respawn_owed_until", 0.0))
 	# Phase 36: skill tiers ride the record too; a payload without `skills` restores empty (every skill novice).
 	rec["skills"]     = data.get("skills", {})
 	# Phase 161: skill XP rides the record; a payload from before it restores to none.

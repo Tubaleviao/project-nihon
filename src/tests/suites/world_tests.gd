@@ -1409,7 +1409,11 @@ func _test_asset_item_mesh_placeholders() -> void:
 	var items := {"CarpenterAxe": 64, "FerritePick": 64, "FerriteShortSword": 32, "FerriteShield": 64,
 		"FerriteHelmet": 64, "VeilsteelLongsword": 64, "VeilsteelPick": 64, "VoiditeEdge": 32,
 		"AethermiteBow": 64,
-		"SkinningKnife": 32, "BoneSaw": 32, "VeilsteelChestplate": 64, "DuskfiberCloak": 64}
+		"SkinningKnife": 32, "BoneSaw": 32, "VeilsteelChestplate": 64, "DuskfiberCloak": 64,
+		# Issue #942 and Phase 341.
+		"ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32,
+		"NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "CookedFish": 32,
+		"Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64}
 	for item: String in items:
 		var size: int = items[item]
 		var mkey := "models/items/%s.glb.raw" % item
@@ -1541,11 +1545,13 @@ func _test_exact_placement_paths() -> void:
 	var placed := host_body.get_world_pos()
 	assert_eq(placed["chunk"], chunk, "_place_local_player lands in the recorded chunk")
 	assert_true((placed["local"] as Vector3).distance_to(local) < 1e-3, "and on the recorded local within 1e-3 m")
+	reg.get_record(pid)["dig_remainder"] = { "Soil": 0.5 }   # Phase 370
 	# Door 2: the snapshot's own record carries the exact position through a JSON round trip.
 	var shipped: Dictionary = JSON.parse_string(JSON.stringify(gr._snapshot_wiring.snapshot_own_record(pid)))
 	assert_true(WorldPos.is_wire(shipped["player"]["position"]), "the snapshot's player position is a valid wire record")
 	assert_eq(WorldPos.wire_chunk(shipped["player"]["position"]), chunk, "naming the exact chunk")
 	assert_true(shipped.has("attribute_growth"), "the own record carries the attribute growth for the character sheet (Phase 179)")
+	assert_true(int(shipped["dig_credit"].get("Soil", 0)) > 0, "the own record carries the slabs left of a broken item, so a rejoining bar keeps its box (Phase 370)")
 	# Door 3: a client places itself from that packet with a rebase, not a float detour.
 	var client_body := PlayerSlice.new()
 	client_body.render_visuals = true

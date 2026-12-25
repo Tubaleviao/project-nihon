@@ -4,6 +4,7 @@ extends RefCounted
 var sl: Node
 var trade_box: VBoxContainer = null
 
+const ChatCommands := preload("res://src/core/chat_commands.gd")
 const AdminPanelScript := preload("res://src/ui/admin_panel.gd")
 const WritingRules := preload("res://src/technology/writing_rules.gd")
 const TechTreeView := preload("res://src/ui/tech_tree_view.gd")
@@ -87,6 +88,10 @@ func technology_rows() -> Array:
 ## Phase 209 — a book or blueprint is read from the pack; the host decides what it teaches.
 func writing_actions(item_id: String) -> Array:
 	return [{"action": "read", "label": sl.I18n.t("ui.read")}] if WritingRules.is_writing(item_id) else []
+
+## Phase 341 — food and drink offer Use; the host decides whether it does anything.
+func consumable_actions(item_id: String) -> Array:
+	return [{"action": "use", "label": sl.I18n.t("ui.use")}] if preload("res://src/inventory/consumable_rules.gd").is_edible(item_id) else []
 
 ## Phase 209 — write a book or blueprint; the host checks what the writer knows, the station and the cost.
 ## Phase 332 — the Writing Station window's content (`WritingWindow`), built with the windows.
@@ -774,9 +779,9 @@ static func without_worn(contents: Dictionary, worn: Dictionary) -> Dictionary:
 				out.erase(id)
 	return out
 
-## The action a double-click on an item slot runs: wear it, take it off (Character window), or read it ("" when the item has neither;
+## The action a double-click on an item slot runs: wear it, take it off (Character window), read it, or eat or drink it ("" when the item has neither;
 ## repair and the rest stay on the right-click menu).
-const PRIMARY_ACTIONS := ["equip", "unequip", "read"]
+const PRIMARY_ACTIONS := ["equip", "unequip", "read", "use"]
 static func primary_action(actions: Array) -> String:
 	for want in PRIMARY_ACTIONS:
 		for a in actions:
@@ -842,6 +847,7 @@ func open_pause_menu() -> void:
 		sl.pause_menu = sl.PauseMenuScript.new()
 		sl.pause_menu.resume_requested.connect(close_pause_menu)
 		sl.pause_menu.controls_requested.connect(_on_controls_requested)   # Phase 327
+		sl.pause_menu.respawn_requested.connect(_on_respawn_requested)   # Phase 374
 		sl.pause_menu.exit_requested.connect(_on_pause_choice.bind(GameBus.exit_to_menu_requested))
 		sl.pause_menu.quit_requested.connect(_on_pause_choice.bind(GameBus.quit_game_requested))
 		sl._pause_layer.add_child(sl.pause_menu)
@@ -857,6 +863,11 @@ func open_pause_menu() -> void:
 func _on_controls_requested() -> void:
 	close_pause_menu()
 	sl.open_window(sl.WINDOW_CONTROLS)
+
+## Phase 374 — Respawn, confirmed: the menus close and the chat command goes out, so the host applies its own rules.
+func _on_respawn_requested() -> void:
+	close_pause_menu()
+	GameBus.chat_intent.emit("/%s" % ChatCommands.RESPAWN_NAME, "")
 
 func close_pause_menu() -> void:
 	if not sl.is_pause_menu_open():
@@ -875,7 +886,7 @@ func _on_pause_choice(intent: Signal) -> void:
 ## Phase 260 — a host notice (`notice.*`, e.g. a technology discovered) for this machine's player is also shown
 ## as a toast balloon, rendered from its key in the local locale; the chat keeps its line.
 func on_system_notice(key: String, args: Array, target_id: String) -> void:
-	if not key.begins_with("notice."):
+	if not (key.begins_with("notice.") or key.begins_with("hud.use.") or key.begins_with("trade.refused.")):   # Phase 341: what eating did, or why not; 382: why a trade did not move
 		return
 	if target_id != "" and not sl._belongs_to_local_player({ "player_id": target_id }):
 		return
