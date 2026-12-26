@@ -106,6 +106,9 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 		sl.Diag.error("NetworkingSlice: DTLS setup failed on port %d — %s; not hosting" % [port, error_string(err)])
 		return err
 	sl._role = sl.Role.HOST
+	if sl.multiplayer is SceneMultiplayer:
+		(sl.multiplayer as SceneMultiplayer).server_relay = false   # Phase 389: clients never reach each other through the host
+	sl._m2.gate.set_slots(max_clients)
 	dtls_cert_pem = (pair["cert"] as X509Certificate).save_to_string()
 	dtls_cert_hash = HostTls.cert_hash(pair["cert"])
 	sl._attach_peer()
@@ -620,6 +623,15 @@ func _name_trade(t: Dictionary) -> void:
 ## Route a host → client packet. Only host-originated types are handled.
 func _route_h2c(payload: Dictionary) -> void:
 	match str(payload.get("type", "")):
+		"join_dropped":
+			# Phase 389 — the host's join deadline or crowd cap: say why instead of a bare disconnect.
+			if sl._role == sl.Role.CLIENT:
+				_leave("[Networking] the host dropped this connection before it joined", "menu.join.fail_idle")
+		"peer_left":
+			# Phase 389 — another player's connection ended (the host is id 1: losing it is `server_disconnected`).
+			var gone: Variant = payload.get("peer", null)
+			if sl._role == sl.Role.CLIENT and (gone is int or gone is float) and gone > 1:
+				sl._on_peer_disconnected(int(gone))
 		"player_moved":
 			# The host's own movement arrives as player_moved (peer_id == host id).
 			var pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))

@@ -304,13 +304,10 @@ func resolve_identity(peer_id: int, claimed_id: String = "") -> String:
 		Diag.warn("PlayerRegistry: resolve_identity on a non-authoritative registry — ignored")
 		return ""
 	if _peer_ids.has(peer_id):
-		# An ALREADY-bound peer asking again is a retry, not a new join: the
-		# handshake is re-answered rather than silently swallowed. The client
-		# re-presents its join intent when no snapshot has arrived (a lost
-		# join_intent, or a lost snapshot), and without this re-emit the retry
-		# produced no `player_joined`, so the host never re-sent the snapshot
-		# and the client stayed empty forever. Idempotent on both sides:
-		# `ensure_player` is a no-op and the handshake snapshot is re-sent.
+		# An ALREADY-bound peer keeps its id and is announced again (in-process
+		# callers only: since Phase 389 the router ignores a joined peer's second
+		# `join_intent`, so no client can make the host re-send a snapshot).
+		# Idempotent: `ensure_player` is a no-op.
 		GameBus.player_joined.emit(peer_id, str(_peer_ids[peer_id]), false)
 		return str(_peer_ids[peer_id])
 	# Phase 226 — the claim is an ACCOUNT; which of its characters is entered is RegistryAccounts.resolve's call

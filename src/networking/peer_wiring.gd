@@ -624,11 +624,10 @@ func _release_fold_hold() -> void:
 
 ## Client-side: wait for the host's world snapshot, re-presenting the join intent
 ## while it does not arrive. The handshake is the only route to an identity and a
-## world, and it used to be fire-and-forget: one lost join_intent — or one lost
-## snapshot — left a fully connected client with nothing and no way to ask again.
-## Each retry re-sends the intent (a fresh seq, so the host's dedup passes it) and
-## the host re-answers an already-bound peer (see
-## PlayerRegistry.resolve_identity), so the retry re-delivers the snapshot.
+## world, and it used to be fire-and-forget: one lost join_intent left a fully
+## connected client with nothing and no way to ask again. Each retry re-sends the
+## intent (a fresh seq, so the host's dedup passes it). Phase 389 — a host that has
+## already bound the peer ignores it: the snapshot is on its way, on a reliable channel.
 func tick_client_handshake(delta: float) -> void:
 	if root._networking.awaiting_character and root._networking._m3.key_accepted:
 		# Phase 226 — the player is choosing a character: no join intent is out, so nothing to time out.
