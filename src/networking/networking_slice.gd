@@ -400,7 +400,7 @@ static func profile_rtt_ms(name: String) -> float:
 ## Phase 19 — drain the emulator queue and (on clients) the jitter buffer.
 ## Eviction of stale last-known-states runs unconditionally (no ENet overhead).
 func _process(_delta: float) -> void:
-	_evict_stale_states(); _m3.bake.poll()   # Phase 302: a silent host ends a bake fetch
+	_evict_stale_states(); _m3.bake.poll(); _m2.gate.tick(self)   # Phase 302: a silent host ends a bake fetch; Phase 389
 	flush_relays(true)
 	if not emulate_network:
 		return
@@ -1157,10 +1157,10 @@ func _on_packet_send_requested(peer_id: int, payload: Dictionary) -> void:
 ## because they police the CHANNEL rather than any one packet type: a size cap (a
 ## client may not make the host parse an arbitrarily large JSON string) and a
 ## per-peer token bucket (a client may not flood the host with fresh packets; the
-## Phase 19 dedup only rejects replayed seqs). Both refuse silently apart from a
-## rate-limited warning — a dropped packet is not an error the sender can fix.
+## Phase 19 dedup only rejects replayed seqs). Both refuse with only a rate-limited warning.
 @rpc("any_peer", "reliable")
 func _rpc_c2h(bytes: PackedByteArray) -> void:
+	if _role != Role.HOST: return   # Phase 389 — only a host reads client packets
 	TickProbe.begin("net_in")   # Phase 162 — the stress run's cost of inbound client packets
 	_accept_c2h(multiplayer.get_remote_sender_id(), bytes)
 	TickProbe.end()
@@ -1179,7 +1179,7 @@ func _accept_c2h(sender: int, wire: Variant) -> void:
 		return
 	if TickProbe.enabled:
 		TickProbe.count_in(sender, str(payload.get("type", "")), bytes.size())
-	if not _dedup(sender, payload):
+	if _m2.gate.tracks(str(payload.get("type", "")), _m2.peer_known(sender)) and not (_m2.gate.seq_ok(payload) and _dedup(sender, payload)):   # Phase 389
 		return
 	_route_c2h(sender, payload)
 
@@ -1450,8 +1450,8 @@ func _on_connected_to_server() -> void:
 ## handshake is the ONLY way a client gets an identity and a world, so a lost
 ## join_intent (or a lost snapshot) used to leave a connected client with
 ## nothing at all and no way to ask again. Each call gets a fresh `seq`, so the
-## retry is not swallowed by the receiver's dedup, and the host re-answers an
-## already-bound peer idempotently (PlayerRegistry.resolve_identity).
+## retry is not swallowed by the receiver's dedup. Phase 389 — the host answers it
+## only until it has bound the peer: the snapshot is then on the reliable channel.
 func request_handshake() -> void:
 	if _role != Role.CLIENT:
 		return
@@ -1493,7 +1493,7 @@ func _on_peer_connected(id: int) -> void:
 	# Phase 29 — seed the peer's AOI center (its retained last-known position,
 	# else the spawn default) into the peer spatial hash so it receives deltas
 	# before its first movement reports a position.
-	_peer_spatial.update(id, get_aoi_center(id))
+	_peer_spatial.update(id, get_aoi_center(id)); _m2.gate.opened(id)   # Phase 389
 	GameBus.peer_connected.emit(id)
 
 func _on_peer_disconnected(id: int) -> void:

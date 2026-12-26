@@ -21,6 +21,7 @@ func disconnect_all() -> void:
 	sl._jitter_buffer.clear()
 	_last_report = {}   # Phase 294 — a new connection hears the first report at once
 	sl._player_ids.clear()
+	sl._m2.gate.clear()   # Phase 389
 	# Phase 37 — a torn-down connection cannot complete the snapshot it was
 	# reassembling (see forget_player_id).
 	sl._snapshot_buffer.clear()
@@ -495,9 +496,11 @@ func _on_remote_player_state(peer_id: int, position: Vector3) -> void:
 ## A disconnect timestamp is set so _evict_stale_states() can expire the entry
 ## after LAST_KNOWN_STATE_TTL_MS if the peer never reconnects.
 func _on_peer_disconnected(id: int) -> void:
+	var was_joined: bool = sl._role == sl.Role.HOST and sl.get_player_id(id) != ""
 	sl._malformed_position_warn_ms.erase(id)
 	sl._m2._protocol_refused.erase(id)   # Phase 297
 	sl._m2.join_auth.forget(id)   # Phase 228
+	sl._m2.gate.closed(id)   # Phase 389
 	if sl._m3.portability != null:
 		sl._m3.portability.forget(id)   # Phase 230
 	sl._m2._unkeyed_warn_ms.erase(id)
@@ -511,11 +514,21 @@ func _on_peer_disconnected(id: int) -> void:
 	sl._forget_equipment_pairs(id)
 	sl._relays.forget(id)
 	sl._m2.forget_peer_channels(id)
+	if was_joined:
+		_tell_peer_left(id)
 	if not sl._last_known_states.has(id):
 		sl._teleport_pending.erase(id)   # nothing will age it out otherwise
 		sl._m3.teleport_due_ms.erase(id)   # Phase 320
 	if sl._last_known_states.has(id):
 		sl._last_known_timestamps[id] = Time.get_ticks_msec()
+
+## Phase 389 — with `server_relay` off the engine no longer tells a client that another one left, so the host does:
+## the client runs the same cleanup on `peer_left` (body, menu, held item, gesture, steps). Only a joined peer had a body,
+## but every connection may have built it: one still on the character screens receives movement relays too.
+func _tell_peer_left(id: int) -> void:
+	for other: int in sl._connected_peers():
+		if other != id:
+			sl._deliver(other, { "type": "peer_left", "peer": id })
 
 ## Phase 48 — host: `moved` changed position (or is the host avatar), so re-evaluate every
 ## (viewer, subject) pair it is part of. A pair that ENTERED AOI is sent the subject's

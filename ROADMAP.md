@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,28 +39,27 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 2 | 389 | Connection limits: handshake deadline, bounded dedup, one join |
-| 3 | 390 | Shared state stays bounded |
-| 4 | 391 | A clan's chests and doors belong to the clan |
-| 5 | 392 | A server list you can trust |
-| 6 | 393 | Gates that gate |
-| 7 | 394 | Keys and handshakes, hardened |
-| 8 | 395 | Traders see their pack after a trade |
-| 9 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 10 | 397 | Client strings are throttled and parsed safely |
-| 11 | 399 | Workflow hygiene |
-| 12 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 13 | 338 | Farming: tilled soil, seeds and a harvest |
-| 14 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 15 | 348 | Creatures keep hours: day, night and dusk activity |
-| 16 | 350 | Light in the dark: torches, campfires and lanterns |
-| 17 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 18 | 345 | Blocking players and letters to offline friends |
-| 19 | 346 | Rebind every control from the controls window |
-| 20 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 21 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 22 | 351 | Signs: placed boards that carry a short text |
-| 23 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 390 | Shared state stays bounded |
+| 2 | 391 | A clan's chests and doors belong to the clan |
+| 3 | 392 | A server list you can trust |
+| 4 | 393 | Gates that gate |
+| 5 | 394 | Keys and handshakes, hardened |
+| 6 | 395 | Traders see their pack after a trade |
+| 7 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 8 | 397 | Client strings are throttled and parsed safely |
+| 9 | 399 | Workflow hygiene |
+| 10 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 11 | 338 | Farming: tilled soil, seeds and a harvest |
+| 12 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 13 | 348 | Creatures keep hours: day, night and dusk activity |
+| 14 | 350 | Light in the dark: torches, campfires and lanterns |
+| 15 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 16 | 345 | Blocking players and letters to offline friends |
+| 17 | 346 | Rebind every control from the controls window |
+| 18 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 19 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 20 | 351 | Signs: placed boards that carry a short text |
+| 21 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3170,6 +3169,11 @@ For seeds ≥ 2³¹ the native builder offsets detail noise by the 64-bit seed w
 ## Phase 389 — Connection limits: handshake deadline, bounded dedup, one join
 
 Packet dedup keys on the client-chosen type string before the handshake (unbounded memory); there is no handshake or join deadline (64 idle connections fill every slot); `server_relay` is on and `_rpc_c2h` has no role guard; repeated `join_intent` rebuilds a full snapshot, unthrottled. Review of 2026-12-22, issues #953, #958.
+
+**Done (2026-12-22).** `src/networking/conn_gate.gd`: a connection has 20 s to prove its key and 10 minutes to enter the
+world (the character screens included), or it is dropped; a receive channel exists only for the packet types the host
+reads, and before the handshake only for the handshake's own. `server_relay` is off, `_rpc_c2h` is read by a host only,
+a joined connection's second `join_intent` is ignored, and a negative or non-numeric sequence number is dropped. Keyed connections that have not joined may hold half the slots (at least 8, and on a small server at most all but one); past that the oldest that waited a minute go, from the address holding the most, and are told why. With the relay off, the host sends `peer_left` so the other clients remove a departed player (protocol 6).
 
 - Dedup only known types, after the handshake, in a bounded map; a handshake/join deadline drops idle peers.
 - `server_relay = false`; `_rpc_c2h` guards the role; one `join_intent` per connection.

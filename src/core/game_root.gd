@@ -263,7 +263,7 @@ var _snapshot_elapsed: float = 0.0
 
 ## Client-side: how long to wait for a snapshot before re-presenting the join
 ## intent, and how many times to do so. The handshake is the only route to an identity and a world, so a
-## lost join_intent (or snapshot) is retried, spaced so a slow host is not flooded, inside SNAPSHOT_TIMEOUT.
+## lost join_intent is retried, spaced so a slow host is not flooded, inside SNAPSHOT_TIMEOUT.
 const HANDSHAKE_RETRY_SECS := 3.0
 const MAX_HANDSHAKE_RETRIES := 3
 var _handshake_elapsed: float = 0.0
