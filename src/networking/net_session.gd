@@ -623,6 +623,10 @@ func _name_trade(t: Dictionary) -> void:
 ## Route a host → client packet. Only host-originated types are handled.
 func _route_h2c(payload: Dictionary) -> void:
 	match str(payload.get("type", "")):
+		"join_dropped":
+			# Phase 389 — the host's join deadline or crowd cap: say why instead of a bare disconnect.
+			if sl._role == sl.Role.CLIENT:
+				_leave("[Networking] the host dropped this connection before it joined", "menu.join.fail_idle")
 		"peer_left":
 			# Phase 389 — another player's connection ended (the host is id 1: losing it is `server_disconnected`).
 			var gone: Variant = payload.get("peer", null)

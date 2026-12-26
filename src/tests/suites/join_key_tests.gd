@@ -267,8 +267,13 @@ func _test_unjoined_cap() -> void:
 	var gate := ConnGate.new()
 	gate.set_slots(20)
 	assert_eq(gate.unjoined_limit, 10, "half the slots")
-	gate.set_slots(4)
+	gate.set_slots(12)
 	assert_eq(gate.unjoined_limit, ConnGate.MIN_UNJOINED, "never fewer than the floor")
+	gate.set_slots(8)
+	assert_eq(gate.unjoined_limit, 7, "but a small server keeps a slot free")
+	gate.set_slots(1)
+	assert_eq(gate.unjoined_limit, 1, "and never none")
+	gate.set_slots(12)
 	var keyed := func(_peer: int) -> bool: return true
 	var joined := func(_peer: int) -> bool: return false
 	for i in ConnGate.MIN_UNJOINED + 2:
@@ -279,6 +284,15 @@ func _test_unjoined_cap() -> void:
 	gate.closed(2)
 	gate.closed(3)
 	assert_eq(gate.overdue(1 << 18, keyed, joined), [], "and nobody at or under it")
+	# Peer 20 is the oldest and alone at its address; the crowd after it shares one.
+	var crowd := ConnGate.new()
+	crowd.set_slots(12)
+	crowd.opened(20, 0)
+	for i in ConnGate.MIN_UNJOINED:
+		crowd.opened(21 + i, 1000 + i)
+	var from := func(peer: int) -> String: return "player" if peer == 20 else "crowd"
+	assert_eq(crowd.overdue(wait, keyed, joined, from), [], "a young crowd does not cost the older player their slot")
+	assert_eq(crowd.overdue(1000 + wait, keyed, joined, from), [21], "the crowded address pays")
 
 func _test_peer_left() -> void:
 	var host := _host()
@@ -289,9 +303,11 @@ func _test_peer_left() -> void:
 	sent.outbox.clear()   # binding announces each identity
 	host._on_peer_disconnected(7)
 	assert_eq(sent.outbox, [], "a connection that never joined had no body to remove")
-	sent.connected = [6]
+	sent.connected = [6, 7]
 	host._on_peer_disconnected(5)
-	assert_eq(sent.outbox, [{ "peer_id": 6, "payload": { "type": "peer_left", "peer": 5 } }], "the others are told")
+	var left := { "type": "peer_left", "peer": 5 }
+	assert_eq(sent.outbox, [{ "peer_id": 6, "payload": left }, { "peer_id": 7, "payload": left }],
+		"the others are told, one still on the character screens included")
 	host.free()
 	var client := NetworkingSlice.new()
 	client._role = NetworkingSlice.Role.CLIENT

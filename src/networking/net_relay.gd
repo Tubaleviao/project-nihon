@@ -523,11 +523,11 @@ func _on_peer_disconnected(id: int) -> void:
 		sl._last_known_timestamps[id] = Time.get_ticks_msec()
 
 ## Phase 389 — with `server_relay` off the engine no longer tells a client that another one left, so the host does:
-## the client runs the same cleanup on `peer_left` (body, menu, held item, gesture, steps). Only a joined peer had a body.
+## the client runs the same cleanup on `peer_left` (body, menu, held item, gesture, steps). Only a joined peer had a body,
+## but every connection may have built it: one still on the character screens receives movement relays too.
 func _tell_peer_left(id: int) -> void:
-	var here: Array = sl._connected_peers()
-	for other: int in sl._player_ids.keys():
-		if other != id and here.has(other):
+	for other: int in sl._connected_peers():
+		if other != id:
 			sl._deliver(other, { "type": "peer_left", "peer": id })
 
 ## Phase 48 — host: `moved` changed position (or is the host avatar), so re-evaluate every

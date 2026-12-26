@@ -8,8 +8,9 @@ const HANDSHAKE_SECONDS := 20.0
 const JOIN_SECONDS := 600.0
 const CHECK_INTERVAL_MS := 250
 ## Keyed connections that have not joined may hold half the slots (never fewer than this many): a fresh key costs
-## nothing, so without a cap they could fill the server for JOIN_SECONDS. Past it the oldest go, but only those
-## that have waited this long, so a crowd reconnecting after a restart is not cut off.
+## nothing, so without a cap they could fill the server for JOIN_SECONDS. A small server keeps one slot free of them.
+## Past the cap the oldest go from the address holding the most, so one address's crowd does not push out a player
+## still creating a character, and only those that have waited this long, so a restart's reconnects are not cut off.
 const MIN_UNJOINED := 8
 const CROWDED_SECONDS := 60.0
 ## Past any counter a client reaches, and still exact as a float (JSON numbers are).
@@ -42,7 +43,7 @@ var _waiting: Dictionary = {}
 var _next_check_ms: int = 0
 
 func set_slots(max_clients: int) -> void:
-	unjoined_limit = maxi(MIN_UNJOINED, max_clients >> 1)
+	unjoined_limit = mini(maxi(MIN_UNJOINED, max_clients >> 1), maxi(1, max_clients - 1))
 
 func opened(peer: int, now: int = Time.get_ticks_msec()) -> void:
 	_waiting[peer] = now
@@ -64,9 +65,10 @@ static func seq_ok(payload: Dictionary) -> bool:
 	var seq: Variant = payload.get("seq", 0)
 	return (seq is int or seq is float) and is_finite(float(seq)) and seq >= 0 and seq < MAX_SEQ
 
-## The connections to drop at `now`: past their deadline, or the oldest keyed ones over `unjoined_limit`. `is_keyed`
-## and `is_joined` take a peer id; a joined peer is no longer watched.
-func overdue(now: int, is_keyed: Callable, is_joined: Callable) -> Array:
+## The connections to drop at `now`: past their deadline, or keyed ones over `unjoined_limit`. `is_keyed`,
+## `is_joined` and `address_of` take a peer id (without the last, every peer has its own address); a joined peer
+## is no longer watched.
+func overdue(now: int, is_keyed: Callable, is_joined: Callable, address_of: Callable = Callable()) -> Array:
 	var out: Array = []
 	var keyed: Array = []   # keyed and still in time, oldest first (the order they connected in)
 	for peer: int in _waiting.keys():
@@ -78,9 +80,31 @@ func overdue(now: int, is_keyed: Callable, is_joined: Callable) -> Array:
 			out.append(peer)
 		elif has_key:
 			keyed.append(peer)
-	for i in keyed.size() - unjoined_limit:
-		if now - int(_waiting[keyed[i]]) >= int(CROWDED_SECONDS * 1000.0):
-			out.append(keyed[i])
+	if keyed.size() > unjoined_limit:
+		out.append_array(_crowded(now, keyed, address_of))
+	return out
+
+## Which of `keyed` (oldest first, more than `unjoined_limit`) to drop.
+func _crowded(now: int, keyed: Array, address_of: Callable) -> Array:
+	var address: Dictionary = {}
+	var held: Dictionary = {}
+	for peer: int in keyed:
+		address[peer] = address_of.call(peer) if address_of.is_valid() else peer
+		held[address[peer]] = int(held.get(address[peer], 0)) + 1
+	var out: Array = []
+	var left := keyed.duplicate()
+	while left.size() > unjoined_limit:
+		var most: int = held.values().max()
+		var victim := 0
+		for peer: int in left:
+			if int(held[address[peer]]) == most and now - int(_waiting[peer]) >= int(CROWDED_SECONDS * 1000.0):
+				victim = peer
+				break
+		if victim == 0:
+			break
+		left.erase(victim)
+		held[address[victim]] -= 1
+		out.append(victim)
 	return out
 
 ## Host, every frame: drop the connections past their deadline. `sl` is the NetworkingSlice.
@@ -90,9 +114,21 @@ func tick(sl: Node) -> void:
 		return
 	_next_check_ms = now + CHECK_INTERVAL_MS
 	var joined := func(peer: int) -> bool: return sl.get_player_id(peer) != ""
-	for peer: int in overdue(now, sl._m2.join_auth.is_keyed, joined):
+	for peer: int in overdue(now, sl._m2.join_auth.is_keyed, joined, sl._m2._peer_address):
 		_waiting.erase(peer)
 		dropped_total += 1
 		sl.Diag.warn("NetworkingSlice: peer %d did not join in time — dropped" % peer)
-		if sl._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and sl._peer.get_peer(peer) != null:
-			sl._peer.disconnect_peer(peer)
+		_drop(sl, peer)
+
+## A keyed peer is a player's client: it is told why, and disconnected once that has left. An unkeyed one just goes.
+func _drop(sl: Node, peer: int) -> void:
+	var host: MultiplayerPeer = sl._peer
+	var close := func() -> void:
+		if is_instance_valid(sl) and is_instance_valid(host) and sl._peer == host \
+				and host.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and host.get_peer(peer) != null:
+			host.disconnect_peer(peer)
+	if not sl._m2.join_auth.is_keyed(peer) or not sl.is_inside_tree():
+		close.call()
+		return
+	sl._deliver(peer, { "type": "join_dropped" })
+	sl.get_tree().create_timer(sl._m2.PROTOCOL_DROP_DELAY + sl._m2._emulated_backlog_s(peer)).timeout.connect(close)
