@@ -205,7 +205,7 @@ func _test_key_box_toast() -> void:
 	var ui: Node = UiScript.new()
 	ui.push_toast("first")   # on screen, so what follows waits in the queue
 	ui._on_system_notice("hud.use.refused.full", [], "")
-	ui._on_system_notice("hud.carcass.done", [1, "x"], "")
+	ui._on_system_notice("hud.carcass.nothing", [], "")
 	assert_eq(ui.toast_queue(), [I18n.t("hud.use.refused.full")] as Array[String], "a use answer is a toast, other chat lines are not")
 	ui.free()
 

@@ -32,7 +32,7 @@ static func due(last_unix: int, now: int, gap: int) -> bool:
 ##
 ## #930: the new snapshot is staged and promoted BEFORE anything is pruned, so a copy that fails (a journal appeared, a
 ## commit ran mid-copy, a disk error) never costs an old snapshot. Once it is in place, prune keeps the policy's picks
-## and drops the oldest over the cap; the new one is the newest and is never dropped. A cap smaller than one snapshot of
+## and thins them to fit the cap (`BackupRules.over_cap`); the new one is never dropped. A cap smaller than one snapshot of
 ## the save can never be met: that run refuses before copying (ERR_OUT_OF_MEMORY with `cap_too_small`), prunes nothing
 ## and leaves every existing snapshot in place.
 static func run(save_dir: String, backups_dir: String, journals: Array, policy: Dictionary, now: int, mid_copy: Callable = Callable()) -> Dictionary:
@@ -69,11 +69,12 @@ static func result_line(r: Dictionary) -> String:
 		return "[Backup] snapshot %s deferred — a save was writing; retried after the next save" % r["stamp"]
 	return "[Backup] snapshot %s failed — %s" % [r["stamp"], error_string(err)]
 
-## The time the automatic schedule counts from at process start (#930): the newest snapshot on disk, never later than
-## `now`. A process that restarts every few minutes then keeps its last good hourly snapshot instead of replacing it
-## with one taken right after each boot.
+## The time the automatic schedule counts from at process start (#930): the newest snapshot on disk that is not stamped
+## later than `now` (a stamp from a clock that was wrong says nothing about when the last one was taken). A process that
+## restarts every few minutes then keeps its last good hourly snapshot instead of replacing it with one taken right
+## after each boot.
 static func seed_last(backups_dir: String, now: int) -> int:
-	return mini(BackupStore.newest_unix(backups_dir), now)
+	return BackupStore.newest_unix(backups_dir, now)
 
 ## Whether `--restore-backup <stamp>` names a snapshot that exists under `backups_dir`.
 static func known_stamp(backups_dir: String, stamp: String) -> bool:

@@ -1,7 +1,9 @@
 extends RefCounted
-## Packets: the network profile (and its `--net-profile` boot apply), the client-to-host router `_route_c2h`, the `send_*` helpers for combat, work, gestures, held items, carcasses and admin, the intent forwarders, the receive-side seq dedup in front of the router, the trade-invite party lookup, the block damage broadcast and block-edit validation (reach check included). Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: state relay and looks (`net_relay.gd`) or the host session (`net_session.gd`).
+## Packets: the network profile (and its `--net-profile` boot apply), the client-to-host router `_route_c2h`, the `send_*` helpers for combat, work, gestures, held items, carcasses and admin, the intent forwarders, the forwarder to the receive-side seq dedup (`net_dedup.gd`), the trade-invite party lookup, the block damage broadcast and block-edit validation (reach check included). Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: state relay and looks (`net_relay.gd`) or the host session (`net_session.gd`).
 ## Planned split: suggested, no phase yet: the timed-work handlers (`_work_claimed`, `_work_intent`, `_refuse_work`, `_log_refusal`) and the edit answers to a net_work.gd.
 
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
+const NetDedup := preload("res://src/networking/net_dedup.gd")   # Phase 397
 const HeldItem := preload("res://src/character/held_item.gd")
 const WorkRefusal := preload("res://src/core/work_refusal.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
@@ -13,9 +15,9 @@ var sl: Node
 ## not keyed.
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 var join_auth: RefCounted
+var gate := preload("res://src/networking/conn_gate.gd").new()   # Phase 389: deadlines and known packet types
 ## Phase 228 — intents dropped because their peer had not completed the key handshake (the net harness reads it).
 var unkeyed_dropped: int = 0
-var _unkeyed_warn_ms: Dictionary = {}
 ## peer -> true while a key refusal's delayed drop is pending (a disconnect erases it, as ENet may reuse the id).
 var _key_refused: Dictionary = {}
 
@@ -78,100 +80,9 @@ func _on_block_edit_intent(action: String, position: Vector3, normal: Vector3, m
 		packet["position"] = sl.WorldPos.to_wire(position)
 	sl._broadcast(packet)
 
-## peer_id -> { budget: metres of travel earned and unspent, msec: last report, pulled: last pull-back }.
-var speed_ledger: Dictionary = {}
-const SPEED_BUDGET_SECONDS := 1.0
-## Phase 235 — `(peer_id) -> bool`: whether only the on-foot cap binds `peer` (no mount or carried body). A client's
-## own respawn (a death is resolved on its client) moves its body with no host teleport behind it, so on foot one jump
-## past `RELOCATE_M` is a relocation, not travel: the ledger starts again from it. Travel at any pace under it (a
-## walker claiming road speed off road) is still judged. Unset: every jump is judged (the mounted and carry caps).
-var peer_relocates: Callable = Callable()
-const RELOCATE_M := 32.0
-## One accepted relocation per peer per this long: a client cannot string 'respawns' together to outrun the cap.
-const RELOCATE_MIN_MSEC := 10000
-var _relocated_msec: Dictionary = {}
-## #474 — a report that arrives after a lag stall may cover the stall's travel, up to this many seconds of it,
-## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
-const SPEED_STALL_SECONDS := 3.0
-const SPEED_PULLBACK_MIN_MS := 250
-## Phase 235 — peer -> { pos: scene Vector3 (chunk-zero frame), msec, pullback }: where the host last teleported the
-## peer, for the ledger. Kept for TELEPORT_ARRIVAL_GRACE_MSEC, longer than the slice's `TELEPORT_PENDING_MSEC`: a client
-## may build the ground it lands on for several seconds before its first report from there, and that arrival is still
-## not travel. Only a report within `TELEPORT_ARRIVED_M` of the host's own target is let through.
-var teleport_arrivals: Dictionary = {}
-const TELEPORT_ARRIVAL_GRACE_MSEC := 15000
-
-## Phase 235 — the host teleported `peer` to `position` ({chunk, local}); `pullback` marks the ledger's own pull-back.
-func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> void:
-	teleport_arrivals[peer] = { "pos": sl.WorldPos.to_scene(position, Vector2i.ZERO), "msec": Time.get_ticks_msec(),
-		"pullback": pullback }
-
-## Issue #426 — the position the host accepts for `peer` when its report outruns `peer_speed_cap`, or null when the
-## report stands (no cap, first report, or within the earned travel budget). The peer is pulled back with a
-## teleport, at most once per SPEED_PULLBACK_MIN_MS. Horizontal travel only.
-func _clamp_to_speed_cap(peer: int, pos: Vector3) -> Variant:
-	if not sl.peer_speed_cap.is_valid() or not sl.has_last_known_state(peer):
-		speed_ledger.erase(peer)
-		return null
-	var cap: float = float(sl.peer_speed_cap.call(peer))
-	if cap <= 0.0:
-		speed_ledger.erase(peer)
-		return null
-	var now := Time.get_ticks_msec()
-	# Phase 235 — a report that has arrived at the spot the host itself just teleported the peer to (a waystone, a
-	# respawn, an admin move) is not travel: the ledger starts again from it. Reports still in flight from before the
-	# teleport, or anywhere else, are judged as usual (so a pull-back's own teleport never lets a cheat through).
-	var pending: Variant = teleport_arrivals.get(peer, null)
-	if pending is Dictionary and now - int(pending["msec"]) > TELEPORT_ARRIVAL_GRACE_MSEC:
-		teleport_arrivals.erase(peer)
-	elif pending is Dictionary and not bool(pending["pullback"]):
-		var target: Vector3 = pending["pos"]
-		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
-			teleport_arrivals.erase(peer)
-			speed_ledger.erase(peer)
-			return null
-	var max_budget: float = cap * SPEED_BUDGET_SECONDS
-	var led: Dictionary = speed_ledger.get(peer, { "budget": max_budget, "msec": now, "pulled": now - SPEED_PULLBACK_MIN_MS })
-	var elapsed := float(now - int(led["msec"])) / 1000.0
-	var limit := maxf(max_budget, cap * minf(elapsed, SPEED_STALL_SECONDS))
-	var budget := minf(float(led["budget"]) + cap * elapsed, limit)
-	led["msec"] = now
-	var from: Vector3 = fold_nearest(sl.get_last_known_state(peer), pos)
-	var gap := Vector2(pos.x - from.x, pos.z - from.z)
-	if gap.length() > RELOCATE_M and peer_relocates.is_valid() and bool(peer_relocates.call(peer)) \
-			and now - int(_relocated_msec.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
-		_relocated_msec[peer] = now
-		speed_ledger.erase(peer)
-		return null
-	if gap.length() <= budget:
-		led["budget"] = budget - gap.length()
-		speed_ledger[peer] = led
-		return null
-	led["budget"] = 0.0
-	var accepted := Vector3(from.x + gap.x / gap.length() * budget, pos.y, from.z + gap.y / gap.length() * budget)
-	if now - int(led["pulled"]) >= SPEED_PULLBACK_MIN_MS:
-		led["pulled"] = now
-		var back: Dictionary = sl.WorldPos.from_world(accepted.x, accepted.y, accepted.z)
-		if sl.send_teleport(peer, back):
-			# Phase 235 — the pull-back's own arrival is not a fresh start: the ledger keeps judging it.
-			note_teleport(peer, back, true)
-	speed_ledger[peer] = led
-	return accepted
-
-## Phase 235 — `from` as the body a client that folded (`PeerWiring.fold_local_player`: the antimeridian lap or a
-## pole) has it: of `from` and its folded twins, the one nearest `pos`. A fold moves the body to the same ground
-## under another name, so travel through it is measured, not the lap.
-static func fold_nearest(from: Vector3, pos: Vector3) -> Vector3:
-	var best := from
-	var best_d := Vector2(pos.x - from.x, pos.z - from.z).length()
-	var lap := Vector3(float(TerrainSlice.circumference_chunks()) * TerrainSlice.CHUNK_METERS, 0.0, 0.0)
-	for twin: Vector3 in [from + lap, from - lap, TerrainSlice.fold_world_vec_like(from, true, 1),
-			TerrainSlice.fold_world_vec_like(from, true, -1)]:
-		var d := Vector2(pos.x - twin.x, pos.z - twin.z).length()
-		if d < best_d:
-			best = twin
-			best_d = d
-	return best
+## Phase 385 — the host's judgement of a peer's reported position (speed, relocations, first report, height).
+const MotionGuard := preload("res://src/networking/motion_guard.gd")
+var motion := MotionGuard.new()
 
 ## Phase 37 — host → one client: a creature struck THIS player. Damage is applied by
 ## the machine that simulates the body (`PlayerSlice` on the peer's own client, which
@@ -195,7 +106,9 @@ func send_creature_killed(peer_id: int, creature_id: String) -> void:
 		return
 	sl._deliver(peer_id, { "type": "creature_killed", "creature": creature_id })
 
-func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> void:
+## `hp` is what the host holds for the peer after this hit (< 0: not said). Its client adopts it, so both see the same
+## death: a respawn's jump (Phase 385) is owed only for a death the host resolved.
+func send_player_damaged(peer_id: int, damage: float, attacker_id: String, hp: float = -1.0) -> void:
 	if sl._role != sl.Role.HOST:
 		sl.Diag.warn("NetworkingSlice: send_player_damaged called on non-host — dropped")
 		return
@@ -203,6 +116,7 @@ func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> vo
 		"type":        "player_damaged",
 		"damage":      damage,
 		"attacker_id": attacker_id,
+		"hp":          hp,
 	})
 
 ## Phase 156 — host → clients in range of `position`: one swing resolved, so each client can animate the
@@ -415,7 +329,7 @@ func _allow_packet(peer_id: int, now_ms: float) -> bool:
 		var last_warn: float = float(sl._rate_warn_ms.get(peer_id, -sl.SEQ_GAP_WARN_INTERVAL_MS))
 		if now_ms - last_warn >= sl.SEQ_GAP_WARN_INTERVAL_MS:
 			sl._rate_warn_ms[peer_id] = now_ms
-			sl.Diag.warn("NetworkingSlice: peer %d exceeded the client packet rate — dropping" % peer_id)
+			ClientInput.warn("rate", "NetworkingSlice: peer %d exceeded the client packet rate — dropping" % peer_id)
 		return false
 	bucket["tokens"] = float(bucket["tokens"]) - 1.0
 	return true
@@ -429,7 +343,7 @@ func refuse_attribute_claim(sender: int, now_ms: float = -1.0) -> void:
 	if now_ms - float(sl._attribute_refusal_warn_ms.get(sender, -sl.MALFORMED_WARN_INTERVAL_MS)) < sl.MALFORMED_WARN_INTERVAL_MS:
 		return
 	sl._attribute_refusal_warn_ms[sender] = now_ms
-	sl.Diag.warn("NetworkingSlice: peer %d sent attribute values — refused (the host owns attributes)" % sender)
+	ClientInput.warn("attributes", "NetworkingSlice: peer %d sent attribute values — refused (the host owns attributes)" % sender)
 
 ## Phase 297 — a join or character-list intent must name this host's protocol. One that does not (an older or newer
 ## client, or one from before Phase 297 that names none) is answered once with `protocol_refused` and the peer is
@@ -454,8 +368,8 @@ func protocol_ok(sender: int, payload: Dictionary) -> bool:
 		_protocol_refused.clear()
 	_protocol_refused[sender] = true
 	refused_total += 1
-	sl.Diag.warn("NetworkingSlice: peer %d speaks protocol %s build '%s', this host %d build '%s' — refused" % [sender,
-		str(claimed).left(16), claimed_version, own, own_version])
+	ClientInput.warn("protocol", "NetworkingSlice: peer %d speaks protocol %s build '%s', this host %d build '%s' — refused" % [sender,
+		ClientInput.clip(claimed), claimed_version, own, own_version])
 	sl._deliver(sender, { "type": "protocol_refused", "protocol": own, "game_version": own_version })
 	if sl.is_inside_tree() and sl._peer != null:
 		var peer: ENetMultiplayerPeer = sl._peer
@@ -505,7 +419,7 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 				out = join_auth.revoke(sender, address, refusal)
 	if out.has("reason"):
 		var reason := str(out["reason"])
-		sl.Diag.warn("NetworkingSlice: peer %d key handshake refused (%s)" % [sender, reason])
+		ClientInput.warn("key_refused", "NetworkingSlice: peer %d key handshake refused (%s)" % [sender, reason])
 		sl._deliver(sender, { "type": "key_refused", "reason": reason })
 		if reason != "keyInUse":
 			_drop_later(sender)
@@ -527,7 +441,7 @@ func _evict_stale(old_peer: int, new_peer: int) -> void:
 	var p: ENetPacketPeer = mp.get_peer(old_peer)
 	if p == null:
 		return
-	sl.Diag.warn("NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
+	ClientInput.warn("key_evict", "NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
 	p.set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
 	mp.disconnect_peer(old_peer)
 
@@ -555,15 +469,10 @@ func _drop_later(sender: int) -> void:
 		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_peer(sender) != null:
 			peer.disconnect_peer(sender))
 
+func peer_known(peer: int) -> bool: return join_auth.is_keyed(peer) or sl.get_player_id(peer) != ""
 func _drop_unkeyed(sender: int, ptype: String) -> void:
 	unkeyed_dropped += 1
-	var now := float(Time.get_ticks_msec())
-	if now - float(_unkeyed_warn_ms.get(sender, -sl.MALFORMED_WARN_INTERVAL_MS)) < sl.MALFORMED_WARN_INTERVAL_MS:
-		return
-	if _unkeyed_warn_ms.size() > 256:
-		_unkeyed_warn_ms.clear()
-	_unkeyed_warn_ms[sender] = now
-	sl.Diag.warn("NetworkingSlice: %s from peer %d before its key handshake — dropped" % [ptype.left(32), sender])
+	ClientInput.warn("unkeyed", "NetworkingSlice: %s from peer %d before its key handshake — dropped" % [ClientInput.clip(ptype), sender])
 
 ## Route a client → host packet. Only client-originated types are accepted;
 ## host-only types sent by a malicious client are dropped and logged.
@@ -575,6 +484,10 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		refuse_attribute_claim(sender)
 		return
 	var ptype := str(payload.get("type", ""))
+	var bad := ClientInput.fault(payload)
+	if bad != "":
+		ClientInput.warn("field", "NetworkingSlice: %s from peer %d has an unusable '%s' — dropped" % [ClientInput.clip(ptype), sender, bad])
+		return
 	if (ptype == "join_intent" or ptype == "roster_intent" or ptype == "key_hello") and not protocol_ok(sender, payload):
 		return
 	if ptype == "key_hello" or ptype == "key_proof":
@@ -582,13 +495,14 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		return
 	# A peer bound to a player is keyed too (a join needs a key); the bound half only lets an in-process caller that
 	# bound a peer directly (`set_player_id`) route its intents.
-	if not join_auth.is_keyed(sender) and sl.get_player_id(sender) == "":
+	if not peer_known(sender):
 		_drop_unkeyed(sender, ptype)
 		return
 	match ptype:
 		"bake_request":
 			sl._m3.bake.on_request(sender, payload)   # Phase 302: bounded and rate-limited there
 		"join_intent":
+			if sl.get_player_id(sender) != "": gate.repeat_joins += 1; return   # Phase 389: one join per connection
 			# Phase 33 — the registry owns resolution; the host answers with player_joined.
 			# Phase 53 — a first join may carry a friend's handle to spawn beside.
 			if sl.player_registry != null and sl.player_registry.has_method("note_friend_code"):
@@ -612,6 +526,9 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 					"confirm": str(payload.get("confirm", "")).left(64),
 				}, sender)
 		"player_moved":
+			# Phase 385 — a keyed connection with no player yet has no body: its report would stand unjudged.
+			if sl.get_player_id(sender) == "":
+				return
 			# Phase 86 — a position that does not decode is refused, not read as the origin: the
 			# previous last-known state stands.
 			# Phase 119 — the packet is decoded and validated here, once, before any consumer
@@ -637,7 +554,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			# (its first report is kept, so it still has a position to be held at).
 			if sl.has_last_known_state(sender) and sl.peer_held.is_valid() and bool(sl.peer_held.call(sender)):
 				return
-			var capped = _clamp_to_speed_cap(sender, pos)
+			var capped = motion.judge(sl, sender, pos)
 			if capped != null:
 				pos = capped
 				exact = {}
@@ -980,9 +897,10 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var ipos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
 			var iexact = sl.WorldPos.pos_from_packet(payload) if payload.has("pk") else {}
-			var inorm = sl._vec3(payload.get("normal", [0, 1, 0]))
-			if not sl._within_reach(sender, ipos, sl.MAX_EDIT_REACH):
-				sl.Diag.warn("NetworkingSlice: block_edit_intent from peer %d is out of reach — dropped" % sender)
+			var inorm: Vector3 = edit_normal(payload)
+			if inorm == Vector3.ZERO or not sl._within_reach(sender, ipos, sl.MAX_EDIT_REACH) \
+					or not sl._within_reach(sender, edited_point(action, ipos, inorm), sl.MAX_EDIT_REACH):
+				ClientInput.warn("edit_reach", "NetworkingSlice: block_edit_intent from peer %d is out of reach — dropped" % sender)
 				_refuse_edit(sender, seq)
 				return
 			_edit_ack = { "peer": sender, "seq": seq, "action": action }
@@ -1004,7 +922,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				if _work_claimed(sender, action, "", ipos, inorm, iexact):
 					GameBus.ground_shape_requested.emit(action, ipos, inorm, sl._actor_id(sender), iexact)
 			else:
-				sl.Diag.error("NetworkingSlice: unknown block_edit_intent action '%s'" % action)
+				ClientInput.warn("edit_action", "NetworkingSlice: unknown block_edit_intent action '%s' from peer %d" % [ClientInput.clip(action), sender])
 			# Nothing applied it (the edit's `block_changed` clears the mark): the prediction is refused (Phase 325: with
 			# the completion check's reason, logged).
 			if not _edit_ack.is_empty():
@@ -1026,7 +944,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				return
 			var tree_id := str(payload.get("tree_id", ""))
 			if not sl._chop_is_in_reach(sender, tree_id):
-				sl.Diag.warn("NetworkingSlice: tree_chop_intent from peer %d is out of reach — dropped" % sender)
+				ClientInput.warn("chop_reach", "NetworkingSlice: tree_chop_intent from peer %d is out of reach — dropped" % sender)
 				return
 			if not _work_claimed(sender, "tree", tree_id, Vector3.ZERO, Vector3.UP, {}):
 				return
@@ -1113,7 +1031,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			# Phase 331: a client cannot know another player's id; "@nearest" asks the host to pick the closest one.
 			var other = raw_other if (raw_other == "@nearest" or (raw_other.begins_with("@peer:") and raw_other.substr(6).is_valid_int())) else sl._named_party(raw_other)   # Phase 330: "@peer:<id>" is the player menu's target
 			if other == "" or other == actor:
-				sl.Diag.warn("NetworkingSlice: trade_start_intent from peer %d names an unusable counterparty — dropped" % sender)
+				ClientInput.warn("trade_party", "NetworkingSlice: trade_start_intent from peer %d names an unusable counterparty — dropped" % sender)
 				return
 			GameBus.trade_start_intent.emit(actor, other)
 		"trade_propose_intent":
@@ -1180,8 +1098,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 		_:
 			# Clients may not send host-authoritative types (block_changed,
 			# inventory_synced, etc.) — drop anything else and log it.
-			sl.Diag.warn("NetworkingSlice: unexpected type '%s' from client %d — dropped" \
-				% [payload.get("type", ""), sender])
+			ClientInput.warn("type", "NetworkingSlice: unexpected type '%s' from client %d — dropped" % [ClientInput.clip(ptype), sender])
 
 ## Drain the emulator queue, delivering due packets via the real RPC.
 func _drain_emulator(now_ms: float = -1.0) -> void:
@@ -1272,6 +1189,20 @@ func forward_barber_intent(kind: String, value: Variant, _player_id: String) -> 
 func _work_host() -> Variant:
 	return sl.get_meta("work_host") if sl.has_meta("work_host") else null
 
+## Phase 385 — an edit's face normal as a unit vector, or ZERO when the payload's is no direction: an edit steps along
+## it (`VoxelEdit._resolve_edit_tile`), so an unclamped one moves the edited tile out of reach. ZERO refuses the edit.
+static func edit_normal(payload: Dictionary) -> Vector3:
+	var raw: Variant = payload.get("normal", [0, 1, 0])
+	var n := MotionGuard.WorldPos.from_wire(raw) if MotionGuard.WorldPos.is_wire(raw) else Vector3.ZERO
+	return n.normalized() if n.is_finite() and absf(n.length() - 1.0) <= NORMAL_SLACK else Vector3.ZERO
+const NORMAL_SLACK := 0.05   # a unit vector's rounding on the wire
+
+## The point whose tile the edit really changes: half a tile along a side face's normal, as `_resolve_edit_tile` steps.
+static func edited_point(action: String, pos: Vector3, normal: Vector3) -> Vector3:
+	if normal.y > 0.5 or not action in ["mine", "place", RoadRules.OP]:
+		return pos
+	return pos + Vector3(normal.x, 0.0, normal.z) * (TerrainSlice.TILE_SIZE * 0.5 * (-1.0 if action == "mine" else 1.0))
+
 ## A completion claim: true only when the sender's own session on this target has run out. No WorkHost wired
 ## refuses (fails closed); `WorkHost.enforce = false` is a test-only switch.
 func _work_claimed(sender: int, kind: String, tree_id: String, pos: Vector3, normal: Vector3, exact: Dictionary) -> bool:
@@ -1287,7 +1218,7 @@ func _work_claimed(sender: int, kind: String, tree_id: String, pos: Vector3, nor
 			str(t.get("stamp", ""))):
 		if not _edit_ack.is_empty():
 			_edit_ack["reason"] = host.claim_refusal(session, t, kind)   # Phase 325: `claimed`, `changed` or `refused`
-		sl.Diag.warn("NetworkingSlice: %s completion from peer %d refused (start check '%s') — dropped" % [kind, sender, str(host.last_refusal)])
+		ClientInput.warn("completion", "NetworkingSlice: %s completion from peer %d refused (start check '%s') — dropped" % [kind, sender, str(host.last_refusal)])
 		return false
 	GameBus.work_anim_changed.emit(sender, "")
 	return true
@@ -1314,17 +1245,17 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 			return
 		pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
 		exact = sl.WorldPos.pos_from_packet(payload) if payload.has("pk") else {}
-		if not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH):
-			_refuse_work(sender, kind, "out_of_reach", pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact)
+		if edit_normal(payload) == Vector3.ZERO or not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH):
+			_refuse_work(sender, kind, "out_of_reach", pos, edit_normal(payload), exact)
 			return
 	else:
 		return
-	var r: Dictionary = host.start(actor, kind, tree_id, pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact, Time.get_ticks_msec() * 0.001)
+	var r: Dictionary = host.start(actor, kind, tree_id, pos, edit_normal(payload), exact, Time.get_ticks_msec() * 0.001)
 	if bool(r["ok"]):
 		GameBus.work_anim_changed.emit(sender, str(r["action"]))   # Phase 281: the host's copy, then peers in range
 		sl._deliver(sender, { "type": "work_started", "key": r["key"], "duration": float(r["duration"]) * (1.0 - host.sessions.resumed(actor)), "action": r["action"], "material": r["material"] })
 	else:
-		_refuse_work(sender, kind, str(r.get("reason", "")), pos, sl._vec3(payload.get("normal", [0, 1, 0])), exact, tree_id)
+		_refuse_work(sender, kind, str(r.get("reason", "")), pos, edit_normal(payload), exact, tree_id)
 
 ## Phase 325 — a dig that cannot be done is refused at its start, with its reason (`WorkRefusal`): no bar fills.
 func _refuse_work(sender: int, kind: String, reason: String, pos: Vector3, normal: Vector3, exact: Dictionary, tree_id: String = "") -> void:
@@ -1402,60 +1333,9 @@ func on_block_changed(action: String, position: Vector3, normal: Vector3, materi
 		_edit_ack = {}
 	sl._broadcast_aoi(packet, position)
 
-## Phase 19 — sequence dedup / gap detection.
-## Uses a per-type sliding window so reordered-but-unseen packets are accepted
-## (returned true) rather than silently dropped. Only true duplicates (the same
-## seq already in the seen window) and packets older than DEDUP_WINDOW behind
-## the frontier are dropped (returned false).
-## Gap warnings are rate-limited to one per second per (peer, type) channel.
+## Phase 397 — the receive-side dedup lives in `net_dedup.gd` (the line cap).
 func _dedup(sender: int, payload: Dictionary) -> bool:
-	if not payload.has("seq"):
-		return true   # legacy packet without seq — accept
-	var seq: int = int(payload["seq"])
-	var ptype: String = str(payload.get("type", "_"))
-	var key: String = "%d:%s" % [sender, ptype]
-
-	if not sl._recv_seen.has(key):
-		sl._recv_seen[key] = {}
-	var seen: Dictionary = sl._recv_seen[key]
-
-	# True duplicate: this exact seq was already accepted in the window.
-	if seen.has(seq):
-		return false
-
-	var last: int = sl._recv_seq.get(key, -1)
-
-	# Phase 256 — a binary layout carries `seq` as a u16: a counter far behind the frontier has wrapped, so
-	# the channel starts a new lap rather than refusing every packet until the sender catches up.
-	if last >= 0 and sl.PacketCodec.has_layout(ptype) and last - seq > sl.PacketCodec.SEQ_MOD / 2:
-		seen.clear()
-		last = -1
-
-	# Too stale: more than DEDUP_WINDOW behind the frontier — cannot reorder.
-	if last >= 0 and seq < last - sl.DEDUP_WINDOW:
-		return false
-
-	# Forward gap (packet loss): log at most once per second per channel.
-	if last >= 0 and seq > last + 1:
-		var now_ms: float = float(Time.get_ticks_msec())
-		var gap_last: float = float(sl._seq_gap_warn_ms.get(key, -sl.SEQ_GAP_WARN_INTERVAL_MS))
-		if now_ms - gap_last >= sl.SEQ_GAP_WARN_INTERVAL_MS:
-			sl.Diag.warn("NetworkingSlice: seq gap — peer %d type '%s' frontier %d got %d" \
-				% [sender, ptype, last, seq])
-			sl._seq_gap_warn_ms[key] = now_ms
-
-	# Mark seen and prune entries beyond the window.
-	seen[seq] = true
-	var cutoff: int = seq - sl.DEDUP_WINDOW
-	for k: int in seen.keys():
-		if k < cutoff:
-			seen.erase(k)
-
-	# Advance the frontier only when this seq is higher.
-	if seq > last:
-		sl._recv_seq[key] = seq
-
-	return true
+	return NetDedup.accept(sl, sender, payload)
 
 ## Resolve the counterparty a client NAMED on a trade invite to the player id it
 ## denotes, or "" when it denotes nothing this host can open a session with.

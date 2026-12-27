@@ -4,6 +4,7 @@ extends RefCounted
 var sl: Node
 var trade_box: VBoxContainer = null
 
+const ChatCommands := preload("res://src/core/chat_commands.gd")
 const AdminPanelScript := preload("res://src/ui/admin_panel.gd")
 const WritingRules := preload("res://src/technology/writing_rules.gd")
 const TechTreeView := preload("res://src/ui/tech_tree_view.gd")
@@ -846,6 +847,7 @@ func open_pause_menu() -> void:
 		sl.pause_menu = sl.PauseMenuScript.new()
 		sl.pause_menu.resume_requested.connect(close_pause_menu)
 		sl.pause_menu.controls_requested.connect(_on_controls_requested)   # Phase 327
+		sl.pause_menu.respawn_requested.connect(_on_respawn_requested)   # Phase 374
 		sl.pause_menu.exit_requested.connect(_on_pause_choice.bind(GameBus.exit_to_menu_requested))
 		sl.pause_menu.quit_requested.connect(_on_pause_choice.bind(GameBus.quit_game_requested))
 		sl._pause_layer.add_child(sl.pause_menu)
@@ -861,6 +863,11 @@ func open_pause_menu() -> void:
 func _on_controls_requested() -> void:
 	close_pause_menu()
 	sl.open_window(sl.WINDOW_CONTROLS)
+
+## Phase 374 — Respawn, confirmed: the menus close and the chat command goes out, so the host applies its own rules.
+func _on_respawn_requested() -> void:
+	close_pause_menu()
+	GameBus.chat_intent.emit("/%s" % ChatCommands.RESPAWN_NAME, "")
 
 func close_pause_menu() -> void:
 	if not sl.is_pause_menu_open():

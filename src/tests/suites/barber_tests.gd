@@ -1,7 +1,7 @@
 extends "res://src/tests/test_support.gd"
 ## Phase 236 — changing a hair style or colour after creation. A style needs scissors (worn by one) and a placed Stylist
-## Bench in reach; a colour needs the matching dye (one used up); the host refuses a missing item, a style away from a
-## bench, and an id or colour outside the creation tables. The Stylist Bench is built at a carpentry bench and placed like
+## Bench in reach; a colour needs the matching dye (one used up) and the bench too; the host refuses a missing item, a
+## change away from a bench, and an id or colour outside the creation tables. The Stylist Bench is built at a carpentry bench and placed like
 ## the other stations. Every Barber label and refusal key exists in both locales.
 
 const BarberSlice := preload("res://src/character/barber_slice.gd")
@@ -9,6 +9,7 @@ const BarberRules := preload("res://src/character/barber_rules.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
 
+const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")
 const UiSliceScript := preload("res://src/ui/ui_slice.gd")
 
 const AT := Vector3(10.5, 2.125, 10.5)
@@ -23,6 +24,7 @@ func register() -> void:
 	_run_test("barber: every dye paints creation colours and every creation colour has a dye", _test_dyes)
 	_run_test("barber: every label and refusal key is in both locales", _test_keys)
 	_run_test("barber: the host rate-limits one player's intents", _test_rate)
+	_run_test("barber: only E at a Stylist Bench opens the window, and walking away closes it", _test_bench_opens)
 	_run_test("barber: the Barber window greys the styles with the reason away from a bench or scissors", _test_window)
 	_run_test("barber: the wire binds the connection's player and a client forwards", _test_wire)
 
@@ -104,9 +106,15 @@ func _test_color() -> void:
 	var dye := BarberRules.dye_for(color)
 	assert_true(dye != "", "the colour has a dye")
 	_give(r, dye, 2)
-	assert_eq(r["b"].resolve("color", color, "p1"), "", "the matching dye changes the colour (no bench needed)")
+	assert_eq(r["b"].resolve("color", color, "p1"), "", "the matching dye changes the colour at a bench")
 	assert_eq(int(_look(r)["hairColor"]), color, "the appearance has the new colour")
 	assert_eq(_count(r, dye), 1, "one dye was used up")
+	# Phase 375 — a dye away from a bench is refused, and nothing is consumed.
+	r["station"]["near"] = false
+	var next: int = CreationRules.color_options().filter(func(c: int) -> bool: return c != color and BarberRules.dye_for(c) == dye)[0]
+	assert_eq(r["b"].resolve("color", next, "p1"), "needs_stylist_bench", "a dye with no bench in reach: refused")
+	assert_eq(_count(r, dye), 1, "the dye is kept")
+	assert_eq(int(_look(r)["hairColor"]), color, "the colour is unchanged")
 	_free(r)
 
 func _test_refusals() -> void:
@@ -161,7 +169,7 @@ func _test_dyes() -> void:
 func _test_keys() -> void:
 	for code: String in BarberRules.REASONS:
 		assert_true(I18nScript.has_key(BarberRules.refusal_key(code)), "%s is in the locale" % code)
-	for key in ["win.barber", "ui.barber_open", "ui.barber_styles", "ui.barber_colors", "barber.ok.style", "barber.ok.color"]:
+	for key in ["win.barber", "ui.barber_styles", "ui.barber_colors", "barber.ok.style", "barber.ok.color"]:
 		assert_true(I18nScript.has_key(key), "%s is in the locale" % key)
 	for item in ["Scissors", "StylistBench"] + BarberRules.dye_items():
 		assert_true(I18nScript.has_key("item.%s.name" % item), "%s has a name" % item)
@@ -173,6 +181,37 @@ func _test_rate() -> void:
 	assert_eq(r["b"].resolve("color", 99, "p1"), "unknown_color", "the first intent is judged")
 	assert_eq(r["b"].resolve("color", 99, "p1"), "rate", "the second one at once is rate-limited")
 	_free(r)
+
+## Phase 375 — the bench is the only way in: no button on the Character sheet; E at a placed bench opens the window and
+## walking out of reach closes it.
+func _test_bench_opens() -> void:
+	var ui := _new_hud_ui()
+	assert_true(ui._ui.find_children("BarberButton", "", true, false).is_empty(), "no Barber button on any window")
+	var stations := StationSlice.new()
+	add_child(stations)
+	ui.station_slice = stations
+	var bench: String = stations.place_station(BarberRules.station(), Vector3(2.0, 0.0, 0.0))
+	ui.open_window(UiSliceScript.WINDOW_BARBER)
+	assert_false(ui.is_window_open(UiSliceScript.WINDOW_BARBER), "no bench used, no Barber window")
+	GameBus.station_window_requested.emit(bench)
+	assert_true(ui.is_window_open(UiSliceScript.WINDOW_BARBER), "E at a Stylist Bench opens the Barber window")
+	assert_false(ui.check_station_reach(Vector3(1.0, 0.0, 0.0)), "in reach it stays")
+	assert_true(ui.check_station_reach(Vector3(200.0, 0.0, 0.0)), "out of reach")
+	assert_false(ui.is_window_open(UiSliceScript.WINDOW_BARBER), "it closes")
+	# Switching between station windows keeps the new station, so walking away still closes it.
+	var desk: String = stations.place_station(CraftCatalog.WRITING_STATION, Vector3(-2.0, 0.0, 0.0))
+	for ids: Array in [[desk, bench, UiSliceScript.WINDOW_BARBER], [bench, desk, UiSliceScript.WINDOW_WRITING]]:
+		GameBus.station_window_requested.emit(ids[0])
+		GameBus.station_window_requested.emit(ids[1])
+		assert_eq(ui.station_id, ids[1], "the switched-to station is remembered")
+		assert_true(ui.check_station_reach(Vector3(200.0, 0.0, 0.0)), "walking away still closes it")
+		assert_false(ui.is_window_open(ids[2]), "closed after a switch")
+	GameBus.station_window_requested.emit(bench)
+	ui._close_all_windows()
+	ui.open_window(UiSliceScript.WINDOW_BARBER)
+	assert_false(ui.is_window_open(UiSliceScript.WINDOW_BARBER), "closing every window forgets the bench")
+	ui.free()
+	stations.free()
 
 func _test_wire() -> void:
 	var n := NetworkingSlice.new()
@@ -203,7 +242,6 @@ func _test_window() -> void:
 	ui._creation_state = { "state": CreationRules.STATE_CREATED, "name": "Mira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": CreationRules.color_options()[0] }
 	var inv := InventorySlice.new()
 	ui.inventory_slice = inv
-	var bench := { "near": false }
 	var win: Control = load("res://src/ui/barber_window.gd").new()
 	win.setup(ui)
 	var rows: Array = win.style_rows()
@@ -217,8 +255,18 @@ func _test_window() -> void:
 	assert_eq(colors.size(), CreationRules.color_options().size(), "every creation colour is listed")
 	assert_true(colors.all(func(r: Dictionary) -> bool: return not bool(r["enabled"])), "no dye: every colour is greyed")
 	assert_true(inv.add_item(BarberRules.dye_for(CreationRules.color_options()[4]), 1), "a dye in the pack")
-	assert_true(win.color_rows().any(func(r: Dictionary) -> bool: return bool(r["enabled"])), "the colours of that dye's family are offered")
-	bench["near"] = false
+	assert_true(win.color_rows().all(func(r: Dictionary) -> bool: return not bool(r["enabled"])), "a dye away from a bench: still greyed (Phase 375)")
+	assert_true(inv.consume_items({ "Scissors": 1 }), "the scissors are put away")
+	assert_eq(win.style_hint_key(), "barber.refused.needs_scissors", "the styles' reason is the scissors again")
+	var stations := StationSlice.new()
+	add_child(stations)
+	var body := PlayerSlice.new()   # not in the tree: it stands at the origin
+	ui.station_slice = stations
+	ui.player_slice = body
+	stations.place_station(BarberRules.station(), Vector3(2.0, 0.0, 0.0))
+	assert_true(win.color_rows().any(func(r: Dictionary) -> bool: return bool(r["enabled"])), "at a bench the colours of that dye's family are offered")
 	win.free()
+	body.free()
+	stations.free()
 	inv.free()
 	ui.free()

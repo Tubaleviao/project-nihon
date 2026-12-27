@@ -55,7 +55,9 @@ const HEIGHT_SCALE := 5.0    # world units peak-to-valley of the small-scale DET
 ## cross the seam as one cell step, and the local river cell is an exact divisor of the circumference.
 ## 19 = Phase 303 boulders: a chunk recorded at this version carries `o` (0 = its boulders are due, 1 = laid by the host as
 ## natural-ground fills, `BouldersRules.chunk_plan`) and the rocky band of each biome has no topsoil. The generator's ground is unchanged.
-const WORLDGEN_VERSION := 19
+## 20 = Phase 388 detail noise of a seed at or past 2^31: the native builder offset its far cells by the 64-bit seed where the GDScript
+## reference uses the noise's 32-bit one, so beyond about 65 km the mesh left `get_height_at` by up to 5 m. Both use the 32-bit seed now.
+const WORLDGEN_VERSION := 20
 ## The first worldgen version whose rivers are the planet bake's; a world recorded earlier keeps the local trace.
 const BAKE_WORLDGEN_VERSION := 14
 ## The first worldgen version whose macro height is the planet bake's; a world recorded at 14 keeps the noise shape.
@@ -224,6 +226,8 @@ static func detail_of(n: FastNoiseLite, x: float, z: float) -> float:
 ## the fabric's; a record without a circumference (pre-238) is 40,000 km with no mask. Main thread, before
 ## any chunk worker builds (the value is a process static).
 static func set_world_circumference(km: float, masked: bool) -> void:
+	if _circumference_cache == circumference_chunks_for_km(km) and WorldShape.mask_enabled() == masked:
+		return   # Phase 387: every snapshot names it, and chunk workers are reading the caches the rest clears
 	_circumference_cache = circumference_chunks_for_km(km)
 	_polar_cache = -1
 	WorldShape.set_mask_enabled(masked)
@@ -270,6 +274,10 @@ static func adopt_record_circumference(rec: Dictionary) -> void:
 ## builds terrain from this seed awaits it (the client's snapshot handler does), so no chunk is built from the
 ## local river trace while the bake runs.
 func set_world_seed(seed_v: int, with_bake: bool = true, bake_macro: bool = true, world_version: int = -1, async_bake: bool = false) -> void:
+	var key := [seed_v, with_bake, bake_macro, world_version, circumference_chunks(), WorldShape.mask_enabled()]
+	if key == _adopted_key and _adoption_stands(seed_v):
+		return
+	_adopted_key = key
 	_world_seed = seed_v
 	seed_adopted = true
 	_corner_mutex.lock()
@@ -277,6 +285,21 @@ func set_world_seed(seed_v: int, with_bake: bool = true, bake_macro: bool = true
 	_corner_mutex.unlock()
 	_noise.seed = seed_v
 	_adopt_planet_bake(seed_v, with_bake, bake_macro, world_version, async_bake)
+
+## Phase 387 — what the last `set_world_seed` adopted. Every re-scope snapshot repeats the call; the same identity again
+## is no work, so nothing the chunk workers read is cleared under them.
+var _adopted_key: Array = []
+
+## True while that adoption is still in force: the noise is its seed's, its bake is running or in use (and still the file
+## on disk: a fetched one may have replaced it), or it wanted none and none is installed.
+func _adoption_stands(seed_v: int) -> bool:
+	if _noise.seed != seed_v or _world_seed != seed_v:
+		return false
+	if bake_pending:
+		return true
+	if _bake_hash == "":
+		return _bake_plan.is_empty() and not Hydrology.has_any_bake()
+	return Hydrology.has_bake(seed_v) and local_bake_hash(_bake_plan) in ["", _bake_hash]
 
 ## Phase 245 — the planet bake for this seed: read from `user://bake/` when its hash checks out, else baked
 ## now (about 6 s natively) and saved, then handed to `Hydrology` so the rivers are the baked ones. A client
@@ -313,14 +336,16 @@ func _adopt_planet_bake(seed_v: int, with_bake: bool = true, bake_macro: bool = 
 	if plan.is_empty():   # an older, larger planet keeps the local river trace
 		return
 	_bake_plan = plan
-	if async_bake and not FileAccess.file_exists(str(plan.path)):
+	if async_bake:   # Phase 387: a file already on disk is read, hashed and parsed on the worker too
 		if begin_bake_async(plan, bake_macro):
 			return
 	_install_bake(plan, seed_v, circ, bake_macro)
 
 ## Phase 302 — the host's boot has usually baked this file off the main thread already (`BakeBoot`): a read.
 func _install_bake(plan: Dictionary, seed_v: int, circ: float, bake_macro: bool) -> void:
-	var r := PlanetBake.ensure(str(plan.path), seed_v, int(plan.w), int(plan.h), circ, PlanetBake.RIVER_FLOW, "", Callable(), int(plan.version))
+	_publish_bake(PlanetBake.ensure(str(plan.path), seed_v, int(plan.w), int(plan.h), circ, PlanetBake.RIVER_FLOW, "", Callable(), int(plan.version)), seed_v, circ, bake_macro)
+
+func _publish_bake(r: Dictionary, seed_v: int, circ: float, bake_macro: bool) -> void:
 	Hydrology.use_bake(seed_v, r.bake, circ, bake_macro)
 	_bake_hash = str(r.hash)
 	_bake_dict = r.bake
@@ -360,14 +385,17 @@ func _process(_delta: float) -> void:
 			_orphan_jobs.remove_at(i)
 		i -= 1
 
-## The finished job's file is read in a blink and installed; then `bake_adopted` fires.
+## The finished job's bake is installed; then `bake_adopted` fires.
 func _finish_bake_job() -> void:
 	var job := _bake_job
 	_bake_job = null
-	job.finish()
+	var r := job.finish()
 	bake_pending = false
 	var plan := _bake_plan
-	_install_bake(plan, int(plan.seed), float(plan.circ), _bake_macro)
+	if (r.get("bake", {}) as Dictionary).is_empty():
+		_install_bake(plan, int(plan.seed), float(plan.circ), _bake_macro)
+	else:
+		_publish_bake(r, int(plan.seed), float(plan.circ), _bake_macro)
 	bake_adopted.emit()
 
 ## A new seed while a bake runs: its job's result is not wanted (the worker finishes and saves its file, which a later
@@ -462,6 +490,7 @@ func has_bake_macro() -> bool:
 ## (the stable-world rule), and a client follows a host that has no bake.
 func release_planet_bake() -> void:
 	Hydrology.clear_bake(_world_seed)
+	_adopted_key = []
 	_bake_hash = ""
 	_bake_dict = {}
 	_bake_plan = {}

@@ -12,6 +12,9 @@ func register() -> void:
 	_run_test("death: no client-reported landing exists to trust", _test_landing_is_host_only)
 	_run_test("death: a body lands on the ground below it, a bigger attacker throws further, no instance no push", _test_landing_ground_size_unresolved)
 	_run_test("death: the clip follows the hit direction", _test_variant_by_direction)
+	_run_test("death: a four-legged or long body only rolls onto a side, away from the blow (Phase 377)", _test_side_kinds)
+	_run_test("death: the side clips end lying flat, on the named side (Phase 377)", _test_side_clips_lie_flat)
+	_run_test("death: a rig without the side clips falls back, and a fresh carcass lies on its side (Phase 377)", _test_side_fallbacks)
 	_run_test("death: every rig has the variants and ends lying on the ground", _test_rigs_end_grounded)
 	_run_test("death: a creature model falls to its landing and plays the variant", _test_visuals_fall_and_variant)
 	_run_test("death: the corpse lifetime is the fabric's corpseSeconds, else the constant", _test_corpse_lifetime)
@@ -132,6 +135,94 @@ func _test_variant_by_direction() -> void:
 	assert_eq(DeathPush.variant(Vector3.ZERO, 0.0), "death", "no direction, plain death")
 
 
+## Phase 377 — four-legged and long bodies only roll onto a side, away from the blow.
+func _test_side_kinds() -> void:
+	for cid: String in GameData.CREATURES:
+		var kind := CreatureVisuals.skeleton_kind(cid)
+		assert_true(kind != "", "%s names its skeleton" % cid)
+		if not DeathPush.SIDE_KINDS.has(kind):
+			assert_eq(DeathPush.variant(Vector3(0, 0, -1), 0.0, kind), "death_forward", "%s keeps the old variants" % kind)
+			continue
+		for i in 16:
+			var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0)
+			for yaw: float in [0.0, 1.0, PI]:
+				assert_true(DeathPush.variant(dir, yaw, kind) in ["death_side_left", "death_side_right"], "%s: only a side" % kind)
+		assert_eq(DeathPush.variant(Vector3(-1, 0, 0), 0.0, kind), "death_side_left", "hit from its right it falls to the left")
+		assert_eq(DeathPush.variant(Vector3(1, 0, 0), 0.0, kind), "death_side_right", "hit from its left, to the right")
+		assert_eq(DeathPush.variant(Vector3(-1, 0, 0), PI, kind), "death_side_right", "turned about, the other way")
+		assert_eq(DeathPush.variant(Vector3.ZERO, 0.0, kind), "death_side_right", "no hit direction: its right side")
+	for kind: String in DeathPush.SIDE_KINDS:
+		assert_true(GameData.CREATURES.values().any(func(r: Resource) -> bool: return str(r.get("skeleton")) == kind), "%s is a fabric kind" % kind)
+
+
+## Phase 377 — at the end of each side clip the body lies flat: Root rolled 80 to 95 degrees with no pitch, every bone
+## on the ground or within the body's own width of it.
+func _test_side_clips_lie_flat() -> void:
+	for cid: String in GameData.CREATURES:
+		if not DeathPush.SIDE_KINDS.has(CreatureVisuals.skeleton_kind(cid)):
+			continue
+		var root := AssetOverlay.load_rig_scene("models/creatures/%s.glb.raw" % cid)
+		assert_true(root != null, "%s loads" % cid)
+		if root == null:
+			continue
+		var player := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var skeleton := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		for side: Array in [["death_side_left", -1.0], ["death_side_right", 1.0]]:
+			var clip: String = side[0]
+			assert_true(player.has_animation(clip), "%s has %s" % [cid, clip])
+			if not player.has_animation(clip):
+				continue
+			var low := _lowest_bone_at_end(player.get_animation(clip), skeleton)
+			var pose := _pose_of(skeleton, skeleton.find_bone("Root")).basis.orthonormalized()
+			var pitch := rad_to_deg(asin(clampf((pose * Vector3.FORWARD).y, -1.0, 1.0)))
+			var roll := rad_to_deg((pose * Vector3.UP).angle_to(Vector3.UP))
+			assert_true(absf(pitch) < 10.0, "%s %s: pitch %.1f" % [cid, clip, pitch])
+			assert_true(roll >= 80.0 and roll <= 95.0, "%s %s: roll %.1f" % [cid, clip, roll])
+			assert_true((pose * Vector3.UP).x * float(side[1]) > 0.9, "%s %s: onto the named side (up %s)" % [cid, clip, pose * Vector3.UP])
+			var high := -INF
+			var front := INF
+			var back := -INF
+			for i in skeleton.get_bone_count():
+				var at := _pose_of(skeleton, i).origin
+				high = maxf(high, at.y)
+				front = minf(front, at.z)
+				back = maxf(back, at.z)
+			assert_true(low >= -0.05 and low <= 0.15, "%s %s: the lowest bone is at %.3f m" % [cid, clip, low])
+			assert_true(high - low <= 0.4 * (back - front), "%s %s: %.2f m high over %.2f m of body" % [cid, clip, high - low, back - front])
+		root.free()
+
+
+## A carcass with no dying model to adopt lies on its side too, and a rig with the one old side clip plays that.
+func _test_side_fallbacks() -> void:
+	var tree := AnimationTree.new()
+	tree.set_meta("clips", { "death": true, "death_side": true })
+	assert_eq(RigTree.set_death_clip(tree, "death_side_left"), "death_side", "a rig with one side clip plays it")
+	tree.set_meta("clips", { "death": true })
+	assert_eq(RigTree.set_death_clip(tree, "death_side_left"), "death", "a rig with none plays plain death")
+	tree.free()
+	var cr := CreatureSlice.new()
+	add_child(cr)
+	var node: Node3D = cr.visuals().corpse_model("GraywolfPack")
+	assert_true(node != null, "a corpse model")
+	if node != null:
+		add_child(node)
+		var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		assert_eq(str(player.assigned_animation), "death_side_right", "it holds the side pose")
+		node.free()
+	cr.free()
+
+
+## A bone's pose in the skeleton's frame, from the poses just set. Outside the tree `get_bone_global_pose` keeps the
+## first clip's answer, so a loop over clips would judge that one again and again.
+func _pose_of(skeleton: Skeleton3D, bone: int) -> Transform3D:
+	var t := skeleton.get_bone_pose(bone)
+	var up := skeleton.get_bone_parent(bone)
+	while up >= 0:
+		t = skeleton.get_bone_pose(up) * t
+		up = skeleton.get_bone_parent(up)
+	return t
+
+
 ## Lowest bone height (m) with every bone of `skeleton` posed at the last key of `anim`.
 func _lowest_bone_at_end(anim: Animation, skeleton: Skeleton3D) -> float:
 	skeleton.reset_bone_poses()
@@ -147,7 +238,7 @@ func _lowest_bone_at_end(anim: Animation, skeleton: Skeleton3D) -> float:
 				skeleton.set_bone_pose_position(bone, anim.track_get_key_value(t, last))
 	var lowest := INF
 	for i in skeleton.get_bone_count():
-		lowest = minf(lowest, skeleton.get_bone_global_pose(i).origin.y)
+		lowest = minf(lowest, _pose_of(skeleton, i).origin.y)
 	return lowest
 
 
@@ -165,12 +256,14 @@ func _test_rigs_end_grounded() -> void:
 			continue
 		var player := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var skeleton := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-		for clip in ["death", "death_back", "death_forward", "death_side"]:
+		var sided := DeathPush.SIDE_KINDS.has(CreatureVisuals.skeleton_kind(key.get_file().get_slice(".", 0)))
+		for clip in ["death"] + (["death_side_left", "death_side_right"] if sided else ["death_back", "death_forward", "death_side"]):
 			assert_true(player.has_animation(clip), "%s has %s" % [key, clip])
 			if not player.has_animation(clip):
 				continue
 			var low := _lowest_bone_at_end(player.get_animation(clip), skeleton)
-			assert_true(absf(low) <= 0.05, "%s: %s ends %.3f m from the ground (needs 0.05)" % [key, clip, low])
+			# A bone runs inside its limb: the body rests on its skin, the lowest bone up to half a limb above.
+			assert_true(low >= -0.05 and low <= 0.15, "%s: %s ends %.3f m from the ground (needs -0.05 to 0.15)" % [key, clip, low])
 			checked += 1
 		root.free()
 	assert_true(checked >= 8, "the death clips of the player and the creatures were checked (%d)" % checked)
@@ -189,7 +282,7 @@ func _test_visuals_fall_and_variant() -> void:
 	cr._instances["w0"]["state"] = "dead"
 	CreatureSlice._store_pos(cr._instances["w0"], {"chunk": Vector2i.ZERO, "local": Vector3(11.0, 0.0, 0.0)})
 	vis._update_model("w0", cr._instances["w0"], 0.016)
-	assert_eq(str(m["tree"].get_meta("death_clip", "")), "death_side", "a sideways throw plays death_side")
+	assert_eq(str(m["tree"].get_meta("death_clip", "")), "death_side_right", "a throw to its right rolls it onto its right side (Phase 377)")
 	var node: Node3D = m["node"]
 	assert_true(node.position.x < 11.0 and node.position.x >= 10.0, "mid-fall the body is between start and landing")
 	assert_true(node.position.y > 0.0, "and above the ground on the arc")

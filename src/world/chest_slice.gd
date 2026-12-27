@@ -11,6 +11,8 @@ extends Node
 ## reach, opened or not). Only an owner changes the mode. A clan chest or door whose clan has no members left
 ## opens for anyone (`Structure.ownership.abandonedClan`); a clan that disbands hands its chests and doors to
 ## its last member (`clan_disbanded`). A door's access is what `ChestWiring` opens its collision for.
+## Phase 391 — rights follow the clan, not the placer: whoever leaves loses them at once, with the chest open or
+## not, and taking a clan's chest or door down (`pickup_refusal`) needs the role `ChestsAndDoors.clanPickup` names.
 ##
 ## Breaking: a hit takes `StructureRules.hit_damage` (the held tool's method against the lock material,
 ## slowed while every owner is offline) off the lock's durability (`ChestRules.lock_durability`). At zero the
@@ -172,6 +174,20 @@ func may_open(player_id: String, id: String) -> bool:
 			if clan != "" and clan == _owner_clan(l):
 				return true
 	return not ChestRules.holds_items(str(l["type"])) and _may_enter_under(pid, l)
+
+## Phase 391 — why `player_id` may not take `id` down: a private one is its owner's, a clan's needs the clan
+## role with `ChestRules.clan_pickup()` whoever placed it, and an abandoned clan's keeps no one out.
+func pickup_refusal(player_id: String, id: String) -> String:
+	var l: Dictionary = _locks.get(id, {})
+	if l.is_empty():
+		return "no_station"
+	if _abandoned(l):
+		return "" if _pid(player_id) != "" else "not_owner"
+	if not is_owner(player_id, id):
+		return "not_owner"
+	if str(l["kind"]) == "clan" and not bool(clans.may(_pid(player_id), ChestRules.clan_pickup())):
+		return "clan_role"
+	return ""
 
 ## The clan a chest or door belongs to: a clan's own, else its private owner's clan ("" for none).
 func _owner_clan(l: Dictionary) -> String:
@@ -537,8 +553,8 @@ func tick(delta: float) -> void:
 		GameBus.lock_pick_resolved.emit(pid, id, "", false)
 	for pid: String in _open.keys():
 		var id := str(_open[pid])
-		if not _locks.has(id) or not _within(pid, id):
-			close(pid)
+		if not _locks.has(id) or not _within(pid, id) or not may_open(pid, id):
+			close(pid)   # walked away, or lost the right to it (left the clan, the mode changed)
 	for id: String in _grants.keys():
 		var g: Dictionary = _grants[id]
 		for pid: String in g.keys():
@@ -613,7 +629,7 @@ func view(player_id: String) -> Dictionary:
 	var pid := _pid(player_id)
 	var id := str(_open.get(pid, ""))
 	var l: Dictionary = _locks.get(id, {})
-	if l.is_empty():
+	if l.is_empty() or not may_open(pid, id):
 		return {}
 	return { "id": id, "type": str(l["type"]), "kind": str(l["kind"]), "mode": str(l["mode"]), "owner": is_owner(pid, id),
 		"items": (l["items"] as Dictionary).duplicate(), "used": used_stacks(id), "capacity": ChestRules.capacity_stacks(str(l["type"])),

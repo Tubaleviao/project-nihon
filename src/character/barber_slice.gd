@@ -1,7 +1,7 @@
 extends Node
 ## Barber slice (Phase 236) — changing a hair style or colour after creation. A style needs scissors in the pack (worn
-## by one) and a placed Stylist Bench within station reach; a colour needs the dye of its colour family (one is used
-## up). The host decides everything: who acts is the intent's bound player, the bench is found from the host's own
+## by one), a colour the dye of its colour family (one is used up), and both a placed Stylist Bench within station
+## reach (Phase 375). The host decides everything: who acts is the intent's bound player, the bench is found from the host's own
 ## view of where that player stands, and the style or colour must be one the creation screen offers (for a style, one
 ## of the player's own gender). The change is written into the character's creation record, so it is saved with it and
 ## `player_look_changed` tells everyone in range.
@@ -95,6 +95,8 @@ func _apply(kind: String, value: Variant, player_id: String) -> String:
 			var dye := BarberRules.dye_for(color)
 			if inv == null or dye == "" or int(inv.get_item_count(dye)) < 1:
 				return "needs_dye"
+			if not _near_bench(player_id):
+				return "needs_stylist_bench"
 			if not inv.consume_items({ dye: 1 }):
 				return "needs_dye"
 			next["hairColor"] = color

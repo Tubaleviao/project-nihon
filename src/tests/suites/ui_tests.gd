@@ -990,7 +990,6 @@ func _test_ui_no_glyph_for_any_holdable() -> void:
 		assert_true(inv.add_item(str(id), 3), "%s fits the fixture bag" % id)
 		offer[str(id)] = 1
 	market.set_party_inventory("player", inv)
-	market.max_per_seller = ids.size()
 	market.max_per_seller = ids.size()   # one of everything, past a player's cap (Phase 390)
 	for id in ids:
 		assert_true(market.list_item("player", str(id), 1, 2.0) != "", "%s lists on the market" % id)
@@ -1099,8 +1098,8 @@ func _test_hud_hotbar_pure() -> void:
 		assert_false(_HotbarScript.bind_allowed(k), "game key %d cannot be a shortcut" % k)
 	for k in [KEY_F7, KEY_F5, KEY_0, KEY_I, KEY_K]:
 		assert_true(_HotbarScript.bind_allowed(k), "key %d may be a shortcut" % k)
-	for k in [KEY_X, KEY_Z]:
-		assert_false(_HotbarScript.bind_allowed(k), "harvest and carry keys %d cannot be a shortcut" % k)
+	assert_false(_HotbarScript.bind_allowed(KEY_Z), "the carry key cannot be a shortcut")
+	assert_true(_HotbarScript.bind_allowed(KEY_X), "X is free since E skins (Phase 371)")
 	var binds := []
 	for i in 18:
 		binds.append(0)

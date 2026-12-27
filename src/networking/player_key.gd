@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## PlayerKeyIdentity (Phase 227): a player is a public key (ed25519). The client makes its key on first boot in
 ## `user://identity/` (PlayerKeyIdentity.privateKey) and reuses it after that; the private seed never leaves this
-## machine. The file is made owner-only while still empty and renamed into place (`HostKey.save_owner_only`).
+## machine. The file is created owner-only and renamed into place (`HostKey.save_owner_only`).
 ## Losing the file means a new player on every host, as losing a save does. An unreadable file is moved aside to
 ## `player_key.json.bad-<unix time>` (it may still be the player's identity, which they can put back) and a new key
 ## is made.

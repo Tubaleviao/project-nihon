@@ -57,6 +57,12 @@ expect('the shovel can do every op', (d) => { d.brushes.StoneShovel.ops = ['dig'
   console.log(`${ok ? 'ok  ' : 'FAIL'} the real table: shovels have all four ops, picks and hands only dig`);
   if (!ok) failed++;
 }
+// Phase 370 — the items one dig gives are capped per tool category.
+expect('soil counted by the slab floods the pack and fails', (d) => { delete d.unitVolume.overrides.Soil; }, /StoneShovel gives 56\.5 Soil a dig at 0\.75 m, over maxItemsPerDig 2 \(novice\)/);
+expect('a larger shovel radius over the cap fails', (d) => { d.brushes.StoneShovel.radius = 1.0; }, /StoneShovel gives .* over maxItemsPerDig 2 \(novice\)/);
+expect('a larger radiusCap over the cap fails', (d) => { d.radiusCap = 2.0; }, /StoneShovel gives .* a dig at 2 m, over maxItemsPerDig 10 \(cap\)/);
+expect('a larger pick radius over the cap fails', (d) => { d.brushes.StonePick.radius = 0.6; }, /StonePick gives .* over maxItemsPerDig 17 \(novice\)/);
+expect('a category with no cap fails', (d) => { delete d.maxItemsPerDig.shovel; }, /maxItemsPerDig\.shovel must be/);
 expect('an unknown op fails', (d) => { d.brushes.StoneShovel.ops.push('tamp'); }, /ops "tamp" is not one of/);
 expect('a missing ops list fails', (d) => { delete d.brushes.hands.ops; }, /hands\.ops must be a list/);
 expect('a duplicate op fails', (d) => { d.brushes.StoneShovel.ops.push('fill'); }, /ops lists "fill" twice/);

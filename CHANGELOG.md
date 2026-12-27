@@ -5,6 +5,10 @@ Every release of Project Nihon, newest first. The version is `application/config
 (`tools/check_changelog.sh`). The release checklist is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releasing).
 Phase numbers point at [ROADMAP.md](ROADMAP.md) and [docs/roadmap-history/](docs/roadmap-history/README.md).
 
+## Unreleased
+
+**No macOS build.** Releases ship Linux and Windows only.
+
 ## v0.4.0
 
 The fifth and sixth playtest sets (Phases 304–318), plus boats, roads, fishing and a terrain sweep.

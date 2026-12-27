@@ -9,6 +9,8 @@ extends Node
 ##         loose_regrown(id)                    — host → client state
 ##   OUT : loose_pick_requested                 — client → host
 ##         loose_picked / loose_regrown         — host authoritative
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
+const Gathered := preload("res://src/chat/gathered.gd")
 const NewcomerGrounds := preload("res://src/world/newcomer_grounds.gd")
 const StoneTools := preload("res://src/world/stone_tools.gd")
 const SpawnFinder := preload("res://src/world/spawn_finder.gd")
@@ -441,6 +443,7 @@ func pick(id: String, player_id: String = "") -> Dictionary:
 	var units := WorkSkills.forage_units(player_registry, player_id, 1, forage_roll(id, regrow_at)) if foraged else 1
 	if inv == null or not inv.has_method("add_item"):
 		return { "success": false, "reason": "no_inventory" }
+	var grown := units
 	if not inv.add_item(kind, units):
 		# A bonus unit that does not fit must not cost the pick: take the base unit when only it fits.
 		if units <= 1 or not inv.add_item(kind, 1):
@@ -451,6 +454,7 @@ func pick(id: String, player_id: String = "") -> Dictionary:
 	if foraged:
 		WorkSkills.grant(player_registry, player_id, WorkSkills.gather_row("plant"))   # #646 — foraging grows Foraging
 	_push_inventory(player_id, inv)
+	Gathered.tell(player_id, "pickup", { kind: units }, { kind: grown - units })   # Phase 372: a bonus unit that did not fit is said
 	GameBus.loose_picked.emit(id, regrow_at)
 	_broadcast_state({ "type": "loose_picked", "id": id, "regrow_at": regrow_at })
 	if render_visuals:
@@ -504,7 +508,7 @@ func _on_pick_requested(id: String, player_id: String) -> void:
 	if is_authoritative:
 		var res := pick(id, player_id)
 		if not bool(res["success"]):
-			Diag.warn("[Loose] pick of %s by '%s' refused: %s" % [id, player_id, str(res["reason"])])
+			ClientInput.warn("loose_pick", "[Loose] pick of %s by '%s' refused: %s" % [ClientInput.clip(id), player_id, str(res["reason"])])
 			_tell(player_id, "hud.loose.refused." + str(res["reason"]))
 	elif networking != null and networking._role == networking.Role.CLIENT:
 		# The actor is dropped on purpose: the host binds it to the connection (a client naming one is only a claim).
@@ -529,7 +533,7 @@ func _on_pick_intent(peer: int, id: String) -> void:
 	if networking._within_reach(peer, Vector3(xz.x, y, xz.y), reach):
 		GameBus.loose_pick_requested.emit(id, actor)
 	else:
-		Diag.warn("[Loose] pick intent for %s from peer %d is out of reach — dropped" % [id, peer])
+		ClientInput.warn("loose_reach", "[Loose] pick intent for %s from peer %d is out of reach — dropped" % [ClientInput.clip(id), peer])
 		_tell(actor, "hud.loose.refused.out_of_reach")
 
 ## A keyed line for `player_id` alone ("" = this machine's player, named by its id: an empty target is a

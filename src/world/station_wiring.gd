@@ -22,7 +22,7 @@ const MAX_STATIONS := 4096
 ## Seconds between two pick-ups of one player.
 const PICK_GAP_SEC := 0.25
 ## The reasons a notice exists for (`placing.refused.<reason>`); anything else is shown as `blocked`.
-const REASONS := ["bad_args", "no_item", "far", "blocked", "cap", "not_owner", "no_station", "full"]
+const REASONS := ["bad_args", "no_item", "far", "blocked", "cap", "not_owner", "clan_role", "no_station", "full"]
 
 var _last_place: Dictionary = {}
 var _last_pick: Dictionary = {}
@@ -47,6 +47,8 @@ func _connect_all() -> void:
 	connect_bus(GameBus.station_placed, _on_station_placed)
 	connect_bus(GameBus.station_removed, _on_station_removed)
 	connect_bus(GameBus.station_synced, _on_station_synced)
+	connect_bus(GameBus.player_joined, _on_player_joined)
+	connect_bus(GameBus.clans_changed, _on_clans_changed)
 
 # --- intents ---------------------------------------------------------------------------------------------
 
@@ -137,27 +139,40 @@ func _place_paid(pid: String, type: String, item_id: String, offset: Vector3, in
 		return "blocked"
 	return ""
 
-## How many placed stations `pid` owns.
+## How many placed stations `pid` owns. A chest or door they placed for a clan they have left is not theirs to
+## take down, so it does not count against them (Phase 391).
 func owned_count(pid: String) -> int:
 	var n := 0
 	for s: Dictionary in root._station.get_all_stations():
-		if str(s.get("owner", "")) == pid:
+		if str(s.get("owner", "")) == pid and _lock_refusal(str(s["id"]), pid) != "not_owner":
 			n += 1
 	return n
 
+## Phase 391 — a chest's or door's own answer to a pick-up (`ChestSlice.pickup_refusal`: a clan's belongs to the
+## clan, not its placer), or null for a station that is neither.
+func _lock_refusal(station_id: String, pid: String) -> Variant:
+	if root._chests == null or not root._chests.has_lock(station_id):
+		return null
+	return root._chests.pickup_refusal(pid, station_id)
+
 ## Why `pid`, standing at `here` (null when unknown), may not pick up the station `st`: "" when they may.
-static func pickup_refusal(st: Dictionary, pid: String, here: Variant, reach: float) -> String:
+## `lock` is a chest's or door's own answer (`_lock_refusal`), which replaces the placer rule; null for the rest.
+static func pickup_refusal(st: Dictionary, pid: String, here: Variant, reach: float, lock: Variant = null) -> String:
 	if st.is_empty():
 		return "no_station"
-	var owner := str(st.get("owner", ""))
-	if owner == "" or owner != pid:
-		return "not_owner"
+	if lock is String:
+		if lock != "":
+			return lock
+	else:
+		var owner := str(st.get("owner", ""))
+		if owner == "" or owner != pid:
+			return "not_owner"
 	if not (here is Vector3) or (here as Vector3).distance_to(st["position"]) > reach:
 		return "far"
 	return ""
 
-## Host: the owner of `station_id`, within reach, takes it down and gets its item back. A chest spills what it
-## holds (ChestsAndDoors' `spillsOnDestroy`: `station_removed` -> `ChestSlice.forget`).
+## Host: the owner of `station_id` (for a clan's chest or door, a member whose role allows it), within reach,
+## takes it down and gets its item back. A chest spills what it holds (ChestsAndDoors' `spillsOnDestroy`: `station_removed` -> `ChestSlice.forget`).
 func pick_up(pid: String, station_id: String) -> String:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(_last_pick.get(pid, -1.0e12)) < PICK_GAP_SEC:
@@ -166,7 +181,7 @@ func pick_up(pid: String, station_id: String) -> String:
 	if _last_pick.size() > 4096:
 		_last_pick.clear()
 	var st: Dictionary = root._station.get_station(station_id)
-	var why := pickup_refusal(st, pid, _pos(pid), StationRules.pickup_reach())
+	var why := pickup_refusal(st, pid, _pos(pid), StationRules.pickup_reach(), _lock_refusal(station_id, pid))
 	if why != "":
 		return why
 	var item: String = root._station.placement_item(str(st["type"]))
@@ -199,11 +214,107 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 
 # --- the stations on every machine -----------------------------------------------------------------------
 
+## Phase 376 — the local player's own placed stations, the bed apart (`bed_synced` tells where that is):
+## [{ type, pos: {chunk, local} }]. `_own_rev` moves when the list does.
+var _own: Array = []
+var _own_rev: int = 0
+## Host: what each remote player was last told, and whether a station came or went since.
+var _own_sent: Dictionary = {}
+var _own_dirty: bool = true
+
+func own_stations() -> Array:
+	return _own
+
+func own_revision() -> int:
+	return _own_rev
+
+## Host: a player who left a clan no longer owns what they placed for it: the lists are looked at again (Phase 391).
+func _on_clans_changed() -> void:
+	_own_dirty = true
+
+## Host: { player id: [wire entry] } of every placed station but the beds, and but the chests and doors placed for
+## a clan their placer has left (as `owned_count`).
+func _owned_by_player() -> Dictionary:
+	var out: Dictionary = {}
+	var bed := str(root._station._bed_rules().get("stationType", ""))
+	for e: Dictionary in root._station.get_station_data():
+		var owner := str(e.get("owner", ""))
+		if owner == "" or str(e["type"]) == bed or _lock_refusal(str(e["id"]), owner) == "not_owner":
+			continue
+		if not out.has(owner):
+			out[owner] = []
+		if (out[owner] as Array).size() < MAX_STATIONS_PER_PLAYER:
+			out[owner].append({ "type": str(e["type"]), "position": e["position"] })
+	return out
+
+## Host, once a second (PeerWiring's flush): tell each remote player online their own stations when that list changed
+## or they just joined, on the owner-only channel. Nobody is told another player's.
+func push_own_views() -> void:
+	if root._is_client or root._station == null or root._registry == null:
+		return
+	var online: Array = root._registry.get_online_player_ids()
+	for pid: String in _own_sent.keys():
+		if not online.has(pid):
+			_own_sent.erase(pid)
+	var local := str(root._registry.local_player_id)
+	var waiting := online.filter(func(p: String) -> bool: return p != local and not _own_sent.has(p) and root._registry.get_peer_id(p) != 0)
+	if not _own_dirty and waiting.is_empty():
+		return
+	var lists := _owned_by_player()
+	if _own_dirty:
+		_own_dirty = false
+		_adopt_own(lists.get(local, []))
+	if root._networking == null or not root._networking.is_host():
+		return
+	for pid: String in online:
+		var peer: int = root._registry.get_peer_id(pid)
+		if pid == local or peer == 0:
+			continue
+		var list: Array = lists.get(pid, [])
+		if _own_sent.has(pid) and _own_sent[pid] == list:
+			continue
+		_own_sent[pid] = list
+		root._networking.send_own_state(peer, { "own_stations": list })
+
+## A new connection knows nothing yet, even one that came back within a second.
+func _on_player_joined(_peer: int, player_id: String, _reconnected: bool) -> void:
+	_own_sent.erase(player_id)
+
+func _adopt_own(entries: Array) -> void:
+	var list: Array = []
+	for e: Variant in entries.slice(0, MAX_STATIONS_PER_PLAYER):
+		if not (e is Dictionary) or not WorldPos.is_wire(e.get("position", null)):
+			continue
+		var type := str(e.get("type", "")).left(32)
+		if StationRules.station_types().has(type) or root._station.placeable_station_types().has(type):
+			list.append({ "type": type, "pos": WorldPos.pos_from_wire(e["position"]) })
+	if list != _own:
+		_own = list
+		_own_rev += 1
+
+## Phase 376 — the world map draws this player's stations and bed, the minimap the bed alone.
+func attach_map(map: Control, minimap: Control) -> void:
+	map.own_places = own_places
+	map.own_places_rev = func() -> Array: return [_own_rev, root._bed_wiring.own_bed().hash()]
+	minimap.bed_of = func() -> Dictionary: return root._bed_wiring.own_bed()
+
+## What the map marks: [{ type, item (its icon's), pos, bed }], the bed last so it is drawn over the rest.
+func own_places() -> Array:
+	var out: Array = []
+	for s: Dictionary in _own:
+		out.append({ "type": s["type"], "item": root._station.placement_item(s["type"]), "pos": s["pos"], "bed": false })
+	var bed: Dictionary = root._bed_wiring.own_bed()
+	if not bed.is_empty():
+		var type := str(root._station._bed_rules().get("stationType", ""))
+		out.append({ "type": type, "item": root._station.placement_item(type), "pos": bed, "bed": true })
+	return out
+
 ## Host: a station stood up: every client gets it (without its owner: a client sees public handles only), and
 ## a remote placer's machine is told it was theirs.
 func _on_station_placed(station_id: String, type: String, _position: Vector3) -> void:
 	if root._is_client:
 		return
+	_own_dirty = true
 	var owner := str(root._station.get_station(station_id).get("owner", ""))
 	if owner != "" and owner == str(root._registry.local_player_id):
 		GameBus.station_placed_by_me.emit(station_id, type)
@@ -219,6 +330,7 @@ func _on_station_placed(station_id: String, type: String, _position: Vector3) ->
 			root._networking.send_own_state(peer, { "station_placed": station_id })
 
 func _on_station_removed(station_id: String) -> void:
+	_own_dirty = true
 	if root._is_client or root._networking == null or not root._networking.has_method("_broadcast"):
 		return
 	root._networking._broadcast({ "type": "station_gone", "id": station_id })
@@ -234,6 +346,8 @@ func _on_station_synced(action: String, entry: Dictionary) -> void:
 
 ## Client: the host's view of this player says it placed `station_placed`: the local tutorial hears of it.
 func apply_own_view(data: Dictionary) -> void:
+	if root._is_client and data.get("own_stations", null) is Array:
+		_adopt_own(data["own_stations"])   # Phase 376
 	var id := str(data.get("station_placed", "")).left(32)
 	if id == "" or not root._is_client:
 		return

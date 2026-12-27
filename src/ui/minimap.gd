@@ -348,9 +348,24 @@ func waypoint_marker(index: int, view_size: Vector2) -> Dictionary:
 ## Metres from the player to waypoint `index` (x east, y world +z), the short way round the planet;
 ## (INF, INF) when there is no such waypoint or the player is not placed yet.
 func waypoint_offset_m(index: int) -> Vector2:
-	if index < 0 or index >= _waypoints.size() or _player_chunk == Vector2i(-9999, -9999):
+	if index < 0 or index >= _waypoints.size():
 		return Vector2(INF, INF)
-	var pos: Dictionary = _waypoints[index]["pos"]
+	return _offset_m(_waypoints[index]["pos"])
+
+## Phase 376 — `() -> {chunk, local}` of the local player's bed, {} without one.
+var bed_of: Callable = Callable()
+
+## Where the bed sits on a minimap of `view_size`, like a waypoint; {} without a bed.
+func bed_marker(view_size: Vector2) -> Dictionary:
+	var bed: Dictionary = bed_of.call() if bed_of.is_valid() else {}
+	var d := _offset_m(bed) if not bed.is_empty() else Vector2(INF, INF)
+	if d.x >= INF:
+		return {}
+	return MapMath.clamp_home(d / CHUNK_SIZE * minf(view_size.x, view_size.y) / _chunks_across, view_size * 0.5, d.length(), 6.0)
+
+func _offset_m(pos: Dictionary) -> Vector2:
+	if _player_chunk == Vector2i(-9999, -9999):
+		return Vector2(INF, INF)
 	var wc: Vector2i = pos["chunk"]
 	var wl: Vector3 = pos["local"]
 	var player_local := _player_pos - Vector2(_player_chunk) * CHUNK_SIZE
@@ -476,6 +491,12 @@ func _draw() -> void:
 			continue
 		var wp: Vector2 = Vector2(view_size.x * 0.5, view_size.y * 0.5) + m["pos"]
 		draw_colored_polygon(PackedVector2Array([wp + Vector2(0, -4), wp + Vector2(4, 0), wp + Vector2(0, 4), wp + Vector2(-4, 0)]), Color(0.4, 0.9, 1.0))
+
+	var bm := bed_marker(view_size)
+	if not bm.is_empty():
+		var bp: Vector2 = view_size * 0.5 + bm["pos"]
+		draw_rect(Rect2(bp - Vector2(4, 2.5), Vector2(8, 5)), Color(1.0, 0.55, 0.65))
+		draw_rect(Rect2(bp - Vector2(4, 2.5), Vector2(2.5, 5)), Color(1.0, 1.0, 1.0))   # the pillow
 
 	# Player arrow — points in the player's facing direction.
 	var dir := _facing_screen_dir(_facing)

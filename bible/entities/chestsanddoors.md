@@ -12,7 +12,7 @@ Chests and doors open for their owner only, their clan or everyone, as the owner
 | Name | Type | Required | Description |
 | ---- | ---- | -------- | ----------- |
 | `id` | uuid | yes |  |
-| `rules` | json | yes | Chest and door table: { accessModes, defaultMode, setBy, stations, locks } (validated at fabric load) |
+| `rules` | json | yes | Chest and door table: { accessModes, defaultMode, setBy, clanPickup, stations, locks } (validated at fabric load) |
 
 ## Relations
 

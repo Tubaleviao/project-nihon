@@ -103,9 +103,9 @@
       0.04
     ],
     "longsword": [
-      0.22,
+      0.08,
       1.15,
-      0.1
+      0.22
     ],
     "masonry": [
       1.0,
@@ -183,9 +183,9 @@
       0.62
     ],
     "sword": [
-      0.2,
+      0.08,
       0.75,
-      0.08
+      0.2
     ],
     "tablet": [
       0.34,
@@ -212,7 +212,7 @@
     "AethermiteBow": {
       "archetype": "bow",
       "scale": 1,
-      "hash": "6f7eb2915673570a"
+      "hash": "5b525d5f60a554ae"
     },
     "AethermiteDust": {
       "archetype": "dust",
@@ -237,7 +237,7 @@
     "ArcaneForge": {
       "archetype": "forge",
       "scale": 1,
-      "hash": "de3d9aa06c4f3c8e"
+      "hash": "f3be6456c5ecf6f1"
     },
     "AshiteBlock": {
       "archetype": "block",
@@ -347,7 +347,7 @@
     "BoneSaw": {
       "archetype": "saw",
       "scale": 1,
-      "hash": "83a26936b1d6bc28"
+      "hash": "8dca0631cfee28bd"
     },
     "BookTechAlchemy": {
       "archetype": "tablet",
@@ -412,7 +412,7 @@
     "CarpenterAxe": {
       "archetype": "axe",
       "scale": 1,
-      "hash": "8289389542f31c32"
+      "hash": "ca8378cc53d8893c"
     },
     "CarpentryBench": {
       "archetype": "workbench",
@@ -467,7 +467,7 @@
     "FerriteHammer": {
       "archetype": "hammer",
       "scale": 1,
-      "hash": "e121a68b83c927f9"
+      "hash": "80cc31cec648650c"
     },
     "FerriteHelmet": {
       "archetype": "helmet",
@@ -487,17 +487,17 @@
     "FerritePick": {
       "archetype": "pick",
       "scale": 1,
-      "hash": "2cf26e46e59ae1d8"
+      "hash": "93bb8374e356c314"
     },
     "FerriteShield": {
       "archetype": "shield",
       "scale": 1,
-      "hash": "0e4d49643f617b5e"
+      "hash": "4bcea2e08aeeb5c5"
     },
     "FerriteShortSword": {
       "archetype": "sword",
       "scale": 1,
-      "hash": "e017069f03629e69"
+      "hash": "f8b031b73b8ecfbe"
     },
     "FieldRations": {
       "archetype": "rations",
@@ -507,7 +507,7 @@
     "Forge": {
       "archetype": "forge",
       "scale": 1,
-      "hash": "9239680b7c21b50b"
+      "hash": "48c7f8e918cee6a0"
     },
     "FrostHairDye": {
       "archetype": "potion",
@@ -532,7 +532,7 @@
     "Lockpick": {
       "archetype": "lockpick",
       "scale": 1,
-      "hash": "89e1ba14433de331"
+      "hash": "2379419799816fbb"
     },
     "LooseStone": {
       "archetype": "pebble",
@@ -552,7 +552,7 @@
     "MasterForge": {
       "archetype": "forge",
       "scale": 1,
-      "hash": "84a66d4a1f3dc4fb"
+      "hash": "f49d1911884f2fe4"
     },
     "NightHairDye": {
       "archetype": "potion",
@@ -592,32 +592,32 @@
     "SkinningKnife": {
       "archetype": "knife",
       "scale": 1,
-      "hash": "4b2de4fbde3133f9"
+      "hash": "b65a408147fa8062"
     },
     "StoneAxe": {
       "archetype": "axe",
       "scale": 1,
-      "hash": "5c777c4c11243ccd"
+      "hash": "845f5044a242840a"
     },
     "StoneHammer": {
       "archetype": "hammer",
       "scale": 1,
-      "hash": "0e40ebc4997f64ef"
+      "hash": "91faac37bcffbd27"
     },
     "StoneKnife": {
       "archetype": "knife",
       "scale": 1,
-      "hash": "cfcc1c562c5979e1"
+      "hash": "f95d60020c941ff4"
     },
     "StonePick": {
       "archetype": "pick",
       "scale": 1,
-      "hash": "53204b62d8910f5d"
+      "hash": "aeb22bb4e13086a0"
     },
     "StoneShovel": {
       "archetype": "shovel",
       "scale": 1,
-      "hash": "42f1c3721938aec0"
+      "hash": "c23cd1acee60150c"
     },
     "StylistBench": {
       "archetype": "desk",
@@ -637,7 +637,7 @@
     "VeilsteelHammer": {
       "archetype": "hammer",
       "scale": 1,
-      "hash": "ffc7118c724614c0"
+      "hash": "7621783867895377"
     },
     "VeilsteelIngot": {
       "archetype": "ingot",
@@ -647,12 +647,12 @@
     "VeilsteelLongsword": {
       "archetype": "longsword",
       "scale": 1,
-      "hash": "3fd35b6097f716ac"
+      "hash": "cfd81bce799aafd1"
     },
     "VeilsteelPick": {
       "archetype": "pick",
       "scale": 1,
-      "hash": "b33f31254e8386c1"
+      "hash": "d4686aa664b54399"
     },
     "VoidRuneTablet": {
       "archetype": "tablet",
@@ -667,7 +667,7 @@
     "VoiditeEdge": {
       "archetype": "sword",
       "scale": 1,
-      "hash": "46a91c6c88cef188"
+      "hash": "e6f9b0e841da3a4b"
     },
     "Waystone": {
       "archetype": "waystone",
@@ -677,7 +677,7 @@
     "WoodenRod": {
       "archetype": "rod",
       "scale": 1,
-      "hash": "10bca2d71f01b87c"
+      "hash": "5880aa98fbd7e005"
     },
     "WritingStation": {
       "archetype": "desk",

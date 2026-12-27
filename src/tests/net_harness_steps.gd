@@ -410,7 +410,9 @@ func loose_pick_synced(h: Node) -> void:
 ## Phase 268 — a station is crafted, selected in the hotbar and placed over the socket. The host grants the client
 ## what the carpentry bench is made of; the client crafts it, selects it in the hotbar and clicks: the request
 ## reaches the host, which places the bench (owned by the client, the item consumed) and the client's own station
-## list gains it. Then the client asks again with no bench left: the host refuses and stands nothing up.
+## list gains it. Then the client asks again with no bench left: the host refuses and stands nothing up. Phase 376: the
+## client is told the bench is its own (its map marks it) and is not told of a bench the host's player owns; the
+## host's own player is not shown the client's.
 func station_from_hotbar(h: Node) -> void:
 	await h._await_settle(1.0 * h._time_scale)
 	if h._role == "host":
@@ -429,18 +431,22 @@ func station_from_hotbar(h: Node) -> void:
 		GameBus.inventory_synced.emit(bound, pack.get_contents(), pack.get_durability_data())
 		var owned := func() -> bool:
 			return h._root._station.get_all_stations().any(func(st: Dictionary) -> bool: return str(st.get("owner", "")) == bound)
+		var host_bench: String = h._root._station.place_station("carpentry bench", (h._root._player.get_position() as Vector3) + Vector3(300.0, 0.0, 300.0), str(h._root._registry.local_player_id))
 		var placed: bool = await h._await_until(owned, h._step_timeout() * 2.0)
 		var refused: bool = await h._await_until(func() -> bool:
 			return seen.any(func(e: Array) -> bool: return str(e[0]) == bound and str(e[1]) == "place" and not bool(e[2]) and str(e[3]) == "no_item"), h._step_timeout() * 2.0)
 		var count_ok: bool = h._root._station.get_all_stations().filter(func(st: Dictionary) -> bool: return str(st.get("owner", "")) == bound).size() == 1
 		var consumed: bool = int(pack.get_item_count("CarpentryBench")) == 0
+		var mine: Array = h._root._station_wiring.own_stations().filter(func(e: Dictionary) -> bool: return str(e["type"]) == "carpentry bench")
+		var apart: bool = mine.size() == 1
+		h._root._station.remove_station(host_bench)
 		GameBus.station_resolved.disconnect(on_resolved)
 		for st: Dictionary in h._root._station.get_all_stations():
 			if str(st.get("owner", "")) == bound:
 				h._root._station.remove_station(str(st["id"]))
-		var ok: bool = placed and refused and count_ok and consumed
+		var ok: bool = placed and refused and count_ok and consumed and apart
 		h._report("station_from_hotbar", h.verdict(ok, true), "placed-from-hotbar-refused-without-item" if ok
-			else "placed%d-refused%d-one%d-consumed%d" % [int(placed), int(refused), int(count_ok), int(consumed)])
+			else "placed%d-refused%d-one%d-consumed%d-hostown%d" % [int(placed), int(refused), int(count_ok), int(consumed), mine.size()])
 		return
 	var inv: Node = h._root._inventory
 	if not await h._await_until(func() -> bool: return inv.get_item_count("Branch") >= 4 and inv.get_item_count("LooseStone") >= 2, h._step_timeout()):
@@ -461,15 +467,19 @@ func station_from_hotbar(h: Node) -> void:
 	var sent: bool = player._station_placer.request(inv, body + Vector3(2.0, -0.9, 0.0), body)
 	var seen_here: bool = await h._await_until(func() -> bool: return h._root._station.get_all_stations().size() > before, h._step_timeout() * 2.0)
 	var gone: bool = await h._await_until(func() -> bool: return inv.get_item_count("CarpentryBench") == 0, h._step_timeout())
+	var own_list := func() -> Array: return h._root._station_wiring.own_stations().filter(func(e: Dictionary) -> bool: return str(e["type"]) == "carpentry bench")
+	var told: bool = await h._await_until(func() -> bool: return (own_list.call() as Array).size() >= 1, h._step_timeout())
+	var told_n: int = (own_list.call() as Array).size()   # now: the host takes the bench down once it has seen the refusal
 	# Again with no bench in the pack: the placer is no longer armed, so ask the host directly as a modified
 	# client would; the host must refuse it.
 	GameBus.station_intent.emit("place", { "item": "CarpentryBench", "ox": -2.0, "oy": -0.9, "oz": 0.0, "rot": 0 }, "")
 	await h._await_settle(1.5 * h._time_scale)
 	var one_more: bool = h._root._station.get_all_stations().size() <= before + 1
+	var only_mine: bool = told and told_n == 1
 	GameBus.hotbar_station_selected.emit("")
-	var ok: bool = sent and seen_here and gone and one_more
+	var ok: bool = sent and seen_here and gone and one_more and only_mine
 	h._report("station_from_hotbar", h.verdict(ok, true), "placed-from-hotbar-refused-without-item" if ok
-		else "sent%d-seen%d-consumed%d-one%d" % [int(sent), int(seen_here), int(gone), int(one_more)])
+		else "sent%d-seen%d-consumed%d-one%d-own%d" % [int(sent), int(seen_here), int(gone), int(one_more), told_n])
 
 ## Phase 269 — crafting at the station. The host gives the client's player four Thornwood and the carpentry
 ## technology, waits for the client to report where its body really stands, and stands a carpentry bench 1.5 m
@@ -1491,6 +1501,9 @@ func dig_brush_synced(h: Node) -> void:
 		if action == "dig":
 			ops.append(material)
 	GameBus.block_changed.connect(on_changed)
+	# Phase 372: the digger's own machine is told what the dig gave and shows it; the host's player, the other of the
+	# two players here, gets no line of it.
+	var lines_before: int = _gathered_lines(h)
 	var detail := ""
 	var ok := false
 	if h._role == "host":
@@ -1504,6 +1517,9 @@ func dig_brush_synced(h: Node) -> void:
 		await h._await_settle(1.5 * h._time_scale)
 		detail = _dig_runs(voxel, ops) if dug else "no_dig_came-added%d-bound%s" % [int(added), bound]
 		ok = dug
+		if _gathered_lines(h) != lines_before:
+			ok = false
+			detail = "host_shows_the_clients_gathered_line"
 		# A shovelful is many units: take the yield back so later steps (loot pickup) find the pack under its carry
 		# limit. The shovel stays: the client may hold it, and a swing's held item must still be in the host's pack.
 		var extra: Dictionary = {}
@@ -1530,8 +1546,15 @@ func dig_brush_synced(h: Node) -> void:
 		await h._await_settle(1.5 * h._time_scale)
 		detail = _dig_runs(voxel, ops) if got else "never_dug"
 		ok = got
+		if got and not await h._await_until(func() -> bool: return _gathered_lines(h) == lines_before + 1, h._step_timeout()):
+			ok = false
+			detail = "gathered_lines%d-want%d" % [_gathered_lines(h), lines_before + 1]
 	GameBus.block_changed.disconnect(on_changed)
 	h._report("dig_brush_synced", h.verdict(ok, true), detail)
+
+## Phase 372 — the gathered lines this peer's chat has shown.
+func _gathered_lines(h: Node) -> int:
+	return (h._root._chat.lines() as Array).filter(func(l: Dictionary) -> bool: return str((l["msg"] as Dictionary).get("key", "")).begins_with("chat.gathered")).size()
 
 ## The canonical runs of every tile the last `dig` op's bounds touch: one string both peers must hold.
 func _dig_runs(voxel: Node, ops: Array) -> String:
@@ -1803,6 +1826,7 @@ func road_walk_synced(h: Node) -> void:
 		ok = laid_seen and laid == ROAD_TILES and not pulled_on_road and corrected
 		detail = "road%d-%s-%s" % [laid, "walked" if not pulled_on_road else "not_walked", "corrected" if corrected else "not_corrected"]
 	h._report("road_walk_synced", h.verdict(ok, true), detail)
+	await preload("res://src/tests/net_harness_motion.gd").new().forged_motion_refused(h)
 
 ## Phase 300 — one slab mined with the brush off: `sand_settles` checks the sand lands exactly one step down, and a
 ## brush dig would cut several steps under it.

@@ -78,6 +78,7 @@ func _test_mining() -> void:
 	v.is_authoritative = true
 	v.player_registry = reg
 	reg.get_inventory("p2").add_item("StonePick", 1)
+	reg.get_record("p2")["dig_remainder"] = { "Soil": 0.99 }   # Phase 370: one slab is a part of an item, this one completes it
 	var before2 := _xp(reg, "p2")
 	var res: Dictionary = v.mine_block(Vector3(10.25, 2.0, 1.25), Vector3.UP, "p2")
 	assert_true(bool(res["success"]) and int(res["quantity"]) > 0, "p2 mines natural ground (%s)" % str(res.get("reason", "")))
