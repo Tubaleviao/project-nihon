@@ -787,12 +787,11 @@ func _on_watchdog() -> void:
 func _finish(steps: Array) -> void:
 	var budgets := RunnerCalibration.scaled({} if NO_BUDGET_ARG in OS.get_cmdline_user_args() else load_budgets(), RunnerCalibration.sample())
 	var report := build_report(steps, budgets)
-	report.merge(RunnerCalibration.report_fields())
 	report["builder"] = NativeBuilder.mode()
 	report["native_builder"] = NativeBuilder.is_native()
 	report["adapter"] = RenderingServer.get_video_adapter_name()
 	report["driver"] = RenderingServer.get_current_rendering_driver_name()
-	report["budget_ms"] = budgets
+	report.merge({ "budget_ms": budgets }.merged(RunnerCalibration.report_fields()))
 	if not _write_report(report):
 		report["ok"] = false
 		(report["failures"] as Array).append("the report could not be written to %s" % OUT_DIR)
