@@ -12,3 +12,4 @@ extends Resource
 @export var dragSpeedMultiplier: float
 @export var carryBonusPerSkinningLevelKg: float
 @export var maxCarcassesPerRegion: int
+@export var skeletonSeconds: int

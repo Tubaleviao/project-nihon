@@ -16,6 +16,10 @@ static func modes() -> Array:
 static func default_mode() -> String:
 	return str(rules().get("defaultMode", "owner"))
 
+## Phase 391 — the clan permission (`Clan.roles`) that takes a clan's chest or door down.
+static func clan_pickup() -> String:
+	return str(rules().get("clanPickup", "dismantleClanStructures"))
+
 static func _stations() -> Dictionary:
 	var s: Variant = rules().get("stations", {})
 	return s if s is Dictionary else {}

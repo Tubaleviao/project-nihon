@@ -312,7 +312,11 @@ func _apply_shape(e: Dictionary, level: int) -> bool:
 		var fill := ""
 		var cells := -1
 		if int(result["added"]) > 0:
-			var sp: Dictionary = sh.spend_plan(s.inventory_slice, {}, int(result["added"]), kind == "flatten")
+			var rem: Dictionary = {}   # Phase 370: the slabs left of broken items pay first, as on the host
+			var credit: Dictionary = s.loose_credit()
+			for m in credit:
+				rem[m] = float(credit[m]) / s._edit._dig.unit_cells(str(m))
+			var sp: Dictionary = sh.spend_plan(s.inventory_slice, rem, int(result["added"]), kind == "flatten")
 			fill = str(sp.get("material", ""))
 			if fill == "" and kind == "fill":
 				return false

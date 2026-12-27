@@ -40,6 +40,10 @@ func respawn_target() -> Dictionary:
 	var free: Variant = BedStore.free_spot(_bed, self.runs_at)
 	return free if free != null else {}
 
+## Phase 376 — the local player's bed `{chunk, local}` for the maps, {} without one.
+func own_bed() -> Dictionary:
+	return _bed
+
 ## Host: take the local player's bed from its record at boot.
 func note_local(rec: Dictionary) -> void:
 	var bed: Variant = BedStore.from_record(rec)

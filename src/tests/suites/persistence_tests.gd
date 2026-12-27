@@ -1389,6 +1389,7 @@ func _test_p127_flush_final_and_compact() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var seen: Array = []
 	var cb := func(_peer: int, pos: Vector3) -> void: seen.append(pos)
 	GameBus.remote_player_state.connect(cb)

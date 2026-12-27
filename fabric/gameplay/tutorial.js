@@ -123,7 +123,7 @@ const STEPS = [
   step('equip_weapon', 'first_hunt', ['equipment'], ['research_smithing'], { kind: 'item_equipped', slot: 'MainHand' }),
   step('kill', 'first_hunt', ['attack'], ['equip_weapon'], { kind: 'creature_killed', tag: 'creature' }),
   step('craft_knife', 'first_hunt', [], ['craft_axe'], { kind: 'item_crafted', item: 'StoneKnife' }),
-  step('harvest', 'first_hunt', [], ['kill', 'craft_knife'], { kind: 'carcass_harvested' }),
+  step('harvest', 'first_hunt', ['interact'], ['kill', 'craft_knife'], { kind: 'carcass_harvested' }),
   // Staying alive
   step('respawn', 'staying_alive', [], ['place_bed'], { kind: 'respawned' }),
   // Finding your way

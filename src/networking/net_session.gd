@@ -1,6 +1,7 @@
 extends RefCounted
 ## The host session: hosting, the registry heartbeat, the status server, hello and snapshots, teleports, redaction (with the identity walk it uses), the host-to-client router `_route_h2c` and the character roster. Methods moved verbatim out of `networking_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: the client-to-host router and packet senders (`net_packets.gd`) or state relay and looks (`net_relay.gd`).
 
+const Gathered := preload("res://src/chat/gathered.gd")
 const HeldItem := preload("res://src/character/held_item.gd")
 const ComboChain := preload("res://src/battle/combo_chain.gd")
 const WorkRefusal := preload("res://src/core/work_refusal.gd")
@@ -57,6 +58,7 @@ var peer_list: Node = null
 ## Phase 298 — the heartbeat to the registries while a public host plays (a child of the slice), null otherwise.
 var heartbeat: Node = null
 var status_region: String = ""
+var public_addresses: Array = []   # Phase 392: `--public-address`
 var _status_port: int = 0
 ## Phase 297 — the host's status port (a child of the slice while hosting), null otherwise.
 var status_server: Node = null
@@ -78,6 +80,7 @@ func _init(slice: Node) -> void:
 	sl = slice
 	bake = preload("res://src/networking/bake_net.gd").new(slice)
 	GameBus.peer_connected.connect(_send_server_hello)
+	GameBus.dig_credit_synced.connect(_on_dig_credit_synced)   # Phase 370
 
 ## Start an authoritative ENet server. Sets the slice to HOST role.
 ## Prints one boot line on success (the same line a dedicated server and a
@@ -104,6 +107,9 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 		sl.Diag.error("NetworkingSlice: DTLS setup failed on port %d — %s; not hosting" % [port, error_string(err)])
 		return err
 	sl._role = sl.Role.HOST
+	if sl.multiplayer is SceneMultiplayer:
+		(sl.multiplayer as SceneMultiplayer).server_relay = false   # Phase 389: clients never reach each other through the host
+	sl._m2.gate.set_slots(max_clients)
 	dtls_cert_pem = (pair["cert"] as X509Certificate).save_to_string()
 	dtls_cert_hash = HostTls.cert_hash(pair["cert"])
 	sl._attach_peer()
@@ -124,6 +130,7 @@ func host(port: int = sl.DEFAULT_PORT, max_clients: int = sl.DEFAULT_MAX_CLIENTS
 	status_local_players = int(opts.get("local_players", status_local_players))
 	print("[Server] listening on port %d, max_clients %d" % [port, max_clients])
 	status_region = str(opts.get("region", ""))
+	public_addresses = opts.get("public_addresses", [])
 	start_status(int(opts.get("status_port", ServerStatus.default_status_port(port))), bind_address)
 	if bool(opts.get("public", false)):
 		start_heartbeat(opts.get("registries", []) as Array)
@@ -197,6 +204,7 @@ func start_heartbeat(registries: Array) -> void:
 	heartbeat.registries = registries
 	heartbeat.info = heartbeat_info
 	heartbeat.key = host_key
+	heartbeat.public_addresses = public_addresses
 	sl.add_child(heartbeat)
 	print("[Server] public: announcing to %s" % ", ".join(PackedStringArray(registries)))
 
@@ -464,7 +472,7 @@ func send_teleport(peer_id: int, position: Dictionary) -> bool:
 	teleport_due_ms[peer_id] = _last_due_ms   # Phase 320: the landing deadline starts when it leaves the link
 	if position.get("chunk") is Vector2i and position.get("local") is Vector3:
 		sl._teleport_pending[peer_id] = { "pos": sl.WorldPos.normalized(position), "msec": Time.get_ticks_msec() }
-		sl._m2.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
+		sl._m2.motion.note_teleport(peer_id, sl.WorldPos.normalized(position))   # Phase 235: the speed ledger's arrival grace
 	return true
 
 func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: Dictionary = {}) -> void:
@@ -483,6 +491,15 @@ func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: 
 		"durabilities": durabilities,
 	}
 	sl._deliver(peer, packet)
+
+## Phase 370 — host → the owner's peer alone, like the pack it belongs to.
+func _on_dig_credit_synced(owner_id: String, slabs: Dictionary) -> void:
+	if sl._role != sl.Role.HOST:
+		return
+	var peer = sl._peer_for_inventory_owner(owner_id)
+	if peer == 0:
+		return
+	sl._deliver(peer, { "type": "dig_credit_synced", "slabs": slabs })
 
 ## Phase 118 — host → the crafter's peer ALONE: a void burst resolved against them. The
 ## packet carries no player id (the receiving machine knows who it is), and a burst that
@@ -601,14 +618,31 @@ func _name_trade(t: Dictionary) -> void:
 		names[_own_id(str(p))] = party_name(str(p))
 	if t.get("parties") is Array:
 		t["parties"] = (t["parties"] as Array).map(func(p: Variant) -> String: return _own_id(str(p)))
-	for k in ["offers", "accepted"]:
+	for k in ["offers", "accepted", "revs"]:
 		if t.get(k) is Dictionary:
 			t[k] = _own_keys(t[k])
 	t["names"] = names
 
+## Phase 394 — what a client listens to before the host's certificate is verified: only the hello that carries the
+## certificate and the refusal of another version. Everything else on that connection is dropped (`_rpc_h2c`, the one
+## way in), so whoever answers the first, unpinned connection cannot place the player, chat or change the world.
+const PRE_VERIFY_TYPES := ["server_hello", "protocol_refused"]
+
+func heeds(payload: Dictionary) -> bool:
+	return cert_verified or str(payload.get("type", "")) in PRE_VERIFY_TYPES
+
 ## Route a host → client packet. Only host-originated types are handled.
 func _route_h2c(payload: Dictionary) -> void:
 	match str(payload.get("type", "")):
+		"join_dropped":
+			# Phase 389 — the host's join deadline or crowd cap: say why instead of a bare disconnect.
+			if sl._role == sl.Role.CLIENT:
+				_leave("[Networking] the host dropped this connection before it joined", "menu.join.fail_idle")
+		"peer_left":
+			# Phase 389 — another player's connection ended (the host is id 1: losing it is `server_disconnected`).
+			var gone: Variant = payload.get("peer", null)
+			if sl._role == sl.Role.CLIENT and (gone is int or gone is float) and gone > 1:
+				sl._on_peer_disconnected(int(gone))
 		"player_moved":
 			# The host's own movement arrives as player_moved (peer_id == host id).
 			var pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
@@ -835,6 +869,10 @@ func _route_h2c(payload: Dictionary) -> void:
 						GameBus.item_picked_up.emit(r_item, mini(int(r_qty), 1000000))
 				elif str(payload.get("reason", "")) == "inventory_full":
 					GameBus.inventory_full.emit()
+		"gathered":
+			# Phase 372 — what our own gathering gave us; checked, then shown by the chat.
+			if sl._role == sl.Role.CLIENT and Gathered.WORKS.has(payload.get("work", "")):
+				Gathered.tell("", str(payload["work"]), Gathered.clean(payload.get("items", null)), Gathered.clean(payload.get("dropped", null)))
 		"pickup_removed":
 			if sl._role == sl.Role.CLIENT and payload.get("id", "") is String:
 				GameBus.peer_pickup_removed.emit(payload["id"])
@@ -904,6 +942,9 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 37 — a creature struck US on the host's authoritative simulation. The
 			# local body is the one that takes the hit, so the target is the local bucket
 			# id the bus has always used for it.
+			var after := float(payload.get("hp", -1.0))
+			if after >= 0.0:
+				GameBus.player_hp_synced.emit(after + float(payload.get("damage", 0.0)))   # what the host held before the hit
 			GameBus.player_damaged.emit(
 				float(payload.get("damage", 0.0)),
 				str(payload.get("attacker_id", "")),
@@ -913,6 +954,10 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 129 — addressed to us alone; the slice validates each entry.
 			if sl._role == sl.Role.CLIENT and payload.get("effects", null) is Array:
 				GameBus.status_effects_synced.emit("player", payload["effects"])
+		"dig_credit_synced":
+			var slabs: Variant = payload.get("slabs", {})
+			if sl._role == sl.Role.CLIENT and slabs is Dictionary:
+				GameBus.dig_credit_synced.emit("", slabs)
 		"void_burst_resolved":
 			# Phase 118 — addressed to us alone; the player id is the local bucket.
 			GameBus.void_burst_resolved.emit({

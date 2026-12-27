@@ -134,6 +134,7 @@ func _host_rig() -> Dictionary:
 	root._networking = n
 	root._loot = loot
 	root._peer_wiring.root = root
+	root._persistence_wiring.root = root
 	var w: LootWiring = root._loot_wiring
 	w.root = root
 	return { "root": root, "reg": reg, "n": n, "loot": loot, "w": w }

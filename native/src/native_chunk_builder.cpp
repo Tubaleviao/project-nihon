@@ -319,7 +319,9 @@ struct Ctx {
 
 	double raw_height(double x, double z) {
 		double s = shape.shape_at(x, z);
-		double detail = detail_of(noise, seed_v, x, z);
+		// Phase 388: the noise object's own 32-bit seed, which is what GDScript's `detail_of` hashes its cell offsets
+		// from. The 64-bit world seed gave other offsets (other ground past `NOISE_SPAN`) for a seed of 2^31 or more.
+		double detail = detail_of(noise, (int64_t)noise->get_seed(), x, z);
 		double h = clampf(s + detail, cfg.min_h, cfg.max_h);
 		return polar_ground(cfg, seed_v, h, x, z, w, row);
 	}
@@ -354,7 +356,7 @@ void NativeChunkBuilder::_bind_methods() {
 }
 
 int NativeChunkBuilder::version() const {
-	return 15;   // 15 = smooth walls beside an air column reach bedrock (#612), coarse cells at bedrock keep a floor (#614); 14 = terrain_weights (Phase 242); 13 = heightmap_strip_for (Phase 241 review: a coarse build's seam strips); 12 = coarse corners on the edge plane capped by the neighbours' edge tiles (`edge_tops`), one vertex per coarse cell (Phase 241 review); 11 = build_coarse_arrays meshes smooth with skirts (Phase 241); 10 = build_runs reads `pad` and build_smooth_arrays (Phase 240); 9 = Phase 238 continent mask and planet-size lattices (`cfg.continents`); 8 = worldgen 11 massifs (Phase 211); 7 = build_coarse_arrays (Phase 190); 6 = worldgen 10 ridges (Phase 188); 5 = heightmap_for reads the spawn plain from `cfg.spawn_plain` (worldgen 9)
+	return 16;   // 16 = detail offsets from the noise's 32-bit seed (Phase 388); 15 = smooth walls beside an air column reach bedrock (#612), coarse cells at bedrock keep a floor (#614); 14 = terrain_weights (Phase 242); 13 = heightmap_strip_for (Phase 241 review: a coarse build's seam strips); 12 = coarse corners on the edge plane capped by the neighbours' edge tiles (`edge_tops`), one vertex per coarse cell (Phase 241 review); 11 = build_coarse_arrays meshes smooth with skirts (Phase 241); 10 = build_runs reads `pad` and build_smooth_arrays (Phase 240); 9 = Phase 238 continent mask and planet-size lattices (`cfg.continents`); 8 = worldgen 11 massifs (Phase 211); 7 = build_coarse_arrays (Phase 190); 6 = worldgen 10 ridges (Phase 188); 5 = heightmap_for reads the spawn plain from `cfg.spawn_plain` (worldgen 9)
 }
 
 PackedStringArray NativeChunkBuilder::functions() const {

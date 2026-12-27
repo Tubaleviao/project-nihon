@@ -7,8 +7,9 @@ extends RefCounted
 ## and is used when the native library is loaded. Godot's own Crypto has neither Ed25519 nor SHA-512.
 ##
 ## The field and group arithmetic is a port of TweetNaCl (public domain, Bernstein, van Gastel, Janssen,
-## Lange, Schwabe, Smetsers; https://tweetnacl.cr.yp.to/), with one addition: `verify` refuses a scalar
-## S >= L (RFC 8032 section 5.1.7), so a signature has one encoding. A field element is 16 signed limbs
+## Lange, Schwabe, Smetsers; https://tweetnacl.cr.yp.to/), with two additions: `verify` refuses a scalar
+## S >= L (RFC 8032 section 5.1.7), so a signature has one encoding, and a key or R that is small-order or not
+## canonically encoded (Phase 394): such a key signs messages nobody signed. A field element is 16 signed limbs
 ## of 16 bits in a PackedInt64Array; every function returns a new array and never writes its arguments.
 ##
 ## A private key here is the 32-byte seed; the public key is derived from it.
@@ -53,6 +54,16 @@ const _I := [0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f, 0x1806, 0x2f43, 0xd
 ## The group order L, little-endian bytes.
 const _L := [0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10]
+
+
+## The y coordinates of the eight points of order 1, 2, 4 and 8, as 32 little-endian bytes in hex.
+const SMALL_ORDER_Y := [
+	"0000000000000000000000000000000000000000000000000000000000000000",
+	"0100000000000000000000000000000000000000000000000000000000000000",
+	"26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+	"c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+	"ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+]
 
 
 # --- public API: each routes to NativeEd25519 when the native library has it, else the `_gd` reference ---
@@ -125,6 +136,8 @@ static func verify_gd(public_key_bytes: PackedByteArray, message: PackedByteArra
 		return false
 	if not _scalar_canonical(signature.slice(32, 64)):
 		return false
+	if not point_acceptable(public_key_bytes) or not point_acceptable(signature.slice(0, 32)):
+		return false
 	var q := _unpackneg(public_key_bytes)
 	if q.is_empty():
 		return false
@@ -139,6 +152,23 @@ static func verify_gd(public_key_bytes: PackedByteArray, message: PackedByteArra
 	for i in 32:
 		diff |= t[i] ^ signature[i]
 	return diff == 0
+
+
+## Phase 394 — false when the encoded point's y is not below the field prime 2^255 - 19 (a second spelling of another
+## point), or is that of one of the eight points whose order divides 8. The sign bit is ignored: both signs of a
+## small-order y are small-order. Whether the point is on the curve is `_unpackneg`'s question.
+static func point_acceptable(encoded: PackedByteArray) -> bool:
+	if encoded.size() != PUBLIC_KEY_BYTES:
+		return false
+	var y := encoded.duplicate()
+	y[31] &= 0x7f
+	if y[31] == 0x7f and y[0] >= 0xed:
+		var all_ones := true
+		for i in range(1, 31):
+			all_ones = all_ones and y[i] == 0xff
+		if all_ones:
+			return false
+	return not (y.hex_encode() in SMALL_ORDER_Y)
 
 
 # --- SHA-512 ---

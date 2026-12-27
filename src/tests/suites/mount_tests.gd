@@ -188,13 +188,14 @@ func _test_mount_clamp() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_5_1_cafe")
 	# The host's cap for the rider: the mount's factor times the walking speed (4.5 m/s here).
 	n.peer_speed_cap = func(_peer: int) -> float: return m.accepted_speed("p1", 4.5)
 	n._route_c2h(5, { "type": "player_moved", "position": [0.0, 2.0, 0.0] })
 	n._route_c2h(5, { "type": "player_moved", "position": [500.0, 2.0, 0.0] })
 	var at: Vector3 = n.get_last_known_state(5)
-	assert_true(at.x <= 9.0 * NetworkingSlice.NetPackets.SPEED_BUDGET_SECONDS + 0.5, "a report far above the mounted speed is clamped (got %s)" % at)
-	assert_true(at.x > 4.5 * NetworkingSlice.NetPackets.SPEED_BUDGET_SECONDS, "the mounted budget is the factor times the walking budget (got %s)" % at)
+	assert_true(at.x <= 9.0 * NetworkingSlice.NetPackets.MotionGuard.SPEED_BUDGET_SECONDS + 0.5, "a report far above the mounted speed is clamped (got %s)" % at)
+	assert_true(at.x > 4.5 * NetworkingSlice.NetPackets.MotionGuard.SPEED_BUDGET_SECONDS, "the mounted budget is the factor times the walking budget (got %s)" % at)
 	n.free()
 	_drop(m)
 

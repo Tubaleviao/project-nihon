@@ -2086,7 +2086,7 @@ func _test_trade_client_forwards_intents() -> void:
 	var box := {}
 	GameBus.trade_start_intent.connect(func(_a, _b): box["start"] = true)
 	GameBus.trade_propose_intent.connect(func(_tid, _p, _g, _w): box["propose"] = true)
-	GameBus.trade_accept_intent.connect(func(_tid, _p): box["accept"] = true)
+	GameBus.trade_accept_intent.connect(func(_tid, _p, _rev): box["accept"] = true)
 	GameBus.trade_reject_intent.connect(func(_tid, _p): box["reject"] = true)
 	var tid := t.start_trade("player", "peer")
 	assert_eq(tid, "", "client start returns empty (forwarded)")

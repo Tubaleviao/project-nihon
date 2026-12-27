@@ -20,4 +20,5 @@ Tuning for working and moving a creature body: how long a harvest takes, how clo
 | `dragSpeedMultiplier` | decimal | yes | Walk speed multiplier while dragging a body |
 | `carryBonusPerSkinningLevelKg` | decimal | yes | Extra carry capacity in kg per Skinning level, on top of the Strength-derived capacity (AttributeSystem.derivation.carryCapacityKg) |
 | `maxCarcassesPerRegion` | integer | yes | Bodies a region keeps; the oldest decays first |
+| `skeletonSeconds` | integer | yes | Seconds the bones of a fully worked body stay (Phase 378); shorter than any corpseSeconds |
 

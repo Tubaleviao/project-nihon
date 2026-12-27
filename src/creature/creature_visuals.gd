@@ -96,6 +96,12 @@ static func select_ids(cands: Array, current: Dictionary, range_m: float, hyster
 	return out
 
 
+## Pure: the fabric's skeleton kind of a creature ("QuadrupedSkeleton"), "" when unknown.
+static func skeleton_kind(creature_id: String) -> String:
+	var res: Resource = GameData.CREATURES.get(creature_id, null)
+	return str(res.get("skeleton")) if res != null and res.get("skeleton") != null else ""
+
+
 ## Pure: seconds a corpse's model stays. The fabric's `corpseSeconds` (Phase 160) when the creature
 ## type has one, else CORPSE_SECONDS.
 static func corpse_seconds(creature_id: String) -> float:
@@ -360,11 +366,14 @@ func corpse_model(cid: String) -> Node3D:
 	if node == null:
 		return null
 	var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if player != null and player.has_animation("death"):
+	var clip := DeathPush.variant(Vector3.ZERO, 0.0, skeleton_kind(cid))
+	if player != null and not player.has_animation(clip):
+		clip = "death_side" if clip != DeathPush.DEATH_DEFAULT and player.has_animation("death_side") else DeathPush.DEATH_DEFAULT
+	if player != null and player.has_animation(clip):
 		# Posed once it is in the scene (a skeleton animated out of the tree leaves a stray bone simulator).
 		node.tree_entered.connect(func() -> void:
-			player.play("death")
-			player.seek(player.get_animation("death").length, true)
+			player.play(clip)
+			player.seek(player.get_animation(clip).length, true)
 			player.pause(), CONNECT_ONE_SHOT)
 	return node
 
@@ -439,7 +448,7 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		var from_v: Variant = inst.get("death_from", null)
 		var thrown := pos - (WorldPos.to_scene(from_v, frame_chunk) + frame_shift if from_v is Dictionary else fall_start(m))
 		var hit_dir := thrown if Vector2(thrown.x, thrown.z).length() >= DeathPush.MIN_PUSH_M * 0.5 else Vector3.ZERO
-		RigTree.set_death_clip(tree_d, DeathPush.variant(hit_dir, float(m["yaw"])))
+		RigTree.set_death_clip(tree_d, DeathPush.variant(hit_dir, float(m["yaw"]), skeleton_kind(str(inst["creature_id"]))))
 	var draw_pos := pos
 	if float(m["fall_t"]) < FALL_SECONDS:
 		m["fall_t"] = float(m["fall_t"]) + delta

@@ -16,6 +16,7 @@ func register() -> void:
 	_run_test("key backup: a wrong passphrase, a flipped byte and an unknown version are refused and keep the key", _test_refusals)
 	_run_test("key backup: the file holds no run of the seed, and a low iteration count is refused", _test_audit)
 	_run_test("key backup: a restore moves the old key aside, owner-only, and load_or_create returns the restored key", _test_restore)
+	_run_test("key backup: a Phase 337 backup (version 1, 200k iterations, any passphrase) still restores", _test_old_backup)
 	_run_test("key backup: a cached legacy id lives with its host's fingerprint; an old cache has none", _test_legacy_cache)
 	_run_test("key backup: every new key exists in en and pt_BR", _test_keys)
 	_run_test("key backup: #899 a backup path gets .json when the player left it off", _test_backup_path_899)
@@ -57,7 +58,7 @@ func _test_refusals() -> void:
 	d["fingerprint"] = str(d["fingerprint"]).replace("ed25519:", "ed25519:0")
 	assert_eq(str(KeyBackup.open(JSON.stringify(d), PASS)["error"]), "options.key.fail_passphrase", "a header byte")
 	d = JSON.parse_string(text)
-	d["version"] = 2
+	d["version"] = 3
 	assert_eq(str(KeyBackup.open(JSON.stringify(d), PASS)["error"]), "options.key.fail_version", "an unknown version")
 	assert_eq(str(KeyBackup.open("not json", PASS)["error"]), "options.key.fail_format", "not a backup")
 	var path := DIR.path_join("bad.json")
@@ -101,8 +102,35 @@ func _test_restore() -> void:
 	if OS.get_name() in ["Linux", "macOS"]:
 		assert_eq(FileAccess.get_unix_permissions(aside) & 0x3f, 0, "owner-only")
 	assert_eq(str(KeyBackup.back_up(DIR, DIR.path_join("out.json"), "")), "options.key.fail_empty", "an empty passphrase is refused")
+	for weak in ["short", "aaaaaaaaaaaaaaaa", "abababababab", "  abc def   ", "           "]:
+		assert_eq(str(KeyBackup.back_up(DIR, DIR.path_join("out.json"), weak)), "options.key.fail_weak", "'%s' is refused" % weak)
+		assert_eq(KeyBackup.seal(other["seed"], weak), "", "and seals nothing")
+	assert_false(FileAccess.file_exists(DIR.path_join("out.json")), "a refused passphrase writes no file")
 	assert_eq(str(KeyBackup.back_up(DIR, DIR.path_join("out.json"), PASS)), "", "a backup of the current key is written")
 	assert_eq(str(KeyBackup.open(FileAccess.get_file_as_string(DIR.path_join("out.json")), PASS)["fingerprint"]), str(other["fingerprint"]), "of the restored key")
+	_clean()
+	DirAccess.remove_absolute(DIR)
+
+## Phase 394 — written by the Phase 337 build for RFC 8032's first test seed, with a passphrase refused today.
+const OLD_BACKUP := '''{"ciphertext":"2ee7d860eae4a9545626c32047aa2a8da043e926b41d4e4e80cfde8383cac843fc14611ac64b7096fd58d8c120f8f0cb","fingerprint":"ed25519:21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9","format":"nihon-player-key-backup","iterations":200000,"iv":"a919655143680b6c676e58109b705d54","kdf":"pbkdf2-hmac-sha256","mac":"653bee39c40670f387fba58bf4d8ab905ecb1ed2984633ffcc96b40a6a7cbd50","salt":"79ec68f6c9d8361b9263aa54e3ed2f3d","version":1}'''
+
+func _test_old_backup() -> void:
+	_clean()
+	var path := DIR.path_join("old.json")
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(OLD_BACKUP)
+	f.close()
+	assert_eq(str(KeyBackup.restore(DIR, path, "old")["error"]), "", "restored")
+	assert_eq((PlayerKey.load_or_create(DIR)["seed"] as PackedByteArray).hex_encode(),
+		"9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "with its seed")
+	var d: Dictionary = JSON.parse_string(OLD_BACKUP)
+	d["iterations"] = 199999
+	assert_eq(KeyBackup.inspect(JSON.stringify(d))["error"], "options.key.fail_iterations", "version 1 keeps its own floor")
+	d["iterations"] = 200000
+	d["version"] = 2
+	assert_eq(KeyBackup.inspect(JSON.stringify(d))["error"], "options.key.fail_iterations", "and version 2 has the higher one")
+	var made: Dictionary = JSON.parse_string(KeyBackup.seal(PlayerKey.ephemeral()["seed"], PASS))
+	assert_eq([int(made["version"]), int(made["iterations"])], [2, 600000], "a new backup is version 2 at 600k")
 	_clean()
 	DirAccess.remove_absolute(DIR)
 
@@ -130,7 +158,7 @@ func _test_legacy_cache() -> void:
 func _test_keys() -> void:
 	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)
 	var keys := ["options.key_backup", "options.key_restore", "options.key.backup_title", "options.key.restore_title",
-		"options.key.passphrase", "options.key.restore_ask", "options.key.backup_done", "options.key.restore_done",
+		"options.key.passphrase", "options.key.passphrase_rule", "options.key.restore_ask", "options.key.backup_done", "options.key.restore_done",
 		"options.key.working_backup", "options.key.working_restore"]
 	keys.append_array(KeyBackup.REASONS)
 	for k in keys:

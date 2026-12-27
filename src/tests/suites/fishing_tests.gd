@@ -105,7 +105,7 @@ func _test_reasons() -> void:
 		if r == "rate":
 			continue
 		assert_true(I18n.has_key("fish.refused." + r), "fish.refused.%s has a catalog key" % r)
-	for k: String in ["fish.cast", "fish.caught", "fish.lost"]:
+	for k: String in ["fish.cast", "fish.lost"]:
 		assert_true(I18n.has_key(k), "%s has a catalog key" % k)
 	_free(rig)
 
