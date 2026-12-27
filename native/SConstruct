@@ -6,6 +6,13 @@
 env = SConscript("godot-cpp/SConstruct")
 
 env.Append(CPPPATH=["src/"])
+# Phase 398: a * b + c rounds twice, as in GDScript. Clang and GCC may fuse it into one rounding wherever the target has
+# the instruction (every arm64 CPU, x86 with -mfma), and the native ground would then differ from the reference in its
+# last bit. MSVC's default (/fp:precise) does not fuse.
+# On a copy of the environment: godot-cpp's own objects keep their flags (and their cache).
+env = env.Clone()
+if not env.get("is_msvc", False):
+    env.Append(CCFLAGS=["-ffp-contract=off"])
 sources = Glob("src/*.cpp")
 
 suffix = env["suffix"].replace(".dev", "").replace(".universal", "")

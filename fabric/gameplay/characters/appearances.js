@@ -14,12 +14,12 @@ const { defineEntity } = require('./shared')
 // the item definition (in GameData.ITEMS) carries the sockets and masks.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Phase 180 — the chibi art style: a big head (about a third of the height), short limbs, big hands
+// Phase 180 — the chibi art style: a modest head (about a quarter of the height, Phase 379), short limbs, big hands
 // and boots. Both creation gender presets use these proportions. headScale, legLength, armLength and
 // height reach past the pre-180 §8 bounds; characters.md §8 records the widened bounds.
-const CHIBI_PROPORTIONS = { height: 0.8, bodyMass: 1.1, shoulderWidth: 1.0, armLength: 0.7, legLength: 0.55, headScale: 2.6 }
+const CHIBI_PROPORTIONS = { height: 0.8, bodyMass: 1.1, shoulderWidth: 1.0, armLength: 0.7, legLength: 0.55, headScale: 1.7 }
 // The head-to-height ratio a chibi rig must keep (head height / total height, placeholder landmarks).
-const CHIBI_RANGE = { min: 0.28, max: 0.4 }
+const CHIBI_RANGE = { min: 0.22, max: 0.28 }
 
 // A creation gender preset (Phase 180): body, head, eyes, skin and proportions are fixed by the gender;
 // hair and hair colour come from the player's creation. `hair` here is the default for the preset.

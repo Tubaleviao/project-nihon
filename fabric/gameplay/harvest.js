@@ -42,6 +42,7 @@ const RULES = {
   dragSpeedMultiplier: 0.5,
   carryBonusPerSkinningLevelKg: 2.0,
   maxCarcassesPerRegion: 24,
+  skeletonSeconds: 120,
 }
 
 // Base carry capacity in kg: the Strength derivation (Phase 177) at base 10. The Skinning bonus adds to it.
@@ -72,6 +73,7 @@ const HarvestRules = defineEntity({
     dragSpeedMultiplier:          { type: 'decimal', description: 'Walk speed multiplier while dragging a body', defaultValue: RULES.dragSpeedMultiplier },
     carryBonusPerSkinningLevelKg: { type: 'decimal', description: 'Extra carry capacity in kg per Skinning level, on top of the Strength-derived capacity (AttributeSystem.derivation.carryCapacityKg)', defaultValue: RULES.carryBonusPerSkinningLevelKg },
     maxCarcassesPerRegion:        { type: 'integer', description: 'Bodies a region keeps; the oldest decays first', defaultValue: RULES.maxCarcassesPerRegion },
+    skeletonSeconds:              { type: 'integer', description: 'Seconds the bones of a fully worked body stay (Phase 378); shorter than any corpseSeconds', defaultValue: RULES.skeletonSeconds },
   },
 })
 
@@ -119,11 +121,13 @@ function harvestProblems(data) {
   if (!(r.harvestRangeMetres > 0)) problems.push('harvestRangeMetres must be > 0')
   if (!(r.carryBonusPerSkinningLevelKg >= 0)) problems.push('carryBonusPerSkinningLevelKg must be >= 0')
   if (!(Number.isInteger(r.maxCarcassesPerRegion) && r.maxCarcassesPerRegion >= 1)) problems.push('maxCarcassesPerRegion must be an integer >= 1')
+  if (!(Number.isInteger(r.skeletonSeconds) && r.skeletonSeconds >= 1)) problems.push('skeletonSeconds must be an integer >= 1')
   if (!(baseCapacityKg > 0)) problems.push('the base carry capacity (AttributeSystem.derivation.carryCapacityKg at base) must be > 0')
 
   for (const [name, c] of Object.entries(creatures)) {
     if (!(typeof c.carcassMassKg === 'number' && c.carcassMassKg > 0)) problems.push(`${name}: creature needs carcassMassKg > 0, got ${c.carcassMassKg}`)
     if (!(Number.isInteger(c.corpseSeconds) && c.corpseSeconds > 0)) problems.push(`${name}: corpseSeconds must be an integer > 0, got ${c.corpseSeconds}`)
+    if (r.skeletonSeconds >= c.corpseSeconds) problems.push(`${name}: skeletonSeconds ${r.skeletonSeconds} must be under corpseSeconds ${c.corpseSeconds}`)
     if (!CARRY_RULES.includes(c.carryRule)) problems.push(`${name}: carryRule must be one of ${CARRY_RULES.join(', ')}, got "${c.carryRule}"`)
     else if (typeof c.carcassMassKg === 'number') {
       if (c.carryRule === 'carry' && c.carcassMassKg > baseCapacityKg) problems.push(`${name}: carryRule carry but ${c.carcassMassKg} kg exceeds the base capacity ${baseCapacityKg} kg`)

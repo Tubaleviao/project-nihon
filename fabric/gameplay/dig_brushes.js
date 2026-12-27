@@ -13,6 +13,17 @@ const BLEND = 0.25              // default smooth-blend k in metres
 const MIN_RADIUS = 0.25         // below this a dig is the single slab (one tile)
 // Mirrors VoxelConsts TILE_SIZE x TILE_SIZE x STEP_HEIGHT (src/terrain/voxel_consts.gd); fabric holds no such constants.
 const UNIT_VOLUME = 0.5 * 0.5 * 0.125 // 0.03125 m3
+// Phase 370 — loose ground is counted by the shovelful, not by the slab: a stone shovel's novice dig in flat ground cuts
+// about 53 slabs (1.66 m3), so 1.5 m3 an item gives 1 item a dig and the largest brush (1.5 m) about 9. Digging, filling,
+// placing and dismantling all count by this unit, so a volume dug always pays for the same volume put back.
+const LOOSE_UNIT_VOLUME = 1.5
+// Phase 370 — the most items of one material one dig may give, by tool category: at the brush's own radius (`novice`) and at
+// `radiusCap` (`cap`), the volume of the whole shape over the material's unit volume. A radius or unit change past it fails.
+const MAX_ITEMS_PER_DIG = {
+  hands:  { novice: 1,  cap: 10 },
+  shovel: { novice: 2,  cap: 10 },
+  pick:   { novice: 17, cap: 453 },
+}
 const DIG_SECONDS = 1.0         // one brush dig takes this long at novice Mining, whatever the tool (2026-11-28: owner);
                                 // Mining tiers speed it up, the tool only sets the size
 const SHAPES = ['sphere', 'cylinder', 'box']
@@ -67,11 +78,23 @@ function brushesTable() {
   return out
 }
 
+/** { default, overrides }: every loose (soil family) material counts by the shovelful. */
+function unitVolumeTable() {
+  return { default: UNIT_VOLUME, overrides: Object.fromEntries(materialsOf(['soil']).map((m) => [m, LOOSE_UNIT_VOLUME])) }
+}
+
+/** Volume in m3 of a whole brush shape of radius `r` (a cylinder and a box are 2r tall, as `DigBrush` cuts them). */
+function shapeVolume(shape, r) {
+  if (shape === 'box') return 8 * r ** 3
+  if (shape === 'cylinder') return 2 * Math.PI * r ** 3
+  return (4 / 3) * Math.PI * r ** 3
+}
+
 function digBrushesData() {
   return JSON.parse(JSON.stringify({
     radiusCap: RADIUS_CAP, skillRadiusPerTier: SKILL_RADIUS_PER_TIER, blend: BLEND, minRadius: MIN_RADIUS, digSeconds: DIG_SECONDS,
     fillMaterials: [...FILL_MATERIALS], shapeSeconds: SHAPE_SECONDS, smoothMaxSteps: SMOOTH_MAX_STEPS, flattenToleranceSteps: FLATTEN_TOLERANCE_STEPS,
-    brushes: brushesTable(), unitVolume: { default: UNIT_VOLUME, overrides: {} },
+    brushes: brushesTable(), unitVolume: unitVolumeTable(), maxItemsPerDig: MAX_ITEMS_PER_DIG,
   }))
 }
 
@@ -166,6 +189,22 @@ function digBrushesProblems(d, refs) {
     if (!refs.natural.includes(m)) p.push(`unitVolume.overrides.${m} is not a natural terrain material`)
     if (!pos(v)) p.push(`unitVolume.overrides.${m} must be > 0`)
   }
+  // Phase 370 — no dig floods the pack: the whole brush over the unit volume stays under its category's cap.
+  const caps = isObj(d.maxItemsPerDig) ? d.maxItemsPerDig : {}
+  for (const role of ['hands', ...DIG_CATEGORIES]) {
+    const c = caps[role]
+    if (!isObj(c) || !pos(c.novice) || !pos(c.cap)) p.push(`maxItemsPerDig.${role} must be { novice, cap }, numbers > 0`)
+  }
+  for (const [name, b] of Object.entries(brushes)) {
+    const cap = caps[name === 'hands' ? 'hands' : refs.roles[name]]
+    if (!isObj(b) || !Array.isArray(b.cuts) || !isObj(cap)) continue
+    for (const [at, r] of [['novice', b.radius], ['cap', d.radiusCap]]) {
+      for (const m of b.cuts) {
+        const items = shapeVolume(b.shape, r) / ((uv.overrides || {})[m] ?? uv.default)
+        if (items > cap[at]) p.push(`brushes.${name} gives ${items.toFixed(1)} ${m} a dig at ${r} m, over maxItemsPerDig ${cap[at]} (${at})`)
+      }
+    }
+  }
   return p
 }
 
@@ -192,7 +231,8 @@ const DigBrushes = defineEntity({
     smoothMaxSteps:     { type: 'integer', description: 'Most STEP_HEIGHT steps one smooth hold moves a column top toward its neighbours mean (Phase 301)', defaultValue: SMOOTH_MAX_STEPS },
     flattenToleranceSteps: { type: 'integer', description: 'Flatten leaves every column within this many STEP_HEIGHT steps of the target plane (Phase 301)', defaultValue: FLATTEN_TOLERANCE_STEPS },
     brushes:            { type: 'json', description: '{ hands | <tool item>: { shape: sphere|cylinder|box, radius, cuts: [material], ops: [dig|fill|flatten|smooth] } }', defaultValue: brushesTable() },
-    unitVolume:         { type: 'json', description: '{ default: m3 per yielded unit, overrides: { <material>: m3 } }', defaultValue: { default: UNIT_VOLUME, overrides: {} } },
+    unitVolume:         { type: 'json', description: '{ default: m3 per yielded unit, overrides: { <material>: m3 } }', defaultValue: unitVolumeTable() },
+    maxItemsPerDig:     { type: 'json', description: 'Most items of one material one dig may give, by tool category: { hands | pick | shovel: { novice (the brush radius), cap (radiusCap) } } (Phase 370)', defaultValue: MAX_ITEMS_PER_DIG },
   },
 })
 

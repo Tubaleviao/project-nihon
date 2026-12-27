@@ -88,6 +88,11 @@ expect('maxQty 0 fails', harvest.harvestProblems(qty), /needs 0 <= minQty <= max
 const chn = fresh(); chn.creatures.ForestBoar.drops[0].chance = 0;
 expect('chance 0 fails', harvest.harvestProblems(chn), /chance must be in/);
 
+const bones = fresh(); bones.rules.skeletonSeconds = bones.creatures.ForestBoar.corpseSeconds;
+expect('bones that outlast a body fail', harvest.harvestProblems(bones), /ForestBoar: skeletonSeconds .* must be under corpseSeconds/);
+const noBones = fresh(); noBones.rules.skeletonSeconds = 0;
+expect('skeletonSeconds 0 fails', harvest.harvestProblems(noBones), /skeletonSeconds must be an integer >= 1/);
+
 let threw = false;
 try { harvest.validateHarvest(spoon); } catch (e) { threw = true; }
 expect('validateHarvest throws on bad data', threw ? [] : ['did not throw'], null);

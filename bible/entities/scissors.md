@@ -16,7 +16,7 @@ Ferrite shears. They cut hair into another style at a Stylist Bench and dull wit
 | `weight` | decimal | yes | kg; affects carry capacity |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | False; each pair wears on its own |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | `durability` | integer | yes | Cuts left before the scissors are worn out |
 
 ## Relations

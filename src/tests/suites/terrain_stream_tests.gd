@@ -16,6 +16,7 @@ func register() -> void:
 	_run_test("stream: a wrong-shaped neighbour map is gathered as missing, never as known", _test_stream_gather_skips_short_maps)
 	_run_test("stream: a dispatch generates no map on the main thread", _test_stream_dispatch_no_main_thread_noise)
 	_run_test("stream: a frame's pump stops at its time budget and bounds its applies", _test_stream_pump_budget)
+	_run_test("stream: a ground record that arrives mid-build is reflected after it (Phase 388)", _test_stream_record_mid_build)
 	_run_test("stream: the steady build cap starts at half the cores", _test_stream_builds_in_flight_default)
 	_run_test("stream: lead by speed (pure)", _test_stream_lead_by_speed)
 	_run_test("stream: a fast flyer bursts to the worker ceiling; a failed body chunk does not ratchet", _test_stream_fast_burst_and_no_ratchet)
@@ -238,6 +239,41 @@ func _test_stream_pump_budget() -> void:
 	_wait_for_builds(cm)
 	cm.free()
 	rig["voxel"].free()
+	rig["terrain"].free()
+	rig["player"].free()
+
+## Phase 388 — a ground record the host sends while the chunk is still on a worker: the build in flight read the
+## generator, so it must not land; the rebuild after it stands on the record, as does one for a chunk already built.
+func _test_stream_record_mid_build() -> void:
+	ChunkRecordsScript.clear()
+	var rig := _make_chunk_build_rig()
+	var cm: ChunkManager = rig["cm"]
+	var voxel: VoxelSlice = rig["voxel"]
+	var chunk := Vector2i(400, 300)
+	var key := cm._chunk_key(chunk)
+	var seed_v := int(rig["terrain"].get_world_seed())
+	var natural: Array = TerrainSlice.heightmap_for(chunk, seed_v, rig["terrain"]._noise).duplicate()
+	cm._loaded[key] = true
+	cm._dispatch_build(chunk)
+	assert_eq(cm._builds.size(), 1, "the build is on a worker")
+	for task_id in cm._builds.keys():   # the worker has read the generator, and its result has not landed yet
+		while not WorkerThreadPool.is_task_completed(task_id):
+			OS.delay_msec(1)
+	voxel._guess_heightmaps[key] = natural   # what a neighbour's seam guessed for it
+	ChunkRecordsScript.set_record(chunk, {"b": "TemperateForest", "h": [30.0, 31.0, 32.0, 33.0], "v": TerrainSlice.WORLDGEN_VERSION})
+	cm._m1.on_records_synced([chunk], [])
+	assert_false(voxel._guess_heightmaps.has(key), "the guess made before the record is dropped")
+	_wait_for_builds(cm)
+	assert_true(cm.is_chunk_built(chunk), "the chunk is built")
+	var want: Array = TerrainSlice.heightmap_for(chunk, seed_v, rig["terrain"]._noise)
+	assert_false(want == natural, "the record moves the ground")
+	assert_true(voxel.get_heightmaps().get(key) == want, "and the built chunk stands on the record")
+	ChunkRecordsScript.clear()
+	cm._m1.on_records_synced([], [chunk])
+	_wait_for_builds(cm)
+	assert_true(voxel.get_heightmaps().get(key) == natural, "a pruned record rebuilds a built chunk on the generator again")
+	cm.free()
+	voxel.free()
 	rig["terrain"].free()
 	rig["player"].free()
 

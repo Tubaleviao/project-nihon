@@ -240,6 +240,7 @@ func tick(delta: float) -> void:
 			# Phase 178 — Vitality sets the base rate and the pose bonus (host-resolved from the record).
 			var rid: String = _local_id() if _is_local(str(pid)) else str(pid)
 			mult = maxf(mult * root._registry.stat_of(rid, "restRegenFactor"), 1.0)
+			mult *= root._consumable_wiring.slice.regen_factor(rid)   # Phase 341: food that speeds up rest
 			_regen_owed[pid] = float(_regen_owed.get(pid, 0.0)) + GestureRules.regen_amount(mult, delta, root._registry.stat_of(rid, "hpRegenPerSecond"))
 	_regen_clock += delta
 	if _regen_clock >= REGEN_APPLY_INTERVAL:

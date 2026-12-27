@@ -43,6 +43,8 @@ Four entry points; the first two are deliberately separate:
 #    process on loopback, drives a scripted session over real ENet, and asserts the two
 #    sides' log lines agree. Needs a Godot 4.7 binary:
 GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/net_harness.sh
+# The short second scenario, on a world with a planet bake (Phase 387):
+NET_HARNESS_WORLD=baked GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64 tools/net_harness.sh
 #    Phase 297: NET_HARNESS_ADDRESS=::1 runs it over IPv6 loopback (CI runs both), and
 #    NET_HARNESS_PORT moves it off 7777 (and the status port off 7778), e.g. beside a live server.
 
@@ -96,6 +98,11 @@ parser, the convergence verdict, the target selection) is still registered in th
 and covered on every boot.
 
 ## Hosting: ports, IPv6 and LAN discovery
+
+Run a dedicated server through `tools/run_server.sh` (Phase 386): Godot delivers nothing on SIGTERM, so a server started
+directly dies at once and loses what happened since its last save. The script turns SIGTERM and Ctrl+C into the server's
+shutdown request and waits for the full save; give systemd or docker at least 60 s before they kill.
+`tools/check_server_stop.sh` tests it.
 
 Phase 297. A listen host and a dedicated server take these user args (after `--`):
 
@@ -265,10 +272,12 @@ decisive, its gait numbers are report-only, and the clip itself is pinned by a s
 
 ## Releasing
 
-A release is a `v*` tag on `main`; `.github/workflows/release.yml` does the rest. The version lives in one
-place, `application/config/version` in `project.godot` (the main menu shows it in a corner).
+A release is a `v*` tag on `main`; `.github/workflows/release.yml` does the rest. The version is
+`application/config/version` in `project.godot` (the main menu shows it in a corner); `package.json` and its lock repeat it.
 
-1. Bump `config/version` in `project.godot` (`major.minor.patch`).
+1. Bump `config/version` in `project.godot` (`major.minor.patch`), and run
+   `npm version <version> --no-git-tag-version` so `package.json` and its lock say the same (`tools/check_version.sh`
+   fails in CI when they differ, or when the version is older than the latest release tag).
 2. Add a `## v<version>` entry at the top of `CHANGELOG.md`: what shipped, a paragraph per arc. CI fails
    (`tools/check_changelog.sh`) while the version has no entry, and the entry becomes the release notes.
 3. Merge through a pull request as usual. A PR that touches something a release depends on (`release.yml`,
@@ -276,7 +285,7 @@ place, `application/config/version` in `project.godot` (the main menu shows it i
    bot, `native/`; the list is the workflow's `pull_request.paths`) runs the release workflow as a dry run; any branch can run one by hand
    (`gh workflow run Release --ref <branch>`).
    A dry run builds, exports, plays the bot and uploads the packages as an artifact, but publishes nothing.
-   A release PR that changes only `CHANGELOG.md` and the `config/version` line (`tools/version_only_change.sh`)
+   A release PR that changes only `CHANGELOG.md` and the version in `project.godot`, `package.json` and its lock (`tools/version_only_change.sh`)
    takes the fast path: CI runs its light jobs (the changelog check included) and the Release dry run only
    checks the version, so it is green in a few minutes. The code it tags is the last green `main`, and the tag's
    run still builds and plays it. Bump `assets-prod` in its own `assets-prod:` PR first: it gets full CI.
@@ -289,7 +298,8 @@ place, `application/config/version` in `project.godot` (the main menu shows it i
 5. Watch the run (`gh run watch`). It builds the native library on Linux and Windows (reusing the SCons
    object caches CI saved on `main`, so unchanged `native/` sources only link), exports Linux and
    Windows, plays the bot's `create`, `walk` and `mine` steps on the Linux export under xvfb, and only
-   then creates the GitHub Release with four assets (two games, two native libraries).
+   then creates the GitHub Release with six assets: the Linux and Windows games, the Linux and Windows native libraries, the planet bake `.bin`
+   and its `.sha256`. There is no macOS build (the `macOS` export preset stays for local use, and nothing tests it).
 6. Smoke-test each download on its platform: it starts, the menu shows the new version, a new world loads.
    File what breaks as an issue against the release.
 

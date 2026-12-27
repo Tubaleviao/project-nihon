@@ -24,13 +24,19 @@ public clone**. This directory holds the public side of that split.
 
 Every item has a model and an icon, both written by `tools/gen_item_assets.py` from the item's
 `shape` in the generated item data (`godot/items/`): `models/items/<ItemId>.glb.raw` (one closed
-mesh, at most 300 tris, origin at the grip, a `grip` node, +Z forward, one vertex colour per part)
+mesh, at most 300 tris, origin on the handle, a `grip` node at the hand point, +Z forward, one vertex colour per part; a model with a
+glowing part, such as a forge's `coal`, has one surface per part, its material named after the part)
 and `icons/items/<ItemId>.png.raw` (32x32 RGBA, a software render of the same triangles).
 Every other stack a player can hold (the 12 materials and the outputs of the creature harvest tables: hides,
 meat, bones, trophies) gets an icon at the same key from `tools/gen_holdable_icons.py` (a material from its
 palette colour and form, a harvest output from its kind). `tools/holdables.py` is the one list of ids and
 `python3 tools/gen_holdable_icons.py --check` fails when a file is stale, missing or orphaned; a new material
 or drop without a row in the generator fails the run. The public build never shows the letter glyph.
+**Grip convention (Phase 381).** An item used in the hand is modelled with +Y along its shaft or blade, head end up, and
++Z the way its edge (or a shield's face) looks. A node named `grip` marks the point the palm holds. How it then sits
+in the hand (tilt from the forearm, which way the edge faces, distance off the body) is the archetype's grip in the
+fabric (`GRIPS` in `fabric/gameplay/items/shape.js`), so a production model at the same key only has to follow the axes
+and place its own `grip` node. The generator puts the placeholder's node at the fabric's `at`.
 UI icons are written by `tools/gen_ui_icons.py` (32x32 RGBA, a vector DSL on a fixed palette):
 `icons/ui/window/<key>.png.raw` for every `WindowDock` entry, `icons/skills/<Skill>.png.raw` for
 every skill (a frame per category of `SKILL_CATEGORIES` around a symbol), and
@@ -42,8 +48,7 @@ file is stale, missing or orphaned. The private repo overrides them by key.
 when it or the files are stale, so rerun the generator after a fabric shape change. Ten creatures (GraywolfPack,
 ForestBoar, SteppeBison, GlimmerFox, VeilStalker, RiftWarden, RidgeHawk, CinderGargoyle,
 VoidSerpent, LavaSlug: `models/creatures/<Entity>.glb.raw` plus three textures each) have
-public placeholders, and all 32 items (CarpenterAxe, FerritePick, FerriteShortSword, FerriteShield,
-FerriteHelmet, VeilsteelLongsword, VeilsteelPick, VoiditeEdge, AethermiteBow, SkinningKnife, BoneSaw, Lockpick, VeilsteelChestplate, DuskfiberCloak, NoviceTunic, plus the 17 materials, consumables and stations: AethermiteDust, AethermiteShard, EnchantedAethermiteShard, AlchemyPotion, AshiteBlock, FerriteIngot, VeilsteelIngot, FieldRations, LumenfiteOrb, RefinedVoiditeShard, ThornwoodPlank, VoidRuneTablet, Hearth, Waystone, Bed, Chest, Door, Lockpick) also have three
+public placeholders, and every item listed in `ITEM_TEXTURE_SIZES` (`tools/gen_placeholder.py`) also has three
 `textures/items/` sheets. Other `models/creatures/<Entity>.glb.raw` keys still work
 only through a code fallback (a procedural box). The asset roadmap in
 `project-nihon-assets/ROADMAP.md` adds each placeholder before the art for that key.

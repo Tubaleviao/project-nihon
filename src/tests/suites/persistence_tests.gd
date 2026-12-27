@@ -1,8 +1,13 @@
 extends "res://src/tests/test_support.gd"
+
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 ## Phase 133 — the persistence tests, moved unchanged from the old single-file suite.
 
 
+const RoadRules := preload("res://src/roads/road_rules.gd")
+
 func register() -> void:
+	_run_test("persistence: an edit whose height is outside the world is dropped, so no column asks for a huge buffer (Phase 398)", _test_edit_heights_bounded)
 	_run_test("regions: an async read runs off the main thread and a chunk waits for it", _test_region_async_read_off_main)
 	_run_test("persistence: position saved as chunk + local, old saves migrate", _test_registry_world_pos)
 	_run_test("persistence: save then load round-trip",       _test_persistence_round_trip)
@@ -1384,6 +1389,7 @@ func _test_p127_flush_final_and_compact() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var seen: Array = []
 	var cb := func(_peer: int, pos: Vector3) -> void: seen.append(pos)
 	GameBus.remote_player_state.connect(cb)
@@ -2749,3 +2755,47 @@ func _test_region_async_read_off_main() -> void:
 	voxel.free()
 	rig["terrain"].free()
 	rig["player"].free()
+
+func _test_edit_heights_bounded() -> void:
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	var v := VoxelSlice.new()
+	add_child(v)
+	var ok := { "op": "add", "bottom": 1.0, "top": 2.0, "material": "" }
+	for bad in [1.0e12, -1.0e12, INF, -INF, NAN, "x", null, [], {}]:
+		for side in ["bottom", "top"]:
+			var op := ok.duplicate()
+			op[side] = bad
+			assert_eq(v._normalise_ops([op, ok]).size(), 1, "%s %s is dropped, the good edit beside it kept" % [side, bad])
+	assert_eq(v._normalise_ops([{ "op": "remove", "bottom": VoxelConsts.BEDROCK_DEPTH, "top": VoxelConsts.MAX_HEIGHT }]).size(), 1,
+		"the whole height of the world is allowed")
+	assert_true(VoxelConsts.build_ceiling() <= VoxelConsts.EDIT_MAX_Y, "the ceiling is inside")
+	assert_true(is_nan(RegionStoreScript.legacy_height_of(1.0e12)) and is_nan(RegionStoreScript.legacy_height_of("-1e12")), "an old save's bare height too")
+	assert_eq(RegionStoreScript.legacy_height_of(12.5), 12.5, "a real one reads")
+	assert_true(NetworkingSlice.NetPackets.edit_span_of({ "edit_span": [1, 2, 0.0, 1.0e12] }).is_empty(), "and the span a packet names")
+	# The host's road and settle changes name heights too: a client refuses them outside the world.
+	var road := ""
+	var loose := ""
+	for id in GameData.MATERIALS:
+		if road == "" and RoadRules.is_road_material(str(id)):
+			road = str(id)
+		if loose == "" and v.is_granular(str(id)):
+			loose = str(id)
+	assert_true(bool(v._apply_edit("fill", Vector3(0.25, 1.0, 0.25), Vector3(0.0, 8.0, 0.0), loose)["applied"]), "ground to work on")
+	for bad in [1.0e12, INF, NAN]:
+		assert_true(not bool(v._apply_edit(RoadRules.OP, Vector3(0.25, bad, 0.25), Vector3.UP, road)["applied"]), "a road at %s is refused" % bad)
+		assert_true(not bool(v._apply_edit("settle", Vector3(0.25, bad, 0.25), Vector3(bad, 0.0, 0.0), loose)["applied"]), "a fall from %s is refused" % bad)
+		assert_true(not bool(v._apply_edit("settle", Vector3(0.25, 2.0, 0.25), Vector3(3.0, bad, 0.0), loose)["applied"]), "a fall to %s is refused" % bad)
+	assert_true(bool(v._apply_edit(RoadRules.OP, Vector3(0.25, 2.0, 0.25), Vector3.UP, road)["applied"]), "a road at a real height is laid")
+	assert_true(bool(v._apply_edit("settle", Vector3(0.25, 2.0, 0.25), Vector3(3.0, 1.0, 0.0), loose)["applied"]), "a real fall applies")
+	# A legacy stack longer than the world is tall reaches no further than the world does.
+	var stack: Array = []
+	stack.resize(100000)
+	stack.fill("stone")
+	var table: Dictionary = v._normalise_edit_table({ "1,1": 5.0, "2,2": [{ "op": "legacy", "height": 5.0 }] }, { "1,1": stack, "2,2": stack })
+	for key in table:
+		var ops: Array = table[key]
+		assert_eq(ops, [], "%s: a stack reaching below the world is dropped whole, not painted over the ground" % key)
+	assert_eq(table.size(), 2, "both forms of the legacy height")
+	v.free()
+	Diag.quiet = was_quiet

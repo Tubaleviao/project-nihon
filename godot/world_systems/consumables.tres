@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/consumables.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+effects = {"FieldRations":{"use":"eat","effect":{"kind":"heal_over_time","amount":20,"seconds":20},"broken":"refused"},"RiverTrout":{"use":"eat","effect":{"kind":"heal","amount":4},"broken":"refused"},"LakeCarp":{"use":"eat","effect":{"kind":"heal","amount":5},"broken":"refused"},"SeaMackerel":{"use":"eat","effect":{"kind":"heal","amount":5},"broken":"refused"},"CookedFish":{"use":"eat","effect":{"kind":"heal","amount":18},"broken":"refused"},"AlchemyPotion":{"use":"drink","effect":{"kind":"heal","amount":40},"broken":{"kind":"poison","amount":10,"seconds":10}}}
+cooldowns = {"heal":15,"heal_over_time":30,"regen":60}
+withoutEffect = {"RecipeStaminaPotion":"no stamina system at runtime","RecipeVoidResistPotion":"no void damage type to resist at runtime"}
+description = "What eating and drinking do: the effect of each edible item on health, the cooldown each kind of effect shares, and what a spoiled or broken one does. The host checks the item, the cooldown and the character, and applies the effect."
+tags = ["world-system"]

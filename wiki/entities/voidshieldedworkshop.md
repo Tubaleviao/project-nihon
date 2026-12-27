@@ -19,7 +19,7 @@ A veilsteel cabinet lined with refined voidite, shielded for void work. Placed f
 | weight | decimal | kg per void-shielded workshop |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | False; one void-shielded workshop per slot |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Structural integrity |
 | tier | string | Gear tier of a void-shielded workshop (Phase 229): the highest recipe tier crafted at it |
 

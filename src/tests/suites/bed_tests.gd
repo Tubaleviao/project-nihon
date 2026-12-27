@@ -20,8 +20,29 @@ func register() -> void:
 	_run_test("bed: a second bed replaces the first and returns it as an item", _test_replace)
 	_run_test("bed: a destroyed bed station or support clears the entry and notifies the owner", _test_lost)
 	_run_test("bed: a blocked bed respawns at the nearest free cell, else the original spawn", _test_blocked)
+	_run_test("bed: the combat wiring keeps a bed respawn on the bed, not the original spawn", _test_respawn_stays)
 	_run_test("bed: the host refuses a bad placement, each with its own key", _test_refusals)
 	_run_test("bed: every refusal key is in both catalog columns", _test_catalog)
+
+func _test_respawn_stays() -> void:
+	var root: Node = preload("res://src/core/game_root.gd").new()   # never in the tree: only its fields are read
+	var player := PlayerSlice.new()
+	add_child(player)
+	var character: Node = preload("res://src/character/character_slice.gd").new()
+	root._player = player
+	root._character = character
+	root._rebase = preload("res://src/terrain/rebase_driver.gd").new([player])
+	root._combat_wiring.root = root
+	root._persistence_wiring.root = root
+	var bed := WorldPos.from_world(70.0, 3.0, 9.0)
+	player.respawn_world_pos = WorldPos.from_world(16.0, 12.0, 16.0)
+	player.respawn_target_fn = func() -> Dictionary: return bed
+	player._respawn()
+	root._combat_wiring._on_player_respawned(Vector3.ZERO)
+	assert_true(WorldPos.offset_between(player.get_world_pos(), bed).length() < 0.1, "the body stays on the bed (%s)" % str(player.get_world_pos()))
+	player.free()
+	character.free()
+	root.free()
 
 # --- fixtures ---------------------------------------------------------------------------------------------
 

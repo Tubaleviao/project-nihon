@@ -109,6 +109,7 @@ const WORK = {
     alchemy:   { skill: 'Alchemy', xp: 12 },
     arcane:    { skill: 'ArcaneForging', xp: 10 },
     tailoring: { skill: 'Tailoring', xp: 8 },
+    cooking:   { skill: 'Alchemy', xp: 3 }, // Phase 341: heat, time and herbs; no Cooking skill of its own
   },
   gather: {
     metal:   { skill: 'Mining', xp: 2 },

@@ -62,6 +62,8 @@ func _build_hud() -> void:
 	sl.hotbar.icon_loader = func(item_id: String) -> Texture2D: return sl._load_item_icon(sl.item_icon_key(item_id))
 	sl.hotbar.held_provider = func() -> Dictionary:
 		return sl.inventory_slice.get_contents() if sl.inventory_slice != null else {}
+	sl.hotbar.credit_provider = func() -> Dictionary:
+		return sl.voxel_slice.loose_credit() if sl.voxel_slice != null else {}
 	sl.hotbar.tier_provider = func() -> Dictionary:
 		return sl.crafting_slice.get_skills() if sl.crafting_slice != null else {}
 	sl.hotbar.weapon_provider = func() -> Array: return GearTiers.wielded_items(sl.character_slice, sl.inventory_slice)
@@ -76,6 +78,8 @@ func _build_hud() -> void:
 	sl.hotbar.drag_began.connect(sl._on_drag_began)
 	sl.hotbar.notice.connect(sl._notify)
 	sl._ui.add_child(sl.hotbar)
+
+	sl._ui.add_child(preload("res://src/ui/xp_sign.gd").new())   # Phase 373: beside the hotbar
 
 	# Under the health bar (top-left, see PlayerSlice._build_hud).
 	sl.window_dock = sl.WindowDockScript.new()
@@ -402,11 +406,11 @@ func build_attributes_content() -> Control:
 	sl._set_tr(sl._sheet_create_button, "text", "creation.open")
 	sl._sheet_create_button.pressed.connect(func() -> void: sl.show_creation({}, true))
 	vbox.add_child(sl._sheet_create_button)
-	# Phase 205 — respawn at will (`SelfRespawn.menuButton`), and who owns what the player builds next. Each is
+	# Phase 205 — who owns what the player builds next (respawn moved to the Game options, Phase 374). Each is
 	# the matching chat command, so the host applies its own rules (cooldown, clan membership) either way.
 	sheet_own_row = HBoxContainer.new()
 	sheet_own_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for entry: Array in [["structure.respawn_button", "/respawn"], ["structure.build_private", "/buildas private"], ["structure.build_clan", "/buildas clan"]]:
+	for entry: Array in [["structure.build_private", "/buildas private"], ["structure.build_clan", "/buildas clan"]]:
 		var b := Button.new()
 		sl._set_tr(b, "text", str(entry[0]))
 		b.focus_mode = Control.FOCUS_NONE
@@ -455,11 +459,6 @@ func build_equipment_content() -> Control:
 	sl._character_grid = GridContainer.new()
 	sl._character_grid.columns = sl.INVENTORY_COLUMNS
 	vbox.add_child(sl._character_grid)
-	var barber: Button = Button.new()   # Phase 236 — the Barber window, from the Character window
-	barber.name = "BarberButton"
-	barber.text = sl.I18n.t("ui.barber_open")
-	barber.pressed.connect(func() -> void: sl.open_window(sl.WINDOW_BARBER))
-	vbox.add_child(barber)
 	return vbox
 
 func _build_ui() -> void:

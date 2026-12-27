@@ -57,6 +57,7 @@ const STATION_TOOLS = {
   'arcane forge':           'hammer',
   'void-shielded workshop': 'hammer',
   'alchemy bench':          null,
+  hearth:                   null, // Phase 341: a fish cooks over the coals, no tool
 }
 
 const ABILITIES = {
@@ -114,7 +115,8 @@ function gearTiersRefs() {
   for (const [k, s] of Object.entries(specs)) {
     if (s.category !== undefined) out.equipment[k] = { category: s.category, material: s.material, tier: dv(items[k], 'tier') }
   }
-  for (const [k, e] of Object.entries(items)) {
+  // The hearth is a station item of settlement.js, not of ./items (Phase 341: cooking recipes name it).
+  for (const [k, e] of Object.entries({ ...items, Hearth: settlement.Hearth })) {
     if ((e.tags || []).includes('station')) out.stationItems[k] = { tier: dv(e, 'tier'), declared: Object.hasOwn(e.fields || {}, 'tier') }
   }
   for (const [t, row] of Object.entries(require('./stations').STATIONS.stations)) out.placement[t] = row.placementItem

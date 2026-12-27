@@ -54,7 +54,7 @@ const WINDOW_ADMIN     := "admin"   # Phase 182 — admins only (`is_admin`)
 const WINDOW_WRITING   := "writing" # Phase 332 — opened with E at a writing station, like WINDOW_STATION
 const WINDOW_STATION   := "station" # Phase 269 — opened by using a placed crafting station (U), never by a hotkey
 const WINDOW_FRIENDS   := "friends" # Phase 336 — the friends list (Alt + F)
-const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: from the Character window, or E at a Stylist Bench
+const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: E at a Stylist Bench, the only way in (Phase 375)
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
@@ -237,7 +237,7 @@ func _ready() -> void:
 	GameBus.research_points_synced.connect(_on_research_points_synced)
 	GameBus.technology_unlocked.connect(_on_technology_unlocked)
 	GameBus.own_skill_tier_gained.connect(_announce_tier); GameBus.skill_tier_recorded.connect(_on_skill_tier_recorded); GameBus.title_unlocked.connect(_m1.on_title_unlocked)   # Phase 272: a new tier toasts and opens its page; Phase 273: a new title toasts
-	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request())   # Phase 331
+	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request(); refresh_trade())   # Phase 331; 382: the offers on screen are the ones an accept agrees to
 	GameBus.system_message.connect(_on_system_notice)   # Phase 260: a notice is also a toast
 	GameBus.item_picked_up.connect(_on_item_picked_up)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
@@ -455,11 +455,13 @@ func open_window(panel: String) -> void:
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
 		return
 	if panel == WINDOW_CRAFTING and _repair_feedback != null: _repair_feedback.text = ""
-	if panel == WINDOW_STATION and station_id == "": return   # Phase 269 — only a station opens its window
+	if (panel == WINDOW_STATION or panel == WINDOW_BARBER) and station_id == "": return   # Phase 269, 375 — only a station opens its window
 	if not p.visible: Sound.play("ui.window_open")   # Phase 276 — every window opens through here
+	var used_station := station_id   # closing another station window clears it
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():
 		if other != panel and _panels[other].visible and not _m2.is_companion(panel, other): close_window(other)   # Phase 365
+	if panel in [WINDOW_STATION, WINDOW_WRITING, WINDOW_BARBER]: station_id = used_station
 	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
@@ -494,6 +496,7 @@ func _close_all_windows() -> void:
 	for panel in _panels:
 		_panels[panel].visible = false
 	_open_order.clear()
+	station_id = ""
 	_m2.companion_opened = ""   # Phase 365
 	_drag_key = ""
 	clear_window_focus()   # Phase 317
@@ -632,7 +635,7 @@ func item_actions(item_id: String, repairable = null) -> Array:
 	var actions: Array = []
 	if repairable.has(item_id):
 		actions.append({"action": "repair", "label": I18n.t("ui.repair")})
-	actions.append_array(_m2.writing_actions(item_id))
+	actions.append_array(_m2.writing_actions(item_id) + _m2.consumable_actions(item_id))
 	var slot := EquipmentRules.slot_of(item_id, GameData.ITEMS)
 	# The worn copy offers Unequip in the Character window, not Equip; a spare copy of the worn item may still
 	# be put on in its place.
@@ -651,6 +654,8 @@ static func action_intent(item_id: String, action: String) -> Dictionary:
 			return {"signal": "unequip", "args": [item_id]}
 		"read":
 			return {"signal": "writing_intent", "args": ["read", item_id, ""]}
+		"use":
+			return {"signal": "use_item_intent", "args": [item_id, ""]}
 	return {}
 
 ## Emit the bus intent for an item action. Returns false for an unknown action.
@@ -665,6 +670,8 @@ func dispatch_item_action(item_id: String, action: String) -> bool:
 			return _dispatch_equipment(str(intent["signal"]), item_id)
 		"writing_intent":
 			GameBus.writing_intent.emit("read", item_id, "")
+		"use_item_intent":
+			GameBus.use_item_intent.emit(item_id, "")
 		_:
 			return false
 	return true
