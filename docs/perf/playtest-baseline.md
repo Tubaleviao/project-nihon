@@ -20,58 +20,71 @@ The gate is the **p95 process time**, not the wall frame time: CI renders with l
 inflates the frame but not the process time. The source of truth is `docs/perf/playtest-budget.json`;
 the table below mirrors it (a suite test checks they agree).
 
-- The bot exits 1 when a step's p95 process time is over `budget × 1.25`.
+- The bot exits 1 when a step's p95 process time is over `budget × 1.25 ×` the machine's scale (below).
 - CI runs the bot 3 times with `--playtest-no-budget` and `tools/check_playtest_budget.py` gates the
-  **median** of the three p95s against the same `budget × 1.25`, so one noisy run on a shared runner
+  **median** of the three p95s against the same limit, so one noisy run on a shared runner
   does not fail an unrelated PR. It also fails when `native_builder` is not `true`.
 - Fixture: an injected 40 ms step fails the gate (`_test_playtest_budget_gate`).
 
 ## Budget table
 
-Target for every step: p95 process time ≤ 16 ms. Since Phase 183 the budget IS the target: the gate is
-16 ms × 1.25 = 20 ms for every step, except walk, craft and fight, whose budgets are 18, 24 and 23 ms (22.5, 30 and 28.75 ms) per the table.
+Target for every step: p95 process time ≤ 16 ms. The gate is the budget × 1.25 × the runner's scale (next section).
 
-| Step | Budget p95 process (ms) | Target (ms) | Measured p95 process (ms) |
-|---|---|---|---|
-| walk | 18 | 16 | 11.9–20.1 |
-| craft | 24 | 16 | 13.7–29.8 |
-| fight | 23 | 16 | 10.6–28.3 |
-
-"Measured" is the lowest and highest 3-run median of the 19 normal-runner Perf runs on `main` from 2026-12-17 to
-2026-12-22 (GitHub runner, llvmpipe, native builder loaded), on the pinned `PlaytestBot.WORLD_SEED` and
-`PlaytestBot.PLAYER_ID`; the slow runners' figures are under "Slow runners".
-
-The current budgets, all with a 16 ms target:
-
-- **walk 18 ms** (limit 22.5 ms): CI walk sat closest to the old limit (18.7 of 20 ms in 2026-10), and main's gate then failed at
-  20.2 ms with no change in the walk path (runner spread, PR #538).
-- **craft 24 ms** (limit 30 ms): main's 3-run median read 28.7 ms against 25.0 on 2026-12-20 with no change in the
-  craft path (PR #928). Locally it reads 13.4 ms (a `--playtest-profile` run,
-  2026-12-22); the 39–46 ms medians that followed came from slow runners, below.
-- **fight 23 ms** (limit 28.75 ms): main's 3-run median read 20.4 ms against 20.0 on 2026-12-07, so PR #827 set it to
-  18 ms; it then read 25.3 ms against 22.5, again with no change in the fight path, and PR #877 set it to 21 ms.
-  Five of the 19 normal-runner runs under "Slow runners" then read 26.5–28.3 ms against 26.25, on unrelated commits. The step is
-  about 40 frames long, so its p95 is its second-worst frame; a `--playtest-profile` run (2026-12-22, local: 20.3 ms
-  p95) put 12.8 ms of the worst frames in `creature_ai`.
-
-### Slow runners
-
-GitHub hands out runners of two speeds. Over the 30 runs of Perf on main from 2026-12-17 to 2026-12-22, the record
-flight's worker time per crossing (every chunk at full detail: the same work on every run) read 78–108 ms on 19 of
-them and 125–146 ms on 11, with nothing between, and the budgets followed the machine, not the code: the
-same commit (`cd172cc3`) read craft 23.5 ms on one and 43.3 ms on the other.
-
-| Runner | Worker ms per crossing | walk | craft | fight |
+| Step | Budget p95 process (ms) | Target (ms) | Measured, normal runners (ms) | Measured, slow runners (ms) |
 |---|---|---|---|---|
-| normal (19 runs) | 78–108 | 11.9–20.1 | 13.7–29.8 | 10.6–28.3 |
-| slow (11 runs) | 125–146 | 22.6–27.0 | 39.0–46.1 | 14.6–20.4 |
+| walk | 18 | 16 | 12.2–21.5 | 22.4–26.3 |
+| craft | 18 | 16 | 9.9–16.7 | 20.7–25.5 |
+| fight | 23 | 16 | 10.2–27.3 | 13.9–21.2 |
 
-So `tools/check_playtest_budget.py` reads the median of that worker time from the reports it gates, and over
-`slow_runner.record_worker_ms_over` (115 ms) it holds the steps named in the `slow_runner` table to those budgets:
-walk 22 ms (limit 27.5) and craft 38 ms (limit 47.5). The normal budgets do not move, so a regression still fails on
-a normal runner. A change that slows the full-detail build itself by about a quarter would read as a slow runner: the gate
-prints which runner it judged, so a run of `slow` verdicts in a row is worth a look. The bot's own verdict on
-a single local run uses the normal budgets.
+"Measured" is the lowest and highest 3-run median of the 36 Perf runs on `main` from 2026-12-22 (after PR #980) to
+2026-12-27 (GitHub runner, llvmpipe, native builder loaded), on the pinned `PlaytestBot.WORLD_SEED` and
+`PlaytestBot.PLAYER_ID`: 26 on normal runners, 10 on slow ones, told apart by the record flight's worker time per
+crossing (84–106 ms against 125–144 ms, nothing between).
+
+### A budget changes only with a cause (Phase 393)
+
+`history` in the budget file has an entry for every value each number has had: the date, the new value and the cause.
+CI's `tools/check_budget_history.js` fails when a number differs from its last entry, when an entry has no cause, and,
+on a pull request, when an entry already on `main` was changed. "The runner was slow" is no longer a cause: the scale
+takes care of that. Before raising a budget, find what the step does more of (`--playtest-profile`).
+
+### The runner's scale (Phase 393)
+
+GitHub hands out several CPU models under one label. Every bot run times a fixed workload that runs no game code
+(`src/tests/runner_calibration.gd`: script-shaped work on dictionaries, vectors and a sort; the fastest of 12 rounds,
+taken at the start and the end of the run) and writes it to the report as `calibration_ms`. The gate multiplies the
+process budgets by the median of the three runs' times over `calibration.reference_ms`, clamped between `min_scale`
+(1.0) and `max_scale` (1.6). A report without the time, or made by another version of the workload, fails the gate.
+
+| Runner CPU | Calibration (ms) | Scale |
+|---|---|---|
+| reference | 3.6 | 1.00 |
+| EPYC 9V45 (2 of 16 jobs) | 3.2 and 4.0 | 1.00–1.12 |
+| EPYC 9V74 (6 of 16) | 3.5–3.6 | 1.00 |
+| Xeon 8573C (1 of 16) | 4.5 | 1.24 |
+| EPYC 7763 (7 of 16) | 4.8–5.0 | 1.36 |
+
+Those are 16 jobs started together on 2026-12-27, six measurements each; one machine's measurements differ by about 2%.
+On slow runners walk and craft read about 1.5 times the normal runners' median and the full-detail worker time 1.4
+times, so the scale follows the machine. It is not clamped below 1 on a fast runner, because fight's worst frames are
+no shorter there. The flight gates are ratios inside one run and are not scaled; the edit-to-visible
+limit is what a player should see, so it is not scaled either.
+
+This replaces the two-speed table (PR #980), which told runners apart by the full-detail chunk build: a change that slowed
+that build would have passed as a slow runner.
+
+### Why the medians rose in December 2026 (Phase 393, issue #961)
+
+The same commit reads differently by machine: `f618196c` read walk 13.7 and craft 11.0 ms on one runner and 26.3 and
+25.5 ms on another two hours later; `cd172cc3` read walk 18.1 and craft 23.5, then 23.8 and 43.3. The walk "rise" from
+9–13 to 17–19 ms is within what one commit shows on different machines, and there is no
+step at any one commit in the 59 runs from 2026-12-18 on. Craft was higher: about 19–25 ms on normal runners until
+2026-12-21 and 10–17 ms from 2026-12-22 on, so its budget came back from 24 to 18 ms. Fight is a different case: it reads
+either 10–15 or 20–28 ms on normal runners, also on one commit (`6cc19a31`: 11.4 and 28.3). The step is about 40
+frames long, so its p95 is its second-worst frame; a `--playtest-profile` run (2026-12-22, local: 20.3 ms p95) put
+12.8 ms of the worst frames in `creature_ai`. The runs before 2026-12-18 were not looked at.
+
+### Earlier measurements
 
 The same spawn on the commit before Phase 183 measured
 locally

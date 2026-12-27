@@ -242,10 +242,15 @@ failing on them). The loopback harness gets a 480 s deadline and one retry: a re
 
 `perf.yml` holds the machine-speed gates: the playtest's 3-run budget median, the native-vs-fallback stream
 rate and the slow-machine flight, the crowd stress ladder, the clan loop, the wan_bad and wan_br harness
-runs and the release-build flight. It runs on every push to `main`, nightly, by hand (the stress inputs
+runs and the release-build flight. It runs on every push to `main` (but one that changes only prose), nightly, by hand (the stress inputs
 are there), and on a pull request labelled `perf`. Label a PR that touches the host's hot path
 (`src/networking`, `src/terrain`, `src/persistence`, `src/world`, `src/core`, the stress or playtest
-tooling) so a regression fails the PR and not `main` after the merge.
+tooling) so a regression fails the PR and not `main` after the merge. The clan loop's verdict is about the game's rules,
+not the machine, so it also runs on every pull request that touches gameplay code, without the label.
+
+The playtest's frame budgets are relative to the runner: each run times a fixed calibration workload and the gate scales
+the budgets by it. A budget changes only with an entry and a cause in its `history`
+([docs/perf/playtest-baseline.md](perf/playtest-baseline.md)).
 
 ## Wiki site
 
@@ -274,6 +279,7 @@ the same day (its numbers still go in the report), and an issue is opened to mak
 A gate that is red half the time stops meaning anything. `tools/check_gate_health.sh` prints the
 failure count per job over the last 40 `main` runs of `ci.yml` (`GATE_WORKFLOW=perf.yml` for the perf
 workflow); the scheduled `Gate health` workflow checks both daily and fails when any job is over 10%.
+A cancelled or timed-out job counts as red like a failed one: it gave no verdict and the jobs behind it never ran.
 A gate whose verdict is a machine-speed number belongs in `perf.yml`, not on the pull-request path.
 
 The playtest `walk` step is the worked example (Phase 253): its distance, ground and state checks are

@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 133 — the runner itself: the filter arg, the registration audit across suite files and
 ## the size cap on a suite file.
 
+const RunnerCalibration := preload("res://src/tests/runner_calibration.gd")
 const Runner := preload("res://src/tests/test_suite.gd")
 
 func register() -> void:
@@ -274,8 +275,8 @@ func _test_playtest_budget_gate() -> void:
 	assert_eq(RunnerCalibration.scale(ref * 50.0, cal), float(cal["max_scale"]), "up to the largest scale")
 	assert_eq(RunnerCalibration.scale(ref * 0.1, cal), float(cal["min_scale"]), "a faster one no less than the smallest")
 	assert_eq(RunnerCalibration.scale(INF, cal), 1.0, "a run that never calibrated is not scaled")
-	var scaled: Dictionary = Bot.scaled_budgets(table, 1.5)
-	assert_eq(float(scaled["walk"]), float(table["walk"]) * 1.5, "a step's budget is scaled")
+	var scaled: Dictionary = RunnerCalibration.scaled(table, ref * 1.5)
+	assert_true(is_equal_approx(float(scaled["walk"]), float(table["walk"]) * 1.5), "a step's budget is scaled")
 	assert_eq(scaled["edit_visible"], table["edit_visible"], "the edit-to-visible target is not")
 	assert_eq(Bot.budget_failures(steps, { "calibration": cal, "history": table["history"] }), [], "the tables are not read as steps")
 

@@ -20,10 +20,16 @@ which anyone may be able to write.
 **Human verification is not an acceptance criterion.** A criterion must be decidable by the automated gates:
 `npm run validate`, `npm run check-drift`, the headless suite on both boot paths, `tools/net_harness.sh`, CI. A check that
 needs a person at the keyboard (a playtest, a screenshot judgement, a visual inspection) is filed as a GitHub issue and the
-phase proceeds without it. The spec records the issue number where the criterion used to be.
+phase proceeds without it. The spec records the issue number where the criterion used to be. The issue is labelled
+`human-verification`, not `autopilot-followup`.
 
 **Follow-up debt cap.** No new feature phase starts while more than 10 `autopilot-followup` issues are open. Burn them
-down first (fix, fold into the next phase, or close with a reason).
+down first (fix, fold into the next phase, or close with a reason). `tools/check_followups.sh` counts them and leaves out
+any that is also labelled `human-verification`: no agent can close those.
+
+**Done means merged into `main`.** A phase is done when its spec is in the history folder on `main`. A pull request merged
+into another feature branch finishes nothing until that branch reaches `main` with the change in it (Phase 362 was once
+marked done that way).
 
 ## Working on a phase
 

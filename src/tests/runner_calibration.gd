@@ -1,5 +1,4 @@
 extends RefCounted
-class_name RunnerCalibration
 ## Phase 393 — how fast this machine is, from a fixed workload that runs no game code. The playtest bot times it
 ## in its own process and writes it to the report (`calibration_ms`); `tools/check_playtest_budget.py` scales the
 ## frame budgets by it, so the timing gate judges the code and not the runner GitHub handed out.
@@ -21,6 +20,27 @@ static func measure(rounds: int = ROUNDS) -> float:
 		workload()
 		best = minf(best, float(Time.get_ticks_usec() - t) / 1000.0)
 	return best
+
+static var _best_ms := INF   ## the fastest `sample()` of this process
+
+## Measure again and return the fastest time so far.
+static func sample() -> float:
+	_best_ms = minf(_best_ms, measure())
+	print("[Playtest] calibration %.2f ms" % _best_ms)
+	return _best_ms
+
+## What the playtest report carries for tools/check_playtest_budget.py.
+static func report_fields() -> Dictionary:
+	return { "calibration_ms": _best_ms, "calibration_version": VERSION }
+
+## The per-step budgets of `budgets` for a machine whose round took `ms`; the tables beside them are untouched.
+static func scaled(budgets: Dictionary, ms: float) -> Dictionary:
+	var by := scale(ms, budgets.get("calibration", {}))
+	var out := budgets.duplicate()
+	for key in budgets:
+		if budgets[key] is float or budgets[key] is int:
+			out[key] = float(budgets[key]) * by
+	return out
 
 ## What a budget is multiplied by on a machine whose round took `ms`: `table` is the budget file's `calibration`.
 static func scale(ms: float, table: Dictionary) -> float:
