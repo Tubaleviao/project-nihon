@@ -83,6 +83,7 @@ func register() -> void:
 	_run_test("void burst: golden rolls and counter round-trip", _test_void_burst_roll_golden_and_counter_roundtrip)
 	_run_test("void burst: no player id reports no flag",       _test_void_burst_no_player_reports_no_flag)
 	_run_test("trade: both accept resolves exchange",           _test_trade_both_accept_resolves)
+	_run_test("trade: resolving pushes both remote parties' packs, before the trade says completed", _test_trade_pushes_packs)
 	_run_test("trade: counter-offer requires prior offer",      _test_trade_counter_offer_requires_offer)
 	_run_test("trade: reject closes session",                   _test_trade_reject)
 	_run_test("trade: missing goods blocks resolution",         _test_trade_missing_goods)
@@ -2015,6 +2016,43 @@ func _test_trade_no_fee_without_player() -> void:
 	t.free()
 	inv_a.free()
 	inv_b.free()
+
+## Phase 395 — two clients trade on a host: each one's pack goes out once, as the trade left it, before "completed".
+func _test_trade_pushes_packs() -> void:
+	var t := TradeSlice.new()
+	add_child(t)
+	var packs := {}
+	for party in ["peer_x", "peer_y", "player"]:
+		packs[party] = InventorySlice.new()
+		add_child(packs[party])
+		packs[party].add_item("wolf_fang", 5)
+		t.set_party_inventory(party, packs[party])
+	packs["peer_y"].add_item("hawk_feather", 3)
+	var events: Array = []
+	var on_pack := func(owner_id: String, contents: Dictionary, _d: Dictionary) -> void: events.append([owner_id, contents.duplicate()])
+	var on_done := func(_trade: Dictionary) -> void: events.append(["completed"])
+	GameBus.inventory_synced.connect(on_pack)
+	GameBus.trade_completed.connect(on_done)
+	var trade := func(a: String, b: String, give_a: Dictionary, give_b: Dictionary) -> void:
+		var tid := t.start_trade(a, b)
+		t.propose(tid, a, give_a, give_b)
+		t.propose(tid, b, give_b, give_a)
+		t.accept(tid, a)
+		assert_eq(events, [], "nothing is pushed before both accept")
+		assert_true(bool(t.accept(tid, b).get("success", false)), "%s and %s trade" % [a, b])
+		t.accept(tid, b)   # a second click pushes nothing more
+	trade.call("peer_x", "peer_y", { "wolf_fang": 2 }, { "hawk_feather": 3 })
+	assert_eq(events, [["peer_x", packs["peer_x"].get_contents()], ["peer_y", packs["peer_y"].get_contents()], ["completed"]],
+		"both packs, then the completion")
+	assert_eq([packs["peer_x"].get_item_count("hawk_feather"), packs["peer_y"].get_item_count("wolf_fang")], [3, 7], "with the goods moved")
+	events.clear()
+	trade.call("player", "peer_y", { "wolf_fang": 1 }, {})
+	assert_eq(events.map(func(e: Array) -> String: return e[0]), ["peer_y", "completed"], "the host's own pack needs no push")
+	GameBus.inventory_synced.disconnect(on_pack)
+	GameBus.trade_completed.disconnect(on_done)
+	t.free()
+	for p in packs.values():
+		p.free()
 
 func _test_trade_state_reports_success() -> void:
 	var t := TradeSlice.new()

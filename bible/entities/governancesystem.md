@@ -13,6 +13,7 @@ Defines the rules of in-game community governance. Players submit proposals, oth
 | ---- | ---- | -------- | ----------- |
 | `id` | uuid | yes |  |
 | `ratification` | json | yes | Ratification parameters: threshold (fraction of cast votes that must favour), quorum (minimum distinct voters), windowSeconds (voting window before the proposal closes). |
+| `limits` | json | yes | What a host keeps (Phase 390): open proposals per author and in all, closed proposals and decisions kept (oldest dropped first), and the length of a title and a text. |
 | `guildMinTier` | string | yes | Minimum Leadership tier required to form a guild |
 | `guildSettlementLimit` | integer | yes | Settlements one guild may hold (Phase 139); mirrors Settlement rules.guildMaxSettlements |
 | `settlementRuleChanges` | json | yes | Settlement rules a proposal may change once ratified (Phase 139); the founder cannot change them alone |

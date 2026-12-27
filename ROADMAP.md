@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341, 397, 382, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392, 394, 398 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341, 397, 382, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392, 394, 398, 390, 395 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -39,23 +39,21 @@ work in order.
 
 | Priority | Phase | Title |
 |---|---|---|
-| 1 | 390 | Shared state stays bounded |
-| 2 | 393 | Gates that gate |
-| 3 | 395 | Traders see their pack after a trade |
-| 4 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 5 | 399 | Workflow hygiene |
-| 6 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 7 | 338 | Farming: tilled soil, seeds and a harvest |
-| 8 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 9 | 348 | Creatures keep hours: day, night and dusk activity |
-| 10 | 350 | Light in the dark: torches, campfires and lanterns |
-| 11 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 12 | 345 | Blocking players and letters to offline friends |
-| 13 | 346 | Rebind every control from the controls window |
-| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 15 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 16 | 351 | Signs: placed boards that carry a short text |
-| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 1 | 393 | Gates that gate |
+| 2 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 3 | 399 | Workflow hygiene |
+| 4 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 5 | 338 | Farming: tilled soil, seeds and a harvest |
+| 6 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 7 | 348 | Creatures keep hours: day, night and dusk activity |
+| 8 | 350 | Light in the dark: torches, campfires and lanterns |
+| 9 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 10 | 345 | Blocking players and letters to offline friends |
+| 11 | 346 | Rebind every control from the controls window |
+| 12 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 13 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 14 | 351 | Signs: placed boards that carry a short text |
+| 15 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3181,6 +3179,11 @@ a joined connection's second `join_intent` is ignored, and a negative or non-num
 
 The trade table never prunes and is deep-copied to every peer on each trade event; governance proposals are uncapped and never removed; market listings have no per-seller cap. Review of 2026-12-22, issues #954.
 
+**Done (2026-12-22).** A trade that ends leaves the table (its last state is synced once, to its parties); each player is
+sent only its own trades, and only when they change. The fabric holds the caps: `GovernanceSystem.limits` (open
+proposals per author and in all, closed ones and decisions kept, text lengths) and `MarketSystem.maxListingsPerSeller`,
+checked by `tools/check_economy.js`. A refusal tells the player why.
+
 - Finished trades are pruned and a peer is sent only its own trades; proposals are capped and expire; a per-seller listing cap in the fabric.
 
 **Acceptance criteria**
@@ -3236,6 +3239,8 @@ Ed25519 verify accepts small-order and non-canonical keys (GDScript and native);
 ## Phase 395 — Traders see their pack after a trade
 
 Traders' packs are not pushed to the client after a trade, so it shows the old inventory until something else syncs it. Review of 2026-12-22, issues #969.
+
+**Done (2026-12-22).** `TradeSlice` pushes each remote party's pack (`inventory_synced`, to its owner's peer alone) when the exchange commits, before the trade's own packets, so a client that hears "completed" already has its goods. The suite covers two clients trading with each other; the harness step `trade_packs_match` has the host and the client read the client's pack at the moment the trade completes and compares them item by item.
 
 - Resolving a trade pushes both parties' inventories.
 
