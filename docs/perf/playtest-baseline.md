@@ -56,15 +56,18 @@ taken at the start and the end of the run) and writes it to the report as `calib
 process budgets by the median of the three runs' times over `calibration.reference_ms`, clamped between `min_scale`
 (1.0) and `max_scale` (1.6). A report without the time, or made by another version of the workload, fails the gate.
 
-| Runner CPU | Calibration (ms) | Scale |
-|---|---|---|
-| reference | 3.6 | 1.00 |
-| EPYC 9V45 (2 of 16 jobs) | 3.2 and 4.0 | 1.00–1.12 |
-| EPYC 9V74 (6 of 16) | 3.5–3.6 | 1.00 |
-| Xeon 8573C (1 of 16) | 4.5 | 1.24 |
-| EPYC 7763 (7 of 16) | 4.8–5.0 | 1.36 |
+| Runner CPU | Workload alone (ms) | In the bot (ms) | Scale |
+|---|---|---|---|
+| reference | 3.6 | | 1.00 |
+| EPYC 9V45 | 3.2, one machine 4.0 | 3.2–3.3 | 1.00 |
+| Xeon 6975P-C | | 3.4 | 1.00 |
+| EPYC 9V74 | 3.5–3.6 | | 1.00 |
+| Xeon 8573C | 4.5 | 4.6–4.9 | 1.28–1.36 |
+| EPYC 7763 | 4.8–5.0 | 5.1–5.3 | 1.42–1.47 |
+| Xeon 8370C | | 5.1–5.2 | 1.42–1.43 |
 
-Those are 16 jobs started together on 2026-12-27, six measurements each; one machine's measurements differ by about 2%.
+Those are 16 jobs that ran the workload alone and 10 that ran the bot's `create` step twice, all on 2026-12-27. One
+machine's measurements usually differ by 1–3%.
 On slow runners walk and craft read about 1.5 times the normal runners' median and the full-detail worker time 1.4
 times, so the scale follows the machine. It is not clamped below 1 on a fast runner, because fight's worst frames are
 no shorter there. The flight gates are ratios inside one run and are not scaled; the edit-to-visible
