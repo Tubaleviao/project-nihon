@@ -209,6 +209,7 @@ const TOWER_PEAK_MIN_M := 8000.0     ## the peak the step flies to is at least t
 
 var _root: Node
 var _frames: Array = []       ## frame times (ms) of the step in flight
+var _calibration_ms := INF   ## Phase 393: `RunnerCalibration.measure()`, the faster of the run's start and end
 var _process_ms: Array = []   ## Phase 174: per recorded frame, the scene tree's _process work (ms), first callback to last
 var _physics_ms: Array = []   ## ... the _physics_process work of the ticks that ran before it (0 when none did)
 var _render_ms: Array = []    ## ... measured render time of the root viewport, CPU + GPU (0 headless)
@@ -476,6 +477,14 @@ static func edit_visible_record(samples: Array) -> Dictionary:
 			return acc, {}),
 	}
 
+## Phase 393 — the per-step budgets times `scale` (`RunnerCalibration.scale`); the tables beside them are untouched.
+static func scaled_budgets(budgets: Dictionary, scale: float) -> Dictionary:
+	var out := budgets.duplicate()
+	for key in budgets:
+		if budgets[key] is float or budgets[key] is int:
+			out[key] = float(budgets[key]) * scale
+	return out
+
 static func load_budgets() -> Dictionary:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(BUDGET_PATH))
 	return parsed if parsed is Dictionary else {}
@@ -713,6 +722,7 @@ func run(root: Node) -> void:
 	if ProcessProfiler.requested(Array(OS.get_cmdline_user_args())):
 		_profiler = ProcessProfiler.new()
 		print("[Playtest] profiling every script _process (diagnostic: not a gated run)")
+	_calibration_ms = RunnerCalibration.measure()   # again in `_finish`; the faster of the two counts
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	# A step body that hits a script error aborts its coroutine and would leave the process
 	# running with no verdict; the watchdog writes what exists and quits.
@@ -784,7 +794,13 @@ func _on_watchdog() -> void:
 ## game's exit flush would otherwise put the bot's frontier chunks into the player's region store.
 func _finish(steps: Array) -> void:
 	var budgets: Dictionary = {} if NO_BUDGET_ARG in OS.get_cmdline_user_args() else load_budgets()
+	_calibration_ms = minf(_calibration_ms, RunnerCalibration.measure())
+	var scale := RunnerCalibration.scale(_calibration_ms, load_budgets().get("calibration", {}))
+	budgets = scaled_budgets(budgets, scale)
+	print("[Playtest] calibration %.2f ms, budgets x%.2f" % [_calibration_ms, scale])
 	var report := build_report(steps, budgets)
+	report["calibration_ms"] = _calibration_ms
+	report["calibration_version"] = RunnerCalibration.VERSION
 	report["builder"] = NativeBuilder.mode()
 	report["native_builder"] = NativeBuilder.is_native()
 	report["adapter"] = RenderingServer.get_video_adapter_name()

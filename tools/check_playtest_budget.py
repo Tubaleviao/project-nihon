@@ -8,10 +8,11 @@ Each report is a `--playtest-bot --playtest-no-budget` run. A step fails when th
 of its p95 process time exceeds budget * 1.25 (docs/perf/playtest-budget.json), so one noisy run on a
 shared runner does not fail an unrelated PR. Also fails when the native builder was not loaded.
 
-GitHub hands out runners of two speeds, and the slow ones read walk at 1.4x and craft at 2x the fast ones on
-the same commit. The runs measure their own machine: the record flight (near ring off, every chunk at full
-detail) is the same work on every run, so when the median of its worker ms per crossing is over the budget
-file's `slow_runner.record_worker_ms_over`, the steps named in that table are held to its budgets instead.
+Phase 393: GitHub hands out runners of several speeds, and a slow one reads walk and craft at 1.5x a fast one on
+the same commit. Every run times a fixed workload that uses no game code (`calibration_ms`,
+src/tests/runner_calibration.gd), and the process budgets are multiplied by the runs' median of it over the budget
+file's `calibration.reference_ms`, within `min_scale` and `max_scale`. A report without it, or one made by another
+version of the workload, fails: a budget may only change with an entry in `history` (tools/check_budget_history.js).
 
 Phase 189: also fails when the median over the runs of the flight step's collision and contents ms per
 attached chunk (`flight.near_ms_per_attach`, the phases the near ring removes) is over FLIGHT_MAX_SHARE of
@@ -56,39 +57,40 @@ def bot_const(name, source=None):
 FLIGHT_MAX_SHARE = bot_const("FLIGHT_MAX_SHARE")
 FLIGHT_WORKER_MAX_SHARE = bot_const("FLIGHT_WORKER_MAX_SHARE")
 EDIT_VISIBLE_KEY = "edit_visible"
-SLOW_RUNNER_KEY = "slow_runner"
+CALIBRATION_KEY = "calibration"
 
 
-def slow_runner_budgets(reports, budgets):
-    """The slow-runner budgets when the runs' own reference work says the machine is slow, else {}."""
-    table = budgets.get(SLOW_RUNNER_KEY, {})
-    refs = [s["flight"]["record_worker_ms_per_crossing"] for r in reports for s in r["steps"]
-            if s["step"] == "flight" and s.get("flight", {}).get("record_crossings", 0) > 0
-            and "record_worker_ms_per_crossing" in s["flight"]]
-    if not table or not refs:
-        return {}
-    ref, over = statistics.median(refs), float(table["record_worker_ms_over"])
-    slow = ref > over
-    print(f"runner: {'slow' if slow else 'normal'} (full-detail worker {ref:.1f} ms per crossing, slow over {over:.0f} ms)")
-    return {k: v for k, v in table.items() if k != "record_worker_ms_over"} if slow else {}
+def runner_scale(reports, budgets):
+    """(scale, failures): how much slower than the reference the runs' own machine was."""
+    table = budgets[CALIBRATION_KEY]
+    bad = [r for r in reports if r.get("calibration_version") != table["version"]
+           or not isinstance(r.get("calibration_ms"), (int, float)) or not 0 < r["calibration_ms"] < float("inf")]
+    if bad or not reports:
+        return 1.0, [f"{len(bad)} of {len(reports)} reports have no calibration time of version {table['version']}"]
+    ms, ref = statistics.median(r["calibration_ms"] for r in reports), float(table["reference_ms"])
+    scale = min(max(ms / ref, float(table["min_scale"])), float(table["max_scale"]))
+    line = f"runner: calibration {ms:.2f} ms (reference {ref:.2f} ms), budgets x{scale:.2f}"
+    print(line)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::notice title=Runner calibration::{line}")
+    return scale, []
 
 
 def check(reports, budgets):
-    failures = []
+    scale, failures = runner_scale(reports, budgets)
     if not all(r.get("native_builder") is True for r in reports):
         failures.append("native_builder is not true in every report (the GDScript fallback ran)")
-    slow = slow_runner_budgets(reports, budgets)
     for step, budget in budgets.items():
-        if isinstance(budget, dict):
-            continue  # a table of its own (edit_visible, slow_runner)
-        budget = slow.get(step, budget)
+        if not isinstance(budget, (int, float)):
+            continue  # a table of its own (calibration, edit_visible, history)
         p95s = [s["process_ms"]["p95"] for r in reports for s in r["steps"] if s["step"] == step]
         if not p95s:
             failures.append(f"step {step} is in no report")
             continue
         med = statistics.median(p95s)
-        limit = budget * HEADROOM
-        print(f"{step}: median p95 process {med:.1f} ms of {len(p95s)} runs (budget {budget} ms, limit {limit:.1f} ms)")
+        limit = budget * HEADROOM * scale
+        print(f"{step}: median p95 process {med:.1f} ms of {len(p95s)} runs "
+              f"(budget {budget} ms, limit {limit:.1f} ms on this runner)")
         if med > limit:
             failures.append(f"step {step}: median p95 process time {med:.1f} ms is over {limit:.1f} ms")
     return failures
@@ -237,24 +239,27 @@ def self_test():
         if (not check_edit_visible(reports, table)) != ok:
             print(f"self-test: the edit-to-visible gate got '{name}' wrong")
             bad += 1
-    def steps(walk, craft, ref):
-        return {"native_builder": True, "steps": [
-            {"step": "walk", "process_ms": {"p95": walk}}, {"step": "craft", "process_ms": {"p95": craft}},
-            {"step": "flight", "flight": {"record_crossings": 30, "record_worker_ms_per_crossing": ref}}]}
-    speeds = {"walk": 18, "craft": 24, SLOW_RUNNER_KEY: {"record_worker_ms_over": 115, "walk": 22, "craft": 38}}
+    def steps(walk, craft, cal, version=1):
+        return {"native_builder": True, "calibration_ms": cal, "calibration_version": version, "steps": [
+            {"step": "walk", "process_ms": {"p95": walk}}, {"step": "craft", "process_ms": {"p95": craft}}]}
+    speeds = {"walk": 18, "craft": 18, "history": [], CALIBRATION_KEY: {
+        "version": 1, "reference_ms": 4.0, "min_scale": 1.0, "max_scale": 1.6}}
     speed_cases = [
-        ("a fast runner inside its budgets", [steps(18, 21, 90)] * 3, True),
-        ("a slow runner inside its budgets", [steps(25, 43, 130)] * 3, True),
-        ("a fast runner at the slow runner's times", [steps(25, 43, 90)] * 3, False),
-        ("a slow runner twice as slow again", [steps(25, 86, 130)] * 3, False),
-        ("one slow reference of three", [steps(18, 43, 130), steps(18, 43, 90), steps(18, 43, 90)], False),
+        ("a reference runner inside its budgets", [steps(18, 16, 4.0)] * 3, True),
+        ("a slow runner, everything 1.4x slower", [steps(25, 23, 5.6)] * 3, True),
+        ("a reference runner at the slow runner's times", [steps(25, 23, 4.0)] * 3, False),
+        ("a slow runner with a real regression", [steps(25, 40, 5.6)] * 3, False),
+        ("one slow calibration of three", [steps(18, 30, 5.6), steps(18, 30, 4.0), steps(18, 30, 4.0)], False),
+        ("a runner over the largest scale", [steps(40, 20, 40.0)] * 3, False),
+        ("a fast runner is not held to less than the budget", [steps(22, 20, 2.0)] * 3, True),
+        ("a report without a calibration time", [steps(10, 10, None)] * 3, False),
+        ("a report of another workload", [steps(10, 10, 4.0, 2)] * 3, False),
     ]
     for name, reports, ok in speed_cases:
         if (not check(reports, speeds)) != ok:
             print(f"self-test: the process-time gate got '{name}' wrong")
             bad += 1
-    if any("edit_visible" in f for f in check([{"native_builder": True, "steps": [
-            {"step": "walk", "process_ms": {"p95": 1.0}}]}], table)):
+    if check([steps(1.0, 1.0, 4.0)], {**speeds, EDIT_VISIBLE_KEY: table[EDIT_VISIBLE_KEY]}):
         print("self-test: the process-time gate read the edit table as a step")
         bad += 1
     for src, want in (("const FLIGHT_MAX_SHARE := 0.5   ## note", 0.5), ("const FLIGHT_MAX_SHARE := 1.0 / 3.0", 1.0 / 3.0)):

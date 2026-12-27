@@ -101,7 +101,7 @@ jobs:
     if: needs.version.outputs.build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: true
+      fail-fast: false   # Phase 393: a lost runner on one platform must not cancel the other's build
       matrix:
         include:
           - { name: linux, os: ubuntu-latest, scons: "platform=linux arch=x86_64" }

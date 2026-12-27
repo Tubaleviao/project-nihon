@@ -22,6 +22,13 @@ static func measure(rounds: int = ROUNDS) -> float:
 		best = minf(best, float(Time.get_ticks_usec() - t) / 1000.0)
 	return best
 
+## What a budget is multiplied by on a machine whose round took `ms`: `table` is the budget file's `calibration`.
+static func scale(ms: float, table: Dictionary) -> float:
+	var reference := float(table.get("reference_ms", 0.0))
+	if reference <= 0.0 or not is_finite(ms):
+		return 1.0
+	return clampf(ms / reference, float(table.get("min_scale", 1.0)), float(table.get("max_scale", 1.0)))
+
 ## The shape of a frame's script work: dictionaries of entities, vector steps, distance checks, a sort, string keys.
 static func workload() -> int:
 	var entities := {}

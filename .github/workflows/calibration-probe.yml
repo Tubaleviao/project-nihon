@@ -7,25 +7,23 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir -p /tmp/godot /tmp/p
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers \
+            libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libasound2t64 libfontconfig1 >/dev/null
+          mkdir -p /tmp/godot
           curl -fsSL -o /tmp/godot/godot.zip https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip
           unzip -oq /tmp/godot/godot.zip -d /tmp/godot
-          cp src/tests/runner_calibration.gd /tmp/p/
-          echo 'config_version=5' > /tmp/p/project.godot
-          cat > /tmp/p/cal.gd <<'GD'
-          extends SceneTree
-          const C := preload("res://runner_calibration.gd")
-          func _init() -> void:
-          	print("SUM ", C.workload())
-          	for i in 6: print("CAL %.3f" % C.measure())
-          	quit()
-          GD
           echo "CPU $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
-          /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path /tmp/p --script cal.gd
+          for i in 1 2; do
+            timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" /tmp/godot/Godot_v4.7-stable_linux.x86_64 --path . \
+              --rendering-driver opengl3 -- --playtest-bot --playtest-no-budget --playtest-only create > /tmp/run.log 2>&1 || true
+            grep -E "calibration|SCRIPT ERROR|Parse Error|Playtest\] (PASS|FAIL)" /tmp/run.log | sed 's/^/BOT /' || tail -20 /tmp/run.log
+          done

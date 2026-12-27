@@ -665,6 +665,25 @@ jobs:
           node tools/check_docs.js
           node tools/roadmap_board.js --self-test
 
+      - name: Check the gates' own scripts (Phase 393)
+        run: |
+          tools/check_gate_health.sh --self-test
+          tools/check_followups.sh --self-test
+          python3 tools/check_playtest_budget.py --self-test
+
+      - name: Check a playtest budget changed only with a recorded cause (Phase 393)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # On a pull request the base's entries must still be there, word for word.
+          args=()
+          if [ -n "$BASE_REF" ]; then
+            git fetch -q --depth=1 origin "$BASE_REF"
+            git show FETCH_HEAD:docs/perf/playtest-budget.json > "$RUNNER_TEMP/base-budget.json"
+            args=(--base "$RUNNER_TEMP/base-budget.json")
+          fi
+          node tools/check_budget_history.js "${args[@]}"
+
       - name: Check the project version has a changelog entry (Phase 255)
         run: |
           tools/check_changelog.sh --self-test
