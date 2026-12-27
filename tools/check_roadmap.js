@@ -1,89 +1,97 @@
 #!/usr/bin/env node
-// Keeps ROADMAP.md's phase index honest (Phase 146).
-//   node tools/check_roadmap.js            check ROADMAP.md, then prove the check rejects bad fixtures
-//   node tools/check_roadmap.js <file>     check one roadmap file only
+// Keeps the phase specs honest (Phase 146, rewritten by Phase 401: one file per open phase, no index).
+//   node tools/check_roadmap.js          check docs/roadmap/ and docs/roadmap-history/, then prove the check rejects bad fixtures
+//   node tools/check_roadmap.js <root>   check another checkout only
+// Order and status live on the board; tools/roadmap_board.js compares the board with the specs.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
-const STATUSES = new Set(['Planned', 'On hold', 'In review', 'Done', 'Merged', 'Aborted']);
+const OTHER_FILES = new Set(['README.md', 'ideas.md']);
+const HEADING = /^#{1,2} Phase (\d+)\b/gm;
 
-function sections(text) {
-  const out = new Map();
-  const lines = text.split('\n');
-  let cur = null;
-  for (const line of lines) {
-    const m = /^## Phase (\d+)\b/.exec(line);
-    if (m) { cur = { n: Number(m[1]), body: [] }; out.set(cur.n, cur); continue; }
-    if (/^## /.test(line)) cur = null;
-    if (cur) cur.body.push(line);
-  }
-  return out;
+const phases = text => [...text.replace(/\r/g, '').matchAll(HEADING)].map(m => Number(m[1]));
+
+function statusTable(text) {
+  return text.split(/\r?\n/).some(l => /^\s*\|/.test(l)
+    && l.split('|').some(c => /^(status|priority)$/i.test(c.trim())));
 }
 
-// Returns a list of error strings. `baseDir` resolves history links.
-function check(text, baseDir) {
+// Returns a list of error strings.
+function check(root) {
   const errors = [];
-  const secs = sections(text);
-  const rows = [];
-  for (const line of text.split('\n')) {
-    const m = /^\| (\d+) \| (.*?) \| (.*?) \| (.*?) \|$/.exec(line);
-    if (m) rows.push({ n: Number(m[1]), status: m[3], spec: m[4] });
-  }
-  for (const r of rows) {
-    if (!STATUSES.has(r.status)) { errors.push(`phase ${r.n}: unknown status "${r.status}"`); continue; }
-    const sec = secs.get(r.n);
-    if (r.status === 'Planned' || r.status === 'On hold' || r.status === 'In review') {
-      if (!sec) { errors.push(`phase ${r.n}: ${r.status} but ROADMAP.md has no "## Phase ${r.n}" section`); continue; }
-      const body = sec.body.join('\n');
-      const open = /^\s*- \[ \]/m.test(body);
-      const ticked = /^\s*- \[x\]/mi.test(body);
-      if (r.status === 'Planned' && ticked && !open) errors.push(`phase ${r.n}: all criteria ticked but marked Planned`);
-      if (r.status === 'In review' && open) errors.push(`phase ${r.n}: In review but has unticked criteria`);
-      if (r.status === 'In review' && !open) errors.push(`phase ${r.n}: In review with every criterion ticked; mark it Done`);
-    } else if (r.status === 'Aborted') {
-      if (sec) errors.push(`phase ${r.n}: Aborted but still specified in ROADMAP.md`);
-    } else if (r.status === 'Done') {
-      const link = /\]\(([^)]+)\)/.exec(r.spec);
-      if (!link) { errors.push(`phase ${r.n}: Done but the spec column has no history link`); continue; }
-      const file = path.resolve(baseDir, link[1]);
-      if (!fs.existsSync(file)) { errors.push(`phase ${r.n}: history file ${link[1]} does not exist`); continue; }
-      const hist = fs.readFileSync(file, 'utf8');
-      if (!new RegExp(`^## Phase ${r.n}\\b`, 'm').test(hist)) errors.push(`phase ${r.n}: ${link[1]} has no "## Phase ${r.n}" section`);
-      if (sec) errors.push(`phase ${r.n}: Done but still specified in ROADMAP.md`);
+  const owner = new Map(); // phase number -> file that specifies it
+  const claim = (n, file) => {
+    if (owner.has(n)) errors.push(`phase ${n} is specified in both ${owner.get(n)} and ${file}`);
+    else owner.set(n, file);
+  };
+  const read = (dir, f) => fs.readFileSync(path.join(root, dir, f), 'utf8');
+  const list = dir => (fs.existsSync(path.join(root, dir)) ? fs.readdirSync(path.join(root, dir)).sort() : []);
+
+  const open = list('docs/roadmap');
+  if (!open.length) errors.push('docs/roadmap/ is missing or empty');
+  for (const f of open) {
+    const file = `docs/roadmap/${f}`;
+    const m = /^phase-(\d+)\.md$/.exec(f);
+    if (!m && !OTHER_FILES.has(f)) { errors.push(`${file}: expected phase-<N>.md`); continue; }
+    const text = read('docs/roadmap', f);
+    if (statusTable(text)) errors.push(`${file}: has a status or priority table; order and status live on the board`);
+    const found = phases(text);
+    if (!m) {
+      if (found.length) errors.push(`${file}: specifies phase ${found[0]}; give it a file of its own`);
+      continue;
     }
+    const n = Number(m[1]);
+    const first = /^# Phase (\d+) — \S/.exec(text);
+    if (!first || Number(first[1]) !== n) errors.push(`${file}: the first line must be "# Phase ${n} — <title>"`);
+    if (found.length > 1) errors.push(`${file}: holds more than one phase`);
+    const at = text.search(/^\*\*Acceptance criteria\*\*/m);
+    if (at < 0 || !/^- \S/m.test(text.slice(at))) errors.push(`${file}: no acceptance criteria`);
+    claim(n, file);
+  }
+  for (const f of list('docs/roadmap-history')) {
+    if (!f.endsWith('.md')) continue;
+    for (const n of new Set(phases(read('docs/roadmap-history', f)))) claim(n, `docs/roadmap-history/${f}`);
   }
   return errors;
 }
 
 function selfTest() {
-  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'roadmap-'));
-  fs.writeFileSync(path.join(dir, 'h.md'), '## Phase 1 — x\n- [x] a\n');
-  const row = (n, s, spec) => `| ${n} | t | ${s} | ${spec} |`;
+  const good = {
+    'docs/roadmap/README.md': '# Roadmap\n',
+    'docs/roadmap/phase-7.md': '# Phase 7 — x\n\n**Acceptance criteria**\n- a\n',
+    'docs/roadmap-history/phases-1.md': '# Roadmap history — Phase 1\n\n## Phase 1 — y\n',
+  };
+  const spec = 'docs/roadmap/phase-7.md';
   const cases = [
-    ['Done row whose history file lacks its section', `${row(2, 'Done', '[history](h.md)')}\n`],
-    ['Planned phase with no spec', `${row(3, 'Planned', 'below')}\n`],
-    ['unknown status', `${row(4, 'Soon', 'below')}\n`],
-    ['On hold phase with no spec', `${row(8, 'On hold', 'below')}\n`],
-    ['Aborted phase still specified', `${row(10, 'Aborted', '—')}\n## Phase 10 — x\n- [ ] a\n`],
-    ['Planned phase with every criterion ticked', `${row(5, 'Planned', 'below')}\n## Phase 5 — x\n- [x] a\n`],
-    ['In review phase with every criterion ticked', `${row(6, 'In review', 'below')}\n## Phase 6 — x\n- [x] a\n`],
+    ['a valid roadmap', {}, null],
+    ['a heading that differs from the file name', { [spec]: good[spec].replace('Phase 7', 'Phase 8') }, /first line/],
+    ['a spec with no acceptance criteria', { [spec]: '# Phase 7 — x\n\nText.\n' }, /no acceptance criteria/],
+    ['an empty criteria list', { [spec]: '# Phase 7 — x\n\n**Acceptance criteria**\n' }, /no acceptance criteria/],
+    ['a phase both open and in history', { 'docs/roadmap-history/phases-7.md': '## Phase 7 — x\n' }, /both/],
+    ['a phase twice in history', { 'docs/roadmap-history/b.md': '## Phase 1 — y\n' }, /both/],
+    ['a status table', { 'docs/roadmap/README.md': '| Phase | Status |\n|---|---|\n| 7 | Open |\n' }, /status or priority table/],
+    ['a stray file', { 'docs/roadmap/notes.md': 'x\n' }, /expected phase/],
   ];
   let bad = 0;
-  for (const [name, text] of cases) {
-    if (check(text, dir).length === 0) { console.error(`self-test: check accepted ${name}`); bad++; }
+  for (const [name, change, want] of cases) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roadmap-'));
+    for (const [f, text] of Object.entries({ ...good, ...change })) {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), text);
+    }
+    const errors = check(dir);
+    fs.rmSync(dir, { recursive: true });
+    if (want ? !errors.some(e => want.test(e)) : errors.length) {
+      console.error(`self-test: wrong verdict on ${name}:`, errors);
+      bad++;
+    }
   }
-  const good = `${row(1, 'Done', '[history](h.md)')}\n${row(7, 'Planned', 'below')}\n## Phase 7 — x\n- [ ] a\n${row(9, 'On hold', 'below')}\n## Phase 9 — x\n- [ ] a\n${row(11, 'Aborted', '—')}\n`;
-  const e = check(good, dir);
-  if (e.length) { console.error('self-test: check rejected a valid roadmap:', e); bad++; }
-  fs.rmSync(dir, { recursive: true });
   return bad;
 }
 
-const file = process.argv[2];
-const target = file || path.join(__dirname, '..', 'ROADMAP.md');
-const errors = check(fs.readFileSync(target, 'utf8'), path.dirname(target));
+const root = process.argv[2];
+const errors = check(root || path.join(__dirname, '..'));
 errors.forEach(e => console.error(`roadmap: ${e}`));
-let bad = errors.length;
-if (!file) bad += selfTest();
-if (bad) process.exit(1);
+if (errors.length + (root ? 0 : selfTest())) process.exit(1);
 console.log('check_roadmap: ok');

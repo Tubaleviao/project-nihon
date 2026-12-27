@@ -211,6 +211,9 @@ func _test_fill_spares_placed() -> void:
 # --- flatten ---------------------------------------------------------------------------
 
 func _test_flatten_tolerance() -> void:
+	_with_unit_volume(0.03125, _check_flatten_tolerance)   # Phase 370: counted by the slab, so the part paid shows in whole items
+
+func _check_flatten_tolerance() -> void:
 	var v := _brush_voxel()
 	var inv := _inventory(v, { "StoneShovel": 1, "Soil": 400 })
 	_natural_add(v, Vector2i(33, 32), 2.0, 2.5)    # a bump 4 steps up
@@ -655,6 +658,9 @@ func _test_fill_refunded_on_tool_failure() -> void:
 ## A pit of 4 cells each in 3 tiles (12 cells), 5 soil in the pack: the flatten cuts nothing (all at the plane or
 ## under it), fills 5 cells, the lowest first, and the client applying the wire op holds the host's logs.
 func _test_flatten_partial_fill() -> void:
+	_with_unit_volume(0.03125, _check_flatten_partial_fill)   # Phase 370: counted by the slab, so the part paid shows in whole items
+
+func _check_flatten_partial_fill() -> void:
 	var p := _host_client()
 	var host: VoxelSlice = p["host"]
 	var c: VoxelSlice = p["client"]

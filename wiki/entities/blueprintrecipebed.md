@@ -22,7 +22,7 @@ A blueprint that teaches how to build the station of RecipeBed. Reading it teach
 | writing | string | The writing rule it follows (GameData.WRITINGS) |
 | teaches | string | The technology, recipe or project key it teaches |
 | teachesKind | string | technology, station or project |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Binding integrity |
 
 ## Related

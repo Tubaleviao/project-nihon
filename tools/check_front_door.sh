@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Phase 252 — the contributor's front door. Fails when LICENSE, CONTRIBUTING.md,
-# CODE_OF_CONDUCT.md, SECURITY.md or THIRD_PARTY.md is missing or empty, when package.json has no
+# Phase 252 — the contributor's front door. Fails when LICENSE, docs/CONTRIBUTING.md,
+# docs/CODE_OF_CONDUCT.md, docs/SECURITY.md or THIRD_PARTY.md is missing or empty, when package.json has no
 # "license" field, or when that field differs from the SPDX identifier of the LICENSE text.
 #
 #   tools/check_front_door.sh              # the repository this script lives in
@@ -10,7 +10,7 @@ set -uo pipefail
 
 check() {
   local root="$1" bad=0 f
-  for f in LICENSE CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md THIRD_PARTY.md; do
+  for f in LICENSE docs/CONTRIBUTING.md docs/CODE_OF_CONDUCT.md docs/SECURITY.md THIRD_PARTY.md; do
     if [ ! -s "$root/$f" ]; then
       echo "check_front_door: $f is missing or empty" >&2
       bad=1
@@ -51,9 +51,9 @@ self_test() {
   trap 'rm -rf "$tmp"' EXIT  # tmp is global so the trap can see it
 
   fresh() {
-    rm -rf "$tmp/r" && mkdir "$tmp/r"
+    rm -rf "$tmp/r" && mkdir -p "$tmp/r/docs"
     local f
-    for f in LICENSE CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md THIRD_PARTY.md; do
+    for f in LICENSE docs/CONTRIBUTING.md docs/CODE_OF_CONDUCT.md docs/SECURITY.md THIRD_PARTY.md; do
       cp "$here/$f" "$tmp/r/$f"
     done
     printf '{\n  "license": "MIT"\n}\n' > "$tmp/r/package.json"
@@ -68,9 +68,9 @@ self_test() {
 
   fresh;                                                    expect pass "the repository's own files"
   fresh; rm "$tmp/r/LICENSE";                               expect fail "LICENSE missing"
-  fresh; rm "$tmp/r/CONTRIBUTING.md";                       expect fail "CONTRIBUTING.md missing"
-  fresh; : > "$tmp/r/SECURITY.md";                          expect fail "SECURITY.md empty"
-  fresh; rm "$tmp/r/CODE_OF_CONDUCT.md";                    expect fail "CODE_OF_CONDUCT.md missing"
+  fresh; rm "$tmp/r/docs/CONTRIBUTING.md";                       expect fail "CONTRIBUTING.md missing"
+  fresh; : > "$tmp/r/docs/SECURITY.md";                          expect fail "SECURITY.md empty"
+  fresh; rm "$tmp/r/docs/CODE_OF_CONDUCT.md";                    expect fail "CODE_OF_CONDUCT.md missing"
   fresh; rm "$tmp/r/THIRD_PARTY.md";                        expect fail "THIRD_PARTY.md missing"
   fresh; printf '{}\n' > "$tmp/r/package.json";             expect fail "no license field"
   fresh; printf '{"license": "Apache-2.0"}\n' > "$tmp/r/package.json"; expect fail "license differs from LICENSE"

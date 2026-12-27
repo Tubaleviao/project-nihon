@@ -1,5 +1,5 @@
 extends RefCounted
-## Character material pipeline (ROADMAP Phase 22) — characters.md §17–§25.
+## Character material pipeline (ROADMAP Phase 22) — docs/characters.md §17–§25.
 ##
 ## Builds ONE shared, parameterised ShaderMaterial and a shared 256×1 palette
 ## texture; every character part references the same material and carries only
@@ -122,7 +122,7 @@ static func creature_material(colors: Array) -> ShaderMaterial:
 
 ## The novice outfit's region of a 64x64 body sheet, in pixels (x, y, w, h): the band holding the
 ## torso, arms and legs UV islands. The art repo paints the NoviceTunic here in place; documented in
-## assets/README.md ("Chibi body sheets") and characters.md (Phase 215).
+## assets/README.md ("Chibi body sheets") and docs/characters.md (Phase 215).
 const NOVICE_OUTFIT_REGION := Rect2i(0, 20, 64, 32)
 
 ## The three sheet keys (detail, colour mask, channel) of a creation body such as `chibi_body_m`,

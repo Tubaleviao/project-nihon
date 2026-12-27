@@ -2,7 +2,7 @@
 
 A mine removes one `STEP_HEIGHT` slab of one 0.5 m tile (`VoxelEdit._mine_span`). Digging a cellar, a
 ditch or a cave is hundreds of holds, each yielding one unit, and on the smooth mesher a slab is hard
-to see. GDVoxelTerrain (see the [arc](../../ROADMAP.md#arc-digging-worth-doing-phases-300301-303)) treats a dig as one
+to see. GDVoxelTerrain (see the [arc](arcs.md#arc-digging-worth-doing-phases-300301-303)) treats a dig as one
 brush op; this phase does the same on top of the run columns.
 
 - **A dig is a brush op:** `{ shape, centre, radius, op, k }`. The shape is a sphere, a vertical

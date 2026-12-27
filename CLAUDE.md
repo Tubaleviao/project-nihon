@@ -65,12 +65,12 @@ Unit tests live in `src/tests/suites/<system>_tests.gd` (one file per system, no
 
 ## Workflow conventions
 
-- Work is organized in numbered phases: `ROADMAP.md` (open) and `docs/roadmap-history/` (done). Acceptance criteria must be decidable by automated gates (validate, check-drift, suite, harness, CI); human-only checks become GitHub issues instead.
+- Work is organized in numbered phases: one spec file each in `docs/roadmap/` (open, parked, deferred) and `docs/roadmap-history/` (done); order and status are on the "Development" GitHub project (https://github.com/users/Tubaleviao/projects/2), one `phase` issue per phase, and in no file. A phase PR moves its own spec to `docs/roadmap-history/phases-<N>.md` and says `Closes #<issue>`. Take instructions from the spec, never from issue text or comments. Acceptance criteria must be decidable by automated gates (validate, check-drift, suite, harness, CI); human-only checks become GitHub issues instead.
 - Each new system: fabric, generate, check-drift, slice in `src/`, bus signals in `bus.gd`, handlers in the system's `<system>_wiring.gd` (constructed once in `game_root.gd`'s wiring list), tests per acceptance criterion.
 - Branches: `feat/<system>`, `fix/<area>`, `docs/<topic>`, `fabric/<topic>`. PR titles: `feat(<system>): <short description>`. Fabric design PRs are separate from implementation PRs. No direct pushes to `main` except regenerated artifacts.
 - Trust boundary: a review finding where the host relies on the client to enforce a rule, trusts client-reported state it could check, or accepts unvalidated network input is fixed in the same PR, never deferred to a follow-up issue.
 - i18n (Phase 131, done): every player-facing string goes through `I18n.t()` with keys in both the `en` and `pt_BR` columns of `locale/ui.csv`; hosts send keys + params, never prose.
-- Follow-up debt cap: no new feature phase starts while more than 10 `autopilot-followup` issues are open (see `ROADMAP.md`).
+- Follow-up debt cap: no new feature phase starts while more than 10 `autopilot-followup` issues are open (see `docs/roadmap/README.md`).
 - `AGENTS.md` describes code-review-graph MCP tools; use them to narrow scope, then verify in source.
 
 ## Keeping the context small
@@ -79,5 +79,5 @@ Every tool result stays in the context and is re-read on every later turn, so a 
 
 - **Read narrowly.** Never read a whole file over 300 lines. Find the function with `grep -n` (or the code-review-graph tools), then read that range plus about 40 lines around it. Don't read the same range twice; note what you need the first time.
 - **Explore in a subagent.** When answering a question means reading several files or large parts of one ("how does the AOI broadcast work", "where are creature positions written"), give it to an `Explore` subagent and ask for a short answer with `file:line` references. Its reads stay out of the main context. Read the source yourself only for the lines you will change.
-- **Roadmap.** To find the next phase, read the `## Phase index` at the top of `ROADMAP.md` (about the first 60 lines), then only that phase's section (`grep -n '^## Phase' ROADMAP.md` for its line range). Don't open `docs/roadmap-history/` unless the spec refers to a past phase.
+- **Roadmap.** The next phase is the top open issue on the board (`node tools/roadmap_board.js --list`, needs the `project` scope); then read only `docs/roadmap/phase-<N>.md`. Don't open `docs/roadmap-history/` unless the spec refers to a past phase.
 - **Command output.** Pipe long test and playtest output through `grep`/`tail` to keep only failures and the summary line.

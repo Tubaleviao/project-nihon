@@ -22,7 +22,7 @@ Read on 2026-11-11 against this repository at `c8c2f02` (Phase 238 merged, Phase
 
 No code is adopted in this phase, so no third-party file enters the repository and no native class
 changes. Four algorithms are ported later, each in the phase that builds the feature; those phases'
-specs in `ROADMAP.md` now name what they take. A ported file carries the MIT notice and gets a row in
+specs in `docs/roadmap-history/` now name what they take. A ported file carries the MIT notice and gets a row in
 `native/THIRD_PARTY.md` (created by this phase with the reviewed commit).
 
 ## Why not the engine as a whole

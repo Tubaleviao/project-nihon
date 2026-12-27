@@ -98,6 +98,7 @@ static func prepare(root: Node) -> void:
 	_clear_dir(SAVE_DIR)
 	root._terrain.set_world_seed(WORLD_SEED)
 	root._boot_wiring.max_clients = MAX_CLIENTS
+	root._networking._m2.motion.load_test = true
 
 static func _clear_dir(path: String) -> void:
 	if not path.begins_with("user://stress/") or ".." in path:

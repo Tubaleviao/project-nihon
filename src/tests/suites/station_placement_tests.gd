@@ -6,6 +6,8 @@ extends "res://src/tests/test_support.gd"
 
 const StationRules := preload("res://src/world/station_rules.gd")
 const StationPlacer := preload("res://src/player/station_placer.gd")
+const ChestSlice := preload("res://src/world/chest_slice.gd")
+const ClanSlice := preload("res://src/clan/clan_slice.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const Hotbar := preload("res://src/ui/hotbar.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
@@ -21,9 +23,11 @@ func register() -> void:
 	_run_test("stations: the use input emits one placement request with the rotation R turned", _test_request)
 	_run_test("stations: the host refuses a placement without the item and consumes one on success", _test_host_pays)
 	_run_test("stations: the owner picks a placed station up and gets its item back; others and the far owner are refused", _test_pick_up)
+	_run_test("stations (391): a clan's chest and door are the clan's: a former member neither opens, picks up nor passes them", _test_clan_lock_leaver)
 	_run_test("stations: a station's owner and rotation persist, and a client's copy carries no owner", _test_persistence)
 	_run_test("stations: a hotbar box with a station item is a station box, and selecting it arms the player", _test_hotbar_kind)
 	_run_test("stations: every placement notice has text in both catalog columns", _test_catalog)
+	_run_test("stations (376): a player's own view lists their benches and bed, a dismantle removes one, nobody else's are in it, and the map marks each", _test_own_stations)
 	_run_test("stations (366): every placed station draws its own model, foot on the ground; no visuals keeps the box", _test_placed_models)
 
 # ── rig ──────────────────────────────────────────────────────────────────
@@ -236,6 +240,83 @@ func _test_pick_up() -> void:
 	assert_eq(StationWiring.pickup_refusal({ "owner": "p1", "position": Vector3.ZERO }, "p1", null, 4.0), "far", "an unknown position fails closed")
 	_free_rig(r)
 
+## Phase 391 — p1 founds a clan, p2 places a chest and a door for it and leaves.
+func _test_clan_lock_leaver() -> void:
+	var r := _rig()
+	var st: StationSlice = r["st"]
+	r["reg"].ensure_player("p3")
+	var clans := ClanSlice.new()
+	clans.registry = r["reg"]
+	clans.now_sec = func() -> float: return 1000000.0
+	clans.mono_sec = func() -> float: return 1000000.0
+	add_child(clans)
+	clans.found("p1", "Oakhold")
+	for p in ["p2", "p3"]:
+		clans.invite("p1", p)
+		assert_eq(clans.join(p, "clan_1"), "", "%s joins" % p)
+	assert_eq(clans.set_role("p1", "p3", "guest"), "", "p3 is a guest")
+	var c := ChestSlice.new()
+	c.registry = r["reg"]
+	c.clans = clans
+	c.position_of = r["w"].position_of
+	c.build_mode_of = func(_pid: String) -> String: return "clan"
+	add_child(c)
+	r["root"]._chests = c
+	var spilled: Array = []
+	c.spill = func(item: String, qty: int, _at: Vector3) -> void: spilled.append([item, qty])
+	var gone := func(id: String) -> void: c.forget(id)
+	GameBus.station_removed.connect(gone)
+	var chest := st.place_station("chest", AT + Vector3(1, 0, 0), "p2")
+	var door := st.place_station("door", AT + Vector3(-1, 0, 0), "p2")
+	for id: String in [chest, door]:
+		assert_true(c.register(id, str(st.get_station(id)["type"]), st.get_station(id)["position"], "p2"), "p2 places %s for the clan" % id)
+	_inv(r, "p2").add_item("Ferrite", 5)
+	assert_eq(c.open("p2", chest), "", "a member opens it")
+	assert_eq(c.put("p2", chest, "Ferrite", 5), "", "and stocks it")
+	assert_eq(c.open("p2", door), "", "and passes the door")
+	assert_eq(c.open("p2", chest), "", "the chest is open again")
+	assert_eq(r["w"].owned_count("p2"), 2, "both count as p2's placements")
+	assert_eq(_pick(r, "p3", chest), "clan_role", "a guest's role does not take a clan chest down")
+	assert_eq((r["w"]._owned_by_player().get("p2", []) as Array).size(), 2, "and p2's map marks both")
+	r["w"].wire(r["root"])
+	r["w"]._own_dirty = false
+	assert_eq(clans.leave("p2"), "", "p2 leaves with the chest open")
+	assert_true(r["w"]._own_dirty, "leaving has p2's map list looked at again")
+	assert_false(r["w"]._owned_by_player().has("p2"), "which no longer holds the clan's chest and door")
+	r["w"].unwire()
+	assert_eq(c.take("p2", chest, "Ferrite", 1), "locked", "nothing more comes out")
+	assert_eq(c.view("p2"), {}, "nor is its stock shown")
+	c.tick(0.1)
+	assert_eq(c.open_of("p2"), "", "and its window closes")
+	assert_eq(c.open("p2", chest), "locked", "the former member cannot open the chest")
+	assert_eq(c.set_mode("p2", chest, "everyone"), "not_owner", "nor change who may")
+	assert_eq(c.open("p2", door), "locked", "nor pass the door")
+	assert_eq(_pick(r, "p2", chest), "not_owner", "nor pick the chest up")
+	assert_eq(_pick(r, "p2", door), "not_owner", "nor the door")
+	assert_true(st.get_all_stations().size() == 2 and spilled.is_empty(), "both still stand and nothing spilled")
+	assert_eq(r["w"].owned_count("p2"), 0, "and they no longer count against p2's cap")
+	assert_eq(_pick(r, "p1", door), "", "the clan's founder takes the door down, though p2 placed it")
+	assert_eq(int(_inv(r, "p1").get_item_count("Door")), 1, "and gets its item")
+	assert_eq(_pick(r, "p1", chest), "", "and the chest")
+	assert_eq(spilled, [["Ferrite", 5]], "which spills what it held")
+	c.build_mode_of = Callable()
+	var own := st.place_station("chest", AT + Vector3(1, 0, 0), "p1")
+	c.register(own, "chest", AT + Vector3(1, 0, 0), "p1")
+	assert_eq(_pick(r, "p3", own), "not_owner", "a member's private chest stays theirs alone")
+	assert_eq(_pick(r, "p1", own), "", "and its owner picks it up")
+	var lost := st.place_station("chest", AT + Vector3(1, 0, 0), "p2")
+	c.register_clan_chest(lost, "chest", AT + Vector3(1, 0, 0), "clan_gone", {})
+	assert_eq(_pick(r, "p3", lost), "", "an abandoned clan's chest keeps no one out")
+	GameBus.station_removed.disconnect(gone)
+	r["root"]._chests = null
+	c.free()
+	clans.free()
+	_free_rig(r)
+
+func _pick(r: Dictionary, pid: String, id: String) -> String:
+	r["w"]._last_pick.clear()
+	return r["w"].resolve("pick_up", { "id": id }, pid)
+
 func _test_persistence() -> void:
 	var st := StationSlice.new()
 	add_child(st)
@@ -322,3 +403,90 @@ func _test_placed_models() -> void:
 	var id2 := bare.place_station("carpentry bench", Vector3(0.0, 2.0, 0.0))
 	assert_true((bare._markers[id2] as MeshInstance3D).mesh is BoxMesh, "without visuals the marker is the box")
 	bare.free()
+
+## Phase 376 — the host tells each owner their own stations on the owner-only channel; the client's map marks them.
+func _test_own_stations() -> void:
+	var r := _rig()
+	var root: GameRoot = r["root"]
+	var reg: PlayerRegistry = r["reg"]
+	var st: StationSlice = r["st"]
+	var w: StationWiring = r["w"]
+	reg._peer_ids[1] = "p1"
+	reg._peer_ids[2] = "p2"
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	var wire := MemoryTransport.new([1, 2])
+	n.set_transport(wire)
+	root._networking = n
+	var sent := func() -> Array:   # [peer, own_stations] since the last look
+		w.push_own_views()
+		var out: Array = []
+		for o: Dictionary in wire.outbox:
+			if str(o["payload"].get("type", "")) == "own_state_synced" and (o["payload"]["data"] as Dictionary).has("own_stations"):
+				out.append([int(o["peer_id"]), o["payload"]["data"]["own_stations"]])
+		wire.outbox.clear()
+		return out
+	w.wire(root)
+	var forge: String = st.place_station("forge", Vector3(4.5, 1.0, 4.5), "p1")
+	st.place_station("carpentry bench", Vector3(8.5, 1.0, 4.5), "p1")
+	st.place_station("bed", Vector3(12.5, 1.0, 4.5), "p1")
+	st.place_station("masonry bench", Vector3(16.5, 1.0, 4.5), "p2")
+	st.place_station("alchemy bench", Vector3(20.5, 1.0, 4.5), "host")
+	var types := func(list: Array) -> Array:
+		var t := list.map(func(e: Dictionary) -> String: return str(e["type"]))
+		t.sort()
+		return t
+	var told: Array = sent.call()
+	assert_eq(told.size(), 2, "each remote player is told once")
+	var p1_list: Array = []
+	for t: Array in told:
+		if t[0] == 1:
+			p1_list = t[1]
+			assert_eq(types.call(t[1]), ["carpentry bench", "forge"], "p1 hears of both their benches")
+			for e: Dictionary in t[1]:
+				assert_eq(e.keys(), ["type", "position"], "a type and a position, no player id")
+		else:
+			assert_eq(types.call(t[1]), ["masonry bench"], "p2 only of their own")
+	assert_eq(types.call(w.own_stations()), ["alchemy bench"], "the host's own player sees theirs")
+	assert_eq((sent.call() as Array).size(), 0, "nothing changed: nothing is sent")
+	st.remove_station(forge)
+	var after: Array = sent.call()
+	assert_eq(after.size(), 1, "a dismantle tells its owner alone")
+	if after.size() == 1:
+		assert_eq([after[0][0], types.call(after[0][1])], [1, ["carpentry bench"]], "without that bench")
+	GameBus.player_joined.emit(2, "p2", true)
+	after = sent.call()
+	assert_true(after.size() == 1 and after[0][0] == 2, "a player who joins again is told again")
+	w.unwire()
+	# The client's side: the list and the bed become markers.
+	root._is_client = true
+	var bed_pos := { "chunk": Vector2i(0, 0), "local": Vector3(12.5, 1.0, 4.5) }
+	root._bed_wiring._bed = bed_pos
+	w.apply_own_view({ "own_stations": p1_list + [{ "type": "no such bench", "position": p1_list[0]["position"] }, { "type": "forge", "position": "here" }, 7] })
+	assert_eq(types.call(w.own_stations()), ["carpentry bench", "forge"], "malformed and unknown entries are left out")
+	var map: Control = preload("res://src/ui/map_window.gd").new()
+	map.size = Vector2(400, 400)
+	add_child(map)
+	var mini := Minimap.new()
+	add_child(mini)
+	w.attach_map(map, mini)
+	var marks: Array = map.own_markers(map.size)
+	assert_eq(types.call(marks), ["bed", "carpentry bench", "forge"], "one marker per own station and the bed")
+	assert_eq(marks.filter(func(m: Dictionary) -> bool: return m["bed"]).size(), 1, "the bed has its own look")
+	for m: Dictionary in marks:
+		assert_true(FileAccess.file_exists(AssetOverlay.resolve_path("icons/items/%s.png.raw" % m["item"])), "%s has its icon" % m["type"])
+	assert_eq(map.own_place_at(marks[-1]["pos"] if marks[-1]["inside"] else Vector2(9999, 9999)) != "", bool(marks[-1]["inside"]), "hovering a marker names it")
+	var sig: Array = map.redraw_signature()
+	w.apply_own_view({ "own_stations": [] })
+	assert_true(map.redraw_signature() != sig, "a changed list redraws the map")
+	assert_eq(mini.bed_marker(Vector2(100, 100)), {}, "no minimap marker before the player is placed")
+	mini._player_chunk = Vector2i(0, 0)
+	mini._player_pos = Vector2(1.0, 1.0)
+	assert_false(mini.bed_marker(Vector2(100, 100)).is_empty(), "the minimap marks the bed")
+	root._bed_wiring._bed = {}
+	assert_eq(mini.bed_marker(Vector2(100, 100)), {}, "and nothing without one")
+	map.free()
+	mini.free()
+	n.free()
+	_free_rig(r)

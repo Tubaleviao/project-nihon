@@ -19,7 +19,7 @@ Short ferrite blade on a thornwood grip, ground for pelts and meat. Takes hide, 
 | weight | decimal | kg; affects carry capacity |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | Whether multiple instances stack in inventory |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Remaining durability points before condition degrades |
 | equipmentCategory | string | Equipment category (Phase 295): knife, sword, axe, hammer, pick, shovel… |
 | traits | json | Traits and strengths (Phase 295): { <Trait>: { strength, grade? } }; the working part's material may raise them |

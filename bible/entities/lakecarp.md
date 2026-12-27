@@ -16,7 +16,7 @@ A heavy, slow fish of still lakes. Edible, and the commonest catch of a lake.
 | `weight` | decimal | yes | kg per fish |
 | `rarity` | enum (`common`, `uncommon`, `rare`, `epic`, `legendary`) | yes |  |
 | `stackable` | boolean | yes | True; fish stack |
-| `shape` | json | yes | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| `shape` | json | yes | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | `durability` | integer | yes | Freshness; hits 0 when spoiled |
 
 ### State machine

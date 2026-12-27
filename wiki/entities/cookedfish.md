@@ -19,7 +19,7 @@ A fish roasted over a hearth. Mends far more than a raw one, and any catch will 
 | weight | decimal | kg per fish |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | True; cooked fish stack |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Freshness; hits 0 when spoiled |
 
 ## States

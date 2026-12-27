@@ -2,9 +2,9 @@
 
 An open-source sandbox MMORPG where players build a civilization. The world is persistent, expands over time, and evolves entirely through player interaction — no scripted quests, no scripted economies, no pay-to-win.
 
-**Download:** the latest build for Linux, Windows and macOS is on the [releases page](https://github.com/Tubaleviao/project-nihon/releases/latest). It ships with placeholder art (simple shapes and CC0 textures), since the production art is private; the game is fully playable with it. See [CHANGELOG.md](CHANGELOG.md) for what each version holds.
+**Download:** the latest build for Linux and Windows is on the [releases page](https://github.com/Tubaleviao/project-nihon/releases/latest). It ships with placeholder art (simple shapes and CC0 textures), since the production art is private; the game is fully playable with it. See [CHANGELOG.md](CHANGELOG.md) for what each version holds.
 
-Licensed under the [MIT licence](LICENSE). Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md). The private `assets-prod/` art submodule is not covered by this licence.
+Licensed under the [MIT licence](LICENSE). Want to help? Read [CONTRIBUTING.md](docs/CONTRIBUTING.md). The private `assets-prod/` art submodule is not covered by this licence.
 
 Wiki (the design bible, generated from the fabric): [tubaleviao.github.io/project-nihon](https://tubaleviao.github.io/project-nihon/)
 
@@ -53,9 +53,9 @@ The crowd the host supports today (Phase 163, `lan`, one desktop machine): 64 pl
 
 ## Status
 
-More than 340 phases shipped so far (the [roadmap](ROADMAP.md) lists each one): voxel terrain on a whole planet with continents, biomes, mountain ranges, lakes and rivers, day/night and weather; mining, building and station-gated crafting; a technology tree and research; rigged, animated creatures with pack behavior, bodies that collide, combat, taming, mounts and harvesting; settlements and clans; character creation, attributes and a character sheet; a guided first hour with a tutorial and a bed that sets your spawn point; host-authoritative multiplayer with persistence; waystone fast travel; fast admin flight; a main menu and an Esc menu; and English and Brazilian Portuguese UI.
+More than 340 phases shipped so far (the [roadmap history](docs/roadmap-history/README.md) has their specs): voxel terrain on a whole planet with continents, biomes, mountain ranges, lakes and rivers, day/night and weather; mining, building and station-gated crafting; a technology tree and research; rigged, animated creatures with pack behavior, bodies that collide, combat, taming, mounts and harvesting; settlements and clans; character creation, attributes and a character sheet; a guided first hour with a tutorial and a bed that sets your spawn point; host-authoritative multiplayer with persistence; waystone fast travel; fast admin flight; a main menu and an Esc menu; and English and Brazilian Portuguese UI.
 
-Next, in the owner's priority order: the fixes from the latest playtests and repository review, then moderation tools, farming, and experience for exploring, trading and leading. A human playtest stays a standing checkpoint, played when the owner has time. See [ROADMAP.md](ROADMAP.md) for the open phases and deferred work. Completed phases are archived in [docs/roadmap-history/](docs/roadmap-history/README.md) with their full spec and acceptance criteria.
+Next, in the owner's priority order: the fixes from the latest playtests and repository review, then moderation tools, farming, and experience for exploring, trading and leading. A human playtest stays a standing checkpoint, played when the owner has time. The [Development board](https://github.com/users/Tubaleviao/projects/2) has the open phases in priority order, and [docs/roadmap/](docs/roadmap/README.md) their specs and the deferred ideas. Completed phases are archived in [docs/roadmap-history/](docs/roadmap-history/README.md) with their full spec and acceptance criteria.
 
 Production art lives in a private `assets-prod/` git submodule (Git LFS); the public repo ships placeholders. See [assets/README.md](assets/README.md).
 
@@ -63,6 +63,6 @@ Production art lives in a private `assets-prod/` git submodule (Git LFS); the pu
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and open a pull request, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for how we work together and [SECURITY.md](SECURITY.md) for reporting a vulnerability privately. Third-party material is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for how to build, test and open a pull request, [CODE_OF_CONDUCT.md](docs/CODE_OF_CONDUCT.md) for how we work together and [SECURITY.md](docs/SECURITY.md) for reporting a vulnerability privately. Third-party material is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Major design decisions follow the community governance process described in the `CommunityOwnsTheFuture` principle — propose publicly, ratify by contributor consensus. See the constitution fabric for the full set of principles and current decisions, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for branching, PR and testing conventions.

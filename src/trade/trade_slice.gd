@@ -13,6 +13,7 @@ extends Node
 ## Plug contract (GameBus signals emitted):
 ##   OUT : trade_completed(trade)   — the resolved trade record
 ##         trade_synced(data)       — authoritative full state (host)
+##         inventory_synced(owner_id, contents, durabilities) — a remote party's pack after its trade (Phase 395)
 ##         trade_start_intent / trade_propose_intent / trade_accept_intent /
 ##         trade_reject_intent      — client intent
 ##   IN  : trade_start_intent / trade_propose_intent / trade_accept_intent /
@@ -93,6 +94,18 @@ var _registry: Node = null
 
 ## Active trades keyed by trade id.
 var _trades: Dictionary = {}
+## Phase 390 — trades that ended (trade id -> record), only for a window still showing one: the last FINISHED_KEPT, never
+## saved, and sent once, with the sync that ends them.
+const FINISHED_KEPT := 32
+const FINISHED_STATES := ["completed", "rejected"]
+var _finished: Dictionary = {}
+## The records that ended since the last sync.
+var _just_finished: Dictionary = {}
+
+## Phase 382 — bounds of one side of an offer (a client's offer is stored and broadcast by the host).
+const MAX_OFFER_ITEMS := 256
+const MAX_QUANTITY := 1000000
+const MAX_ITEM_ID_LENGTH := 64
 var _next_id: int = 0
 
 func _ready() -> void:
@@ -159,6 +172,11 @@ func start_trade(party_a: String, party_b: String) -> String:
 	if not is_authoritative:
 		GameBus.trade_start_intent.emit(party_a, party_b)
 		return ""
+	if party_b == "merchant":
+		# Phase 390: a new offer from the merchant replaces the one left open, so pressing Start again adds nothing.
+		for old in _trades.keys():
+			if _trades[old]["parties"] == [party_a, party_b]:
+				_finish(_trades[old], "rejected")
 	var id := "trade_%d" % _next_id
 	_next_id += 1
 	_trades[id] = {
@@ -177,16 +195,14 @@ func propose(trade_id: String, party: String, give: Dictionary, want: Dictionary
 	if not is_authoritative:
 		GameBus.trade_propose_intent.emit(trade_id, party, give, want)
 		return { "trade_id": trade_id, "success": false, "reason": "forwarded", "state": "pending" }
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	if t.is_empty():
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
 	if str(t.get("state", "")) == STATE_REQUEST:
 		return _fail(trade_id, "trade.refused.not_open")   # nothing is offered before the invited side accepts
-	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
-	_emit_synced()
-	return _state(trade_id)
+	return _set_offer(t, party, give, want)
 
 ## Replace an existing offer (a party may only counter-offer after proposing).
 ## On a client this forwards a propose intent and returns a "forwarded" marker.
@@ -194,7 +210,7 @@ func counter_offer(trade_id: String, party: String, give: Dictionary, want: Dict
 	if not is_authoritative:
 		GameBus.trade_propose_intent.emit(trade_id, party, give, want)
 		return { "trade_id": trade_id, "success": false, "reason": "forwarded", "state": "pending" }
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	if t.is_empty():
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
@@ -203,17 +219,71 @@ func counter_offer(trade_id: String, party: String, give: Dictionary, want: Dict
 		return _fail(trade_id, "trade.refused.not_open")
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
-	t["offers"][party] = { "give": give.duplicate(true), "want": want.duplicate(true) }
+	return _set_offer(t, party, give, want)
+
+## Phase 382 — the one place an offer is written. Quantities that are not positive integers refuse the whole offer
+## (a negative one would add items to the giver), and an offer whose terms changed clears both sides' accepts: nobody
+## is held to terms they did not see. The same offer again is no change, and neither is a first offer of nothing, so
+## two players who each propose-then-accept once finish.
+func _set_offer(t: Dictionary, party: String, give: Dictionary, want: Dictionary) -> Dictionary:
+	var id := str(t["id"])
+	if str(t.get("state", "")) != "pending":
+		return _fail(id, str(t.get("state", "")))
+	var g: Variant = clean_counts(give)
+	var w: Variant = clean_counts(want)
+	if g == null or w == null:
+		return _fail(id, "trade.refused.quantity")
+	if not _all_known((g as Dictionary).keys() + (w as Dictionary).keys()):
+		return _fail(id, "trade.refused.unknown_item")
+	var offer := { "give": g, "want": w }
+	var changed: bool = t["offers"].get(party, { "give": {}, "want": {} }) != offer
+	t["offers"][party] = offer
+	if changed:
+		t["accepted"] = {}
+		if not t.has("revs"):
+			t["revs"] = {}   # a trade saved before Phase 382
+		t["revs"][party] = int(t["revs"].get(party, 0)) + 1
 	_emit_synced()
-	return _state(trade_id)
+	return _state(id)
+
+## True when every id names an item a pack can hold (the partner's window draws them).
+func _all_known(ids: Array) -> bool:
+	if inventory_slice == null or not inventory_slice.has_method("is_known_item"):
+		return true
+	return ids.all(func(i: Variant) -> bool: return inventory_slice.is_known_item(str(i)))
+
+## Phase 382 — an offer map as { item_id: int }, or null when it is not one: every key a short non-empty string, every
+## quantity a whole number from 1 to MAX_QUANTITY (JSON carries whole numbers as floats), at most MAX_OFFER_ITEMS kinds.
+static func clean_counts(counts: Dictionary) -> Variant:
+	if counts.size() > MAX_OFFER_ITEMS:
+		return null
+	var out := {}
+	for k in counts:
+		var q: Variant = counts[k]
+		if not (k is String or k is StringName) or str(k) == "" or str(k).length() > MAX_ITEM_ID_LENGTH:
+			return null
+		if not (q is int or q is float) or not (float(q) >= 1.0 and float(q) <= float(MAX_QUANTITY)) or float(q) != floorf(float(q)):
+			return null
+		out[str(k)] = int(q)
+	return out
+
+## Phase 382 — how many times the partner's offer has changed, as this machine knows it. An accept carries it, so the
+## host can refuse one sent before the partner swapped the offer.
+func partner_rev(trade_id: String, party: String) -> int:
+	var t: Dictionary = _record(trade_id)
+	var revs: Dictionary = t.get("revs", {})
+	for p in t.get("parties", []):
+		if str(p) != party:
+			return int(revs.get(p, 0))
+	return 0
 
 ## Mark a party as accepting; the trade resolves the moment both accept. On a
 ## client this forwards an accept intent and returns a "forwarded" marker.
 func accept(trade_id: String, party: String) -> Dictionary:
 	if not is_authoritative:
-		GameBus.trade_accept_intent.emit(trade_id, party)
+		GameBus.trade_accept_intent.emit(trade_id, party, partner_rev(trade_id, party))
 		return { "trade_id": trade_id, "success": false, "reason": "forwarded", "state": "pending" }
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	if t.is_empty():
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
@@ -227,10 +297,20 @@ func accept(trade_id: String, party: String) -> Dictionary:
 		t["state"] = "pending"
 		_emit_synced()
 		return _state(trade_id)
+	if str(t.get("state", "")) in FINISHED_STATES:
+		return resolve(trade_id)   # a late accept: reports how the trade ended, moves nothing
 	if not t["offers"].has(party):
 		return _fail(trade_id, "no_offer")
 	t["accepted"][party] = true
-	return _maybe_resolve(trade_id)
+	var r := _maybe_resolve(trade_id)
+	var key := _exchange_refusal(str(r.get("reason", "")))
+	if key != "":
+		# Both pressed and nothing moved: both are told why, once. The accepts are dropped, so resending one
+		# accept cannot repeat the line on the partner's screen.
+		t["accepted"] = {}
+		_emit_synced()
+		_tell_parties(t["parties"], key)
+	return r
 
 ## Reject a trade; the session is closed for both parties. `party` is validated
 ## against the trade's parties (a non-party cannot reject). On a client this
@@ -239,15 +319,17 @@ func reject(trade_id: String, party: String) -> Dictionary:
 	if not is_authoritative:
 		GameBus.trade_reject_intent.emit(trade_id, party)
 		return { "trade_id": trade_id, "success": false, "reason": "forwarded", "state": "pending" }
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	if t.is_empty():
 		return _fail(trade_id, "unknown_trade")
 	if not _is_party(t, party):
 		return _fail(trade_id, "unknown_party")
+	if str(t.get("state", "")) in FINISHED_STATES:
+		return _fail(trade_id, str(t["state"]))
 	if str(t.get("state", "")) == STATE_REQUEST:
 		_trades.erase(trade_id)   # a declined request leaves no record: ask/decline loops must not grow the broadcast
 	else:
-		t["state"] = "rejected"
+		_finish(t, "rejected")
 	_emit_synced()
 	return { "trade_id": trade_id, "success": false, "reason": "rejected", "state": "rejected" }
 
@@ -314,7 +396,7 @@ func reject_open_for(party: String) -> void:
 			_trades.erase(id)   # a request leaves no record (see `reject`)
 			changed = true
 		elif party in t["parties"] and st == "pending":
-			t["state"] = "rejected"
+			_finish(t, "rejected")
 			changed = true
 	if changed:
 		_emit_synced()
@@ -403,7 +485,25 @@ func _refresh_hold() -> void:
 	player_slice.trade_hold = in_trade(PARTY_PLAYER)
 
 func get_trade(trade_id: String) -> Dictionary:
-	return _trades.get(trade_id, {}).duplicate(true)
+	return _record(trade_id).duplicate(true)
+
+## The live record of an active trade, or of one that ended lately; {} for neither.
+func _record(trade_id: String) -> Dictionary:
+	return _trades.get(trade_id, _finished.get(trade_id, {}))
+
+## Phase 390 — a trade ended in `state`: it leaves the table, and the next sync tells its two parties how.
+func _finish(t: Dictionary, state: String) -> void:
+	t["state"] = state
+	var id := str(t["id"])
+	_trades.erase(id)
+	_just_finished[id] = t
+	_keep_finished(id, t)
+
+func _keep_finished(id: String, t: Dictionary) -> void:
+	_finished.erase(id)   # re-inserted last: the oldest goes first
+	_finished[id] = t
+	while _finished.size() > FINISHED_KEPT:
+		_finished.erase(_finished.keys()[0])
 
 ## Force-resolve a trade whose two parties have accepted (also called
 ## automatically by accept). Exchanges give/want items between the parties'
@@ -411,7 +511,7 @@ func get_trade(trade_id: String) -> Dictionary:
 func resolve(trade_id: String) -> Dictionary:
 	if not is_authoritative:
 		return { "trade_id": trade_id, "success": false, "reason": "forwarded", "state": "pending" }
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	if t.is_empty():
 		return _fail(trade_id, "unknown_trade")
 	if t["state"] == "completed":
@@ -430,7 +530,7 @@ func resolve(trade_id: String) -> Dictionary:
 # ---------------------------------------------------------------------------
 
 func _maybe_resolve(trade_id: String) -> Dictionary:
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	var parties: Array = t["parties"]
 	for party in parties:
 		if not t["accepted"].get(party, false):
@@ -462,8 +562,15 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 	if offer_a.is_empty() or offer_b.is_empty():
 		return _fail(t["id"], "missing_offer")
 
-	var give_a: Dictionary = offer_a.get("give", {})
-	var give_b: Dictionary = offer_b.get("give", {})
+	# Phase 382 — checked again here: a trade restored from an older save never went through `_set_offer`.
+	var sides: Array = [offer_a.get("give", {}), offer_a.get("want", {}), offer_b.get("give", {}), offer_b.get("want", {})].map(
+		func(c: Variant) -> Variant: return clean_counts(c) if c is Dictionary else null)
+	if sides.has(null):
+		return _fail(t["id"], "trade.refused.quantity")
+	var give_a: Dictionary = sides[0]
+	var give_b: Dictionary = sides[2]
+	if not _covers(give_b, sides[1]) or not _covers(give_a, sides[3]):
+		return _fail(t["id"], "trade.refused.want")   # each side gets at least what it asked for (before the broker fee)
 
 	var inv_a := _inventory_for(a)
 	var inv_b := _inventory_for(b)
@@ -505,10 +612,18 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 	if not bool(r_b.get("success", false)):
 		return _fail(t["id"], str(r_b.get("reason", "transfer_failed")))
 
-	t["state"] = "completed"
+	_finish(t, "completed")
+	_push_pack(a, inv_a)   # Phase 395: before the trade's own packets, so a client that hears "completed" has its goods
+	_push_pack(b, inv_b)
 	_emit_synced()
 	GameBus.trade_completed.emit(t.duplicate(true))
 	return { "trade_id": t["id"], "success": true, "reason": "", "state": "completed" }
+
+## Phase 395 — a remote party's pack as this trade left it, to its owner's peer alone (networking addresses it). The
+## local player's pack is the one the trade changed.
+func _push_pack(party: String, inv: Node) -> void:
+	if not _is_local(party) and inv.has_method("get_durability_data"):
+		GameBus.inventory_synced.emit(party, inv.get_contents(), inv.get_durability_data())
 
 func _apply_tax(counts: Dictionary, tax: float) -> Dictionary:
 	var out := {}
@@ -522,6 +637,13 @@ func _apply_tax(counts: Dictionary, tax: float) -> Dictionary:
 		out[item_id] = received
 	return out
 
+## True when `give` holds everything `want` asks for.
+static func _covers(give: Dictionary, want: Dictionary) -> bool:
+	for item_id in want:
+		if int(give.get(item_id, 0)) < int(want[item_id]):
+			return false
+	return true
+
 func _can_consume(inv: Node, counts: Dictionary) -> bool:
 	for item_id in counts:
 		if inv.get_item_count(item_id) < int(counts[item_id]):
@@ -532,7 +654,7 @@ func _can_add(inv: Node, counts: Dictionary) -> bool:
 	return inv.can_add_items(counts)
 
 func _state(trade_id: String) -> Dictionary:
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	return { "trade_id": trade_id, "success": true, "reason": "", "state": str(t.get("state", "pending")) }
 
 func _fail(trade_id: String, reason: String) -> Dictionary:
@@ -540,7 +662,7 @@ func _fail(trade_id: String, reason: String) -> Dictionary:
 	# "failed": a resolve that fails on missing goods leaves the trade pending
 	# (retryable), so the result and get_trade() stay consistent.
 	var state := "failed"
-	var t: Dictionary = _trades.get(trade_id, {})
+	var t: Dictionary = _record(trade_id)
 	if not t.is_empty():
 		state = str(t.get("state", "pending"))
 	return { "trade_id": trade_id, "success": false, "reason": reason, "state": state }
@@ -557,7 +679,14 @@ func apply_trade_data(data: Dictionary) -> void:
 	_trades.clear()
 	var trades: Variant = data.get("trades", {})
 	if trades is Dictionary:
-		_trades = trades.duplicate(true)
+		for id in trades:
+			if not (trades[id] is Dictionary):
+				continue
+			var t: Dictionary = (trades[id] as Dictionary).duplicate(true)
+			if str(t.get("state", "")) in FINISHED_STATES:
+				_keep_finished(str(id), t)   # a client's last word on it, or a save made before Phase 390
+			else:
+				_trades[str(id)] = t
 	_next_id = int(data.get("next_id", _next_id))
 	_refresh_hold()
 
@@ -573,11 +702,49 @@ func _on_start_intent(party_a: String, party_b: String) -> void:
 
 func _on_propose_intent(trade_id: String, party: String, give: Dictionary, want: Dictionary) -> void:
 	if is_authoritative:
-		propose(trade_id, party, give, want)
+		_tell_refusal(party, propose(trade_id, party, give, want))
 
-func _on_accept_intent(trade_id: String, party: String) -> void:
-	if is_authoritative:
-		accept(trade_id, party)
+## Phase 382 — `seen_rev` is the partner's offer the sender was looking at: an accept that crossed a swap is refused.
+func _on_accept_intent(trade_id: String, party: String, seen_rev: int) -> void:
+	if not is_authoritative:
+		return
+	if _trades.has(trade_id) and _is_party(_trades[trade_id], party) and seen_rev != partner_rev(trade_id, party):
+		_tell_refusal(party, _fail(trade_id, "trade.refused.changed"))
+		return
+	var r := accept(trade_id, party)
+	# An exchange that failed was told to both sides by `accept`; this is the request's refusal.
+	if str(r.get("reason", "")) in ["trade.refused.busy", "trade.refused.not_target"]:
+		_tell_refusal(party, r)
+
+## A client's refused offer or accept reaches that client, when the reason is one written for players.
+func _tell_refusal(party: String, r: Dictionary) -> void:
+	var reason := str(r.get("reason", ""))
+	if party != PARTY_PLAYER and reason.begins_with("trade.refused."):
+		GameBus.system_message.emit(reason, [], party)
+
+## The line for a failed exchange's reason, "" when the reason is not about the goods.
+static func _exchange_refusal(reason: String) -> String:
+	match reason.get_slice(":", 0):
+		"trade.refused.want":
+			return "trade.refused.want"
+		"trade.refused.quantity":
+			return "trade.refused.quantity"
+		"missing_goods":
+			return "trade.refused.missing_goods"
+		"inventory_full":
+			return "trade.refused.inventory_full"
+	return ""
+
+## Phase 382 — one line to each side. The host's own body is party "player", which the chat knows by its registry id;
+## the merchant reads nothing.
+func _tell_parties(parties: Array, key: String) -> void:
+	for p in parties:
+		var target := str(p)
+		if target == "merchant":
+			continue
+		if target == PARTY_PLAYER and _registry != null:
+			target = str(_registry.local_player_id)
+		GameBus.system_message.emit(key, [], target)
 
 func _on_reject_intent(trade_id: String, party: String) -> void:
 	if is_authoritative:
@@ -590,4 +757,7 @@ func _on_trade_synced(data: Dictionary) -> void:
 func _emit_synced() -> void:
 	_refresh_hold()
 	if is_authoritative:
-		GameBus.trade_synced.emit(get_trade_data())
+		var data := get_trade_data()
+		data["trades"].merge(_just_finished.duplicate(true))
+		_just_finished.clear()
+		GameBus.trade_synced.emit(data)

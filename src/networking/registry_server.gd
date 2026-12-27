@@ -16,7 +16,9 @@ extends Node
 ## verifying at most VERIFY_PER_POLL signatures a frame (VERIFY_PER_POLL_GD on the GDScript reference). A server
 ## announced to one registry so appears on the others, and a registry that goes away takes nothing with it.
 
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
+const NetAddress := preload("res://src/networking/net_address.gd")
 const RegistryTable := preload("res://src/networking/registry_table.gd")
 const RegistryExchange := preload("res://src/networking/registry_exchange.gd")
 const ServerProbe := preload("res://src/networking/server_probe.gd")
@@ -122,7 +124,7 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> void:
 	for ans in _probe.poll(now_ms):
 		var was_listed := bool(table.entries.get(str(ans["key"]), {}).get("listed", true))
 		if table.probe_answered(str(ans["key"]), str(ans["ip"]), ans["status"], bool(ans["verified"]), now_ms) and not was_listed:
-			print("[Registry] listed %s (%s)" % [str(ans["key"]), str(ans["status"]["world_name"])])
+			print("[Registry] listed %s (%s)" % [RegistryTable.label(table.entries[str(ans["key"])]), ClientInput.clip(ans["status"]["world_name"])])
 	_poll_gossip(now_ms)
 	if now_ms - _last_sweep_ms >= 1000:
 		_last_sweep_ms = now_ms
@@ -177,6 +179,10 @@ func handle(ip: String, msg: Dictionary, now_ms: int) -> Dictionary:
 			if not bool(r["ok"]):
 				return { "type": "error", "code": str(r["code"]) }
 			return { "type": "heartbeat_ok", "listed": bool(r["listed"]), "interval_s": table.interval_s }
+		"address":   # Phase 392: what the host signs into its entry
+			if not _admit_list(ip, now_ms):
+				return { "type": "error", "code": "rate_limited" }
+			return { "type": "address", "ip": NetAddress.canonical_ip(ip) }
 		"gossip":
 			if not table.admit_gossip(ip, now_ms, is_peer(ip)):
 				return { "type": "error", "code": "rate_limited" }
@@ -206,7 +212,7 @@ func reply_frame(ip: String, msg: Dictionary, now_ms: int) -> PackedByteArray:
 		_list_version = table.version
 	return _list_frame
 
-## At most LIST_PER_WINDOW list queries per address bucket per LIST_WINDOW_MS: a client asks every 15 s, so this is
+## At most LIST_PER_WINDOW list and address queries per address bucket per LIST_WINDOW_MS: a client asks every 15 s, so this is
 ## generous for players behind one NAT and bounds what one source can pull.
 func _admit_list(ip: String, now_ms: int) -> bool:
 	if now_ms - _list_window_start >= LIST_WINDOW_MS:

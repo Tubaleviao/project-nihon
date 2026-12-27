@@ -158,7 +158,7 @@ var _clans:       Node
 var _structures:  Node   # Phase 205 — the host's structure index (who owns each placed block)
 var _chests:      Node   # Phase 208 — chests and doors: owner, access mode, items and locks
 var _writing:     Node   # Phase 209 — books and blueprints: write what you know, read to learn
-var _barber:      Node   # Phase 236 — a hair style at a Stylist Bench with scissors, a colour with a dye
+var _barber:      Node   # Phase 236 — at a Stylist Bench: a hair style with scissors, a colour with a dye
 var _weather:     WeatherSlice
 ## Phase 129 — the host's status effects, ticked from the clock tick; null on a client.
 var _status:      StatusEffects
@@ -263,7 +263,7 @@ var _snapshot_elapsed: float = 0.0
 
 ## Client-side: how long to wait for a snapshot before re-presenting the join
 ## intent, and how many times to do so. The handshake is the only route to an identity and a world, so a
-## lost join_intent (or snapshot) is retried, spaced so a slow host is not flooded, inside SNAPSHOT_TIMEOUT.
+## lost join_intent is retried, spaced so a slow host is not flooded, inside SNAPSHOT_TIMEOUT.
 const HANDSHAKE_RETRY_SECS := 3.0
 const MAX_HANDSHAKE_RETRIES := 3
 var _handshake_elapsed: float = 0.0
@@ -482,7 +482,7 @@ func _build_and_boot() -> void:
 		_ui.map_window.minimap       = _minimap
 		_ui.map_window.terrain_slice = _terrain
 		_ui.map_window.player_slice  = _player
-		_ui.map_window.waystone_slice = _waystones
+		_ui.map_window.waystone_slice = _waystones; _station_wiring.attach_map(_ui.map_window, _minimap)   # Phase 376
 	_trade.inventory_slice    = _inventory
 	_market.inventory_slice   = _inventory
 	# Host-only, like the demo sequence in _boot_host(): the seeded counterparty

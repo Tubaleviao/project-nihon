@@ -2,7 +2,10 @@ extends RefCounted
 ## Phase 298 — talking to registries from a public host (heartbeats) or a client (list queries), polled without
 ## blocking. Names are resolved on the resolver queue; each exchange is a `RegistryExchange`.
 ##
-## A heartbeat goes once to each address family a registry resolves to (its first IPv4 and first IPv6 address), so a
+## Phase 392 — a host first asks each registry which address it sees it at (`ask_addresses`), then sends each the entry
+## signed for the address that applies there (`send_heartbeats`).
+##
+## An address query goes once to each address family a registry resolves to (its first IPv4 and first IPv6 address), so a
 ## dual-stack host is verified, and listed, on both. A list query tries the registry's addresses in order until one
 ## answers. `poll` hands back what finished: [{kind, registry, ip, ok, message, error}].
 
@@ -19,10 +22,20 @@ var _jobs: Array = []
 func busy() -> bool:
 	return not _jobs.is_empty()
 
-## One heartbeat (`RegistryWire.heartbeat(signed)`, a host's signed entry) to each registry in `registries`, over each
-## family it resolves to.
-func send_heartbeats(registries: Array, signed: Dictionary, now_ms: int = Time.get_ticks_msec()) -> int:
-	return _start(registries, "heartbeat", RegistryWire.heartbeat(signed), RegistryWire.MAX_REQUEST_BYTES, now_ms)
+## Ask each registry in `registries`, over each family it resolves to, which address it sees this host at.
+func ask_addresses(registries: Array, now_ms: int = Time.get_ticks_msec()) -> int:
+	return _start(registries, "address", { "type": "address" }, RegistryWire.MAX_REQUEST_BYTES, now_ms)
+
+## One heartbeat per target ({registry, ip, signed}): the signed entry to that registry at `ip`, the address its
+## `address` answer came from.
+func send_heartbeats(targets: Array, now_ms: int = Time.get_ticks_msec()) -> int:
+	for t in targets:
+		var job := { "kind": "heartbeat", "registry": str(t["registry"]), "port": int(RegistryWire.parse_registry(str(t["registry"]))["port"]),
+			"request": RegistryWire.heartbeat(t["signed"]), "reply_cap": RegistryWire.MAX_REQUEST_BYTES, "addrs": [str(t["ip"])],
+			"resolve_id": IP.RESOLVER_INVALID_ID, "resolve_ms": now_ms, "exchange": null }
+		_jobs.append(job)
+		_resolved(job, now_ms)
+	return targets.size()
 
 ## Phase 299 — one gossip push (`RegistryWire.gossip(servers)`) to each registry in `registries`; the reply carries a
 ## batch of the peer's own listed entries (push-pull).
@@ -62,10 +75,10 @@ func _start(registries: Array, kind: String, request: Dictionary, reply_cap: int
 			_resolved(job, now_ms)
 	return n
 
-## A job whose addresses are known: a heartbeat splits into one job per family; a list query dials the first address.
+## A job whose addresses are known: an address query splits into one job per family; a list query dials the first address.
 func _resolved(job: Dictionary, now_ms: int) -> void:
 	var addrs: Array = job["addrs"]
-	if str(job["kind"]) == "heartbeat":
+	if str(job["kind"]) == "address":
 		addrs = families(addrs)
 		if addrs.size() > 1:
 			var twin := job.duplicate()

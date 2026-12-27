@@ -19,7 +19,7 @@ A ferrite-clad forge on cut stone that holds the heat veilsteel needs. Placed fr
 | weight | decimal | kg per master forge |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | False; one master forge per slot |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Structural integrity |
 | tier | string | Gear tier of a master forge (Phase 229): the highest recipe tier crafted at it |
 

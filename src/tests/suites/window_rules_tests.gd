@@ -32,6 +32,8 @@ func _test_fit() -> void:
 	for vp in SIZES:
 		ui.viewport_size_override = vp
 		for k in _openable(ui):
+			if k == UiSlice.WINDOW_BARBER:
+				ui.station_id = "bench"   # Phase 375: only a bench opens it
 			ui.open_window(k)
 			var p: Control = ui._panels[k]
 			var r := Rect2(p.position, p.size)

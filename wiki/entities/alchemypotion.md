@@ -19,7 +19,7 @@ Sealed glass flask containing an Alchemist-brewed reagent. The specific effect d
 | weight | decimal | kg per flask |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | True; stacks up to 10 per slot |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Potency; degrades as the potion ages |
 
 ## States

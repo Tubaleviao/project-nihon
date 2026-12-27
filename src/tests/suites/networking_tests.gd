@@ -3,6 +3,9 @@ extends "res://src/tests/test_support.gd"
 
 
 func register() -> void:
+	_run_test("net: a client packet with a field of the wrong type is refused before any handler converts it (Phase 397)", _test_client_field_types)
+	_run_test("net: a flood of junk client strings writes a bounded number of short log lines (Phase 397)", _test_client_log_flood)
+	_run_test("net: junk inside positions, offers and packet types is refused (Phase 397)", _test_client_nested_junk)
 	_run_test("wire: positions travel as chunk + local; old float arrays still read", _test_wire_chunk_local)
 	_run_test("wire: one validator for dictionaries and records", _test_one_wire_validator)
 	_run_test("wiring: game_root owns no bus connects",       _test_wiring_audit)
@@ -282,7 +285,9 @@ func _test_remote_peer_exact_position() -> void:
 	var local := Vector3(12.345, 40.0, 7.891)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	_key_peer(n, 6)
+	n.set_player_id(6, "player_%d_1_cafe" % 6)
 	n._route_c2h(5, { "type": "player_moved", "position": wire })
 	assert_eq(n.get_last_known_exact(5).get("chunk"), chunk, "the host holds the exact chunk")
 	var reg := PlayerRegistry.new()
@@ -326,6 +331,7 @@ func _test_peer_exact_window_and_relay() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([7]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var chunk := Vector2i(600000, 3)
 	var local := Vector3(31.9, 0.0, 0.1)
 	var wire := WorldPos.pos_to_wire({ "chunk": chunk, "local": local })
@@ -389,6 +395,7 @@ func _test_wire_compact_position() -> void:
 	n._role = NetworkingSlice.Role.HOST
 	n.set_transport(MemoryTransport.new([5]))
 	_key_peer(n, 5)   # Phase 228: only a keyed peer's reports are read
+	n.set_player_id(5, "player_%d_1_cafe" % 5)
 	var seen: Array = []
 	var cb := func(peer: int, _p: Vector3) -> void: seen.append(peer)
 	GameBus.remote_player_state.connect(cb)
@@ -631,6 +638,9 @@ func _test_quit_after_boot_predicate() -> void:
 ## and the actor's own client is pushed the result on `inventory_synced` (addressed to its
 ## owner, so networking delivers it to that peer alone — Phase 37).
 func _test_net_remote_mine_credits_the_actor() -> void:
+	_with_unit_volume(0.03125, _check_net_remote_mine_credits_the_actor)   # Phase 370: one item a slab, so a single slab shows in the pack
+
+func _check_net_remote_mine_credits_the_actor() -> void:
 	var reg := PlayerRegistry.new()
 	add_child(reg)
 	reg.set_local_player("player_host_1")
@@ -1250,7 +1260,7 @@ func _test_net_trade_intents_bind_connection_identity() -> void:
 		started.append([party_a, party_b])
 	var on_propose := func(trade_id: String, party: String, _give: Dictionary, _want: Dictionary) -> void:
 		proposed.append([trade_id, party])
-	var on_accept := func(trade_id: String, party: String) -> void:
+	var on_accept := func(trade_id: String, party: String, _seen_rev: int) -> void:
 		accepted.append([trade_id, party])
 	var on_reject := func(trade_id: String, party: String) -> void:
 		rejected.append([trade_id, party])
@@ -2088,8 +2098,10 @@ func _test_net_harness_step_table() -> void:
 		names[str(s.get("name", ""))] = true
 	assert_eq(names.size(), steps.size(), "step names are unique — the driver keys on them")
 	assert_eq(str(steps[0].get("name", "")), "handshake", "the scenario starts with the handshake")
+	assert_eq(str(steps.pop_back().get("name", "")), "connection_limits",
+		"and ends with 64 idle connections dropped, junk types kept out of memory and one join per connection (Phase 389)")
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "key_identity",
-		"and ends with a copied public key refused and the real key rejoining its record (Phase 228)")
+		"after a copied public key refused and the real key rejoining its record (Phase 228)")
 	steps = steps.slice(0, steps.size() - 1)
 	assert_eq(str(steps.pop_back().get("name", "")), "progress_delta",
 		"after a progress delta signed, kept by the client, and a foreign one imported on rejoin (Phase 230)")
@@ -2102,6 +2114,8 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "character_roster", "after a client listing, making and entering its characters (Phase 226)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friends_list_offline", "after a friend leaving shown offline and an unfriend emptying both lists (Phase 336)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friend_request_received", "after a friend request the invited client sees its card, accepts, and the host records both (Phase 330)")
+	assert_eq(str(steps.pop_back().get("name", "")), "trade_packs_match", "after both sides reading one pack at that trade's end (Phase 395)")
+	assert_eq(str(steps.pop_back().get("name", "")), "trade_tampered_refused", "after a client's negative offer refused and an honest one completed (Phase 382)")
 	assert_eq(str(steps.pop_back().get("name", "")), "trade_request_moves", "after a request the invited client moves through, is held once it accepts, and is freed on cancel (Phase 331)")
 	assert_eq(str(steps.pop_back().get("name", "")), "market_names_seller", "after each side's market naming the other seller (Phase 292)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_ferrite_full", "after a client digging ferrite for the whole hold, kept on both sides (Phase 325)")
@@ -2124,6 +2138,7 @@ func _test_net_harness_step_table() -> void:
 	steps = steps.slice(0, steps.size() - 1)
 	assert_eq(str(steps[steps.size() - 1].get("name", "")), "self_respawn",
 		"and ends with a player respawned outside a stranger's walls (Phase 205)")
+	assert_eq(str(steps.pop_at(steps.size() - 2).get("name", "")), "forged_motion_refused", "after a client's forged height, 500 m jump and 4000-length edit normal refused (Phase 385)")
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "mount_dismount",
 		"after a tamed wolf mounted and left (Phase 216)")
 	steps = steps.slice(0, steps.size() - 2) + [steps[steps.size() - 1]]
@@ -2284,7 +2299,7 @@ func _test_net_harness_bare_await_audit() -> void:
 	# And the file the audit guards, audited. Skipped with a note rather than passed when the
 	# source is not on disk (an exported build ships bytecode) — an audit that could not run
 	# is not evidence, which is also what `NetHarness._self_audit` says out loud.
-	for path in ["res://src/tests/net_harness.gd", "res://src/tests/net_harness_steps.gd"]:
+	for path in ["res://src/tests/net_harness.gd", "res://src/tests/net_harness_steps.gd", "res://src/tests/net_harness_trade.gd"]:
 		var src := FileAccess.open(path, FileAccess.READ)
 		if src == null:
 			continue
@@ -2412,3 +2427,145 @@ func _open_work_gate(n: Node) -> void:
 	var host = preload("res://src/core/work_host.gd").new()
 	host.enforce = false
 	n.set_meta("work_host", host)
+
+## The two registry calls the router makes without asking first.
+class JunkRegistry extends Node:
+	func equip_seq_of(_id: String) -> int:
+		return 0
+	func note_equip_seq(_id: String, _seq: int) -> void:
+		pass
+
+## Phase 397 — every client packet type with every kind of junk in every field a handler reads: no SCRIPT ERROR (CI and
+## the runner fail on one) and, for a field that must be a number, a flag or a table, no intent at all.
+func _test_client_field_types() -> void:
+	const ClientInput := preload("res://src/networking/client_input.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	ClientInput.reset_log()
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.emulate_network = true
+	n.set_player_id(5, "p5")
+	var listed: Array = []
+	var on_list := func(_seller: String, _item: String, qty: int, price: float) -> void: listed.append([qty, price])
+	GameBus.market_list_intent.connect(on_list)
+	var list := { "type": "market_list_intent", "item_id": "wolf_fang", "quantity": 2, "price": 1.5 }
+	n._route_c2h(5, list)
+	assert_eq(listed, [[2, 1.5]], "an honest listing passes")
+	var junk: Array = ["x", "12", "", null, [], [1], {}, { "a": 1 }, true, INF, NAN, 1.0e300]
+	for field in ["quantity", "price", "seq"]:
+		for v in junk:
+			var p := list.duplicate()
+			p[field] = v
+			n._accept_c2h(5, JSON.stringify(p).replace(":null", ":1e999") if v is float else JSON.stringify(p))
+			n._route_c2h(5, p)
+	assert_eq(listed.size(), 1, "no listing with a quantity, price or seq that is no number")
+	for pair in [["accept", 1], ["accept", "true"], ["accept", {}], ["give", []], ["want", "x"], ["give", null], ["peer_id", {}], ["qty", []]]:
+		assert_eq(ClientInput.fault({ "type": "t", pair[0]: pair[1] }), pair[0], "%s = %s is refused" % [pair[0], pair[1]])
+	assert_eq(ClientInput.fault({ "seq": 1.0, "quantity": 2, "accept": false, "give": {}, "text": [] }), "", "good fields pass, text is not judged")
+	GameBus.market_list_intent.disconnect(on_list)
+	# Every type the router knows, read from its own source, with junk in every field it reads.
+	var source := FileAccess.get_file_as_string("res://src/networking/net_packets.gd")
+	source = source.substr(source.find("\nfunc _route_c2h("))
+	source = source.left(source.find("\nfunc ", 5))
+	var types: Array = _quoted_after(source, "\n\t\t(\"[a-z_\", ]+\"):", true)
+	var fields: Array = _quoted_after(source, "payload\\.get\\(\"([a-z_]+)\"", false)
+	fields.erase("type")
+	assert_true(types.size() > 35 and fields.size() > 25, "the router's own types and fields (%d, %d)" % [types.size(), fields.size()])
+	n.player_registry = JunkRegistry.new()
+	for t in types:
+		for v in [[], { "a": [] }, null, "x"]:
+			for f in fields:
+				n._route_c2h(5, { "type": t, f: v })
+	assert_true(is_instance_valid(n), "%d junk packets are routed" % (types.size() * fields.size() * 4))
+	n.player_registry.free()
+	n.free()
+	ClientInput.reset_log()
+	Diag.quiet = was_quiet
+
+## Phase 397 — junk one level down: position and normal elements, a trade offer's quantities, and packet types that
+## would each open a receive channel.
+func _test_client_nested_junk() -> void:
+	const ClientInput := preload("res://src/networking/client_input.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	ClientInput.reset_log()
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	n.set_player_id(5, "p5")
+	for v in [[null, null, null], [[], 0, 0], [{}, 0, 0], { "chunk": [null, []], "local": [0, 0, 0] }, { "chunk": [0, 0], "local": [0, null, 0] }]:
+		assert_eq(WorldPos.from_wire(v, Vector3.ONE), Vector3.ONE, "junk elements decode to the fallback: %s" % [v])
+		WorldPos.wire_chunk(v)
+		for key in ["position", "normal"]:
+			n._route_c2h(5, { "type": "block_edit_intent", "action": "place", key: v })
+			n._route_c2h(5, { "type": "work_start_intent", "work": "block", key: v })
+
+	var t := TradeSlice.new()
+	add_child(t)
+	var tid: String = t.start_trade("a", "b")
+	for bad in [{ "wolf_fang": -100 }, { "wolf_fang": 0 }, { "wolf_fang": 1.5 }, { "wolf_fang": [] }, { "wolf_fang": null },
+			{ "wolf_fang": "3" }, { "wolf_fang": INF }, { "x".repeat(200): 1 }]:
+		assert_eq(str(t.propose(tid, "a", bad, {})["reason"]), "trade.refused.quantity", "give %s" % [bad])
+		assert_eq(str(t.propose(tid, "a", {}, bad)["reason"]), "trade.refused.quantity", "want %s" % [bad])
+	assert_true((t._trades[tid]["offers"] as Dictionary).is_empty(), "no junk offer is stored")
+	t.propose(tid, "a", { "wolf_fang": 2.0 }, {})
+	assert_eq(str(t.counter_offer(tid, "a", { "wolf_fang": -1 }, {})["reason"]), "trade.refused.quantity", "nor by a counter-offer")
+
+	assert_false(n._dedup(5, { "type": "x".repeat(500), "seq": 1 }), "a type too long to be one opens no channel")
+	for i in 1000:
+		n._dedup(5, { "type": "made_up_%d" % i, "seq": 1 })
+	assert_true(n._recv_seen.size() <= preload("res://src/networking/net_dedup.gd").MAX_PEER_CHANNELS, "a peer's channels are capped (%d)" % n._recv_seen.size())
+	assert_true(n._dedup(6, { "type": "chat_intent", "seq": 1 }), "another peer has its own")
+	t.free()
+	n.free()
+	ClientInput.reset_log()
+	Diag.quiet = was_quiet
+
+## The names a pattern's group 1 finds in `source`, once each; `many` when the group is itself a list of quoted names.
+func _quoted_after(source: String, pattern: String, many: bool) -> Array:
+	var out := {}
+	var re := RegEx.create_from_string(pattern)
+	for m in re.search_all(source):
+		for part in (m.get_string(1).split(",") if many else PackedStringArray([m.get_string(1)])):
+			out[part.strip_edges().trim_prefix("\"").trim_suffix("\"")] = true
+	return out.keys()
+
+func _test_client_log_flood() -> void:
+	const ClientInput := preload("res://src/networking/client_input.gd")
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	ClientInput.reset_log()
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	for peer in range(5, 15):
+		n.set_player_id(peer, "p%d" % peer)
+	var before := Diag.warn_count()
+	for i in 1000:
+		var peer := 5 + i % 10
+		n._route_c2h(peer, { "type": "junk\n[Server] fake line %d " % i + "x".repeat(500) })
+		n._route_c2h(peer, { "type": "market_list_intent", "quantity": "junk%d" % i })
+		n._dedup(peer, { "type": "gap%d" % (i / 2), "seq": 1 + 5 * (i % 2) })
+		n._refuse_unhandshaked(100 + i, "chat_intent")
+	var lines := Diag.warn_count() - before
+	assert_true(lines > 0 and lines <= 4 * ClientInput.LINES_PER_WINDOW * 2, "4000 junk packets write a handful of lines (%d)" % lines)
+	assert_eq(ClientInput.clip("a\nb\u001b[31m\u2028c"), "a?b?[31m?c", "one line, no control characters")
+	assert_eq(ClientInput.clip("x".repeat(500)).length(), ClientInput.MAX_LOG_CHARS, "and short")
+	assert_eq(ClientInput.clip([1, 2]), "[1, 2]", "whatever the type")
+	# A new window says how many were left out.
+	ClientInput.reset_log()
+	for i in 12:
+		assert_eq(ClientInput.warn("k", "line", 1000.0), i < ClientInput.LINES_PER_WINDOW, "line %d" % i)
+	assert_eq(int(ClientInput._windows["k"]["dropped"]), 12 - ClientInput.LINES_PER_WINDOW, "the rest are counted")
+	assert_true(ClientInput.warn("k", "line", 1000.0 + ClientInput.WINDOW_MS), "the next window logs again")
+	assert_true(ClientInput.warn("other", "line", 1000.0), "another kind has its own")
+	# The router logs a client's text through `warn` only.
+	var source := FileAccess.get_file_as_string("res://src/networking/net_packets.gd")
+	for line in source.split("\n"):
+		if line.contains("Diag.warn(") or line.contains("Diag.error("):
+			assert_false(line.contains("ptype") or line.contains("payload") or line.contains("action"), "not through ClientInput: " + line.strip_edges().left(90))
+	n.free()
+	ClientInput.reset_log()
+	Diag.quiet = was_quiet

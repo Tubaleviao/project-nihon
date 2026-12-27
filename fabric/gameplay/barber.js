@@ -1,6 +1,6 @@
 // Phase 236 — the Barber: changing a hair style or colour after creation. A style needs scissors in the pack (they
-// wear by `scissorsWear` per cut) and a placed Stylist Bench within station reach; a colour needs the dye of its
-// colour family (one dye is used up per change). The styles and colours are the creation screen's (Phase 181), so
+// wear by `scissorsWear` per cut), a colour the dye of its colour family (one dye is used up per change), and both a
+// placed Stylist Bench within station reach (Phase 375: one place to change the look). The styles and colours are the creation screen's (Phase 181), so
 // no new art is drawn. The runtime reads this through GameData.WORLD_SYSTEMS["Barber"] (BarberRules).
 //
 // BARBER       { scissors, station, stationItem, scissorsWear, dyes: { <DyeItem>: { colors: [palette index] } } }
@@ -70,8 +70,8 @@ const { defineEntity } = require('@newel/core')
 const Barber = defineEntity({
   tags: ['world-system'],
   description:
-    'Changing a hair style or colour after creation: a style with scissors at a placed Stylist Bench, a colour with ' +
-    'the dye of its colour family. The host checks the item and the bench in reach and updates the look.',
+    'Changing a hair style or colour after creation: a style with scissors, a colour with the dye of ' +
+    'its colour family, both at a placed Stylist Bench. The host checks the item and the bench in reach and updates the look.',
   goal: 'A look is changed by crafted tools, never by a free menu (Phase 236)',
   fields: {
     id:    { type: 'uuid', primaryKey: true },
@@ -85,7 +85,7 @@ const Barber = defineEntity({
     },
     dye: {
       description: 'Change the hair colour to one the creation screen offers',
-      rules: ['Needs the dye of the colour\'s family in the pack', 'One dye is used up'],
+      rules: ['Needs the dye of the colour\'s family in the pack and a Stylist Bench within station reach', 'One dye is used up'],
       auth: { roles: ['maintainer'] },
     },
   },

@@ -12,6 +12,8 @@ const ChunkRecords     := preload("res://src/terrain/chunk_records.gd")
 const CreatureSlice    := preload("res://src/creature/creature_slice.gd")
 const NetworkingSlice  := preload("res://src/networking/networking_slice.gd")
 const PersistenceSlice := preload("res://src/persistence/persistence_slice.gd")
+const VoxelDig         := preload("res://src/terrain/voxel_dig.gd")
+const RecordSanitize   := preload("res://src/persistence/record_sanitize.gd")
 const TechnologySlice  := preload("res://src/technology/technology_slice.gd")
 const PlayerRegistry   := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice      := preload("res://src/player/player_slice.gd")
@@ -104,7 +106,7 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 	# that one list is what keeps the two halves from drifting: three literals here and
 	# the constant there were two places to update, and the failure mode was a blob a
 	# client would adopt but nobody would redact.
-	snapshot.merge(root._networking.redact_social_state(_social_state()))
+	snapshot.merge(root._networking.redact_social_state(_social_state(peer_id)))
 	add_generation_records(snapshot, peer_id, aoi_center, not include_own_record)
 	if not full_edits:
 		snapshot["edits_aoi"] = [aoi_center.x, aoi_center.z, NetworkingSlice.EDITS_SCOPE_RADIUS]
@@ -112,7 +114,10 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 	# is shipped only on the handshake snapshot — an AOI re-scope omits the keys
 	# entirely, so the client keeps the state it already holds.
 	if PersistenceSlice.snapshot_carries_own_record(include_own_record, player_id):
-		snapshot.merge(snapshot_own_record(player_id))
+		var own := snapshot_own_record(player_id)
+		snapshot.merge(own)
+		if WorldPos.is_wire(own["player"]["position"]):   # Phase 385: the peer's first report is judged from here
+			root._networking._m2.motion.note_joined(peer_id, WorldPos.from_wire(own["player"]["position"]))
 	return snapshot
 
 ## The peer's own record as the handshake snapshot carries it (`inventory`, `technology`, `flags`,
@@ -122,6 +127,8 @@ func snapshot_own_record(player_id: String) -> Dictionary:
 	var snapshot := {}
 	snapshot["inventory"] = own.get("inventory", {})
 	snapshot["inventory_durability"] = own.get("inventory_durability", {})
+	# Phase 370: the slabs left of broken items travel with the pack, so a rejoining bar keeps their boxes.
+	snapshot["dig_credit"] = VoxelDig.credit_slabs(RecordSanitize.sanitize_remainders(own.get("dig_remainder", {})))
 	snapshot["technology"] = TechnologySlice.wire_statuses(own.get("technology", {}))
 	# Phase 35 — taming flags (`wolfBondHolder`) and the companion bindings are
 	# part of the peer's own record, so they ride the same own-record payload.
@@ -222,11 +229,12 @@ func add_generation_records(snapshot: Dictionary, peer_id: int, aoi_center: Vect
 ## does and the identity walk the receiving client does pick it up. The three keys are
 ## still named in exactly one place each — this table says where the data lives, the
 ## constant says which blobs carry identities.
-func _social_state() -> Dictionary:
+## Phase 390 — the trades are only those the joining peer is a party to.
+func _social_state(peer_id: int) -> Dictionary:
 	return {
 		"market":     root._market.get_market_data(),
 		"governance": root._proposal.get_governance_data(),
-		"trade":      root._trade.get_trade_data(),
+		"trade":      root._networking._m3.trades_of(root._trade.get_trade_data(), root._networking.get_player_id(peer_id)),
 	}
 
 ## Phase 29 — the creature subset of the snapshot, filtered to the joining
@@ -392,18 +400,10 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 		var gen_result := ChunkRecordSync.apply(data.get("gen_records", {}))
 		if ChunkRecords.content_revision() != rev_before:
 			root._tree.resync_recorded_chunks()   # Phase 110 — a record may carry a budget or cleared trees
-		# A record that arrives after its chunk was built (a re-scope) changes the ground: rebuild it.
+		# A record that arrives after its chunk was built, or while it builds (a re-scope), changes the ground: rebuild it.
 		# A pruned record means its loaded chunk now draws from the generator: rebuild that too.
 		if root._chunk_manager != null:
-			var rebuilt := {}
-			for c in gen_result["changed"] + pruned:
-				if not rebuilt.has(c) and root._chunk_manager.is_chunk_built(c):
-					rebuilt[c] = true
-					root._chunk_manager.request_rebuild(c)
-			# #614: a record that moved a chunk's edge off the generator also rebuilds the coarse chunks round it,
-			# each once (`rebuilt` is shared, so one already rebuilt above is not asked again).
-			for c in gen_result["changed"]:
-				root._chunk_manager.rebuild_coarse_around(c, ChunkRecords.get_record(TerrainSlice.wrap_chunk(c)), rebuilt)
+			root._chunk_manager._m1.on_records_synced(gen_result["changed"], pruned)
 		if int(gen_result["dropped"]) > 0 or int(gen_result["refused"]) > 0:
 			Diag.warn("GameRoot: generation records: %d applied, %d dropped, %d refused" % [
 				int(gen_result["applied"]), int(gen_result["dropped"]), int(gen_result["refused"])])
@@ -450,6 +450,8 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 	root._creation_wiring.apply_own(data)
 	if data.has("creatures") and data["creatures"] is Array:
 		root._creature.apply_snapshot_creatures(data["creatures"])
+	if data.get("dig_credit", null) is Dictionary:
+		root._voxel._edit._dig.set_client_credit(data["dig_credit"])
 	if data.has("inventory") and data["inventory"] is Dictionary:
 		root._inventory.replace_contents(data["inventory"], data.get("inventory_durability", {}))
 	if data.has("market") and data["market"] is Dictionary:

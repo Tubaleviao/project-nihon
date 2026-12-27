@@ -1,7 +1,7 @@
 const { defineEntity, SKELETON_FAMILIES, SEMANTIC_TAGS } = require('./shared')
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Skeleton definitions (characters.md §3, §4, §5)
+// Skeleton definitions (docs/characters.md §3, §4, §5)
 //
 // A SkeletonDefinition describes a character type's bone structure. `bones` is
 // an ordered chain [{ name, parent }] (parents precede children); `sockets` maps
@@ -69,7 +69,7 @@ module.exports = {
         type: 'json',
         description:
           'Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig ' +
-          'when building the Skeleton3D (characters.md §4)',
+          'when building the Skeleton3D (docs/characters.md §4)',
         defaultValue: {
           Root:       [0.0, 0.0, 0.0],
           Hips:       [0.0, 0.95, 0.0],
@@ -98,7 +98,7 @@ module.exports = {
         description:
           'Placeholder body-shape coefficients shared by the visual assembly, socket ' +
           'offsets, and foot IK so all three derive the same landmarks and stay in ' +
-          'sync as proportions change (characters.md §9)',
+          'sync as proportions change (docs/characters.md §9)',
         defaultValue: {
           torsoHeightFactor: 0.72,
           hipHeightFactor: 0.85,
@@ -158,7 +158,7 @@ module.exports = {
         type: 'json',
         description:
           'Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig ' +
-          'when building the Skeleton3D (characters.md §4)',
+          'when building the Skeleton3D (docs/characters.md §4)',
         defaultValue: {
           Root:   [0.0, 0.0, 0.0],
           Hips:   [0.0, 0.55, -0.3],
@@ -214,7 +214,7 @@ module.exports = {
         type: 'json',
         description:
           'Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig ' +
-          'when building the Skeleton3D (characters.md §4)',
+          'when building the Skeleton3D (docs/characters.md §4)',
         defaultValue: {
           Root:    [0.0, 0.0, 0.0],
           Spine:   [0.0, 0.4, 0.0],
@@ -263,7 +263,7 @@ module.exports = {
         type: 'json',
         description:
           'Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig ' +
-          'when building the Skeleton3D (characters.md §4)',
+          'when building the Skeleton3D (docs/characters.md §4)',
         defaultValue: {
           Root:    [0.0, 0.0, 0.0],
           Spine_1: [0.0, 0.0, 0.3],

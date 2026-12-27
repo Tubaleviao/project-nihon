@@ -1433,6 +1433,7 @@ func _run_test(test_name: String, fn: Callable, modern_world: bool = false) -> v
 		TerrainSlice.set_world_circumference(TerrainSlice.fabric_circumference_km(), true)
 	else:
 		pin_legacy_world()   # a test that reset the process caches must not leave the next on another planet
+	preload("res://src/networking/client_input.gd").reset_log()   # Phase 397: no test inherits a spent log window
 	fn.call()
 	if modern_world:
 		pin_legacy_world()
@@ -1457,3 +1458,11 @@ func _key_peer(n: Node, peer: int, key: Dictionary = {}, legacy_id: String = "")
 		"signature": preload("res://src/networking/join_auth.gd").sign(key, fp, str(c["nonce"]), str(n._m3.dtls_cert_hash)),
 		"legacy_id": legacy_id })
 	return key
+
+## Run `fn` with every material yielding one item per `vol` m3 (Phase 370: the fabric counts soil by a larger unit).
+func _with_unit_volume(vol: float, fn: Callable) -> void:
+	var res: Resource = GameData.WORLD_SYSTEMS["DigBrushes"]
+	var saved: Variant = (res.get("unitVolume") as Dictionary).duplicate(true)
+	res.set("unitVolume", { "default": vol, "overrides": {} })
+	fn.call()
+	res.set("unitVolume", saved)

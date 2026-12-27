@@ -400,7 +400,7 @@ static func profile_rtt_ms(name: String) -> float:
 ## Phase 19 — drain the emulator queue and (on clients) the jitter buffer.
 ## Eviction of stale last-known-states runs unconditionally (no ENet overhead).
 func _process(_delta: float) -> void:
-	_evict_stale_states(); _m3.bake.poll()   # Phase 302: a silent host ends a bake fetch
+	_evict_stale_states(); _m3.bake.poll(); _m2.gate.tick(self)   # Phase 302: a silent host ends a bake fetch; Phase 389
 	flush_relays(true)
 	if not emulate_network:
 		return
@@ -628,7 +628,7 @@ func _warn_malformed_position(sender: int, now_ms: float = -1.0) -> bool:
 	if now_ms - last < MALFORMED_WARN_INTERVAL_MS:
 		return false
 	_malformed_position_warn_ms[sender] = now_ms
-	Diag.warn("NetworkingSlice: position packet from peer %d has a malformed position — dropped" % sender)
+	NetPackets.ClientInput.warn("position", "NetworkingSlice: position packet from peer %d has a malformed position — dropped" % sender)
 	return true
 
 static func _is_exact_pos(pos: Variant) -> bool:
@@ -965,7 +965,7 @@ var _inbound_exact: Dictionary = {}
 var peer_held: Callable = Callable()
 
 ## Issue #426 — host: `(peer_id) -> float`, a peer's top horizontal speed in m/s (0 = uncapped; a carrier's comes from
-## its body). A report that outruns it is clamped and the peer is teleported back (see `_clamp_to_speed_cap`).
+## its body). A report that outruns it is clamped and the peer is teleported back (see `MotionGuard`).
 var peer_speed_cap: Callable = Callable()
 ## Phase 182 — `(player_id) -> bool`: whether a player is an admin (ChatSlice.is_admin), told to its
 ## client with its identity.
@@ -1058,7 +1058,7 @@ func send_aim_share(peer_id: int, creature_key: String, share: float) -> void: _
 func send_combat_hit(attacker_key: String, defender_key: String, outcome: String, position: Vector3, clip: String = "", damage: float = -1.0, hp_share: float = -1.0) -> void: _m2.send_combat_hit(attacker_key, defender_key, outcome, position, clip, damage, hp_share)
 
 func send_creature_killed(peer_id: int, creature_id: String) -> void: _m2.send_creature_killed(peer_id, creature_id)
-func send_player_damaged(peer_id: int, damage: float, attacker_id: String) -> void: _m2.send_player_damaged(peer_id, damage, attacker_id)
+func send_player_damaged(peer_id: int, damage: float, attacker_id: String, hp: float = -1.0) -> void: _m2.send_player_damaged(peer_id, damage, attacker_id, hp)
 
 func _on_void_burst_resolved(result: Dictionary) -> void:
 	_m3._on_void_burst_resolved(result)
@@ -1092,7 +1092,7 @@ func _on_governance_synced(data: Dictionary) -> void:
 func _on_trade_completed(trade: Dictionary) -> void:
 	if _role != Role.HOST:
 		return
-	_broadcast({ "type": "trade_completed", "trade": _m3.redact_blob("trade_session", trade) })
+	_m3.send_trade_completed(trade)
 
 func _on_market_list_intent(seller: String, item_id: String, quantity: int, price: float) -> void:
 	if _role != Role.CLIENT:
@@ -1122,7 +1122,7 @@ func _on_proposal_supersede_intent(proposal_id: String, replacement_id: String) 
 func _on_trade_synced(data: Dictionary) -> void:
 	if _role != Role.HOST:
 		return
-	_broadcast({ "type": "trade_synced", "data": _m3.redact_blob("trade", data) })
+	_m3.send_trades(data)   # Phase 390: each peer its own
 
 func _on_trade_start_intent(party_a: String, party_b: String) -> void:
 	if _role != Role.CLIENT:
@@ -1134,10 +1134,10 @@ func _on_trade_propose_intent(trade_id: String, party: String, give: Dictionary,
 		return
 	_broadcast({ "type": "trade_propose_intent", "trade_id": trade_id, "party": party, "give": give, "want": want })
 
-func _on_trade_accept_intent(trade_id: String, party: String) -> void:
+func _on_trade_accept_intent(trade_id: String, party: String, seen_rev: int) -> void:
 	if _role != Role.CLIENT:
 		return
-	_broadcast({ "type": "trade_accept_intent", "trade_id": trade_id, "party": party })
+	_broadcast({ "type": "trade_accept_intent", "trade_id": trade_id, "party": party, "seen_rev": seen_rev })
 
 func _on_trade_reject_intent(trade_id: String, party: String) -> void:
 	if _role != Role.CLIENT:
@@ -1157,10 +1157,10 @@ func _on_packet_send_requested(peer_id: int, payload: Dictionary) -> void:
 ## because they police the CHANNEL rather than any one packet type: a size cap (a
 ## client may not make the host parse an arbitrarily large JSON string) and a
 ## per-peer token bucket (a client may not flood the host with fresh packets; the
-## Phase 19 dedup only rejects replayed seqs). Both refuse silently apart from a
-## rate-limited warning — a dropped packet is not an error the sender can fix.
+## Phase 19 dedup only rejects replayed seqs). Both refuse with only a rate-limited warning.
 @rpc("any_peer", "reliable")
 func _rpc_c2h(bytes: PackedByteArray) -> void:
+	if _role != Role.HOST: return   # Phase 389 — only a host reads client packets
 	TickProbe.begin("net_in")   # Phase 162 — the stress run's cost of inbound client packets
 	_accept_c2h(multiplayer.get_remote_sender_id(), bytes)
 	TickProbe.end()
@@ -1169,7 +1169,7 @@ func _rpc_c2h(bytes: PackedByteArray) -> void:
 func _accept_c2h(sender: int, wire: Variant) -> void:
 	var bytes: PackedByteArray = wire.to_utf8_buffer() if wire is String else wire
 	if bytes.size() > MAX_CLIENT_PACKET_BYTES:
-		Diag.warn("NetworkingSlice: client packet from peer %d is %d bytes (cap %d) — dropped" \
+		NetPackets.ClientInput.warn("size", "NetworkingSlice: client packet from peer %d is %d bytes (cap %d) — dropped" \
 			% [sender, bytes.size(), MAX_CLIENT_PACKET_BYTES])
 		return
 	if not _allow_packet(sender, float(Time.get_ticks_msec())):
@@ -1179,7 +1179,7 @@ func _accept_c2h(sender: int, wire: Variant) -> void:
 		return
 	if TickProbe.enabled:
 		TickProbe.count_in(sender, str(payload.get("type", "")), bytes.size())
-	if not _dedup(sender, payload):
+	if _m2.gate.tracks(str(payload.get("type", "")), _m2.peer_known(sender)) and not (_m2.gate.seq_ok(payload) and _dedup(sender, payload)):   # Phase 389
 		return
 	_route_c2h(sender, payload)
 
@@ -1187,7 +1187,7 @@ func _accept_c2h(sender: int, wire: Variant) -> void:
 @rpc("authority", "reliable")
 func _rpc_h2c(bytes: PackedByteArray) -> void:
 	var payload = _parse(bytes)
-	if payload == null:
+	if payload == null or not _m3.heeds(payload):   # Phase 394: nothing from an unverified host
 		return
 	if TickProbe.enabled:
 		TickProbe.count_in(1, str(payload.get("type", "")), bytes.size())
@@ -1233,7 +1233,7 @@ func _actor_id(sender: int) -> String:
 ## Log and drop a client packet from a peer that has not completed the handshake.
 ## Every identity-bound intent shares this refusal, so the reason is worded once.
 func _refuse_unhandshaked(sender: int, ptype: String) -> void:
-	Diag.warn("NetworkingSlice: %s from un-handshaked peer %d — dropped" % [ptype, sender])
+	NetPackets.ClientInput.warn("unhandshaked", "NetworkingSlice: %s from un-handshaked peer %d — dropped" % [ptype, sender])
 
 func _within_reach(sender: int, position: Vector3, reach: float) -> bool:
 	return _m2._within_reach(sender, position, reach)
@@ -1450,8 +1450,8 @@ func _on_connected_to_server() -> void:
 ## handshake is the ONLY way a client gets an identity and a world, so a lost
 ## join_intent (or a lost snapshot) used to leave a connected client with
 ## nothing at all and no way to ask again. Each call gets a fresh `seq`, so the
-## retry is not swallowed by the receiver's dedup, and the host re-answers an
-## already-bound peer idempotently (PlayerRegistry.resolve_identity).
+## retry is not swallowed by the receiver's dedup. Phase 389 — the host answers it
+## only until it has bound the peer: the snapshot is then on the reliable channel.
 func request_handshake() -> void:
 	if _role != Role.CLIENT:
 		return
@@ -1493,7 +1493,7 @@ func _on_peer_connected(id: int) -> void:
 	# Phase 29 — seed the peer's AOI center (its retained last-known position,
 	# else the spawn default) into the peer spatial hash so it receives deltas
 	# before its first movement reports a position.
-	_peer_spatial.update(id, get_aoi_center(id))
+	_peer_spatial.update(id, get_aoi_center(id)); _m2.gate.opened(id)   # Phase 389
 	GameBus.peer_connected.emit(id)
 
 func _on_peer_disconnected(id: int) -> void:

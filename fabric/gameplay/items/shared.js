@@ -60,7 +60,7 @@ function consumableStateMachine() {
   }
 }
 
-// Equipment-visual fields attached to equippable items (characters.md §6, §7,
+// Equipment-visual fields attached to equippable items (docs/characters.md §6, §7,
 // §10, §16, §17, §21, §35, §39). Separate from the item's inventory/economic
 // fields — these describe how the item composes into a character's visual
 // appearance. Non-equippable items (ingots, food, components) omit these.

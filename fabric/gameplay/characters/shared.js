@@ -1,7 +1,7 @@
 const { defineEntity } = require('@newel/core')
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Character system — shared enumerations (characters.md)
+// Character system — shared enumerations (docs/characters.md)
 //
 // These lists are the design source of truth for the character domain. Scalar
 // enumerable fields (equipmentSlot, deformationMode, family, metalTone) are
@@ -12,19 +12,19 @@ const { defineEntity } = require('@newel/core')
 // defaults; they remain authoritative for content authors.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Skeleton families (characters.md §3).
+// Skeleton families (docs/characters.md §3).
 const SKELETON_FAMILIES = ['humanoid', 'quadruped', 'bird', 'serpent', 'custom']
 
-// Equipment slots — "what is equipped?" (characters.md §6, §15).
+// Equipment slots — "what is equipped?" (docs/characters.md §6, §15).
 const EQUIPMENT_SLOTS = ['Head', 'Chest', 'Hands', 'Legs', 'Feet', 'Cape', 'Back', 'MainHand', 'OffHand']
 
-// Attachment states — "where is it visually attached?" (characters.md §7).
+// Attachment states — "where is it visually attached?" (docs/characters.md §7).
 const ATTACHMENT_STATES = ['Equipped', 'Stored', 'Sheathed', 'Hidden', 'Dropped']
 
-// Equipment deformation modes (characters.md §10).
+// Equipment deformation modes (docs/characters.md §10).
 const DEFORMATION_MODES = ['SKINNED', 'RIGID', 'HYBRID']
 
-// Semantic compatibility tags (characters.md §39, §40).
+// Semantic compatibility tags (docs/characters.md §39, §40).
 const SEMANTIC_TAGS = [
   'humanoid',
   'quadruped',

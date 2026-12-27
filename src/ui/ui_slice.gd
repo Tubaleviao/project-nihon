@@ -54,7 +54,7 @@ const WINDOW_ADMIN     := "admin"   # Phase 182 — admins only (`is_admin`)
 const WINDOW_WRITING   := "writing" # Phase 332 — opened with E at a writing station, like WINDOW_STATION
 const WINDOW_STATION   := "station" # Phase 269 — opened by using a placed crafting station (U), never by a hotkey
 const WINDOW_FRIENDS   := "friends" # Phase 336 — the friends list (Alt + F)
-const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: from the Character window, or E at a Stylist Bench
+const WINDOW_BARBER    := "barber"  # Phase 236 — hair style and colour: E at a Stylist Bench, the only way in (Phase 375)
 
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")   # Phase 220
@@ -237,7 +237,7 @@ func _ready() -> void:
 	GameBus.research_points_synced.connect(_on_research_points_synced)
 	GameBus.technology_unlocked.connect(_on_technology_unlocked)
 	GameBus.own_skill_tier_gained.connect(_announce_tier); GameBus.skill_tier_recorded.connect(_on_skill_tier_recorded); GameBus.title_unlocked.connect(_m1.on_title_unlocked)   # Phase 272: a new tier toasts and opens its page; Phase 273: a new title toasts
-	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request())   # Phase 331
+	GameBus.trade_synced.connect(func(_d: Dictionary) -> void: refresh_trade_request(); refresh_trade())   # Phase 331; 382: the offers on screen are the ones an accept agrees to
 	GameBus.system_message.connect(_on_system_notice)   # Phase 260: a notice is also a toast
 	GameBus.item_picked_up.connect(_on_item_picked_up)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
@@ -455,11 +455,13 @@ func open_window(panel: String) -> void:
 	if p == null or (panel == WINDOW_ADMIN and not is_admin):
 		return
 	if panel == WINDOW_CRAFTING and _repair_feedback != null: _repair_feedback.text = ""
-	if panel == WINDOW_STATION and station_id == "": return   # Phase 269 — only a station opens its window
+	if (panel == WINDOW_STATION or panel == WINDOW_BARBER) and station_id == "": return   # Phase 269, 375 — only a station opens its window
 	if not p.visible: Sound.play("ui.window_open")   # Phase 276 — every window opens through here
+	var used_station := station_id   # closing another station window clears it
 	# Phase 328 — one window at a time (the only place a window is shown)
 	for other in _panels.keys():
 		if other != panel and _panels[other].visible and not _m2.is_companion(panel, other): close_window(other)   # Phase 365
+	if panel in [WINDOW_STATION, WINDOW_WRITING, WINDOW_BARBER]: station_id = used_station
 	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
@@ -494,6 +496,7 @@ func _close_all_windows() -> void:
 	for panel in _panels:
 		_panels[panel].visible = false
 	_open_order.clear()
+	station_id = ""
 	_m2.companion_opened = ""   # Phase 365
 	_drag_key = ""
 	clear_window_focus()   # Phase 317
@@ -1272,6 +1275,10 @@ func _on_market_list_pressed() -> void:
 		qty = 1
 	if price < 0.0:
 		price = 0.0
+	if market_slice.at_listing_cap("player"):
+		if _market_feedback != null:
+			_market_feedback.text = I18n.t("market.refused.limit", [market_slice.max_per_seller])
+		return
 	var id: String = market_slice.list_item("player", item_id, qty, price)
 	if _market_feedback != null:
 		if id != "":
@@ -1287,6 +1294,11 @@ func _on_proposal_submit_pressed() -> void:
 	var body := _proposal_body.text if _proposal_body != null else ""
 	if title.strip_edges() == "":
 		return
+	var refused: Dictionary = proposal_slice.submit_refusal("player", title, body)
+	if not refused.is_empty():
+		if _proposal_feedback != null:
+			_proposal_feedback.text = I18n.t(refused["key"], refused["args"])
+		return   # the text stays, to shorten it or send it later
 	proposal_slice.submit_proposal("player", title, body)
 	_proposal_title.text = ""
 	_proposal_body.text = ""

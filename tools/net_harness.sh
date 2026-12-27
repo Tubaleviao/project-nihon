@@ -28,6 +28,7 @@
 #            NET_HARNESS_LOGDIR (where the two logs land; default a fresh mktemp -d).
 #            NET_HARNESS_ADDRESS (Phase 297: the loopback address the client joins, 127.0.0.1 or ::1;
 #            default 127.0.0.1. `::1` on a runner with no IPv6 loopback is skipped with a logged reason),
+#            NET_HARNESS_WORLD (`baked`: the short baked-world scenario instead of the main one),
 #            NET_HARNESS_PORT (the game port, default 7777; the status port is this + 1).
 set -uo pipefail
 
@@ -36,6 +37,13 @@ GODOT="${GODOT:-godot}"
 TIMEOUT_SECS="${NET_HARNESS_TIMEOUT:-300}"
 NET_PROFILE="${NET_PROFILE:-}"
 PROFILE_ARGS=()
+# Phase 387: NET_HARNESS_WORLD=baked runs the short scenario on a world with a planet bake (net_harness_baked.gd).
+WORLD_ARGS=()
+case "${NET_HARNESS_WORLD:-}" in
+  "") ;;
+  baked) WORLD_ARGS=(--net-harness-baked) ;;
+  *) echo "::error::net-harness: NET_HARNESS_WORLD must be unset or 'baked' (got '$NET_HARNESS_WORLD')" >&2; exit 2 ;;
+esac
 if [ -n "$NET_PROFILE" ]; then
   PROFILE_ARGS=(--net-profile "$NET_PROFILE")
   # A delayed link needs a longer deadline, in step with the per-step timeouts the two
@@ -124,7 +132,7 @@ note "address:  $CLIENT_ADDRESS"
 # No --quit on either side: the harness quits its own process when the scenario ends,
 # which is what makes the exit-code check below mean something. --headless because
 # nothing is rendered; the scenario is wire-level.
-"$GODOT" --headless --path "$REPO_ROOT" -- --net-harness host --port "$NET_PORT" "${PROFILE_ARGS[@]}" >"$HOST_LOG" 2>&1 &
+"$GODOT" --headless --path "$REPO_ROOT" -- --net-harness host --port "$NET_PORT" "${PROFILE_ARGS[@]}" "${WORLD_ARGS[@]}" >"$HOST_LOG" 2>&1 &
 HOST_PID=$!
 
 # The host has to be LISTENING before the client joins, or the client's first
@@ -144,7 +152,7 @@ while ! grep -q 'listening on port' "$HOST_LOG" 2>/dev/null; do
 done
 note "host listening"
 
-"$GODOT" --headless --path "$REPO_ROOT" -- --net-harness client --client "$CLIENT_ADDRESS" "${PROFILE_ARGS[@]}" >"$CLIENT_LOG" 2>&1 &
+"$GODOT" --headless --path "$REPO_ROOT" -- --net-harness client --client "$CLIENT_ADDRESS" "${PROFILE_ARGS[@]}" "${WORLD_ARGS[@]}" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 
 # --- wait for both sides, inside the deadline ------------------------------

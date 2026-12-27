@@ -58,6 +58,7 @@ extends Node
 ##   apply_player_data(player_id, data) -> void
 ##   get_players_data() -> Dictionary / apply_players_data(data) -> void
 const Diag := preload("res://src/core/diag.gd")
+const ClientInput := preload("res://src/networking/client_input.gd")   # Phase 397
 const TitleRules := preload("res://src/character/title_rules.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
@@ -88,6 +89,7 @@ const RegistryAccounts := preload("res://src/persistence/registry_accounts.gd")
 ## Phase 39 — how long a host-simulated peer stays down before its health reads back
 ## full. The Phase 37 cooldown shape, applied to the one deadline a body carries.
 const RESPAWN_DELAY := PlayerRules.RESPAWN_DELAY
+const RESPAWN_OWED_GRACE := 30.0   ## Phase 385: how late past its due time a respawn's jump may arrive
 
 ## Authoritative (host / dedicated server) or not (client). A client owns no
 ## records: it caches the id the host assigned and receives its state in the
@@ -303,13 +305,10 @@ func resolve_identity(peer_id: int, claimed_id: String = "") -> String:
 		Diag.warn("PlayerRegistry: resolve_identity on a non-authoritative registry — ignored")
 		return ""
 	if _peer_ids.has(peer_id):
-		# An ALREADY-bound peer asking again is a retry, not a new join: the
-		# handshake is re-answered rather than silently swallowed. The client
-		# re-presents its join intent when no snapshot has arrived (a lost
-		# join_intent, or a lost snapshot), and without this re-emit the retry
-		# produced no `player_joined`, so the host never re-sent the snapshot
-		# and the client stayed empty forever. Idempotent on both sides:
-		# `ensure_player` is a no-op and the handshake snapshot is re-sent.
+		# An ALREADY-bound peer keeps its id and is announced again (in-process
+		# callers only: since Phase 389 the router ignores a joined peer's second
+		# `join_intent`, so no client can make the host re-send a snapshot).
+		# Idempotent: `ensure_player` is a no-op.
 		GameBus.player_joined.emit(peer_id, str(_peer_ids[peer_id]), false)
 		return str(_peer_ids[peer_id])
 	# Phase 226 — the claim is an ACCOUNT; which of its characters is entered is RegistryAccounts.resolve's call
@@ -796,6 +795,7 @@ func record_simulated_hp(player_id: String, hp: float) -> void:
 	var now := Time.get_unix_time_from_system()
 	if float(rec.get("respawn_deadline", 0.0)) <= now:
 		rec["respawn_deadline"] = now + RESPAWN_DELAY
+	rec["respawn_owed_until"] = float(rec["respawn_deadline"]) + RESPAWN_OWED_GRACE   # Phase 385: one jump, never saved up
 
 func record_appearance(player_id: String, recipe: Dictionary) -> void:
 	var rec := ensure_player(player_id)
@@ -1243,7 +1243,7 @@ func get_player_data(player_id: String) -> Dictionary:
 		"chunk":     [wp["chunk"].x, wp["chunk"].y],
 		"local":     [wp["local"].x, wp["local"].y, wp["local"].z],
 		"hp":        _resolved_hp(rec),
-		"respawn_deadline": float(rec.get("respawn_deadline", 0.0)),
+		"respawn_deadline": float(rec.get("respawn_deadline", 0.0)), "respawn_owed_until": float(rec.get("respawn_owed_until", 0.0)),
 		"status_effects": get_status_effects(player_id),
 		"appearance": rec.get("appearance", {}),
 		"technology": rec.get("technology", {}),
@@ -1326,7 +1326,7 @@ func apply_player_data(player_id: String, data: Dictionary) -> void:
 	# before this phase carries neither key and restores to the empty defaults.
 	rec["professions"] = data.get("professions", {}) if data.get("professions", {}) is Dictionary else {}
 	rec["titles"] = TitleRules.of_record(data)   # Phase 273
-	rec["craft_counter"] = maxi(0, int(data.get("craft_counter", 0)))
+	rec["craft_counter"] = maxi(0, int(data.get("craft_counter", 0))); rec["respawn_owed_until"] = float(data.get("respawn_owed_until", 0.0))
 	# Phase 36: skill tiers ride the record too; a payload without `skills` restores empty (every skill novice).
 	rec["skills"]     = data.get("skills", {})
 	# Phase 161: skill XP rides the record; a payload from before it restores to none.
@@ -1415,7 +1415,7 @@ func _refuse_equip(player_id: String, slot: String, item_key: String, worn: Dict
 		_schedule_trailing_revoke(player_id, EQUIP_REFUSE_INTERVAL_MSEC - (now - last))
 		return
 	_equip_refusals[player_id] = now
-	Diag.warn("PlayerRegistry: refused equip of '%s' into '%s' for %s" % [item_key, slot, player_id])
+	ClientInput.warn("equip", "PlayerRegistry: refused equip of '%s' into '%s' for %s" % [ClientInput.clip(item_key), ClientInput.clip(slot), player_id])
 	GameBus.equipment_revoked.emit(player_id, worn)
 
 ## Phase 70 — host: the sequence number of the equip action being applied for `player_id`

@@ -5,7 +5,7 @@ extends RefCounted
 ## Accepted: `host`, `host:port`, `1.2.3.4`, `1.2.3.4:port`, `[v6]`, `[v6]:port` and a bare IPv6 literal, which
 ## never carries a port (`2001:db8::1` is the whole host). No port means `DEFAULT_PORT`. Refused: a scheme, a path,
 ## whitespace, an unclosed bracket, a port outside 1–65535, a malformed IPv4 or IPv6 literal, an IPv6 zone
-## (`%eth0`: Godot's sockets drop it, see the Phase 297 notes in ROADMAP.md) and anything over `ADDRESS_MAX`.
+## (`%eth0`: Godot's sockets drop it, see docs/roadmap-history/phases-297.md) and anything over `ADDRESS_MAX`.
 
 const DEFAULT_PORT := 7777
 ## The longest address text: a DNS name's ceiling plus room for a bracketed literal and a port.
@@ -75,6 +75,40 @@ static func format(host: String, port: int) -> String:
 	if port == DEFAULT_PORT:
 		return host
 	return ("[%s]:%d" if v6 else "%s:%d") % [host, port]
+
+## Phase 392 — an IP literal's one spelling (Godot's own, so a socket's peer address compares with it): an IPv4 address
+## as itself, an IPv4-mapped IPv6 one as its IPv4 address, any other IPv6 address as eight lowercase groups without
+## leading zeros. "" for anything that is no literal, or carries a zone.
+static func canonical_ip(ip: String) -> String:
+	if ip.length() > 45 or ip.contains("%") or not ip.is_valid_ip_address():
+		return ""
+	if not ip.contains(":"):
+		var octets: Array = []
+		for o in ip.split("."):
+			octets.append(str(o.to_int()))
+		return ".".join(PackedStringArray(octets))
+	var text := ip.to_lower()
+	if text.contains("."):   # an embedded IPv4 tail is two groups
+		var cut := text.rfind(":")
+		var v4 := text.substr(cut + 1).split(".")
+		if v4.size() != 4:
+			return ""
+		text = "%s:%x:%x" % [text.left(cut), v4[0].to_int() * 256 + v4[1].to_int(), v4[2].to_int() * 256 + v4[3].to_int()]
+	var halves := text.split("::")
+	if halves.size() > 2:
+		return ""
+	var groups: Array = Array(halves[0].split(":", false))
+	if halves.size() == 2:
+		var tail: Array = Array(halves[1].split(":", false))
+		while groups.size() + tail.size() < 8:
+			groups.append("0")
+		groups += tail
+	if groups.size() != 8:
+		return ""
+	var n: Array = groups.map(func(g: String) -> int: return g.hex_to_int())
+	if n.slice(0, 5).all(func(g: int) -> bool: return g == 0) and n[5] == 0xFFFF:
+		return "%d.%d.%d.%d" % [n[6] >> 8, n[6] & 0xFF, n[7] >> 8, n[7] & 0xFF]
+	return ":".join(PackedStringArray(n.map(func(g: int) -> String: return "%x" % g)))
 
 ## True for an IPv6 literal (`::1`, `2001:db8::1`; no zone, no brackets).
 static func is_v6(host: String) -> bool:

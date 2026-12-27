@@ -6,5 +6,6 @@
 script = ExtResource("1")
 id = ""
 defaultExpirySeconds = 3600
+maxListingsPerSeller = 20
 description = "Defines the rules of the persistent player-run market. Players list items at a price; others browse and buy; listings expire after a configurable duration. Listing deadlines are wall-clock timestamps so a saved listing keeps its real deadline across sessions."
 tags = ["world-system"]

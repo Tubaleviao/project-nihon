@@ -115,8 +115,8 @@ func _connect_all() -> void:
 	connect_bus(GameBus.combat_hit_resolved, _on_combat_hit_resolved)
 	connect_bus(GameBus.combat_hit_synced, _on_combat_hit_synced)
 	connect_bus(GameBus.fish_resolved, _on_fish_resolved)   # Phase 322
+	connect_bus(GameBus.items_gathered, _on_items_gathered)   # a client hears its catch from the host's packet
 	connect_bus(GameBus.consumable_used, _on_consumable_used)   # Phase 341
-	connect_bus(GameBus.system_message, _on_fish_message)   # a client hears its catch from the host's message
 	connect_bus(GameBus.remote_player_state, _on_remote_player_state)   # Phase 277 — other players' footsteps
 	connect_bus(GameBus.peer_disconnected, _forget_remote)
 	connect_bus(GameBus.mount_changed, _on_mount_changed)
@@ -528,9 +528,9 @@ func _on_fish_resolved(player_id: String, item: String, _qty: int, _reason: Stri
 func _on_consumable_used(use: String, _kind: String, _seconds: float) -> void:
 	Sound.play("world.drink" if use == "drink" else "world.eat")
 
-## Client: the host's "fish.caught" message is the only catch signal that reaches a remote player.
-func _on_fish_message(key: String, _args: Array, target_id: String) -> void:
-	if root._is_client and key == "fish.caught" and (target_id == "" or target_id == root._registry.local_player_id):
+## Client: the host's `gathered` packet is the only catch signal that reaches a remote player.
+func _on_items_gathered(_player_id: String, work: String, items: Dictionary, _dropped: Dictionary) -> void:
+	if root._is_client and work == "fish" and not items.is_empty():
 		Sound.play("world.fish_catch")
 
 ## Host: a swing resolved here (a client hears the host's copy, `_on_combat_hit_synced`).

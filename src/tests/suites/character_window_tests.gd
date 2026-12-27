@@ -134,7 +134,7 @@ func _test_layout_parts() -> void:
 	assert_true(_in_scroll(ui._sheet_stats, panel), "the derived stats are in the scroll")
 	assert_true(_in_scroll(ui._m1.sheet_specialty, panel), "the specialty is in the scroll")
 	var row: Control = ui._m1.sheet_own_row
-	assert_eq(row.get_child_count(), 3, "respawn, build private and build clan")
+	assert_eq(row.get_child_count(), 2, "build private and build clan; respawn is in the Game options (Phase 374)")
 	for b in row.get_children():
 		assert_true(b is Button, "each is a button in the one row")
 	var eq := _open_sized(ui, UiSlice.WINDOW_EQUIPMENT, Vector2(1280, 720))

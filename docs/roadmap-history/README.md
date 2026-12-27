@@ -1,6 +1,9 @@
 # Roadmap history
 
-Completed phases moved out of [ROADMAP.md](../../ROADMAP.md) to keep it short. Text is unchanged.
+Specs of completed phases, one file per phase since Phase 147: phase N is `phases-<N>.md`. A pull request that finishes a
+phase moves its spec here from [docs/roadmap/](../roadmap/README.md) and edits nothing in this file. The tables below cover
+the phases archived before Phase 401 and are not extended. [arcs.md](arcs.md) and [order-notes.md](order-notes.md) keep the
+arc introductions and the reasons behind the old priority list. Apart from links, text is unchanged.
 
 Because the text is unchanged, older phases still name files and classes by their names at the time (for example
 `chunk_part_1.gd`, `ChunkPart1`, `NetPart2`, `ui_part_*`, renamed by Phase 257). The Phase 257 old-name check
@@ -124,7 +127,7 @@ Phases with no section of their own were merged into another phase:
 
 ## Arcs
 
-The arc introductions that framed these phases in [ROADMAP.md](../../ROADMAP.md), moved here when the
+The arc introductions that framed these phases in [the roadmap](../roadmap/README.md), moved here when the
 arc closed. Text is unchanged.
 
 ### Arc: make it look and feel like an RPG (Phases 173–181, 183)
@@ -198,11 +201,11 @@ new systems. As in Phase 173, an item is fixed, folded into a later phase (with 
 recorded there), or closed with a one-line reason. Many terrain items predate Phase 193's collision
 rework and may no longer apply. Each phase re-checks its items against `main` first.
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 194 | Follow-up debt burn II: terrain streaming and the near ring (#504, #509, #512) | Done | [phases-194.md](phases-194.md) |
-| 195 | Follow-up debt burn III: creature positions and the snapshot path (#444, #464, #493) | Done | [phases-195.md](phases-195.md) |
-| 196 | Follow-up debt burn IV: waystones, gestures, trees and the player registry (#336, #367, #420, #522) | Done | [phases-196.md](phases-196.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 194 | Follow-up debt burn II: terrain streaming and the near ring (#504, #509, #512) | [phases-194.md](phases-194.md) |
+| 195 | Follow-up debt burn III: creature positions and the snapshot path (#444, #464, #493) | [phases-195.md](phases-195.md) |
+| 196 | Follow-up debt burn IV: waystones, gestures, trees and the player registry (#336, #367, #420, #522) | [phases-196.md](phases-196.md) |
 
 ### Arc: the first settlement loop (Phases 197–202)
 
@@ -219,14 +222,14 @@ Raids come from creatures only. Settlement-against-settlement conflict stays def
 
 **Changed 2026-10-31 (Phases 203–213):** the owner replaced settlements' claim area with clans and owned structures, and dropped raids. Phase 200 (raids) moved to Deferred, and Phase 201 (upkeep) and project labour are removed. Phase 202 (the loop played, which played a raid and upkeep) was put on hold, then rewritten as the clan loop on 2026-11-05 (above) and done in #570. Phase 199 shipped (#539) with a specialty labour bonus, which Phase 207 removes with project labour: specialties then follow from skills alone, which Phase 207 grows from work.
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 197 | The settlement loop in the fabric: projects, specialties, raids and upkeep | Done | [phases-197.md](phases-197.md) |
-| 198 | Settlement projects at runtime: a village builds together | Done | [phases-198.md](phases-198.md) |
-| 199 | Specialties at runtime: what each member is good at | Done | [phases-199.md](phases-199.md) |
-| 200 | Raids: a warned, bounded attack the village can defend | Aborted | Deferred |
-| 201 | Upkeep: a village that has to keep going | Aborted | — |
-| 202 | The clan loop, played: four bots found a clan, specialize, trade and build | Done | [phases-202.md](phases-202.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 197 | The settlement loop in the fabric: projects, specialties, raids and upkeep | [phases-197.md](phases-197.md) |
+| 198 | Settlement projects at runtime: a village builds together | [phases-198.md](phases-198.md) |
+| 199 | Specialties at runtime: what each member is good at | [phases-199.md](phases-199.md) |
+| 200 | Raids: a warned, bounded attack the village can defend (aborted) | Deferred |
+| 201 | Upkeep: a village that has to keep going (aborted) | — |
+| 202 | The clan loop, played: four bots found a clan, specialize, trade and build | [phases-202.md](phases-202.md) |
 
 ### Arc: clans, owned buildings, an Earth-scale world and buildings that stand up (Phases 203–213)
 
@@ -280,19 +283,19 @@ no chests or doors, no books or blueprints, no way for a player to respawn at wi
 admin command), and no building, sewing or lockpicking skill (the 22 skills include Carpentry and
 Smithing). Phase 203 models all of it in the fabric before any runtime phase starts.
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 203 | Clans, ownership, durability, writing, chests and tall structures in the fabric | Done | [phases-203.md](phases-203.md) |
-| 204 | Clans: a name, invites, one clan each, and every member's skills in view | Done | [phases-204.md](phases-204.md) |
-| 205 | Owned structures instead of claims: private or clan, durability, dismantling and destruction | Done | [phases-205.md](phases-205.md) |
-| 206 | The circle around every building: no spawns, no foreign building | Done | [phases-206.md](phases-206.md) |
-| 207 | Skills grow from work, and clan projects without labour | Done | [phases-207.md](phases-207.md) |
-| 208 | Chests and doors: owner, clan or everyone, and locks that can be broken or picked | Done | [phases-208.md](phases-208.md) |
-| 209 | Books and blueprints: research shared by writing | Done | [phases-209.md](phases-209.md) |
-| 210 | Clan tiers from buildings and material rarity | Done | [phases-210.md](phases-210.md) |
-| 211 | Earth-scale mountains: peaks to about 8,850 m on unrecorded land | Done | [phases-211.md](phases-211.md) |
-| 212 | Floors and structural limits at runtime, and the materials above stone | Done | [phases-212.md](phases-212.md) |
-| 213 | A clan's tower on a mountain: the arc, played | Done | [phases-213.md](phases-213.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 203 | Clans, ownership, durability, writing, chests and tall structures in the fabric | [phases-203.md](phases-203.md) |
+| 204 | Clans: a name, invites, one clan each, and every member's skills in view | [phases-204.md](phases-204.md) |
+| 205 | Owned structures instead of claims: private or clan, durability, dismantling and destruction | [phases-205.md](phases-205.md) |
+| 206 | The circle around every building: no spawns, no foreign building | [phases-206.md](phases-206.md) |
+| 207 | Skills grow from work, and clan projects without labour | [phases-207.md](phases-207.md) |
+| 208 | Chests and doors: owner, clan or everyone, and locks that can be broken or picked | [phases-208.md](phases-208.md) |
+| 209 | Books and blueprints: research shared by writing | [phases-209.md](phases-209.md) |
+| 210 | Clan tiers from buildings and material rarity | [phases-210.md](phases-210.md) |
+| 211 | Earth-scale mountains: peaks to about 8,850 m on unrecorded land | [phases-211.md](phases-211.md) |
+| 212 | Floors and structural limits at runtime, and the materials above stone | [phases-212.md](phases-212.md) |
+| 213 | A clan's tower on a mountain: the arc, played | [phases-213.md](phases-213.md) |
 
 ### Out of arc: Alt window shortcuts (Phase 214)
 
@@ -300,9 +303,9 @@ Requested by the owner: window shortcuts should feel like an MMORPG's. Every win
 plus a letter, so the bare letters go back to movement, combat and the hotbar. It touches no clan
 system, so it can run before, between or after the clan arc's phases.
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 214 | Alt window shortcuts: Alt+A attributes, Alt+S skills, Alt+E inventory, Alt+Q equipment, Alt+G clan | Done | [phases-214.md](phases-214.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 214 | Alt window shortcuts: Alt+A attributes, Alt+S skills, Alt+E inventory, Alt+Q equipment, Alt+G clan | [phases-214.md](phases-214.md) |
 
 
 ### Next batch (Phases 215–218)
@@ -311,108 +314,108 @@ Added 2026-11-05 after Phase 214. One step is owner-filed work (#559), two take 
 Deferred list (fast travel, rivers and lakes) as far as they go without a design decision, and one
 burns down the four open `autopilot-followup` issues. Phase 202 is done.
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 215 | Chibi body sheets: public placeholders, the colour mask bound to skin, and the novice outfit region (#559) | Done | [phases-215.md](phases-215.md) |
-| 216 | Mounts: ride a tamed creature | Done | [phases-216.md](phases-216.md) |
-| 217 | Lakes and rivers on unrecorded land (static water, no flow) | Done | [phases-217.md](phases-217.md) |
-| 218 | Follow-up cleanup sweep: exact creature positions, the spatial hash, relay and window shortcuts | Done | [phases-218.md](phases-218.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 215 | Chibi body sheets: public placeholders, the colour mask bound to skin, and the novice outfit region (#559) | [phases-215.md](phases-215.md) |
+| 216 | Mounts: ride a tamed creature | [phases-216.md](phases-216.md) |
+| 217 | Lakes and rivers on unrecorded land (static water, no flow) | [phases-217.md](phases-217.md) |
+| 218 | Follow-up cleanup sweep: exact creature positions, the spatial hash, relay and window shortcuts | [phases-218.md](phases-218.md) |
 
 ### Playtest fixes and the game's front door (Phases 219–224)
 
 Filed by the owner on 2026-11-06 after playing `main`: four bugs found in play, a main menu and a
 pause menu on Esc. Phases 225 (options window) and 226 (several characters) are still open in
-[ROADMAP.md](../../ROADMAP.md).
+[the roadmap](../roadmap/README.md).
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 219 | A focused text field owns the keyboard: no reversed text, no movement, jumps or hotkeys while typing | Done | [phases-219.md](phases-219.md) |
-| 220 | Enter never jumps: a `jump` action on Space only | Done | [phases-220.md](phases-220.md) |
-| 221 | Re-creating a character from the Character window | Done | [phases-221.md](phases-221.md) |
-| 222 | The Character window fits: fewer rows, the friend code moves to the map | Done | [phases-222.md](phases-222.md) |
-| 223 | A main menu: play a local world or join a server | Done | [phases-223.md](phases-223.md) |
-| 224 | The Esc menu: resume, options, exit to main menu, quit | Done | [phases-224.md](phases-224.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 219 | A focused text field owns the keyboard: no reversed text, no movement, jumps or hotkeys while typing | [phases-219.md](phases-219.md) |
+| 220 | Enter never jumps: a `jump` action on Space only | [phases-220.md](phases-220.md) |
+| 221 | Re-creating a character from the Character window | [phases-221.md](phases-221.md) |
+| 222 | The Character window fits: fewer rows, the friend code moves to the map | [phases-222.md](phases-222.md) |
+| 223 | A main menu: play a local world or join a server | [phases-223.md](phases-223.md) |
+| 224 | The Esc menu: resume, options, exit to main menu, quit | [phases-224.md](phases-224.md) |
 
 ### Foundations (Phases 248–249)
 
 Filed by the owner on 2026-11-10 with the priority order, as its first entry. Phases 250–251 are still
-open in [ROADMAP.md](../../ROADMAP.md).
+open in [the roadmap](../roadmap/README.md).
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 248 | The native library base and a release build | Done | [phases-248.md](phases-248.md) |
-| 249 | What to reuse from Zylann's godot_voxel | Done | [phases-249.md](phases-249.md) |
-| 250 | The server's ceiling: one machine serving, another running the bots | Done | [phases-250.md](phases-250.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 248 | The native library base and a release build | [phases-248.md](phases-248.md) |
+| 249 | What to reuse from Zylann's godot_voxel | [phases-249.md](phases-249.md) |
+| 250 | The server's ceiling: one machine serving, another running the bots | [phases-250.md](phases-250.md) |
 
 ### Terrain that looks, flies and streams well (Phases 237–247)
 
-Filed by the owner on 2026-11-10. The other phases of the arc are open in [ROADMAP.md](../../ROADMAP.md).
+Filed by the owner on 2026-11-10. The other phases of the arc are open in [the roadmap](../roadmap/README.md).
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 240 | Smooth natural ground: a surface-nets mesher (GDScript reference) | Done | [phases-240.md](phases-240.md) |
-| 241 | The native smooth mesher, and coarse chunks built smooth | Done | [phases-241.md](phases-241.md) |
-| 242 | Terrain materials: blend weights, a triplanar shader and CC0 textures | Done | [phases-242.md](phases-242.md) |
-| 243 | Level of detail past the window: voxel rings out to the distant ring, faded, under the haze | Done | [phases-243.md](phases-243.md) |
-| 244 | A chunk cache on disk: the host keeps generated chunks, the client keeps built meshes | Done | [phases-244.md](phases-244.md) |
-| 245 | The planet bake: continents, rivers with flow, erosion and biomes at 2 km | Done | [phases-245-302.md](phases-245-302.md) |
-| 302 | The planet bake, part 2: hydraulic erosion, biomes, macro height from the bake and the host's copy | Done | [phases-245-302.md](phases-245-302.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 240 | Smooth natural ground: a surface-nets mesher (GDScript reference) | [phases-240.md](phases-240.md) |
+| 241 | The native smooth mesher, and coarse chunks built smooth | [phases-241.md](phases-241.md) |
+| 242 | Terrain materials: blend weights, a triplanar shader and CC0 textures | [phases-242.md](phases-242.md) |
+| 243 | Level of detail past the window: voxel rings out to the distant ring, faded, under the haze | [phases-243.md](phases-243.md) |
+| 244 | A chunk cache on disk: the host keeps generated chunks, the client keeps built meshes | [phases-244.md](phases-244.md) |
+| 245 | The planet bake: continents, rivers with flow, erosion and biomes at 2 km | [phases-245-302.md](phases-245-302.md) |
+| 302 | The planet bake, part 2: hydraulic erosion, biomes, macro height from the bake and the host's copy | [phases-245-302.md](phases-245-302.md) |
 
 ### Arc: digging worth doing (Phases 300–301, 303)
 
-The arc introduction and the open phases are in [ROADMAP.md](../../ROADMAP.md).
+The arc introduction and the open phases are in [the roadmap](../roadmap/README.md).
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 300 | Digging with a brush: one dig moves a shovelful, not a slab | Done | [phases-300.md](phases-300.md) |
-| 301 | Shaping the ground: fill, flatten and smooth, and a dug surface that shows what it is | Done | [phases-301.md](phases-301.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 300 | Digging with a brush: one dig moves a shovelful, not a slab | [phases-300.md](phases-300.md) |
+| 301 | Shaping the ground: fill, flatten and smooth, and a dug surface that shows what it is | [phases-301.md](phases-301.md) |
 
 ### The first hour, from nothing (Phases 259–266)
 
-Filed by the owner on 2026-11-13. The other phases of the arc are open in [ROADMAP.md](../../ROADMAP.md).
+Filed by the owner on 2026-11-13. The other phases of the arc are open in [the roadmap](../roadmap/README.md).
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 259 | Work takes time: bare hands, tools and a progress bar | Done | [phases-259.md](phases-259.md) |
-| 260 | Stone tools: an axe, a pick and a shovel from wood and stone, no bench | Done | [phases-260.md](phases-260.md) |
-| 261 | The newcomer grounds: a large, gentle spawn area with loose stones and branches | Done | [phases-261.md](phases-261.md) |
-| 262 | Starting with nothing, and a tutorial that begins from bare hands | Done | [phases-262.md](phases-262.md) |
-| 263 | Digging that shows at once: a predicted edit and a priority remesh | Done | [phases-263.md](phases-263.md) |
-| 264 | Dropping part of a stack: a quantity slider | Done | [phases-264.md](phases-264.md) |
-| 265 | One body everywhere: the creation screen, the Character window and the world draw the same avatar | Done | [phases-265.md](phases-265.md) |
-| 266 | A chibi character worth looking at: the art direction and the player rig | Done | [phases-266.md](phases-266.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 259 | Work takes time: bare hands, tools and a progress bar | [phases-259.md](phases-259.md) |
+| 260 | Stone tools: an axe, a pick and a shovel from wood and stone, no bench | [phases-260.md](phases-260.md) |
+| 261 | The newcomer grounds: a large, gentle spawn area with loose stones and branches | [phases-261.md](phases-261.md) |
+| 262 | Starting with nothing, and a tutorial that begins from bare hands | [phases-262.md](phases-262.md) |
+| 263 | Digging that shows at once: a predicted edit and a priority remesh | [phases-263.md](phases-263.md) |
+| 264 | Dropping part of a stack: a quantity slider | [phases-264.md](phases-264.md) |
+| 265 | One body everywhere: the creation screen, the Character window and the world draw the same avatar | [phases-265.md](phases-265.md) |
+| 266 | A chibi character worth looking at: the art direction and the player rig | [phases-266.md](phases-266.md) |
 
 ### Stations you make, and windows a player can read (Phases 267–274)
 
-Filed by the owner on 2026-11-14. The other phases of the arc are open in [ROADMAP.md](../../ROADMAP.md).
+Filed by the owner on 2026-11-14. The other phases of the arc are open in [the roadmap](../roadmap/README.md).
 
-| Phase | Title | Status | Spec |
-|---|---|---|---|
-| 267 | Names a player can read: localized names for items, recipes, technologies, skills and professions | Done | [phases-267.md](phases-267.md) |
-| 268 | Stations are made, carried and placed from the hotbar | Done | [phases-268.md](phases-268.md) |
-| 269 | Crafting by hand, and at the station | Done | [phases-269.md](phases-269.md) |
-| 270 | The technology tree: nodes, lines, zoom | Done | [phases-270.md](phases-270.md) |
-| 273 | Titles: professions unlock them, the player chooses one | Done | [phases-273.md](phases-273.md) |
-| 274 | Gathering: Mining, Woodcutting, Foraging and Skinning are their own skills | Done | [phases-274.md](phases-274.md) |
-| 275 | Audio foundation: a sound loader, an event table, a bus layout and placeholder sounds | Done | [phases-275.md](phases-275.md) |
-| 276 | First sounds wired in: clicks, windows, footsteps, the dig, pickups, a creature's attack, ambience and music | Done | [phases-276.md](phases-276.md) |
-| 289 | Hold to work, told and shown: the work bar in view, and the tutorial says hold | Done | [phases-289.md](phases-289.md) |
-| 281 | Work you can see: chopping, mining, digging, building and dissecting animations | Done | [phases-281.md](phases-281.md) |
-| 282 | A felled tree falls, then goes | Done | [phases-282.md](phases-282.md) |
-| 283 | Trees that look like trees: closed faces, a trunk and a real crown | Done | [phases-283.md](phases-283.md) |
-| 247 | Ground cover: grass and bushes by biome, culled by distance | Done | [phases-247.md](phases-247.md) |
-| 304 | The camera never goes into the ground | Done | [phases-304.md](phases-304.md) |
-| 305 | Trees, branches and rocks sit on the ground they are drawn on | Done | [phases-305.md](phases-305.md) |
-| 306 | Far ground looks like near ground: no rock streaks from the level of detail | Done | [phases-306.md](phases-306.md) |
-| 307 | A new world starts in the morning | Done | [phases-307.md](phases-307.md) |
-| 308 | Creatures are there when the player arrives, and the first spawn is safe | Done | [phases-308.md](phases-308.md) |
-| 309 | The hotbar equips: the selected item is in the hand and the only one that works | Done | [phases-309.md](phases-309.md) |
-| 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop | Done | [phases-320.md](phases-320.md) |
-| 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | Done | [phases-323.md](phases-323.md) |
-| 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics | Done | [phases-227.md](phases-227.md) |
-| 299 | Many registries: signed entries, gossip and no single owner | Done | [phases-299.md](phases-299.md) |
-| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | Done | [phases-228.md](phases-228.md) |
-| 230 | Characters across worlds: signed progress, an import policy per world | Done | [phases-230.md](phases-230.md) |
-| 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | Done | [phases-324.md](phases-324.md) |
-| 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | Done | [phases-325.md](phases-325.md) |
-| 328 | Windows are opaque, fit the game window, and only one is open at a time | Done | [phases-328.md](phases-328.md) |
+| Phase | Title | Spec |
+|---|---|---|
+| 267 | Names a player can read: localized names for items, recipes, technologies, skills and professions | [phases-267.md](phases-267.md) |
+| 268 | Stations are made, carried and placed from the hotbar | [phases-268.md](phases-268.md) |
+| 269 | Crafting by hand, and at the station | [phases-269.md](phases-269.md) |
+| 270 | The technology tree: nodes, lines, zoom | [phases-270.md](phases-270.md) |
+| 273 | Titles: professions unlock them, the player chooses one | [phases-273.md](phases-273.md) |
+| 274 | Gathering: Mining, Woodcutting, Foraging and Skinning are their own skills | [phases-274.md](phases-274.md) |
+| 275 | Audio foundation: a sound loader, an event table, a bus layout and placeholder sounds | [phases-275.md](phases-275.md) |
+| 276 | First sounds wired in: clicks, windows, footsteps, the dig, pickups, a creature's attack, ambience and music | [phases-276.md](phases-276.md) |
+| 289 | Hold to work, told and shown: the work bar in view, and the tutorial says hold | [phases-289.md](phases-289.md) |
+| 281 | Work you can see: chopping, mining, digging, building and dissecting animations | [phases-281.md](phases-281.md) |
+| 282 | A felled tree falls, then goes | [phases-282.md](phases-282.md) |
+| 283 | Trees that look like trees: closed faces, a trunk and a real crown | [phases-283.md](phases-283.md) |
+| 247 | Ground cover: grass and bushes by biome, culled by distance | [phases-247.md](phases-247.md) |
+| 304 | The camera never goes into the ground | [phases-304.md](phases-304.md) |
+| 305 | Trees, branches and rocks sit on the ground they are drawn on | [phases-305.md](phases-305.md) |
+| 306 | Far ground looks like near ground: no rock streaks from the level of detail | [phases-306.md](phases-306.md) |
+| 307 | A new world starts in the morning | [phases-307.md](phases-307.md) |
+| 308 | Creatures are there when the player arrives, and the first spawn is safe | [phases-308.md](phases-308.md) |
+| 309 | The hotbar equips: the selected item is in the hand and the only one that works | [phases-309.md](phases-309.md) |
+| 320 | The Perf workflow green on main: wan_bad teleport, timing gates and the clan loop | [phases-320.md](phases-320.md) |
+| 323 | Encrypted game traffic: ENet over DTLS, so a join cannot be read off the network | [phases-323.md](phases-323.md) |
+| 227 | Identity and portability in the fabric: keypair identity, the key algorithm, what travels, bound cosmetics | [phases-227.md](phases-227.md) |
+| 299 | Many registries: signed entries, gossip and no single owner | [phases-299.md](phases-299.md) |
+| 228 | Keypair identity at runtime: a challenge-response join replaces the cached player id | [phases-228.md](phases-228.md) |
+| 230 | Characters across worlds: signed progress, an import policy per world | [phases-230.md](phases-230.md) |
+| 324 | Creatures stand on the drawn ground: no body sinks below the surface it attacks from | [phases-324.md](phases-324.md) |
+| 325 | A refused dig is refused before the dig: the host checks at the start, and the ferrita dig is fixed | [phases-325.md](phases-325.md) |
+| 328 | Windows are opaque, fit the game window, and only one is open at a time | [phases-328.md](phases-328.md) |

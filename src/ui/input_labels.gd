@@ -9,6 +9,8 @@ const TextFocus := preload("res://src/ui/text_focus.gd")
 ## Phase 279 — the bare-key actions in `project.godot`'s input map (rebindable later from an options window).
 const INTERACT := "interact"
 const TOGGLE_EQUIPMENT := "toggle_equipment"
+## Phase 371 — the key that carries a body or puts it down (the hints name it through `key_name`).
+const CARRY_KEY := KEY_Z
 
 ## Gamepad buttons with a catalog row, by button index.
 const PAD_KEYS := { JOY_BUTTON_A: "controls.key.pad_south" }
