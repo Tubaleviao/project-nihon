@@ -314,7 +314,7 @@ func _test_accept_holds_both() -> void:
 	t.reject(id, "peer")
 	assert_false(a.trade_hold, "cancelling returns movement")
 	t.player_slice = b
-	t.reject(id, "peer")
+	t.apply_trade_data(t.get_trade_data())   # the target's view of the same end
 	assert_false(b.trade_hold, "cancelling returns movement for both")
 	assert_true(b.world_input_allowed(), "and the input")
 	_free(rig)

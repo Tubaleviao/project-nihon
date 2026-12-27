@@ -11,6 +11,7 @@ enum Status {
 
 @export var id: String
 @export var ratification: Dictionary
+@export var limits: Dictionary
 @export var guildMinTier: String
 @export var guildSettlementLimit: int
 @export var settlementRuleChanges: Array

@@ -990,6 +990,8 @@ func _test_ui_no_glyph_for_any_holdable() -> void:
 		assert_true(inv.add_item(str(id), 3), "%s fits the fixture bag" % id)
 		offer[str(id)] = 1
 	market.set_party_inventory("player", inv)
+	market.max_per_seller = ids.size()
+	market.max_per_seller = ids.size()   # one of everything, past a player's cap (Phase 390)
 	for id in ids:
 		assert_true(market.list_item("player", str(id), 1, 2.0) != "", "%s lists on the market" % id)
 	ui._active_trade_id = trade.start_trade("player", "merchant")

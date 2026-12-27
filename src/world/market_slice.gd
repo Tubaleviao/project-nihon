@@ -37,6 +37,8 @@ extends Node
 ## Default listing lifetime (seconds) before expiry — fallback mirroring the
 ## fabric MarketSystem.defaultExpirySeconds; overridden from GameData in _ready().
 const DEFAULT_EXPIRY_SECONDS: float = 3600.0
+## Phase 390 — listings one seller may have at a time (fabric `maxListingsPerSeller`).
+const DEFAULT_MAX_PER_SELLER := 20
 
 ## How often (seconds) the runtime expiry tick runs.
 const EXPIRY_TICK_INTERVAL: float = 1.0
@@ -55,6 +57,7 @@ var _party_inventory: Dictionary = {}
 ## Active + not-yet-collected listings keyed by listing id.
 var _listings: Dictionary = {}
 var _next_id: int = 0
+var max_per_seller: int = DEFAULT_MAX_PER_SELLER
 var _expiry_seconds: float = DEFAULT_EXPIRY_SECONDS
 var _expiry_tick_accum: float = 0.0
 
@@ -81,6 +84,9 @@ func _load_market_config() -> void:
 	var secs: Variant = res.get("defaultExpirySeconds")
 	if secs != null:
 		_expiry_seconds = float(secs)
+	var cap: Variant = res.get("maxListingsPerSeller")
+	if cap != null and int(cap) > 0:
+		max_per_seller = int(cap)
 
 func set_expiry_seconds(seconds: float) -> void:
 	_expiry_seconds = seconds
@@ -112,6 +118,14 @@ func _inventory_for(party: String) -> Node:
 func _now() -> float:
 	return Time.get_unix_time_from_system()
 
+## Phase 390 — whether `seller` has every listing it may have (one waiting for room in its seller's bag still counts).
+func at_listing_cap(seller: String) -> bool:
+	var own := 0
+	for id in _listings:
+		if str(_listings[id]["seller"]) == seller:
+			own += 1
+	return own >= max_per_seller
+
 ## Create a listing for `quantity` of `item_id` at `price`, expiring after
 ## `expires_in` seconds. On the authoritative slice the seller's inventory is
 ## debited up front and the listing is rejected ("") when the seller can't
@@ -129,7 +143,7 @@ func list_item(seller: String, item_id: String, quantity: int, price: float, exp
 		GameBus.market_list_intent.emit(seller, item_id, quantity, price)
 		return ""
 	var seller_inv := _inventory_for(seller)
-	if seller_inv == null:
+	if seller_inv == null or at_listing_cap(seller):
 		return ""
 	var taken: Array = []
 	if seller_inv.has_method("consume_items_with_durability"):
@@ -307,6 +321,10 @@ func _buy_fail(listing_id: String, item_id: String, quantity: int, reason: Strin
 ## Host: apply a client's list intent.
 func _on_list_intent(seller: String, item_id: String, quantity: int, price: float) -> void:
 	if is_authoritative:
+		if at_listing_cap(seller):
+			if seller != "player":
+				GameBus.system_message.emit("market.refused.limit", [max_per_seller], seller)
+			return
 		list_item(seller, item_id, quantity, price)
 
 ## Host: apply a client's buy intent.

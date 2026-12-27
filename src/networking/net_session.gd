@@ -571,6 +571,36 @@ func redact_blob(key: String, blob: Variant) -> Variant:
 			_name_trade(out)
 	return sl.redact_for_client(out)
 
+## Phase 390 — the part of the trade table `player_id` is a party to.
+static func trades_of(data: Dictionary, player_id: String) -> Dictionary:
+	var own := {}
+	var trades: Variant = data.get("trades", {})
+	for id in (trades if trades is Dictionary else {}):
+		if trades[id] is Dictionary and player_id != "" and player_id in (trades[id] as Dictionary).get("parties", []):
+			own[id] = trades[id]
+	return { "trades": own }
+
+## peer -> the hash of the trades it was last sent (erased when it disconnects).
+var _trade_views: Dictionary = {}
+
+## Phase 390 — host: send each player its own trades, and only when they changed for it.
+func send_trades(data: Dictionary) -> void:
+	for peer in sl._connected_peers():
+		var player: String = sl.get_player_id(int(peer))
+		if player == "":
+			continue
+		var view := trades_of(data, player)
+		var stamp: int = (view["trades"] as Dictionary).hash()
+		if _trade_views.get(int(peer), null) == stamp:
+			continue
+		if sl._deliver(int(peer), { "type": "trade_synced", "data": redact_blob("trade", view) }):
+			_trade_views[int(peer)] = stamp
+
+func send_trade_completed(trade: Dictionary) -> void:
+	for peer in sl._connected_peers():
+		if sl.get_player_id(int(peer)) in trade.get("parties", []):
+			sl._deliver(int(peer), { "type": "trade_completed", "trade": redact_blob("trade_session", trade) })
+
 ## Phase 292 — the character name the host shows another player for `party`: "" for none (a deleted or never
 ## created character, the NPC merchant), never a handle or an id.
 func party_name(party: String) -> String:

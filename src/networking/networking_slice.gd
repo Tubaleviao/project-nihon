@@ -1092,7 +1092,7 @@ func _on_governance_synced(data: Dictionary) -> void:
 func _on_trade_completed(trade: Dictionary) -> void:
 	if _role != Role.HOST:
 		return
-	_broadcast({ "type": "trade_completed", "trade": _m3.redact_blob("trade_session", trade) })
+	_m3.send_trade_completed(trade)
 
 func _on_market_list_intent(seller: String, item_id: String, quantity: int, price: float) -> void:
 	if _role != Role.CLIENT:
@@ -1122,7 +1122,7 @@ func _on_proposal_supersede_intent(proposal_id: String, replacement_id: String) 
 func _on_trade_synced(data: Dictionary) -> void:
 	if _role != Role.HOST:
 		return
-	_broadcast({ "type": "trade_synced", "data": _m3.redact_blob("trade", data) })
+	_m3.send_trades(data)   # Phase 390: each peer its own
 
 func _on_trade_start_intent(party_a: String, party_b: String) -> void:
 	if _role != Role.CLIENT:
