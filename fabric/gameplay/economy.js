@@ -7,6 +7,27 @@ const { defineEntity } = require('@newel/core')
 // single-source edit that regenerates GameData rather than a hand-edited
 // constant buried in a slice.
 
+// Phase 390 — the caps that keep shared state bounded must all be there: positive whole numbers a host can afford to
+// send to every player. Returns a list of problems.
+const LIMIT_MAX = { openPerAuthor: 100, open: 500, closedKept: 500, decisionsKept: 1000, titleChars: 500, bodyChars: 8000 }
+function economyProblems(entities) {
+  const value = (e, k) => entities[e] && entities[e].fields[k] && entities[e].fields[k].defaultValue
+  const problems = []
+  const cap = (label, v, max) => {
+    if (!(Number.isInteger(v) && v >= 1 && v <= max)) problems.push(`${label} must be a whole number from 1 to ${max}`)
+  }
+  cap('MarketSystem.maxListingsPerSeller', value('MarketSystem', 'maxListingsPerSeller'), 200)
+  const limits = value('GovernanceSystem', 'limits') || {}
+  for (const [k, max] of Object.entries(LIMIT_MAX)) cap(`GovernanceSystem.limits.${k}`, limits[k], max)
+  for (const k of Object.keys(limits)) if (!(k in LIMIT_MAX)) problems.push(`GovernanceSystem.limits.${k} is unknown`)
+  if (limits.openPerAuthor > limits.open) problems.push('GovernanceSystem.limits.openPerAuthor is over limits.open')
+  return problems
+}
+function validateEconomy(entities) {
+  const problems = economyProblems(entities)
+  if (problems.length) throw new Error('Economy validation failed:\n  ' + problems.join('\n  '))
+}
+
 module.exports = {
 
   // ─── TradeSystem ───────────────────────────────────────────────────────────
@@ -66,6 +87,11 @@ module.exports = {
         description: 'Default listing lifetime in seconds before it expires and is removed',
         defaultValue: 3600,
       },
+      maxListingsPerSeller: {
+        type: 'integer',
+        description: 'Listings one seller may have at a time (Phase 390): every listing is sent to every player',
+        defaultValue: 20,
+      },
     },
     behaviors: {
       expireListings: {
@@ -99,6 +125,11 @@ module.exports = {
           quorum: 3,
           windowSeconds: 86400,
         },
+      },
+      limits: {
+        type: 'json',
+        description: 'What a host keeps (Phase 390): open proposals per author and in all, closed proposals and decisions kept (oldest dropped first), and the length of a title and a text.',
+        defaultValue: { openPerAuthor: 3, open: 60, closedKept: 40, decisionsKept: 200, titleChars: 120, bodyChars: 2000 },
       },
       guildMinTier: {
         type: 'string',
@@ -178,3 +209,7 @@ module.exports = {
   }),
 
 }
+
+// Not entities: kept off the enumerable exports so nothing iterates them as such.
+Object.defineProperty(module.exports, 'economyProblems', { value: economyProblems })
+Object.defineProperty(module.exports, 'validateEconomy', { value: validateEconomy })
