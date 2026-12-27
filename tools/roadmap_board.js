@@ -181,7 +181,12 @@ function main() {
     }
     return;
   }
-  const errors = compare(specs, issues, items);
+  let errors = compare(specs, issues, items);
+  // GitHub lists a new item a few seconds after adding it.
+  for (let i = 0; has('--sync') && errors.length && i < 5; i++) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+    errors = compare(specs, readIssues(), readBoard().items);
+  }
   errors.forEach(e => console.error(`board: ${e}`));
   if (errors.length) process.exit(1);
   console.log(`roadmap_board: ok, ${specs.length} phases`);
