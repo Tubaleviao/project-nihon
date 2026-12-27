@@ -628,7 +628,7 @@ func _warn_malformed_position(sender: int, now_ms: float = -1.0) -> bool:
 	if now_ms - last < MALFORMED_WARN_INTERVAL_MS:
 		return false
 	_malformed_position_warn_ms[sender] = now_ms
-	Diag.warn("NetworkingSlice: position packet from peer %d has a malformed position — dropped" % sender)
+	NetPackets.ClientInput.warn("position", "NetworkingSlice: position packet from peer %d has a malformed position — dropped" % sender)
 	return true
 
 static func _is_exact_pos(pos: Variant) -> bool:
@@ -1169,7 +1169,7 @@ func _rpc_c2h(bytes: PackedByteArray) -> void:
 func _accept_c2h(sender: int, wire: Variant) -> void:
 	var bytes: PackedByteArray = wire.to_utf8_buffer() if wire is String else wire
 	if bytes.size() > MAX_CLIENT_PACKET_BYTES:
-		Diag.warn("NetworkingSlice: client packet from peer %d is %d bytes (cap %d) — dropped" \
+		NetPackets.ClientInput.warn("size", "NetworkingSlice: client packet from peer %d is %d bytes (cap %d) — dropped" \
 			% [sender, bytes.size(), MAX_CLIENT_PACKET_BYTES])
 		return
 	if not _allow_packet(sender, float(Time.get_ticks_msec())):
@@ -1233,7 +1233,7 @@ func _actor_id(sender: int) -> String:
 ## Log and drop a client packet from a peer that has not completed the handshake.
 ## Every identity-bound intent shares this refusal, so the reason is worded once.
 func _refuse_unhandshaked(sender: int, ptype: String) -> void:
-	Diag.warn("NetworkingSlice: %s from un-handshaked peer %d — dropped" % [ptype, sender])
+	NetPackets.ClientInput.warn("unhandshaked", "NetworkingSlice: %s from un-handshaked peer %d — dropped" % [ptype, sender])
 
 func _within_reach(sender: int, position: Vector3, reach: float) -> bool:
 	return _m2._within_reach(sender, position, reach)

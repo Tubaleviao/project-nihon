@@ -503,7 +503,6 @@ func _on_peer_disconnected(id: int) -> void:
 	sl._m2.gate.closed(id)   # Phase 389
 	if sl._m3.portability != null:
 		sl._m3.portability.forget(id)   # Phase 230
-	sl._m2._unkeyed_warn_ms.erase(id)
 	sl._m2._key_refused.erase(id)
 	GameBus.peer_disconnected.emit(id)
 	# Phase 33 — the connection is gone, so its transport mapping goes with it.

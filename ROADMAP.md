@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392, 394 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 341, 397, 382, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392, 394, 398 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -43,20 +43,19 @@ work in order.
 | 2 | 393 | Gates that gate |
 | 3 | 395 | Traders see their pack after a trade |
 | 4 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 5 | 397 | Client strings are throttled and parsed safely |
-| 6 | 399 | Workflow hygiene |
-| 7 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 8 | 338 | Farming: tilled soil, seeds and a harvest |
-| 9 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 10 | 348 | Creatures keep hours: day, night and dusk activity |
-| 11 | 350 | Light in the dark: torches, campfires and lanterns |
-| 12 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 13 | 345 | Blocking players and letters to offline friends |
-| 14 | 346 | Rebind every control from the controls window |
-| 15 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 16 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 17 | 351 | Signs: placed boards that carry a short text |
-| 18 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 5 | 399 | Workflow hygiene |
+| 6 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 7 | 338 | Farming: tilled soil, seeds and a harvest |
+| 8 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 9 | 348 | Creatures keep hours: day, night and dusk activity |
+| 10 | 350 | Light in the dark: torches, campfires and lanterns |
+| 11 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 12 | 345 | Blocking players and letters to offline friends |
+| 13 | 346 | Rebind every control from the controls window |
+| 14 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 15 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 16 | 351 | Signs: placed boards that carry a short text |
+| 17 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3255,6 +3254,8 @@ Lockpicking XP has no per-lock cap, so an alt's chest is an endless farm. **Whet
 ## Phase 397 — Client strings are throttled and parsed safely
 
 Log lines that carry client strings are unthrottled, and `int()`/`float()` on non-numbers raise SCRIPT ERRORs. Review of 2026-12-22, issues #971.
+
+**Done (2026-12-22).** `ClientInput` (`src/networking/client_input.gd`) checks every client packet once, before any handler: a number, flag or table field of the wrong type refuses the packet. A client's text and the refusals a client can cause are logged only through `ClientInput.warn`: 32 characters, one line, no control characters, and at most 5 lines of a kind per 10 s whoever sends them, with the rest counted on the next line. The suite sends every client packet type junk in every field the router reads, and floods the log helper.
 
 - Client strings in logs are truncated and rate-limited; numeric fields are validated (`is_valid_int`/`is_valid_float`) before conversion.
 
