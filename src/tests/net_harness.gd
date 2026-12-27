@@ -265,7 +265,7 @@ static func passed(verdict_text: String) -> bool:
 ## every `_await_settle` call site in this runner was originally bare, so the post-burst
 ## chops of the rate-limit step left in the SAME frame as the burst that had just emptied
 ## the peer's token bucket, and the step blamed the limiter for its own missing wait (see
-## ROADMAP.md Phase 39, criterion 10, and `_step_rate_bucket`).
+## docs/roadmap-history, Phase 39, criterion 10, and `_step_rate_bucket`).
 ##
 ## Static and pure, and it takes the source as LINES, for one reason: the synchronous suite
 ## cannot host this runner (it has no frames to yield), but it CAN assert this rule on

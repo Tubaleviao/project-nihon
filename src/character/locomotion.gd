@@ -1,5 +1,5 @@
 extends RefCounted
-## Locomotion state machine — characters.md §37 (ROADMAP Phase 20).
+## Locomotion state machine — docs/characters.md §37 (ROADMAP Phase 20).
 ##
 ## Pure, deterministic state machine that maps horizontal speed and vertical
 ## state onto a locomotion state. Deliberately free of any scene-tree dependency

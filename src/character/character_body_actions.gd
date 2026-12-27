@@ -102,7 +102,7 @@ func _make_visual(instance_id: String, appearance: Dictionary) -> Dictionary:
 
 	if is_humanoid:
 		# Humanoid placeholders use the full body-shape landmark system (torso/
-		# hip/head landmarks — characters.md §37.4), which only humanoid
+		# hip/head landmarks — docs/characters.md §37.4), which only humanoid
 		# skeletons declare `bodyShapeCoefficients` for.
 		var landmarks: Dictionary = sl.SkeletonRig.compute_landmarks(rig.get_body_shape_coefficients(), props)
 		var torso_h: float = landmarks["torso_h"]

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:67832e9d9c5aed295b9ffcc1f9f07ff3b5cd328fdce413b2d84b722a0f84e772",
+  "schemaHash": "sha256:047955a3ab50fc8c4056e0912eb417d54d880d5a6bca18aa66159a2d690ffdb0",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -64349,7 +64349,7 @@
           "restPose": {
             "name": "restPose",
             "type": "json",
-            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (characters.md §4)",
+            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (docs/characters.md §4)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -64459,7 +64459,7 @@
           "bodyShapeCoefficients": {
             "name": "bodyShapeCoefficients",
             "type": "json",
-            "description": "Placeholder body-shape coefficients shared by the visual assembly, socket offsets, and foot IK so all three derive the same landmarks and stay in sync as proportions change (characters.md §9)",
+            "description": "Placeholder body-shape coefficients shared by the visual assembly, socket offsets, and foot IK so all three derive the same landmarks and stay in sync as proportions change (docs/characters.md §9)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -64597,7 +64597,7 @@
           "restPose": {
             "name": "restPose",
             "type": "json",
-            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (characters.md §4)",
+            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (docs/characters.md §4)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -64763,7 +64763,7 @@
           "restPose": {
             "name": "restPose",
             "type": "json",
-            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (characters.md §4)",
+            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (docs/characters.md §4)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -64904,7 +64904,7 @@
           "restPose": {
             "name": "restPose",
             "type": "json",
-            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (characters.md §4)",
+            "description": "Unscaled local rest position [x, y, z] per bone, applied by SkeletonRig when building the Skeleton3D (docs/characters.md §4)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,

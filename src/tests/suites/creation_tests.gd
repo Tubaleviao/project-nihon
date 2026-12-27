@@ -284,7 +284,7 @@ func _test_novice_region() -> void:
 	var r := CharacterMaterial.NOVICE_OUTFIT_REGION
 	assert_true(Rect2i(0, 0, 64, 64).encloses(r) and r.size.x > 0 and r.size.y > 0, "the novice region lies inside the 64x64 sheet")
 	var needle := "x 0–63, y 20–51"
-	for path in ["res://assets/README.md", "res://characters.md"]:
+	for path in ["res://assets/README.md", "res://docs/characters.md"]:
 		var f := FileAccess.open(path, FileAccess.READ)
 		assert_true(f != null and f.get_as_text().contains(needle), "%s documents the novice outfit region" % path)
 		if f != null:

@@ -5,7 +5,7 @@ extends RefCounted
 ## Accepted: `host`, `host:port`, `1.2.3.4`, `1.2.3.4:port`, `[v6]`, `[v6]:port` and a bare IPv6 literal, which
 ## never carries a port (`2001:db8::1` is the whole host). No port means `DEFAULT_PORT`. Refused: a scheme, a path,
 ## whitespace, an unclosed bracket, a port outside 1–65535, a malformed IPv4 or IPv6 literal, an IPv6 zone
-## (`%eth0`: Godot's sockets drop it, see the Phase 297 notes in ROADMAP.md) and anything over `ADDRESS_MAX`.
+## (`%eth0`: Godot's sockets drop it, see docs/roadmap-history/phases-297.md) and anything over `ADDRESS_MAX`.
 
 const DEFAULT_PORT := 7777
 ## The longest address text: a DNS name's ceiling plus room for a bracketed literal and a port.

@@ -14,7 +14,7 @@ func _init(slice: Node) -> void:
 
 ## Drive a live-controlled instance (the player avatar) from its controller's
 ## per-frame state: position/facing sync, locomotion state, and an approximate
-## foot-IK vertical offset (characters.md §37 — hip-height adjustment only, no
+## foot-IK vertical offset (docs/characters.md §37 — hip-height adjustment only, no
 ## per-leg bone solver). `horizontal_velocity` and `speed` are the controller's
 ## XZ velocity and its length; `terrain_height` is a Callable(Vector2)->float.
 ## Foot targets are stashed as root metadata ("foot_ik_l"/"foot_ik_r") for

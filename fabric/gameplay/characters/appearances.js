@@ -1,7 +1,7 @@
 const { defineEntity } = require('./shared')
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Appearance recipes (characters.md §30)
+// Appearance recipes (docs/characters.md §30)
 //
 // A character is persisted as a recipe — a set of identifiers and parameters
 // sufficient to reconstruct its visual state — never as a custom mesh or
@@ -16,7 +16,7 @@ const { defineEntity } = require('./shared')
 
 // Phase 180 — the chibi art style: a modest head (about a quarter of the height, Phase 379), short limbs, big hands
 // and boots. Both creation gender presets use these proportions. headScale, legLength, armLength and
-// height reach past the pre-180 §8 bounds; characters.md §8 records the widened bounds.
+// height reach past the pre-180 §8 bounds; docs/characters.md §8 records the widened bounds.
 const CHIBI_PROPORTIONS = { height: 0.8, bodyMass: 1.1, shoulderWidth: 1.0, armLength: 0.7, legLength: 0.55, headScale: 1.7 }
 // The head-to-height ratio a chibi rig must keep (head height / total height, placeholder landmarks).
 const CHIBI_RANGE = { min: 0.22, max: 0.28 }

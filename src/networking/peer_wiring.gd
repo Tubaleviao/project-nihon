@@ -654,7 +654,7 @@ func tick_client_handshake(delta: float) -> void:
 
 ## Drive the player's visual avatar from the real player controller every
 ## frame — position/facing, locomotion state, and approximate foot IK
-## (characters.md §37). Only the host currently spawns character visuals
+## (docs/characters.md §37). Only the host currently spawns character visuals
 ## (_boot_host), so this is a no-op on clients until one exists.
 func sync_player_avatar(delta: float) -> void:
 	if root._is_client:

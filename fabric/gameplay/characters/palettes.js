@@ -1,7 +1,7 @@
 const { defineEntity } = require('./shared')
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Palette (characters.md §19)
+// Palette (docs/characters.md §19)
 //
 // One shared 256-entry palette. Each color index is one byte (network encoding,
 // shader sampler, and per-character persistence cost). Colors are authored as
@@ -24,7 +24,7 @@ const { defineEntity } = require('./shared')
 const PALETTE_SIZE = 256
 const REGION_SIZE = 32
 
-// Named region layout (characters.md §19). The 256 entries are grouped into
+// Named region layout (docs/characters.md §19). The 256 entries are grouped into
 // eight 32-entry regions in this order; region bounds are derived from this
 // list (index * REGION_SIZE .. (index + 1) * REGION_SIZE - 1) so runtime code
 // and the generated GameData agree on the metals (160–191) and emission

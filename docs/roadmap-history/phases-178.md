@@ -1,6 +1,6 @@
 # Roadmap history — Phase 178
 
-Completed phase, archived from [ROADMAP.md](../../ROADMAP.md). See the [index](README.md).
+Completed phase, archived from [the roadmap](../roadmap/README.md). See the [index](README.md).
 
 ---
 
@@ -15,7 +15,7 @@ the fabric table, persists them, and grows them from skill XP. The client only d
 
 **From Phase 177:** the tables are `GameData.ATTRIBUTES["AttributeSystem"]` (`derivation`, `growth`,
 bounds). The formula, every stat id and the growth rule are in
-[phases-177.md](docs/roadmap-history/phases-177.md#as-built). `CarcassRules.base_capacity_kg()`
+[phases-177.md](phases-177.md#as-built). `CarcassRules.base_capacity_kg()`
 reads the Strength row's base until this phase derives carry capacity per player.
 `detectionRadiusMetres` (32 m at base) is new: the minimap draws no creatures or deposits yet.
 

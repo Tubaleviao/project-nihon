@@ -3,7 +3,7 @@
 Every release of Project Nihon, newest first. The version is `application/config/version` in
 `project.godot`; CI fails when that version has no `## v<version>` entry here
 (`tools/check_changelog.sh`). The release checklist is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releasing).
-Phase numbers point at [ROADMAP.md](ROADMAP.md) and [docs/roadmap-history/](docs/roadmap-history/README.md).
+Phase numbers point at [docs/roadmap/](docs/roadmap/README.md) and [docs/roadmap-history/](docs/roadmap-history/README.md).
 
 ## Unreleased
 

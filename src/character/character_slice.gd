@@ -1,5 +1,5 @@
 extends Node
-## Character slice — data-driven character appearance system (characters.md).
+## Character slice — data-driven character appearance system (docs/characters.md).
 ## Planned split: suggested, no phase yet: new skeleton and rig tables to a character_rigs.gd, new body actions to character_body_actions.gd.
 ## Realizes the design doc as a working vertical slice:
 ##   - non-humanoid skeletons (humanoid / quadruped / bird / serpent)
@@ -20,7 +20,7 @@ extends Node
 ## real skinned meshes/textures/clips are asset-production work outside this
 ## slice's scope, but the decision layer they plug into (locomotion state
 ## machine, blend curve, facing, approximate foot IK) is implemented per
-## characters.md §37.
+## docs/characters.md §37.
 ##
 ## Plug contract (GameBus signals consumed / emitted):
 ##   OUT : character_spawned(instance_id, skeleton_id, position)
@@ -72,7 +72,7 @@ const LOD_HYSTERESIS := 2.0
 const LOD_MANUAL := 0
 const LOD_AUTO := 1
 
-## Procedural locomotion animation (no authored clips yet — characters.md §37
+## Procedural locomotion animation (no authored clips yet — docs/characters.md §37
 ## defers real skeletal clips). `ANIM_FREQ` is the walk-phase advance in radians
 ## per metre travelled; `RUN_SWING_AMPLITUDE` is the peak limb-swing angle
 ## (radians) at full run. Idle (blend weight 0) resolves to the rest pose.
@@ -91,12 +91,12 @@ const PALETTE_SIZE := 256
 const PALETTE_KEY := "DefaultPalette"
 const DEFAULT_SKELETON := "HumanoidSkeleton"
 
-## Body-proportion bounds (characters.md §8). Artistic, not engine defaults —
+## Body-proportion bounds (docs/characters.md §8). Artistic, not engine defaults —
 ## each combination must survive validation against animations, clothing and
 ## clipping before finalizing. Kept here as mechanics config (clamping bounds);
 ## the fabric carries the enumerable content (skeletons, palettes, appearances,
 ## equipment).
-## Phase 180 widened them for the chibi creation presets (characters.md §8).
+## Phase 180 widened them for the chibi creation presets (docs/characters.md §8).
 const BODY_PROP_BOUNDS: Dictionary = {
 	"height":        { "min": 0.75, "default": 1.00, "max": 1.15 },
 	"bodyMass":      { "min": 0.80, "default": 1.00, "max": 1.20 },
@@ -266,7 +266,7 @@ func get_appearance(instance_id: String) -> Dictionary:
 		return {}
 	return _instances[instance_id]["appearance"].duplicate(true)
 
-## Assemble the multiplayer visual state (characters.md §32). Derived visual
+## Assemble the multiplayer visual state (docs/characters.md §32). Derived visual
 ## state (wear from durability, §23/§33) is computed here and NOT persisted.
 func get_visual_state(instance_id: String) -> Dictionary:
 	var appearance := get_appearance(instance_id)
@@ -331,7 +331,7 @@ func get_part_shader_parameter(instance_id: String, part_key: String, param: Str
 		return null
 	return (node as GeometryInstance3D).get_instance_shader_parameter(param)
 
-## The shared 256×1 palette texture (characters.md §19), built once from the
+## The shared 256×1 palette texture (docs/characters.md §19), built once from the
 ## fabric palette. Every part samples this same texture; a palette swap writes a
 ## shader index, never a new texture. Exposed for tests and tooling.
 func get_palette_texture() -> ImageTexture:
@@ -348,7 +348,7 @@ func apply_palette_index(instance_id: String, part_key: String, channel: String,
 	return CharacterMaterial.set_index(node as GeometryInstance3D, channel, index) >= 0
 
 # ---------------------------------------------------------------------------
-# Public — recipe (de)serialization (characters.md §30, §31)
+# Public — recipe (de)serialization (docs/characters.md §30, §31)
 # ---------------------------------------------------------------------------
 
 ## A recipe is already JSON-safe (String / int / float / Dictionary / Array).
@@ -398,7 +398,7 @@ func deserialize_appearance(data: Dictionary) -> Dictionary:
 	return recipe
 
 # ---------------------------------------------------------------------------
-# Public — palette (characters.md §19)
+# Public — palette (docs/characters.md §19)
 # ---------------------------------------------------------------------------
 
 ## Return the color at a palette index (clamped to [0, PALETTE_SIZE)).
@@ -415,7 +415,7 @@ func get_palette_size() -> int:
 	return _palette.size()
 
 # ---------------------------------------------------------------------------
-# Public — LOD (characters.md §35, §36)
+# Public — LOD (docs/characters.md §35, §36)
 # ---------------------------------------------------------------------------
 
 ## Apply a manual LOD level to every instance (test/debug convenience). The
@@ -816,7 +816,7 @@ func sync_player_avatar(instance_id: String, position: Vector3, horizontal_veloc
 ## radians (0 = rest pose). Legs and arms swing in opposition around each limb's
 ## local X axis, and each limb bends at its middle joint: a knee folds back
 ## (negative X) while its leg swings forward, an elbow folds forward (positive X)
-## while its arm swings forward (characters.md §37).
+## while its arm swings forward (docs/characters.md §37).
 func _animate_limbs(inst: Dictionary, phase: float, amplitude: float) -> void:
 	var pivots: Dictionary = inst.get("limb_pivots", {})
 	if pivots.is_empty():
@@ -999,7 +999,7 @@ func _fallback_palette() -> Array:
 		out.append(Color(g, g, g))
 	return out
 
-## Named 32-entry region bounds (characters.md §19), read from the generated
+## Named 32-entry region bounds (docs/characters.md §19), read from the generated
 ## palette's `regions` field (palettes.js) so the metals/emission region numbers
 ## are never hardcoded in this slice. Falls back to the palettes.js layout when
 ## the field is absent (defensive against a stale/unregenerated GameData).
@@ -1106,7 +1106,7 @@ func _resolved_lod(instance_id: String) -> int:
 		int(inst.get("lod", MIN_LOD))
 	)
 
-## Map a fabric mesh-hiding region (characters.md §16) onto the placeholder
+## Map a fabric mesh-hiding region (docs/characters.md §16) onto the placeholder
 ## part key it corresponds to in `parts`. The humanoid placeholder body is
 ## split into a chest region (torso/shoulders/arms) and a legs region, so
 ## BodyChest/BodyShoulders/BodyArms collapse onto "body_chest" while BodyLegs
@@ -1246,7 +1246,7 @@ func _torso_bone(rig) -> String:
 			return bone_name
 	return ""
 
-## Shared BoxMesh cache (characters.md §43 — the Phase 22 mesh-sharing
+## Shared BoxMesh cache (docs/characters.md §43 — the Phase 22 mesh-sharing
 ## criterion). Keyed by the exact box size, which is already quantized because
 ## the proportion sliders are snapped in `_normalize_proportions` (§8) before the
 ## extents are derived — so two characters with the same quantized proportions
@@ -1464,7 +1464,7 @@ func _roughness_for(metal: String, wear: float, metalness: float) -> float:
 func _socket_offset(rig, socket: String, props: Dictionary) -> Vector3:
 	# Non-humanoid skeletons declare no bodyShapeCoefficients and don't share the
 	# humanoid landmark layout, so their sockets attach directly at their socket
-	# bone's rest origin (characters.md §4) instead of humanoid landmark math
+	# bone's rest origin (docs/characters.md §4) instead of humanoid landmark math
 	# (which would place equipment on a body layout those families don't have).
 	if rig.get_family() != "humanoid":
 		return rig.get_bone_global_rest(rig.socket_to_bone(socket))

@@ -4,8 +4,8 @@ extends Node3D
 ## Realizes ROADMAP Phase 20's "base humanoid skeleton rig": reads the ordered
 ## `bones` chain from a generated skeleton resource (GameData.SKELETONS) and
 ## constructs a real Godot Skeleton3D with the same hierarchy. Provides socket
-## resolution (bones vs sockets, characters.md §5) and deformation-mode
-## attachment (SKINNED / RIGID / HYBRID, characters.md §10).
+## resolution (bones vs sockets, docs/characters.md §5) and deformation-mode
+## attachment (SKINNED / RIGID / HYBRID, docs/characters.md §10).
 ##
 ## The rig is visual/structural only — it carries no physics body of its own.
 ## Locomotion decisions live in Locomotion (locomotion.gd); this node is the
@@ -44,7 +44,7 @@ const REST_POSE: Dictionary = {
 ## bone names) so a chain never collapses to origin.
 const DEFAULT_STEP := Vector3(0.0, 0.2, 0.0)
 
-## Placeholder body-shape coefficients (characters.md §8), used as a fallback
+## Placeholder body-shape coefficients (docs/characters.md §8), used as a fallback
 ## for skeleton families that don't define `bodyShapeCoefficients` (only
 ## HumanoidSkeleton does — non-humanoid families don't use the humanoid
 ## placeholder body/socket layout). Mirrors HumanoidSkeleton's fabric defaults.
@@ -74,7 +74,7 @@ var _turn_speed: float = 8.0
 
 ## Build the Skeleton3D from a generated skeleton resource (GameData.SKELETONS
 ## entry). `props` is the character's body-proportion dict (height, bodyMass,
-## shoulderWidth, armLength, legLength, headScale — characters.md §8); each
+## shoulderWidth, armLength, legLength, headScale — docs/characters.md §8); each
 ## bone's rest offset is scaled per its bone group (see `_bone_group_scale`) so
 ## the rig's real bone positions track the same proportions the placeholder
 ## mesh/socket/foot-IK math uses instead of a single uniform `height` factor.
@@ -173,20 +173,20 @@ static func _vec3(v) -> Vector3:
 		return Vector3(float(v[0]), float(v[1]), float(v[2]))
 	return Vector3.ZERO
 
-## Body-shape coefficients this rig was built with (characters.md §8) — read
+## Body-shape coefficients this rig was built with (docs/characters.md §8) — read
 ## from the skeleton resource's `bodyShapeCoefficients` field, falling back to
 ## `DEFAULT_BODY_SHAPE`. Shared by `compute_landmarks` so the visual assembly,
 ## socket offsets, and foot IK all derive the same landmarks from one source.
 func get_body_shape_coefficients() -> Dictionary:
 	return _body_shape
 
-## Facing turn rate in radians/second (characters.md §37), read from the
+## Facing turn rate in radians/second (docs/characters.md §37), read from the
 ## skeleton resource's `turnSpeed` field.
 func get_turn_speed() -> float:
 	return _turn_speed
 
 ## Shared placeholder body landmarks — the single formula behind the visual
-## assembly, socket offsets, and foot IK (characters.md §8), so all three stay
+## assembly, socket offsets, and foot IK (docs/characters.md §8), so all three stay
 ## in sync as proportions or bodyShapeCoefficients change. `coeffs` is normally
 ## `get_body_shape_coefficients()`; `props` is the character's proportion dict.
 ## Missing keys in `coeffs` fall back to `DEFAULT_BODY_SHAPE` — the one place
@@ -227,12 +227,12 @@ static func compute_landmarks(coeffs: Dictionary, props: Dictionary) -> Dictiona
 		"cape_up":        float(c["capeUpOffset"]),
 		"foot_side":      float(c["footSideFactor"]) * height,
 		# The restPose Leg+Foot chain is tuned to reach exactly hip_y (feet at
-		# y=0 at rest — characters.md §4/§37.4), so the physical hip→foot chain
+		# y=0 at rest — docs/characters.md §4/§37.4), so the physical hip→foot chain
 		# length equals hip_y itself; IK must not reach further than that.
 		"leg_reach":      hip_y,
 	}
 
-## Bone name a socket maps to (characters.md §5); "" when unknown.
+## Bone name a socket maps to (docs/characters.md §5); "" when unknown.
 func socket_to_bone(socket: String) -> String:
 	return str(_sockets.get(socket, ""))
 
@@ -264,7 +264,7 @@ func get_bone_names() -> Array:
 func get_family() -> String:
 	return _family
 
-## Attach a mesh to a socket with a deformation mode (characters.md §10).
+## Attach a mesh to a socket with a deformation mode (docs/characters.md §10).
 ## SKINNED / HYBRID parent the mesh under a BoneAttachment3D on the socket's
 ## bone so it deforms with the skeleton; RIGID keeps it as a child of the rig
 ## root so it stays rigid regardless of bone motion. The mode and bone are
@@ -305,7 +305,7 @@ func attach_to_bone(bone_name: String, mesh: Node3D, local_offset: Vector3) -> v
 	mesh.transform.origin = local_offset
 
 ## Foot IK — compute world-space foot targets that sit on the terrain surface
-## (characters.md §37 "IK targets ... wired to terrain normal"). Pure and
+## (docs/characters.md §37 "IK targets ... wired to terrain normal"). Pure and
 ## headless-testable. `terrain_height` is a Callable taking a Vector2 world XZ
 ## and returning the surface height there.
 ##

@@ -14,8 +14,6 @@ on:
       - README.md
       - AGENTS.md
       - CLAUDE.md
-      - characters.md
-      - ROADMAP.md
       - docs/**
       - assets/README.md
       - native/README.md

@@ -1,5 +1,5 @@
 shader_type spatial;
-// Character material — pixel-art palette pipeline (characters.md §17–§25, ROADMAP Phase 22).
+// Character material — pixel-art palette pipeline (docs/characters.md §17–§25, ROADMAP Phase 22).
 //
 // Replaces the per-part StandardMaterial3D albedo tint with a shared,
 // parameterised ShaderMaterial: every character part samples ONE shared

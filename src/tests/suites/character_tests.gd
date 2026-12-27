@@ -874,7 +874,7 @@ func _test_character_rigid_socket_offset() -> void:
 
 func _test_nonhumanoid_rest_pose_feet_at_y0() -> void:
 	# Non-humanoid rest poses share the humanoid "feet at y=0" convention
-	# (characters.md §37.4): the lowest leg/contact bone rests on the ground
+	# (docs/characters.md §37.4): the lowest leg/contact bone rests on the ground
 	# plane so a rig placed at the origin stands on the terrain, not above or
 	# sunk into it.
 	var q := SkeletonRig.new()
@@ -899,7 +899,7 @@ func _test_nonhumanoid_rest_pose_feet_at_y0() -> void:
 
 func _test_nonhumanoid_socket_offset_from_bone() -> void:
 	# Non-humanoid sockets attach at their socket bone's rest origin, not the
-	# humanoid landmark layout (characters.md §4). A RIGID head item on a
+	# humanoid landmark layout (docs/characters.md §4). A RIGID head item on a
 	# quadruped must land at the Head bone (y≈0.75), not humanoid head_top
 	# (y≈1.80) — asserting y<1.0 catches a regression to the humanoid layout.
 	var ch := CharacterSlice.new()
@@ -968,7 +968,7 @@ func _test_character_full_spawn_path() -> void:
 	ch.free()
 
 func _test_character_palette_texture_shared() -> void:
-	# The palette is ONE shared 256×1 texture (characters.md §19); every part
+	# The palette is ONE shared 256×1 texture (docs/characters.md §19); every part
 	# samples it. A part's material carries it as `palette_tex`, so a palette
 	# swap writes a shader index — no per-skin texture asset is ever created.
 	var ch := CharacterSlice.new()

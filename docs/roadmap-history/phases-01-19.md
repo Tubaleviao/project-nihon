@@ -1,6 +1,6 @@
 # Roadmap history — Phases 1–19
 
-Completed phases, archived unchanged from [ROADMAP.md](../../ROADMAP.md). See the [index](README.md).
+Completed phases, archived unchanged from [the roadmap](../roadmap/README.md). See the [index](README.md).
 
 ---
 
