@@ -103,7 +103,7 @@ func _on_file(path: String) -> void:
 			return
 		_pass_note.text = I18n.t("options.key.restore_ask", [str(info["fingerprint"])])
 	else:
-		_pass_note.text = I18n.t("options.key.passphrase")
+		_pass_note.text = I18n.t("options.key.passphrase_rule", [KeyBackup.MIN_PASSPHRASE_CHARS, KeyBackup.MIN_DISTINCT_CHARS])
 	_pass_dialog.popup_centered()
 
 func _on_confirm() -> void:

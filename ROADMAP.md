@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392, 394 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -41,23 +41,22 @@ work in order.
 |---|---|---|
 | 1 | 390 | Shared state stays bounded |
 | 2 | 393 | Gates that gate |
-| 3 | 394 | Keys and handshakes, hardened |
-| 4 | 395 | Traders see their pack after a trade |
-| 5 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 6 | 397 | Client strings are throttled and parsed safely |
-| 7 | 399 | Workflow hygiene |
-| 8 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 9 | 338 | Farming: tilled soil, seeds and a harvest |
-| 10 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 11 | 348 | Creatures keep hours: day, night and dusk activity |
-| 12 | 350 | Light in the dark: torches, campfires and lanterns |
-| 13 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 14 | 345 | Blocking players and letters to offline friends |
-| 15 | 346 | Rebind every control from the controls window |
-| 16 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 17 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 18 | 351 | Signs: placed boards that carry a short text |
-| 19 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 3 | 395 | Traders see their pack after a trade |
+| 4 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 5 | 397 | Client strings are throttled and parsed safely |
+| 6 | 399 | Workflow hygiene |
+| 7 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 8 | 338 | Farming: tilled soil, seeds and a harvest |
+| 9 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 10 | 348 | Creatures keep hours: day, night and dusk activity |
+| 11 | 350 | Light in the dark: torches, campfires and lanterns |
+| 12 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 13 | 345 | Blocking players and letters to offline friends |
+| 14 | 346 | Rebind every control from the controls window |
+| 15 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 16 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 17 | 351 | Signs: placed boards that carry a short text |
+| 18 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3225,6 +3224,8 @@ The CI gates have drifted: the timing gate measures the runner (budgets raised t
 ## Phase 394 — Keys and handshakes, hardened
 
 Ed25519 verify accepts small-order and non-canonical keys (GDScript and native); the client acts on host packets before the DTLS certificate is verified; key backups accept any passphrase, PBKDF2 runs at 200k iterations (OWASP: 600k), and the host key file is made owner-only only after creation. Review of 2026-12-22, issues #965, #967, #968.
+
+**Done (2026-12-22).** Both verifiers (`Ed25519.verify_gd`, `NativeEd25519` version 2) refuse a key or R that is small-order or not canonically encoded; S was already checked. A client hears only `server_hello` and `protocol_refused` until the certificate the host's key vouched for is the one its connection runs on (`NetSession.heeds`, at `_rpc_h2c`, the one way in). New key backups are version 2: at least 600,000 iterations and a passphrase of at least 12 characters, 6 of them different; version 1 backups still open at their own 200,000 floor with whatever passphrase they were made with. Host, player, backup and DTLS key files share one writer (`HostKey.save_owner_only`), which creates the file inside a directory already closed to others and renames it into place.
 
 - Reject small-order points and non-canonical encodings in both verifiers.
 - Drop host packets until the fingerprint check passes.
