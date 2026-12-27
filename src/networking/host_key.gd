@@ -114,12 +114,13 @@ static func save_owner_only(dir: String, path: String, text: String) -> Error:
 	return err
 
 ## A new, empty, owner-only directory beside `path`, or "" when it cannot be made. A file system that
-## ignores modes (FAT, some mounts) is said in the log: refusing would leave that player without a key.
+## ignores or refuses modes (FAT, some mounts) is said in the log: refusing would leave that player without a key.
 static func _make_closed_dir(path: String) -> String:
 	var made := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
 	if DirAccess.make_dir_absolute(made) != OK:
 		return ""
-	if FileAccess.set_unix_permissions(made, OWNER_DIR) == OK and FileAccess.get_unix_permissions(made) & OTHERS != 0:
+	FileAccess.set_unix_permissions(made, OWNER_DIR)   # its result is not the answer: a FAT mount refuses the call, others ignore it
+	if FileAccess.get_unix_permissions(made) & OTHERS != 0:   # 0 on a system without Unix modes
 		Diag.warn("HostKey: %s is on a file system that ignores file modes; the key there is as private as its folder" % made.get_base_dir())
 	return made
 

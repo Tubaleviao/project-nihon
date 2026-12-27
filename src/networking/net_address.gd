@@ -76,6 +76,40 @@ static func format(host: String, port: int) -> String:
 		return host
 	return ("[%s]:%d" if v6 else "%s:%d") % [host, port]
 
+## Phase 392 — an IP literal's one spelling (Godot's own, so a socket's peer address compares with it): an IPv4 address
+## as itself, an IPv4-mapped IPv6 one as its IPv4 address, any other IPv6 address as eight lowercase groups without
+## leading zeros. "" for anything that is no literal, or carries a zone.
+static func canonical_ip(ip: String) -> String:
+	if ip.length() > 45 or ip.contains("%") or not ip.is_valid_ip_address():
+		return ""
+	if not ip.contains(":"):
+		var octets: Array = []
+		for o in ip.split("."):
+			octets.append(str(o.to_int()))
+		return ".".join(PackedStringArray(octets))
+	var text := ip.to_lower()
+	if text.contains("."):   # an embedded IPv4 tail is two groups
+		var cut := text.rfind(":")
+		var v4 := text.substr(cut + 1).split(".")
+		if v4.size() != 4:
+			return ""
+		text = "%s:%x:%x" % [text.left(cut), v4[0].to_int() * 256 + v4[1].to_int(), v4[2].to_int() * 256 + v4[3].to_int()]
+	var halves := text.split("::")
+	if halves.size() > 2:
+		return ""
+	var groups: Array = Array(halves[0].split(":", false))
+	if halves.size() == 2:
+		var tail: Array = Array(halves[1].split(":", false))
+		while groups.size() + tail.size() < 8:
+			groups.append("0")
+		groups += tail
+	if groups.size() != 8:
+		return ""
+	var n: Array = groups.map(func(g: String) -> int: return g.hex_to_int())
+	if n.slice(0, 5).all(func(g: int) -> bool: return g == 0) and n[5] == 0xFFFF:
+		return "%d.%d.%d.%d" % [n[6] >> 8, n[6] & 0xFF, n[7] >> 8, n[7] & 0xFF]
+	return ":".join(PackedStringArray(n.map(func(g: int) -> String: return "%x" % g)))
+
 ## True for an IPv6 literal (`::1`, `2001:db8::1`; no zone, no brackets).
 static func is_v6(host: String) -> bool:
 	return _is_v6(host)

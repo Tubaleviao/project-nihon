@@ -797,16 +797,43 @@ DEATH_VARIANTS = [("death_back", DEATH_TIMES, _death(0, 1)),
                   ("death_side", DEATH_TIMES, _death(2, 1))]
 
 
-def _grounded_death(clips: list) -> None:
+def _rested_death(axis: int, sign: float, parts: list) -> dict:
+    """`_death` lifted by the body's own shape, so the lowest corner of `parts` rests on y = 0 at the end."""
+    turn = math.radians(sign * 85)
+    low = float("inf")
+    for _bone, c, s in parts:
+        for ax in (-1, 1):
+            for ay in (-1, 1):
+                side = c[0] + ax * s[0] / 2 if axis == 2 else -(c[2] + ax * s[2] / 2)
+                low = min(low, side * math.sin(turn) + (c[1] + ay * s[1] / 2) * math.cos(turn))
+    return {**_death(axis, sign), "Root:t": [(0, 0, 0), (0, -low / 2, 0), (0, -low, 0)]}
+
+
+# Phase 377 — four-legged and long bodies only ever roll onto a side: pitched 85 degrees they stood on the nose.
+def _side_variants(parts: list) -> list:
+    return [("death_side_left", DEATH_TIMES, _rested_death(2, 1, parts)),
+            ("death_side_right", DEATH_TIMES, _rested_death(2, -1, parts))]
+
+
+# The bird's forward fall rests on its beak instead of burying it; its spread wings carry the other two.
+BIRD_VARIANTS = [DEATH_VARIANTS[0], ("death_forward", DEATH_TIMES, _rested_death(0, -1, BIRD_PARTS)), DEATH_VARIANTS[2]]
+# A person's shoulder is wider than DEATH_LIFT_M: the sideways fall is lifted so the lower arm lies on the ground.
+PLAYER_SIDE_LIFT_M = 0.15
+PLAYER_VARIANTS = DEATH_VARIANTS[:2] + [("death_side", DEATH_TIMES, {
+    **_death(2, 1), "Root:t": [(0, 0, 0), (0, PLAYER_SIDE_LIFT_M / 2, 0), (0, PLAYER_SIDE_LIFT_M, 0)]})]
+
+
+def _grounded_death(clips: list, variants: list) -> None:
     """Lift the plain `death` to rest on the ground too, then add the variants."""
     for name, _times, channels in clips:
         if name == "death":
             channels["Root:t"] = [(0, 0, 0), (0, DEATH_LIFT_M / 2, 0), (0, DEATH_LIFT_M, 0)]
-    clips.extend(DEATH_VARIANTS)
+    clips.extend(variants)
 
 
-for _clips in (PLAYER_CLIPS, WOLF_CLIPS, BIRD_CLIPS, SERPENT_CLIPS):
-    _grounded_death(_clips)
+for _clips, _variants in ((PLAYER_CLIPS, PLAYER_VARIANTS), (BIRD_CLIPS, BIRD_VARIANTS),
+                          (WOLF_CLIPS, _side_variants(WOLF_PARTS)), (SERPENT_CLIPS, _side_variants(SERPENT_PARTS))):
+    _grounded_death(_clips, _variants)
 
 # Phase 159 — one clip per fabric Gesture (`fabric/gameplay/gestures.js`), on the player rig only. Poses
 # (sit, sit_ground, lie_down, kneel) end in the held position and the runtime holds the last key; the
@@ -915,8 +942,8 @@ PLAYER_CLIPS.extend(WORK_CLIPS)
 # ---------------------------------------------------------------------------
 # `models/characters/bodies/<body>.glb.raw`: the two gender bodies of the creation presets
 # (fabric/gameplay/characters/appearances.js), skinned to HumanoidSkeleton with every player clip, like
-# player_rig. Chibi: about 1.1 m tall, a 0.40 m head (a third of the height), short limbs, big hands
-# and boots. `models/characters/heads/<head>.glb.raw`: the head alone, origin at the Head joint.
+# player_rig. Chibi: about 1.1 m tall, short limbs, big hands and boots. The head is modelled at
+# 0.40 m and drawn scaled to the fabric head ratio (Phase 379). `models/characters/heads/<head>.glb.raw`: the head alone, origin at the Head joint.
 # `models/characters/hair/<hair>.glb.raw`: one static mesh of boxes per hair style of
 # fabric/gameplay/characters/creation.js, origin at the Head joint, drawn from the style's `shape`.
 CHAR_DIR = OUT.parent / "characters"
@@ -1068,6 +1095,38 @@ def character_parts() -> dict:
     return out
 
 
+# Phase 378 — what a fully worked body leaves, one per fabric skeleton kind: a static heap of bones in the lying pose of
+# Phase 377 (on the right side, feet toward -X, head toward -Z), its lowest face on y = 0.
+def _bone_boxes() -> dict:
+    ribs = lambda z0, n, step, w, h: [((-w / 2, h / 2 + 0.05, z0 + i * step), (w, 0.03, 0.03)) for i in range(n)] + [
+        ((-w, h / 4 + 0.02, z0 + i * step), (0.03, h / 2, 0.03)) for i in range(n)]
+    quad = [((0.0, 0.04, -0.02), (0.06, 0.06, 0.82)),                                    # spine
+            ((0.03, 0.08, -0.56), (0.13, 0.13, 0.20)), ((0.0, 0.05, -0.70), (0.08, 0.07, 0.12)),   # skull, muzzle
+            ((0.0, 0.05, 0.36), (0.18, 0.09, 0.12)), ((0.0, 0.02, 0.56), (0.03, 0.03, 0.26))]      # pelvis, tail
+    quad += ribs(-0.24, 5, 0.09, 0.22, 0.18)
+    for z in (-0.32, -0.20, 0.30, 0.42):
+        quad += [((-0.26, 0.025, z), (0.26, 0.04, 0.04)), ((-0.50, 0.02, z + 0.03), (0.22, 0.03, 0.03))]
+    bird = [((0.0, 0.03, 0.04), (0.04, 0.05, 0.34)), ((0.01, 0.05, -0.24), (0.08, 0.08, 0.10)),
+            ((0.0, 0.03, -0.34), (0.03, 0.03, 0.10)),
+            ((-0.24, 0.02, 0.0), (0.40, 0.025, 0.03)), ((-0.40, 0.015, 0.14), (0.03, 0.02, 0.28)),
+            ((0.24, 0.02, 0.0), (0.40, 0.025, 0.03)), ((0.40, 0.015, 0.14), (0.03, 0.02, 0.28))]
+    bird += ribs(-0.06, 3, 0.07, 0.10, 0.10)
+    serpent = [((0.02, 0.06, -0.92), (0.14, 0.11, 0.20))]
+    for i in range(12):
+        z = -0.76 + i * 0.12
+        serpent += [((0.0, 0.03, z), (0.05, 0.05, 0.09)), ((-0.07, 0.05, z), (0.12, 0.02, 0.02)), ((-0.12, 0.03, z), (0.02, 0.05, 0.02))]
+    return {"QuadrupedSkeleton": quad, "BirdSkeleton": bird, "SerpentSkeleton": serpent}
+
+
+def carcass_bones() -> dict:
+    """{GLB path: bytes} for the bones of each creature skeleton kind."""
+    out = {}
+    for kind, boxes in _bone_boxes().items():
+        low = min(c[1] - s[1] / 2 for c, s in boxes)
+        out[OUT.parent / "carcass" / f"{kind}.glb.raw"] = build_static([((c[0], c[1] - low, c[2]), s) for c, s in boxes], "Bones")
+    return out
+
+
 LOOP_CLIPS = ("idle", "walk", "run", "fall")
 MIN_PEAK_DEGREES = 10.0
 RIGS = lambda: {"player": PLAYER_CLIPS, "wolf": WOLF_CLIPS, "bird": BIRD_CLIPS, "serpent": SERPENT_CLIPS}
@@ -1108,7 +1167,7 @@ if __name__ == "__main__":
         for line in found:
             print(line)
         sys.exit(1 if found else 0)
-    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **character_parts()}
+    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **carcass_bones(), **character_parts()}
     for path, data in outputs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

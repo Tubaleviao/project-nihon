@@ -41,6 +41,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.player_identity_assigned, _on_identity_assigned)
 	connect_bus(GameBus.inventory_synced, _on_inventory_synced)
 	connect_bus(GameBus.inventory_changed, _on_local_inventory_changed)
+	connect_bus(GameBus.dig_credit_synced, _on_credit_synced)   # Phase 370
 	connect_bus(GameBus.player_joined, _on_player_joined)
 	connect_bus(GameBus.player_left, _on_player_left)
 	connect_bus(GameBus.peer_disconnected, _forget_peer)
@@ -116,9 +117,25 @@ func _peer_of(player_id: String) -> int:
 ## What `player_id` holds in the pack, by the host's own record: item id -> count.
 func _contents_of(player_id: String) -> Dictionary:
 	if _is_local(player_id):
-		return root._inventory.get_contents() if root._inventory != null else {}
+		return _with_credit(player_id, root._inventory.get_contents() if root._inventory != null else {})
 	var inv: Node = root._registry.get_inventory(player_id) if root._registry.has_inventory(player_id) else null
-	return inv.get_contents() if inv != null else {}
+	return _with_credit(player_id, inv.get_contents() if inv != null else {})
+
+## Phase 370 — a material still placeable out of a broken item is held like one in the pack.
+func _with_credit(player_id: String, contents: Dictionary) -> Dictionary:
+	if root._voxel == null:
+		return contents
+	var credit: Dictionary = root._voxel.loose_credit("" if _is_local(player_id) else player_id)
+	if credit.is_empty():
+		return contents
+	var out := contents.duplicate()
+	for m in credit:
+		out[m] = maxi(int(out.get(m, 0)), 1)
+	return out
+
+func _on_credit_synced(owner_id: String, _slabs: Dictionary) -> void:
+	if not root._is_client:
+		_recheck(_local_id() if _is_local(owner_id) else owner_id)
 
 # ---------------------------------------------------------------------------
 # Host
@@ -208,6 +225,7 @@ func _on_inventory_synced(owner_id: String, contents: Dictionary, _durabilities:
 	if root._is_client:
 		return
 	var pid := _local_id() if _is_local(owner_id) else owner_id
+	contents = _with_credit(pid, contents)
 	var item := str(_held.get(pid, ""))
 	if item != "" and int(contents.get(item, 0)) < 1:
 		_hold(pid, "")

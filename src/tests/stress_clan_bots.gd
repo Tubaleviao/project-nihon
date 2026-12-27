@@ -9,6 +9,7 @@ extends Node
 
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const StressClanRules := preload("res://src/tests/stress_clan_rules.gd")
+const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 
 const FOUNDER := 0
 const OUTSIDER := 4
@@ -19,7 +20,7 @@ const SMITH_FERRITE := 6
 ## Most layers the smith digs looking for that Ferrite. Phase 320: 16, not 10: the dig starts at the surface, and
 ## Ferrite 16 blocks (2 m) down takes a few soil layers with bare hands (0.35 m brush) before the pick reaches it.
 const DIG_MAX := 16
-## Phase 300 — the work beat's soil digs (each about 6 Soil, 1.5 kg a unit: the mates still take the wood they chop):
+## Phase 300 — the work beat's soil digs (a shovelful each, Phase 370: about one Soil, 1.5 kg; the mates still take the wood they chop):
 ## per bot, the mason's (it then places all it dug, so Building tops its Mining), the spacing of one bot's spots and
 ## the rows (wider than a hands sphere and its blend), and the depths under the anchor a spot is aimed at, in order
 ## (deep enough that the whole sphere is in the topsoil, which is about 2 m at a newcomer spawn).
@@ -201,14 +202,15 @@ func run() -> void:
 	if opened and not held.is_empty():
 		var tid := str((live().get("world", {}).get("trade_ids", []) as Array).back())
 		# Phase 331: a trade is a request; the invited side accepts it to open the trade before anything is offered.
-		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })
 		await get_tree().create_timer(0.6).timeout
 		_slice(giver).send_trade("propose", { "trade_id": tid, "party": "x", "give": held, "want": {} })
 		await get_tree().create_timer(0.6).timeout
 		_slice(taker).send_trade("propose", { "trade_id": tid, "party": "x", "give": {}, "want": {} })
 		await get_tree().create_timer(0.6).timeout
-		_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x" })
-		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+		# Phase 382: the partner's offer revision each saw (the taker's offer of nothing never counts).
+		_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })
+		_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 1 })
 	var traded := await _until(func(): return _seen("trade"), 10.0)
 	_beat("trade", "host completed %d trade(s); offered %s; request opened %s" % [int(live().get("world", {}).get("trades", 0)), JSON.stringify(held), str(opened)], traded)
 	await _walk(giver, Vector2(giver_home.x, giver_home.z))
@@ -352,10 +354,9 @@ func run() -> void:
 	(bots[out] as Dictionary)["hold"] = true
 	await _walk(out, Vector2(out_home.x, out_home.z))   # back beside the clan's structure after the chest beat
 	var at4: Dictionary = (bots[out] as Dictionary)["anchor"]
-	var dig_at := WorldPos.normalized({ "chunk": at4["chunk"], "local": (at4["local"] as Vector3) + Vector3(-4.0, -0.5, 0.0) })
-	await _hold_work([[out, "block", "", dig_at]])
-	_slice(out).send_edit("mine", dig_at, Vector3.UP)
-	await get_tree().create_timer(1.0).timeout
+	# Phase 370: a shallow dig may cut less than one Soil, so it digs as the work beat does, deep enough to bank one.
+	await _hold_item(out, "StoneShovel")
+	await _dig_soil(out, 1)
 	var before: int = (live().get("refusals", []) as Array).size()
 	await _hold_item(out, "StoneHammer")
 	_slice(out).send_edit("place", WorldPos.normalized({ "chunk": at4["chunk"], "local": (at4["local"] as Vector3) + Vector3(4.0, 0.5, 0.0) }), Vector3.UP, "Soil")
@@ -461,8 +462,10 @@ func _build_with_dug(i: int) -> void:
 			mat = str(k)
 	var at: Dictionary = (bots[i] as Dictionary)["anchor"]
 	await _hold_item(i, "StoneHammer")
-	for k in range(maxi(most, 2)):
-		var pos := WorldPos.normalized({ "chunk": at["chunk"], "local": (at["local"] as Vector3) + Vector3(4.0, -0.5 + float(k) * 0.5, 1.0) })
+	# Phase 370: an item of soil lays many slabs, and the dig grew Mining by as many; posts of 20 stay under earth's one floor.
+	for k in range(clampi(most * VoxelDig.slabs_per_item(mat), 2, 36)):
+		var pos := WorldPos.normalized({ "chunk": at["chunk"],
+			"local": (at["local"] as Vector3) + Vector3(4.0 + float(k / 20), -0.5 + float(k % 20) * 0.5, 1.0) })
 		_slice(i).send_edit("place", pos, Vector3.UP, mat)
 		await get_tree().create_timer(0.4).timeout
 
@@ -574,14 +577,15 @@ func _gift(giver: int, taker: int, item: String, qty: int) -> void:
 	if ids.is_empty():
 		return
 	var tid := str(ids.back())
-	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })   # Phase 331: the invited side opens the trade
+	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })   # Phase 331: the invited side opens the trade
 	await get_tree().create_timer(0.6).timeout
 	_slice(giver).send_trade("propose", { "trade_id": tid, "party": "x", "give": { item: qty }, "want": {} })
 	await get_tree().create_timer(0.6).timeout
 	_slice(taker).send_trade("propose", { "trade_id": tid, "party": "x", "give": {}, "want": {} })
 	await get_tree().create_timer(0.6).timeout
-	_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x" })
-	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x" })
+	# Phase 382: the partner's offer revision each saw (the taker's offer of nothing never counts).
+	_slice(giver).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 0 })
+	_slice(taker).send_trade("accept", { "trade_id": tid, "party": "x", "seen_rev": 1 })
 	await get_tree().create_timer(1.0).timeout
 
 ## Walk bot `i` (held on its anchor) to ground point `goal` (x, z in metres) at 4 m/s, under the host's foot cap,

@@ -22,6 +22,8 @@ extends Node
 ##   handle_intent(text, player_id)    — host: act on one speaker's line
 ##   is_admin(player_id) -> bool
 ##   open_input() / is_typing() / lines() -> Array
+const Gathered := preload("res://src/chat/gathered.gd")
+const GameSettings := preload("res://src/core/game_settings.gd")
 const ChatCommands := preload("res://src/core/chat_commands.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
@@ -108,6 +110,7 @@ func _ready() -> void:
 	GameBus.chat_posted.connect(_on_chat_posted)
 	GameBus.chat_compose_requested.connect(open_input)
 	GameBus.system_message.connect(_on_system_message)
+	GameBus.items_gathered.connect(_on_items_gathered)
 	GameBus.locale_changed.connect(_on_locale_changed)
 	GameBus.player_left.connect(_on_player_left)
 	GameBus.player_joined.connect(_on_player_joined)
@@ -879,6 +882,11 @@ func _on_system_message(key: String, args: Array, target_id: String) -> void:
 	if target_id != "" and not _is_local(target_id):
 		return
 	_add_msg(I18n.sanitize_msg(key, args))
+
+## Phase 372 — what this machine's own player gathered, one line per work, unless the setting is off.
+func _on_items_gathered(player_id: String, _work: String, items: Dictionary, dropped: Dictionary) -> void:
+	if Gathered.is_local(player_id, player_registry) and bool(GameSettings.get_value("gather_lines")):
+		_add_msg(Gathered.message(items, dropped))
 
 func _on_locale_changed(_locale: String) -> void:
 	if _field != null:

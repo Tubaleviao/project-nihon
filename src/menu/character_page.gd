@@ -73,7 +73,7 @@ func open_create() -> void:
 	screen.menu_mode = true
 	screen.closable = true
 	screen.visual_builder = func(c: Dictionary) -> Node3D:
-		return doll._make_visual("creation_doll", doll.deserialize_appearance(doll.creation_recipe(c)))["root"]
+		return doll.build_avatar("creation_doll", doll.deserialize_appearance(doll.creation_recipe(c)))["root"]
 	screen.palette = doll.palette_color
 	screen.created.connect(save_creation)
 	screen.back_requested.connect(cancel_create)

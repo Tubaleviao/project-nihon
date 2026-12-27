@@ -16,6 +16,7 @@ const I18n := preload("res://src/core/i18n.gd")
 const SettlementSlice := preload("res://src/settlement/settlement_slice.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const ChunkRecords := preload("res://src/terrain/chunk_records.gd")
+const UiIcons := preload("res://src/ui/ui_icons.gd")
 const MapMath := preload("res://src/ui/map_math.gd")
 const MapTiles := preload("res://src/ui/map_tiles.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
@@ -30,6 +31,10 @@ const NET_REACH := 8
 const COARSE_STEP := 3
 ## A waypoint within this many pixels of the cursor is the one a right-click deletes.
 const PICK_PX := 10.0
+## Phase 376 — an own station's icon on the map, and the bed's colour.
+const OWN_ICON_PX := 18.0
+const ITEM_ICON := "icons/items/%s.png.raw"
+const BED_COLOR := Color(1.0, 0.55, 0.65)
 ## A left press that moves less than this many pixels is a click, not a drag.
 const CLICK_PX := 4.0
 ## Samples across the view used to find which part of each face the globe shows.
@@ -45,6 +50,11 @@ const SEAM := Color(0.0, 0.0, 0.0, 0.35)
 var minimap: Node = null
 var terrain_slice: Node = null
 var player_slice: Node = null
+## Phase 376 — `() -> [{ type, item, pos, bed }]`: the local player's own stations and bed (StationWiring.own_places).
+var own_places: Callable = Callable()
+## `() -> Array` that changes when `own_places` does (cheap: asked every frame the map is open).
+var own_places_rev: Callable = Callable()
+
 ## Phase 125 — the waystone network; attuned stones are drawn and a click on one travels there.
 var waystone_slice: Node = null
 ## Phase 140 — settlement claims: each claim's border is a circle on the map, the player's own in a warmer colour.
@@ -370,6 +380,9 @@ func hover_text(offset: Vector2) -> String:
 	var hit := waypoint_at(offset)
 	if hit >= 0:
 		text = I18n.t("map.delete_hint", [str(minimap.get_waypoints()[hit]["name"]), text])
+	var own := own_place_at(offset)
+	if own != "":
+		text = "%s\n%s" % [own, text]
 	return text
 
 ## "X 1234  Y -567": whole metres (Y is the world Z axis).
@@ -424,7 +437,8 @@ func _process(_delta: float) -> void:
 ## player's exact position, which moves every frame), the records and the world. Unequal => redraw.
 func redraw_signature() -> Array:
 	var rev: int = minimap.revealed_revision() if minimap != null and minimap.has_method("revealed_revision") else 0
-	return [rev, _player_pixel(), ChunkRecords.revision(), _world_seed()]
+	return [rev, _player_pixel(), ChunkRecords.revision(), _world_seed(),
+		own_places_rev.call() if own_places_rev.is_valid() else []]
 
 ## The player's marker in whole pixels from the window centre; (-1 << 30) when it is not on screen or unknown.
 func _player_pixel() -> Vector2i:
@@ -838,13 +852,14 @@ func _draw_markers(sz: Vector2) -> void:
 			draw_circle(origin + s["pos"], 4.0, Color.WHITE)
 	var home := home_marker(sz)
 	if not home.is_empty():
-		_draw_marker(origin, home, "Home", Color(1.0, 0.8, 0.2), Color(1.0, 0.9, 0.5))
+		_draw_marker(origin, home, I18n.t("map.home"), Color(1.0, 0.8, 0.2), Color(1.0, 0.9, 0.5))
 	if waystone_slice != null:
 		for id in waystone_slice.attuned(_local_id()):
 			var wm := marker_for(waystone_slice.exact_pos(str(id)), sz)
 			if not wm.is_empty():
-				_draw_marker(origin, wm, "Waystone", Color(0.8, 0.5, 1.0), Color(0.9, 0.75, 1.0))
+				_draw_marker(origin, wm, station_label("waystone"), Color(0.8, 0.5, 1.0), Color(0.9, 0.75, 1.0))
 	_draw_claims(origin)
+	_draw_own_places(origin, sz)
 	if minimap != null and minimap.has_method("get_waypoints"):
 		for w in minimap.get_waypoints():
 			var m := marker_for(w["pos"], sz)
@@ -887,6 +902,47 @@ func _draw_claims(origin: Vector2) -> void:
 		var col := Color(1.0, 0.6, 0.2, 0.9) if str(c["id"]) == mine else Color(0.9, 0.3, 0.3, 0.8)
 		draw_arc(origin + centre["pos"], maxf(r, 3.0), 0.0, TAU, 48, col, 2.0)
 		draw_string(ThemeDB.fallback_font, origin + centre["pos"] + Vector2(6, -6), SettlementSlice.display_name(c), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+
+## A station's name as a label: the catalog holds it for the middle of a sentence.
+static func station_label(type: String) -> String:
+	var n := I18n.content("station", type)
+	return n.left(1).to_upper() + n.substr(1)
+
+## Phase 376 — one marker per own station and the bed, for a window of `sz`: { type, item, bed, name, inside, pos,
+## distance, angle }. The map draws what is inside it; the bed also has an arrow at the edge toward it.
+func own_markers(sz: Vector2) -> Array:
+	var out: Array = []
+	if not own_places.is_valid():
+		return out
+	for p: Dictionary in own_places.call():
+		var m := marker_for(p["pos"], sz)
+		if m.is_empty():
+			continue
+		out.append(m.merged({ "type": p["type"], "item": p["item"], "bed": p["bed"], "name": station_label(str(p["type"])) }))
+	return out
+
+func _draw_own_places(origin: Vector2, sz: Vector2) -> void:
+	for m: Dictionary in own_markers(sz):
+		if not m["inside"]:
+			if m["bed"]:
+				_draw_marker(origin, m, str(m["name"]), BED_COLOR, BED_COLOR)
+			continue
+		var at: Vector2 = origin + m["pos"]
+		draw_circle(at, OWN_ICON_PX * 0.5 + 2.0, BED_COLOR if m["bed"] else Color(0.1, 0.12, 0.16, 0.85))
+		var tex: Texture2D = UiIcons.load_icon(ITEM_ICON % str(m["item"]))
+		if tex != null:
+			draw_texture_rect(tex, Rect2(at - Vector2.ONE * OWN_ICON_PX * 0.5, Vector2.ONE * OWN_ICON_PX), false)
+
+## The own station or bed whose marker is under `offset`: its name, else "".
+func own_place_at(offset: Vector2) -> String:
+	var best := ""
+	var best_d := PICK_PX
+	for m: Dictionary in own_markers(size):
+		var d: float = (m["pos"] as Vector2).distance_to(offset)
+		if m["inside"] and d <= best_d:
+			best_d = d
+			best = str(m["name"])
+	return best
 
 func _draw_marker(origin: Vector2, m: Dictionary, label: String, fill: Color, text_col: Color) -> void:
 	var font := ThemeDB.fallback_font

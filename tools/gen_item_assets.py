@@ -76,10 +76,16 @@ MATERIAL_COLORS = {
     "Snow": (226, 234, 240),
 }
 
+# Parts that give off light (Phase 380). A model with one has a surface per part, named after it.
+GLOW_PARTS = {"coal"}
+EMBER = (255, 112, 32)
+GLOW_INK = "ember"   # the icon ramp of a part that glows as embers
+OWN_GLOW = {"Aethermite", "Lumenfite", "Voidite"}
+
 # Archetype -> maximum AABB size (x, y, z) in metres at scale 1.
 ARCHETYPE_BOUNDS = {
-    "pick": (0.12, 0.80, 0.60), "axe": (0.10, 0.80, 0.40), "sword": (0.20, 0.75, 0.08),
-    "longsword": (0.22, 1.15, 0.10), "knife": (0.06, 0.40, 0.08), "saw": (0.10, 0.55, 0.14), "bow": (0.10, 1.15, 0.35), "shield": (0.60, 0.60, 0.12),
+    "pick": (0.12, 0.80, 0.60), "axe": (0.10, 0.80, 0.40), "sword": (0.08, 0.75, 0.20),
+    "longsword": (0.08, 1.15, 0.22), "knife": (0.06, 0.40, 0.08), "saw": (0.10, 0.55, 0.14), "bow": (0.10, 1.15, 0.35), "shield": (0.60, 0.60, 0.12),
     "helmet": (0.40, 0.40, 0.40), "chestplate": (0.70, 0.60, 0.35), "cloak": (0.70, 0.90, 0.20),
     "ingot": (0.30, 0.12, 0.16), "shard": (0.20, 0.34, 0.20), "dust": (0.30, 0.14, 0.30),
     "plank": (0.14, 0.06, 0.60), "block": (0.34, 0.34, 0.34), "orb": (0.25, 0.30, 0.25),
@@ -229,30 +235,36 @@ def _shifted(tris, d):
 # Archetypes: (shape parts, seed rng) -> {part: triangles}, grip at the origin.
 # ---------------------------------------------------------------------------
 def _pick(rng):
-    return {"handle": cylinder(1, -0.1, 0.55, (0, 0), 0.025, n=6),
-            "head": prism(2, -0.14, 0.14, (0, 0.53), (0.025, 0.035))
-            + prism(2, 0.14, 0.26, (0, 0.53), (0.025, 0.035), (0.008, 0.008))
-            + prism(2, -0.26, -0.14, (0, 0.53), (0.008, 0.008), (0.025, 0.035))}
+    """A shaft with a swollen foot and a long head whose two points droop."""
+    arms = []
+    for sgn in (1, -1):
+        arms += beam((0, 0.50, sgn * 0.05), (0, 0.49, sgn * 0.16), 0.018) + beam((0, 0.49, sgn * 0.15), (0, 0.455, sgn * 0.25), 0.010)
+    return {"handle": cylinder(1, -0.04, 0.54, (0, 0), 0.016, 0.019, n=6) + cylinder(1, -0.06, -0.03, (0, 0), 0.022, n=6),
+            "head": prism(1, 0.465, 0.53, (0, 0), (0.055, 0.026)) + arms}
 
 
 def _axe(rng):
-    return {"handle": cylinder(1, -0.1, 0.55, (0, 0), 0.025, n=6),
-            "head": prism(2, 0.0, 0.2, (0, 0.47), (0.016, 0.05), (0.01, 0.12))
-            + prism(2, -0.07, 0.0, (0, 0.5), (0.02, 0.04))}
+    """A slim shaft with a swollen foot; the head flares from the eye to the edge, a short poll behind."""
+    return {"handle": cylinder(1, -0.06, 0.50, (0, 0), 0.018, 0.016, n=6) + cylinder(1, -0.08, -0.05, (0, 0), 0.023, n=6),
+            "head": prism(1, 0.39, 0.48, (0, 0), (0.035, 0.026)) + prism(2, 0.03, 0.17, (0, 0.43), (0.018, 0.035), (0.004, 0.09))
+            + prism(2, -0.06, -0.03, (0, 0.435), (0.02, 0.03))}
 
 
 def _blade_weapon(length):
+    """A sword: pommel, hand-long grip, cross guard and a blade that narrows to its point; the edge is on +Z."""
     def build(rng):
-        return {"grip": cylinder(1, -0.1, 0.08, (0, 0), 0.02, n=6),
-                "blade": prism(0, -0.08, 0.08, (0.095, 0), (0.015, 0.02))
-                + prism(1, 0.11, length - 0.1, (0, 0), (0.008, 0.03))
-                + prism(1, length - 0.1, length, (0, 0), (0.008, 0.03), (0.004, 0.004))}
+        half = 0.022 + 0.012 * length
+        return {"grip": cylinder(1, -0.07, 0.055, (0, 0), 0.015, n=6) + cylinder(1, -0.10, -0.07, (0, 0), 0.024, 0.02, n=6),
+                "blade": prism(2, -0.09, 0.09, (0, 0.065), (0.016, 0.012))
+                + prism(1, 0.077, length - 0.09, (0, 0), (half, 0.008), (half * 0.8, 0.006))
+                + prism(1, length - 0.09, length, (0, 0), (half * 0.8, 0.006), (0.002, 0.002))}
     return build
 
 
 def _knife(rng):
-    return {"grip": cylinder(1, -0.08, 0.06, (0, 0), 0.02, n=6),
-            "blade": prism(1, 0.06, 0.26, (0, 0), (0.006, 0.025), (0.003, 0.004))}
+    return {"grip": cylinder(1, -0.06, 0.045, (0, 0), 0.015, 0.013, n=6),
+            "blade": prism(1, 0.045, 0.14, (0.004, 0), (0.021, 0.006), (0.019, 0.005))
+            + prism(1, 0.14, 0.20, (0.004, 0), (0.019, 0.005), (0.002, 0.002))}
 
 
 def _saw(rng):
@@ -402,13 +414,16 @@ def _lockpick(rng):
 
 
 def _shovel(rng):
-    return {"handle": cylinder(1, -0.1, 0.7, (0, 0), 0.022, n=6),
-            "head": prism(1, 0.68, 0.9, (0, 0), (0.012, 0.07), (0.008, 0.05))}
+    """A long shaft with a cross handle, a socket and a dished blade that narrows to its lip."""
+    return {"handle": cylinder(1, -0.10, 0.52, (0, 0), 0.017, n=6) + prism(0, -0.055, 0.055, (-0.11, 0), (0.014, 0.014)),
+            "head": prism(1, 0.48, 0.56, (0, 0), (0.022, 0.024), (0.012, 0.05)) + prism(1, 0.56, 0.70, (0, 0), (0.010, 0.075))
+            + prism(1, 0.70, 0.78, (0, 0), (0.010, 0.075), (0.004, 0.03))}
 
 
 def _hammer(rng):
-    return {"handle": cylinder(1, -0.08, 0.4, (0, 0), 0.02, n=6),
-            "head": prism(2, -0.08, 0.08, (0, 0.4), (0.035, 0.04))}
+    """A short shaft and a heavy head: a square face in front, a tapering peen behind."""
+    return {"handle": cylinder(1, -0.07, 0.36, (0, 0), 0.017, 0.015, n=6),
+            "head": prism(2, -0.02, 0.085, (0, 0.34), (0.034, 0.038)) + prism(2, -0.095, -0.02, (0, 0.34), (0.03, 0.008), (0.034, 0.034))}
 
 
 def _stick(rng):
@@ -449,15 +464,24 @@ def _workbench(rng):
 
 
 def _forge(rng):
-    """Forge: a squat stone hearth with a chimney at the back and a fire of logs in its pit."""
-    body = prism(1, 0.0, 0.5, (0.02, 0), (0.33, 0.42)) + prism(1, 0.5, 0.58, (0.18, 0), (0.15, 0.36)) \
-        + prism(1, 0.5, 1.1, (-0.22, 0), (0.12, 0.16), (0.07, 0.1))
-    fuel = []
-    for k in range(3):
-        ang = k * math.pi / 3
-        c, s_ = math.cos(ang), math.sin(ang)
-        fuel += beam((-0.14 * c, 0.56, 0.04 - 0.1 * s_), (0.14 * c, 0.56, 0.04 + 0.1 * s_), 0.03)
-    return {"body": body, "fuel": fuel}
+    """Forge: a stone hearth with a round firepot of glowing coals under a tapering hood and chimney, an anvil
+    on its stump beside it and a bellows blowing in from the back (Phase 380)."""
+    pot = (0.02, -0.14)   # z, x of the fire
+    hearth = prism(1, 0.0, 0.08, (-0.02, -0.14), (0.32, 0.28)) + prism(1, 0.08, 0.44, (-0.02, -0.14), (0.29, 0.25)) \
+        + cylinder(1, 0.44, 0.54, pot, 0.19, 0.23, 10)
+    coal = cylinder(1, 0.53, 0.56, pot, 0.19, 0.17)
+    for z, x, r in ((0.09, -0.20, 0.06), (0.08, -0.07, 0.055), (-0.05, -0.13, 0.065), (0.02, -0.15, 0.05)):
+        coal += bipyramid((x, 0.575, z), [r] * 4, 0.05, 0.03, rng)
+    hood = prism(1, 0.44, 0.78, (-0.28, -0.14), (0.05, 0.22)) \
+        + prism(1, 0.76, 0.94, (-0.09, -0.14), (0.24, 0.26), (0.10, 0.11)) \
+        + prism(1, 0.94, 1.1, (-0.09, -0.14), (0.10, 0.11), (0.07, 0.08))
+    anvil = prism(1, 0.0, 0.22, (0.16, 0.29), (0.10, 0.09), (0.08, 0.07)) \
+        + prism(1, 0.22, 0.32, (0.16, 0.29), (0.05, 0.04)) + prism(1, 0.32, 0.40, (0.14, 0.29), (0.12, 0.055)) \
+        + prism(2, 0.26, 0.35, (0.29, 0.37), (0.04, 0.03), (0.01, 0.01))
+    bellows = prism(1, 0.0, 0.26, (-0.17, 0.33), (0.08, 0.04)) \
+        + prism(0, 0.18, 0.42, (0.36, -0.17), (0.04, 0.05), (0.13, 0.13)) \
+        + prism(0, 0.08, 0.20, (0.36, -0.17), (0.025, 0.025))
+    return {"hearth": hearth, "hood": hood, "anvil": anvil, "bellows": bellows, "coal": coal}
 
 
 def _desk(rng):
@@ -497,7 +521,7 @@ def _workshop(rng):
 
 
 ARCHETYPES = {
-    "pick": _pick, "axe": _axe, "sword": _blade_weapon(0.58), "longsword": _blade_weapon(0.9),
+    "pick": _pick, "axe": _axe, "sword": _blade_weapon(0.52), "longsword": _blade_weapon(0.74),
     "knife": _knife, "saw": _saw, "bow": _bow,
     "shield": _shield, "helmet": _helmet, "chestplate": _chestplate, "cloak": _cloak, "ingot": _ingot,
     "shard": _shard, "dust": _dust, "plank": _plank, "block": _block, "orb": _orb, "tablet": _tablet,
@@ -536,7 +560,61 @@ def _linear_byte(c: int) -> int:
     return min(255, max(0, round(x * 255)))
 
 
-def build_glb(built) -> bytes:
+def glow_color(material: str) -> tuple:
+    """Linear 0..1 light of a glowing part: a magic fuel burns in its own colour, any other as embers."""
+    return tuple(round(_linear_byte(c) / 255.0, 4) for c in (MATERIAL_COLORS[material] if material in OWN_GLOW else EMBER))
+
+
+def _split_surfaces(built, blob):
+    """One primitive and one named material per part, so a part can glow: -> (primitives, accessors, materials)."""
+    primitives, accessors, materials = [], [], []
+    for part, material, tris in built:
+        glows = part in GLOW_PARTS
+        rgba = bytes([_linear_byte(c) for c in (EMBER if glows and material not in OWN_GLOW else MATERIAL_COLORS[material])] + [255])
+        pos, nor = [], []
+        for a, b, c in tris:
+            n = _norm(_cross(_sub(b, a), _sub(c, a)))
+            for p in (a, b, c):
+                pos.extend(p)
+                nor.extend(_r5(v) for v in n)
+        count, first = len(pos) // 3, len(accessors)
+        views = [
+            blob.add(struct.pack("<%df" % len(pos), *pos), 34962, 12),
+            blob.add(struct.pack("<%df" % len(nor), *nor), 34962, 12),
+            blob.add(rgba * count, 34962, 4),
+            blob.add(struct.pack("<%dH" % count, *range(count)), 34963),
+        ]
+        accessors += [
+            {"bufferView": views[0], "componentType": 5126, "count": count, "type": "VEC3",
+             "min": [min(pos[i::3]) for i in range(3)], "max": [max(pos[i::3]) for i in range(3)]},
+            {"bufferView": views[1], "componentType": 5126, "count": count, "type": "VEC3"},
+            {"bufferView": views[2], "componentType": 5121, "normalized": True, "count": count, "type": "VEC4"},
+            {"bufferView": views[3], "componentType": 5123, "count": count, "type": "SCALAR"},
+        ]
+        primitives.append({"attributes": {"POSITION": first, "NORMAL": first + 1, "COLOR_0": first + 2},
+                           "indices": first + 3, "mode": 4, "material": len(materials)})
+        mat = {"name": part, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0}}
+        if glows:
+            mat["emissiveFactor"] = list(glow_color(material))
+        materials.append(mat)
+    return primitives, accessors, materials
+
+
+def build_glb(built, grip=(0, 0, 0)) -> bytes:
+    if any(part in GLOW_PARTS for part, _, _ in built):
+        blob = Blob()
+        primitives, accessors, materials = _split_surfaces(built, blob)
+        return _glb({
+            "asset": {"version": "2.0", "generator": "gen_item_assets.py"},
+            "scene": 0,
+            "scenes": [{"nodes": [0]}],
+            "nodes": [{"name": "Item", "children": [1, 2]}, {"name": "Model", "mesh": 0}, {"name": "grip", **({"translation": list(grip)} if any(grip) else {})}],
+            "meshes": [{"name": "Item", "primitives": primitives}],
+            "materials": materials,
+            "buffers": [{"byteLength": len(blob.data)}],
+            "bufferViews": blob.views,
+            "accessors": accessors,
+        }, blob)
     positions, normals, colors, indices = [], [], [], []
     for _part, material, tris in built:
         rgba = bytes([_linear_byte(c) for c in MATERIAL_COLORS[material]] + [255])
@@ -561,7 +639,7 @@ def build_glb(built) -> bytes:
         "asset": {"version": "2.0", "generator": "gen_item_assets.py"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "Item", "children": [1, 2]}, {"name": "Model", "mesh": 0}, {"name": "grip"}],
+        "nodes": [{"name": "Item", "children": [1, 2]}, {"name": "Model", "mesh": 0}, {"name": "grip", **({"translation": list(grip)} if any(grip) else {})}],
         "meshes": [{"name": "Item", "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2},
                                                      "indices": 3, "mode": 4}]}],
         "buffers": [{"byteLength": len(blob.data)}],
@@ -588,7 +666,7 @@ SUN = _norm((-0.5, 0.6, 0.62))   # view space: from the top left, towards the vi
 
 def ramp(material):
     """(outline, shadow, base, highlight) sRGB for a material."""
-    base = MATERIAL_COLORS[material]
+    base = EMBER if material == GLOW_INK else MATERIAL_COLORS[material]
     out = lambda k: tuple(min(255, round(c * k)) for c in base)  # noqa: E731
     high = tuple(round(c + (255 - c) * 0.4) for c in base)
     return (out(0.3), out(0.62), base, high)
@@ -603,7 +681,9 @@ def _view(p):
 
 def render_icon(built) -> bytes:
     tris = []  # (view points, band-ramp index, part material)
-    for _part, material, ts in built:
+    for part, material, ts in built:
+        if part in GLOW_PARTS and material not in OWN_GLOW:
+            material = GLOW_INK
         for t in ts:
             v = [_view(p) for p in t]
             n = _norm(_cross(_sub(v[1], v[0]), _sub(v[2], v[0])))
@@ -712,6 +792,11 @@ def _validate(items: dict) -> None:
                 sys.exit(f"{item_id}: material {material} has no palette colour in gen_item_assets.py")
 
 
+def _grip_point(shape: dict) -> tuple:
+    """Where the palm holds the model (the fabric's `grip.at`), at the shape's scale."""
+    return tuple(_r5(v * shape.get("scale", 1)) for v in shape.get("grip", {}).get("at", (0, 0, 0)))
+
+
 def outputs(items: dict) -> dict:
     """relative path -> bytes for every generated file."""
     _validate(items)
@@ -721,7 +806,7 @@ def outputs(items: dict) -> dict:
         tris = sum(len(t) for _, _, t in built)
         if tris > MAX_TRIS:
             sys.exit(f"{item_id}: {tris} tris, budget is {MAX_TRIS}")
-        files[MODEL_DIR / f"{item_id}.glb.raw"] = build_glb(built)
+        files[MODEL_DIR / f"{item_id}.glb.raw"] = build_glb(built, _grip_point(shape))
         if item_id in VARIANT_ITEMS:
             for n in range(1, VARIANTS + 1):
                 files[MODEL_DIR / f"{item_id}_v{n}.glb.raw"] = files[MODEL_DIR / f"{item_id}.glb.raw"]

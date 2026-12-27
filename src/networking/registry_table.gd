@@ -2,7 +2,7 @@ extends RefCounted
 ## Phase 298 — a registry's table of public servers. Pure (clock passed in), so the suite drives every rule.
 ##
 ## A heartbeat arrives from `source_ip` (the TCP connection's peer, never the body). Its entry, keyed by
-## (source IP, game port), is listed only after the host at that IP answered a status query on the heartbeat's status
+## (source IP, game port, host key), is listed only after the host at that IP answered a status query on the heartbeat's status
 ## port (`probe_due` → the registry's prober → `probe_sent` / `probe_answered`), so a heartbeat cannot list someone
 ## else's IP: only the machine at the source address can answer at it. The answer must name the heartbeat's game
 ## port. A listed entry that changes its status port is unlisted and probed again. Every later heartbeat of a listed
@@ -21,8 +21,12 @@ extends RefCounted
 ## probe's nonce (`probe_answered`'s `verified`), so a copied entry replayed from another address is never listed.
 ## Entries also arrive by gossip from other registries (`offer_gossip`, then `take_gossip` on a verify budget): such an
 ## entry is back-probed from here before it is listed, re-probed every interval, refreshed only when a newer sequence
-## number arrives, and dropped after GOSSIP_TTL_MS without one or at its first unanswered probe. Gossip never replaces
-## an entry of another host key; a heartbeat does (the host re-keyed), and is probed again.
+## number arrives, and dropped after GOSSIP_TTL_MS without one or at its first unanswered probe.
+##
+## Phase 392 — the entry signs the address it is listed at, which must be the heartbeat's source ("address" otherwise):
+## the back-probe alone let a relay be listed for someone else's server, by replaying its entry and passing the probe
+## and its signed answer on. Sequence numbers and entries are per host key: another key's entry at the same address and
+## port never touches a server's, and is listed only if that key answers there itself.
 
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const ServerStatus := preload("res://src/networking/server_status.gd")
@@ -92,17 +96,20 @@ static func bucket(ip: String) -> String:
 	return ":".join(PackedStringArray(out)) + "::/64"
 
 ## A heartbeat `msg` (decoded JSON) from `source_ip`. Returns {ok: true, listed} or {ok: false, code}:
-## "malformed", "bad_signature", "stale", "rate_limited", "address_full", "registry_full".
+## "malformed", "address", "bad_signature", "stale", "rate_limited", "address_full", "registry_full".
 func heartbeat(source_ip: String, msg: Dictionary, now_ms: int) -> Dictionary:
 	var hb := RegistryWire.decode_heartbeat(msg)
 	if hb.is_empty() or not source_ip.is_valid_ip_address():
 		return { "ok": false, "code": "malformed" }
+	source_ip = NetAddress.canonical_ip(source_ip)
 	var b := bucket(source_ip)
 	if not _admit(b, now_ms):
 		return { "ok": false, "code": "rate_limited" }
-	var key := RegistryWire.entry_key(source_ip, int(hb["game_port"]))
+	if str(hb["address"]) != source_ip:
+		return { "ok": false, "code": "address" }
+	var key := RegistryWire.entry_key(source_ip, int(hb["game_port"]), str(hb["key"]))
 	var e: Dictionary = entries.get(key, {})
-	if not e.is_empty() and str(e["entry"]["key"]) == str(hb["key"]) and int(hb["seq"]) <= int(e["entry"]["seq"]):
+	if not e.is_empty() and int(hb["seq"]) <= int(e["entry"]["seq"]):
 		return { "ok": false, "code": "stale" }
 	if not verify_entry.call(hb):
 		return { "ok": false, "code": "bad_signature" }
@@ -114,11 +121,11 @@ func heartbeat(source_ip: String, msg: Dictionary, now_ms: int) -> Dictionary:
 		e = _new_entry(source_ip, b, hb)
 		entries[key] = e
 		_pending += 1
-	elif int(e["status_port"]) != int(hb["status_port"]) or str(e["entry"]["key"]) != str(hb["key"]):
+	elif int(e["status_port"]) != int(hb["status_port"]):
 		if bool(e["listed"]):
 			if _pending >= MAX_PENDING:
 				return { "ok": false, "code": "registry_full" }
-			e["listed"] = false   # a new status port or key answers for itself before the entry is listed again
+			e["listed"] = false   # a new status port answers for itself before the entry is listed again
 			_pending += 1
 			version += 1
 		e["probe_state"] = "due"
@@ -175,11 +182,11 @@ func take_gossip(now_ms: int, budget: int) -> int:
 	var taken := 0
 	while budget > 0 and not _gossip_queue.is_empty():
 		var g: Dictionary = _gossip_queue.pop_front()
-		var ip := str(g["ip"])
-		var key := RegistryWire.entry_key(ip, int(g["game_port"]))
+		var ip := str(g["address"])
+		var key := RegistryWire.entry_key(ip, int(g["game_port"]), str(g["key"]))
 		var e: Dictionary = entries.get(key, {})
-		if not e.is_empty() and (str(e["entry"]["key"]) != str(g["key"]) or int(g["seq"]) <= int(e["entry"]["seq"])):
-			continue   # another host's entry is never replaced by gossip; an old one changes nothing
+		if not e.is_empty() and int(g["seq"]) <= int(e["entry"]["seq"]):
+			continue   # an old entry changes nothing
 		if e.is_empty() and (count_for(ip) >= MAX_PER_ADDRESS or entries.size() >= MAX_ENTRIES or _pending >= MAX_PENDING):
 			continue
 		budget -= 1
@@ -281,8 +288,12 @@ func listed() -> Array:
 			out.append(e)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a["players"]) > int(b["players"]) if int(a["players"]) != int(b["players"]) \
-			else RegistryWire.entry_key(a["ip"], a["game_port"]) < RegistryWire.entry_key(b["ip"], b["game_port"]))
+			else label(a) < label(b))
 	return out.slice(0, RegistryWire.MAX_LIST)
+
+## An entry as the log names it: "ip|game port".
+static func label(e: Dictionary) -> String:
+	return "%s|%d" % [str(e["ip"]), int(e["game_port"])]
 
 func pending_count() -> int:
 	return _pending

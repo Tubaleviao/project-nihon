@@ -13,6 +13,7 @@ extends RefCounted
 ## One hold lays one tile, timed `layingSeconds` of the surface that would be laid. The wire is one `block_changed`
 ## ("pave", the tile's point, up, the material).
 
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
@@ -161,7 +162,7 @@ func apply_wire(position: Vector3, _normal: Vector3, material: String, level: in
 	var probe: Dictionary = s._resolve_edit_tile("place", position, Vector3.UP, {})
 	var tile: Vector2i = probe["tile"]
 	var top := position.y
-	if s.get_runs_at_tile(tile).is_empty() or top - s.STEP_HEIGHT < s.BEDROCK_DEPTH:
+	if not VoxelConsts.edit_height_ok(top) or s.get_runs_at_tile(tile).is_empty() or top - s.STEP_HEIGHT < s.BEDROCK_DEPTH:   # Phase 398
 		return { "applied": false }
 	_write(tile, top - s.STEP_HEIGHT, top, material, level)
 	var xz: Vector2 = probe["xz"]

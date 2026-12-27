@@ -32,6 +32,31 @@ module.exports = {
     },
   }),
 
+  // ─── CookedFish ───────────────────────────────────────────────────────────
+  CookedFish: defineEntity({
+    tags: ['item'],
+    description: 'A fish roasted over a hearth. Mends far more than a raw one, and any catch will do.',
+    goal: 'The reward for carrying a catch home to a hearth (Phase 341)',
+    fields: {
+      id:        { type: 'uuid', primaryKey: true },
+      condition: { type: 'enum', values: DURABILITY_STATES },
+      weight:    { type: 'decimal', description: 'kg per fish', defaultValue: 0.6 },
+      rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
+      stackable: { type: 'boolean', description: 'True; cooked fish stack', defaultValue: true },
+      shape: itemShape({ archetype: 'rations', parts: { body: 'Thornwood', wrap: 'Sand' } }),
+      durability: { type: 'integer', description: 'Freshness; hits 0 when spoiled', defaultValue: 100 },
+    },
+    relations: {},
+    stateMachine: consumableStateMachine(),
+    behaviors: {
+      degrade: {
+        description: 'Cooked fish spoils over real time, like any food',
+        rules: ['A cold-cellar structure halves the spoiling rate', 'A spoiled fish cannot be eaten'],
+        auth: { roles: ['maintainer'] },
+      },
+    },
+  }),
+
   // ─── AlchemyPotion ────────────────────────────────────────────────────────
   AlchemyPotion: defineEntity({
     tags: ['item'],

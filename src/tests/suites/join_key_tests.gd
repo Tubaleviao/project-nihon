@@ -16,6 +16,12 @@ func register() -> void:
 	_run_test("join key: replayed, expired, foreign, other-host, in-use and oversized proofs are refused", _test_refusals)
 	_run_test("join key: failed attempts are rate-limited per address", _test_rate_limit)
 	_run_test("join key: no intent of a peer is read before its key handshake", _test_unkeyed_dropped)
+	_run_test("join key (389): junk types open no receive channel, before or after the handshake", _test_channels_bounded)
+	_run_test("join key (389): an idle connection is dropped at its deadline, a joined one never", _test_deadlines)
+	_run_test("join key (389): a second join on one connection is ignored", _test_one_join)
+	_run_test("join key (389): keyed connections that never join cannot fill the server", _test_unjoined_cap)
+	_run_test("join key (389): the other clients are told that a player left", _test_peer_left)
+	_run_test("join key (389): the gate's packet types are the router's", _test_gate_types)
 	_run_test("join key: every refusal reason has a catalog key in en and pt_BR", _test_reason_keys)
 	_run_test("join key: a pre-Phase-228 id binds once to the first key, then is refused", _test_legacy_migration)
 	_run_test("join key: the roster keeps an account's key across a save", _test_roster_keys)
@@ -210,6 +216,144 @@ func _test_unkeyed_dropped() -> void:
 	GameBus.player_join_intent.disconnect(on_join)
 	n.free()
 	Diag.quiet = was_quiet
+
+const ConnGate := preload("res://src/networking/conn_gate.gd")
+
+func _test_channels_bounded() -> void:
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	var n := _host()
+	for i in 50:
+		n._accept_c2h(5, JSON.stringify({ "type": "junk_%d" % i, "seq": 0 }))
+		n._accept_c2h(5, JSON.stringify({ "type": "chat_intent", "seq": i }))
+	assert_eq(n._recv_seen.size(), 0, "before the handshake neither junk nor an intent opens a channel")
+	_key_peer(n, 5)
+	for i in 50:
+		n._accept_c2h(5, JSON.stringify({ "type": "junk_%d" % i, "seq": 0 }))
+	assert_eq(n._recv_seen.size(), 0, "after it junk still opens none")
+	assert_true(ConnGate.tracks("chat_intent", true) and not ConnGate.tracks("chat_intent", false), "a known type is tracked once the peer is known")
+	assert_true(ConnGate.tracks("key_hello", false), "the handshake's own types always are")
+	# Review: the window never pruned below its frontier, so a countdown from -1 kept every number it was sent.
+	for i in 50:
+		n._accept_c2h(5, JSON.stringify({ "type": "look_request", "seq": -1 - i }))
+	for bad: Variant in [[1], {}, "7", null, 1e300]:
+		n._accept_c2h(5, JSON.stringify({ "type": "look_request", "seq": bad }))
+	assert_eq(n._recv_seen.size(), 0, "a negative, huge or non-numeric sequence number opens no channel")
+	assert_true(ConnGate.seq_ok({}) and ConnGate.seq_ok({ "seq": 0 }) and ConnGate.seq_ok({ "seq": 65535.0 }), "a client's own numbers pass")
+	n._role = n.Role.CLIENT
+	n._rpc_c2h(JSON.stringify({ "type": "look_request", "seq": 0 }).to_utf8_buffer())
+	assert_eq(n._recv_seen.size(), 0, "and only a host reads client packets")
+	n.free()
+	Diag.quiet = was_quiet
+
+func _test_deadlines() -> void:
+	var gate := ConnGate.new()
+	for peer in [2, 3, 4]:
+		gate.opened(peer, 1000)
+	var keyed := func(peer: int) -> bool: return peer != 2
+	var joined := func(peer: int) -> bool: return peer == 4
+	var hs := int(ConnGate.HANDSHAKE_SECONDS * 1000.0)
+	assert_eq(gate.overdue(1000 + hs - 1, keyed, joined), [], "nobody is dropped before the deadline")
+	assert_eq(gate.overdue(1000 + hs, keyed, joined), [2], "the peer that proved no key is")
+	gate.closed(2)
+	assert_eq(gate.overdue(1000 + int(ConnGate.JOIN_SECONDS * 1000.0), keyed, joined), [3], "a keyed peer that never joins goes at the join deadline")
+	gate.closed(3)
+	assert_eq(gate.overdue(1 << 40, keyed, joined), [], "a joined peer is never dropped")
+	gate.opened(6, 1000)
+	gate.clear()
+	assert_eq(gate.overdue(1 << 40, keyed, joined), [], "a stopped host's connections are not chased by its next session")
+
+func _test_unjoined_cap() -> void:
+	var gate := ConnGate.new()
+	gate.set_slots(20)
+	assert_eq(gate.unjoined_limit, 10, "half the slots")
+	gate.set_slots(12)
+	assert_eq(gate.unjoined_limit, ConnGate.MIN_UNJOINED, "never fewer than the floor")
+	gate.set_slots(8)
+	assert_eq(gate.unjoined_limit, 7, "but a small server keeps a slot free")
+	gate.set_slots(1)
+	assert_eq(gate.unjoined_limit, 1, "and never none")
+	gate.set_slots(12)
+	var keyed := func(_peer: int) -> bool: return true
+	var joined := func(_peer: int) -> bool: return false
+	for i in ConnGate.MIN_UNJOINED + 2:
+		gate.opened(2 + i, 1000 + i)
+	var wait := int(ConnGate.CROWDED_SECONDS * 1000.0)
+	assert_eq(gate.overdue(1000 + wait - 1, keyed, joined), [], "a fresh crowd is left alone")
+	assert_eq(gate.overdue(1001 + wait, keyed, joined), [2, 3], "then the oldest over the cap go")
+	gate.closed(2)
+	gate.closed(3)
+	assert_eq(gate.overdue(1 << 18, keyed, joined), [], "and nobody at or under it")
+	# Peer 20 is the oldest and alone at its address; the crowd after it shares one.
+	var crowd := ConnGate.new()
+	crowd.set_slots(12)
+	crowd.opened(20, 0)
+	for i in ConnGate.MIN_UNJOINED:
+		crowd.opened(21 + i, 1000 + i)
+	var from := func(peer: int) -> String: return "player" if peer == 20 else "crowd"
+	assert_eq(crowd.overdue(wait, keyed, joined, from), [], "a young crowd does not cost the older player their slot")
+	assert_eq(crowd.overdue(1000 + wait, keyed, joined, from), [21], "the crowded address pays")
+
+func _test_peer_left() -> void:
+	var host := _host()
+	var sent := MemoryTransport.new([5, 6, 7])
+	host.set_transport(sent)
+	for peer in [5, 6]:
+		host.set_player_id(peer, "player_%d" % peer)
+	sent.outbox.clear()   # binding announces each identity
+	host._on_peer_disconnected(7)
+	assert_eq(sent.outbox, [], "a connection that never joined had no body to remove")
+	sent.connected = [6, 7]
+	host._on_peer_disconnected(5)
+	var left := { "type": "peer_left", "peer": 5 }
+	assert_eq(sent.outbox, [{ "peer_id": 6, "payload": left }, { "peer_id": 7, "payload": left }],
+		"the others are told, one still on the character screens included")
+	host.free()
+	var client := NetworkingSlice.new()
+	client._role = NetworkingSlice.Role.CLIENT
+	var gone: Array = []
+	var on_gone := func(peer: int) -> void: gone.append(peer)
+	GameBus.peer_disconnected.connect(on_gone)
+	for bad: Variant in [1, 0, -3, "5", null]:
+		client._route_h2c({ "type": "peer_left", "peer": bad })
+	client._route_h2c({ "type": "peer_left", "peer": 5.0 })
+	assert_eq(gone, [5], "the client runs its departed-peer cleanup, never for the host's id")
+	GameBus.peer_disconnected.disconnect(on_gone)
+	client.free()
+
+func _test_one_join() -> void:
+	var n := _host()
+	var joins: Array = []
+	var on_join := func(peer: int, _c: String) -> void: joins.append(peer)
+	GameBus.player_join_intent.connect(on_join)
+	_key_peer(n, 5)
+	var join := { "type": "join_intent", "protocol": n._m3.ServerStatus.PROTOCOL_VERSION, "game_version": n._m3.ServerStatus.game_version() }
+	n._route_c2h(5, join)
+	n._route_c2h(5, join)
+	assert_eq(joins, [5, 5], "a join that bound nobody may be asked again")
+	n.set_player_id(5, "player_x")
+	n._route_c2h(5, join)
+	assert_eq(joins, [5, 5], "a joined peer's join is ignored")
+	assert_eq(n._m2.gate.repeat_joins, 1, "and counted")
+	GameBus.player_join_intent.disconnect(on_join)
+	n.free()
+
+func _test_gate_types() -> void:
+	var src := FileAccess.get_file_as_string("res://src/networking/net_packets.gd")
+	var body := src.substr(src.find("func _route_c2h("))
+	body = body.substr(body.find("match ptype:"))
+	body = body.substr(0, body.find("\nfunc "))
+	var arm := RegEx.create_from_string("(?m)^\\t\\t((?:\"[a-z_]+\"(?:, )?)+):")
+	var name := RegEx.create_from_string("\"([a-z_]+)\"")
+	var routed: Array = []
+	for m in arm.search_all(body):
+		for t in name.search_all(m.get_string(1)):
+			routed.append(t.get_string(1))
+	assert_true(routed.size() > 40, "the router's arms are read (%d)" % routed.size())
+	for t: String in routed:
+		assert_true(t in ConnGate.TYPES or t in ConnGate.PRE_KEY_TYPES, "%s is a known type" % t)
+	for t: String in ConnGate.TYPES:
+		assert_true(t in routed, "%s is routed" % t)
 
 func _test_reason_keys() -> void:
 	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)
