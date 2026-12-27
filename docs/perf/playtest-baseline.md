@@ -20,7 +20,7 @@ The gate is the **p95 process time**, not the wall frame time: CI renders with l
 inflates the frame but not the process time. The source of truth is `docs/perf/playtest-budget.json`;
 the table below mirrors it (a suite test checks they agree).
 
-- The bot exits 1 when a step's p95 process time is over `budget × 1.25 ×` the machine's scale (below).
+- The bot exits 1 when a step's p95 process time is over `budget × 1.25`, for walk and craft also `×` the machine's scale (below).
 - CI runs the bot 3 times with `--playtest-no-budget` and `tools/check_playtest_budget.py` gates the
   **median** of the three p95s against the same limit, so one noisy run on a shared runner
   does not fail an unrelated PR. It also fails when `native_builder` is not `true`.
@@ -28,7 +28,7 @@ the table below mirrors it (a suite test checks they agree).
 
 ## Budget table
 
-Target for every step: p95 process time ≤ 16 ms. The gate is the budget × 1.25 × the runner's scale (next section).
+Target for every step: p95 process time ≤ 16 ms. The gate is the budget × 1.25, for walk and craft also × the runner's scale (below).
 
 | Step | Budget p95 process (ms) | Target (ms) | Measured, normal runners (ms) | Measured, slow runners (ms) |
 |---|---|---|---|---|
@@ -45,7 +45,8 @@ crossing (84–106 ms against 125–144 ms, nothing between).
 
 `history` in the budget file has an entry for every value each number has had: the date, the new value and the cause.
 CI's `tools/check_budget_history.js` fails when a number differs from its last entry, when an entry has no cause, and,
-on a pull request, when an entry already on `main` was changed. "The runner was slow" is no longer a cause: the scale
+on a pull request, when an entry already on its base was changed. Taking a budget or a scaled step out needs an entry
+with `"to": null`. "The runner was slow" is no longer a cause: the scale
 takes care of that. Before raising a budget, find what the step does more of (`--playtest-profile`).
 
 ### The runner's scale (Phase 393)
@@ -53,7 +54,7 @@ takes care of that. Before raising a budget, find what the step does more of (`-
 GitHub hands out several CPU models under one label. Every bot run times a fixed workload that runs no game code
 (`src/tests/runner_calibration.gd`: script-shaped work on dictionaries, vectors and a sort; the fastest of 12 rounds,
 taken at the start and the end of the run) and writes it to the report as `calibration_ms`. The gate multiplies the
-process budgets by the median of the three runs' times over `calibration.reference_ms`, clamped between `min_scale`
+budgets of the steps in `calibration.steps` (walk and craft) by the median of the three runs' times over `calibration.reference_ms`, clamped between `min_scale`
 (1.0) and `max_scale` (1.6). A report without the time, or made by another version of the workload, fails the gate.
 
 | Runner CPU | Workload alone (ms) | In the bot (ms) | Scale |
@@ -70,7 +71,8 @@ Those are 16 jobs that ran the workload alone and 10 that ran the bot's `create`
 machine's measurements usually differ by 1–3%.
 On slow runners walk and craft read about 1.5 times the normal runners' median and the full-detail worker time 1.4
 times, so the scale follows the machine. It is not clamped below 1 on a fast runner, because fight's worst frames are
-no shorter there. The flight gates are ratios inside one run and are not scaled; the edit-to-visible
+no shorter there. The fight budget is not scaled at all: slow runners read it at 13.9–21.2 ms, inside the normal
+runners' range, so a scale would only hide a regression. The flight gates are ratios inside one run and are not scaled; the edit-to-visible
 limit is what a player should see, so it is not scaled either.
 
 This replaces the two-speed table (PR #980), which told runners apart by the full-detail chunk build: a change that slowed

@@ -14,13 +14,13 @@ The CI gates have drifted: the timing gate measures the runner (budgets raised t
 
 **Done**
 - Timing: every bot run times a fixed workload without game code (`src/tests/runner_calibration.gd`, `calibration_ms` in
-  the report) and `tools/check_playtest_budget.py` scales the frame budgets by it. It replaces PR #980's two-speed table.
+  the report) and `tools/check_playtest_budget.py` scales the walk and craft budgets by it (fight does not follow the machine). It replaces PR #980's two-speed table.
   The craft budget came back from 24 to 18 ms. The December rise is explained in `docs/perf/playtest-baseline.md`.
 - Every budget value has a `history` entry with its cause; `tools/check_budget_history.js` (CI) refuses a change without
   one, or a pull request that rewrites an old entry.
 - `check_roadmap.js`: Phase 401 replaced the tables with one spec file per phase, so there are no rows left to parse and
-  the 356–358 contradiction went with them. The check fails on no phases at all, open or done, and on a phase both open
-  and done. "Done means merged into `main`" is a standing rule in `docs/roadmap/README.md`.
+  the 356–358 contradiction went with them. The check fails when the open folder is missing or empty, when the
+  history holds no phase, and on a phase both open and done. "Done means merged into `main`" is a standing rule in `docs/roadmap/README.md`.
 - `check_gate_health.sh` counts a cancelled or timed-out job as red, with a self-test on canned runs. The macOS job of
   issue #963 no longer exists (PR #977). The release matrix has `fail-fast: false`.
 - `check_followups.sh` leaves out issues labelled `human-verification`.

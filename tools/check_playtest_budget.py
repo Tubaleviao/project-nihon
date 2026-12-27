@@ -10,8 +10,9 @@ shared runner does not fail an unrelated PR. Also fails when the native builder 
 
 Phase 393: GitHub hands out runners of several speeds, and a slow one reads walk and craft at 1.5x a fast one on
 the same commit. Every run times a fixed workload that uses no game code (`calibration_ms`,
-src/tests/runner_calibration.gd), and the process budgets are multiplied by the runs' median of it over the budget
-file's `calibration.reference_ms`, within `min_scale` and `max_scale`. A report without it, or one made by another
+src/tests/runner_calibration.gd), and the budgets of the steps in `calibration.steps` are multiplied by the runs' median of it over the budget
+file's `calibration.reference_ms`, within `min_scale` and `max_scale`. Fight is not among them: it reads no slower on a slow runner, so scaling it would
+only let a regression through. A report without it, or one made by another
 version of the workload, fails: a budget may only change with an entry in `history` (tools/check_budget_history.js).
 
 Phase 189: also fails when the median over the runs of the flight step's collision and contents ms per
@@ -69,7 +70,7 @@ def runner_scale(reports, budgets):
         return 1.0, [f"{len(bad)} of {len(reports)} reports have no calibration time of version {table['version']}"]
     ms, ref = statistics.median(r["calibration_ms"] for r in reports), float(table["reference_ms"])
     scale = min(max(ms / ref, float(table["min_scale"])), float(table["max_scale"]))
-    line = f"runner: calibration {ms:.2f} ms (reference {ref:.2f} ms), budgets x{scale:.2f}"
+    line = f"runner: calibration {ms:.2f} ms (reference {ref:.2f} ms), budgets of {', '.join(table['steps'])} x{scale:.2f}"
     print(line)
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::notice title=Runner calibration::{line}")
@@ -88,7 +89,7 @@ def check(reports, budgets):
             failures.append(f"step {step} is in no report")
             continue
         med = statistics.median(p95s)
-        limit = budget * HEADROOM * scale
+        limit = budget * HEADROOM * (scale if step in budgets[CALIBRATION_KEY]["steps"] else 1.0)
         print(f"{step}: median p95 process {med:.1f} ms of {len(p95s)} runs "
               f"(budget {budget} ms, limit {limit:.1f} ms on this runner)")
         if med > limit:
@@ -239,16 +240,18 @@ def self_test():
         if (not check_edit_visible(reports, table)) != ok:
             print(f"self-test: the edit-to-visible gate got '{name}' wrong")
             bad += 1
-    def steps(walk, craft, cal, version=1):
+    def steps(walk, craft, cal, version=1, fight=20):
         return {"native_builder": True, "calibration_ms": cal, "calibration_version": version, "steps": [
-            {"step": "walk", "process_ms": {"p95": walk}}, {"step": "craft", "process_ms": {"p95": craft}}]}
-    speeds = {"walk": 18, "craft": 18, "history": [], CALIBRATION_KEY: {
-        "version": 1, "reference_ms": 4.0, "min_scale": 1.0, "max_scale": 1.6}}
+            {"step": "walk", "process_ms": {"p95": walk}}, {"step": "craft", "process_ms": {"p95": craft}},
+            {"step": "fight", "process_ms": {"p95": fight}}]}
+    speeds = {"walk": 18, "craft": 18, "fight": 23, "history": [], CALIBRATION_KEY: {
+        "version": 1, "reference_ms": 4.0, "min_scale": 1.0, "max_scale": 1.6, "steps": ["walk", "craft"]}}
     speed_cases = [
         ("a reference runner inside its budgets", [steps(18, 16, 4.0)] * 3, True),
         ("a slow runner, everything 1.4x slower", [steps(25, 23, 5.6)] * 3, True),
         ("a reference runner at the slow runner's times", [steps(25, 23, 4.0)] * 3, False),
         ("a slow runner with a real regression", [steps(25, 40, 5.6)] * 3, False),
+        ("a slow runner with a slower fight, which the scale does not excuse", [steps(25, 23, 5.6, fight=35)] * 3, False),
         ("one slow calibration of three", [steps(18, 30, 5.6), steps(18, 30, 4.0), steps(18, 30, 4.0)], False),
         ("a runner over the largest scale", [steps(40, 20, 40.0)] * 3, False),
         ("a fast runner is not held to less than the budget", [steps(22, 20, 2.0)] * 3, True),

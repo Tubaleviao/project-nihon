@@ -248,8 +248,8 @@ are there), and on a pull request labelled `perf`. Label a PR that touches the h
 tooling) so a regression fails the PR and not `main` after the merge. The clan loop's verdict is about the game's rules,
 not the machine, so it also runs on every pull request that touches gameplay code, without the label.
 
-The playtest's frame budgets are relative to the runner: each run times a fixed calibration workload and the gate scales
-the budgets by it. A budget changes only with an entry and a cause in its `history`
+The playtest's walk and craft budgets are relative to the runner: each run times a fixed calibration workload and the gate scales
+them by it. A budget changes only with an entry and a cause in its `history`
 ([docs/perf/playtest-baseline.md](perf/playtest-baseline.md)).
 
 ## Wiki site

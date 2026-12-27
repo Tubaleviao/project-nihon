@@ -277,6 +277,7 @@ func _test_playtest_budget_gate() -> void:
 	assert_eq(RunnerCalibration.scale(INF, cal), 1.0, "a run that never calibrated is not scaled")
 	var scaled: Dictionary = RunnerCalibration.scaled(table, ref * 1.5)
 	assert_true(is_equal_approx(float(scaled["walk"]), float(table["walk"]) * 1.5), "a step's budget is scaled")
+	assert_eq(scaled["fight"], table["fight"], "fight's is not: a slow runner does not slow it")
 	assert_eq(scaled["edit_visible"], table["edit_visible"], "the edit-to-visible target is not")
 	assert_eq(Bot.budget_failures(steps, { "calibration": cal, "history": table["history"] }), [], "the tables are not read as steps")
 

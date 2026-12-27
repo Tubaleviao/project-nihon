@@ -301,7 +301,8 @@ jobs:
     name: Clan loop (four bots found a clan, specialize, trade and build)
     # Phase 202 — a dedicated server and headless bots, no display. Fails on any missing beat or world-record check.
     needs: scope
-    if: needs.scope.outputs.clan == 'true'
+    # Skipped only when `scope` says so: a failed or lost `scope` job must not skip it silently.
+    if: ${{ !cancelled() && needs.scope.outputs.clan != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -583,11 +584,12 @@ jobs:
     # always(): it reports failed jobs too; skipped on a pull request without the perf label, where at most the clan
     # loop ran.
     if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf'))
-    needs: [native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
+    needs: [scope, native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
     runs-on: ubuntu-latest
     steps:
       - name: Write the job results to the job summary
         env:
+          R_SCOPE: ${{ needs.scope.result }}
           R_NATIVE: ${{ needs.native-linux.result }}
           R_WAN_BAD: ${{ needs.net-harness-wan-bad.result }}
           R_WAN_BR: ${{ needs.net-harness-wan-br.result }}
@@ -606,6 +608,7 @@ jobs:
             echo
             echo "| Job | Result |"
             echo "| --- | --- |"
+            row "Which functional scenarios this change needs" "$R_SCOPE"
             row "Native builder (linux)" "$R_NATIVE"
             row "Two-client network harness under wan_bad" "$R_WAN_BAD"
             row "Network harness under wan_br with the native builder (Phase 263)" "$R_WAN_BR"

@@ -685,7 +685,7 @@ func _test_gate_health_wired() -> void:
 		assert_true(ci.contains("tools/" + check), "CI runs tools/%s" % check)
 	assert_false(_workflow_live("release.yml").contains("fail-fast: true"), "no release matrix cancels its other legs")
 	var perf := _workflow_live("perf.yml")
-	assert_true(perf.contains("needs.scope.outputs.clan == 'true'") and perf.contains("- \"docs/perf/**\""), "the clan loop runs by scope, the budgets run their gates")
+	assert_true(perf.contains("!cancelled() && needs.scope.outputs.clan != 'false'") and perf.contains("- \"docs/perf/**\""), "the clan loop runs by scope, the budgets run their gates")
 	var dev := FileAccess.get_file_as_string("res://docs/DEVELOPMENT.md")
 	assert_true(dev.contains("fails three times on `main`"), "docs/DEVELOPMENT.md states the flake rule")
 

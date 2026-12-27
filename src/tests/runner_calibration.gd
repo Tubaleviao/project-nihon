@@ -33,12 +33,14 @@ static func sample() -> float:
 static func report_fields() -> Dictionary:
 	return { "calibration_ms": _best_ms, "calibration_version": VERSION }
 
-## The per-step budgets of `budgets` for a machine whose round took `ms`; the tables beside them are untouched.
+## The per-step budgets of `budgets` for a machine whose round took `ms`: only the steps named in `calibration.steps`
+## follow the machine (fight reads no slower on a slow runner); the rest and the tables are untouched.
 static func scaled(budgets: Dictionary, ms: float) -> Dictionary:
-	var by := scale(ms, budgets.get("calibration", {}))
+	var table: Dictionary = budgets.get("calibration", {})
+	var by := scale(ms, table)
 	var out := budgets.duplicate()
-	for key in budgets:
-		if budgets[key] is float or budgets[key] is int:
+	for key in table.get("steps", []):
+		if budgets.get(key) is float or budgets.get(key) is int:
 			out[key] = float(budgets[key]) * by
 	return out
 

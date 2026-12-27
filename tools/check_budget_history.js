@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Phase 393: a playtest budget changes only with a recorded cause. Every number of docs/perf/playtest-budget.json
-// has a `history` list of { date, key, to, cause }; the last entry of a number is its value today.
+// has a `history` list of { date, key, to, cause }; the last entry of a number is its value today, or null once it is gone.
+// A step the runner's scale applies to is `calibration.steps.<step>`, 1.
 //   node tools/check_budget_history.js                check the file, then prove the check rejects bad ones
 //   node tools/check_budget_history.js --base <file>  also: <file>'s history (the pull request's base) is kept as it was
 const fs = require('fs');
@@ -14,7 +15,9 @@ function tracked(b) {
   const out = {};
   for (const [k, v] of Object.entries(b)) if (typeof v === 'number') out[k] = v;
   for (const [k, v] of Object.entries((b.edit_visible || {}).frames || {})) out[`edit_visible.${k}`] = v;
+  if (b.edit_visible) out['edit_visible.target_fps'] = b.edit_visible.target_fps;
   for (const k of ['reference_ms', 'min_scale', 'max_scale']) out[`calibration.${k}`] = (b.calibration || {})[k];
+  for (const k of (b.calibration || {}).steps || []) out[`calibration.steps.${k}`] = 1;
   return out;
 }
 
@@ -29,7 +32,7 @@ function check(b, base) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) errors.push(`${at}: no date`);
     else if (e.date < date) errors.push(`${at}: older than the entry before it`);
     else date = e.date;
-    if (typeof e.to !== 'number') errors.push(`${at}: "to" is not a number`);
+    if (typeof e.to !== 'number' && e.to !== null) errors.push(`${at}: "to" is not a number or null`);
     if (typeof e.cause !== 'string' || e.cause.trim().length < MIN_CAUSE) errors.push(`${at}: no cause`);
     last[e.key] = e.to;
   });
@@ -37,6 +40,9 @@ function check(b, base) {
   for (const [k, v] of Object.entries(now)) {
     if (typeof v !== 'number') errors.push(`${k}: missing`);
     else if (last[k] !== v) errors.push(`${k} is ${v} but its history ends at ${last[k]}: add an entry with the cause`);
+  }
+  for (const [k, v] of Object.entries(last)) {
+    if (v !== null && !(k in now)) errors.push(`${k} is gone or not a number but its history ends at ${v}: add an entry with "to": null and the cause`);
   }
   if (base && Array.isArray(base.history)) {
     base.history.forEach((e, i) => {
@@ -50,10 +56,10 @@ function selfTest() {
   const cause = 'PR #1: the walk step draws more creatures';
   const good = () => ({
     walk: 18,
-    calibration: { version: 1, reference_ms: 4, min_scale: 1, max_scale: 2 },
+    calibration: { version: 1, reference_ms: 4, min_scale: 1, max_scale: 2, steps: ['walk'] },
     edit_visible: { target_fps: 60, frames: { mine: 2 } },
     history: [['walk', 16], ['walk', 18], ['edit_visible.mine', 2], ['calibration.reference_ms', 4],
-      ['calibration.min_scale', 1], ['calibration.max_scale', 2]].map(([key, to]) => ({ date: '2026-01-02', key, to, cause })),
+      ['calibration.min_scale', 1], ['calibration.max_scale', 2], ['edit_visible.target_fps', 60], ['calibration.steps.walk', 1]].map(([key, to]) => ({ date: '2026-01-02', key, to, cause })),
   });
   const cases = [
     ['a recorded budget', () => {}, null],
@@ -64,6 +70,11 @@ function selfTest() {
     ['a lower reference, which raises every limit', b => { b.calibration.reference_ms = 2; }, /reference_ms is 2/],
     ['a looser edit target', b => { b.edit_visible.frames.mine = 9; }, /edit_visible\.mine is 9/],
     ['a new step with no entry', b => { b.gather = 5; }, /gather is 5/],
+    ['a budget removed with no entry', b => { delete b.walk; }, /walk is gone/],
+    ['a budget turned into text', b => { b.walk = '18'; }, /walk is gone/],
+    ['a budget removed with a cause', b => { delete b.walk; b.history.push({ date: '2026-01-03', key: 'walk', to: null, cause }); }, null],
+    ['a lower target rate, which loosens the edit limit', b => { b.edit_visible.target_fps = 30; }, /target_fps is 30/],
+    ['one more scaled step', b => { b.calibration.steps.push('fight'); }, /steps\.fight is 1/],
     ['entries out of order', b => { b.history[5].date = '2025-01-01'; }, /older than/],
     ['no history', b => { delete b.history; }, /no history/],
   ];

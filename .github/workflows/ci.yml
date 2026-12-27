@@ -437,6 +437,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a pull request's merge commit and its base, for the budget history check
 
       - uses: actions/setup-node@v4
         with:
@@ -678,8 +680,8 @@ jobs:
           # On a pull request the base's entries must still be there, word for word.
           args=()
           if [ -n "$BASE_REF" ]; then
-            git fetch -q --depth=1 origin "$BASE_REF"
-            git show FETCH_HEAD:docs/perf/playtest-budget.json > "$RUNNER_TEMP/base-budget.json"
+            # The merge commit's own base parent, not the branch's tip: main may have gained entries since.
+            git show HEAD^1:docs/perf/playtest-budget.json > "$RUNNER_TEMP/base-budget.json"
             args=(--base "$RUNNER_TEMP/base-budget.json")
           fi
           node tools/check_budget_history.js "${args[@]}"
