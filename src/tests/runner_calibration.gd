@@ -1,0 +1,47 @@
+extends RefCounted
+class_name RunnerCalibration
+## Phase 393 — how fast this machine is, from a fixed workload that runs no game code. The playtest bot times it
+## in its own process and writes it to the report (`calibration_ms`); `tools/check_playtest_budget.py` scales the
+## frame budgets by it, so the timing gate judges the code and not the runner GitHub handed out.
+##
+## The workload must never change without measuring `calibration.reference_ms` again (docs/perf/playtest-budget.json):
+## bump `VERSION`, which the budget file repeats and the gate compares.
+
+const VERSION := 1
+const ROUNDS := 12         ## the fastest round counts: a stall or a busy neighbour only ever adds time
+const ENTITIES := 600
+const PASSES := 6
+const CHECKSUM := 598439   ## what one round returns: a different sum is a different workload
+
+## Milliseconds of the fastest round.
+static func measure(rounds: int = ROUNDS) -> float:
+	var best := INF
+	for i in maxi(1, rounds):
+		var t := Time.get_ticks_usec()
+		workload()
+		best = minf(best, float(Time.get_ticks_usec() - t) / 1000.0)
+	return best
+
+## The shape of a frame's script work: dictionaries of entities, vector steps, distance checks, a sort, string keys.
+static func workload() -> int:
+	var entities := {}
+	for i in ENTITIES:
+		entities["e%d" % i] = { "pos": Vector3(i % 37, 0.0, i % 41), "speed": 1.0 + float(i % 5), "seen": 0 }
+	var centre := Vector3(18.0, 0.0, 20.0)
+	for p in PASSES:
+		for id in entities:
+			var e: Dictionary = entities[id]
+			var to: Vector3 = centre - (e["pos"] as Vector3)
+			if to.length_squared() > 100.0:
+				e["pos"] = (e["pos"] as Vector3) + to.normalized() * float(e["speed"]) * 0.05
+			else:
+				e["seen"] = int(e["seen"]) + 1
+	var order: Array = entities.keys()
+	order.sort_custom(func(a: String, b: String) -> bool:
+		var sa := int(entities[a]["seen"])
+		var sb := int(entities[b]["seen"])
+		return sa > sb or (sa == sb and a < b))
+	var total := 0
+	for i in order.size():
+		total = (total * 31 + int(entities[order[i]]["seen"]) * (i + 1)) % 1000003
+	return total
