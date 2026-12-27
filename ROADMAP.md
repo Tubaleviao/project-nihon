@@ -22,7 +22,7 @@ issues are open. Burn them down first (fix, fold into the next phase, or close w
 
 ## Phase index
 
-Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
+Phases 1–225, 227, 228, 230, 232, 234, 235, 236, 238–245, 247–250, 252–258, 259–276, 281–283, 289, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 347, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 277, 368, 369, 383, 382, 341, 398, 400, 384, 385, 386, 388, 387, 370, 371, 372, 374, 373, 375, 377, 379, 380, 378, 376, 381, 389, 391, 392 are done (200 and 201 were aborted). Their specs and acceptance criteria, and the
 introductions of the arcs they belonged to, are archived in
 [docs/roadmap-history/](docs/roadmap-history/README.md).
 
@@ -40,25 +40,24 @@ work in order.
 | Priority | Phase | Title |
 |---|---|---|
 | 1 | 390 | Shared state stays bounded |
-| 2 | 392 | A server list you can trust |
-| 3 | 393 | Gates that gate |
-| 4 | 394 | Keys and handshakes, hardened |
-| 5 | 395 | Traders see their pack after a trade |
-| 6 | 396 | Lockpicking XP from a chest you own (owner's call) |
-| 7 | 397 | Client strings are throttled and parsed safely |
-| 8 | 399 | Workflow hygiene |
-| 9 | 344 | Moderation: kick, ban by key, mute, and an audit log |
-| 10 | 338 | Farming: tilled soil, seeds and a harvest |
-| 11 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
-| 12 | 348 | Creatures keep hours: day, night and dusk activity |
-| 13 | 350 | Light in the dark: torches, campfires and lanterns |
-| 14 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
-| 15 | 345 | Blocking players and letters to offline friends |
-| 16 | 346 | Rebind every control from the controls window |
-| 17 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
-| 18 | 352 | Husbandry: tamed animals that stay, breed and give |
-| 19 | 351 | Signs: placed boards that carry a short text |
-| 20 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
+| 2 | 393 | Gates that gate |
+| 3 | 394 | Keys and handshakes, hardened |
+| 4 | 395 | Traders see their pack after a trade |
+| 5 | 396 | Lockpicking XP from a chest you own (owner's call) |
+| 6 | 397 | Client strings are throttled and parsed safely |
+| 7 | 399 | Workflow hygiene |
+| 8 | 344 | Moderation: kick, ban by key, mute, and an audit log |
+| 9 | 338 | Farming: tilled soil, seeds and a harvest |
+| 10 | 342 | Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership |
+| 11 | 348 | Creatures keep hours: day, night and dusk activity |
+| 12 | 350 | Light in the dark: torches, campfires and lanterns |
+| 13 | 343 | Bows that shoot: arrows, a host-simulated flight and Archery XP |
+| 14 | 345 | Blocking players and letters to offline friends |
+| 15 | 346 | Rebind every control from the controls window |
+| 16 | 349 | Accessibility: interface scale, sound captions and colour-safe markers |
+| 17 | 352 | Husbandry: tamed animals that stay, breed and give |
+| 18 | 351 | Signs: placed boards that carry a short text |
+| 19 | 251 | A human playtest: what would make the game fun (a standing checkpoint, when the owner has time) |
 
 Why this order:
 
@@ -3203,6 +3202,8 @@ The placer stays the owner after leaving a clan, and picking the chest up spills
 ## Phase 392 — A server list you can trust
 
 Listings carry unsigned addresses, so a relay host can list itself for someone else's server and see or lag every joiner; and a malicious registry, or someone on its plaintext connection, can crowd a server out with junk entries carrying a higher sequence number. Review of 2026-12-22, issues #959, #966.
+
+**Done (2026-12-22).** A server's signed entry names the address it is listed at (`nihon-entry-v2`). The registry refuses a heartbeat whose signed address is not its source, and gossip and the client drop an entry given anywhere else, so a relay that replays a server's entry and passes its status answers on is not listed. The host asks its registries which address they see it at and signs its machine's own address or the one most of them name; `--public-address` settles it. Registry entries and sequence numbers are per host key, and the client keeps the newest entry per key and address family from each registry and tries them in turn, so junk entries hide no server. Hosts, registries and clients must be updated together.
 
 - A listing carries its address signed by the server's host key; sequence numbers are per key; the client checks the fingerprint it reaches against the listing.
 

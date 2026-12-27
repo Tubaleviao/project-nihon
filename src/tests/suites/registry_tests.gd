@@ -17,6 +17,7 @@ const MainMenu := preload("res://src/menu/main_menu.gd")
 const BootWiring := preload("res://src/core/boot_wiring.gd")
 const MenuWiring := preload("res://src/menu/menu_wiring.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const NetAddress := preload("res://src/networking/net_address.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
 
 const KEYS := ["menu.join.tab_direct", "menu.public.tab", "menu.public.filter", "menu.public.hide_full",
@@ -56,7 +57,7 @@ var _seq_counter: int = 1000
 ## A signed-entry wire form ({entry, sig}) with a fake signature and a fresh sequence number unless `seq` is given.
 func _signed(game_port: int = 7000, status_port: int = 7001, fields: Dictionary = {}, key_hex: String = KEY_A, seq: int = -1) -> Dictionary:
 	_seq_counter += 1
-	var e := { "alg": "ed25519", "key": key_hex, "world_id": WORLD, "seq": seq if seq >= 0 else _seq_counter,
+	var e := { "alg": "ed25519", "key": key_hex, "world_id": WORLD, "seq": seq if seq >= 0 else _seq_counter, "address": "203.0.113.5",
 		"game_port": game_port, "status_port": status_port, "world_name": "Alpha", "region": "sa",
 		"protocol": ServerStatus.PROTOCOL_VERSION, "max_players": 8 }
 	e.merge(fields, true)
@@ -67,6 +68,11 @@ func _hb(game_port: int = 7000, status_port: int = 7001, body: Dictionary = {}, 
 	var m := RegistryWire.heartbeat(_signed(game_port, status_port, fields, key_hex))
 	m.merge(body, true)
 	return m
+
+## A heartbeat to `t` from `source_ip`, its entry signed for that address (Phase 392).
+func _beat(t: RegistryTable, source_ip: String, hb: Dictionary, now_ms: int) -> Dictionary:
+	hb["entry"]["address"] = NetAddress.canonical_ip(source_ip)
+	return t.heartbeat(source_ip, hb, now_ms)
 
 ## A table whose signature check accepts anything (the rules under test are not the signature's).
 func _table() -> RegistryTable:
@@ -87,7 +93,7 @@ func _due(t: RegistryTable, now_ms: int) -> Array:
 
 func _test_back_probe() -> void:
 	var t := _table()
-	var r := t.heartbeat("203.0.113.5", _hb(), 0)
+	var r := _beat(t, "203.0.113.5", _hb(), 0)
 	assert_true(bool(r["ok"]) and not bool(r["listed"]), "a first heartbeat is accepted but not listed")
 	assert_eq(t.listed(), [], "nothing is listed before the back-probe")
 	var due := _due(t, 10)
@@ -99,33 +105,33 @@ func _test_back_probe() -> void:
 	assert_false(t.probe_answered(key, "203.0.113.5", _status(7100), true), "nor one naming another game port")
 	assert_true(t.probe_answered(key, "203.0.113.5", _status(), true), "the host's own answer lists it")
 	assert_eq(t.listed().size(), 1, "and it is in the list")
-	assert_true(bool(t.heartbeat("203.0.113.5", _hb(), 1000)["listed"]), "the next heartbeat's reply says listed")
+	assert_true(bool(_beat(t, "203.0.113.5", _hb(), 1000)["listed"]), "the next heartbeat's reply says listed")
 	# An unanswered back-probe drops the unverified entry at once; the next heartbeat starts over.
-	t.heartbeat("203.0.113.6", _hb(), 2000)
+	_beat(t, "203.0.113.6", _hb(), 2000)
 	_due(t, 2000)
 	assert_eq(t.pending_count(), 1, "an unverified entry is pending")
 	assert_eq(t.sweep(2000 + RegistryTable.PROBE_TIMEOUT_MS + 1).size(), 1, "an unanswered back-probe drops it")
 	assert_eq(t.pending_count(), 0, "and frees its pending slot")
-	t.heartbeat("203.0.113.6", _hb(), 2000 + RegistryTable.PROBE_TIMEOUT_MS + 2)
+	_beat(t, "203.0.113.6", _hb(), 2000 + RegistryTable.PROBE_TIMEOUT_MS + 2)
 	assert_eq(_due(t, 2000 + RegistryTable.PROBE_TIMEOUT_MS + 3).size(), 1, "the next heartbeat is probed again")
 	# A probe the socket could not send stays due.
 	var u := _table()
-	u.heartbeat("203.0.113.8", _hb(), 0)
+	_beat(u, "203.0.113.8", _hb(), 0)
 	assert_eq(u.probe_due().size(), 1, "due")
 	assert_eq(u.probe_due().size(), 1, "and still due while nobody reported it sent")
 	# The list's counts are the status answer's, never the heartbeat body's.
 	var w := _table()
-	w.heartbeat("203.0.113.9", _hb(7000, 7001, { "players": 65535, "max_players": 65535 }), 0)
+	_beat(w, "203.0.113.9", _hb(7000, 7001, { "players": 65535, "max_players": 65535 }), 0)
 	w.probe_answered(str(_due(w, 0)[0]["key"]), "203.0.113.9", _status(7000, 1, 3), true)
 	assert_eq([int(w.listed()[0]["players"]), int(w.listed()[0]["max_players"])], [3, 8], "the listed counts are the back-probe's")
-	w.heartbeat("203.0.113.9", _hb(7000, 7001, { "players": 65535 }), 1000)
+	_beat(w, "203.0.113.9", _hb(7000, 7001, { "players": 65535 }), 1000)
 	assert_eq(w.listed().size(), 1, "a listed entry stays listed while its counts are re-asked")
 	var re := _due(w, 1000)
 	assert_eq(re.size(), 1, "each heartbeat of a listed entry asks its status port again")
 	w.probe_answered(str(re[0]["key"]), "203.0.113.9", _status(7000, 1, 5), true)
 	assert_eq(int(w.listed()[0]["players"]), 5, "and takes the fresh counts")
 	_due(w, 2000)
-	w.heartbeat("203.0.113.9", _hb(), 2000)
+	_beat(w, "203.0.113.9", _hb(), 2000)
 	_due(w, 2000)
 	w.sweep(2000 + RegistryTable.PROBE_TIMEOUT_MS + 1)
 	assert_eq(w.listed().size(), 1, "a listed entry whose refresh probe times out keeps its place until its heartbeats stop")
@@ -142,10 +148,10 @@ func _test_body_address_ignored() -> void:
 
 func _test_missed_heartbeats() -> void:
 	var t := _table()
-	t.heartbeat("203.0.113.5", _hb(), 0)
+	_beat(t, "203.0.113.5", _hb(), 0)
 	t.probe_answered(str(_due(t, 0)[0]["key"]), "203.0.113.5", _status(), true)
 	var interval := RegistryWire.HEARTBEAT_S * 1000
-	t.heartbeat("203.0.113.5", _hb(), interval)
+	_beat(t, "203.0.113.5", _hb(), interval)
 	assert_eq(t.sweep(interval + 2 * interval).size(), 0, "two missed heartbeats keep the entry")
 	assert_eq(t.listed().size(), 1, "still listed")
 	var gone := t.sweep(interval + t.drop_after_ms() + 1)
@@ -156,17 +162,17 @@ func _test_missed_heartbeats() -> void:
 func _test_caps() -> void:
 	var t := _table()
 	for i in RegistryTable.MAX_PER_ADDRESS:
-		assert_true(bool(t.heartbeat("203.0.113.5", _hb(7000 + 2 * i, 7001 + 2 * i), 0)["ok"]), "server %d from one address" % i)
-	var r := t.heartbeat("203.0.113.5", _hb(7100, 7101), 0)
+		assert_true(bool(_beat(t, "203.0.113.5", _hb(7000 + 2 * i, 7001 + 2 * i), 0)["ok"]), "server %d from one address" % i)
+	var r := _beat(t, "203.0.113.5", _hb(7100, 7101), 0)
 	assert_eq(str(r.get("code", "")), "address_full", "one more from the same address is refused")
-	assert_true(bool(t.heartbeat("203.0.113.6", _hb(), 0)["ok"]), "another address is not affected")
+	assert_true(bool(_beat(t, "203.0.113.6", _hb(), 0)["ok"]), "another address is not affected")
 	var u := _table()
 	var refused := 0
 	for i in RegistryTable.HEARTBEATS_PER_WINDOW + 5:
-		if str(u.heartbeat("203.0.113.7", _hb(), 0).get("code", "")) == "rate_limited":
+		if str(_beat(u, "203.0.113.7", _hb(), 0).get("code", "")) == "rate_limited":
 			refused += 1
 	assert_eq(refused, 5, "heartbeats past the per-address rate are refused")
-	assert_true(bool(u.heartbeat("203.0.113.7", _hb(), RegistryWire.HEARTBEAT_S * 1000)["ok"]), "the next window admits again")
+	assert_true(bool(_beat(u, "203.0.113.7", _hb(), RegistryWire.HEARTBEAT_S * 1000)["ok"]), "the next window admits again")
 	assert_eq(str(u.heartbeat("not-an-ip", _hb(), 0).get("code", "")), "malformed", "a source that is no IP is refused")
 	# IPv6: one /64 is one address, so rotating the low bits buys nothing.
 	assert_eq(RegistryTable.bucket("2001:db8:1:2::5"), RegistryTable.bucket("2001:0db8:0001:0002:ffff:1:2:3"), "one /64 is one bucket")
@@ -176,14 +182,14 @@ func _test_caps() -> void:
 	var v := _table()
 	var ok := 0
 	for i in 40:
-		if bool(v.heartbeat("2001:db8:1:2::%x" % (i + 1), _hb(7000 + 2 * (i % 4), 7001), 0)["ok"]):
+		if bool(_beat(v, "2001:db8:1:2::%x" % (i + 1), _hb(7000 + 2 * (i % 4), 7001), 0)["ok"]):
 			ok += 1
 	assert_eq(ok, RegistryTable.MAX_PER_ADDRESS, "a /64 gets the per-address cap however many addresses it uses")
 	# Unverified entries have their own cap, below the table's.
 	var x := _table()
 	var full := ""
 	for i in RegistryTable.MAX_PENDING + 1:
-		var r2 := x.heartbeat("10.%d.%d.1" % [i / 250, i % 250], _hb(), 0)
+		var r2 := _beat(x, "10.%d.%d.1" % [i / 250, i % 250], _hb(), 0)
 		if not bool(r2["ok"]):
 			full = str(r2["code"])
 	assert_eq(x.pending_count(), RegistryTable.MAX_PENDING, "at most MAX_PENDING entries wait for their back-probe")
@@ -191,9 +197,9 @@ func _test_caps() -> void:
 
 func _test_status_port_change() -> void:
 	var t := _table()
-	t.heartbeat("203.0.113.5", _hb(), 0)
+	_beat(t, "203.0.113.5", _hb(), 0)
 	t.probe_answered(str(_due(t, 0)[0]["key"]), "203.0.113.5", _status(), true)
-	t.heartbeat("203.0.113.5", _hb(7000, 7555), 100)
+	_beat(t, "203.0.113.5", _hb(7000, 7555), 100)
 	assert_eq(t.listed(), [], "a heartbeat with a new status port unlists the entry")
 	var due := _due(t, 100)
 	assert_eq(int(due[0]["status_port"]), 7555, "and probes the new port")
@@ -229,6 +235,8 @@ func _test_heartbeat_codec() -> void:
 		_hb(7000, 7001, {}, { "world_id": "x" }), _hb(7000, 7001, {}, { "seq": -1 }), _hb(7000, 7001, {}, { "seq": 1.5 }),
 		_hb(7000, 7001, {}, { "region": "moon" }), _hb(7000, 7001, {}, { "world_name": "a\nb" }),
 		_hb(7000, 7001, {}, { "world_name": "x".repeat(300) }), _hb(7000, 7001, {}, { "max_players": "8" }),
+		_hb(7000, 7001, {}, { "address": "" }), _hb(7000, 7001, {}, { "address": "example.org" }), _hb(7000, 7001, {}, { "address": 5 }),
+		_hb(7000, 7001, {}, { "address": "2001:DB8::1" }), _hb(7000, 7001, {}, { "address": "fe80::1%eth0" }),
 		_hb(7000, 7001, { "sig": "00" })]
 	for bad in bads:
 		assert_eq(RegistryWire.decode_heartbeat(bad), {}, "a malformed heartbeat is refused: %s" % str(bad).left(90))
@@ -239,8 +247,8 @@ func _test_heartbeat_codec() -> void:
 func _test_list_codec() -> void:
 	var servers: Array = []
 	for i in RegistryWire.MAX_LIST + 20:
-		var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": "W%d" % i, "region": "eu" }, "%064x" % i)["entry"], FAKE_SIG)
-		d["ip"] = "10.0.%d.%d" % [i / 250, i % 250]
+		var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": "W%d" % i, "region": "eu", "address": "10.0.%d.%d" % [i / 250, i % 250] }, "%064x" % i)["entry"], FAKE_SIG)
+		d["ip"] = d["address"]
 		d["players"] = i % 9
 		servers.append(d)
 	var reply := RegistryWire.list_reply(servers)
@@ -253,23 +261,24 @@ func _test_list_codec() -> void:
 	var hostile := { "type": "list", "servers": reply["servers"].duplicate() }
 	hostile["servers"].append_array(reply["servers"])
 	assert_eq(RegistryWire.decode_list(hostile).size(), RegistryWire.MAX_LIST, "a list over the cap is truncated")
-	var ok := _signed()
+	var ok := _signed(7000, 7001, { "address": "10.0.0.2" })
 	var junk := { "type": "list", "servers": [
 		{ "ip": "example.org", "entry": ok["entry"], "sig": FAKE_SIG },
 		{ "ip": "fe80::1%eth0", "entry": ok["entry"], "sig": FAKE_SIG },
-		{ "ip": "10.0.0.1", "entry": _signed(0)["entry"], "sig": FAKE_SIG },
+		{ "ip": "10.0.0.2", "entry": _signed(0, 7001, { "address": "10.0.0.2" })["entry"], "sig": FAKE_SIG },
+		{ "ip": "10.0.0.66", "entry": ok["entry"], "sig": FAKE_SIG },
 		"x", 5,
 		{ "ip": "10.0.0.2", "game_port": 7000, "status_port": 7001 },
 		{ "ip": "10.0.0.2", "entry": ok["entry"], "sig": FAKE_SIG },
 		{ "ip": "10.0.0.2", "entry": ok["entry"], "sig": FAKE_SIG },
 	] }
 	var kept := RegistryWire.decode_list(junk)
-	assert_eq(kept.size(), 1, "names, zones, port 0, non-objects, unsigned entries and duplicates are dropped")
+	assert_eq(kept.size(), 1, "names, zones, port 0, an address the entry does not sign, non-objects, unsigned entries and duplicates are dropped")
 	assert_eq(RegistryWire.decode_list({ "type": "list", "servers": "x" }), [], "a list that is not an array is empty")
 	var fat: Array = []
 	for i in RegistryWire.MAX_LIST:
-		var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": "ç".repeat(48) }, "%064x" % i)["entry"], FAKE_SIG)
-		d["ip"] = "2001:db8::%x" % i
+		var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": "ç".repeat(48), "address": NetAddress.canonical_ip("2001:db8::%x" % i) }, "%064x" % i)["entry"], FAKE_SIG)
+		d["ip"] = d["address"]
 		fat.append(d)
 	var fit := RegistryServer._fit_list(fat)
 	assert_true(JSON.stringify(fit).to_utf8_buffer().size() <= RegistryWire.MAX_LIST_BYTES, "a list reply always fits its byte cap")
@@ -389,15 +398,19 @@ func _entry(ip: String, name: String, players: int = 1, max_players: int = 8, re
 		protocol: int = ServerStatus.PROTOCOL_VERSION, key_hex: String = "", seq: int = 5) -> Dictionary:
 	var k := key_hex if key_hex != "" else name.sha256_text()
 	var d := RegistryWire.decode_entry(_signed(7000, 7001, { "world_name": name, "region": region, "protocol": protocol,
-		"max_players": max_players }, k, seq)["entry"], FAKE_SIG)
-	d["ip"] = ip
+		"max_players": max_players, "address": NetAddress.canonical_ip(ip) }, k, seq)["entry"], FAKE_SIG)
+	d["ip"] = d["address"]
 	d["players"] = players
 	return d
 
 ## Mark every entry of `ps` as signature-checked (the signing tests check real ones).
 func _trust(ps: PublicServers) -> void:
 	for e in ps.entries:
-		ps.entry_checked[ps._check_key(e)] = true
+		for s in e["signed"]:
+			ps.entry_checked[PublicServers.check_key(s)] = true
+
+func _addresses(e: Dictionary) -> Array:
+	return (e["signed"] as Array).map(func(s: Dictionary) -> String: return str(s["address"]))
 
 func _ans(ip: String, rtt: int, instance: int, name: String, players: int = 1, protocol: int = ServerStatus.PROTOCOL_VERSION,
 		verified: bool = true) -> Dictionary:
@@ -432,7 +445,7 @@ func _test_public_rows() -> void:
 	assert_false(bool(rows[3]["joinable"]), "a server that never answered this client cannot be joined")
 	assert_eq(str(rows[3]["refusal"]), "menu.public.no_answer", "and says why")
 	# An entry whose signature did not check is never shown.
-	ps.entry_checked[ps._check_key(ps.entries[3])] = false
+	ps.entry_checked[PublicServers.check_key(ps.entries[3]["signed"][0])] = false
 	assert_eq(ps.rows().size(), 3, "an entry whose signature fails is not a row")
 	var by_players := ps.rows("", false, PublicServers.SORT_PLAYERS)
 	assert_eq(str(by_players[0]["name"]), "Beta", "sorted by players, the busiest first")
@@ -445,11 +458,11 @@ func _test_public_rows() -> void:
 	assert_eq(ps.notice, "menu.public.none", "an empty list says so")
 	# The next address of a key is asked when the first does not answer for it.
 	var nx := PublicServers.new()
-	nx.apply_list(RegistryWire.merge_lists([[_entry("10.0.0.7", "Two"), _entry("10.0.0.8", "Two")]]))
+	nx.apply_list(RegistryWire.merge_lists([[_entry("10.0.0.7", "Two")], [_entry("10.0.0.8", "Two")]]))
 	_trust(nx)
-	assert_eq(nx.address_of(nx.entries[0]), "10.0.0.7", "the first address is asked first")
+	assert_eq(str(nx.candidate(nx.entries[0])["address"]), "10.0.0.7", "the first address is asked first")
 	nx._next_address("Two".sha256_text())
-	assert_eq(nx.address_of(nx.entries[0]), "10.0.0.8", "then the next")
+	assert_eq(str(nx.candidate(nx.entries[0])["address"]), "10.0.0.8", "then the next")
 	assert_true(nx.apply_answer("Two".sha256_text(), _ans("10.0.0.8", 3, 1, "Two")), "whose signed answer counts")
 
 func _test_public_cache() -> void:
@@ -457,7 +470,7 @@ func _test_public_cache() -> void:
 	PublicServers.save_cache(path, RegistryWire.merge_lists([[_entry("10.0.0.1", "Alpha"), _entry("2001:db8::1", "Alpha")]]))
 	var back := RegistryWire.merge_lists([PublicServers.load_cache(path)])
 	assert_eq(back.size(), 1, "the cached list reads back")
-	assert_eq([str(back[0]["world_name"]), back[0]["ips"]], ["Alpha", ["10.0.0.1", "2001:db8::1"]], "with its entries and every address")
+	assert_eq([str(back[0]["world_name"]), _addresses(back[0])], ["Alpha", ["10.0.0.1", "2001:db8:0:0:0:0:0:1"]], "with its entries and every address")
 	var good: Dictionary = RegistryWire.list_reply([_entry("10.0.0.5", "Ok")])["servers"][0]
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({ "servers": [{ "ip": "evil.example", "game_port": 1, "status_port": 2 }, good] }))
@@ -529,6 +542,9 @@ func _test_boot_flags() -> void:
 	assert_true(bw.public, "--public")
 	assert_eq(bw.region, "eu", "--region is a known tag, any case")
 	assert_eq(bw.save_dir, "user://saves/b/", "--save-dir under user://")
+	var pa := BootWiring.new()
+	pa.parse_host_args(PackedStringArray(["--public-address", "203.0.113.5,2001:DB8::1,198.51.100.1,x"]))
+	assert_eq(pa.public_addresses, ["203.0.113.5", "2001:db8:0:0:0:0:0:1"], "--public-address takes one address of each family")
 	var opts := bw.host_options({}, true)
 	assert_true(bool(opts["public"]), "a --public dedicated server announces itself")
 	assert_eq(str(opts["region"]), "eu", "with its region")
