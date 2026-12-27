@@ -6,6 +6,8 @@ const { defineEntity } = require('@newel/core')
 // and adds the placeable stations.
 //
 // `accessModes`, `defaultMode`, `setBy` (always `owner`).
+// `clanPickup` the clan permission (Clan.roles) that takes a clan's chest or door down (Phase 391): it belongs to
+//             the clan, so whoever placed it has no more right to it than their role gives, and none after leaving.
 // `stations`  station type -> { placementItem, lockMaterial, capacityStacks?, spillsOnDestroy? }: one placement
 //             consumes `placementItem` (an item tagged `station`); `lockMaterial` is the lock's material (a key
 //             of `locks.materials`). A destroyed chest spills its contents for anyone.
@@ -19,6 +21,7 @@ const CHESTS_AND_DOORS = {
   accessModes: ['owner', 'clan', 'everyone'],
   defaultMode: 'owner',
   setBy: 'owner',
+  clanPickup: 'dismantleClanStructures',
   stations: {
     chest: { placementItem: 'Chest', lockMaterial: 'Ferrite', capacityStacks: 20, spillsOnDestroy: true },
     door:  { placementItem: 'Door', lockMaterial: 'Ferrite' },
@@ -42,9 +45,11 @@ function chestsData() { return JSON.parse(JSON.stringify(CHESTS_AND_DOORS)) }
 function chestsRefs() {
   const tagged = (table, tag) => Object.entries(table).filter(([, e]) => e && (e.tags || []).includes(tag)).map(([k]) => k)
   const items = require('./items')
+  const { clan } = require('./clan').clanData()
   return {
     materials: tagged(require('../world/materials'), 'material'),
     technologies: tagged(require('./technology'), 'technology'),
+    clanPermissions: Object.keys(clan.roles[clan.founderRole]),
     stationItems: tagged(items, 'station'),
     itemWorks: [...new Set(Object.values(items).flatMap((e) => Object.keys((e && e.fields && e.fields.works && e.fields.works.defaultValue) || {})))],
   }
@@ -56,6 +61,7 @@ function chestsProblems(d, refs) {
   if (JSON.stringify(d.accessModes) !== JSON.stringify(['owner', 'clan', 'everyone'])) p.push('ChestsAndDoors.accessModes must be ["owner", "clan", "everyone"]')
   if (!(d.accessModes || []).includes(d.defaultMode)) p.push(`ChestsAndDoors.defaultMode "${d.defaultMode}" is not an access mode`)
   if (d.setBy !== 'owner') p.push('ChestsAndDoors.setBy must be "owner": only the owner changes a mode')
+  if (!(refs.clanPermissions || []).includes(d.clanPickup)) p.push(`ChestsAndDoors.clanPickup "${d.clanPickup}" is not a clan permission`)
   const st = isObj(d.stations) ? d.stations : {}
   for (const k of ['chest', 'door']) if (!isObj(st[k])) p.push(`ChestsAndDoors.stations.${k} is missing`)
   if (st.chest) {
@@ -104,7 +110,7 @@ const ChestsAndDoors = defineEntity({
   goal: 'Keep a house and its things safe without making them unbreakable (DurabilityAndDestruction, Phase 203)',
   fields: {
     id:    { type: 'uuid', primaryKey: true },
-    rules: { type: 'json', description: 'Chest and door table: { accessModes, defaultMode, setBy, stations, locks } (validated at fabric load)', defaultValue: CHESTS_AND_DOORS },
+    rules: { type: 'json', description: 'Chest and door table: { accessModes, defaultMode, setBy, clanPickup, stations, locks } (validated at fabric load)', defaultValue: CHESTS_AND_DOORS },
   },
   relations: {
     skill:    { name: 'skill',    kind: 'hasOne', target: 'Lockpicking' },

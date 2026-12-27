@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:737c77023be1ae88b9f35462404eb876e2ce143247153a59b5ada40a963b4c5b",
+  "schemaHash": "sha256:8fe1710c5027ccecbe61ae65bb59b9119120fcde7dcdb4b1d53e1dbb472963b3",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -50856,7 +50856,7 @@
           "rules": {
             "name": "rules",
             "type": "json",
-            "description": "Chest and door table: { accessModes, defaultMode, setBy, stations, locks } (validated at fabric load)",
+            "description": "Chest and door table: { accessModes, defaultMode, setBy, clanPickup, stations, locks } (validated at fabric load)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -50868,6 +50868,7 @@
               ],
               "defaultMode": "owner",
               "setBy": "owner",
+              "clanPickup": "dismantleClanStructures",
               "stations": {
                 "chest": {
                   "placementItem": "Chest",
