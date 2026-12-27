@@ -430,12 +430,17 @@ item.LakeCarp.name,Lake Carp,Carpa de Lago
 item.LakeCarp.desc,"A heavy, slow fish of still lakes.","Um peixe pesado e lento de lagos calmos."
 item.SeaMackerel.name,Sea Mackerel,Cavala do Mar
 item.SeaMackerel.desc,"A banded fish of the open sea.","Um peixe listrado do mar aberto."
+item.CookedFish.name,Cooked Fish,Peixe Assado
+item.CookedFish.desc,"A fish roasted over a hearth. Mends far more than a raw one.","Um peixe assado na lareira. Cura bem mais do que um cru."
 skill.Fishing.name,Fishing,Pesca
 skill.Fishing.desc,"Casting a rod at open water.","Lançar a vara em águas abertas."
 title.MasterFishing.name,Master Angler,Mestre Pescador
 equipment.rod.name,Rod,Vara
 work.fish.name,Fish,Pescar
 recipe.RecipeWoodenRod.name,Wooden Rod,Vara de Madeira
+recipe.RecipeCookedTrout.name,Cooked Trout,Truta Assada
+recipe.RecipeCookedCarp.name,Cooked Carp,Carpa Assada
+recipe.RecipeCookedMackerel.name,Cooked Mackerel,Cavala Assada
 station.stylist_bench.name,stylist bench,banca de estilista
 item.StylistBench.name,Stylist Bench,Banca de Estilista
 item.StylistBench.desc,"A plank bench with a fibre-bound shelf of combs, where hair is cut into another style. Place it from the hotbar; you can pick it up again.","Uma banca de tábuas com uma prateleira de fibra cheia de pentes, onde o cabelo ganha outro estilo. Coloque-a pela barra de atalhos; você pode recolhê-la."

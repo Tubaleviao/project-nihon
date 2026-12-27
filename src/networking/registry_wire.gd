@@ -235,7 +235,9 @@ static func list_reply(servers: Array) -> Dictionary:
 ## A list (or gossip) message's servers as a reader may use them: a well-formed signed entry (`decode_entry`, signature
 ## not yet checked) given at the address it signs, `players` clamped, duplicates (same IP and host key) dropped, at
 ## most MAX_LIST (a longer list is truncated, not trusted). Each is the decoded entry plus `ip` and `players`.
-static func decode_list(msg: Dictionary, type: String = "list") -> Array:
+## With `keep_rivals` (the client's cache, which holds several registries' entries) only an identical signed entry is a
+## duplicate: a junk entry does not drop the real one at the same address.
+static func decode_list(msg: Dictionary, type: String = "list", keep_rivals: bool = false) -> Array:
 	if str(msg.get("type", "")) != type or not (msg.get("servers", null) is Array):
 		return []
 	var out: Array = []
@@ -252,6 +254,8 @@ static func decode_list(msg: Dictionary, type: String = "list") -> Array:
 		if NetAddress.canonical_ip(str(s.get("ip", ""))) != ip:
 			continue   # Phase 392: listed somewhere its key does not say it is
 		var k := ip + "|" + str(e["key"])
+		if keep_rivals:
+			k += "|%s|%s" % [entry_bytes(e).hex_encode(), (e["sig"] as PackedByteArray).hex_encode()]
 		if seen.has(k):
 			continue
 		seen[k] = true

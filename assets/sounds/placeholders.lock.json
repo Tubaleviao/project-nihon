@@ -76,6 +76,22 @@
       "ogg": "5f41cb3e56c55698641301aec2a1a86d6040db4641be03ea610fa59086133c86",
       "pcm": "dc46865a148ded6eb133233d484d649abfcc2b31f1cd6eeca87fecce757f7b25"
     },
+    "sounds/sfx/world/drink_01.ogg.raw": {
+      "ogg": "85a498917e41793d83f8333c5be892f23174127cb8bd8d9310c1241ce9820ed7",
+      "pcm": "ef75e358ce2b1901c2dff25236a4a00fb3e1c7634f7708a1d313d80158c1acc5"
+    },
+    "sounds/sfx/world/drink_02.ogg.raw": {
+      "ogg": "2d55174fb6eb5a58ad8a636f3822790aebbce72c7dedf123244f40d8540a2d34",
+      "pcm": "1f9cac7484f76ebe932921fb9ee196baad5bd536e9eb776c56cd97c4aea6c64f"
+    },
+    "sounds/sfx/world/eat_01.ogg.raw": {
+      "ogg": "5bb20f861af7d91c9fa07eeb08ea1b0ef53dfbff5bc74b9fe9f857aacfe48640",
+      "pcm": "40a46600a39a47268ba4f445c17549791332c52411782b5032c841d63beed95b"
+    },
+    "sounds/sfx/world/eat_02.ogg.raw": {
+      "ogg": "34cd2ddbb33ed9a3b2bffb1ae58a555836ee223dfb6f860d01d571d66fc1b3e2",
+      "pcm": "64816e4c819222d51058541093ec87db91064575dfdf67cac22f9a112453ae33"
+    },
     "sounds/sfx/world/fish_catch_01.ogg.raw": {
       "ogg": "1e59645bd1e5667a24cb591493b5f8346144410291e9d806bb602201f7f941b2",
       "pcm": "58ba78df2da193ea6ec1c17b52c2e5bfb74bbf551a35c9f07beff4181659a998"

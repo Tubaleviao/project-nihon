@@ -226,7 +226,7 @@ func _test_item_shapes_in_gamedata() -> void:
 		"cloak", "ingot", "shard", "dust", "plank", "block", "orb", "tablet", "potion", "rations",
 		"hearth", "waystone", "bed", "chest", "door", "lockpick", "shovel", "hammer", "stick", "pebble",
 		"raft", "boat", "nails", "rod", "fish", "workbench", "forge", "desk", "masonry", "alchemy", "workshop"]
-	assert_eq(GameData.ITEMS.size(), 94, "GameData.ITEMS holds 94 items (Phase 236: a stylist bench, its blueprint, scissors and six hair dyes; Phase 322: a rod and three fish; Phase 209: 15 books and blueprints; Phase 212: Cement and 3 books; Phase 260: 2 inputs and 5 stone tools; Phase 268: 7 stations and 8 blueprints; Phase 229: 2 hammers; Phase 332: the writing station and its blueprint; Phase 234: Raft, Boat, FerriteNails and a book)")
+	assert_eq(GameData.ITEMS.size(), 95, "GameData.ITEMS holds 95 items (Phase 341: a cooked fish; Phase 236: a stylist bench, its blueprint, scissors and six hair dyes; Phase 322: a rod and three fish; Phase 209: 15 books and blueprints; Phase 212: Cement and 3 books; Phase 260: 2 inputs and 5 stone tools; Phase 268: 7 stations and 8 blueprints; Phase 229: 2 hammers; Phase 332: the writing station and its blueprint; Phase 234: Raft, Boat, FerriteNails and a book)")
 	for item_id in GameData.ITEMS:
 		var shape: Dictionary = GameData.ITEMS[item_id].shape
 		assert_true(not shape.is_empty(), "%s has a shape" % item_id)
@@ -2086,7 +2086,7 @@ func _test_trade_client_forwards_intents() -> void:
 	var box := {}
 	GameBus.trade_start_intent.connect(func(_a, _b): box["start"] = true)
 	GameBus.trade_propose_intent.connect(func(_tid, _p, _g, _w): box["propose"] = true)
-	GameBus.trade_accept_intent.connect(func(_tid, _p): box["accept"] = true)
+	GameBus.trade_accept_intent.connect(func(_tid, _p, _rev): box["accept"] = true)
 	GameBus.trade_reject_intent.connect(func(_tid, _p): box["reject"] = true)
 	var tid := t.start_trade("player", "peer")
 	assert_eq(tid, "", "client start returns empty (forwarded)")

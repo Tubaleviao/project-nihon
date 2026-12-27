@@ -12,6 +12,7 @@ const GameDataReader := preload("res://src/core/game_data_reader.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
+const ConsumableRules := preload("res://src/inventory/consumable_rules.gd")
 
 ## The category tabs, in tab order. A recipe's category is the one its structured `recipe` field names
 ## (`category`), else the category of what it makes (see `category`).
@@ -109,7 +110,7 @@ static func category(recipe_id: String) -> String:
 		return "armor"
 	if StationRules.is_station_item(item) or archetype == "block":
 		return "building"
-	if CONSUMABLE_ARCHETYPES.has(archetype):
+	if CONSUMABLE_ARCHETYPES.has(archetype) or ConsumableRules.is_edible(item):
 		return "consumables"
 	return "materials"
 

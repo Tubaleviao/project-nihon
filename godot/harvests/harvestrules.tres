@@ -13,5 +13,6 @@ dragCapacityFactor = 3.0
 dragSpeedMultiplier = 0.5
 carryBonusPerSkinningLevelKg = 2.0
 maxCarcassesPerRegion = 24
+skeletonSeconds = 120
 description = "Tuning for working and moving a creature body: how long a harvest takes, how close the harvester stands, how carrying and dragging slow the walk, and how many bodies a region keeps."
 tags = ["harvest"]

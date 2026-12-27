@@ -153,8 +153,10 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> bool:
 		if not bool(ans.get("verified", false)):
 			continue   # not (yet) signed for the key: the query stays open, and its timeout moves to the next address
 		var key := str(ans["key"]).trim_prefix("pub:")
-		_inflight.erase(key)
+		# A refused answer (another game port, a late one from an earlier address) leaves the query to its timeout, which
+		# moves on to the key's next entry.
 		if apply_answer(key, ans):
+			_inflight.erase(key)
 			changed = true
 	return changed
 
@@ -318,14 +320,15 @@ static func row_texts(r: Dictionary) -> Dictionary:
 # Cache
 # ---------------------------------------------------------------------------
 
-## The cached servers (`RegistryWire.decode_list`: untrusted, signatures checked again before use), one per address.
+## The cached servers (`RegistryWire.decode_list`: untrusted, signatures checked again before use): every distinct
+## signed entry, since the list is saved before its signatures are checked.
 static func load_cache(path: String) -> Array:
 	if not FileAccess.file_exists(path):
 		return []
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not (json.data is Dictionary):
 		return []
-	return RegistryWire.decode_list({ "type": "list", "servers": (json.data as Dictionary).get("servers", []) })
+	return RegistryWire.decode_list({ "type": "list", "servers": (json.data as Dictionary).get("servers", []) }, "list", true)
 
 ## Save merged entries, every signed one that has not failed its check (`checked`: `entry_checked`), each key's first
 ## before any key's next, so `load_cache` + `merge_lists` restores them.

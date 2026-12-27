@@ -12,6 +12,7 @@ const OptionsWindow := preload("res://src/ui/options_window.gd")
 signal resume_requested
 signal options_requested
 signal controls_requested   # Phase 327 — the options window's Controls button
+signal respawn_requested   # Phase 374 — the options window's Respawn button, confirmed
 signal exit_requested
 signal quit_requested
 
@@ -79,6 +80,7 @@ func _open_options() -> void:
 		_options = OptionsWindow.new()
 		_options.in_world = true
 		_options.controls_requested.connect(func() -> void: controls_requested.emit())
+		_options.respawn_requested.connect(func() -> void: respawn_requested.emit())
 		add_child(_options)
 	_options.open()
 	options_requested.emit()

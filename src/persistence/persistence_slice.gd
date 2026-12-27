@@ -333,24 +333,74 @@ func save_world(data: Dictionary, incremental: bool = false) -> Error:
 func write_job(job: Dictionary) -> int:
 	var first_error: int = OK
 	region_store.last_failed_chunk_keys = []
+	var players: Dictionary = job["players"] if job.get("players", null) is Dictionary else {}
+	var gen: int = int(job["gen"]) if job.has("gen") else next_player_gen()
+	var landed: Dictionary = {}
 	var world: Variant = job.get("world", {})
 	if world is Dictionary and not (world as Dictionary).is_empty():
 		# Phase 61 — a failed world write does not stop the player records from being saved.
-		first_error = _write_world_payload(world, bool(job.get("incremental", false)))
+		# Phase 386 — the players go in the world's own transaction, so an item that moved between a pack and a chest
+		# (or two packs) is on one side only, whenever the process dies.
+		first_error = _write_world_payload(world, bool(job.get("incremental", false)), players, gen, landed)
 		if world_unreadable:
 			return first_error   # Phase 383: nor may players from a world that never loaded overwrite the real ones
-	var players: Variant = job.get("players", {})
-	if players is Dictionary:
-		for player_id in players:
-			var data: Variant = players[player_id]
-			if not (data is Dictionary):
-				continue
-			var err := _write_json(player_path(str(player_id)), data)
-			if err != OK:
-				region_store.last_failed_chunk_keys = []
-				if first_error == OK:
-					first_error = err
+	for player_id in players:
+		var data: Variant = players[player_id]
+		if not (data is Dictionary) or landed.has(player_id):
+			continue
+		var err := _write_player(str(player_id), data, gen)
+		if err != OK:
+			region_store.last_failed_chunk_keys = []
+			if first_error == OK:
+				first_error = err
 	return first_error
+
+## Phase 386 — the order of player writes. A save job is collected on the main thread and written later by a worker,
+## while a disconnect writes its player at once: each takes a generation when its data is READ, and a write older than
+## the one on disk is dropped, so the job's older copy never lands over the disconnect's. The lock is held over check
+## and write (and over a transaction that moves player files, whose rename gap would read as "no record").
+var _player_lock := Mutex.new()
+var _player_gen := 0
+var _player_written: Dictionary = {}   # player_id -> generation of the write that landed last
+
+func next_player_gen() -> int:
+	_player_lock.lock()
+	_player_gen += 1
+	var gen := _player_gen
+	_player_lock.unlock()
+	return gen
+
+## No save job is in flight, so no older write can arrive: drop the table (one entry per player ever seen otherwise).
+func forget_player_gens() -> void:
+	_player_lock.lock()
+	_player_written.clear()
+	_player_lock.unlock()
+
+## Write one record unless a newer one is on disk already (OK then: the newer one is the saved state).
+func _write_player(player_id: String, data: Dictionary, gen: int) -> Error:
+	_player_lock.lock()
+	var err := OK
+	if int(_player_written.get(player_id, 0)) <= gen:
+		err = _write_json(player_path(player_id), data)
+		if err == OK:
+			_player_written[player_id] = gen
+	_player_lock.unlock()
+	return err
+
+## Stage every record of a save job into its transaction's `ops` (call with `_player_lock` held). A record that cannot
+## be staged is left out, for the caller to write, and report, alone; one with a newer copy on disk is settled already.
+func _stage_players(players: Dictionary, gen: int, ops: Array, landed: Dictionary) -> void:
+	for pid in players:
+		if not (players[pid] is Dictionary):
+			continue
+		if int(_player_written.get(str(pid), 0)) > gen:
+			landed[pid] = true
+			continue
+		var path := player_path(str(pid))
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		if SaveTxn.write_tmp(path + SaveTxn.TMP_EXT, JSON.stringify(players[pid], "\t"), fault) == OK:
+			ops.append({ "path": path, "tmp": path + SaveTxn.TMP_EXT, "kind": "player" })
+			landed[pid] = true
 
 ## The chunk keys of the regions the last world write could not save (empty when every region
 ## landed, or when the failure was in the global record or a player file). Read it only after
@@ -362,7 +412,9 @@ func failed_chunk_keys() -> Array:
 ## The world-record half of a save, without the bus signals: read the existing
 ## record and merge an incremental payload into it, then write. Split out of
 ## save_world() so write_job() can run it on a worker.
-func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
+## `players` (a save job's, read at generation `gen`) are staged into the same transaction; `landed` returns those that
+## need no further write.
+func _write_world_payload(data: Dictionary, incremental: bool, players: Dictionary = {}, gen: int = 0, landed: Dictionary = {}) -> Error:
 	# Phase 121 — a save is one transaction. Every region file and `world.json` is staged as a
 	# `.tmp` sibling; the regions are made live first and `world.json` last, and only when every
 	# region staged and renamed. A failed region leaves the PREVIOUS `world.json` (its chunks stay
@@ -409,9 +461,16 @@ func _write_world_payload(data: Dictionary, incremental: bool) -> Error:
 		SaveTxn.discard(ops)
 		region_store.last_failed_chunk_keys = []
 		return stage_err
+	_player_lock.lock()
+	_stage_players(players, gen, ops, landed)
 	ops.append({ "path": world_path(), "tmp": world_tmp, "kind": "world" })
 	var commit_err := SaveTxn.commit(ops, journal_path(), fault, [region_store.journal_path(), players_journal_path()]) as Error
+	if commit_err == OK:
+		for pid in landed:
+			_player_written[str(pid)] = maxi(gen, int(_player_written.get(str(pid), 0)))
+	_player_lock.unlock()
 	if commit_err != OK:
+		landed.clear()   # rolled back: the caller writes the players alone
 		region_store.last_failed_chunk_keys = []   # rolled back: every chunk of this save stays dirty
 		return commit_err
 	return region_err if escalated else OK
@@ -501,7 +560,7 @@ func save_player(player_id: String, data: Dictionary) -> Error:
 	if player_id.is_empty() or sanitize_player_id(player_id) != player_id:
 		Diag.error("PersistenceSlice: refusing to save a player record with a non-canonical id '%s'" % player_id)
 		return ERR_INVALID_PARAMETER
-	var err := _write_json(player_path(player_id), data)
+	var err := _write_player(player_id, data, next_player_gen())
 	if err == OK:
 		GameBus.player_saved.emit(player_id)
 	return err
@@ -511,6 +570,19 @@ func save_player(player_id: String, data: Dictionary) -> Error:
 ## leaves one character listing a friend who does not list them back. `fault` steps: "journal", "backup",
 ## "player_rename". Returns OK or the first error, with every record as it was.
 func save_players_together(records: Dictionary) -> Error:
+	_player_lock.lock()
+	var err := _save_players_together(records)
+	if err == OK:
+		var gen := next_player_gen()
+		for pid in records:
+			_player_written[str(pid)] = gen
+	_player_lock.unlock()
+	if err == OK:
+		for pid in records:
+			GameBus.player_saved.emit(str(pid))
+	return err
+
+func _save_players_together(records: Dictionary) -> Error:
 	# A journal left by an earlier write whose rollback did not finish: settle it first, so its `.bak` (the only old
 	# copy) is restored rather than overwritten by this commit's backup step.
 	if SaveTxn.in_flight(players_journal_path()):
@@ -535,9 +607,6 @@ func save_players_together(records: Dictionary) -> Error:
 	var err := SaveTxn.commit(ops, players_journal_path(), fault, [journal_path(), region_store.journal_path()])
 	if err != OK:
 		SaveTxn.discard(ops)   # nothing retries a friend write: a deferred commit's staged files go now
-	if err == OK:
-		for pid in records:
-			GameBus.player_saved.emit(str(pid))
 	return err as Error
 
 ## One player record from disk, or an empty dict when absent. A non-canonical id
@@ -548,18 +617,21 @@ func load_player(player_id: String) -> Dictionary:
 		Diag.warn("PersistenceSlice: refusing to load a non-canonical player id '%s'" % player_id)
 		return {}
 	var path := player_path(player_id)
-	if not FileAccess.file_exists(path):
-		return {}
-	return _read_json(path)
+	_player_lock.lock()   # Phase 386: a save worker's commit moves the file aside for a moment
+	var data := _read_json(path) if FileAccess.file_exists(path) else {}
+	_player_lock.unlock()
+	return data
 
 ## Phase 226 — remove a deleted character's record from disk. A non-canonical id is refused, as for a save.
 func delete_player(player_id: String) -> Error:
 	if player_id.is_empty() or sanitize_player_id(player_id) != player_id:
 		return ERR_INVALID_PARAMETER
 	var path := player_path(player_id)
-	if not FileAccess.file_exists(path):
-		return OK
-	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_player_lock.lock()
+	_player_written[player_id] = next_player_gen()   # Phase 386: a save job collected before this must not bring it back
+	var err := DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) if FileAccess.file_exists(path) else OK
+	_player_lock.unlock()
+	return err
 
 ## Every player id with a record on disk. Derived from the file names, so a
 ## record written by a previous process is found on the next boot.

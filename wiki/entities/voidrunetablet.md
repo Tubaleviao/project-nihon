@@ -19,7 +19,7 @@ Flat voidite slab etched with stabilisation runes by a Void Smithing expert. Gra
 | weight | decimal | kg per tablet |
 | rarity | `common`, `uncommon`, `rare`, `epic`, `legendary` |  |
 | stackable | boolean | False; each tablet is unique |
-| shape | json | Item shape: archetype, material per named part, and uniform scale (Phase 151) |
+| shape | json | Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381) |
 | durability | integer | Rune integrity; corrupts under anti-magic fields |
 
 ## Related

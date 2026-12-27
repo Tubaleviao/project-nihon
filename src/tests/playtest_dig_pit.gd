@@ -46,10 +46,10 @@ static func run(bot: Node, c: Vector2, y0: float, holds: int, before: Dictionary
 			edge += 1
 		var spot := Vector3(at.x, float(voxel.get_voxel_height_at(at)) - 0.1, at.y)
 		hand_back(bot._root._inventory, keep)
-		var n: int = bot._mined.size()
+		var n: int = bot._edits
 		await bot._hold_work("block", "", spot)
 		GameBus.block_mine_requested.emit(spot, Vector3.UP, "", {})
-		await bot._until(func(): return bot._mined.size() > n, 4.0)
+		await bot._until(func(): return bot._edits > n, 4.0)
 		await bot.get_tree().process_frame
 		holds += 1
 	var d := depth(voxel, c, y0)
@@ -89,7 +89,7 @@ static func slab(voxel: Node, mine: Callable) -> void:
 ## Phase 303 — the `mine_stone` marker points at surface rock, so no soil lies over it, yet the tutorial's `dig` step
 ## wants one Soil: unless the pack already holds more than `had` Soil, one shovel hold by `bot` on the nearest tile
 ## round `centre` (within 2 m) whose surface block is Soil. The seconds held, 0.0 when no hold was made or answered.
-static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
+static func surface_soil(bot: Node, centre: Vector2i, had: int, tries: int = 3) -> float:
 	if bot._root._inventory.get_item_count("Soil") > had:
 		return 0.0
 	# The pick's brush banks several rock (Ferrite, or the stone of a Phase 360 stone boulder) and the pack sits at its
@@ -114,10 +114,13 @@ static func surface_soil(bot: Node, centre: Vector2i, had: int) -> float:
 				if TutorialMarker.depth_of(t, runs, "Soil", 1, yield_fn) != 1:
 					continue
 				var here := TutorialMarker.tile_world_pos(t, float((runs[-1] as Dictionary)["top"]))
-				var n: int = bot._mined.size()
+				var n: int = bot._edits
 				var secs: float = await bot._hold_work("block", "", TutorialMarker.to_vector(here), false, here)
 				GameBus.block_mine_requested.emit(TutorialMarker.to_vector(here), Vector3.UP, "", here)
-				await bot._until(func(): return bot._mined.size() > n, 4.0)
+				await bot._until(func(): return bot._edits > n, 4.0)
+				# Phase 370: a hold on a slope may cut less than one item; the rest of it is dug beside it.
+				if tries > 1 and pack.get_item_count("Soil") <= had:
+					return maxf(secs, 0.0) + await surface_soil(bot, t + Vector2i(3, 0), had, tries - 1)
 				return maxf(secs, 0.0)
 	return 0.0
 

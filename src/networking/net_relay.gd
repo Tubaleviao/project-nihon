@@ -21,6 +21,7 @@ func disconnect_all() -> void:
 	sl._jitter_buffer.clear()
 	_last_report = {}   # Phase 294 — a new connection hears the first report at once
 	sl._player_ids.clear()
+	sl._m2.gate.clear()   # Phase 389
 	# Phase 37 — a torn-down connection cannot complete the snapshot it was
 	# reassembling (see forget_player_id).
 	sl._snapshot_buffer.clear()
@@ -44,9 +45,13 @@ func remember_player_state(peer_id: int, position: Vector3, exact: Dictionary = 
 ## is still sent.
 var _last_report: Dictionary = {}
 const REPORT_KEEPALIVE_MS := 500.0
+## Phase 385 — `() -> bool`: true while this client waits for the snapshot that places its body. Until then the body
+## stands at the boot's spawn point, and the host, which judges the first report from where it put the peer, would hold
+## a report of that as a jump. Unset: never held.
+var reports_held: Callable = Callable()
 
 func _on_player_state_sync_requested(payload: Dictionary) -> void:
-	if not sl._connected():
+	if not sl._connected() or (reports_held.is_valid() and bool(reports_held.call())):
 		return
 	var pos: Vector3 = payload.get("position", Vector3.ZERO)
 	# Phase 86 — the exact `{chunk, local}` position rides the wire when the sender holds one, so the
@@ -317,9 +322,7 @@ func forget_player_id(peer_id: int) -> void:
 	sl._m3.bake.forget(peer_id)   # Phase 302
 	sl._rate_warn_ms.erase(peer_id)
 	_look_buckets.erase(peer_id)
-	sl._m2.speed_ledger.erase(peer_id)
-	sl._m2._relocated_msec.erase(peer_id)
-	sl._m2.teleport_arrivals.erase(peer_id)
+	sl._m2.motion.forget(peer_id)
 	# Phase 37 — and so is snapshot reassembly: a snapshot that lost a chunk is never
 	# completed, so its buffer entry lived for the whole session (one leak per lost
 	# chunk, on a connection that may be long gone). The parts are keyed by
@@ -493,9 +496,11 @@ func _on_remote_player_state(peer_id: int, position: Vector3) -> void:
 ## A disconnect timestamp is set so _evict_stale_states() can expire the entry
 ## after LAST_KNOWN_STATE_TTL_MS if the peer never reconnects.
 func _on_peer_disconnected(id: int) -> void:
+	var was_joined: bool = sl._role == sl.Role.HOST and sl.get_player_id(id) != ""
 	sl._malformed_position_warn_ms.erase(id)
 	sl._m2._protocol_refused.erase(id)   # Phase 297
 	sl._m2.join_auth.forget(id)   # Phase 228
+	sl._m2.gate.closed(id)   # Phase 389
 	if sl._m3.portability != null:
 		sl._m3.portability.forget(id)   # Phase 230
 	sl._m2._unkeyed_warn_ms.erase(id)
@@ -509,11 +514,21 @@ func _on_peer_disconnected(id: int) -> void:
 	sl._forget_equipment_pairs(id)
 	sl._relays.forget(id)
 	sl._m2.forget_peer_channels(id)
+	if was_joined:
+		_tell_peer_left(id)
 	if not sl._last_known_states.has(id):
 		sl._teleport_pending.erase(id)   # nothing will age it out otherwise
 		sl._m3.teleport_due_ms.erase(id)   # Phase 320
 	if sl._last_known_states.has(id):
 		sl._last_known_timestamps[id] = Time.get_ticks_msec()
+
+## Phase 389 — with `server_relay` off the engine no longer tells a client that another one left, so the host does:
+## the client runs the same cleanup on `peer_left` (body, menu, held item, gesture, steps). Only a joined peer had a body,
+## but every connection may have built it: one still on the character screens receives movement relays too.
+func _tell_peer_left(id: int) -> void:
+	for other: int in sl._connected_peers():
+		if other != id:
+			sl._deliver(other, { "type": "peer_left", "peer": id })
 
 ## Phase 48 — host: `moved` changed position (or is the host avatar), so re-evaluate every
 ## (viewer, subject) pair it is part of. A pair that ENTERED AOI is sent the subject's

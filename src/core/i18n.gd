@@ -199,6 +199,20 @@ static func ref(kind: String, ids: Variant) -> String:
 		list.append(str(ids))
 	return "%s%s:%s" % [REF_PREFIX, kind, ",".join(list)]
 
+## Phase 372 — `{ item id: units }` as one arg, rendered "+4 Soil, +1 Flint" by `resolve_arg`. For lines made on the
+## machine that shows them: a host message is held to `MAX_ARG_LEN`.
+static func counted_ref(items: Dictionary) -> String:
+	var list: PackedStringArray = []
+	for id in items:
+		list.append("%s*%d" % [str(id), int(items[id])])
+	return "%scounted:%s" % [REF_PREFIX, ",".join(list)]
+
+static func _counted_text(ids: String) -> String:
+	var parts: PackedStringArray = []
+	for e in ids.split(",", false):
+		parts.append(t("chat.gathered", [e.get_slice("*", 1).to_int(), content("item", e.get_slice("*", 0))]))
+	return ", ".join(parts)
+
 ## A `ref()` arg rendered in the active locale; any other arg comes back unchanged.
 static func resolve_arg(a: Variant) -> Variant:
 	if not (a is String) or not (a as String).begins_with(REF_PREFIX):
@@ -209,6 +223,8 @@ static func resolve_arg(a: Variant) -> Variant:
 		return a
 	var kind := body.substr(0, colon)
 	var ids := body.substr(colon + 1)
+	if kind == "counted":
+		return _counted_text(ids)
 	if kind == "tier":
 		# Phase 229 — a skill/gear tier, named by the UI catalog's tier labels.
 		return t("ui.tier_" + ids) if has_key("ui.tier_" + ids) else t(CONTENT_UNKNOWN_KEY)

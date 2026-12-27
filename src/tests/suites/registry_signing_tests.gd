@@ -387,6 +387,13 @@ func _test_junk_entries() -> void:
 	assert_eq(ps.rows().size(), 1, "which its row shows")
 	PublicServers.save_cache(ps.cache_path, ps.entries, ps.entry_checked)
 	assert_eq(PublicServers.load_cache(ps.cache_path).map(func(e: Dictionary) -> int: return int(e["seq"])), [3], "and the cache keeps only what did not fail")
+	# Saved before any check, as after a fetch: junk at the server's own address does not push the real entry out.
+	var rival := _fake("127.0.0.1", key, 9007199254740000)
+	PublicServers.save_cache(ps.cache_path, RegistryWire.merge_lists([[rival], [real]]))
+	var cached := RegistryWire.merge_lists([PublicServers.load_cache(ps.cache_path)], RegistryWire.MAX_SIGNED)
+	assert_eq((cached[0]["signed"] as Array).map(func(e: Dictionary) -> int: return int(e["seq"])), [9007199254740000, 3],
+		"an unchecked cache keeps both entries for one address")
+	_check_refused_answer_moves_on()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ps.cache_path))
 	ps.close()
 	# The registry: another key at the server's address and port (a machine behind the same NAT).
@@ -402,6 +409,30 @@ func _test_junk_entries() -> void:
 	t.probe_sent(str(due[0]["key"]), 10)
 	assert_eq(t.sweep(10 + RegistryTable.PROBE_TIMEOUT_MS + 1).size(), 1, "and goes when it cannot")
 	assert_true(bool(t.heartbeat("203.0.113.5", RegistryWire.heartbeat(RegistryWire.signed_entry(INFO, _a, 2)), 6000)["ok"]), "B's huge sequence number does not make A's next one stale")
+
+## A server that moved to another game port, with its old entry tried first: the server answers for its key but not for
+## that port, and the query's timeout moves on to the entry that holds.
+func _check_refused_answer_moves_on() -> void:
+	var host := _status_server(_a)   # answers that it plays on 7000
+	var at := { "address": "127.0.0.1", "status_port": host.local_port() }
+	var old := _with_ip(RegistryWire.signed_entry(INFO.merged(at, true).merged({ "game_port": 7002 }, true), _a, 9), "127.0.0.1")
+	var now := _with_ip(RegistryWire.signed_entry(INFO.merged(at, true), _a, 3), "127.0.0.1")
+	var ps := PublicServers.new()
+	ps._probe = ServerProbe.new()
+	assert_eq(ps._probe.open(), OK, "the client's probe opens")
+	ps._next_fetch_ms = 1 << 40
+	ps.apply_list(RegistryWire.merge_lists([[old], [now]]))
+	var clock := 0
+	while clock < 20 * PublicServers.QUERY_TIMEOUT_MS and ps.answers.is_empty():
+		ps.poll(clock)
+		host.poll()
+		OS.delay_msec(2)
+		clock += 20
+	assert_eq(int((ps.answers.get(str(now["key"]), {}) as Dictionary).get("entry", {}).get("game_port", 0)), 7000,
+		"an answer refused for its game port gives way to the key's next entry")
+	ps.close()
+	host.stop()
+	host.free()
 
 func _test_own_address() -> void:
 	var views := func(list: Array) -> Array:

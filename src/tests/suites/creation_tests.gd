@@ -151,6 +151,9 @@ func _test_head_ratio() -> void:
 			"%s head ratio %.3f within %s..%s" % [g, ratio, bounds["min"], bounds["max"]])
 	var adult: Dictionary = cs._normalize_proportions(GameData.APPEARANCES["TravellerHuman"].get("proportions"))
 	assert_true(CreationRules.head_ratio(adult) < float(bounds["min"]), "an adult traveller is not chibi")
+	assert_eq(CreationRules.body_head_ratio("no_such_body"), 0.0, "a body no preset wears has no ratio")
+	assert_eq(CreationRules.head_fit(0.0, 0.7, 0.4, 0.4), 1.0, "and its head keeps its own size")
+	assert_eq(CreationRules.head_fit(0.9, 0.7, 0.1, 0.4), 1.0, "a mesh that cannot reach the ratio keeps its size")
 	cs.free()
 
 
@@ -169,8 +172,10 @@ func _test_placeholder_mesh_ratio() -> void:
 		assert_true(body != null and head != null, "%s body and head meshes load" % g)
 		if body == null or head == null:
 			continue
-		var head_h: float = head.get_aabb().size.y
-		var total: float = HEAD_JOINT_Y + head.get_aabb().end.y
+		var box := head.get_aabb()
+		var fit := CreationRules.head_fit(CreationRules.body_head_ratio(str(app.get("body"))), HEAD_JOINT_Y, box.size.y, box.end.y)
+		var head_h: float = box.size.y * fit
+		var total: float = HEAD_JOINT_Y + box.end.y * fit
 		assert_true(head_h <= total and body.get_aabb().end.y <= total, "%s head mesh (%.3f m) is no taller than the figure (%.3f m): a mis-sized asset" % [g, head_h, total])
 		var ratio := head_h / total
 		assert_true(ratio >= float(bounds["min"]) and ratio <= float(bounds["max"]),
