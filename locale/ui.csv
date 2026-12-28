@@ -1316,8 +1316,8 @@ chat.usage.ban,/ban <player> <30m|12h|7d|perm> [reason] — remove a player and 
 chat.usage.unban,/unban <player> — let a banned player back in,/unban <jogador> — deixa um jogador banido voltar
 chat.usage.mute,/mute <player> <30m|12h|7d|perm> [reason] — stop a player from chatting,/mute <jogador> <30m|12h|7d|perm> [motivo] — impede um jogador de conversar
 chat.usage.unmute,/unmute <player> — let a muted player chat again,/unmute <jogador> — deixa um jogador silenciado conversar de novo
-chat.usage.bans,/bans — list the banned players,/bans — lista os jogadores banidos
-chat.usage.mutes,/mutes — list the muted players,/mutes — lista os jogadores silenciados
+chat.usage.bans,/bans [page] — list the banned players,/bans [página] — lista os jogadores banidos
+chat.usage.mutes,/mutes [page] — list the muted players,/mutes [página] — lista os jogadores silenciados
 moderation.refused.banned,You are banned from this server. Time left: {0}.,Você está banido deste servidor. Tempo restante: {0}.
 moderation.refused.self,You cannot do that to yourself.,Você não pode fazer isso consigo mesmo.
 moderation.refused.admin,{0} is an admin.,{0} é administrador.
@@ -1342,7 +1342,7 @@ moderation.done.unmute,{0} is no longer muted.,{0} não está mais silenciado.
 moderation.list.empty,Nobody is banned.,Ninguém está banido.
 moderation.list.mutes_empty,Nobody is muted.,Ninguém está silenciado.
 moderation.list.line,{0} ({1}) — {2} — {3},{0} ({1}) — {2} — {3}
-moderation.list.more,… and {0} more.,… e mais {0}.
+moderation.list.more,Page {0} of {1}. Next: {2},Página {0} de {1}. Próxima: {2}
 moderation.time.permanent,no end,sem fim
 moderation.time.days,{0} d {1} h,{0} d {1} h
 moderation.time.hours,{0} h {1} min,{0} h {1} min

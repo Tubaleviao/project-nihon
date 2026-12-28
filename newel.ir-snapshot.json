@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:899a32c92ab33c0b55960c2496a44bd80ea7d0bf2c6ad12e46d3d06cf2ac01b1",
+  "schemaHash": "sha256:9454282c77e9483164a1a075ec023e76d73b720218646e82de6ad052e90dad18",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -54804,7 +54804,7 @@
               "maxMutes": 500,
               "maxLogLines": 1000,
               "maxReasonLength": 60,
-              "maxListed": 20
+              "maxListed": 6
             }
           },
           "messages": {

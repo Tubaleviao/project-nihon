@@ -48,8 +48,9 @@ keypair identity (Phase 228) a ban can finally be bound to something a player ca
   to `moderation.json.broken` and logged.
 - Both files are in the world's save folder (`user://server/` by default). The audit log records what was done, not
   refused attempts.
-- `/mutes` lists the muted players as `/bans` does the banned ones. `/unban` and `/unmute` take any character of the player.
+- `/mutes` lists the muted players as `/bans` does the banned ones, a page at a time (`/bans 2`). `/unban` and `/unmute` take any character of the player.
   A name that fits two players is refused: the admin uses the code from `/players`.
-- Restoring a backup (Phase 347) keeps the live `moderation.json`, so it does not lift the bans made since.
+- Restoring a backup (Phase 347) keeps the live `moderation.json`, so it does not lift the bans made since. One
+  that no longer parses is moved aside with the rest of the save, and the snapshot's is used.
 - The muted player is told when the mute starts and once more each time they come back while it lasts.
 - A ban binds a key, and a key is free to make: a player who makes a new one can come back as a new player.

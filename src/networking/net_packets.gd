@@ -490,6 +490,9 @@ func _drop_later(sender: int) -> void:
 			return
 		_key_refused.erase(sender)
 		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_peer(sender) != null:
+			if _removed.has(sender):
+				# As `_evict_stale`: a frozen client would hold its player in play, and a rejoin out, for ENet's 5-30 s.
+				peer.get_peer(sender).set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
 			peer.disconnect_peer(sender))
 
 func peer_known(peer: int) -> bool: return join_auth.is_keyed(peer) or sl.get_player_id(peer) != ""

@@ -23,7 +23,8 @@ const STAGING_SUFFIX := ".partial"
 const WORLD_FILE := "world.json"
 const PLAYER_PREFIX := "player_"
 ## Phase 344 — a restore keeps the live copy of these when there is one: going back to an older world must not lift the
-## bans and mutes made since. A save folder that lost the file gets the snapshot's.
+## bans and mutes made since. A save folder that lost
+## the file, or whose copy does not parse, gets the snapshot's.
 const KEPT_ON_RESTORE := ["moderation.json"]
 ## Files copied: every top-level `.json` of the save dir (world, player_*, accounts, settlements) and `regions/*.json`.
 const REGIONS_SUBDIR := "regions/"
@@ -236,7 +237,7 @@ static func restore(backups_dir: String, stamp: String, save_dir: String, now: i
 		return ERR_FILE_CORRUPT
 	var aside := aside_dir(save_dir, now)
 	var moved: Array = []
-	var kept := KEPT_ON_RESTORE.filter(func(f: String) -> bool: return FileAccess.file_exists(save_dir.path_join(f)))
+	var kept := KEPT_ON_RESTORE.filter(func(f: String) -> bool: return FileAccess.file_exists(save_dir.path_join(f)) and _file_problem(save_dir.path_join(f), false) == "")
 	for rel in _live_files(save_dir).filter(func(f: String) -> bool: return not kept.has(f)):   # the json files AND the journals / `.bak` / `.tmp` leftovers: a stale journal would roll them over the restore at boot
 		var to := aside.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(to.get_base_dir())

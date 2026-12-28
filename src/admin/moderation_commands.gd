@@ -30,8 +30,8 @@ func run(cmd: String, speaker: String, args: Array) -> void:
 		"mute": _punish(speaker, args, false)
 		"unban": _lift(speaker, args, true)
 		"unmute": _lift(speaker, args, false)
-		"bans": _list(speaker, true)
-		"mutes": _list(speaker, false)
+		"bans": _list(speaker, args, true)
+		"mutes": _list(speaker, args, false)
 
 # ---------------------------------------------------------------------------
 # What the host asks
@@ -134,7 +134,9 @@ func _lift(speaker: String, args: Array, ban: bool) -> void:
 			if _identities_of(str(pid)).any(func(e: Variant) -> bool: return found.has(e)):
 				chat._reply(str(pid), Rules.key("unmuted"))
 
-func _list(speaker: String, ban: bool) -> void:
+## One page of the list, named by the first argument (the first page without one, the last past the end). A page and the
+## line naming the next one fit the lines the chat box shows (`ChatSlice.VISIBLE_LINES`).
+func _list(speaker: String, args: Array, ban: bool) -> void:
 	var now := store.now()
 	var all := store.bans() if ban else store.mutes()
 	var ids: Array = all.keys().filter(func(id: Variant) -> bool: return Rules.active(all[id], now))
@@ -142,12 +144,14 @@ func _list(speaker: String, ban: bool) -> void:
 		chat._reply(speaker, Rules.key("listEmpty" if ban else "mutesEmpty"))
 		return
 	var cap := Rules.bound("maxListed")
-	for id in ids.slice(0, cap):
+	var pages := ceili(float(ids.size()) / cap)
+	var page := clampi(str(args[0]).left(Rules.MAX_DIGITS).to_int() if not args.is_empty() else 1, 1, pages)
+	for id in ids.slice((page - 1) * cap, page * cap):
 		var e: Dictionary = all[id]
 		var reason := str(e["reason"])
 		chat._reply(speaker, Rules.key("listLine"), [str(e["name"]), str(e["handle"]), Rules.time_arg(Rules.left(e, now)), reason if reason != "" else "-"])
-	if ids.size() > cap:
-		chat._reply(speaker, Rules.key("listMore"), [ids.size() - cap])
+	if page < pages:
+		chat._reply(speaker, Rules.key("listMore"), [page, pages, "/%s %d" % ["bans" if ban else "mutes", page + 1]])
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -31,6 +31,7 @@ func register() -> void:
 	_run_test("moderation: a mute is listed, and lifted by any character of the player", _test_lift_by_character)
 	_run_test("moderation: a banned connection gets one signature check", _test_banned_proof_once)
 	_run_test("moderation: restoring a backup keeps the live bans", _test_restore_keeps_bans)
+	_run_test("moderation: a bad list file is never lost", _test_bad_files_never_lost)
 	_run_test("moderation: entries dropped from the file are logged and kept in a copy", _test_dropped_entries_kept)
 	_run_test("moderation: the client words the time left in its own locale", _test_time_left)
 
@@ -240,7 +241,10 @@ func _test_bounds() -> void:
 	assert_eq(_say(rig, "/ban %s 1h" % who), [Rules.key("full")], "a full list refuses another ban")
 	assert_eq(store.bans().size(), 2, "and drops none to make room")
 	assert_eq(_sent(rig, 5, "removed"), [], "nor removes the player")
-	assert_eq(_say(rig, "/bans"), [Rules.key("listLine"), Rules.key("listMore")], "/bans answers with its bound and says how many more")
+	assert_eq(_say(rig, "/bans"), [Rules.key("listLine"), Rules.key("listMore")], "/bans answers with its bound and names the next page")
+	assert_eq(_say(rig, "/bans 2"), [Rules.key("listLine")], "the last page names no next one")
+	assert_eq([_say(rig, "/bans 99").size(), _say(rig, "/bans x").size()], [1, 2], "a page past the end is the last, a word the first")
+	assert_true(int(saved["maxListed"]) + 1 <= ChatSlice.VISIBLE_LINES, "a page and its last line fit the chat box")
 	rig["clock"][0] = T0 + 100   # the first old ban ends
 	assert_true(_say(rig, "/mute %s 1h" % who).has(Rules.key("didMute")), "one mute fits")
 	assert_eq(_say(rig, "/mute %s 1h" % _handle(rig, rig["p6"])), [Rules.key("full")], "a second does not")
@@ -517,6 +521,10 @@ func _test_restore_keeps_bans() -> void:
 	DirAccess.remove_absolute(save.path_join(Store.FILE))
 	assert_eq(BackupStore.restore(back, "20261220-100000", save, 101), OK, "restored into a save with no lists")
 	assert_eq(FileAccess.get_file_as_string(save.path_join(Store.FILE)), "{\"bans\":{}}", "which gets the snapshot's")
+	SaveTxn.write_bytes(save.path_join(Store.FILE), "{\"bans\":{\"ne".to_utf8_buffer())
+	assert_eq(BackupStore.restore(back, "20261220-100000", save, 102), OK, "restored over a list cut short by a crash")
+	assert_eq(FileAccess.get_file_as_string(save.path_join(Store.FILE)), "{\"bans\":{}}", "the snapshot's sound list is used")
+	assert_eq(FileAccess.get_file_as_string(BackupStore.ASIDE_FORMAT % [save, 102] + "/" + Store.FILE), "{\"bans\":{\"ne", "and the cut one is moved aside")
 	assert_true(BackupStore.KEPT_ON_RESTORE.has(Store.FILE), "the kept file is the store's")
 	BackupStore._remove_tree(root)
 
@@ -540,6 +548,40 @@ func _test_dropped_entries_kept() -> void:
 	assert_eq(Rules.lost_entries({ ok: { "until": 0 }, ended: { "until": T0 - 1 } }, T0, 10), 0, "an ended entry is not a lost one")
 	assert_eq(Rules.lost_entries({ ok: { "until": 0 }, bad: { "until": 0 } }, T0, 1), 1, "one past the bound is")
 	assert_eq([Rules.lost_entries(null, T0, 10), Rules.lost_entries([1], T0, 10)], [0, 1], "a missing list is none, another shape is one")
+	_clear_dir()
+
+## An earlier kept copy is never written over, and a file that cannot be opened is neither replaced nor forgotten.
+func _test_bad_files_never_lost() -> void:
+	_clear_dir()
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var path := DIR + Store.FILE
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	for text in ["{ first", "{ second", "{ second"]:
+		SaveTxn.write_bytes(path, text.to_utf8_buffer())
+		var s := Store.new()
+		s.dir_source = func() -> String: return DIR
+		assert_true(s.bans().is_empty(), "nothing is read from a broken file")
+	assert_eq(FileAccess.get_file_as_string(path + Store.BROKEN_EXT), "{ first", "the first broken file is still there")
+	assert_eq(FileAccess.get_file_as_string(path + Store.BROKEN_EXT + "-2"), "{ second", "the next one is beside it")
+	assert_false(FileAccess.file_exists(path + Store.BROKEN_EXT + "-3"), "the same text is kept once")
+	# A held file: its lists are read once it opens, with what was banned meanwhile.
+	var filed := "ed25519:" + "a".repeat(64)
+	var meanwhile := "ed25519:" + "b".repeat(64)
+	var store := Store.new()
+	store.now_unix = func() -> int: return T0
+	store.dir_source = func() -> String: return DIR
+	assert_true(store.bans().is_empty(), "no file yet")
+	store._held = true
+	store.put(store._bans, meanwhile, { "until": 0 }, 10)
+	SaveTxn.write_bytes(path, JSON.stringify({ "bans": { filed: { "until": 0 } } }).to_utf8_buffer())
+	assert_true(store.save(), "written once the file opens")
+	var fresh := Store.new()
+	fresh.dir_source = func() -> String: return DIR
+	var ids := fresh.bans().keys()
+	ids.sort()
+	assert_eq(ids, [filed, meanwhile], "both the filed ban and the new one are kept")
+	Diag.quiet = was_quiet
 	_clear_dir()
 
 func _test_time_left() -> void:

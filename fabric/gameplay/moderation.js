@@ -22,7 +22,7 @@ function moderationData() {
       maxMutes: 500,
       maxLogLines: 1000, // the oldest lines go first
       maxReasonLength: 60, // a host message argument holds 64 characters
-      maxListed: 20, // lines one `/bans` or `/mutes` answers with
+      maxListed: 6, // entries on one page of `/bans` or `/mutes`: the chat box shows 8 lines
     },
     messages: {
       banned: 'moderation.refused.banned',
