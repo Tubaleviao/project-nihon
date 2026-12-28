@@ -357,6 +357,7 @@ func _test_kick() -> void:
 	assert_eq(str(JSON.parse_string(log[0])["action"]), "kick", "and is in the audit log")
 	# The client's side of it.
 	var client := NetworkingSlice.new()
+	add_child(client)   # leaving detaches it from the tree's multiplayer
 	client._role = NetworkingSlice.Role.CLIENT
 	var reasons: Array = []
 	var cb := func(key: String, args: Array) -> void: reasons.append([key, args])
