@@ -453,8 +453,14 @@ func pick(id: String, player_id: String = "") -> Dictionary:
 	_last_pick[player_id] = _now()
 	if foraged:
 		WorkSkills.grant(player_registry, player_id, WorkSkills.gather_row("plant"))   # #646 — foraging grows Foraging
+	# Phase 338: wild plants shed seeds; one that does not fit is told as lost, like a bonus unit.
+	var got := { kind: units }
+	var lost := { kind: grown - units }
+	var seeds := LooseTable.seeds_of(_biome_at(it["xz"]), id, regrow_at)
+	for seed_item: String in seeds:
+		(got if inv.add_item(seed_item, int(seeds[seed_item])) else lost)[seed_item] = int(seeds[seed_item])
 	_push_inventory(player_id, inv)
-	Gathered.tell(player_id, "pickup", { kind: units }, { kind: grown - units })   # Phase 372: a bonus unit that did not fit is said
+	Gathered.tell(player_id, "pickup", got, lost)   # Phase 372: a bonus unit that did not fit is said
 	GameBus.loose_picked.emit(id, regrow_at)
 	_broadcast_state({ "type": "loose_picked", "id": id, "regrow_at": regrow_at })
 	if render_visuals:

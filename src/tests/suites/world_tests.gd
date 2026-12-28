@@ -1413,7 +1413,9 @@ func _test_asset_item_mesh_placeholders() -> void:
 		# Issue #942 and Phase 341.
 		"ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32,
 		"NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "CookedFish": 32,
-		"Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64}
+		"Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64,
+		# Phase 338.
+		"StoneHoe": 64, "SunwheatSeeds": 32, "MarrowrootSeeds": 32, "DuskbeanSeeds": 32, "Sunwheat": 32, "Marrowroot": 32, "Duskbean": 32}
 	for item: String in items:
 		var size: int = items[item]
 		var mkey := "models/items/%s.glb.raw" % item

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/marrowroot.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 0.4
+rarity = 0
+stackable = true
+shape = {"archetype":"produce","parts":{"body":"Thornwood","leaf":"Grass"},"scale":1}
+durability = 100
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A thick, sweet root that keeps a traveller going."
+tags = ["item"]

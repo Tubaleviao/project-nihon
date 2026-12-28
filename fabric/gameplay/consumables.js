@@ -17,6 +17,9 @@ const CONSUMABLES = {
     RiverTrout:    { use: 'eat',   effect: { kind: 'heal', amount: 4 }, broken: 'refused' },
     LakeCarp:      { use: 'eat',   effect: { kind: 'heal', amount: 5 }, broken: 'refused' },
     SeaMackerel:   { use: 'eat',   effect: { kind: 'heal', amount: 5 }, broken: 'refused' },
+    Sunwheat:      { use: 'eat',   effect: { kind: 'heal', amount: 4 }, broken: 'refused' }, // Phase 338
+    Marrowroot:    { use: 'eat',   effect: { kind: 'heal', amount: 8 }, broken: 'refused' },
+    Duskbean:      { use: 'eat',   effect: { kind: 'heal', amount: 6 }, broken: 'refused' },
     CookedFish:    { use: 'eat',   effect: { kind: 'heal', amount: 18 }, broken: 'refused' },
     AlchemyPotion: { use: 'drink', effect: { kind: 'heal', amount: 40 }, broken: { kind: 'poison', amount: 10, seconds: 10 } },
   },
@@ -39,6 +42,7 @@ function consumablesRefs() {
   const fishing = require('./fishing')
   const fish = Object.values(fishing).filter(isObj).flatMap((t) => Object.values(t)).filter((w) => isObj(w) && Array.isArray(w.catches))
     .flatMap((w) => w.catches.map((c) => c.item))
+  const produce = Object.entries(require('./items/farming')).filter(([, e]) => e.fields.shape.defaultValue.archetype === 'produce').map(([k]) => k)
   const recipes = require('./recipes')
   const potions = Object.entries(recipes).filter(([, e]) => {
     const r = e && e.fields && e.fields.recipe && e.fields.recipe.defaultValue
@@ -46,7 +50,7 @@ function consumablesRefs() {
   }).map(([k]) => k)
   const cooking = Object.fromEntries(Object.entries(recipes).map(([k, e]) => [k, e && e.fields && e.fields.recipe && e.fields.recipe.defaultValue])
     .filter(([, r]) => r && r.domain === 'cooking').map(([k, r]) => [k, r.station]))
-  return { cooking, edible: [...new Set([...Object.keys(require('./items/food')), ...fish])], potionRecipes: potions }
+  return { cooking, edible: [...new Set([...Object.keys(require('./items/food')), ...fish, ...produce])], potionRecipes: potions }
 }
 
 function consumablesProblems(data, refs) {

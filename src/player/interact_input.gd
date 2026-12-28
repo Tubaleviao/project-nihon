@@ -16,6 +16,8 @@ var target: Dictionary = {}
 ## `(here: Vector3) -> Array` of the boats and rafts near the player (`{id, pos, aboard}`, scene frame); wired by
 ## VehicleWiring (Phase 234). Unset, no vehicle is offered.
 var vehicles_near: Callable = Callable()
+## `() -> bool`: the farming the interact key does here (FarmingWiring, Phase 338); false when there is none.
+var farm_use: Callable = Callable()
 var _prompt: Label = null
 
 func attach(hud: Node) -> void:
@@ -144,6 +146,10 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 				GameBus.vehicle_intent.emit("disembark", {}, "")
 			else:
 				GameBus.vehicle_intent.emit("board", { "id": str(t["id"]) }, "")
+
+## Phase 338 — E with nothing else to act on harvests, tills or plants the spot ahead (`farm_use`). True when it did.
+func try_farm(event: InputEvent, alive: bool) -> bool:
+	return alive and farm_use.is_valid() and InputLabels.is_bare_action_press(event, InputLabels.INTERACT) and bool(farm_use.call())
 
 ## Phase 322 — E with a rod in the hand and nothing else to act on casts it ahead of the player; the host checks the
 ## water, the reach and the rod (FishingSlice). With no rod held nothing is sent. True when a cast was sent.

@@ -1,0 +1,206 @@
+extends "res://src/core/wiring.gd"
+## Farming wiring (Phase 338) — gives `FarmingSlice` the host's own world (where a peer stands, the ground, whose land it
+## is, the clock), turns the interact key into a farming intent, tells each farmer how it went through `system_message`,
+## sends every peer the spots near it once a second (a changed stage is a changed row) and draws the local ones.
+
+const FarmingSlice := preload("res://src/world/farming_slice.gd")
+const FarmingRules := preload("res://src/world/farming_rules.gd")
+const FarmingView := preload("res://src/world/farming_view.gd")
+const WorldPos := preload("res://src/terrain/world_pos.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+
+const VIEW_M := 96.0
+const SYNC_SECONDS := 1.0
+const SWEEP_SECONDS := 60.0
+## Rows in one packet at most; the rest go with the next sync.
+const MAX_ROWS := 128
+## Metres ahead of the player the interact key works.
+const AHEAD_M := 1.2
+
+var slice: Node = null
+var view: Node3D = null
+var _since_sync := 0.0
+var _since_sweep := 0.0
+## Host: peer -> { cell: [y, crop, stage] } that peer holds.
+var _sent: Dictionary = {}
+
+func make_slice(ctx: GameRoot) -> Node:
+	root = ctx
+	slice = FarmingSlice.new()
+	slice.registry = root._registry
+	slice.is_host = not root._is_client
+	slice.position_of = self.exact_of
+	slice.ground_of = self.ground_at
+	slice.land_refusal = self.land_refusal
+	slice.blocked_for = root._fishing_wiring.cannot_fish
+	slice.days = func() -> float: return root._clock.time_days
+	root._player._interact.farm_use = self.use_here
+	if not root._is_server:
+		view = FarmingView.new()
+		view.name = "FarmingView"
+		slice.add_child(view)
+	return slice
+
+func _connect_all() -> void:
+	connect_bus(GameBus.farm_resolved, _on_resolved)
+	connect_bus(GameBus.crops_synced, _on_synced)
+	connect_bus(GameBus.block_span_edited, _on_span_edited)
+
+## [x, y, z] of a player as 64-bit floats, [] when unknown.
+func exact_of(player_id: String) -> Array:
+	var here: Dictionary = root._waystone_wiring._waystone_player_pos(player_id)
+	return [] if here.is_empty() else _split(here)
+
+static func _split(pos: Dictionary) -> Array:
+	var c: Vector2i = pos["chunk"]
+	var l: Vector3 = pos["local"]
+	return [c.x * WorldPos.CHUNK_METERS + float(l.x), float(l.y), c.y * WorldPos.CHUNK_METERS + float(l.z)]
+
+static func _tiles_of(cell: Vector2i) -> Array:
+	var n := maxi(roundi(FarmingRules.spot_metres() / VoxelConsts.TILE_SIZE), 1)
+	var out: Array = []
+	for i in n:
+		for j in n:
+			out.append(Vector2i(cell.x * n + i, cell.y * n + j))
+	return out
+
+## The ground of a spot: its top material (a placed block's own, else what a dig there would yield) and height. {} when
+## the spot is not one level (a step or a wall crosses it), has no ground, or its tiles differ.
+func ground_at(cell: Vector2i) -> Dictionary:
+	var out := {}
+	for t: Vector2i in _tiles_of(cell):
+		var runs: Array = root._voxel.get_runs_at_tile(t)
+		if runs.is_empty():
+			return {}
+		var top: Dictionary = runs[-1]
+		var y := float(top["top"])
+		var material := str(top.get("material", ""))
+		if material == "":
+			material = str(root._voxel._edit._natural_yield(t, { "bottom": y - VoxelConsts.STEP_HEIGHT, "top": y })["material"])
+		if out.is_empty():
+			out = { "material": material, "y": y }
+		elif str(out["material"]) != material or absf(float(out["y"]) - y) > FarmingRules.spot_metres():
+			return {}
+	var at := Vector2((cell.x + 0.5) * FarmingRules.spot_metres(), (cell.y + 0.5) * FarmingRules.spot_metres())
+	out["biome"] = str(root._voxel.shown_biome_at(at))   # the biome whose soil is drawn here, as `_natural_yield` reads
+	return out
+
+## Whose land a spot is: the rule a dig there keeps (`VoxelEdit.land_refusal`).
+func land_refusal(player_id: String, cell: Vector2i) -> String:
+	return str(root._voxel._edit.land_refusal(player_id, _tiles_of(cell)))
+
+## The interact key with nothing else to act on: harvest a ripe crop ahead or underfoot, till with a hoe in the hand,
+## plant the seed in the hand. False when there is no farming to do (the key goes on to the rod and the food).
+func use_here() -> bool:
+	if slice == null or root._player == null or root._inventory == null:
+		return false
+	var p := _split(root._player.get_world_pos())
+	var f: Vector2 = root._player.get_facing() * AHEAD_M
+	var ahead := FarmingSlice.cell_at(float(p[0]) + f.x, float(p[2]) + f.y)
+	for cell: Vector2i in [ahead, FarmingSlice.cell_at(float(p[0]), float(p[2]))]:
+		if bool(slice.spot_at(cell).get("ripe", false)):
+			return _ask("harvest", cell)
+	if str(root._inventory.held_for_work(FarmingRules.till_work())) != "":
+		# A hoe on a growing crop asks for the harvest, so the farmer is told it is not ripe.
+		return _ask("harvest" if str(slice.spot_at(ahead).get("crop", "")) != "" else "till", ahead)
+	if FarmingRules.crop_of_seed(str(root._inventory.held_item())) != "":
+		return _ask("plant", ahead)
+	return false
+
+func _ask(action: String, cell: Vector2i) -> bool:
+	GameBus.farm_intent.emit(action, { "sx": cell.x, "sz": cell.y }, "")
+	return true
+
+func _on_resolved(player_id: String, action: String, reason: String) -> void:
+	if root._is_client or player_id == "":
+		return
+	if reason != "":
+		GameBus.system_message.emit("farm.refused." + reason, [], player_id)
+		return
+	if action != "harvest":   # the harvest is a `gathered` line (Phase 372)
+		GameBus.system_message.emit("farm.tilled" if action == "till" else "farm.planted", [], player_id)
+	root._chest_wiring._push_inventory(player_id)   # the pack changed on the host: send it to a client
+	_since_sync = SYNC_SECONDS
+
+func _on_synced(data: Dictionary) -> void:
+	if root._is_client and slice != null:
+		slice.apply_view(data)
+		_since_sync = SYNC_SECONDS
+
+func _on_span_edited(tile: Vector2i, bottom: float, top: float) -> void:
+	if slice != null:
+		slice.on_ground_edited(tile, VoxelConsts.TILE_SIZE, bottom, top)
+
+## A regenerated world leaves no field.
+func world_regenerated() -> void:
+	if slice != null:
+		slice.clear_all()
+
+func to_data() -> Dictionary:
+	return slice.to_data() if slice != null else {}
+
+func load_record(world: Dictionary) -> void:
+	if slice != null:
+		slice.from_data(world.get("crops", {}))
+
+func tick(delta: float) -> void:
+	if slice == null:
+		return
+	slice.tick(delta)
+	if view != null and root._voxel != null:
+		view.set_origin(root._voxel._origin.value)
+	_since_sync += delta
+	_since_sweep += delta
+	if _since_sync < SYNC_SECONDS:
+		return
+	_since_sync = 0.0
+	if _since_sweep >= SWEEP_SECONDS and not root._is_client:
+		_since_sweep = 0.0
+		slice.sweep()
+	if not root._is_client:
+		_sync_peers()
+	if view != null and root._player != null:
+		var p := _split(root._player.get_world_pos())
+		view.show_view(slice.view_near(float(p[0]), float(p[2]), VIEW_M), root._voxel._origin.value)
+
+## Host: send each joined peer what changed in the spots around it since its last packet.
+func _sync_peers() -> void:
+	var net: Variant = root._networking
+	if net == null or not net.is_host():
+		return
+	var live := {}
+	for id: Variant in root._registry.get_online_player_ids():
+		var pid := str(id)
+		var peer: int = root._registry.get_peer_id(pid)
+		if peer <= 1 or pid == str(root._registry.local_player_id):
+			continue
+		var p := exact_of(pid)
+		if p.is_empty():
+			continue
+		live[peer] = true
+		var now: Dictionary = slice.view_near(float(p[0]), float(p[2]), VIEW_M)
+		var packet := delta_of(_sent.get(peer, {}), now, not _sent.has(peer))
+		if (packet["set"] as Array).is_empty() and (packet["gone"] as Array).is_empty() and _sent.has(peer):
+			continue
+		if net._deliver(peer, { "type": "crops", "set": packet["set"], "gone": packet["gone"], "reset": packet["reset"] }):
+			_sent[peer] = packet["held"]
+	for peer: int in _sent.keys():
+		if not live.has(peer):
+			_sent.erase(peer)
+
+## What turns the view `held` into `now`, at most MAX_ROWS rows each way, and the view held after it.
+static func delta_of(held: Dictionary, now: Dictionary, reset: bool) -> Dictionary:
+	var after := {} if reset else held.duplicate()
+	var added: Array = []
+	var gone: Array = []
+	for cell: Vector2i in after.keys():
+		if not now.has(cell) and gone.size() < MAX_ROWS:
+			gone.append([cell.x, cell.y])
+			after.erase(cell)
+	for cell: Vector2i in now:
+		if added.size() >= MAX_ROWS:
+			break
+		if after.get(cell) != now[cell]:
+			added.append([cell.x, cell.y, now[cell][0], now[cell][1], now[cell][2]])
+			after[cell] = now[cell]
+	return { "set": added, "gone": gone, "reset": reset, "held": after }

@@ -82,6 +82,8 @@ ITEM_TEXTURE_SIZES = {
     "ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32, "NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64,
     # Phase 341 — cooked fish.
     "CookedFish": 32,
+    # Phase 338 — farming.
+    "StoneHoe": 64, "SunwheatSeeds": 32, "MarrowrootSeeds": 32, "DuskbeanSeeds": 32, "Sunwheat": 32, "Marrowroot": 32, "Duskbean": 32,
 }
 ITEM_TEXTURE_DIR = ROOT / "assets/textures/items"
 # Phase 180 — the eyes of the creation gender presets (fabric/gameplay/characters/appearances.js).

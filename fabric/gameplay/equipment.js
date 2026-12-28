@@ -58,6 +58,8 @@ const CATEGORIES = {
   bow:        { hands: 2, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 0.6, defaultTraits: { Piercing: {} } },
   // Phase 322 — a fishing rod: held in the main hand; struck with, it whips for little.
   rod:        { hands: 1, slot: 'MainHand', clipFamily: 'one_hand', combatMultiplier: 0.55, defaultTraits: { Blunt: { grade: 'light' } } },
+  // Phase 338 — a hoe: tills soil; struck with, it is a clumsy stick.
+  hoe:        { hands: 1, slot: 'MainHand', clipFamily: 'tool',     combatMultiplier: 0.55, defaultTraits: { Blunt: { grade: 'light' } } },
   // Held in the off hand; struck with, a shield bashes.
   shield:     { hands: 1, slot: 'OffHand', clipFamily: 'one_hand', combatMultiplier: 0.8, defaultTraits: { Blunt: { grade: 'heavy' } } },
 }
@@ -74,6 +76,7 @@ const WORK_TRAITS = {
   build:    { bareHands: false, ways: [{ category: 'hammer', traits: {}, speed: 1.0 }] },
   pave:     { bareHands: false, ways: [{ category: 'shovel', traits: { Broad: {} }, speed: 1.0 }] }, // Phase 235: lays a road
   fish:     { bareHands: false, ways: [{ category: 'rod', traits: {}, speed: 1.0 }] }, // Phase 322: a rod, never bare hands
+  till:     { bareHands: false, ways: [{ category: 'hoe', traits: {}, speed: 1.0 }] }, // Phase 338: a hoe, never bare hands
   pickLock: { bareHands: false, ways: [{ category: 'lockpick', traits: {}, speed: 1.0 }] },
   dissect:  { bareHands: false, ways: [{ category: 'knife', traits: { Sharp: {} }, speed: 1.0 }] },
   cutBone:  { bareHands: false, ways: [
@@ -113,7 +116,7 @@ const WORKING_PARTS = ['head', 'blade', 'pin', 'tip', 'limb', 'face']
 
 // Every held item is equipment (it has a category); every worn piece is armour (it has protection numbers).
 const HELD_SLOTS = ['MainHand', 'OffHand']
-const HELD_ARCHETYPES = ['pick', 'axe', 'sword', 'longsword', 'knife', 'saw', 'bow', 'shield', 'lockpick', 'shovel', 'hammer', 'rod']
+const HELD_ARCHETYPES = ['pick', 'axe', 'sword', 'longsword', 'knife', 'saw', 'bow', 'shield', 'lockpick', 'shovel', 'hammer', 'rod', 'hoe']
 const WORN_SLOTS = ['Head', 'Chest', 'Cape', 'Legs', 'Feet', 'Hands']
 
 const clone = (v) => JSON.parse(JSON.stringify(v))

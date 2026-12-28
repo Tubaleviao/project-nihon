@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/crops.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+tillWork = "till"
+reach = 4.0
+cooldown = 0.5
+spotMetres = 1.0
+tillSeconds = 1.0
+fallowDays = 60.0
+spotsPerPlayer = 64
+spotsTotal = 4096
+tillable = ["Grass","Soil"]
+crops = {"Sunwheat":{"seed":"SunwheatSeeds","produce":"Sunwheat","stages":["sprout","leaf","bloom","ripe"],"stageDays":0.5,"biomes":["TemperateGrassland","TemperateForest","Savanna"],"soils":["Grass","Soil"],"yield":[2,4],"seeds":[1,2]},"Marrowroot":{"seed":"MarrowrootSeeds","produce":"Marrowroot","stages":["sprout","leaf","bloom","ripe"],"stageDays":0.75,"biomes":["TemperateForest","Taiga"],"soils":["Grass","Soil"],"yield":[1,3],"seeds":[1,2]},"Duskbean":{"seed":"DuskbeanSeeds","produce":"Duskbean","stages":["sprout","leaf","bloom","ripe"],"stageDays":1,"biomes":["TwilightGrove","Savanna"],"soils":["Grass","Soil"],"yield":[2,5],"seeds":[1,3]}}
+description = "Farming: a hoe tills soil, a seed planted there grows by the world clock through its stages, and a ripe crop is harvested for food and seeds. Each crop grows only in its own biomes."
+tags = ["world-system"]

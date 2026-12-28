@@ -36,6 +36,9 @@ const ARCHETYPES = {
   stick:      ['body'],
   rod:        ['limb', 'line'],   // Phase 322
   fish:       ['body'],
+  hoe:        ['head', 'handle'],   // Phase 338
+  seeds:      ['body'],
+  produce:    ['body', 'leaf'],
   pebble:     ['body'],
   raft:       ['deck', 'lashing'],    // Phase 234
   boat:       ['hull', 'nails'],
@@ -69,6 +72,7 @@ const GRIPS = {
   bow:       { at: [0, 0, 0], tilt: 90, face: 'back', out: 0.03 },
   lockpick:  { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.02 },
   shield:    { at: [0, -0.10, -0.03], tilt: 180, face: 'out', out: 0.05 },
+  hoe:       { at: [0, 0.22, 0], tilt: 65, face: 'swing', out: 0.04 },
   rod:       { at: [0, 0.02, -0.38], tilt: -20, face: 'back', out: 0.03 },
 }
 const FACES = ['swing', 'back', 'out']

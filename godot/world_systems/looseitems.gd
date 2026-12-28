@@ -7,3 +7,4 @@ extends Resource
 @export var branchRadiusMetres: float
 @export var scale: Dictionary
 @export var biomes: Dictionary
+@export var seeds: Dictionary

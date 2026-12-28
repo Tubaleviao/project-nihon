@@ -760,7 +760,7 @@ func _test_fabric_grips() -> void:
 	var ch: CharacterSlice = f["ch"]
 	var iid: String = f["iid"]
 	var items := _gripped_items()
-	for a in ["pick", "axe", "hammer", "shovel", "sword", "longsword", "knife", "saw", "bow", "shield", "rod", "lockpick"]:
+	for a in ["pick", "axe", "hammer", "shovel", "sword", "longsword", "knife", "saw", "bow", "shield", "rod", "hoe", "lockpick"]:
 		assert_true(items.has(a), "%s has a grip" % a)
 	for a: String in items:
 		var grip: Dictionary = GameData.ITEMS[items[a]].get("shape")["grip"]

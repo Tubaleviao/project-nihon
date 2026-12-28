@@ -108,6 +108,22 @@
       "ogg": "c1cc5a705bd2af07da025eaee0ef338c3093e142f5f2367a083051f4eb4a40f0",
       "pcm": "368d26e8eb84110b42e52e6773c627e7fbfe2fe407e8c455e983355451e530ce"
     },
+    "sounds/sfx/world/plant_01.ogg.raw": {
+      "ogg": "bc751e5569243fab42f98785ed9d04cfb0a55c99ad98db473ba256ab496d63f9",
+      "pcm": "fe3c46e2f64d4e17288b5b23e51c76ba67a2ec0c31a088390944c754cfe0ba09"
+    },
+    "sounds/sfx/world/plant_02.ogg.raw": {
+      "ogg": "21b44bdddd1d772314748f196f752d17775e2807be4345fe60881d543dde1975",
+      "pcm": "d75c7fd3e7c0a2bfb3f389635f60626ccad75aeafe197377d12260a735f1deb5"
+    },
+    "sounds/sfx/world/till_01.ogg.raw": {
+      "ogg": "bd432b9b62114617d24ecdcc91ecbb20a4d24fa7671b8239f5045a556e13b00f",
+      "pcm": "5c10ffaf3db7b7743c9493670b8373e16d79e91dc4561835ae2d746a7742d495"
+    },
+    "sounds/sfx/world/till_02.ogg.raw": {
+      "ogg": "ed2ef926d82b60da1e03d4d7787d3300cf0689a498e736f392ba269998a2bd85",
+      "pcm": "33f22a0e949468d1fc339fb4d60cdefb0b08d04629e3967dcdb5d282a910a628"
+    },
     "sounds/ui/click.ogg.raw": {
       "ogg": "9de29bdbb4b419fa2e24616ec0191b9ee651de2cd6fc6da2c59ddc26b5f15eb7",
       "pcm": "4eeeae377c7d478197dcb729edde1c9b4eda23c5043ecd266cdb0ad135ba22e3"

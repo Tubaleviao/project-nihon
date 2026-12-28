@@ -460,3 +460,23 @@ item.FrostHairDye.name,Frost Hair Dye,Tintura Gelo
 item.FrostHairDye.desc,"A flask of hair dye for cool, frosted tones. Painting the hair with it uses it up.",Um frasco de tintura para tons frios e gelados. Pintar o cabelo gasta a tintura.
 item.DuskHairDye.name,Dusk Hair Dye,Tintura Crepúsculo
 item.DuskHairDye.desc,"A flask of hair dye for warm, fantastical dusk tones. Painting the hair with it uses it up.",Um frasco de tintura para tons quentes e fantásticos de crepúsculo. Pintar o cabelo gasta a tintura.
+item.StoneHoe.name,Stone Hoe,Enxada de Pedra
+item.StoneHoe.desc,"A flat stone blade set across a long branch. Breaks grass and soil into a bed for seeds.","Uma lâmina de pedra presa a um galho longo. Abre a grama e a terra para as sementes."
+item.SunwheatSeeds.name,Sunwheat Seeds,Sementes de Trigo-Sol
+item.SunwheatSeeds.desc,"A handful of pale grain shaken from wild grass.","Um punhado de grãos claros sacudidos do capim selvagem."
+item.MarrowrootSeeds.name,Marrowroot Seeds,Sementes de Raiz-Tutano
+item.MarrowrootSeeds.desc,"Small dark seeds from the forest floor.","Sementes pequenas e escuras do chão da floresta."
+item.DuskbeanSeeds.name,Duskbean Seeds,Sementes de Feijão-Crepúsculo
+item.DuskbeanSeeds.desc,"Violet beans, dry enough to plant.","Feijões violeta, secos o bastante para plantar."
+item.Sunwheat.name,Sunwheat,Trigo-Sol
+item.Sunwheat.desc,"A sheaf of golden ears. Chewed raw it fills a little.","Um feixe de espigas douradas. Mastigado cru, sustenta um pouco."
+item.Marrowroot.name,Marrowroot,Raiz-Tutano
+item.Marrowroot.desc,"A thick, sweet root that keeps a traveller going.","Uma raiz grossa e doce que mantém o viajante de pé."
+item.Duskbean.name,Duskbean,Feijão-Crepúsculo
+item.Duskbean.desc,"Plump violet pods from the twilight groves.","Vagens violeta e cheias dos bosques do crepúsculo."
+skill.Farming.name,Farming,Agricultura
+skill.Farming.desc,"Tilling soil, planting seeds and bringing in the harvest.","Arar a terra, plantar sementes e fazer a colheita."
+title.MasterFarming.name,Master Farmer,Mestre Agricultor
+equipment.hoe.name,Hoe,Enxada
+work.till.name,Till,Arar
+recipe.RecipeStoneHoe.name,Stone Hoe,Enxada de Pedra
