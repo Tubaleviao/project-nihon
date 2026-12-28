@@ -5,7 +5,8 @@
 spots and crops are the world record's `crops` key, written in the same save transaction as the regions (not inside a
 region's chunk entries), at most 64 spots a player and 4,096 a world; a spot left untended for 60 in-game days goes back
 to ground. Tilling changes no terrain, so a chunk record never changes; a dig, fill or block on a spot removes it. On
-land no clan holds, anyone may harvest a ripe crop.
+land no clan holds, anyone may harvest a ripe crop. A spot must be level within 0.25 m and out of the water, on the
+surface the farmer stands on (a floor under a roof), and its cell is canonical across the world seam.
 
 Deferred since 2026-11-14 ("Fishing and Farming join with their systems"); Fishing joined in Phase 322 and
 `gathering.js` still says "Farming joins with its system". Two PRs, like Phase 322 was planned: the fabric first,
