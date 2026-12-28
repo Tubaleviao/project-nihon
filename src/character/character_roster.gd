@@ -150,6 +150,10 @@ func unmap_profile(account: String, profile_id: String) -> bool:
 		return false
 	return (_accounts[account]["profiles"] as Dictionary).erase(profile_id)
 
+## Phase 344 — every account and character id: an account whose characters were all deleted is still a player.
+func all_ids() -> Array:
+	return _accounts.keys() + _owner.keys().filter(func(id: Variant) -> bool: return not _accounts.has(id))
+
 func account_count() -> int:
 	return _accounts.size()
 

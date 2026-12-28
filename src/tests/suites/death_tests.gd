@@ -243,11 +243,7 @@ func _lowest_bone_at_end(anim: Animation, skeleton: Skeleton3D) -> float:
 
 
 func _test_rigs_end_grounded() -> void:
-	var meshes: Dictionary = AssetOverlay.manifest().get("meshes", {})
-	var keys: Array = ["models/player_rig.glb.raw"]
-	for k in meshes:
-		if str(k).begins_with("models/creatures/") and str(k).ends_with(".glb.raw"):
-			keys.append(str(k))
+	var keys := _clip_rig_keys()
 	var checked := 0
 	for key in keys:
 		var root := AssetOverlay.load_rig_scene(key)

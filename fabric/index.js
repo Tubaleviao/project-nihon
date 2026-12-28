@@ -58,6 +58,7 @@ const sounds       = require('./gameplay/sounds')
 const skillWheel   = require('./gameplay/skill_wheel')
 const skillFocus   = require('./gameplay/skill_focus')
 const titles       = require('./gameplay/titles')
+const moderation   = require('./gameplay/moderation')
 const equipment    = require('./gameplay/equipment')
 const gearTiers    = require('./gameplay/gear_tiers')
 const vehicles     = require('./gameplay/vehicles')
@@ -96,6 +97,7 @@ skillWheel.validateSkillWheel(skillWheel.skillWheelData(), skillWheel.skillWheel
 skillFocus.validateSkillFocus(skillFocus.skillFocusData()) // Phase 272
 economy.validateEconomy(economy) // Phase 390
 titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
+moderation.validateModeration(moderation.moderationData()) // Phase 344
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
 fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 322
 farming.validateFarming(farming.farmingData(), farming.farmingRefs()) // Phase 338
@@ -486,6 +488,7 @@ module.exports = defineFabric({
       SkillWheel:          skillWheel.SkillWheel,
       SkillFocus:          skillFocus.SkillFocus,
       Titles:              titles.Titles,
+      Moderation:          moderation.Moderation,
       Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
       FishingWaters:       fishing.Fishing,

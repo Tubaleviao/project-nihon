@@ -153,6 +153,9 @@ Each rig carries idle, walk, run, fall, land, attack and death. The game attache
 drawn as its model with the clips driven from its AI state and speed, the rest stay boxes in the shared
 pool, as does any creature whose model key is absent. Each type binds its own body sheets
 `textures/creatures/<Entity>{,_color_mask,_channel}.png.raw` through the character shader.
+The player rig and each creature also have `_lod1`, `_lod2` and `_lod3` meshes (`models/creatures/ForestBoar_lod1.glb.raw`):
+the placeholder ones are the same boxes on the same skeleton, without clips. They are listed under `meshes` only, since a
+key under `animations` is checked as a full rig with clips. The game does not load them yet.
 Regenerate all of them with `python3 tools/gen_placeholder_glb.py`.
 
 ## Sounds (Phase 275)

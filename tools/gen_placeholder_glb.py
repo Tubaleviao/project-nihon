@@ -585,8 +585,9 @@ def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dic
         "buffers": [{"byteLength": len(blob.data)}],
         "bufferViews": blob.views,
         "accessors": accessors,
-        "animations": animations,
     }
+    if animations:  # glTF forbids an empty array
+        doc["animations"] = animations
     return _glb(doc, blob)
 
 
@@ -777,6 +778,23 @@ def creature_rigs() -> dict:
         for name in names:
             rigs[CREATURES_DIR / f"{name}.glb.raw"] = data
     return rigs
+
+
+# Issue #1019 — `<rig>_lod1` to `_lod3`: the public keys of the production LOD meshes. The LOD0 boxes on the same
+# skeleton, without clips: the mesh is swapped on the playing skeleton. Listed under `meshes` only, never `animations`.
+LOD_LEVELS = (1, 2, 3)
+
+
+def lod_rigs() -> dict:
+    """{GLB path: bytes} for the LOD1 to LOD3 meshes of the player rig and every creature."""
+    quad = build_skinned_rig(QUAD_TRES, "QuadrupedSkeleton", WOLF_JOINTS, {}, WOLF_PARTS, [], "WolfRig")
+    bird = build_skinned_rig(BIRD_TRES, "BirdSkeleton", BIRD_JOINTS, {}, BIRD_PARTS, [], "BirdRig")
+    serpent = build_skinned_rig(SERPENT_TRES, "SerpentSkeleton", SERPENT_JOINTS, {}, SERPENT_PARTS, [], "SerpentRig")
+    rigs = {PLAYER_OUT: build_skinned_rig(SKELETON_TRES, "HumanoidSkeleton", JOINTS, REST, PARTS, []), WOLF_OUT: quad}
+    for names, data in ((QUADRUPED_CREATURES, quad), (BIRD_CREATURES, bird), (SERPENT_CREATURES, serpent)):
+        rigs.update({CREATURES_DIR / f"{name}.glb.raw": data for name in names})
+    return {path.with_name(path.name.replace(".glb.raw", f"_lod{n}.glb.raw")): data
+            for path, data in rigs.items() for n in LOD_LEVELS}
 
 
 # Phase 157 — the death variants every rig carries, picked by the hit direction: `death_back` (thrown
@@ -1188,7 +1206,7 @@ if __name__ == "__main__":
         for line in found:
             print(line)
         sys.exit(1 if found else 0)
-    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **carcass_bones(), **character_parts(), **crop_stages()}
+    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **lod_rigs(), **carcass_bones(), **character_parts(), **crop_stages()}
     for path, data in outputs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

@@ -20,6 +20,12 @@ var gate := preload("res://src/networking/conn_gate.gd").new()   # Phase 389: de
 var unkeyed_dropped: int = 0
 ## peer -> true while a key refusal's delayed drop is pending (a disconnect erases it, as ENet may reuse the id).
 var _key_refused: Dictionary = {}
+## Phase 344 — (key fingerprint, legacy id) -> seconds left of its ban, negative for a permanent one, 0 for none.
+## Set by AdminWiring on a host.
+var ban_check: Callable = Callable()
+## peer -> true from the moment an admin removes it, or its key is refused as banned, to its disconnect: nothing it
+## sends is read.
+var _removed: Dictionary = {}
 
 func _init(slice: Node) -> void:
 	sl = slice
@@ -413,6 +419,15 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 			var legacy_id: String = str(legacy).left(96) if legacy is String and sl.player_registry != null \
 					and sl.player_registry.looks_like_player_id(str(legacy).left(96)) else ""
 			var refusal := ""
+			var ban_left := int(ban_check.call(str(out["fingerprint"]), legacy_id)) if ban_check.is_valid() else 0
+			if ban_left != 0:
+				# Phase 344 — before the registry binds the key: a banned key reaches no account and no intent of it is read.
+				join_auth.refuse_banned(sender)
+				_removed[sender] = true   # one signature check a connection: no further hello or proof is read
+				ClientInput.warn("key_banned", "NetworkingSlice: peer %d joined with a banned key — refused" % sender)
+				sl._deliver(sender, { "type": "key_refused", "reason": "banned", "left_s": ban_left })
+				_drop_later(sender)
+				return
 			if sl.player_registry != null and "accounts" in sl.player_registry:
 				refusal = sl.player_registry.accounts.bind_key(sender, str(out["fingerprint"]), legacy_id)
 			if refusal != "":
@@ -453,6 +468,14 @@ func _peer_address(sender: int) -> String:
 			return p.get_remote_address()
 	return "peer:%d" % sender
 
+## Phase 344 — an admin removed `peer`: its client is told why (a message key and args), nothing more is read from it,
+## and it is disconnected once the message has left.
+func remove_peer(peer: int, key: String, args: Array) -> void:
+	sl._deliver(peer, { "type": "removed", "key": key, "args": args })
+	_removed[peer] = true
+	join_auth.forget(peer)   # its key may join again on a new connection
+	_drop_later(peer)
+
 ## Disconnect a refused peer after its refusal has left (the link emulator's queue included).
 func _drop_later(sender: int) -> void:
 	if not sl.is_inside_tree() or sl._peer == null:
@@ -462,11 +485,14 @@ func _drop_later(sender: int) -> void:
 	_key_refused[sender] = true
 	var peer: ENetMultiplayerPeer = sl._peer
 	sl.get_tree().create_timer(PROTOCOL_DROP_DELAY + _emulated_backlog_s(sender)).timeout.connect(func() -> void:
-		if not is_instance_valid(sl) or not is_instance_valid(peer) or sl._peer != peer or not _key_refused.has(sender) \
+		if not is_instance_valid(sl) or not is_instance_valid(peer) or sl._peer != peer or not (_key_refused.has(sender) or _removed.has(sender)) \
 				or join_auth.is_keyed(sender):
 			return
 		_key_refused.erase(sender)
 		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_peer(sender) != null:
+			if _removed.has(sender):
+				# As `_evict_stale`: a frozen client would hold its player in play, and a rejoin out, for ENet's 5-30 s.
+				peer.get_peer(sender).set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
 			peer.disconnect_peer(sender))
 
 func peer_known(peer: int) -> bool: return join_auth.is_keyed(peer) or sl.get_player_id(peer) != ""
@@ -477,6 +503,8 @@ func _drop_unkeyed(sender: int, ptype: String) -> void:
 ## Route a client → host packet. Only client-originated types are accepted;
 ## host-only types sent by a malicious client are dropped and logged.
 func _route_c2h(sender: int, payload: Dictionary) -> void:
+	if _removed.has(sender):
+		return
 	# Phase 178 — the host owns attributes and growth: a packet that carries values for them (as its own type, or
 	# smuggled beside another) is refused and counted, and any other fields it carries are not read.
 	if payload.has("attributes") or payload.has("attribute_growth") or payload.has("attribute_xp") \
