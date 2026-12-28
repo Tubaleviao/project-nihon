@@ -157,7 +157,7 @@ func _target(_speaker: String, args: Array, known: bool) -> Dictionary:
 		var typed := " ".join(PackedStringArray(args.slice(0, n)))
 		var id: String = chat._find_named(typed, _speaker)
 		if id == "" and known and chat.player_registry != null:
-			id = chat.player_registry.known_player_named(typed)
+			id = known_player_named(chat.player_registry, typed)
 		if id != "":
 			return { "id": id, "used": n }
 	return { "id": "", "used": 0 }
@@ -243,3 +243,12 @@ func _log(speaker: String, action: String, target: String, name: String, seconds
 			"actor_name": chat._name_of(speaker), "action": action, "target": target, "target_name": name,
 			"duration": seconds, "reason": reason }):
 		chat._reply(speaker, Rules.key("notSaved"))
+
+## The player `typed` names among those this server knows, online or not: an exact handle, or a created name
+## in any case. "" for nobody.
+static func known_player_named(registry: Node, typed: String) -> String:
+	var want := typed.to_lower()
+	for player_id: String in registry._names:
+		if str(registry._names[player_id]).to_lower() == want or registry.public_handle(player_id) == want:
+			return player_id
+	return ""

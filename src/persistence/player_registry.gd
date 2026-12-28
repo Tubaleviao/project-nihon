@@ -1035,15 +1035,6 @@ func display_name(player_id: String) -> String:
 	var name := character_name(player_id)
 	return public_handle(player_id) if name.is_empty() else name
 
-## Phase 344 — the player `typed` names among those this server knows, online or not: an exact handle, or a created name
-## in any case. "" for nobody.
-func known_player_named(typed: String) -> String:
-	var want := typed.to_lower()
-	for player_id: String in _names:
-		if str(_names[player_id]).to_lower() == want or public_handle(player_id) == want:
-			return player_id
-	return ""
-
 ## Phase 292 — the created name alone (from the record, else the server's name index, so an offline player keeps
 ## theirs); "" when the player has none (never created, or deleted). What another player is shown, never a handle.
 func character_name(player_id: String) -> String:
