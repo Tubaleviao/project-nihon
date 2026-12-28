@@ -27,11 +27,12 @@ func _host(h: Node) -> void:
 		return
 	var wiring: RefCounted = h._root._farming_wiring
 	var slice: Node = wiring.slice
-	var was: Array = [slice.ground_of, slice.land_refusal, slice.days]
+	var was: Array = [slice.ground_of, slice.land_refusal, slice.days, slice.occupied]
 	slice.ground_of = func(_cell: Vector2i, _near_y: float) -> Dictionary:
 		var at: Array = wiring.exact_of(pid)
 		return {} if at.is_empty() else { "material": "Soil", "y": at[1], "biome": "TemperateGrassland" }
 	slice.land_refusal = func(_pid: String, _cell: Vector2i) -> String: return ""
+	slice.occupied = Callable()   # earlier steps leave their stations where this client stands
 	var reasons: Array = []
 	var planted: Array = []
 	var on_done := func(_pid: String, action: String, reason: String) -> void:
@@ -51,6 +52,7 @@ func _host(h: Node) -> void:
 	slice.ground_of = was[0]
 	slice.land_refusal = was[1]
 	slice.days = was[2]
+	slice.occupied = was[3]
 	slice.clear_all()
 	h._report(TAG, h.verdict(harvested, true), DETAIL if harvested else "planted%d-%s" % [int(grew), ",".join(reasons.slice(0, 3))])
 
