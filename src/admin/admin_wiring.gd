@@ -24,9 +24,17 @@ func _connect_all() -> void:
 		root._chat.world_clock = root._clock
 		if root._networking != null:
 			root._networking.admin_check = root._chat.is_admin
+	# Phase 344 — the ban and mute lists live in the world's save folder, and the host refuses a banned key at the join.
+	if root._chat != null and not root._is_client:
+		root._chat.moderation.store.dir_source = _save_dir
+		if root._networking != null:
+			root._networking._m2.ban_check = root._chat.moderation.ban_of
 	# A host's or offline game's own player is an admin; a client learns it from the host.
 	if not root._is_client and not root._is_server:
 		GameBus.admin_status_synced.emit(true)
+
+func _save_dir() -> String:
+	return str(root._persistence.server_save_dir) if root._persistence != null else ""
 
 func _on_admin_moves(speed_factor: float, flying: bool) -> void:
 	if root._player != null:

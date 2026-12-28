@@ -213,6 +213,20 @@ static func _counted_text(ids: String) -> String:
 		parts.append(t("chat.gathered", [e.get_slice("*", 1).to_int(), content("item", e.get_slice("*", 0))]))
 	return ", ".join(parts)
 
+## Phase 344 — a stretch of time in the active locale: "2 d 3 h", "4 h 10 min", "5 min" (rounded up to the minute), or
+## the "no end" text for a negative one.
+static func time_left(seconds: int) -> String:
+	if seconds < 0:
+		return t("moderation.time.permanent")
+	@warning_ignore("integer_division")
+	var minutes := maxi(1, (seconds + 59) / 60)
+	@warning_ignore("integer_division")
+	var hours := minutes / 60
+	if hours >= 24:
+		@warning_ignore("integer_division")
+		return t("moderation.time.days", [hours / 24, hours % 24])
+	return t("moderation.time.hours", [hours, minutes % 60]) if hours > 0 else t("moderation.time.minutes", [minutes])
+
 ## A `ref()` arg rendered in the active locale; any other arg comes back unchanged.
 static func resolve_arg(a: Variant) -> Variant:
 	if not (a is String) or not (a as String).begins_with(REF_PREFIX):
@@ -225,6 +239,8 @@ static func resolve_arg(a: Variant) -> Variant:
 	var ids := body.substr(colon + 1)
 	if kind == "counted":
 		return _counted_text(ids)
+	if kind == "left":
+		return time_left(ids.to_int())   # Phase 344
 	if kind == "tier":
 		# Phase 229 — a skill/gear tier, named by the UI catalog's tier labels.
 		return t("ui.tier_" + ids) if has_key("ui.tier_" + ids) else t(CONTENT_UNKNOWN_KEY)

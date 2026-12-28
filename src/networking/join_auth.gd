@@ -27,6 +27,7 @@ extends RefCounted
 
 const Ed25519 := preload("res://src/networking/ed25519_signature.gd")
 const HostKey := preload("res://src/networking/host_key.gd")
+const ModerationRules := preload("res://src/admin/moderation_rules.gd")
 
 const MAX_FAILS := 5
 const FAIL_WINDOW_MSEC := 60000
@@ -39,7 +40,7 @@ const FALLBACK_TTL_SECONDS := 30
 ## Every refusal this verifier gives, each shown as `menu.join.key_<reason>`. `legacyBound` comes from the
 ## registry (a pre-Phase-228 id already bound to another key), checked after the proof.
 const REASONS := ["algorithm", "keySize", "keyInvalid", "keyInUse", "nonceUnknown", "nonceUsed", "nonceExpired",
-	"wrongHost", "badSignature", "rateLimited", "legacyBound"]
+	"wrongHost", "badSignature", "rateLimited", "legacyBound", "banned"]
 
 ## () -> Dictionary: the host's key (`HostKey.load_or_create`'s dictionary).
 var host_key: Callable
@@ -67,6 +68,8 @@ func _init(key_source: Callable = Callable(), cert_source: Callable = Callable()
 	cert_hash = cert_source
 
 static func reason_key(reason: String) -> String:
+	if reason == "banned":
+		return ModerationRules.key("banned")   # Phase 344 — takes the time left
 	return "menu.join.key_" + (reason if reason in REASONS else "badSignature").to_snake_case()
 
 static func nonce_bytes() -> int:
@@ -200,6 +203,17 @@ func proof(peer: int, address: String, host_fingerprint: Variant, nonce_hex: Var
 func revoke(peer: int, address: String, reason: String) -> Dictionary:
 	_keyed.erase(peer)
 	return _refuse(address, reason)
+
+## Phase 344 — undo a proof whose key is banned. It is not a failure of the address: the proof was good, and other
+## players may join from the same machine or network.
+func refuse_banned(peer: int) -> Dictionary:
+	_keyed.erase(peer)
+	refusals_total += 1
+	return { "reason": "banned" }
+
+## The peers keyed with `fp`.
+func peers_of(fp: String) -> Array:
+	return _keyed.keys().filter(func(p: Variant) -> bool: return str(_keyed[p]) == fp)
 
 ## The other live peer keyed with `fp`, or 0.
 func _holder(peer: int, fp: String) -> int:
