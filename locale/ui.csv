@@ -369,6 +369,7 @@ reason.insufficient_points,Not enough research points.,Pontos de pesquisa insufi
 reason.no_settlement,Needs a settlement.,Exige um assentamento.
 reason.missing_materials,Missing materials.,Faltam materiais.
 reason.unknown_station_type,Unknown station type.,Tipo de estação desconhecido.
+reason.tilled_ground,The ground here is tilled.,O terreno aqui está arado.
 reason.too_close_station,Too close to {0}.,Perto demais de {0}.
 reason.needs_points,needs {0} research points,precisa de {0} pontos de pesquisa
 reason.unknown_proposal,Unknown proposal.,Proposta desconhecida.
@@ -1320,6 +1321,7 @@ farm.refused.newcomer_ground,The newcomers' ground cannot be farmed.,O terreno d
 farm.refused.far,That spot is too far away.,Esse lugar está longe demais.
 farm.refused.rate,Not so fast.,Mais devagar.
 farm.refused.busy,You are still tilling.,Você ainda está arando.
+farm.refused.occupied,Something stands on this ground.,Há algo sobre este terreno.
 farm.refused.tilled,This spot is already tilled.,Este lugar já está arado.
 farm.refused.too_many,You cannot tend any more spots.,Você não consegue cuidar de mais canteiros.
 farm.refused.not_tilled,Till the soil before you plant.,Are a terra antes de plantar.

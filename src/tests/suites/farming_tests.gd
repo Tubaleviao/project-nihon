@@ -32,6 +32,10 @@ func register() -> void:
 	_run_test("farming: one spot has one name on both sides of the world seam", _test_seam)
 	_run_test("farming: wild plants shed seeds in the biomes that grow them", _test_wild_seeds)
 	_run_test("farming: E farms only when there is something to farm", _test_interact)
+	_run_test("farming: a plant or harvest marks the farmer for a whole save on leaving", _test_handover)
+	_run_test("farming: a station and a tilled spot never share ground", _test_stations)
+	_run_test("farming: a refused harvest lets E go on for a moment", _test_backoff)
+	_run_test("farming: a crowded view draws the nearest spots", _test_nearest)
 
 ## A host with one farmer "p1" at the origin holding `item`, on level soil of a temperate grassland.
 func _rig(item: String) -> Dictionary:
@@ -482,3 +486,62 @@ func _test_interact() -> void:
 		near_miss.set(chord, true)
 		assert_false(i.try_farm(near_miss, true), "%s and E is a lock pick or a hit, not farming" % chord)
 	assert_eq(calls[0], 2, "and is not asked")
+
+func _test_handover() -> void:
+	var root := GameRoot.new()
+	var reg := PlayerRegistry.new()
+	add_child(reg)
+	root._registry = reg
+	var w: RefCounted = root._farming_wiring
+	for action: String in ["plant", "harvest"]:
+		root._persistence_wiring._handovers.clear()
+		w._on_resolved("p1", action, "unripe")
+		assert_false(root._persistence_wiring._handovers.has("p1"), "a refused %s moves nothing" % action)
+		w._on_resolved("p1", action, "")
+		assert_true(root._persistence_wiring._handovers.has("p1"), "a %s moves the pack and the field together" % action)
+	root._registry = null
+	reg.free()
+	root.free()
+
+func _test_stations() -> void:
+	var rig := _planted("Sunwheat")
+	var root := GameRoot.new()
+	var w: RefCounted = root._farming_wiring
+	var station := StationSlice.new()
+	add_child(station)
+	root._station = station
+	w.slice = rig["slice"]
+	var type := str(station.placeable_station_types()[0])
+	station.ground_guard = w.station_refusal
+	assert_eq(station.placement_blocker(type, Vector3(1.5, 10.0, 0.5)), "tilled_ground", "no station on a field")
+	assert_eq(station.placement_blocker(type, Vector3(1.5, 30.0, 0.5)), "", "one far above is free")
+	assert_true(I18n.has_key("reason.tilled_ground") and _in_catalog("reason.tilled_ground"), "and says why")
+	station.place_station(type, Vector3(2.5, 10.0, 0.5))
+	rig["slice"].occupied = w.station_on
+	_hold(rig, "StoneHoe", 0)
+	assert_eq(_act(rig, "till", Vector2i(2, 0)), "occupied", "nothing is tilled under a station")
+	w.slice = null
+	root._station = null
+	station.free()
+	root.free()
+	_free(rig)
+
+func _test_backoff() -> void:
+	var root := GameRoot.new()
+	var w: RefCounted = root._farming_wiring
+	root._is_client = true
+	var before: int = w._harvest_refused_ms
+	w._on_message("farm.refused.unripe", [], "")
+	assert_eq(w._harvest_refused_ms, before, "an unripe crop is no reason to step aside")
+	w._on_message("farm.refused.full", [], "")
+	assert_true(w._harvest_refused_ms > before, "a full pack is")
+	root.free()
+
+func _test_nearest() -> void:
+	var view := {}
+	for i in FarmingView.MAX_DRAWN + 5:
+		view[Vector2i(i, 0)] = [1.0, "", 0]
+	var kept := FarmingView.nearest(view, Vector2(float(FarmingView.MAX_DRAWN + 5), 0.0))
+	assert_eq(kept.size(), FarmingView.MAX_DRAWN, "the view is capped")
+	assert_true(kept.has(Vector2i(FarmingView.MAX_DRAWN + 4, 0)), "the spot underfoot is kept")
+	assert_false(kept.has(Vector2i(0, 0)), "the farthest is left out")

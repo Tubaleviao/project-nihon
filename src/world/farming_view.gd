@@ -32,8 +32,24 @@ static func _tint(c: Color) -> StandardMaterial3D:
 func drawn() -> int:
 	return _nodes.size()
 
-## Draw exactly the spots of `view` ({ cell: [y, crop, stage] }) in the scene frame of `origin`.
-func show_view(view: Dictionary, origin: Vector3) -> void:
+## The `MAX_DRAWN` spots of `view` nearest (x, z) `at`, so a crowded view never leaves out the field underfoot.
+static func nearest(view: Dictionary, at: Vector2) -> Dictionary:
+	if view.size() <= MAX_DRAWN:
+		return view
+	var m := FarmingRules.spot_metres()
+	var lap := FarmingSlice.lap()
+	var far := func(c: Vector2i) -> float:
+		return Vector2(SeamWrap.delta_f((c.x + 0.5) * m, at.x, lap), (c.y + 0.5) * m - at.y).length_squared()
+	var cells := view.keys()
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return far.call(a) < far.call(b))
+	var out := {}
+	for i in MAX_DRAWN:
+		out[cells[i]] = view[cells[i]]
+	return out
+
+## Draw the spots of `view` ({ cell: [y, crop, stage] }) nearest `at` in the scene frame of `origin`.
+func show_view(all: Dictionary, origin: Vector3, at: Vector2 = Vector2.ZERO) -> void:
+	var view := nearest(all, at)
 	for cell: Vector2i in _nodes.keys():
 		if not view.has(cell):
 			(_nodes[cell]["node"] as Node).queue_free()
@@ -42,8 +58,6 @@ func show_view(view: Dictionary, origin: Vector3) -> void:
 		var row: Array = view[cell]
 		var key := FarmingRules.mesh_key(str(row[1]), int(row[2])) if str(row[1]) != "" else ""
 		if not _nodes.has(cell):
-			if _nodes.size() >= MAX_DRAWN:
-				continue
 			var bed := MeshInstance3D.new()
 			bed.mesh = _bed
 			var plant := MeshInstance3D.new()

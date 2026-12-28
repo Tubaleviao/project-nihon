@@ -16,7 +16,7 @@ const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 
 const REASONS := ["not_host", "bad_args", "no_player", "blocked", "rate", "busy", "far", "no_hoe", "not_soil",
-	"foreign_circle", "newcomer_ground", "tilled", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
+	"foreign_circle", "newcomer_ground", "occupied", "tilled", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
 	"no_crop", "unripe", "full"]
 const BUCKET := 32   # spots per side of a lookup bucket
 const MAX_CELL := 1000000000
@@ -33,6 +33,8 @@ var position_of: Callable = Callable()
 var ground_of: Callable = Callable()
 ## `(pid, cell) -> String` "" or why that player may not work this land ("foreign_circle", "newcomer_ground").
 var land_refusal: Callable = Callable()
+## `(cell: Vector2i, y: float) -> bool`: something placed stands on the spot.
+var occupied: Callable = Callable()
 ## `(pid) -> bool`: down, aboard a vehicle or riding.
 var blocked_for: Callable = Callable()
 ## `() -> float` the world clock in in-game days.
@@ -189,8 +191,11 @@ func _till_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 		return "no_hoe"
 	if _spots.has(cell):
 		return "tilled"
-	if not FarmingRules.tillable(str(_ground(pid, cell).get("material", ""))):
+	var ground := _ground(pid, cell)
+	if not FarmingRules.tillable(str(ground.get("material", ""))):
 		return "not_soil"
+	if occupied.is_valid() and bool(occupied.call(cell, float(ground.get("y", 0.0)))):
+		return "occupied"
 	if int(_owned.get(pid, 0)) >= FarmingRules.max_spots(true) or _spots.size() >= FarmingRules.max_spots(false):
 		return "too_many"
 	return ""

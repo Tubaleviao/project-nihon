@@ -16,6 +16,11 @@ const SYNC_SECONDS := 1.0
 const SWEEP_SECONDS := 60.0
 ## Rows in one packet at most; the rest go with the next sync.
 const MAX_ROWS := 128
+## Refusals that leave a ripe crop unharvestable for now: for `HARVEST_BACKOFF_MS` E goes on to the rod and the food.
+const UNHARVESTABLE := ["full", "blocked", "foreign_circle", "newcomer_ground"]
+const HARVEST_BACKOFF_MS := 4000
+## Metres of height within which a station stands on a spot.
+const STATION_Y := 2.0
 ## Metres ahead of the player the interact key works.
 const AHEAD_M := 1.2
 ## Most the tiles of a spot may differ in height and still be level ground, and the room a crop needs above it.
@@ -26,6 +31,7 @@ var slice: Node = null
 var view: Node3D = null
 var _since_sync := 0.0
 var _since_sweep := 0.0
+var _harvest_refused_ms := -HARVEST_BACKOFF_MS
 ## Host: peer -> { cell: [y, crop, stage] } that peer holds.
 var _sent: Dictionary = {}
 
@@ -37,6 +43,9 @@ func make_slice(ctx: GameRoot) -> Node:
 	slice.position_of = self.exact_of
 	slice.ground_of = self.ground_at
 	slice.land_refusal = self.land_refusal
+	slice.occupied = self.station_on
+	if root._station != null:
+		root._station.ground_guard = self.station_refusal
 	slice.blocked_for = root._fishing_wiring.cannot_fish
 	slice.days = func() -> float: return root._clock.time_days
 	root._player._interact.farm_use = self.use_here
@@ -49,6 +58,7 @@ func make_slice(ctx: GameRoot) -> Node:
 func _connect_all() -> void:
 	connect_bus(GameBus.farm_resolved, _on_resolved)
 	connect_bus(GameBus.crops_synced, _on_synced)
+	connect_bus(GameBus.system_message, _on_message)
 	connect_bus(GameBus.block_span_edited, _on_span_edited)
 	connect_bus(GameBus.ground_tiles_edited, _on_tiles_edited)
 
@@ -120,6 +130,23 @@ func _under_water(xz: Vector2, y: float) -> bool:
 func land_refusal(player_id: String, cell: Vector2i) -> String:
 	return str(root._voxel._edit.land_refusal(player_id, _tiles_of(cell)))
 
+## Whether a station stands on the spot `cell` at the height `y`.
+func station_on(cell: Vector2i, y: float) -> bool:
+	return root._station != null and root._station.any_position(func(at: Vector3) -> bool:
+		return absf(at.y - y) <= STATION_Y and FarmingSlice.cell_at(at.x, at.z) == cell)
+
+## The stations' `ground_guard`: none is set down on a tilled spot, where it would bury the crop.
+func station_refusal(position: Vector3) -> String:
+	if slice == null:
+		return ""
+	var spot: Dictionary = slice.spot_at(FarmingSlice.cell_at(position.x, position.z))
+	return "tilled_ground" if not spot.is_empty() and absf(position.y - float(spot["y"])) <= STATION_Y else ""
+
+func _on_message(key: String, _args: Array, player_id: String) -> void:
+	if key.begins_with("farm.refused.") and key.trim_prefix("farm.refused.") in UNHARVESTABLE \
+			and (root._is_client or player_id == str(root._registry.local_player_id)):
+		_harvest_refused_ms = Time.get_ticks_msec()
+
 ## The interact key with nothing else to act on: harvest a ripe crop ahead or underfoot, till with a hoe in the hand,
 ## plant the seed in the hand. False when there is no farming to do (the key goes on to the rod and the food).
 func use_here() -> bool:
@@ -128,8 +155,9 @@ func use_here() -> bool:
 	var p := _split(root._player.get_world_pos())
 	var f: Vector2 = root._player.get_facing() * AHEAD_M
 	var ahead := FarmingSlice.cell_at(float(p[0]) + f.x, float(p[2]) + f.y)
+	var refused := Time.get_ticks_msec() - _harvest_refused_ms < HARVEST_BACKOFF_MS
 	for cell: Vector2i in [ahead, FarmingSlice.cell_at(float(p[0]), float(p[2]))]:
-		if bool(slice.spot_at(cell).get("ripe", false)):
+		if not refused and bool(slice.spot_at(cell).get("ripe", false)):
 			return _ask("harvest", cell)
 	if str(root._inventory.held_for_work(FarmingRules.till_work())) != "":
 		# A hoe on a growing crop asks for the harvest, so the farmer is told it is not ripe.
@@ -148,6 +176,9 @@ func _on_resolved(player_id: String, action: String, reason: String) -> void:
 	if reason != "":
 		GameBus.system_message.emit("farm.refused." + reason, [], player_id)
 		return
+	if action != "till":
+		# Phase 386 — the pack and the field changed together: a departure before the next autosave saves both.
+		root._persistence_wiring.note_handover(player_id)
 	if action != "harvest":   # the harvest is a `gathered` line (Phase 372)
 		GameBus.system_message.emit("farm.tilled" if action == "till" else "farm.planted", [], player_id)
 	root._chest_wiring._push_inventory(player_id)   # the pack changed on the host: send it to a client
@@ -197,7 +228,7 @@ func tick(delta: float) -> void:
 		_sync_peers()
 	if view != null and root._player != null:
 		var p := _split(root._player.get_world_pos())
-		view.show_view(slice.view_near(float(p[0]), float(p[2]), VIEW_M), root._voxel._origin.value)
+		view.show_view(slice.view_near(float(p[0]), float(p[2]), VIEW_M), root._voxel._origin.value, Vector2(float(p[0]), float(p[2])))
 
 ## Host: send each joined peer what changed in the spots around it since its last packet.
 func _sync_peers() -> void:
