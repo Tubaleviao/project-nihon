@@ -4,7 +4,6 @@ extends "res://src/tests/test_support.gd"
 
 const Rules := preload("res://src/admin/moderation_rules.gd")
 const Store := preload("res://src/admin/moderation_store.gd")
-const ChatCommands := preload("res://src/core/chat_commands.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 const PlayerKey := preload("res://src/networking/player_key.gd")
