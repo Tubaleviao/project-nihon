@@ -23,6 +23,7 @@ extends Node
 ##   build_report(steps) -> Dictionary        — static: steps + run verdict + hard failures
 ##   report_markdown(report) -> String        — static
 ##   step_names() -> Array                    — static, the fixed step order (filtered by `--playtest-only a,b`)
+const RunnerCalibration := preload("res://src/tests/runner_calibration.gd")
 const PlaytestFightShare := preload("res://src/tests/playtest_fight_share.gd")
 const WorldClock := preload("res://src/world/world_clock.gd")
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
@@ -713,6 +714,7 @@ func run(root: Node) -> void:
 	if ProcessProfiler.requested(Array(OS.get_cmdline_user_args())):
 		_profiler = ProcessProfiler.new()
 		print("[Playtest] profiling every script _process (diagnostic: not a gated run)")
+	RunnerCalibration.sample()   # Phase 393; again in `_finish`, the faster of the two counts
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	# A step body that hits a script error aborts its coroutine and would leave the process
 	# running with no verdict; the watchdog writes what exists and quits.
@@ -783,13 +785,13 @@ func _on_watchdog() -> void:
 ## Write the report, print the verdict and quit. Pending chunk records are dropped first: the
 ## game's exit flush would otherwise put the bot's frontier chunks into the player's region store.
 func _finish(steps: Array) -> void:
-	var budgets: Dictionary = {} if NO_BUDGET_ARG in OS.get_cmdline_user_args() else load_budgets()
+	var budgets := RunnerCalibration.scaled({} if NO_BUDGET_ARG in OS.get_cmdline_user_args() else load_budgets(), RunnerCalibration.sample())
 	var report := build_report(steps, budgets)
 	report["builder"] = NativeBuilder.mode()
 	report["native_builder"] = NativeBuilder.is_native()
 	report["adapter"] = RenderingServer.get_video_adapter_name()
 	report["driver"] = RenderingServer.get_current_rendering_driver_name()
-	report["budget_ms"] = budgets
+	report.merge({ "budget_ms": budgets }.merged(RunnerCalibration.report_fields()))
 	if not _write_report(report):
 		report["ok"] = false
 		(report["failures"] as Array).append("the report could not be written to %s" % OUT_DIR)

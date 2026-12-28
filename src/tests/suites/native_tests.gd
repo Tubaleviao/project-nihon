@@ -616,7 +616,8 @@ func _test_native_speed_gate_wired() -> void:
 	assert_true(ci.contains("--no-native"), "CI still plays the fallback on every PR")
 	assert_true(ci.contains("fallback_status"), "CI reads the fallback run's exit status")
 	assert_true(ci.contains("--playtest-timing-report-only"), "CI's playtest reports the timing verdicts instead of gating them")
-	assert_false(ci.contains("check_playtest_budget.py"), "the 3-run budget median is perf.yml's, not the PR path's")
+	assert_true(live.contains("check_playtest_budget.py /tmp/pt-extra"), "the perf workflow gates the 3-run budget median")
+	assert_false(ci.contains("check_playtest_budget.py /tmp"), "the 3-run budget median is perf.yml's, not the PR path's")
 
 ## A workflow file with its comment lines dropped; empty when the tree has no .github (an export).
 func _workflow_live(file_name: String) -> String:
@@ -678,6 +679,13 @@ func _test_gate_health_wired() -> void:
 	var text := wf.get_as_text()
 	assert_true(text.contains("schedule:") and text.contains("tools/check_gate_health.sh"), "a scheduled workflow runs the gate-health script")
 	assert_true(FileAccess.file_exists("res://tools/check_gate_health.sh"), "tools/check_gate_health.sh exists")
+	# Phase 393 — CI proves the gates' own scripts, a lost runner cancels no release build, and main always plays the clan loop.
+	var ci := _workflow_live("ci.yml")
+	for check in ["check_gate_health.sh --self-test", "check_followups.sh --self-test", "check_playtest_budget.py --self-test", "check_budget_history.js"]:
+		assert_true(ci.contains("tools/" + check), "CI runs tools/%s" % check)
+	assert_false(_workflow_live("release.yml").contains("fail-fast: true"), "no release matrix cancels its other legs")
+	var perf := _workflow_live("perf.yml")
+	assert_true(perf.contains("!cancelled() && needs.scope.outputs.clan != 'false'") and perf.contains("- \"docs/perf/**\""), "the clan loop runs by scope, the budgets run their gates")
 	var dev := FileAccess.get_file_as_string("res://docs/DEVELOPMENT.md")
 	assert_true(dev.contains("fails three times on `main`"), "docs/DEVELOPMENT.md states the flake rule")
 

@@ -1,7 +1,31 @@
 {
 	"walk": 18,
-	"craft": 24,
+	"craft": 18,
 	"fight": 23,
-	"slow_runner": { "record_worker_ms_over": 115, "walk": 22, "craft": 38 },
-	"edit_visible": { "target_fps": 60, "frames": { "mine": 2 } }
+	"calibration": { "version": 1, "reference_ms": 3.6, "min_scale": 1.0, "max_scale": 1.6, "steps": ["walk", "craft"] },
+	"edit_visible": { "target_fps": 60, "frames": { "mine": 2 } },
+	"history": [
+		{ "date": "2026-10-24", "key": "walk", "to": 40, "cause": "Phase 174 (PR #484): first budget, measured on an unpinned spawn" },
+		{ "date": "2026-10-24", "key": "craft", "to": 45, "cause": "Phase 174 (PR #484): first budget, measured on an unpinned spawn" },
+		{ "date": "2026-10-24", "key": "fight", "to": 35, "cause": "Phase 174 (PR #484): first budget, measured on an unpinned spawn" },
+		{ "date": "2026-10-28", "key": "walk", "to": 16, "cause": "Phase 183 (PR #523): the 16 ms target, after the creature AI and collision fixes" },
+		{ "date": "2026-10-28", "key": "craft", "to": 16, "cause": "Phase 183 (PR #523): the 16 ms target, after the creature AI and collision fixes" },
+		{ "date": "2026-10-28", "key": "fight", "to": 16, "cause": "Phase 183 (PR #523): the 16 ms target, after the creature AI and collision fixes" },
+		{ "date": "2026-10-31", "key": "walk", "to": 18, "cause": "PR #538: runner spread, 20.2 ms of a 20.0 ms limit with no change in the walk path" },
+		{ "date": "2026-11-18", "key": "edit_visible.mine", "to": 2, "cause": "Phase 263 (PR #648): first budget, two frames at 60 Hz" },
+		{ "date": "2026-11-18", "key": "edit_visible.target_fps", "to": 60, "cause": "Phase 263 (PR #648): the frame rate the two frames are counted at" },
+		{ "date": "2026-12-08", "key": "craft", "to": 18, "cause": "PR #827: runner spread, no change in the craft path" },
+		{ "date": "2026-12-08", "key": "fight", "to": 18, "cause": "PR #827: runner spread, 20.4 ms of a 20.0 ms limit with no change in the fight path" },
+		{ "date": "2026-12-15", "key": "craft", "to": 20, "cause": "PR #877: runner spread, no change in the craft path" },
+		{ "date": "2026-12-15", "key": "fight", "to": 21, "cause": "PR #877: runner spread, 25.3 ms of a 22.5 ms limit with no change in the fight path" },
+		{ "date": "2026-12-20", "key": "craft", "to": 24, "cause": "PR #928: runner spread, 28.7 ms of a 25.0 ms limit with no change in the craft path" },
+		{ "date": "2026-12-22", "key": "fight", "to": 23, "cause": "PR #980: five of 19 runs on normal runners read 26.5 to 28.3 ms on unrelated commits" },
+		{ "date": "2026-12-27", "key": "craft", "to": 18, "cause": "Phase 393: lowered, 36 runs since 2026-12-22 read at most 16.7 ms on normal runners" },
+		{ "date": "2026-12-27", "key": "calibration.version", "to": 1, "cause": "Phase 393: the first calibration workload (src/tests/runner_calibration.gd)" },
+		{ "date": "2026-12-27", "key": "calibration.reference_ms", "to": 3.6, "cause": "Phase 393: the workload on GitHub's EPYC 9V74 runner, the most common normal one" },
+		{ "date": "2026-12-27", "key": "calibration.min_scale", "to": 1.0, "cause": "Phase 393: the fight step's worst frames are no shorter on the fastest runner" },
+		{ "date": "2026-12-27", "key": "calibration.max_scale", "to": 1.6, "cause": "Phase 393: the slowest runner seen (EPYC 7763) is 1.4 times the reference" },
+		{ "date": "2026-12-27", "key": "calibration.steps.walk", "to": 1, "cause": "Phase 393: scaled, slow runners read walk about 1.5 times the normal ones" },
+		{ "date": "2026-12-27", "key": "calibration.steps.craft", "to": 1, "cause": "Phase 393: scaled, slow runners read craft about 1.5 times the normal ones" }
+	]
 }

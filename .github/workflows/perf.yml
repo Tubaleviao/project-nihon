@@ -3,20 +3,25 @@ name: Perf
 # The gates whose verdict is a machine-speed number: frame and worker budgets, build-rate ratios, the crowd
 # ladder, scenarios that race a deadline, the lossy link profiles. On a shared runner these fail at random
 # with no code change (gate health, Nov 2026: the loopback harness 16%, the playtest timing steps ~5%), so
-# they are off the pull-request path. They run on every push to main, nightly, by hand, and on a pull
-# request labelled `perf` — add the label to a PR that touches the host's hot path (src/networking,
+# they are off the pull-request path. They run on every push to main that changes more than prose, nightly, by hand,
+# and on a pull request labelled `perf` — add the label to a PR that touches the host's hot path (src/networking,
 # src/terrain, src/persistence, src/world, src/core, the stress or playtest tooling).
+# Phase 393: the clan loop's verdict is about the game's rules, not the machine, so it also runs on every pull request
+# that touches gameplay (the `scope` job), with or without the label.
 # `Gate health` reads this workflow too, so a regression or a newly flaky gate still shows within a day.
 on:
   push:
     branches: [main, master]
-    paths-ignore:
-      - README.md
-      - AGENTS.md
-      - CLAUDE.md
-      - docs/**
-      - assets/README.md
-      - native/README.md
+    # docs/perf/ holds the playtest budgets, so a change there runs the gates that read them.
+    paths:
+      - "**"
+      - "!README.md"
+      - "!AGENTS.md"
+      - "!CLAUDE.md"
+      - "!docs/**"
+      - "!assets/README.md"
+      - "!native/README.md"
+      - "docs/perf/**"
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   schedule:
@@ -35,6 +40,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Which functional scenarios this change needs
+    runs-on: ubuntu-latest
+    outputs:
+      clan: ${{ steps.scope.outputs.clan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a pull request's merge commit and its parents
+
+      - name: Match the changed files
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'perf') }}
+        run: |
+          # Everything but a pull request runs it, and so does a diff that cannot be read.
+          clan=true
+          if [ "$EVENT" = pull_request ] && [ "$LABELLED" != true ] && files=$(git diff --name-only HEAD^1 HEAD); then
+            clan=false
+            while IFS= read -r f; do
+              case "$f" in
+                src/tests/stress_*|tools/stress_*|.github/workflows/perf.yml) clan=true; break ;;
+                # The boot path every server and bot goes through, before the menu folder is left out.
+                main.gd|Main.tscn|src/menu/root_swap.gd|src/menu/menu_wiring.gd) clan=true; break ;;
+                src/tests/*|src/ui/*|src/menu/*|src/audio/*) ;;
+                src/*|godot/*|project.godot) clan=true; break ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "clan=$clan" | tee -a "$GITHUB_OUTPUT"
+
   native-linux:
     name: Native builder (linux)
     # Its own job, not a leg of the matrix below: the jobs that run the Linux binary (native-suite,
@@ -265,7 +302,9 @@ jobs:
   clan-loop:
     name: Clan loop (four bots found a clan, specialize, trade and build)
     # Phase 202 — a dedicated server and headless bots, no display. Fails on any missing beat or world-record check.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    needs: scope
+    # Skipped only when `scope` says so: a failed or lost `scope` job must not skip it silently.
+    if: ${{ !cancelled() && needs.scope.outputs.clan != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -544,13 +583,15 @@ jobs:
   # Phase 320: names the failed jobs of each run in the job summary, so a red nightly run says which gate broke.
   summary:
     name: Which Perf jobs failed (Phase 320)
-    # always(): it reports failed jobs too; skipped like the gated jobs on a pull request without the perf label.
+    # always(): it reports failed jobs too; skipped on a pull request without the perf label, where at most the clan
+    # loop ran.
     if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf'))
-    needs: [native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
+    needs: [scope, native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
     runs-on: ubuntu-latest
     steps:
       - name: Write the job results to the job summary
         env:
+          R_SCOPE: ${{ needs.scope.result }}
           R_NATIVE: ${{ needs.native-linux.result }}
           R_WAN_BAD: ${{ needs.net-harness-wan-bad.result }}
           R_WAN_BR: ${{ needs.net-harness-wan-br.result }}
@@ -569,6 +610,7 @@ jobs:
             echo
             echo "| Job | Result |"
             echo "| --- | --- |"
+            row "Which functional scenarios this change needs" "$R_SCOPE"
             row "Native builder (linux)" "$R_NATIVE"
             row "Two-client network harness under wan_bad" "$R_WAN_BAD"
             row "Network harness under wan_br with the native builder (Phase 263)" "$R_WAN_BR"

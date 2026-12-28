@@ -437,6 +437,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a pull request's merge commit and its base, for the budget history check
 
       - uses: actions/setup-node@v4
         with:
@@ -664,6 +666,25 @@ jobs:
           tools/check_roadmap_merge.sh
           node tools/check_docs.js
           node tools/roadmap_board.js --self-test
+
+      - name: Check the gates' own scripts (Phase 393)
+        run: |
+          tools/check_gate_health.sh --self-test
+          tools/check_followups.sh --self-test
+          python3 tools/check_playtest_budget.py --self-test
+
+      - name: Check a playtest budget changed only with a recorded cause (Phase 393)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # On a pull request the base's entries must still be there, word for word.
+          args=()
+          if [ -n "$BASE_REF" ]; then
+            # The merge commit's own base parent, not the branch's tip: main may have gained entries since.
+            git show HEAD^1:docs/perf/playtest-budget.json > "$RUNNER_TEMP/base-budget.json"
+            args=(--base "$RUNNER_TEMP/base-budget.json")
+          fi
+          node tools/check_budget_history.js "${args[@]}"
 
       - name: Check the project version has a changelog entry (Phase 255)
         run: |

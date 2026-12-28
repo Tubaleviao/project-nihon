@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 133 — the runner itself: the filter arg, the registration audit across suite files and
 ## the size cap on a suite file.
 
+const RunnerCalibration := preload("res://src/tests/runner_calibration.gd")
 const Runner := preload("res://src/tests/test_suite.gd")
 
 func register() -> void:
@@ -262,13 +263,23 @@ func _test_playtest_budget_gate() -> void:
 	for n in ["walk", "craft", "fight"]:
 		assert_true(table.has(n), "the budget table covers %s" % n)
 		assert_true(md.contains("| %s | %d |" % [n, int(table.get(n, -1))]), "playtest-baseline.md lists the %s budget" % n)
-	# The slow-runner table: read by the CI gate only, looser than the normal budgets, mirrored in the document.
-	var slow: Dictionary = table.get("slow_runner", {})
-	assert_true(md.contains("(%d ms) it holds" % int(slow.get("record_worker_ms_over", -1))), "playtest-baseline.md names the slow-runner line")
-	for n in ["walk", "craft"]:
-		assert_true(float(slow.get(n, 0.0)) > float(table[n]), "a slow runner's %s budget is over the normal one" % n)
-		assert_true(md.contains("%s %d ms (limit" % [n, int(slow.get(n, -1))]), "playtest-baseline.md lists the slow-runner %s budget" % n)
-	assert_eq(Bot.budget_failures(steps, { "slow_runner": slow }), [], "the slow-runner table is not read as a step")
+	# Phase 393 — the budgets follow the machine: a fixed workload's time over the reference, within bounds.
+	var cal: Dictionary = table.get("calibration", {})
+	assert_eq(int(cal.get("version", -1)), RunnerCalibration.VERSION, "the reference was measured with this workload")
+	assert_eq(RunnerCalibration.workload(), RunnerCalibration.CHECKSUM, "the workload is unchanged (else bump VERSION and measure the reference again)")
+	assert_true(RunnerCalibration.measure(1) > 0.0, "a round takes time")
+	var ref := float(cal.get("reference_ms", 0.0))
+	assert_true(ref > 0.0 and md.contains("| reference | %.1f |" % ref), "playtest-baseline.md names the reference time")
+	assert_eq(RunnerCalibration.scale(ref, cal), 1.0, "the reference runner has the budgets as written")
+	assert_true(is_equal_approx(RunnerCalibration.scale(ref * 1.4, cal), 1.4), "a slower runner gets as much more")
+	assert_eq(RunnerCalibration.scale(ref * 50.0, cal), float(cal["max_scale"]), "up to the largest scale")
+	assert_eq(RunnerCalibration.scale(ref * 0.1, cal), float(cal["min_scale"]), "a faster one no less than the smallest")
+	assert_eq(RunnerCalibration.scale(INF, cal), 1.0, "a run that never calibrated is not scaled")
+	var scaled: Dictionary = RunnerCalibration.scaled(table, ref * 1.5)
+	assert_true(is_equal_approx(float(scaled["walk"]), float(table["walk"]) * 1.5), "a step's budget is scaled")
+	assert_eq(scaled["fight"], table["fight"], "fight's is not: a slow runner does not slow it")
+	assert_eq(scaled["edit_visible"], table["edit_visible"], "the edit-to-visible target is not")
+	assert_eq(Bot.budget_failures(steps, { "calibration": cal, "history": table["history"] }), [], "the tables are not read as steps")
 
 ## Phase 150 — the bot plays through the bus and the player's own keys: no direct slice mutation.
 func _test_playtest_bot_uses_intents() -> void:

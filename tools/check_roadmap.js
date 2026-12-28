@@ -49,10 +49,14 @@ function check(root) {
     if (at < 0 || !/^- \S/m.test(text.slice(at))) errors.push(`${file}: no acceptance criteria`);
     claim(n, file);
   }
+  const openCount = owner.size;
   for (const f of list('docs/roadmap-history')) {
     if (!f.endsWith('.md')) continue;
     for (const n of new Set(phases(read('docs/roadmap-history', f)))) claim(n, `docs/roadmap-history/${f}`);
   }
+  // Phase 393: a check that reads nothing passes everything, so finding no phase is an error. The history always has
+  // some; no open phase is only the end of the roadmap (a missing folder is caught above).
+  if (owner.size === openCount) errors.push('docs/roadmap-history/: no done phase found');
   return errors;
 }
 
@@ -69,6 +73,9 @@ function selfTest() {
     ['a spec with no acceptance criteria', { [spec]: '# Phase 7 — x\n\nText.\n' }, /no acceptance criteria/],
     ['an empty criteria list', { [spec]: '# Phase 7 — x\n\n**Acceptance criteria**\n' }, /no acceptance criteria/],
     ['a phase both open and in history', { 'docs/roadmap-history/phases-7.md': '## Phase 7 — x\n' }, /both/],
+    ['no phase in the history', { 'docs/roadmap-history/phases-1.md': '# Roadmap history\n' }, /no done phase/],
+    ['every phase done', { [spec]: null }, null],
+    ['no open folder', { [spec]: null, 'docs/roadmap/README.md': null }, /missing or empty/],
     ['a phase twice in history', { 'docs/roadmap-history/b.md': '## Phase 1 — y\n' }, /both/],
     ['a status table', { 'docs/roadmap/README.md': '| Phase | Status |\n|---|---|\n| 7 | Open |\n' }, /status or priority table/],
     ['a stray file', { 'docs/roadmap/notes.md': 'x\n' }, /expected phase/],
@@ -77,6 +84,7 @@ function selfTest() {
   for (const [name, change, want] of cases) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roadmap-'));
     for (const [f, text] of Object.entries({ ...good, ...change })) {
+      if (text === null) continue;
       fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       fs.writeFileSync(path.join(dir, f), text);
     }
