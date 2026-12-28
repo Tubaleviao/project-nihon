@@ -4,7 +4,8 @@ extends RefCounted
 ## frame budgets by it, so the timing gate judges the code and not the runner GitHub handed out.
 ##
 ## The workload must never change without measuring `calibration.reference_ms` again (docs/perf/playtest-budget.json):
-## bump `VERSION`, which the budget file repeats and the gate compares.
+## bump `VERSION`, which the budget file repeats and the gate compares; tools/check_budget_history.js then asks for
+## a new entry for both numbers.
 
 const VERSION := 1
 const ROUNDS := 12         ## the fastest round counts: a stall or a busy neighbour only ever adds time

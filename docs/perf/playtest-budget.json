@@ -21,6 +21,7 @@
 		{ "date": "2026-12-20", "key": "craft", "to": 24, "cause": "PR #928: runner spread, 28.7 ms of a 25.0 ms limit with no change in the craft path" },
 		{ "date": "2026-12-22", "key": "fight", "to": 23, "cause": "PR #980: five of 19 runs on normal runners read 26.5 to 28.3 ms on unrelated commits" },
 		{ "date": "2026-12-27", "key": "craft", "to": 18, "cause": "Phase 393: lowered, 36 runs since 2026-12-22 read at most 16.7 ms on normal runners" },
+		{ "date": "2026-12-27", "key": "calibration.version", "to": 1, "cause": "Phase 393: the first calibration workload (src/tests/runner_calibration.gd)" },
 		{ "date": "2026-12-27", "key": "calibration.reference_ms", "to": 3.6, "cause": "Phase 393: the workload on GitHub's EPYC 9V74 runner, the most common normal one" },
 		{ "date": "2026-12-27", "key": "calibration.min_scale", "to": 1.0, "cause": "Phase 393: the fight step's worst frames are no shorter on the fastest runner" },
 		{ "date": "2026-12-27", "key": "calibration.max_scale", "to": 1.6, "cause": "Phase 393: the slowest runner seen (EPYC 7763) is 1.4 times the reference" },

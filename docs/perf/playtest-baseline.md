@@ -46,7 +46,7 @@ crossing (84–106 ms against 125–144 ms, nothing between).
 `history` in the budget file has an entry for every value each number has had: the date, the new value and the cause.
 CI's `tools/check_budget_history.js` fails when a number differs from its last entry, when an entry has no cause, and,
 on a pull request, when an entry already on its base was changed. Taking a budget or a scaled step out needs an entry
-with `"to": null`. "The runner was slow" is no longer a cause: the scale
+with `"to": null`, and a new `calibration.version` needs a new `calibration.reference_ms` entry after it. "The runner was slow" is no longer a cause: the scale
 takes care of that. Before raising a budget, find what the step does more of (`--playtest-profile`).
 
 ### The runner's scale (Phase 393)

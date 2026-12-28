@@ -16,7 +16,7 @@ function tracked(b) {
   for (const [k, v] of Object.entries(b)) if (typeof v === 'number') out[k] = v;
   for (const [k, v] of Object.entries((b.edit_visible || {}).frames || {})) out[`edit_visible.${k}`] = v;
   if (b.edit_visible) out['edit_visible.target_fps'] = b.edit_visible.target_fps;
-  for (const k of ['reference_ms', 'min_scale', 'max_scale']) out[`calibration.${k}`] = (b.calibration || {})[k];
+  for (const k of ['version', 'reference_ms', 'min_scale', 'max_scale']) out[`calibration.${k}`] = (b.calibration || {})[k];
   for (const k of (b.calibration || {}).steps || []) out[`calibration.steps.${k}`] = 1;
   return out;
 }
@@ -26,6 +26,7 @@ function check(b, base) {
   const history = Array.isArray(b.history) ? b.history : [];
   if (!history.length) errors.push('no history');
   const last = {};
+  const lastAt = {};
   let date = '';
   history.forEach((e, i) => {
     const at = `history[${i}] (${e.key})`;
@@ -35,6 +36,7 @@ function check(b, base) {
     if (typeof e.to !== 'number' && e.to !== null) errors.push(`${at}: "to" is not a number or null`);
     if (typeof e.cause !== 'string' || e.cause.trim().length < MIN_CAUSE) errors.push(`${at}: no cause`);
     last[e.key] = e.to;
+    lastAt[e.key] = i;
   });
   const now = tracked(b);
   for (const [k, v] of Object.entries(now)) {
@@ -43,6 +45,10 @@ function check(b, base) {
   }
   for (const [k, v] of Object.entries(last)) {
     if (v !== null && !(k in now)) errors.push(`${k} is gone or not a number but its history ends at ${v}: add an entry with "to": null and the cause`);
+  }
+  // Another workload takes another time: its reference is measured again, even when the number comes out the same.
+  if (lastAt['calibration.version'] > lastAt['calibration.reference_ms']) {
+    errors.push('calibration.version changed after calibration.reference_ms was measured: measure it again and add its entry');
   }
   if (base && Array.isArray(base.history)) {
     base.history.forEach((e, i) => {
@@ -58,7 +64,7 @@ function selfTest() {
     walk: 18,
     calibration: { version: 1, reference_ms: 4, min_scale: 1, max_scale: 2, steps: ['walk'] },
     edit_visible: { target_fps: 60, frames: { mine: 2 } },
-    history: [['walk', 16], ['walk', 18], ['edit_visible.mine', 2], ['calibration.reference_ms', 4],
+    history: [['walk', 16], ['walk', 18], ['edit_visible.mine', 2], ['calibration.version', 1], ['calibration.reference_ms', 4],
       ['calibration.min_scale', 1], ['calibration.max_scale', 2], ['edit_visible.target_fps', 60], ['calibration.steps.walk', 1]].map(([key, to]) => ({ date: '2026-01-02', key, to, cause })),
   });
   const cases = [
@@ -68,6 +74,13 @@ function selfTest() {
     ['a raise with a cause', b => { b.walk = 20; b.history.push({ date: '2026-01-03', key: 'walk', to: 20, cause }); }, null],
     ['a raise written over the last entry', b => { b.walk = 20; b.history[1].to = 20; }, /only added/],
     ['a lower reference, which raises every limit', b => { b.calibration.reference_ms = 2; }, /reference_ms is 2/],
+    ['another workload with no entry', b => { b.calibration.version = 2; }, /version is 2/],
+    ['another workload on the old reference', b => { b.calibration.version = 2; b.history.push({ date: '2026-01-03', key: 'calibration.version', to: 2, cause }); }, /measure it again/],
+    ['another workload with its reference measured', b => {
+      b.calibration.version = 2;
+      b.calibration.reference_ms = 8;
+      b.history.push({ date: '2026-01-03', key: 'calibration.version', to: 2, cause }, { date: '2026-01-03', key: 'calibration.reference_ms', to: 8, cause });
+    }, null],
     ['a looser edit target', b => { b.edit_visible.frames.mine = 9; }, /edit_visible\.mine is 9/],
     ['a new step with no entry', b => { b.gather = 5; }, /gather is 5/],
     ['a budget removed with no entry', b => { delete b.walk; }, /walk is gone/],

@@ -63,6 +63,8 @@ jobs:
             while IFS= read -r f; do
               case "$f" in
                 src/tests/stress_*|tools/stress_*|.github/workflows/perf.yml) clan=true; break ;;
+                # The boot path every server and bot goes through, before the menu folder is left out.
+                main.gd|Main.tscn|src/menu/root_swap.gd|src/menu/menu_wiring.gd) clan=true; break ;;
                 src/tests/*|src/ui/*|src/menu/*|src/audio/*) ;;
                 src/*|godot/*|project.godot) clan=true; break ;;
               esac
