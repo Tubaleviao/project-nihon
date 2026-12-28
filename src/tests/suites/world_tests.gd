@@ -1635,20 +1635,10 @@ func _test_phase147_waystone_exact_roundtrip() -> void:
 	_free_waystone_rig(rig)
 
 
-## Rigs under test: the player rig and every creature model the manifest lists. Each entry
-## is a freshly loaded scene root (the caller frees it).
-func _rig_scene_keys() -> Array:
-	var keys: Array = ["models/player_rig.glb.raw"]
-	var meshes: Dictionary = AssetOverlay.manifest().get("meshes", {})
-	for k in meshes:
-		if str(k).begins_with("models/creatures/") and str(k).ends_with(".glb.raw"):
-			keys.append(str(k))
-	return keys
-
 func _test_rig_tree_loop_modes() -> void:
 	const RigTree := preload("res://src/character/rig_tree.gd")
 	var rigs := 0
-	for key in _rig_scene_keys():
+	for key in _clip_rig_keys():
 		var root := AssetOverlay.load_rig_scene(key)
 		if root == null:
 			assert_true(false, "%s loads" % key)
