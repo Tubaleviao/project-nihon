@@ -16,7 +16,7 @@ const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 
 const REASONS := ["not_host", "bad_args", "no_player", "blocked", "rate", "busy", "far", "no_hoe", "not_soil",
-	"foreign_circle", "newcomer_ground", "occupied", "tilled", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
+	"foreign_circle", "newcomer_ground", "not_owner", "occupied", "tilled", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
 	"no_crop", "unripe", "full"]
 const BUCKET := 32   # spots per side of a lookup bucket
 const MAX_CELL := 1000000000
@@ -31,7 +31,7 @@ var position_of: Callable = Callable()
 ## `(cell: Vector2i, near_y: float) -> Dictionary` { material, y, biome } of the ground at a spot, the surface nearest
 ## the height `near_y` (the farmer's feet), {} for none.
 var ground_of: Callable = Callable()
-## `(pid, cell) -> String` "" or why that player may not work this land ("foreign_circle", "newcomer_ground").
+## `(pid, cell, y) -> String` "" or why that player may not work this land ("foreign_circle", "newcomer_ground", "not_owner").
 var land_refusal: Callable = Callable()
 ## `(cell: Vector2i, y: float) -> bool`: something placed stands on the spot.
 var occupied: Callable = Callable()
@@ -179,7 +179,7 @@ func _common_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 		y = float(g.get("y", here[1]))
 	if absf(y - float(here[1])) > REACH_Y:
 		return "far"
-	return str(land_refusal.call(pid, cell)) if land_refusal.is_valid() else ""
+	return str(land_refusal.call(pid, cell, y)) if land_refusal.is_valid() else ""
 
 ## The ground of `cell` at the level `pid` stands on (a floor under a roof, not the roof).
 func _ground(pid: String, cell: Vector2i) -> Dictionary:

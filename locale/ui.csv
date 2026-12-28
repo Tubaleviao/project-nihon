@@ -1187,6 +1187,8 @@ ui.work.gather.wood,chopping wood,cortar madeira
 ui.work.gather.soil,digging,cavar
 ui.work.gather.plant,foraging plants,colher plantas
 ui.work.gather.carcass,skinning,esfolar
+ui.work.gather.fish,fishing,pescar
+ui.work.gather.crop,harvesting crops,colher plantações
 ui.work.build,building,construir
 ui.work.dismantle,dismantling,desmontar
 ui.work.repair,repairing,reparar
@@ -1317,6 +1319,7 @@ farm.planted,You plant the seed.,Você plantou a semente.
 farm.refused.no_hoe,You need a hoe in your hand to till.,Você precisa de uma enxada na mão para arar.
 farm.refused.not_soil,Nothing grows here: a hoe needs level grass or soil.,Nada cresce aqui: a enxada precisa de grama ou terra plana.
 farm.refused.foreign_circle,This land belongs to another clan.,Esta terra pertence a outro clã.
+farm.refused.not_owner,This ground is part of a structure that is not yours.,Este chão faz parte de uma construção que não é sua.
 farm.refused.newcomer_ground,The newcomers' ground cannot be farmed.,O terreno dos recém-chegados não pode ser cultivado.
 farm.refused.far,That spot is too far away.,Esse lugar está longe demais.
 farm.refused.rate,Not so fast.,Mais devagar.

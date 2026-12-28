@@ -67,6 +67,9 @@ func show_view(all: Dictionary, origin: Vector3, at: Vector2 = Vector2.ZERO) -> 
 			_nodes[cell] = { "node": bed, "key": "", "y": float(row[0]) }
 			_place(cell, origin)
 		var n: Dictionary = _nodes[cell]
+		if float(n["y"]) != float(row[0]):   # tilled again at another height
+			n["y"] = float(row[0])
+			_place(cell, origin)
 		if str(n["key"]) != key:
 			n["key"] = key
 			var plant := (n["node"] as Node).get_child(0) as MeshInstance3D

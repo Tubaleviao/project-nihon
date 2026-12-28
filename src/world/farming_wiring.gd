@@ -17,7 +17,7 @@ const SWEEP_SECONDS := 60.0
 ## Rows in one packet at most; the rest go with the next sync.
 const MAX_ROWS := 128
 ## Refusals that leave a ripe crop unharvestable for now: for `HARVEST_BACKOFF_MS` E goes on to the rod and the food.
-const UNHARVESTABLE := ["full", "blocked", "foreign_circle", "newcomer_ground"]
+const UNHARVESTABLE := ["full", "blocked", "foreign_circle", "newcomer_ground", "not_owner"]
 const HARVEST_BACKOFF_MS := 4000
 ## Metres of height within which a station stands on a spot.
 const STATION_Y := 2.0
@@ -43,7 +43,7 @@ func make_slice(ctx: GameRoot) -> Node:
 	slice.position_of = self.exact_of
 	slice.ground_of = self.ground_at
 	slice.land_refusal = self.land_refusal
-	slice.occupied = self.station_on
+	slice.occupied = self.occupied_at
 	if root._station != null:
 		root._station.ground_guard = self.station_refusal
 	slice.blocked_for = root._fishing_wiring.cannot_fish
@@ -126,14 +126,29 @@ func _under_water(xz: Vector2, y: float) -> bool:
 	var level := Hydrology.level_for(root._terrain, xz.x, xz.y)
 	return VehicleRules.water_depth(level, float(root._terrain.get_height_at(xz)), y) > 0.0
 
-## Whose land a spot is: the rule a dig there keeps (`VoxelEdit.land_refusal`).
-func land_refusal(player_id: String, cell: Vector2i) -> String:
-	return str(root._voxel._edit.land_refusal(player_id, _tiles_of(cell)))
+## Whose land a spot at height `y` is: the rule a dig there keeps (`VoxelEdit.land_refusal`), and `not_owner` on a block
+## of a structure the player may not edit.
+func land_refusal(player_id: String, cell: Vector2i, y: float) -> String:
+	var why := str(root._voxel._edit.land_refusal(player_id, _tiles_of(cell)))
+	if why != "" or root._structures == null:
+		return why
+	for t: Vector2i in _tiles_of(cell):
+		var at := Vector3((t.x + 0.5) * VoxelConsts.TILE_SIZE, y, (t.y + 0.5) * VoxelConsts.TILE_SIZE)
+		why = str(root._structures.edit_blocker(player_id, at))
+		if why != "":
+			return why
+	return ""
+
+## Whether something stands on the spot `cell` at the height `y`: a station, or a tree or its stump.
+func occupied_at(cell: Vector2i, y: float) -> bool:
+	return station_on(cell, y) or (root._tree != null and root._tree.any_position(_stands_on.bind(cell, y)))
+
+static func _stands_on(at: Vector3, cell: Vector2i, y: float) -> bool:
+	return absf(at.y - y) <= STATION_Y and FarmingSlice.cell_at(at.x, at.z) == cell
 
 ## Whether a station stands on the spot `cell` at the height `y`.
 func station_on(cell: Vector2i, y: float) -> bool:
-	return root._station != null and root._station.any_position(func(at: Vector3) -> bool:
-		return absf(at.y - y) <= STATION_Y and FarmingSlice.cell_at(at.x, at.z) == cell)
+	return root._station != null and root._station.any_position(_stands_on.bind(cell, y))
 
 ## The stations' `ground_guard`: none is set down on a tilled spot, where it would bury the crop.
 func station_refusal(position: Vector3) -> String:

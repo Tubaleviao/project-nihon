@@ -52,7 +52,7 @@ func _rig(item: String) -> Dictionary:
 	s.registry = reg
 	s.position_of = func(pid: String) -> Array: return [0.0, 10.0, 0.0] if pid == "p1" else []
 	s.ground_of = func(_c: Vector2i, _y: float) -> Dictionary: return { "material": w["material"], "y": 10.0, "biome": w["biome"] }
-	s.land_refusal = func(_pid: String, _c: Vector2i) -> String: return w["land"]
+	s.land_refusal = func(_pid: String, _c: Vector2i, _y: float) -> String: return w["land"]
 	s.blocked_for = func(_pid: String) -> bool: return w["blocked"]
 	s.days = func() -> float: return w["days"]
 	s.mono_sec = func() -> float: return w["t"]
@@ -117,7 +117,7 @@ func _test_till_refusals() -> void:
 		w["material"] = m
 		assert_eq(_act(rig, "till"), "not_soil", "%s is no soil" % m)
 	w["material"] = "Soil"
-	for land: String in ["foreign_circle", "newcomer_ground"]:
+	for land: String in ["foreign_circle", "newcomer_ground", "not_owner"]:
 		w["land"] = land
 		assert_eq(_act(rig, "till"), land, "the land refuses: %s" % land)
 	w["land"] = ""
@@ -332,9 +332,24 @@ func _test_wiring_ground() -> void:
 	var g: Dictionary = w.ground_at(cell, 2.0)
 	assert_eq([g.get("material"), g.get("y")], ["Soil", 2.0], "level forest ground is soil")
 	circles.sid = 4
-	assert_eq(w.land_refusal("p1", cell), "foreign_circle", "another clan's circle refuses")
+	assert_eq(w.land_refusal("p1", cell, 2.0), "foreign_circle", "another clan's circle refuses")
 	circles.sid = 0
-	assert_true(w.land_refusal("p1", cell) in ["", "newcomer_ground"], "free land does not")
+	assert_true(w.land_refusal("p1", cell, 2.0) in ["", "newcomer_ground"], "free land does not")
+	var owned := OwnedStub.new()
+	add_child(owned)
+	root._structures = owned
+	assert_true(w.land_refusal("p1", cell, 2.0) in ["not_owner", "newcomer_ground"], "another player's structure refuses")
+	root._structures = null
+	owned.free()
+	var trees := TreeSlice.new()
+	root._tree = trees
+	var side := FarmingRules.spot_metres()
+	trees._trees["t"] = { "position": Vector3((cell.x + 0.5) * side, 2.0, (cell.y + 0.5) * side) }
+	assert_true(w.occupied_at(cell, 2.0), "a tree takes the spot")
+	assert_true(not w.occupied_at(cell + Vector2i(1, 0), 2.0), "but not the one beside it")
+	trees._trees.clear()
+	root._tree = null
+	trees.free()
 	voxel.structures = null
 	voxel.terrain_slice = null
 	circles.free()
@@ -342,6 +357,11 @@ func _test_wiring_ground() -> void:
 	biome.free()
 	root._voxel = null
 	root.free()
+
+## Every block belongs to a structure nobody but its owner may edit.
+class OwnedStub extends Node:
+	func edit_blocker(_player_id: String, _pos: Vector3) -> String:
+		return "not_owner"
 
 ## Terrain of one natural height with no biome of its own.
 class HeightStub extends "res://src/terrain/terrain_slice.gd":
