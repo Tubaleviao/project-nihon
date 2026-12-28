@@ -174,6 +174,10 @@ signal block_edit_resolved(tile: Vector2i, edit_y: float)
 ## Timed work drops what was kept on a block whose span it overlaps (`WorkSession.forget_tile`).
 signal block_span_edited(tile: Vector2i, bottom: float, top: float)
 
+## Phase 338 — host: every tile one brush op (a dig, a flatten, a smooth) changed, as [tile, bottom, top] rows.
+## `block_span_edited` names only the op's centre tile; what lies on the ground beside it listens here (FarmingWiring).
+signal ground_tiles_edited(rows: Array)
+
 ## Host → clients: authoritative creature state delta (position + state enum).
 signal creature_state_changed(instance_id: String, creature_id: String, state: String, position: Dictionary)
 

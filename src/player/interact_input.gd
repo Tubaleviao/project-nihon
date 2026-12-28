@@ -148,8 +148,15 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 				GameBus.vehicle_intent.emit("board", { "id": str(t["id"]) }, "")
 
 ## Phase 338 — E with nothing else to act on harvests, tills or plants the spot ahead (`farm_use`). True when it did.
+## Not with Shift or Ctrl: those pick a lock or hit a door, and a near miss must not spend a seed.
 func try_farm(event: InputEvent, alive: bool) -> bool:
-	return alive and farm_use.is_valid() and InputLabels.is_bare_action_press(event, InputLabels.INTERACT) and bool(farm_use.call())
+	return alive and farm_use.is_valid() and InputLabels.is_bare_action_press(event, InputLabels.INTERACT) \
+		and not _is_chord(event) and bool(farm_use.call())
+
+## Whether Shift or Ctrl is held with the key of `event` (the pick-lock and hit chords).
+static func _is_chord(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	return key != null and ((key.shift_pressed and key.keycode != KEY_SHIFT) or (key.ctrl_pressed and key.keycode != KEY_CTRL))
 
 ## Phase 322 — E with a rod in the hand and nothing else to act on casts it ahead of the player; the host checks the
 ## water, the reach and the rod (FishingSlice). With no rod held nothing is sent. True when a cast was sent.
@@ -168,8 +175,7 @@ static func try_cast(event: InputEvent, alive: bool, inventory: Node, facing: Ve
 static func try_use(event: InputEvent, alive: bool) -> bool:
 	if not alive or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
 		return false
-	var key := event as InputEventKey
-	if (key.shift_pressed and key.keycode != KEY_SHIFT) or (key.ctrl_pressed and key.keycode != KEY_CTRL):
+	if _is_chord(event):
 		return false
 	GameBus.hotbar_use_requested.emit()
 	return true

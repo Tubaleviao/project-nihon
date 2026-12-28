@@ -567,12 +567,14 @@ func _bank(inventory: Node, material: String, qty: int) -> int:
 func _apply(op: Dictionary, result: Dictionary, deplete: Dictionary, level: int, commit: bool = false) -> void:
 	var chunks: Dictionary = {}
 	var own_chunk: Vector2i = s._tile_to_chunk(Vector2i(floori(float(op["centre"][0]) / DigBrush.TILE_MM), floori(float(op["centre"][2]) / DigBrush.TILE_MM)))
+	var edited: Array = []
 	for t in result["tiles"]:
 		var tile := Vector2i(t[0], t[1])
 		var spans: PackedInt32Array = t[2]
 		for i in range(0, spans.size(), 2):
 			var bottom := float(spans[i]) / 1000.0
 			var top := float(spans[i + 1]) / 1000.0
+			edited.append([tile, bottom, top])
 			e._append_edit(tile, { "op": "remove", "bottom": bottom, "top": top }, false)
 			if commit and s.structures != null:
 				s.structures.drop_span(tile, bottom, top)
@@ -591,6 +593,8 @@ func _apply(op: Dictionary, result: Dictionary, deplete: Dictionary, level: int,
 			s._mark_dirty(vein["anchor"])
 	for c in chunks:
 		s._rebuild_chunk(c, level if c == own_chunk else mini(level, EditRemesh.NEIGHBOUR))
+	if commit and not edited.is_empty():
+		GameBus.ground_tiles_edited.emit(edited)   # Phase 338
 
 ## A peer applying the host's `dig` change (`block_changed`): the op decoded and bounded, rasterised over this
 ## peer's runs. `{ applied, tile, new_h, pos, material }` like `_apply_edit`.

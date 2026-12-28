@@ -6,11 +6,14 @@ extends Node
 ## A client keeps only the view the host sends it (`apply_view`).
 ##
 ## A spot is a square of `spotMetres`, named by its integer cell ("sx:sz"), so it is exact however far from the origin.
+## The cell is canonical across the world seam (`canonical`), so one piece of ground has one name from either side.
 ## Tilling changes no terrain: a recorded chunk stays as it is, and a dig, fill or block on a spot removes the spot.
 
 const Gathered := preload("res://src/chat/gathered.gd")
 const FarmingRules := preload("res://src/world/farming_rules.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
+const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
+const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 
 const REASONS := ["not_host", "bad_args", "no_player", "blocked", "rate", "busy", "far", "no_hoe", "not_soil",
 	"foreign_circle", "newcomer_ground", "tilled", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
@@ -25,7 +28,8 @@ var registry: Object = null
 var is_host: bool = true
 ## `(pid) -> Array` [x, y, z] of the player as 64-bit floats, empty when unknown.
 var position_of: Callable = Callable()
-## `(cell: Vector2i) -> Dictionary` { material, y, biome } of the ground at a spot, {} for none.
+## `(cell: Vector2i, near_y: float) -> Dictionary` { material, y, biome } of the ground at a spot, the surface nearest
+## the height `near_y` (the farmer's feet), {} for none.
 var ground_of: Callable = Callable()
 ## `(pid, cell) -> String` "" or why that player may not work this land ("foreign_circle", "newcomer_ground").
 var land_refusal: Callable = Callable()
@@ -65,7 +69,15 @@ func _days() -> float:
 
 static func cell_at(x: float, z: float) -> Vector2i:
 	var m := FarmingRules.spot_metres()
-	return Vector2i(floori(x / m), floori(z / m))
+	return canonical(Vector2i(floori(x / m), floori(z / m)))
+
+## Metres round the world.
+static func lap() -> float:
+	return TerrainSlice.circumference_chunks() * TerrainSlice.CHUNK_METERS
+
+## The one name of a cell: its x wrapped round the world seam.
+static func canonical(cell: Vector2i) -> Vector2i:
+	return Vector2i(SeamWrap.wrap_i(cell.x, roundi(lap() / FarmingRules.spot_metres())), cell.y)
 
 ## The cell in an intent's `args` (whole numbers `sx`, `sz`), or null.
 static func cell_of(args: Dictionary) -> Variant:
@@ -75,7 +87,7 @@ static func cell_of(args: Dictionary) -> Variant:
 		if not (v is int or v is float) or not is_finite(float(v)) or absf(float(v)) > MAX_CELL or float(v) != floorf(float(v)):
 			return null
 		out.append(int(v))
-	return Vector2i(out[0], out[1])
+	return canonical(Vector2i(out[0], out[1]))
 
 func count() -> int:
 	return _spots.size()
@@ -93,12 +105,22 @@ func _stage(s: Dictionary) -> int:
 		return 0
 	return int(s["stage"]) if s.has("stage") else FarmingRules.stage_at(str(s["crop"]), float(s["planted"]), _days())
 
-## `{ cell: [y, crop, stage] }` of the spots within `radius` metres of (x, z).
+## `{ cell: [y, crop, stage] }` of the spots within `radius` metres of (x, z), on both sides of the world seam.
 func view_near(x: float, z: float, radius: float) -> Dictionary:
 	var out := {}
+	var round_world := lap()
+	var at := SeamWrap.wrap_f(x, round_world)
+	_collect_near(out, at, z, radius)
+	if at + radius >= round_world * 0.5:
+		_collect_near(out, at - round_world, z, radius)
+	elif at - radius < -round_world * 0.5:
+		_collect_near(out, at + round_world, z, radius)
+	return out
+
+func _collect_near(out: Dictionary, x: float, z: float, radius: float) -> void:
 	var m := FarmingRules.spot_metres()
-	var a := cell_at(x - radius, z - radius)
-	var b := cell_at(x + radius, z + radius)
+	var a := Vector2i(floori((x - radius) / m), floori((z - radius) / m))
+	var b := Vector2i(floori((x + radius) / m), floori((z + radius) / m))
 	for bx in range(floori(a.x / float(BUCKET)), floori(b.x / float(BUCKET)) + 1):
 		for bz in range(floori(a.y / float(BUCKET)), floori(b.y / float(BUCKET)) + 1):
 			for cell: Vector2i in _buckets.get(Vector2i(bx, bz), {}):
@@ -107,7 +129,6 @@ func view_near(x: float, z: float, radius: float) -> Dictionary:
 				if dx * dx + dz * dz <= radius * radius:
 					var s: Dictionary = _spots[cell]
 					out[cell] = [float(s["y"]), str(s["crop"]), _stage(s)]
-	return out
 
 # --- the host's actions ------------------------------------------------------------------------------------
 
@@ -146,27 +167,29 @@ func _common_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 	if blocked_for.is_valid() and bool(blocked_for.call(pid)):
 		return "blocked"
 	var m := FarmingRules.spot_metres()
-	var dx := (cell.x + 0.5) * m - float(here[0])
+	var dx := SeamWrap.delta_f((cell.x + 0.5) * m, float(here[0]), lap())
 	var dz := (cell.y + 0.5) * m - float(here[2])
 	if sqrt(dx * dx + dz * dz) > FarmingRules.reach() + REACH_SLACK_M:
 		return "far"
 	var y := float(_spots[cell]["y"]) if _spots.has(cell) else NAN
 	if is_nan(y):
-		var g := _ground(cell)
+		var g := _ground(pid, cell)
 		y = float(g.get("y", here[1]))
 	if absf(y - float(here[1])) > REACH_Y:
 		return "far"
 	return str(land_refusal.call(pid, cell)) if land_refusal.is_valid() else ""
 
-func _ground(cell: Vector2i) -> Dictionary:
-	return ground_of.call(cell) if ground_of.is_valid() else {}
+## The ground of `cell` at the level `pid` stands on (a floor under a roof, not the roof).
+func _ground(pid: String, cell: Vector2i) -> Dictionary:
+	var here: Array = position_of.call(pid) if position_of.is_valid() else []
+	return ground_of.call(cell, float(here[1])) if ground_of.is_valid() and here.size() == 3 else {}
 
 func _till_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 	if str(inv.held_for_work(FarmingRules.till_work())) == "":
 		return "no_hoe"
 	if _spots.has(cell):
 		return "tilled"
-	if not FarmingRules.tillable(str(_ground(cell).get("material", ""))):
+	if not FarmingRules.tillable(str(_ground(pid, cell).get("material", ""))):
 		return "not_soil"
 	if int(_owned.get(pid, 0)) >= FarmingRules.max_spots(true) or _spots.size() >= FarmingRules.max_spots(false):
 		return "too_many"
@@ -181,7 +204,7 @@ func _finish_till(pid: String, cell: Vector2i) -> String:
 	if why != "":
 		return why
 	var hoe := str(inv.held_for_work(FarmingRules.till_work()))
-	var g := _ground(cell)
+	var g := _ground(pid, cell)
 	_put(cell, { "y": float(g["y"]), "crop": "", "planted": _days(), "owner": pid, "biome": str(g.get("biome", "")), "material": str(g["material"]) })
 	if inv.has_method("use_item"):
 		inv.use_item(hoe, "till")
@@ -329,7 +352,7 @@ func from_data(data: Variant) -> void:
 			continue
 		if _spots.size() >= FarmingRules.max_spots(false):
 			break
-		_put(Vector2i(int(at[0]), int(at[1])), { "y": float(row[0]), "crop": row[1], "planted": float(row[2]), "owner": str(row[3]),
+		_put(canonical(Vector2i(int(at[0]), int(at[1]))), { "y": float(row[0]), "crop": row[1], "planted": float(row[2]), "owner": str(row[3]),
 			"biome": str(row[4]), "material": str(row[5]) })
 
 static func _number(v: Variant) -> bool:

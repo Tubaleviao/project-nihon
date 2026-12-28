@@ -28,7 +28,7 @@ func _host(h: Node) -> void:
 	var wiring: RefCounted = h._root._farming_wiring
 	var slice: Node = wiring.slice
 	var was: Array = [slice.ground_of, slice.land_refusal, slice.days]
-	slice.ground_of = func(_cell: Vector2i) -> Dictionary:
+	slice.ground_of = func(_cell: Vector2i, _near_y: float) -> Dictionary:
 		var at: Array = wiring.exact_of(pid)
 		return {} if at.is_empty() else { "material": "Soil", "y": at[1], "biome": "TemperateGrassland" }
 	slice.land_refusal = func(_pid: String, _cell: Vector2i) -> String: return ""

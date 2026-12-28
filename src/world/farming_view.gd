@@ -3,6 +3,8 @@ extends Node3D
 ## mesh at its stage. Fed by `FarmingWiring` with `FarmingSlice.view_near`; a dedicated server makes none.
 
 const FarmingRules := preload("res://src/world/farming_rules.gd")
+const FarmingSlice := preload("res://src/world/farming_slice.gd")
+const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 
 const MAX_DRAWN := 1024
 const BED_HEIGHT := 0.08
@@ -79,6 +81,7 @@ func set_origin(origin: Vector3) -> void:
 
 func _place(cell: Vector2i, origin: Vector3) -> void:
 	var m := FarmingRules.spot_metres()
-	# 64-bit sums: only the small scene-frame result becomes a 32-bit Vector3.
-	(_nodes[cell]["node"] as Node3D).position = Vector3((cell.x + 0.5) * m + float(origin.x),
+	# 64-bit sums: only the small scene-frame result becomes a 32-bit Vector3. The copy nearest the origin is drawn, so
+	# a field across the world seam lies where the player sees its ground.
+	(_nodes[cell]["node"] as Node3D).position = Vector3(SeamWrap.wrap_f((cell.x + 0.5) * m + float(origin.x), FarmingSlice.lap()),
 		float(_nodes[cell]["y"]) + float(origin.y) + BED_HEIGHT * 0.25, (cell.y + 0.5) * m + float(origin.z))

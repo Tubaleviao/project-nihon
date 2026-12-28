@@ -8,6 +8,8 @@ const FarmingRules := preload("res://src/world/farming_rules.gd")
 const FarmingView := preload("res://src/world/farming_view.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+const Hydrology := preload("res://src/terrain/hydrology.gd")
+const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 
 const VIEW_M := 96.0
 const SYNC_SECONDS := 1.0
@@ -16,6 +18,9 @@ const SWEEP_SECONDS := 60.0
 const MAX_ROWS := 128
 ## Metres ahead of the player the interact key works.
 const AHEAD_M := 1.2
+## Most the tiles of a spot may differ in height and still be level ground, and the room a crop needs above it.
+const LEVEL_M := 0.25
+const HEADROOM_M := 1.0
 
 var slice: Node = null
 var view: Node3D = null
@@ -45,6 +50,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.farm_resolved, _on_resolved)
 	connect_bus(GameBus.crops_synced, _on_synced)
 	connect_bus(GameBus.block_span_edited, _on_span_edited)
+	connect_bus(GameBus.ground_tiles_edited, _on_tiles_edited)
 
 ## [x, y, z] of a player as 64-bit floats, [] when unknown.
 func exact_of(player_id: String) -> Array:
@@ -64,26 +70,51 @@ static func _tiles_of(cell: Vector2i) -> Array:
 			out.append(Vector2i(cell.x * n + i, cell.y * n + j))
 	return out
 
-## The ground of a spot: its top material (a placed block's own, else what a dig there would yield) and height. {} when
-## the spot is not one level (a step or a wall crosses it), has no ground, or its tiles differ.
-func ground_at(cell: Vector2i) -> Dictionary:
+## The surface of a tile's `runs` (bottom to top) nearest `near_y` with room for a crop above it, {} for none.
+static func _surface_of(runs: Array, near_y: float) -> Dictionary:
+	var best := {}
+	for i in runs.size():
+		var top := float(runs[i]["top"])
+		if i + 1 < runs.size() and float(runs[i + 1]["bottom"]) - top < HEADROOM_M:
+			continue
+		if best.is_empty() or absf(top - near_y) < absf(float(best["top"]) - near_y):
+			best = runs[i]
+	return best
+
+## The ground of a spot at the level `near_y`: its material (a placed block's own, else what a dig there would yield)
+## and height. {} when the spot is not level (a step or a wall crosses it), has no ground, lies under water, or its
+## tiles differ.
+func ground_at(cell: Vector2i, near_y: float) -> Dictionary:
 	var out := {}
+	var low := INF
+	var high := -INF
 	for t: Vector2i in _tiles_of(cell):
-		var runs: Array = root._voxel.get_runs_at_tile(t)
-		if runs.is_empty():
+		var top := _surface_of(root._voxel.get_runs_at_tile(t), near_y)
+		if top.is_empty():
 			return {}
-		var top: Dictionary = runs[-1]
 		var y := float(top["top"])
 		var material := str(top.get("material", ""))
 		if material == "":
 			material = str(root._voxel._edit._natural_yield(t, { "bottom": y - VoxelConsts.STEP_HEIGHT, "top": y })["material"])
+		low = minf(low, y)
+		high = maxf(high, y)
 		if out.is_empty():
-			out = { "material": material, "y": y }
-		elif str(out["material"]) != material or absf(float(out["y"]) - y) > FarmingRules.spot_metres():
+			out = { "material": material }
+		elif str(out["material"]) != material or high - low > LEVEL_M + 0.001:
 			return {}
+	out["y"] = high   # the bed lies on the highest tile, so none of it is under the ground
 	var at := Vector2((cell.x + 0.5) * FarmingRules.spot_metres(), (cell.y + 0.5) * FarmingRules.spot_metres())
+	if _under_water(at, low):
+		return {}
 	out["biome"] = str(root._voxel.shown_biome_at(at))   # the biome whose soil is drawn here, as `_natural_yield` reads
 	return out
+
+## Whether water lies over ground of height `y` at `xz` (a riverbed, a lake or the sea).
+func _under_water(xz: Vector2, y: float) -> bool:
+	if root._terrain == null:
+		return false
+	var level := Hydrology.level_for(root._terrain, xz.x, xz.y)
+	return VehicleRules.water_depth(level, float(root._terrain.get_height_at(xz)), y) > 0.0
 
 ## Whose land a spot is: the rule a dig there keeps (`VoxelEdit.land_refusal`).
 func land_refusal(player_id: String, cell: Vector2i) -> String:
@@ -130,6 +161,11 @@ func _on_synced(data: Dictionary) -> void:
 func _on_span_edited(tile: Vector2i, bottom: float, top: float) -> void:
 	if slice != null:
 		slice.on_ground_edited(tile, VoxelConsts.TILE_SIZE, bottom, top)
+
+## A brush op edits many tiles: each spot under any of them is gone, not only the one at its centre.
+func _on_tiles_edited(rows: Array) -> void:
+	for row: Array in rows:
+		_on_span_edited(row[0], float(row[1]), float(row[2]))
 
 ## A regenerated world leaves no field.
 func world_regenerated() -> void:

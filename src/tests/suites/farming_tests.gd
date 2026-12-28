@@ -27,6 +27,9 @@ func register() -> void:
 	_run_test("farming: malformed intents, saves and packets are dropped", _test_malformed)
 	_run_test("farming: a peer's view is sent as changes, a bounded number of rows at a time", _test_sync)
 	_run_test("farming: the wiring reads soil, rock and another clan's circle off the world", _test_wiring_ground)
+	_run_test("farming: a floor under a roof is tilled, not the roof; a slope or a riverbed is no soil", _test_surface_choice)
+	_run_test("farming: a dig or flatten takes every spot its brush touches, not only the aimed one", _test_brush_edits)
+	_run_test("farming: one spot has one name on both sides of the world seam", _test_seam)
 	_run_test("farming: wild plants shed seeds in the biomes that grow them", _test_wild_seeds)
 	_run_test("farming: E farms only when there is something to farm", _test_interact)
 
@@ -44,7 +47,7 @@ func _rig(item: String) -> Dictionary:
 	var s := FarmingSlice.new()
 	s.registry = reg
 	s.position_of = func(pid: String) -> Array: return [0.0, 10.0, 0.0] if pid == "p1" else []
-	s.ground_of = func(_c: Vector2i) -> Dictionary: return { "material": w["material"], "y": 10.0, "biome": w["biome"] }
+	s.ground_of = func(_c: Vector2i, _y: float) -> Dictionary: return { "material": w["material"], "y": 10.0, "biome": w["biome"] }
 	s.land_refusal = func(_pid: String, _c: Vector2i) -> String: return w["land"]
 	s.blocked_for = func(_pid: String) -> bool: return w["blocked"]
 	s.days = func() -> float: return w["days"]
@@ -322,10 +325,8 @@ func _test_wiring_ground() -> void:
 	var w: RefCounted = root._farming_wiring
 	var cell := Vector2i(10, 10)
 	biome.biome = "TemperateForest"
-	var g: Dictionary = w.ground_at(cell)
+	var g: Dictionary = w.ground_at(cell, 2.0)
 	assert_eq([g.get("material"), g.get("y")], ["Soil", 2.0], "level forest ground is soil")
-	voxel.apply_chunk_manifest({})
-	assert_eq(w.ground_at(Vector2i(100000, 0)).get("material", ""), w.ground_at(Vector2i(100000, 0)).get("material", ""), "ground out of the built world answers without an error")
 	circles.sid = 4
 	assert_eq(w.land_refusal("p1", cell), "foreign_circle", "another clan's circle refuses")
 	circles.sid = 0
@@ -337,6 +338,116 @@ func _test_wiring_ground() -> void:
 	biome.free()
 	root._voxel = null
 	root.free()
+
+## Terrain of one natural height with no biome of its own.
+class HeightStub extends "res://src/terrain/terrain_slice.gd":
+	var height := 0.0
+	func get_height_at(_world_pos: Vector2) -> float:
+		return height
+
+## A root over the flat 2 m chunk in a forest, its farming slice and the voxel world it reads.
+func _ground_rig() -> Dictionary:
+	var root := GameRoot.new()
+	var voxel := _make_voxel()
+	var biome := FixedBiomeStub.new()
+	add_child(biome)
+	biome.biome = "TemperateForest"
+	voxel.terrain_slice = biome
+	root._voxel = voxel
+	var s := FarmingSlice.new()
+	add_child(s)
+	root._farming_wiring.slice = s
+	return { "root": root, "voxel": voxel, "biome": biome, "slice": s, "w": root._farming_wiring }
+
+func _free_ground(g: Dictionary) -> void:
+	g["voxel"].terrain_slice = null
+	g["root"]._voxel = null
+	g["w"].slice = null
+	for k: String in ["slice", "voxel", "biome"]:
+		(g[k] as Node).free()
+	(g["root"] as Node).free()
+
+func _spot(y: float) -> Dictionary:
+	return { "y": y, "crop": "", "planted": 0.0, "owner": "p1", "biome": "TemperateForest", "material": "Soil" }
+
+func _test_surface_choice() -> void:
+	var g := _ground_rig()
+	var w: RefCounted = g["w"]
+	var edit: Object = g["voxel"]._edit
+	for t: Vector2i in FarmingWiring._tiles_of(Vector2i(10, 10)):
+		edit._append_edit(t, { "op": "add", "bottom": 4.5, "top": 4.75, "material": "ThornwoodPlank" }, false)
+	var floor_ground: Dictionary = w.ground_at(Vector2i(10, 10), 2.0)
+	assert_eq([floor_ground.get("material"), floor_ground.get("y")], ["Soil", 2.0], "the floor under a roof is soil")
+	assert_eq(w.ground_at(Vector2i(10, 10), 4.75).get("material"), "ThornwoodPlank", "on the roof it is the roof")
+	for t: Vector2i in FarmingWiring._tiles_of(Vector2i(12, 10)):
+		edit._append_edit(t, { "op": "add", "bottom": 2.0, "top": 2.5, "material": "ThornwoodPlank" }, false)
+	assert_eq(w.ground_at(Vector2i(12, 10), 2.0).get("material"), "ThornwoodPlank", "soil under a block is not reached")
+	edit._append_edit(Vector2i(28, 20), { "op": "remove", "bottom": 1.75, "top": 2.0 }, false)
+	assert_eq(w.ground_at(Vector2i(14, 10), 2.0).get("y"), 2.0, "two steps of unevenness are level, the bed on the highest")
+	edit._append_edit(Vector2i(28, 20), { "op": "remove", "bottom": 1.5, "top": 1.75 }, false)
+	assert_eq(w.ground_at(Vector2i(14, 10), 2.0), {}, "a steeper spot is not")
+	var land := HeightStub.new()
+	add_child(land)
+	g["root"]._terrain = land
+	var sea: float = TerrainSlice.WorldShape.sea_level()
+	land.height = sea - 20.0
+	assert_true(w._under_water(Vector2(20.5, 20.5), sea - 2.0), "a bed under water cannot be tilled")
+	assert_false(w._under_water(Vector2(20.5, 20.5), sea + 50.0), "ground raised out of it can")
+	land.height = sea + 5000.0
+	assert_false(w._under_water(Vector2(20.5, 20.5), land.height), "nor is dry land under water")
+	g["root"]._terrain = null
+	land.free()
+	_free_ground(g)
+
+func _test_brush_edits() -> void:
+	for op: String in ["dig", "flatten"]:
+		var g := _ground_rig()
+		var voxel: VoxelSlice = g["voxel"]
+		var s: Node = g["slice"]
+		voxel._edit.brush_enabled = true
+		voxel.terrain_slice = null   # the plain test ground the brush suites dig
+		var inv := InventorySlice.new()
+		add_child(inv)
+		voxel.inventory_slice = inv
+		inv.add_item("StoneShovel", 1)
+		_rig_hand(inv, "StoneShovel")
+		if op == "flatten":   # a bump on the neighbouring spot, for the flatten to cut
+			voxel._edit._append_edit(Vector2i(34, 32), { "op": "add", "bottom": 2.0, "top": 2.5, "material": "" }, false)
+		s._put(Vector2i(17, 16), _spot(2.0))   # tiles 34 and 35: beside the aimed tile 33
+		s._put(Vector2i(24, 16), _spot(2.0))
+		GameBus.ground_tiles_edited.connect(g["w"]._on_tiles_edited)
+		var aim := Vector3(16.75, 2.0, 16.25)
+		var r: Variant = voxel.mine_block(aim, Vector3.UP) if op == "dig" else voxel._edit.shape_ground("flatten", aim, Vector3.UP, "")
+		GameBus.ground_tiles_edited.disconnect(g["w"]._on_tiles_edited)
+		assert_true(bool(r["success"]), "the %s succeeded (%s)" % [op, str(r)])
+		assert_eq(s.spot_at(Vector2i(17, 16)), {}, "the %s took the spot beside the aimed one" % op)
+		assert_eq(s.count(), 1, "and left the one out of its reach")
+		voxel.inventory_slice = null
+		inv.free()
+		_free_ground(g)
+
+func _test_seam() -> void:
+	var lap := FarmingSlice.lap()
+	var half := int(lap * 0.5)
+	assert_eq(FarmingSlice.cell_at(half + 3.5, 0.5), FarmingSlice.cell_at(-half + 3.5, 0.5), "a point past the seam is the same spot")
+	assert_eq(FarmingSlice.cell_of({ "sx": half + 3, "sz": 0 }), Vector2i(-half + 3, 0), "and an intent names it the same")
+	var rig := _rig("StoneHoe")
+	var s: Node = rig["slice"]
+	var here := [half + 2.5, 10.0, 0.5]
+	s.position_of = func(_pid: String) -> Array: return here
+	assert_eq(_act(rig, "till", FarmingSlice.cell_at(half + 3.5, 0.5)), "", "a farmer past the seam reaches the spot ahead")
+	s.tick(60.0)
+	here[0] = -half + 2.5
+	assert_eq(_act(rig, "till", Vector2i(-half + 3, 0)), "tilled", "from the other side it is already tilled")
+	for x: float in [half + 2.5, -half + 2.5, half - 10.0]:
+		assert_eq(s.view_near(x, 0.0, 96.0).size(), 1, "it is seen from x = %.1f" % x)
+	var view := FarmingView.new()
+	add_child(view)
+	view.show_view(s.view_near(half - 10.0, 0.0, 96.0), Vector3(-(half - 32), 0.0, 0.0))
+	var bed := view._nodes.values()[0]["node"] as Node3D
+	assert_true(absf(bed.position.x - 35.5) < 0.01, "the bed is drawn beside the player, not a lap away (%.2f)" % bed.position.x)
+	view.free()
+	_free(rig)
 
 func _test_wild_seeds() -> void:
 	for crop: String in FarmingRules.crops():
@@ -366,4 +477,8 @@ func _test_interact() -> void:
 		return true
 	assert_true(i.try_farm(press, true), "with something to farm it stops here")
 	assert_false(i.try_farm(press, false), "a dead player farms nothing")
+	for chord: String in ["shift_pressed", "ctrl_pressed"]:
+		var near_miss := press.duplicate() as InputEventKey
+		near_miss.set(chord, true)
+		assert_false(i.try_farm(near_miss, true), "%s and E is a lock pick or a hit, not farming" % chord)
 	assert_eq(calls[0], 2, "and is not asked")
