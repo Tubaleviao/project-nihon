@@ -8,7 +8,7 @@ const { defineEntity } = require('@newel/core')
 // The duration grammar: a whole number and one of these units, or the word PERMANENT.
 const GRAMMAR = { m: 60, h: 3600, d: 86400 }
 const PERMANENT = 'perm'
-const COMMANDS = ['kick', 'ban', 'unban', 'mute', 'unmute', 'bans']
+const COMMANDS = ['kick', 'ban', 'unban', 'mute', 'unmute', 'bans', 'mutes']
 const BOUNDS = ['maxSeconds', 'maxBans', 'maxMutes', 'maxLogLines', 'maxReasonLength', 'maxListed']
 
 function moderationData() {
@@ -22,7 +22,7 @@ function moderationData() {
       maxMutes: 500,
       maxLogLines: 1000, // the oldest lines go first
       maxReasonLength: 60, // a host message argument holds 64 characters
-      maxListed: 20, // lines one `/bans` answers with
+      maxListed: 20, // lines one `/bans` or `/mutes` answers with
     },
     messages: {
       banned: 'moderation.refused.banned',
@@ -34,6 +34,7 @@ function moderationData() {
       notBanned: 'moderation.refused.not_banned',
       notMuted: 'moderation.refused.not_muted',
       ambiguous: 'moderation.refused.ambiguous',
+      ambiguousPlayer: 'moderation.refused.ambiguous_player',
       notSaved: 'moderation.refused.not_saved',
       offline: 'moderation.refused.offline',
       kicked: 'moderation.notice.kicked',
@@ -46,6 +47,7 @@ function moderationData() {
       didMute: 'moderation.done.mute',
       didUnmute: 'moderation.done.unmute',
       listEmpty: 'moderation.list.empty',
+      mutesEmpty: 'moderation.list.mutes_empty',
       listLine: 'moderation.list.line',
       listMore: 'moderation.list.more',
     },

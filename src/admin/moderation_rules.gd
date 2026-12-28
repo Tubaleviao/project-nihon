@@ -109,9 +109,7 @@ static func clean_entries(raw: Variant, now: int, cap: int) -> Dictionary:
 	var out := {}
 	if not (raw is Dictionary):
 		return out
-	var ids: Array = (raw as Dictionary).keys().filter(func(id: Variant) -> bool:
-		var e: Variant = raw[id]
-		return valid_identity(id) and e is Dictionary and _is_number(e.get("until", null)) and int(e["until"]) >= 0 and active(e, now))
+	var ids: Array = (raw as Dictionary).keys().filter(func(id: Variant) -> bool: return _sound(id, raw[id]) and active(raw[id], now))
 	if ids.size() > cap:
 		var ends := func(id: Variant) -> float: return INF if int(raw[id]["until"]) == FOREVER else float(raw[id]["until"])
 		ids.sort_custom(func(a: Variant, b: Variant) -> bool: return ends.call(a) > ends.call(b))
@@ -124,6 +122,19 @@ static func clean_entries(raw: Variant, now: int, cap: int) -> Dictionary:
 			"by": str(e.get("by", "")).left(MAX_IDENTITY_CHARS), "reason": str(e.get("reason", "")).left(bound("maxReasonLength")),
 		}
 	return out
+
+static func _sound(id: Variant, e: Variant) -> bool:
+	return valid_identity(id) and e is Dictionary and _is_number(e.get("until", null)) and int(e["until"]) >= 0
+
+## How many entries of a list read from disk `clean_entries` loses though they have not ended: malformed ones and those
+## past `cap`. A list of another shape counts as one; a missing list as none.
+static func lost_entries(raw: Variant, now: int, cap: int) -> int:
+	if raw == null:
+		return 0
+	if not (raw is Dictionary):
+		return 1
+	var ended := (raw as Dictionary).keys().filter(func(id: Variant) -> bool: return _sound(id, raw[id]) and not active(raw[id], now)).size()
+	return (raw as Dictionary).size() - ended - clean_entries(raw, now, cap).size()
 
 static func _is_number(v: Variant) -> bool:
 	return (v is int or v is float) and is_finite(float(v))

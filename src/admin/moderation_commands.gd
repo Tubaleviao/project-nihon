@@ -1,5 +1,5 @@
 extends RefCounted
-## Moderation commands (Phase 344) — `/kick`, `/ban`, `/unban`, `/mute`, `/unmute` and `/bans`, run on the host. The chat
+## Moderation commands (Phase 344) — `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/bans` and `/mutes`, run on the host. The chat
 ## slice has already checked that the speaker is an admin; this decides who may be acted on, changes the lists
 ## (`ModerationStore`), disconnects the player and writes the audit log.
 ##
@@ -30,7 +30,8 @@ func run(cmd: String, speaker: String, args: Array) -> void:
 		"mute": _punish(speaker, args, false)
 		"unban": _lift(speaker, args, true)
 		"unmute": _lift(speaker, args, false)
-		"bans": _list(speaker)
+		"bans": _list(speaker, true)
+		"mutes": _list(speaker, false)
 
 # ---------------------------------------------------------------------------
 # What the host asks
@@ -114,29 +115,31 @@ func _lift(speaker: String, args: Array, ban: bool) -> void:
 	var typed := " ".join(PackedStringArray(args))
 	var entries := store.bans() if ban else store.mutes()
 	var found := _entries_named(entries, typed)
-	if found.size() != 1:
-		var why := "ambiguous" if found.size() > 1 else ("notBanned" if ban else "notMuted")
+	if found.is_empty() or found.any(func(e: Variant) -> bool: return _account_bound(e) != _account_bound(found[0])):
+		var why := "ambiguous" if not found.is_empty() else ("notBanned" if ban else "notMuted")
 		chat._reply(speaker, Rules.key(why), [typed])
 		return
 	var id: String = found[0]
 	var name := str(entries[id]["name"])
-	entries.erase(id)
+	for e in found:
+		entries.erase(e)
 	if not store.save():
 		chat._reply(speaker, Rules.key("notSaved"))
 	chat._reply(speaker, Rules.key("didUnban" if ban else "didUnmute"), [name])
 	_log(speaker, cmd, id, name, 0, "")
 	if not ban:
-		_told.erase(id)
+		for e in found:
+			_told.erase(e)
 		for pid in chat._online_ids():
-			if _identities_of(str(pid)).has(id):
+			if _identities_of(str(pid)).any(func(e: Variant) -> bool: return found.has(e)):
 				chat._reply(str(pid), Rules.key("unmuted"))
 
-func _list(speaker: String) -> void:
+func _list(speaker: String, ban: bool) -> void:
 	var now := store.now()
-	var all := store.bans()
+	var all := store.bans() if ban else store.mutes()
 	var ids: Array = all.keys().filter(func(id: Variant) -> bool: return Rules.active(all[id], now))
 	if ids.is_empty():
-		chat._reply(speaker, Rules.key("listEmpty"))
+		chat._reply(speaker, Rules.key("listEmpty" if ban else "mutesEmpty"))
 		return
 	var cap := Rules.bound("maxListed")
 	for id in ids.slice(0, cap):
@@ -150,23 +153,36 @@ func _list(speaker: String) -> void:
 # Helpers
 # ---------------------------------------------------------------------------
 
-## The player the first words of `args` name, the longest name first: `{ id, used }` (`id` "" for nobody). `known`
-## also finds a player who has left, by the exact handle or name.
-func _target(_speaker: String, args: Array, known: bool) -> Dictionary:
+## The player the first words of `args` name: `{ id, used, ambiguous }` (`id` "" for nobody). `timed` (a ban or mute)
+## also finds a player who has left, and reads a name only where a duration follows it: with a "Max" and a "Max Perm"
+## here, `/ban Max perm` is Max's. When two players still fit, nobody is acted on: a kick or ban must not guess.
+func _target(speaker: String, args: Array, timed: bool) -> Dictionary:
+	var fits: Array = []
+	var named: Array = []
 	for n in range(mini(MAX_NAME_WORDS, args.size()), 0, -1):
 		var typed := " ".join(PackedStringArray(args.slice(0, n)))
-		var id: String = chat._find_named(typed, _speaker)
-		if id == "" and known and chat.player_registry != null:
+		var id: String = chat._find_named(typed, speaker)
+		if id == "" and timed:
 			id = known_player_named(chat.player_registry, typed)
-		if id != "":
-			return { "id": id, "used": n }
-	return { "id": "", "used": 0 }
+		if id == "":
+			continue
+		named.append({ "id": id, "used": n, "ambiguous": false })
+		if not timed or (args.size() > n and str(Rules.parse_duration(str(args[n]))["error"]) != "badDuration"):
+			fits.append(named[-1])
+	if fits.is_empty():
+		return named[0] if not named.is_empty() else { "id": "", "used": 0, "ambiguous": false }
+	if fits.any(func(f: Dictionary) -> bool: return f["id"] != fits[0]["id"]):
+		return { "id": "", "used": 0, "ambiguous": true }
+	return fits[0]
 
 ## Whether `cmd` may go on: a player was named, and it is neither the speaker nor another admin.
 func _may_act(speaker: String, cmd: String, args: Array, target: Dictionary) -> bool:
 	var pid: String = target["id"]
 	if args.is_empty():
 		chat._reply(speaker, ChatCommands.USAGE[cmd])
+		return false
+	if bool(target["ambiguous"]):
+		chat._reply(speaker, Rules.key("ambiguousPlayer"))
 		return false
 	if pid == "":
 		chat._reply(speaker, "chat.no_player", [str(args[0])])
@@ -228,15 +244,28 @@ func _refuse_connection(player_id: String, id: String, seconds: int) -> void:
 	for p in peers:
 		chat.networking._m2.remove_peer(int(p), Rules.key("banned"), [Rules.time_arg(seconds)])
 
-## The identities of the entries `typed` names: a handle first (it is unique), then a name.
+## The identities of the entries that hold and that `typed` names: by the handle or name kept in the entry, or by any
+## other character of the player it binds. Every entry of a found account is included (one kept under its id from
+## before its key, one under the key), so lifting leaves none behind.
 func _entries_named(entries: Dictionary, typed: String) -> Array:
 	var want := typed.to_lower()
-	for field in ["handle", "name"]:
-		var hits: Array = entries.keys().filter(func(id: Variant) -> bool:
-			return str(entries[id][field]).to_lower() == want and Rules.active(entries[id], store.now()))
-		if not hits.is_empty():
-			return hits
-	return []
+	var held: Array = entries.keys().filter(func(id: Variant) -> bool: return Rules.active(entries[id], store.now()))
+	var hits: Array = held.filter(func(id: Variant) -> bool: return str(entries[id]["handle"]).to_lower() == want)
+	if hits.is_empty():
+		hits = held.filter(func(id: Variant) -> bool: return str(entries[id]["name"]).to_lower() == want)
+		var pid := known_player_named(chat.player_registry, typed)
+		if pid != "":
+			var ids := _identities_of(pid)
+			hits.append_array(held.filter(func(id: Variant) -> bool: return ids.has(id) and not hits.has(id)))
+	var accounts := hits.map(_account_bound)
+	return held.filter(func(id: Variant) -> bool: return accounts.has(_account_bound(id)))
+
+## The account an entry's identity binds, or the identity itself for a key this server has no account of.
+func _account_bound(id: Variant) -> String:
+	if str(id).begins_with(Rules.LEGACY_PREFIX):
+		return str(id).trim_prefix(Rules.LEGACY_PREFIX)
+	var account: String = chat.player_registry.roster.account_of_key(str(id)) if chat.player_registry != null else ""
+	return account if account != "" else str(id)
 
 func _log(speaker: String, action: String, target: String, name: String, seconds: int, reason: String) -> void:
 	if not store.log_action({ "time": Time.get_datetime_string_from_unix_time(store.now()) + "Z", "actor": _identity_of(speaker),
@@ -244,11 +273,18 @@ func _log(speaker: String, action: String, target: String, name: String, seconds
 			"duration": seconds, "reason": reason }):
 		chat._reply(speaker, Rules.key("notSaved"))
 
-## The player `typed` names among those this server knows, online or not: an exact handle, or a created name
-## in any case. "" for nobody.
+## The player `typed` names among those this server knows, online or not: a created name in any case, or the exact
+## handle of any character or account (a player who never made a character, or deleted it, has only that). "" for nobody.
 static func known_player_named(registry: Node, typed: String) -> String:
+	if registry == null:
+		return ""
 	var want := typed.to_lower()
 	for player_id: String in registry._names:
-		if str(registry._names[player_id]).to_lower() == want or registry.public_handle(player_id) == want:
+		if str(registry._names[player_id]).to_lower() == want:
+			return player_id
+	if not want.begins_with(registry.HANDLE_PREFIX) or want.length() != registry.HANDLE_PREFIX.length() + registry.HANDLE_HEX_CHARS:
+		return ""
+	for player_id: String in registry._names.keys() + registry.roster.all_ids():
+		if registry.public_handle(player_id) == want:
 			return player_id
 	return ""

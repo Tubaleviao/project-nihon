@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:37d1fc9a4c4c4a7cf33149fc5c95f737a8f812a1d8fb8722478ccd1b20981ad9",
+  "schemaHash": "sha256:899a32c92ab33c0b55960c2496a44bd80ea7d0bf2c6ad12e46d3d06cf2ac01b1",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -54763,6 +54763,9 @@
               },
               "bans": {
                 "usage": "chat.usage.bans"
+              },
+              "mutes": {
+                "usage": "chat.usage.mutes"
               }
             }
           },
@@ -54821,6 +54824,7 @@
               "notBanned": "moderation.refused.not_banned",
               "notMuted": "moderation.refused.not_muted",
               "ambiguous": "moderation.refused.ambiguous",
+              "ambiguousPlayer": "moderation.refused.ambiguous_player",
               "notSaved": "moderation.refused.not_saved",
               "offline": "moderation.refused.offline",
               "kicked": "moderation.notice.kicked",
@@ -54833,6 +54837,7 @@
               "didMute": "moderation.done.mute",
               "didUnmute": "moderation.done.unmute",
               "listEmpty": "moderation.list.empty",
+              "mutesEmpty": "moderation.list.mutes_empty",
               "listLine": "moderation.list.line",
               "listMore": "moderation.list.more"
             }

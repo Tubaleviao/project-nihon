@@ -285,7 +285,7 @@ func handle_intent(text: String, player_id: String) -> void:
 			_cmd_regen(speaker, args)
 		"backup":
 			GameBus.backup_requested.emit(speaker)   # Phase 347 — PersistenceWiring takes the snapshot
-		"kick", "ban", "unban", "mute", "unmute", "bans":
+		"kick", "ban", "unban", "mute", "unmute", "bans", "mutes":
 			moderation.run(cmd, speaker, args)
 		_:
 			pass

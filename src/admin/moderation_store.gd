@@ -58,6 +58,12 @@ func _ensure_loaded() -> void:
 		return
 	_bans = Rules.clean_entries(json.data.get("bans", null), now(), Rules.bound("maxBans"))
 	_mutes = Rules.clean_entries(json.data.get("mutes", null), now(), Rules.bound("maxMutes"))
+	var lost := Rules.lost_entries(json.data.get("bans", null), now(), Rules.bound("maxBans")) \
+		+ Rules.lost_entries(json.data.get("mutes", null), now(), Rules.bound("maxMutes"))
+	if lost > 0:
+		# The next write leaves them out, so the operator keeps a copy to correct.
+		DirAccess.copy_absolute(path, path + BROKEN_EXT)
+		Diag.error("Moderation: %d entries of %s are not valid and are not in force; the file was copied to %s" % [lost, path, path + BROKEN_EXT])
 
 ## Put `entry` for `id` into `entries` (`bans()` or `mutes()`). False, with nothing changed, when the list is full of
 ## entries that still hold: an old ban is never dropped to make room.

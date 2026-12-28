@@ -1317,6 +1317,7 @@ chat.usage.unban,/unban <player> — let a banned player back in,/unban <jogador
 chat.usage.mute,/mute <player> <30m|12h|7d|perm> [reason] — stop a player from chatting,/mute <jogador> <30m|12h|7d|perm> [motivo] — impede um jogador de conversar
 chat.usage.unmute,/unmute <player> — let a muted player chat again,/unmute <jogador> — deixa um jogador silenciado conversar de novo
 chat.usage.bans,/bans — list the banned players,/bans — lista os jogadores banidos
+chat.usage.mutes,/mutes — list the muted players,/mutes — lista os jogadores silenciados
 moderation.refused.banned,You are banned from this server. Time left: {0}.,Você está banido deste servidor. Tempo restante: {0}.
 moderation.refused.self,You cannot do that to yourself.,Você não pode fazer isso consigo mesmo.
 moderation.refused.admin,{0} is an admin.,{0} é administrador.
@@ -1325,7 +1326,8 @@ moderation.refused.duration,"Say how long: 30m, 12h, 7d or perm.","Diga por quan
 moderation.refused.duration_max,The longest is {0}. Use perm for no end.,O máximo é {0}. Use perm para não ter fim.
 moderation.refused.not_banned,No banned player '{0}'.,Nenhum jogador banido '{0}'.
 moderation.refused.not_muted,No muted player '{0}'.,Nenhum jogador silenciado '{0}'.
-moderation.refused.ambiguous,More than one entry is named '{0}': use the code shown by /bans.,Há mais de uma entrada com o nome '{0}': use o código mostrado por /bans.
+moderation.refused.ambiguous,More than one entry is named '{0}': use the code shown by /bans or /mutes.,Há mais de uma entrada com o nome '{0}': use o código mostrado por /bans ou /mutes.
+moderation.refused.ambiguous_player,More than one player fits that name: use the code shown by /players.,Mais de um jogador corresponde a esse nome: use o código mostrado por /players.
 moderation.refused.not_saved,"Done, but it could not be saved: it ends when the server restarts.","Feito, mas não foi possível salvar: termina quando o servidor reiniciar."
 moderation.refused.offline,{0} is not connected.,{0} não está conectado.
 moderation.notice.kicked,An admin removed you from the server.,Um administrador removeu você do servidor.
@@ -1338,6 +1340,7 @@ moderation.done.unban,{0} is no longer banned.,{0} não está mais banido.
 moderation.done.mute,{0} is muted. Time left: {1}.,{0} foi silenciado. Tempo restante: {1}.
 moderation.done.unmute,{0} is no longer muted.,{0} não está mais silenciado.
 moderation.list.empty,Nobody is banned.,Ninguém está banido.
+moderation.list.mutes_empty,Nobody is muted.,Ninguém está silenciado.
 moderation.list.line,{0} ({1}) — {2} — {3},{0} ({1}) — {2} — {3}
 moderation.list.more,… and {0} more.,… e mais {0}.
 moderation.time.permanent,no end,sem fim

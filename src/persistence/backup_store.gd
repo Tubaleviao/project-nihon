@@ -22,6 +22,9 @@ const STAGING_SUFFIX := ".partial"
 ## known by `RegionStore.region_from_file_name`. Anything else in the save dir is copied by a snapshot but not checked.
 const WORLD_FILE := "world.json"
 const PLAYER_PREFIX := "player_"
+## Phase 344 — a restore keeps the live copy of these when there is one: going back to an older world must not lift the
+## bans and mutes made since. A save folder that lost the file gets the snapshot's.
+const KEPT_ON_RESTORE := ["moderation.json"]
 ## Files copied: every top-level `.json` of the save dir (world, player_*, accounts, settlements) and `regions/*.json`.
 const REGIONS_SUBDIR := "regions/"
 
@@ -221,7 +224,8 @@ static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 	return gone
 
 ## Restore `stamp` into `save_dir`: verify first (a mismatch returns ERR_FILE_CORRUPT and changes nothing), move the
-## current save's files aside to `<save_dir>.before-restore-<unix>` (backups are not touched), copy the snapshot in.
+## current save's files aside to `<save_dir>.before-restore-<unix>` (backups are not touched), copy the snapshot in. The live
+## `KEPT_ON_RESTORE` files stay.
 ##
 ## #930: `stamp` must name a snapshot `list` returns (ERR_DOES_NOT_EXIST otherwise): a typo, a `.partial` folder or a
 ## path such as `../x` never reaches the file work. A second restore in the same second moves aside to a fresh folder.
@@ -232,7 +236,8 @@ static func restore(backups_dir: String, stamp: String, save_dir: String, now: i
 		return ERR_FILE_CORRUPT
 	var aside := aside_dir(save_dir, now)
 	var moved: Array = []
-	for rel in _live_files(save_dir):   # the json files AND the journals / `.bak` / `.tmp` leftovers: a stale journal would roll them over the restore at boot
+	var kept := KEPT_ON_RESTORE.filter(func(f: String) -> bool: return FileAccess.file_exists(save_dir.path_join(f)))
+	for rel in _live_files(save_dir).filter(func(f: String) -> bool: return not kept.has(f)):   # the json files AND the journals / `.bak` / `.tmp` leftovers: a stale journal would roll them over the restore at boot
 		var to := aside.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
 		var err := DirAccess.rename_absolute(save_dir.path_join(rel), to)
@@ -241,7 +246,7 @@ static func restore(backups_dir: String, stamp: String, save_dir: String, now: i
 			return err
 		moved.append(rel)
 	var copied: Array = []
-	for rel in save_files(backups_dir.path_join(stamp)):
+	for rel in save_files(backups_dir.path_join(stamp)).filter(func(f: String) -> bool: return not kept.has(f)):
 		var dst := save_dir.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(dst.get_base_dir())
 		var err2 := DirAccess.copy_absolute(backups_dir.path_join(stamp).path_join(rel), dst)

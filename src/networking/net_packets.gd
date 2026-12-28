@@ -23,7 +23,8 @@ var _key_refused: Dictionary = {}
 ## Phase 344 — (key fingerprint, legacy id) -> seconds left of its ban, negative for a permanent one, 0 for none.
 ## Set by AdminWiring on a host.
 var ban_check: Callable = Callable()
-## peer -> true from the moment an admin removes it to its disconnect: nothing it sends is read.
+## peer -> true from the moment an admin removes it, or its key is refused as banned, to its disconnect: nothing it
+## sends is read.
 var _removed: Dictionary = {}
 
 func _init(slice: Node) -> void:
@@ -422,6 +423,7 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 			if ban_left != 0:
 				# Phase 344 — before the registry binds the key: a banned key reaches no account and no intent of it is read.
 				join_auth.refuse_banned(sender)
+				_removed[sender] = true   # one signature check a connection: no further hello or proof is read
 				ClientInput.warn("key_banned", "NetworkingSlice: peer %d joined with a banned key — refused" % sender)
 				sl._deliver(sender, { "type": "key_refused", "reason": "banned", "left_s": ban_left })
 				_drop_later(sender)
@@ -483,7 +485,7 @@ func _drop_later(sender: int) -> void:
 	_key_refused[sender] = true
 	var peer: ENetMultiplayerPeer = sl._peer
 	sl.get_tree().create_timer(PROTOCOL_DROP_DELAY + _emulated_backlog_s(sender)).timeout.connect(func() -> void:
-		if not is_instance_valid(sl) or not is_instance_valid(peer) or sl._peer != peer or not _key_refused.has(sender) \
+		if not is_instance_valid(sl) or not is_instance_valid(peer) or sl._peer != peer or not (_key_refused.has(sender) or _removed.has(sender)) \
 				or join_auth.is_keyed(sender):
 			return
 		_key_refused.erase(sender)

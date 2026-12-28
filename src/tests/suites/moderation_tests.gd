@@ -7,6 +7,7 @@ const Store := preload("res://src/admin/moderation_store.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 const PlayerKey := preload("res://src/networking/player_key.gd")
+const BackupStore := preload("res://src/persistence/backup_store.gd")
 const SaveTxn := preload("res://src/persistence/save_txn.gd")
 
 const DIR := "user://test_moderation_344/"
@@ -25,6 +26,12 @@ func register() -> void:
 	_run_test("moderation: a ban on an account with no key holds when a key presents its old id", _test_legacy_ban)
 	_run_test("moderation: a kick tells the player why, stops reading them and does not keep them out", _test_kick)
 	_run_test("moderation: a muted player's chat and /msg reach nobody, told once, until /unmute or the end", _test_mute)
+	_run_test("moderation: a player who left is found by handle, with no created name or no character left", _test_away_by_handle)
+	_run_test("moderation: a name that is the start of another's never hits the wrong player", _test_name_overlap)
+	_run_test("moderation: a mute is listed, and lifted by any character of the player", _test_lift_by_character)
+	_run_test("moderation: a banned connection gets one signature check", _test_banned_proof_once)
+	_run_test("moderation: restoring a backup keeps the live bans", _test_restore_keeps_bans)
+	_run_test("moderation: entries dropped from the file are logged and kept in a copy", _test_dropped_entries_kept)
 	_run_test("moderation: the client words the time left in its own locale", _test_time_left)
 
 # ── fixtures ─────────────────────────────────────────────────────────────
@@ -127,7 +134,7 @@ func _test_boundary() -> void:
 
 func _test_table() -> void:
 	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)
-	assert_eq(Rules.commands().size(), 6, "six commands")
+	assert_eq(Rules.commands().size(), 7, "the spec's six commands and /mutes")
 	for cmd: String in Rules.commands():
 		assert_true(ChatCommands.is_admin_command(cmd), "/%s is an admin command" % cmd)
 		var usage: String = ChatCommands.USAGE[cmd]
@@ -145,7 +152,7 @@ func _test_table() -> void:
 func _test_non_admin() -> void:
 	var rig := _rig()
 	var target := _handle(rig, rig["p6"])
-	for line in ["/kick %s", "/ban %s 1h", "/mute %s 1h", "/unban %s", "/unmute %s", "/bans %s"]:
+	for line in ["/kick %s", "/ban %s 1h", "/mute %s 1h", "/unban %s", "/unmute %s", "/bans %s", "/mutes %s"]:
 		assert_eq(_say(rig, line % target, rig["p5"]), ["chat.admin_only"], "%s is for admins" % line)
 	var store: Store = rig["chat"].moderation.store
 	assert_true(store.bans().is_empty() and store.mutes().is_empty() and store.log_lines().is_empty(), "nothing is banned, muted or logged")
@@ -415,6 +422,125 @@ func _test_mute() -> void:
 	assert_eq(posted, ["on time"], "a mute ends on time")
 	GameBus.chat_posted.disconnect(cb)
 	_free_rig(rig)
+
+# ── review of PR #1056 ───────────────────────────────────────────────────
+
+func _test_away_by_handle() -> void:
+	var rig := _rig()
+	var reg: PlayerRegistry = rig["reg"]
+	var bans: Dictionary = rig["chat"].moderation.store.bans()
+	var h5 := _handle(rig, rig["p5"])
+	assert_false(reg._names.has(rig["p5"]), "the player never made a character")
+	_leave(rig, 5)
+	assert_true(_say(rig, "/ban %s perm" % h5).has(Rules.key("didBan")), "banned by handle after leaving")
+	assert_true(bans.has(str(rig["key5"]["fingerprint"])), "by the key")
+	var h6 := _handle(rig, rig["p6"])
+	_leave(rig, 6)
+	reg.roster.remove_character(rig["p6"])
+	assert_true(_say(rig, "/ban %s perm" % h6).has(Rules.key("didBan")), "so is one who deleted the character")
+	assert_true(bans.has(str(rig["key6"]["fingerprint"])), "by the key too")
+	_free_rig(rig)
+
+func _test_name_overlap() -> void:
+	var rig := _rig()
+	var reg: PlayerRegistry = rig["reg"]
+	var bans: Dictionary = rig["chat"].moderation.store.bans()
+	reg._names[rig["p5"]] = "Max"
+	reg._names[rig["p6"]] = "Max Perm"
+	assert_eq(_say(rig, "/kick Max perm is rude"), [Rules.key("ambiguousPlayer")], "a kick that fits two players is refused")
+	assert_true(_sent(rig, 5, "removed").is_empty() and _sent(rig, 6, "removed").is_empty(), "and removes neither")
+	assert_eq(_say(rig, "/ban Max perm 1h"), [Rules.key("ambiguousPlayer")], "so is such a ban")
+	assert_eq(_say(rig, "/ban Max Perm"), [Rules.key("didBan")], "'perm' after the shorter name is the duration")
+	assert_eq(bans.keys(), [str(rig["key5"]["fingerprint"])], "of Max")
+	assert_eq(int(bans.values()[0]["until"]), Rules.FOREVER, "for good")
+	bans.clear()
+	assert_eq(_say(rig, "/ban Max Perm 9999d"), [Rules.key("ambiguousPlayer")], "a too long duration is still one")
+	reg._names[rig["p5"]] = "Bob"
+	assert_eq(_say(rig, "/ban max perm 1h"), [Rules.key("didBan")], "two words name the one player they fit")
+	assert_eq(bans.keys(), [str(rig["key6"]["fingerprint"])], "Max Perm")
+	_free_rig(rig)
+
+func _test_lift_by_character() -> void:
+	var rig := _rig()
+	var reg: PlayerRegistry = rig["reg"]
+	var store: Store = rig["chat"].moderation.store
+	assert_eq(_say(rig, "/mutes"), [Rules.key("mutesEmpty")], "nobody is muted")
+	reg._names[rig["p5"]] = "Bob"
+	reg._names[rig["p6"]] = "Eve"
+	var account: String = reg.accounts.account_of(rig["p5"])
+	var second := str(reg.accounts.create_character(account)["id"])
+	reg._names[second] = "Rex"
+	_say(rig, "/mute Bob 1h")
+	_say(rig, "/mute Eve 1h")
+	assert_eq(_say(rig, "/mutes"), [Rules.key("listLine"), Rules.key("listLine")], "/mutes lists them")
+	# One more entry of Bob's account, from before its key was bound.
+	store.mutes()["id:" + account] = (store.mutes()[str(rig["key5"]["fingerprint"])] as Dictionary).duplicate()
+	assert_true(_say(rig, "/unmute Rex").has(Rules.key("didUnmute")), "lifted by the player's other character")
+	assert_eq(store.mutes().keys(), [str(rig["key6"]["fingerprint"])], "with every entry of the account, and no other's")
+	store.mutes().values()[0]["name"] = "Bob"
+	_say(rig, "/mute Bob 1h")
+	assert_eq(_say(rig, "/unmute Bob"), [Rules.key("ambiguous")], "a name two entries carry is refused")
+	assert_eq(store.mutes().size(), 2, "and lifts neither")
+	_free_rig(rig)
+
+func _test_banned_proof_once() -> void:
+	var rig := _rig()
+	var n: Node = rig["net"]
+	var key: Dictionary = rig["key5"]
+	_say(rig, "/ban %s 1h" % _handle(rig, rig["p5"]))
+	_leave(rig, 5)
+	_key_peer(n, 7, key)
+	var refusals: int = n._m2.join_auth.refusals_total
+	var hello := { "type": "key_hello", "algorithm": "ed25519", "public_key": (key["public_key"] as PackedByteArray).hex_encode(),
+		"protocol": n._m3.ServerStatus.PROTOCOL_VERSION, "game_version": n._m3.ServerStatus.game_version() }
+	n._m2._route_c2h(7, hello)
+	assert_eq(_sent(rig, 7, "key_challenge"), [], "the refused connection gets no second challenge")
+	assert_eq(n._m2.join_auth.refusals_total, refusals, "and nothing more is checked for it")
+	_leave(rig, 7)
+	n._m2._route_c2h(7, hello)
+	assert_eq(_sent(rig, 7, "key_challenge").size(), 1, "a new connection with that peer id is read")
+	_free_rig(rig)
+
+func _test_restore_keeps_bans() -> void:
+	var root := "user://test_moderation_restore_%d" % Time.get_ticks_usec()
+	var save := root.path_join("save")
+	var back := root.path_join("backups")
+	DirAccess.make_dir_recursive_absolute(save)
+	SaveTxn.write_bytes(save.path_join("world.json"), "{\"seed\":1}".to_utf8_buffer())
+	SaveTxn.write_bytes(save.path_join(Store.FILE), "{\"bans\":{}}".to_utf8_buffer())
+	assert_eq(BackupStore.snapshot(save, back, "20261220-100000"), OK, "a snapshot from before the ban")
+	SaveTxn.write_bytes(save.path_join("world.json"), "{\"seed\":2}".to_utf8_buffer())
+	SaveTxn.write_bytes(save.path_join(Store.FILE), "{\"bans\":{\"new\":1}}".to_utf8_buffer())
+	assert_eq(BackupStore.restore(back, "20261220-100000", save, 100), OK, "restored")
+	assert_eq(FileAccess.get_file_as_string(save.path_join("world.json")), "{\"seed\":1}", "the world goes back")
+	assert_eq(FileAccess.get_file_as_string(save.path_join(Store.FILE)), "{\"bans\":{\"new\":1}}", "the bans do not")
+	DirAccess.remove_absolute(save.path_join(Store.FILE))
+	assert_eq(BackupStore.restore(back, "20261220-100000", save, 101), OK, "restored into a save with no lists")
+	assert_eq(FileAccess.get_file_as_string(save.path_join(Store.FILE)), "{\"bans\":{}}", "which gets the snapshot's")
+	assert_true(BackupStore.KEPT_ON_RESTORE.has(Store.FILE), "the kept file is the store's")
+	BackupStore._remove_tree(root)
+
+func _test_dropped_entries_kept() -> void:
+	_clear_dir()
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var ok := "ed25519:" + "a".repeat(64)
+	var bad := "ed25519:" + "b".repeat(64)
+	var ended := "ed25519:" + "c".repeat(64)
+	var text := JSON.stringify({ "bans": { ok: { "until": 0 }, bad: { "until": "perm" }, ended: { "until": T0 - 1 } }, "mutes": {} })
+	SaveTxn.write_bytes(DIR + Store.FILE, text.to_utf8_buffer())
+	var store := Store.new()
+	store.dir_source = func() -> String: return DIR
+	store.now_unix = func() -> int: return T0
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	assert_eq(store.bans().keys(), [ok], "the sound entry is in force")
+	Diag.quiet = was_quiet
+	assert_true(store.save(), "the lists are written again")
+	assert_eq(FileAccess.get_file_as_string(DIR + Store.FILE + Store.BROKEN_EXT), text, "the file with the mistyped entry is kept beside it")
+	assert_eq(Rules.lost_entries({ ok: { "until": 0 }, ended: { "until": T0 - 1 } }, T0, 10), 0, "an ended entry is not a lost one")
+	assert_eq(Rules.lost_entries({ ok: { "until": 0 }, bad: { "until": 0 } }, T0, 1), 1, "one past the bound is")
+	assert_eq([Rules.lost_entries(null, T0, 10), Rules.lost_entries([1], T0, 10)], [0, 1], "a missing list is none, another shape is one")
+	_clear_dir()
 
 func _test_time_left() -> void:
 	assert_eq([I18n.time_left(1), I18n.time_left(61), I18n.time_left(3600), I18n.time_left(90000), I18n.time_left(-1)],
