@@ -209,6 +209,9 @@ commands a player may use.
 | `/tp <x> <y> <z>` · `/tp <player>` · `/bring <player>` | Teleport |
 | `/give <item> [quantity] [player]` | Create items |
 | `/kill [player]` | Kill a player |
+| `/kick <player> [reason]` | Disconnect a player; they may come back |
+| `/ban <player> <duration> [reason]` · `/unban <player>` · `/bans` | Keep a player out; list who is banned |
+| `/mute <player> <duration> [reason]` · `/unmute <player>` | Drop a player's chat and private messages |
 | `/say <message>` | Global announcement |
 | `/weather <state> <hours>` | Override the weather of your cell |
 | `/time <hh:mm>` · `/time +<hours>` | Move the host clock forward (never back) |
@@ -221,6 +224,10 @@ The Admin window (**O**, a dock box shown only to admins) types the same command
 authority of its own. `/regen world` keeps players, inventories and stations. It moves the save's
 regions folder aside to `regions.regen-<unix time>` as a backup (move it back by hand to undo),
 empties the host's memory of the old ground and tells every client to drop its copy.
+
+A duration is `30m`, `12h`, `7d` (up to 365 days) or `perm`. A ban binds the player's key, not the name, and another admin
+cannot be kicked, banned or muted. The lists are in `moderation.json` in the world's save folder (`user://server/` by
+default) and every action is a JSON line in `moderation.log` beside it. Stop the host before editing either by hand.
 
 ## Branching strategy
 

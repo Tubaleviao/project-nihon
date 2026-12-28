@@ -33,6 +33,7 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const ClanSlice := preload("res://src/clan/clan_slice.gd")
+const ModerationCommands := preload("res://src/admin/moderation_commands.gd")
 
 const ADMINS_PATH := "user://admins.json"
 ## Lines kept in the log, and shown at once while the box is closed.
@@ -87,6 +88,9 @@ var _admins_polled_at: float = -INF
 var chat_rate_refused: int = 0
 ## Seconds clock for the bucket; injectable like `ChunkManager.set_clock`.
 var now_sec: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
+
+## Phase 344 — kick, ban and mute (host). Its lists stay in memory until AdminWiring names the save folder.
+var moderation: ModerationCommands = ModerationCommands.new(self)
 
 var _admins: Dictionary = {}     # player id -> true
 ## Phase 182 — player id -> { speed: float, fly: bool } for the players an admin changed (`/speed`,
@@ -228,6 +232,9 @@ func handle_intent(text: String, player_id: String) -> void:
 	var bypass: bool = is_cmd and is_admin(speaker) and str(ChatCommands.parse(clean)["name"]) != "say"
 	if not bypass and not _take_token(speaker):
 		return
+	# Phase 344 — a muted player's lines, plain or private, reach nobody.
+	if (not is_cmd or str(ChatCommands.parse(clean)["name"]) == ChatCommands.MSG_NAME) and moderation.silenced(speaker):
+		return
 	if not is_cmd:
 		_post(CHANNEL_CHAT, _name_of(speaker), clean, "")
 		return
@@ -278,6 +285,8 @@ func handle_intent(text: String, player_id: String) -> void:
 			_cmd_regen(speaker, args)
 		"backup":
 			GameBus.backup_requested.emit(speaker)   # Phase 347 — PersistenceWiring takes the snapshot
+		"kick", "ban", "unban", "mute", "unmute", "bans":
+			moderation.run(cmd, speaker, args)
 		_:
 			pass
 
@@ -311,6 +320,7 @@ func _on_player_left(player_id: String) -> void:
 ## Dropped on the join too, so a reconnect bound before the old connection's leave is not left stale.
 func _on_player_joined(_peer_id: int, player_id: String, _reconnected: bool) -> void:
 	_admin_moves.erase(player_id)
+	moderation.forget_notice(player_id)
 
 func _prune_buckets(limit: int = MAX_BUCKETS) -> void:
 	if _buckets.size() <= limit:

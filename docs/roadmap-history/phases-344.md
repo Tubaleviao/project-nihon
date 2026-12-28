@@ -1,4 +1,6 @@
-# Phase 344 — Moderation: kick, ban by key, mute, and an audit log
+# Roadmap history — Phase 344
+
+## Phase 344 — Moderation: kick, ban by key, mute, and an audit log
 
 Filed by autopilot on 2026-12-17. A host has admins (`ChatSlice.is_admin`, the admins file) and admin commands
 (`ChatCommands.ADMIN_COMMANDS`: `say`, `tp`, `bring`, `give`, `kill`, `weather`, `time`, `speed`, `fly`, `heal`,
@@ -33,3 +35,18 @@ keypair identity (Phase 228) a ban can finally be bound to something a player ca
 - Net harness step: an admin client bans a second client, which is disconnected and refused on reconnect with the
   banned key; `/unban` lets it in again.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+**Done**
+- Fabric `Moderation` (`fabric/gameplay/moderation.js`), checked by `tools/check_moderation.js` in CI, which also holds
+  every key to a text in both locales. The commands' effects are in `src/admin/moderation_commands.gd`, beside the rules
+  and the store the spec names.
+- A ban or mute is kept under the account's key fingerprint, or under `id:<account>` for an account no key is bound to.
+  The ban is checked when the proof is accepted and before the registry binds the key. A banned join is not counted
+  as a failure of its address, so others on the same machine or network are not locked out with it.
+- `/ban` and `/mute` need a duration (`perm` for no end), and also take a player who has left. `/kick` refuses an admin and
+  oneself as they do. A full list refuses a new entry; it never drops an old one. An unreadable `moderation.json` is moved
+  to `moderation.json.broken` and logged.
+- Both files are in the world's save folder (`user://server/` by default). The audit log records what was done, not
+  refused attempts.
+- The muted player is told when the mute starts and once more each time they come back while it lasts.
+- A ban binds a key, and a key is free to make: a player who makes a new one can come back as a new player.

@@ -1050,7 +1050,20 @@ func _route_h2c(payload: Dictionary) -> void:
 			sl.Diag.error("[Networking] the host refused this player's key (%s) — leaving" % reason)
 			if reason == "legacyBound" and _challenge_host_fp != "":
 				_legacy_refused_by[_challenge_host_fp] = true   # the next join to this host goes on as a new player
-			GameBus.join_refused.emit(JoinAuth.reason_key(reason), [])
+			var refusal_args: Array = []
+			if reason == "banned":
+				# Phase 344 — the time left, a number off the wire, worded here in this player's locale.
+				var left: Variant = payload.get("left_s", null)
+				refusal_args = [sl.I18n.time_left(int(clampf(float(left), -1.0, 1.0e9)) if (left is int or left is float) and is_finite(float(left)) else -1)]
+			GameBus.join_refused.emit(JoinAuth.reason_key(reason), refusal_args)
+			sl.disconnect_all()
+		"removed":
+			# Phase 344 — an admin kicked or banned this player: say why instead of a bare disconnect.
+			if sl._role != sl.Role.CLIENT:
+				return
+			var why = sl.I18n.sanitize_msg(payload.get("key", null), payload.get("args", null))
+			sl.Diag.warn("[Networking] an admin removed this player — leaving")
+			GameBus.join_refused.emit(str(why["key"]), (why["args"] as Array).map(func(a: Variant) -> Variant: return sl.I18n.resolve_arg(a)))
 			sl.disconnect_all()
 		"identity_assigned":
 			# Phase 33 — the host's answer to our join intent. Cache it so a
