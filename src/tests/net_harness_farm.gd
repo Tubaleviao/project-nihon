@@ -31,7 +31,7 @@ func _host(h: Node) -> void:
 	slice.ground_of = func(_cell: Vector2i, _near_y: float) -> Dictionary:
 		var at: Array = wiring.exact_of(pid)
 		return {} if at.is_empty() else { "material": "Soil", "y": at[1], "biome": "TemperateGrassland" }
-	slice.land_refusal = func(_pid: String, _cell: Vector2i) -> String: return ""
+	slice.land_refusal = func(_pid: String, _cell: Vector2i, _y: float) -> String: return ""
 	slice.occupied = Callable()   # earlier steps leave their stations where this client stands
 	var reasons: Array = []
 	var planted: Array = []
