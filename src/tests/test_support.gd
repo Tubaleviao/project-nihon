@@ -1466,3 +1466,13 @@ func _with_unit_volume(vol: float, fn: Callable) -> void:
 	res.set("unitVolume", { "default": vol, "overrides": {} })
 	fn.call()
 	res.set("unitVolume", saved)
+
+
+## The rigs that carry clips: the player rig and every creature under the manifest's `animations`. The `_lod<N>` meshes
+## (issue #1019) are listed under `meshes` only and have none.
+func _clip_rig_keys() -> Array:
+	var keys: Array = ["models/player_rig.glb.raw"]
+	for k in AssetOverlay.manifest().get("animations", {}):
+		if str(k).begins_with("models/creatures/") and str(k).ends_with(".glb.raw"):
+			keys.append(str(k))
+	return keys

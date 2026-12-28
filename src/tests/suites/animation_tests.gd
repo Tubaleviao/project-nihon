@@ -27,6 +27,7 @@ func register() -> void:
 	_run_test("animation: a synced swing animates a peer's avatar", _test_synced_swing_animates_peer)
 	_run_test("animation: three hits in one round are three swings", _test_three_hits_three_swings)
 	_run_test("animation: the swing follows the main hand and mining uses the tool swing", _test_attack_variant_follows_hand)
+	_run_test("animation: the player rig and every creature have clipless LOD1 to LOD3 meshes on the same skeleton (#1019)", _test_rig_lod_placeholders)
 	_run_test("animation: the idle variant waits for its seeded delay and never plays while moving", _test_idle_variant)
 	_run_test("animation: every rig has idle, hit and an attack, and every clip is visible", _test_rig_clips_present_and_visible)
 	_run_test("animation: the walk clip's feet alternate lead within one cycle", _test_walk_clip_feet_alternate)
@@ -265,13 +266,42 @@ func _peak_degrees(anim: Animation, skeleton: Skeleton3D) -> float:
 	return peak
 
 
+## Issue #1019: every rig with clips has its LOD1 to LOD3 public meshes: on the same skeleton, so the mesh can be
+## swapped on the playing one, with no clips and not listed as an animation.
+func _test_rig_lod_placeholders() -> void:
+	var keys := _clip_rig_keys()
+	assert_true(keys.size() >= 11, "the player rig and the ten creatures (%d)" % keys.size())
+	for key in keys:
+		var base := AssetOverlay.load_rig_scene(key)
+		var want := _bone_layout(base)
+		base.free()
+		assert_true(not want.is_empty(), "%s has bones" % key)
+		for level in [1, 2, 3]:
+			var lod := str(key).replace(".glb.raw", "_lod%d.glb.raw" % level)
+			assert_true(AssetOverlay.has_key("meshes", lod), "%s is a mesh" % lod)
+			assert_true(not AssetOverlay.has_key("animations", lod), "%s is no animation" % lod)
+			var root := AssetOverlay.load_rig_scene(lod)
+			assert_true(root != null, "%s loads" % lod)
+			if root == null:
+				continue
+			assert_eq(_bone_layout(root), want, "%s is on its LOD0's skeleton" % lod)
+			var player := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			assert_true(player == null or player.get_animation_list().is_empty(), "%s has no clips" % lod)
+			root.free()
+
+
+## Every bone of the rig's skeleton as [name, parent, rest].
+func _bone_layout(root: Node) -> Array:
+	var out: Array = []
+	for skeleton in root.find_children("*", "Skeleton3D", true, false):
+		for i in skeleton.get_bone_count():
+			out.append([skeleton.get_bone_name(i), skeleton.get_bone_parent(i), skeleton.get_bone_rest(i)])
+	return out
+
+
 func _test_rig_clips_present_and_visible() -> void:
 	var rigs := 0
-	var meshes: Dictionary = AssetOverlay.manifest().get("meshes", {})
-	var keys: Array = ["models/player_rig.glb.raw"]
-	for k in meshes:
-		if str(k).begins_with("models/creatures/") and str(k).ends_with(".glb.raw"):
-			keys.append(str(k))
+	var keys := _clip_rig_keys()
 	for key in keys:
 		var root := AssetOverlay.load_rig_scene(key)
 		assert_true(root != null, "%s loads" % key)
