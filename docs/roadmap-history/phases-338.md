@@ -1,5 +1,12 @@
 # Phase 338 — Farming: tilled soil, seeds and a harvest
 
+**Done (2026-12-28).** `Crops` (`fabric/gameplay/farming.js`, checked by `tools/check_farming.js` in CI) and
+`FarmingRules` / `FarmingSlice` / `FarmingWiring` / `FarmingView` in `src/world/`. Shipped as one PR, not two. Tilled
+spots and crops are the world record's `crops` key, written in the same save transaction as the regions (not inside a
+region's chunk entries), at most 64 spots a player and 4,096 a world; a spot left untended for 60 in-game days goes back
+to ground. Tilling changes no terrain, so a chunk record never changes; a dig, fill or block on a spot removes it. On
+land no clan holds, anyone may harvest a ripe crop.
+
 Deferred since 2026-11-14 ("Fishing and Farming join with their systems"); Fishing joined in Phase 322 and
 `gathering.js` still says "Farming joins with its system". Two PRs, like Phase 322 was planned: the fabric first,
 then the runtime.
