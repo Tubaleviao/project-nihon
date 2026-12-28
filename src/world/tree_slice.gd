@@ -563,13 +563,6 @@ func get_all_trees() -> Array:
 		out.append(get_tree_record(str(tid)))
 	return out
 
-## Phase 338 — whether `test` (`(position: Vector3) -> bool`) holds for any loaded tree or stump.
-func any_position(test: Callable) -> bool:
-	for tid in _trees:
-		if bool(test.call(_trees[tid]["position"])):
-			return true
-	return false
-
 ## Ids of the trees in one chunk.
 func trees_in_chunk(chunk_pos: Vector2i) -> Array:
 	var out: Array = []

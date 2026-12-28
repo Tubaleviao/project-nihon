@@ -141,7 +141,8 @@ func land_refusal(player_id: String, cell: Vector2i, y: float) -> String:
 
 ## Whether something stands on the spot `cell` at the height `y`: a station, or a tree or its stump.
 func occupied_at(cell: Vector2i, y: float) -> bool:
-	return station_on(cell, y) or (root._tree != null and root._tree.any_position(_stands_on.bind(cell, y)))
+	return station_on(cell, y) or (root._tree != null and root._tree.get_all_trees().any(
+		func(tree: Dictionary) -> bool: return _stands_on(tree["position"], cell, y)))
 
 static func _stands_on(at: Vector3, cell: Vector2i, y: float) -> bool:
 	return absf(at.y - y) <= STATION_Y and FarmingSlice.cell_at(at.x, at.z) == cell
