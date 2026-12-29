@@ -10,8 +10,8 @@ What the code does today:
   2 m high is 64 clicks, and each slab of wood costs one log.
 - Nothing is drawn before the click. Stations have a tinted ghost (`StationPlacer`, `StationSlice.show_preview`, Phase
   268) and go down with a left click; blocks have no ghost and go down with a middle click.
-- `place_block` returns false with no message when no block is selected, when the pack holds too few and when the cell is
-  already solid. The player presses and nothing happens.
+- `place_block` returns false with no message when no block is selected, when the pack holds too few, when the cell is
+  already solid, above the build ceiling and in a closed site. The player presses and nothing happens.
 - Building needs three things the card leaves out: the hammer held in the hand, a block selected in the bottom bar, and a
   block that can be built with. Logs can; planks cannot (they are an item, not a material), although the planks card says
   "Planks build almost everything".
@@ -26,10 +26,12 @@ What the code does today:
   (placeable or refused), with the reason in the HUD line. With a block selected and no hammer in the hand, the ghost shows
   as refused with the hammer reason. It hides under a menu and on the loading freeze.
 - One pure `place_refusal` gives the answer, split out of `place_block`, which calls it itself, so the ghost and the host
-  cannot disagree about a rule. It covers the closed site, newcomer ground, structure plan, hammer, material count and
-  solid-cell checks. The cells come from the same `_resolve_edit_tile` and `_place_span`. Every refusal has a reason key,
-  including the three that are silent today.
-- Left click places while the ghost is shown, as with stations. Middle click keeps working. Shift + left click still mines.
+  cannot disagree about a rule. It covers the selected block, closed site, newcomer ground, structure plan, hammer, material
+  count, solid-cell and build-ceiling checks. The cells come from the same `_resolve_edit_tile` and `_place_span`. Every
+  refusal has a reason key, including the five that are silent today.
+- Left click places while the ghost is shown and a hammer is in the hand, as with stations. Without a hammer it keeps
+  attacking, chopping and picking up, although the refused ghost shows: a block left selected must not disarm an axe or a
+  sword. Middle click keeps working. Shift + left click still mines.
 
 **Pieces**
 - A fabric table `BuildPieces` (`fabric/gameplay/build_pieces.js`, with a validator and `tools/check_build_pieces.js` in CI):
@@ -57,7 +59,8 @@ What the code does today:
   world stands over the bed, and the sides that are still open are outlined around it.
 - The card says what counts: which way a wall must stand, how close, and that a doorway side may stay open. The planks card
   stops claiming that planks build almost everything. All text in `en` and `pt_BR`, keys named by the player's own bindings.
-- A player with `build_shelter` done or open keeps that state; the new steps before it pass silently when it is done.
+- A player with `build_shelter` done keeps it, and the new steps before it pass silently. A player who had it open sees the
+  new steps first (only done and dismissed steps are saved), and those their state already meets pass silently.
 
 **Acceptance criteria**
 
@@ -67,6 +70,7 @@ What the code does today:
   wall and across a chunk border.
 - Suite: each refusal gives a reason key present in both locales, the same from the ghost and from the host, and spends
   nothing; no refused placement is silent.
+- Suite: with a block selected and no hammer in the hand, a left click still attacks, chops and picks up, and places nothing.
 - Suite: a piece whose last cell is refused places no cell; an unknown piece id, a rotation out of range, an anchor out of
   reach and an over-rate intent are refused by the host.
 - Suite: three walls and a roof built from the pieces round a bed satisfy `ShelterRule`, cost at most 40 logs, and return no

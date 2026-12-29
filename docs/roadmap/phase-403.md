@@ -28,8 +28,10 @@ What the code does today:
 **E**
 - `InteractTarget.gather` takes a `pickup` candidate, and `InteractInput` acts on it with the existing `pickup_requested`
   path. The prompt is `[E]`, "Pick up", the item's name and `×N` for a stack.
-- Reach is the loose items' (`pickReachMetres`). The host checks the same reach for a take with E. The click path keeps
-  working with its own.
+- E offers a drop within the loose items' reach (`pickReachMetres`). The click path keeps its own, longer one
+  (`PlayerSlice.PICKUP_RANGE`). Both send the same `pickup_intent`, which carries only the id, and the host keeps its one
+  distance check for both (`LootWiring.on_pickup_intent`). The message gets no "taken with E" field: a client could set it as
+  it likes, so the host must not choose a reach by it.
 - With several drops in reach, E takes the one nearest the centre of the screen, as for loose items, and the next press takes
   the next. A full pack says so and leaves the item.
 
@@ -41,8 +43,8 @@ What the code does today:
 - Suite: every drawn pickup is within the minimum and maximum size, and its lowest point is on the ground.
 - Suite: a pickup in reach is E's target and its prompt names the item and its count; out of reach there is no prompt; E sends
   exactly one request for the targeted id; two in reach are taken one per press, nearest the screen centre first.
-- Suite: the host refuses a take from out of reach, an unknown id and an over-rate request, and a full pack keeps the item on
-  the ground.
+- Suite: the host refuses a take from beyond its own limit, an unknown id and an over-rate request, and a full pack keeps the
+  item on the ground.
 - Net harness: the host drops an item, a client takes it with E, and both sides lose the node.
 - Playtest bot: the session drops an item, takes it back with E and saves a screenshot of the drop.
 - A server or headless boot builds no visual nodes for pickups; the headless suite is green on both boot paths; every new key

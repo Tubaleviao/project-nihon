@@ -50,7 +50,8 @@ or hair style of that game is reproduced, and the image is not committed.
 
 - The pull request is a draft with the labels `human-verification` and `autopilot-stuck`, set when it is opened
   (`gh pr create --draft --label human-verification --label autopilot-stuck`): GitHub refuses to merge a draft, and the
-  autopilot driver skips that label.
+  autopilot driver skips that label. The art repository has no `human-verification` label yet: create it there first, or the
+  command fails.
 - A contact sheet, before and after, of both genders: front, side, back and three-quarter views, the idle, walk, run and attack
   poses, three hair styles, with and without gear, and the in-game view at the default camera distance by day and night. The
   one with placeholders goes on this repository's pull request; one with production art only on the art repository's, which is
