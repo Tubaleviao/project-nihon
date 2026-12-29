@@ -51,7 +51,7 @@ VoidSerpent, LavaSlug: `models/creatures/<Entity>.glb.raw` plus three textures e
 public placeholders, and every item listed in `ITEM_TEXTURE_SIZES` (`tools/gen_placeholder.py`) also has three
 `textures/items/` sheets. Other `models/creatures/<Entity>.glb.raw` keys still work
 only through a code fallback (a procedural box). The asset roadmap in
-`project-nihon-assets/ROADMAP.md` adds each placeholder before the art for that key.
+`project-nihon-assets/docs/roadmap/` adds each placeholder before the art for that key.
 
 Trees (Phase 283): `tools/gen_tree_models.py` writes `models/trees/<Species>.glb.raw` and `<Species>_v1.glb.raw` for every
 tree species of the fabric (a tapered trunk and a crown of overlapping closed lumps, one vertex colour per part, origin at
