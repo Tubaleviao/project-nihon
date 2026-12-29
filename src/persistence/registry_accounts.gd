@@ -129,7 +129,7 @@ func note_profile_choice(peer_id: int, raw: Variant) -> void:
 	else:
 		_peer_profiles[peer_id] = clean
 
-## Phase 364 — a profile as the wire or the menu carries it ({ id, name, gender, hair, hairColor }), checked: the id is
+## Phase 364 — a profile as the wire or the menu carries it ({ id, name, gender, hair, hairColor, skinColor, eyeColor }), checked: the id is
 ## 32 lower-case hex digits, every text field a string of at most `CreationRules.MAX_FIELD_LEN`, no more than 8 keys;
 ## the choice fields go through `CreationRules.intent_fields`. {} when any check fails. Whether the name and choice
 ## pass is `create_character`'s call, so a refused one still names its character.

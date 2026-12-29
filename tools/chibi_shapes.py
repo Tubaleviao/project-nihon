@@ -204,7 +204,9 @@ def lock(path: list, facing: list, widths: list, depth: float, color, weights, s
 # ---------------------------------------------------------------------------
 # Body
 # ---------------------------------------------------------------------------
-# Few hues, warm and a little faded (docs/art/character-style.md, "Palette").
+# What everyone has on under their gear: a white shirt and shorts. Hands and feet are bare.
+PLAIN = {"shirt": rgb("f4f1ea"), "shorts": rgb("5a6478")}
+# The clothes of the outfit "novice". Few hues, warm and a little faded (docs/art/character-style.md, "Clothes").
 CLOTHES = {
     "chibi_body_m": {"shirt": rgb("e3d3b4"), "vest": rgb("9a4f38"), "trim": rgb("d0a35c"), "trousers": rgb("8b7a55"),
                      "belt": rgb("5b3a2a"), "wrap": rgb("c9b48c"), "shoe": rgb("6b4430"), "sole": rgb("3c2822"),
@@ -216,8 +218,8 @@ CLOTHES = {
 
 # The measures that tell the two bodies apart, in metres on the shared joint heights.
 BUILDS = {
-    "chibi_body_m": {"shoulder": 0.118, "chest": 0.100, "waist": 0.080, "leg": 0.078, "baggy": 0.092, "arm": 0.94, "neck": 0.040, "bust": 0.0},
-    "chibi_body_f": {"shoulder": 0.100, "chest": 0.086, "waist": 0.068, "leg": 0.080, "baggy": 0.094, "arm": 0.84, "neck": 0.031, "bust": 0.013},
+    "chibi_body_m": {"shoulder": 0.118, "chest": 0.100, "waist": 0.080, "leg": 0.078, "baggy": 0.092, "thigh": 0.047, "arm": 0.94, "neck": 0.040, "bust": 0.0},
+    "chibi_body_f": {"shoulder": 0.100, "chest": 0.086, "waist": 0.068, "leg": 0.080, "baggy": 0.094, "thigh": 0.045, "arm": 0.84, "neck": 0.031, "bust": 0.013},
 }
 
 
@@ -246,21 +248,115 @@ def _blend(y: float, stops: list) -> dict:
     return {stops[-1][1]: 1.0}
 
 
-def body_parts(name: str, level: int = 0) -> list:
-    """The parts of a body at LOD `level`. A coarser level has fewer sides and rows and drops the smallest parts; the
-    outline (torso, trousers, shoes, hands) stays."""
+OUTFITS = ("novice",)
+
+
+def body_parts(name: str, level: int = 0, outfit: str = "") -> list:
+    """The parts of a body at LOD `level`, in its shirt and shorts or in an `outfit`. A coarser level has fewer sides and
+    rows and drops the smallest parts; the outline stays."""
+    return {"": plain_parts, "novice": novice_parts}[outfit](name, level)
+
+
+def _torso_weights(p: tuple) -> dict:
+    return _blend(p[1], [(0.43, "Hips"), (0.50, "Spine"), (0.54, "Spine"), (0.60, "Chest")])
+
+
+def _neck(b: dict, seg: int) -> dict:
+    return loft([(0.63, b["neck"], b["neck"]), (0.69, b["neck"], b["neck"]), (0.73, b["neck"] * 0.95, b["neck"] * 0.95)], SKIN, {"Neck": 1.0}, seg)
+
+
+def _arm_line(joints: dict, side: str):
+    """The middle of an arm at a height: from the shoulder over the elbow to the wrist."""
+    shoulder, elbow, wrist = (joints[j + side] for j in ("Arm_", "Forearm_", "Hand_"))
+    return lambda y: (shoulder[0] + (elbow[0] - shoulder[0]) * (shoulder[1] - y) / (shoulder[1] - elbow[1]) if y > elbow[1] else
+                      elbow[0] + (wrist[0] - elbow[0]) * (elbow[1] - y) / (elbow[1] - wrist[1]))
+
+
+def plain_parts(name: str, level: int = 0) -> list:
+    """The body with nothing equipped: a loose white shirt, shorts, bare arms, legs, hands and feet."""
+    b = BUILDS[name]
+    big, small = (14, 9, 7, 6)[level], (10, 7, 5, 4)[level]
+    keep = (lambda rows: rows) if level < 2 else (lambda rows: rows[:1] + rows[1:-1][::2] + rows[-1:])
+    joints = body_joints(name)
+    chest, waist, bust, thigh = b["chest"], b["waist"], b["bust"], b["thigh"]
+    parts = [_neck(b, small)]
+    # The shirt: straight from the chest, its hem loose over the shorts.
+    parts.append(loft(keep([(0.408, waist + 0.026, waist * 0.86 + 0.022), (0.445, waist + 0.016, waist * 0.86 + 0.012), (0.50, waist + 0.009, waist * 0.84 + 0.006),
+                            (0.545, chest * 0.95, 0.068, 0.0, -bust * 0.5), (0.590, chest, 0.071 + bust * 0.5, 0.0, -bust), (0.635, chest * 0.96, 0.062, 0.0, -bust * 0.3),
+                            (0.667, chest * 0.64, 0.047), (0.676, b["neck"] * 1.22, b["neck"] * 1.22)]), PLAIN["shirt"], _torso_weights, big, 2.2))
+    # The shorts: one seat, two wide legs that end over the knee.
+    lx = b["leg"]
+    parts.append(loft([(0.330, waist * 0.98, waist * 0.80), (0.372, waist + 0.026, waist * 0.98), (0.440, waist + 0.006, waist * 0.88)], PLAIN["shorts"], {"Hips": 1.0}, big))
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        cx = sx * lx
+        leg = lambda p, s=side: _blend(p[1], [(0.19, "Shin_" + s), (0.235, "Leg_" + s), (0.37, "Leg_" + s), (0.43, "Hips")])
+        parts.append(loft(keep([(0.232, thigh * 1.22, thigh * 1.30, cx + sx * 0.004), (0.242, thigh * 1.34, thigh * 1.42, cx + sx * 0.004), (0.300, thigh * 1.28, thigh * 1.40, cx + sx * 0.002),
+                                (0.385, thigh * 1.02, thigh * 1.24, cx - sx * 0.010)]), PLAIN["shorts"], leg, small))
+        parts.append(loft(keep([(0.036, 0.026, 0.028, cx, 0.006), (0.075, 0.027, 0.029, cx, 0.006), (0.130, thigh * 0.82, thigh * 0.92, cx, 0.007), (0.165, thigh * 0.84, thigh * 0.92, cx, 0.004),
+                                (0.205, thigh * 0.78, thigh * 0.82, cx, -0.003), (0.262, thigh, thigh * 1.04, cx)]), SKIN, leg, small))
+        parts += _bare_foot(cx, sx, {"Foot_" + side: 1.0}, level)
+        # A short wide sleeve, a bare arm and a bare hand.
+        at, k = _arm_line(joints, side), b["arm"]
+        row = lambda y, r, dx=0.0: (y, r * k, r * k, at(y) + sx * dx)
+        sleeve_w = lambda p, s=side: _blend(p[1], [(0.56, "Arm_" + s), (0.63, "Arm_" + s), (0.70, "Chest")])
+        arm = lambda p, s=side: _blend(p[1], [(0.50, "Forearm_" + s), (0.56, "Arm_" + s)])
+        parts.append(loft([row(0.565, 0.036), row(0.572, 0.044), row(0.625, 0.041), row(0.655, 0.030, -0.010), row(0.668, 0.012, -0.024)], PLAIN["shirt"], sleeve_w, small))
+        parts.append(loft([row(0.415, 0.021), row(0.450, 0.022), row(0.500, 0.028), row(0.540, 0.026), row(0.590, 0.028)], SKIN, arm, small))
+        parts += _bare_hand(joints["Hand_" + side], sx, 0.90 + 0.10 * k, {"Hand_" + side: 1.0}, level, small)
+    return parts
+
+
+def _bare_hand(wrist: tuple, sx: float, k: float, hand: dict, level: int, seg: int) -> list:
+    """A mitten of a hand: the palm, the fingers as one block half closed, and a thumb."""
+    hx = wrist[0] + sx * 0.005
+    parts = [ball((hx, 0.396, -0.002), (0.024 * k, 0.040 * k, 0.034 * k), SKIN, hand, seg, (5, 4, 3, 3)[level], 2.6)]
+    if level < 3:
+        parts.append(ball((hx - sx * 0.006, 0.364, -0.006), (0.020 * k, 0.026 * k, 0.031 * k), SKIN, hand, seg, (5, 4, 3)[level], 3.0))
+    if level == 0:
+        parts.append(lock([(hx - sx * 0.008, 0.414, -0.020), (hx - sx * 0.012, 0.396, -0.042), (hx - sx * 0.014, 0.374, -0.048), (hx - sx * 0.014, 0.360, -0.046)],
+                          [(0.0, 0.0, -1.0)] * 4, [0.018, 0.021, 0.018, 0.0], 0.9, SKIN, hand, 6))
+    return parts
+
+
+def _bare_foot(cx: float, sx: float, foot: dict, level: int) -> list:
+    """A bare foot with a round heel, broad at the toes; the big toe is told from the rest."""
+    rows = [(0.058, 0.016, 0.030), (0.046, 0.030, 0.052), (0.010, 0.033, 0.064), (-0.040, 0.038, 0.052), (-0.088, 0.044, 0.036), (-0.120, 0.038, 0.030), (-0.136, 0.020, 0.018)]
+    if level >= 2:
+        rows = rows[:1] + rows[2::2] + rows[-1:]
+    parts = [_sole_mesh(rows, cx, sx, (10, 7, 6, 5)[level], 0.0, SKIN, foot)]
+    if level == 0:
+        for dx, z, r in ((-0.022, -0.128, 0.017), (0.012, -0.126, 0.013), (0.034, -0.112, 0.011)):   # big toe inward, two for the others
+            parts.append(ball((cx + sx * dx, r * 0.95, z), (r, r * 0.95, r * 1.25), SKIN, foot, 6, 4))
+    return parts
+
+
+def _sole_mesh(rows: list, cx: float, sx: float, seg: int, floor: float, color, foot: dict) -> dict:
+    """A foot or a shoe from sections (z, half width, top) along it, flat below at `floor`, the toe turned a little out."""
+    out = math.radians(-9.0) * sx
+
+    def section(z, w, top):
+        ring = []
+        for i in range(seg):
+            a = 2.0 * math.pi * (i + 0.5) / seg
+            x, y = w * math.cos(a), max(floor, floor + (top - floor) * (0.5 + 0.62 * math.sin(a)))
+            ring.append((cx + x * math.cos(out) + z * math.sin(out), min(y, top), -x * math.sin(out) + z * math.cos(out)))
+        return ring
+
+    return rings_mesh([section(*r) for r in rows], color, foot)
+
+
+def novice_parts(name: str, level: int = 0) -> list:
+    """The body in the novice's clothes: vest, shirt, belt, neckerchief, gloves, baggy trousers and large shoes."""
     b, c = BUILDS[name], CLOTHES[name]
     big = (14, 9, 7, 6)[level]
     small = (10, 7, 5, 4)[level]
     fine = level == 0
     keep = (lambda rows: rows) if level < 2 else (lambda rows: rows[:1] + rows[1:-1][::2] + rows[-1:])
     joints = body_joints(name)
-    torso = lambda p: _blend(p[1], [(0.43, "Hips"), (0.50, "Spine"), (0.54, "Spine"), (0.60, "Chest")])
-    parts = []
+    torso = _torso_weights
+    parts = [_neck(b, small)]
     chest, waist, bust = b["chest"], b["waist"], b["bust"]
-    # Neck and shirt: a slim chest on a narrow waist.
-    parts.append(loft([(0.63, b["neck"], b["neck"]), (0.69, b["neck"], b["neck"]), (0.73, b["neck"] * 0.95, b["neck"] * 0.95)],
-                      SKIN, {"Neck": 1.0}, small))
+    # The shirt: a slim chest on a narrow waist.
     parts.append(loft(keep([(0.41, waist * 1.05, waist * 0.86), (0.48, waist, waist * 0.80), (0.53, chest * 0.93, 0.066, 0.0, -bust * 0.5),
                             (0.585, chest, 0.070 + bust * 0.5, 0.0, -bust), (0.63, chest * 0.96, 0.062, 0.0, -bust * 0.3),
                             (0.665, chest * 0.62, 0.046), (0.68, b["neck"] * 1.15, b["neck"] * 1.15)]),
@@ -329,28 +425,15 @@ def _shoe(cx: float, sx: float, c: dict, foot: dict, level: int) -> list:
             (-0.148, 0.055, 0.056), (-0.168, 0.028, 0.032)]
     if level >= 2:
         rows = rows[:1] + rows[2::2] + rows[-1:]
-    out = math.radians(-9.0) * sx
-
-    def section(z, w, top, low):
-        ring = []
-        for i in range(seg):
-            a = 2.0 * math.pi * (i + 0.5) / seg
-            y = max(low, low + (top - low) * (0.5 + 0.62 * math.sin(a)))
-            x = w * math.cos(a)
-            ring.append((cx + x * math.cos(out) + z * math.sin(out), min(y, top), -x * math.sin(out) + z * math.cos(out)))
-        return ring
-
-    parts = [rings_mesh([section(z, w, top, 0.006) for z, w, top in rows], c["shoe"], foot)]
+    parts = [_sole_mesh(rows, cx, sx, seg, 0.006, c["shoe"], foot)]
     if level < 2:
-        parts.append(rings_mesh([section(z * 1.03, w + 0.005, 0.016, 0.0) for z, w, _top in rows], c["sole"], foot))
+        parts.append(_sole_mesh([(z * 1.03, w + 0.005, 0.016) for z, w, _top in rows], cx, sx, seg, 0.0, c["sole"], foot))
     return parts
 
 
 def _arm(joints: dict, side: str, sx: float, k: float, c: dict, level: int, seg: int) -> list:
     """A thin upper arm in a puffed sleeve, a bare forearm and a big glove with a turned-up cuff."""
-    shoulder, elbow, wrist = (joints[j + side] for j in ("Arm_", "Forearm_", "Hand_"))
-    at = lambda y: (shoulder[0] + (elbow[0] - shoulder[0]) * (shoulder[1] - y) / (shoulder[1] - elbow[1]) if y > elbow[1] else
-                    elbow[0] + (wrist[0] - elbow[0]) * (elbow[1] - y) / (elbow[1] - wrist[1]))
+    wrist, at = joints["Hand_" + side], _arm_line(joints, side)
     arm = lambda p: _blend(p[1], [(0.50, "Forearm_" + side), (0.56, "Arm_" + side)])
     sleeve_w = lambda p: _blend(p[1], [(0.50, "Forearm_" + side), (0.56, "Arm_" + side), (0.63, "Arm_" + side), (0.70, "Chest")])
     row = lambda y, r, dx=0.0: (y, r * k, r * k, at(y) + sx * dx)
@@ -429,14 +512,67 @@ class Form:
 
 
 def _patch(form: Form, cx: float, cy: float, w: float, h: float, off: float, color, tilt: float = 0.0, seg: int = 10, n: float = 2.0) -> dict:
-    """A thin raised oval on the face (an eye layer, a cheek), its edge sunk into the skin."""
-    pts = lambda scale, up: [form.front(cx + x * math.cos(tilt) - y * math.sin(tilt), cy + x * math.sin(tilt) + y * math.cos(tilt), up)
-                             for x, y in (_round(2.0 * math.pi * i / seg, w * scale, h * scale, n) for i in range(seg))]
-    return rings_mesh([pts(0.96, -0.010), pts(1.0, off), pts(0.55, off + 0.001), [form.front(cx, cy, off + 0.0015)]], color, HEAD_WEIGHT)
+    """A thin raised oval on the face (a glint, the nose), its edge sunk into the skin."""
+    pts = [(cx + x * math.cos(tilt) - y * math.sin(tilt), cy + x * math.sin(tilt) + y * math.cos(tilt))
+           for x, y in (_round(2.0 * math.pi * i / seg, w, h, n) for i in range(seg))]
+    return _decal(form, pts, off, color)
+
+
+def _decal(form: Form, pts: list, off: float, color) -> dict:
+    """A thin raised shape on the face from its outline `pts` (x, y), its edge sunk into the skin."""
+    cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    ring = lambda scale, up: [form.front(cx + (x - cx) * scale, cy + (y - cy) * scale, up) for x, y in pts]
+    return rings_mesh([ring(0.96, -0.010), ring(1.0, off), ring(0.55, off + 0.001), [form.front(cx, cy, off + 0.0015)]], color, HEAD_WEIGHT)
 
 
 INK = rgb("2c1a22")
 WHITE = rgb("fff8ec")
+EYE_Y = 0.132
+# An eye, in metres: half its width, how far the upper lid is over its middle and the lower one under it, how much the
+# outer corner is raised, and the iris, which is taller than the opening: the lid always cuts it.
+EYES = {
+    "chibi_head_m": {"half": 0.041, "top": 0.019, "low": 0.023, "slant": 0.004, "iris": (0.0205, 0.031), "lid": 0.0150},
+    "chibi_head_f": {"half": 0.041, "top": 0.022, "low": 0.027, "slant": 0.006, "iris": (0.0240, 0.036), "lid": 0.0135},
+}
+
+
+def _eye(form: Form, sx: float, e: dict, girl: bool) -> list:
+    """An eye half closed by its lid, as drawn in anime: a flat heavy upper line that cuts the iris, a sliver of white on
+    either side, the iris dark under the lid and light below, one large glint and one small."""
+    ex, half = sx * 0.090, e["half"]
+    top = lambda u: EYE_Y + e["top"] * (1.0 - abs(u) ** 2.8) + e["slant"] * u
+    low = lambda u: EYE_Y - e["low"] * (1.0 - abs(u) ** 2.4) + e["slant"] * u
+    steps = [-1.0, -0.72, -0.36, 0.0, 0.36, 0.72, 1.0]
+    white = [(ex + sx * u * half, low(u)) for u in steps] + [(ex + sx * u * half, top(u)) for u in steps[-2:0:-1]]
+
+    def inside(cx, cy, rx, ry, seg, gap):   # an oval, cut where the lids are
+        out = []
+        for i in range(seg):
+            x, y = _round(2.0 * math.pi * (i + 0.5) / seg, rx, ry, 2.2)
+            u = max(-1.0, min(1.0, (cx + x - ex) * sx / half))
+            out.append((cx + x, max(low(u) + gap, min(top(u) - gap, cy + y))))
+        return out
+
+    rx, ry = e["iris"]
+    ix, iy = ex - sx * 0.002, EYE_Y - 0.001
+    shade = lambda p: (*([0.34 + 0.66 * min(1.0, max(0.0, (iy + 0.012 - p[1]) / (e["low"] * 1.1)))] * 3), 0.25)
+    parts = [_decal(form, white, 0.003, WHITE), _decal(form, inside(ix, iy, rx, ry, 14, 0.0005), 0.0055, shade),
+             _decal(form, inside(ix, iy + 0.001, rx * 0.44, ry * 0.52, 10, 0.002), 0.0080, INK),
+             _patch(form, ix - 0.0085, iy + e["top"] * 0.36, 0.0075, 0.0085, 0.0105, WHITE, 0.0, 7),
+             _patch(form, ix + 0.0090, iy - e["low"] * 0.50, 0.0038, 0.0045, 0.0100, WHITE, 0.0, 6)]
+    ahead = [(0.0, 0.0, -1.0)]
+    at = lambda u, up, off: form.front(ex + sx * u * half, up, off)
+    # The upper lid: thickest outside the middle, drawn on past the corner.
+    end = 1.34 if girl else 1.20
+    lid = [at(-1.06, top(-1.0) - 0.002, 0.004), at(-0.60, top(-0.60) + 0.002, 0.008), at(0.0, top(0.0) + 0.003, 0.010),
+           at(0.60, top(0.60) + 0.003, 0.009), at(1.02, top(1.0) + 0.002, 0.006), at(end, top(1.0) + (0.013 if girl else -0.006), 0.003)]
+    w = e["lid"]
+    parts.append(lock(lid, ahead * 6, [w * 0.35, w * 0.80, w, w * 1.10, w * 0.85, 0.0], 0.55, INK, HEAD_WEIGHT, 5))
+    if girl:   # a second lash under the first
+        parts.append(lock([at(0.70, top(0.70), 0.007), at(1.04, top(1.0) - 0.003, 0.006), at(1.32, top(1.0) - 0.004, 0.003)], ahead * 3, [0.007, 0.008, 0.0], 0.5, INK, HEAD_WEIGHT, 4))
+    parts.append(lock([at(0.10, low(0.10) - 0.001, 0.003), at(0.55, low(0.55) - 0.001, 0.005), at(0.98, low(0.98), 0.003)], ahead * 3,
+                      [0.002, 0.0055, 0.0], 0.5, INK, HEAD_WEIGHT, 4))
+    return parts
 
 
 def head_parts(name: str) -> list:
@@ -447,29 +583,20 @@ def head_parts(name: str) -> list:
         rings.append([(x, y, cz + z) for x, z in (_round(2.0 * math.pi * (i + 0.5) / seg, rx, rz, form.n) for i in range(seg))])
     rings.append([(0.0, SCALP_TOP, form.rows[-1][3])])
     parts = [rings_mesh(rings, SKIN, HEAD_WEIGHT)]
+    eye = EYES[name]
     for sx in (-1.0, 1.0):
         parts.append(ball((sx * 0.190, 0.145, 0.018), (0.020, 0.036, 0.026), SKIN, HEAD_WEIGHT, 7, 4))
-        # Eyes low on the face and wide apart: a dark oval, a coloured iris in its lower part, a glint.
-        ex, ey = sx * 0.090, 0.132
-        tall = 0.050 if girl else 0.044
-        parts.append(_patch(form, ex, ey, 0.034, tall, 0.004, INK, 0.0, 12, 2.5))
-        parts.append(_patch(form, ex, ey - tall * 0.20, 0.025, tall * 0.68, 0.007, (1.0, 1.0, 1.0, 0.25), 0.0, 10, 2.3))
-        parts.append(_patch(form, ex, ey - tall * 0.02, 0.013, tall * 0.40, 0.0095, INK, 0.0, 8))
-        parts.append(_patch(form, ex - 0.011, ey + tall * 0.42, 0.010, tall * 0.24, 0.012, WHITE, 0.0, 7))
-        # The upper lid: a heavier line for him, a lash flicked outward for her.
-        lid = [form.front(ex - sx * 0.036, ey + tall * 0.72, 0.004), form.front(ex, ey + tall * 1.10, 0.007),
-               form.front(ex + sx * 0.036, ey + tall * (0.86 if girl else 0.72), 0.005), form.front(ex + sx * (0.056 if girl else 0.044), ey + tall * (0.92 if girl else 0.5), 0.003)]
-        parts.append(lock(lid, [(0.0, 0.0, -1.0)] * 4, [0.006, 0.013, 0.013, 0.0], 0.7, INK, HEAD_WEIGHT, 5))
-        rise = 0.010 if girl else -0.006
-        brow = [form.front(sx * 0.052, ey + tall + 0.034 + min(rise, 0.0) * 1.5, 0.003), form.front(ex, ey + tall + 0.044, 0.006),
-                form.front(sx * 0.132, ey + tall + 0.030 + rise * 0.5, 0.003)]
-        parts.append(lock(brow, [(0.0, 0.0, -1.0)] * 3, [0.010 if girl else 0.016, 0.012 if girl else 0.019, 0.0], 0.6, (0.62, 0.62, 0.62, 0.5), HEAD_WEIGHT, 5))
-        parts.append(_patch(form, sx * 0.122, 0.074, 0.022, 0.011, 0.0015, tone(1.0, 0.72, 0.66), 0.0, 8))
+        parts += _eye(form, sx, eye, girl)
+        # Brows close over the eyes: straight and drawn together for him, a thin arch for her.
+        over = EYE_Y + eye["top"]
+        brow = [form.front(sx * 0.046, over + (0.030 if girl else 0.018), 0.003), form.front(sx * 0.092, over + (0.038 if girl else 0.029), 0.006),
+                form.front(sx * 0.138, over + (0.026 if girl else 0.030), 0.003)]
+        parts.append(lock(brow, [(0.0, 0.0, -1.0)] * 3, [0.009 if girl else 0.013, 0.010 if girl else 0.016, 0.0], 0.6, (0.62, 0.62, 0.62, 0.5), HEAD_WEIGHT, 5))
     # Almost no nose and mouth.
-    parts.append(_patch(form, 0.0, 0.092, 0.009, 0.006, 0.006, tone(0.86, 0.68, 0.62), 0.0, 6))
-    mouth = 0.022 if girl else 0.028
-    parts.append(lock([form.front(-mouth, 0.057, 0.0), form.front(0.0, 0.052, 0.003), form.front(mouth, 0.058, 0.0)],
-                      [(0.0, 0.0, -1.0)] * 3, [0.004, 0.009, 0.0], 0.6, tone(0.42, 0.22, 0.24), HEAD_WEIGHT, 4))
+    parts.append(_patch(form, 0.0, 0.090, 0.006, 0.0045, 0.006, tone(0.86, 0.68, 0.62), 0.0, 6))
+    mouth = 0.018 if girl else 0.024
+    parts.append(lock([form.front(-mouth, 0.055, 0.0), form.front(0.0, 0.051, 0.003), form.front(mouth, 0.056, 0.0)],
+                      [(0.0, 0.0, -1.0)] * 3, [0.003, 0.007, 0.0], 0.6, tone(0.42, 0.22, 0.24), HEAD_WEIGHT, 4))
     return parts
 
 
@@ -513,163 +640,227 @@ def cap(form: Form, off: float, color, seg: int = 18, rows: int = 5) -> dict:
     return rings_mesh(rings, color, HEAD_WEIGHT)
 
 
-def strand(form: Form, points: list, width: float, color, depth: float = 0.42, steps: int = 5, seg: int = 6, fat: float = 0.45) -> dict:
-    """One lock over the head: `points` are (degrees, y, metres off the scalp), its widest place at `fat` of its length."""
+def _taper(t: float, width: float, fat: float, tip: float) -> float:
+    """A lock's width at `t` of its length: widest at `fat`, then straight down to `tip` of the width (0 is a point)."""
+    if t < fat:
+        return width * (0.60 + 0.40 * t / fat)
+    return width * (tip + (1.0 - tip) * (1.0 - ((t - fat) / (1.0 - fat)) ** 1.25))
+
+
+def strand(form: Form, points: list, width: float, color, depth: float = 0.42, steps: int = 5, seg: int = 4, fat: float = 0.40, tip: float = 0.0) -> dict:
+    """One lock over the head: `points` are (degrees, y, metres off the scalp). Four sides give it a ridge, not a roll;
+    `tip` over 0 cuts it off blunt."""
     path, facing, widths = [], [], []
     for i, (deg, y, off) in enumerate(_spline(points, steps)):
         t = i / steps
         path.append(form.out(deg, min(y, SCALP_TOP + 0.4), off) if y <= SCALP_TOP else _add(form.out(deg, SCALP_TOP - 0.01, off), (0.0, y - SCALP_TOP, 0.0)))
         a = math.radians(deg)
         facing.append(form.normal(deg, y) if y >= 0.20 else (math.sin(a), 0.0, -math.cos(a)))
-        widths.append(0.0 if i == steps else width * (0.62 + 0.38 * t / fat if t < fat else (1.0 - ((t - fat) / (1.0 - fat)) ** 1.7)))
+        widths.append(_taper(t, width, fat, tip))
     return lock(path, facing, widths, depth, color, HEAD_WEIGHT, seg)
 
 
-def free_lock(points: list, width: float, color, out=(0.0, 0.0, 1.0), depth: float = 0.6, steps: int = 6, seg: int = 6, fat: float = 0.4) -> dict:
-    """A lock that leaves the head: a tail, a spike, a braid's end; `points` in head space."""
+def free_lock(points: list, width: float, color, out=(0.0, 0.0, 1.0), depth: float = 0.6, steps: int = 6, seg: int = 4, fat: float = 0.35, tip: float = 0.0) -> dict:
+    """A lock that leaves the head: a spike, a tail, a braid's end; `points` in head space."""
     path = _spline(points, steps)
-    widths = [0.0 if i == steps else width * (0.55 + 0.45 * (i / steps) / fat if i / steps < fat else 1.0 - ((i / steps - fat) / (1.0 - fat)) ** 1.9)
-              for i in range(steps + 1)]
-    return lock(path, [out] * (steps + 1), widths, depth, color, HEAD_WEIGHT, seg)
+    return lock(path, [out] * (steps + 1), [_taper(i / steps, width, fat, tip) for i in range(steps + 1)], depth, color, HEAD_WEIGHT, seg)
 
 
-def _fringe(form: Form, side: float = 1.0, long: float = 0.10) -> list:
-    """Four large locks over the forehead, the longest over one eye."""
-    s = side
-    return [strand(form, [(-8 * s, 0.385, 0.012), (18 * s, 0.30, 0.036), (34 * s, 0.20, 0.040), (30 * s, long, 0.026)], 0.115, LIGHT),
-            strand(form, [(-14 * s, 0.385, 0.012), (-10 * s, 0.30, 0.034), (0 * s, 0.225, 0.036), (6 * s, 0.170, 0.024)], 0.100, MID),
-            strand(form, [(-22 * s, 0.38, 0.012), (-34 * s, 0.30, 0.034), (-40 * s, 0.225, 0.036), (-34 * s, 0.165, 0.024)], 0.105, LIGHT),
-            strand(form, [(36 * s, 0.37, 0.012), (56 * s, 0.29, 0.034), (66 * s, 0.20, 0.040), (62 * s, 0.105, 0.028)], 0.100, MID)]
-
-
-def _sideburns(form: Form, low: float, width: float = 0.095, color=MID) -> list:
-    return [strand(form, [(sx * 66, 0.33, 0.010), (sx * 76, 0.24, 0.030), (sx * 78, (0.24 + low) / 2, 0.034), (sx * 70, low, 0.020)], width, color)
-            for sx in (-1.0, 1.0)]
-
-
-def _nape(form: Form, low: float, width: float = 0.12, flick: float = 0.045, colors=(DARK, MID), degs=(118, 146, 180, 214, 242)) -> list:
-    return [strand(form, [(d, 0.36, 0.010), (d, 0.25, 0.030), (d, (0.25 + low) / 2, 0.032), (d, low - (0.02 if i % 2 else 0.0), flick)], width, colors[i % 2])
-            for i, d in enumerate(degs)]
-
-
-def _crown(form: Form, reach: float, up: float, width: float, degs, colors=(LIGHT, MID)) -> list:
-    """Spikes that break the outline of the head."""
-    out = []
-    for i, (deg, lean) in enumerate(degs):
-        a = math.radians(deg)
-        d = (math.sin(a), 0.0, -math.cos(a))
-        r = 0.055 + 0.075 * lean
-        root = _add((0.0, 0.385 - 0.06 * lean, 0.012), d, r)
-        mid = _add(_add(root, d, reach * 0.42 * (0.4 + lean)), (0.0, 1.0, 0.0), up * 0.62)
-        tip = _add(_add(root, d, reach * (0.35 + lean)), (0.0, 1.0, 0.0), up * (1.0 - 0.35 * lean))
-        out.append(free_lock([root, mid, tip], width, colors[i % len(colors)], d if lean > 0.05 else (0.0, 0.0, -1.0), 0.62, 5, 6, 0.3))
-    return out
+def spike(root: tuple, tip: tuple, width: float, color, bend: tuple = (0.0, 0.0, 0.0), depth: float = 0.55, out: tuple = None) -> dict:
+    """A blade from `root` to `tip`, its middle pushed by `bend`. Its flat side looks away from the head."""
+    mid = _add(_add(root, _sub(tip, root), 0.5), bend)
+    if out is None:
+        out = _unit(_sub(root, (0.0, 0.18, 0.01)))
+    return free_lock([root, mid, tip], width, color, out, depth, 4, 4, 0.28)
 
 
 def _band(centre: tuple, radii: tuple, color=rgb("b5563c")) -> dict:
     return ball(centre, radii, color, HEAD_WEIGHT, 8, 4)
 
 
+# Every style has an outline of its own, told from the others by its shadow alone (docs/art/character-style.md, "Hair").
 def _crop(f):
-    fr = _fringe(f, 1.0, 0.165)
-    return [cap(f, 0.026, DARK)] + fr + _sideburns(f, 0.150, 0.075) + _nape(f, 0.07, 0.130, 0.050, (MID, LIGHT)) + \
-        _crown(f, 0.120, 0.070, 0.165, [(128, 0.75), (232, 0.75), (180, 0.7), (74, 0.6), (290, 0.6)], (MID, LIGHT))
+    """Short and choppy, blown to one side: a jagged fringe off the forehead, a saw's edge on top."""
+    out = [cap(f, 0.018, DARK)]
+    for i, (a0, a1, y1, w) in enumerate([(-44, -58, 0.190, 0.095), (-24, -32, 0.205, 0.105), (2, -6, 0.175, 0.115), (28, 22, 0.200, 0.105), (52, 56, 0.170, 0.095)]):
+        out.append(strand(f, [(a0 + 10, 0.375, 0.016), (a0 + 4, 0.300, 0.050), (a1, y1, 0.040)], w, (LIGHT, MID)[i % 2], 0.5, 4))
+    for i, (x, z, h, w) in enumerate([(-0.130, -0.030, 0.060, 0.125), (-0.065, -0.080, 0.090, 0.140), (0.015, -0.070, 0.096, 0.150), (0.095, -0.035, 0.080, 0.140),
+                                      (-0.050, 0.060, 0.086, 0.150), (0.060, 0.080, 0.074, 0.150)]):
+        out.append(spike((x, 0.365 - abs(x) * 0.35, z), (x + 0.105, 0.400 + h - abs(x) * 0.2, z + 0.045), w, (MID, LIGHT)[i % 2], (-0.015, 0.030, 0.0)))
+    for sx in (-1.0, 1.0):   # a pointed sideburn before each ear
+        out.append(strand(f, [(sx * 74, 0.300, 0.012), (sx * 76, 0.220, 0.024), (sx * 70, 0.120, 0.012)], 0.075, MID, 0.4, 4))
+    for d in (118, 150, 182, 214, 246):
+        out.append(strand(f, [(d - 6, 0.330, 0.012), (d, 0.200, 0.030), (d + 8, 0.075, 0.030)], 0.120, (MID, DARK)[(d // 32) % 2], 0.4, 4))
+    return out
 
 
 def _spiky(f):
-    return [cap(f, 0.026, DARK)] + _fringe(f, -1.0, 0.125) + _sideburns(f, 0.100, 0.085) + _nape(f, 0.06, 0.135, 0.085, (MID, DARK)) + \
-        _crown(f, 0.200, 0.180, 0.185, [(20, 0.12), (70, 0.60), (292, 0.55), (122, 0.80), (236, 0.80), (180, 0.65), (200, 0.15)])
+    """A crown of long blades standing out on every side, and one heavy wedge between the eyes."""
+    out = [cap(f, 0.018, DARK)]
+    for i, (deg, up, reach, w) in enumerate([(-88, 0.02, 0.200, 0.140), (-58, 0.150, 0.200, 0.160), (-28, 0.255, 0.130, 0.165), (6, 0.300, 0.030, 0.170), (36, 0.240, 0.140, 0.165),
+                                             (64, 0.130, 0.205, 0.160), (90, 0.00, 0.190, 0.140)]):   # a fan seen from the front
+        a = math.radians(deg)
+        root = (math.sin(a) * 0.130, 0.225 + math.cos(a) * 0.140, 0.010)
+        out.append(spike(root, (root[0] + math.copysign(reach, deg), root[1] + up + 0.02, 0.050), w, (MID, LIGHT)[i % 2], (0.0, 0.018, 0.0), 0.62, (0.0, 0.25, -1.0)))
+    for i, (x, y, dx, dy, dz) in enumerate([(-0.090, 0.310, -0.090, 0.110, 0.200), (0.090, 0.320, 0.100, 0.130, 0.190), (0.0, 0.240, 0.0, 0.030, 0.240), (-0.110, 0.170, -0.090, -0.050, 0.170),
+                                            (0.110, 0.170, 0.090, -0.060, 0.170), (0.0, 0.110, 0.02, -0.090, 0.130)]):   # and a second behind it
+        root = (x, y, 0.130)
+        out.append(spike(root, (x + dx, y + dy, 0.130 + dz), 0.165, (LIGHT, MID)[i % 2], (0.0, 0.012, 0.0), 0.6))
+    out.append(strand(f, [(0, 0.385, 0.014), (-2, 0.300, 0.056), (4, 0.120, 0.034)], 0.130, LIGHT, 0.5, 4))
+    for sx, y in ((-1.0, 0.150), (1.0, 0.165)):
+        out.append(strand(f, [(sx * 24, 0.375, 0.014), (sx * 36, 0.290, 0.052), (sx * 47, y, 0.040)], 0.120, MID, 0.5, 4))
+        out.append(strand(f, [(sx * 66, 0.320, 0.014), (sx * 74, 0.220, 0.040), (sx * 72, 0.070, 0.030)], 0.095, LIGHT, 0.45, 4))
+    return out
 
 
 def _swept(f):
-    out = [cap(f, 0.028, DARK)]
-    # Everything combed from one side to the other, the long lock over the eye.
-    for i, (a0, a1, y1, w) in enumerate([(-52, 30, 0.085, 0.135), (-40, 58, 0.115, 0.125), (-62, -4, 0.170, 0.110), (-66, -48, 0.150, 0.095)]):
-        out.append(strand(f, [(a0, 0.375, 0.014), ((a0 * 2 + a1) / 3, 0.335, 0.046), ((a0 + a1 * 2) / 3, 0.235, 0.050), (a1, y1, 0.026)], w, (LIGHT, MID)[i % 2], 0.45, 6))
-    return out + _sideburns(f, 0.090) + _nape(f, 0.05, 0.135, 0.085, (MID, DARK)) + _crown(f, 0.190, 0.075, 0.175, [(84, 0.7), (122, 0.8), (160, 0.7), (205, 0.7)])
+    """Combed straight back off a bare forehead and left long behind, with one thin lock fallen over the face."""
+    out = [cap(f, 0.018, DARK)]
+    for i, (x, tip) in enumerate([(-0.140, (-0.190, 0.250, 0.330)), (-0.070, (-0.090, 0.340, 0.390)), (0.000, (0.010, 0.390, 0.410)), (0.070, (0.110, 0.330, 0.380)), (0.140, (0.190, 0.240, 0.320))]):
+        drop = abs(x) * 0.35
+        out.append(free_lock([(x, 0.300 - drop * 0.6, -0.172 + abs(x) * 0.35), (x * 1.08, 0.430 - drop, -0.070), (x * 1.12, 0.440 - drop, 0.090), tip], 0.125, (LIGHT, MID)[i % 2],
+                             (x * 1.4, 1.0, 0.0), 0.42, 6, 4, 0.45))
+    for sx in (-1.0, 1.0):   # over the ears and back
+        out.append(free_lock([(sx * 0.180, 0.225, -0.085), (sx * 0.222, 0.225, 0.030), (sx * 0.205, 0.180, 0.160), (sx * 0.200, 0.120, 0.330)], 0.115, MID, (sx, 0.0, 0.0), 0.40, 5))
+        out.append(free_lock([(sx * 0.185, 0.150, 0.055), (sx * 0.170, 0.100, 0.165), (sx * 0.125, 0.010, 0.290)], 0.110, LIGHT, (sx, 0.0, 0.4), 0.45, 4))
+    for i, x in enumerate((-0.060, 0.060)):
+        out.append(spike((x, 0.160, 0.175), (x * 1.3, -0.020, 0.330), 0.130, (DARK, MID)[i], (0.0, -0.010, 0.030)))
+    return out + [free_lock([(0.030, 0.345, -0.150), (0.075, 0.325, -0.225), (0.085, 0.210, -0.225), (0.050, 0.085, -0.205)], 0.050, LIGHT, (0.0, 0.0, -1.0), 0.5, 6)]
 
 
 def _mop(f):
-    out = [cap(f, 0.036, DARK)]
-    for i, d in enumerate(range(-160, 200, 36)):
-        front = abs(d) < 60
-        low = (0.150 if i % 2 else 0.115) if front else (0.075 if abs(d) < 120 else 0.035)
-        out.append(strand(f, [(d * 0.6, 0.392, 0.020), (d, 0.33, 0.052), (d, 0.22, 0.062), (d + 6, low, 0.030)], 0.140, (LIGHT, MID)[i % 2], 0.5))
-    return out + _crown(f, 0.090, 0.075, 0.170, [(60, 0.5), (170, 0.6), (285, 0.5)], (MID, LIGHT))
+    """A shaggy mane: parted in the middle, over the ears to the shoulders, every end kicked outward."""
+    out = [cap(f, 0.020, DARK)]
+    for sx in (-1.0, 1.0):
+        out.append(strand(f, [(sx * 3, 0.392, 0.016), (sx * 24, 0.330, 0.050), (sx * 46, 0.200, 0.050), (sx * 44, 0.085, 0.030)], 0.120, LIGHT, 0.5, 5))
+        out.append(strand(f, [(sx * 14, 0.390, 0.018), (sx * 48, 0.310, 0.052), (sx * 66, 0.150, 0.058), (sx * 66, -0.010, 0.095)], 0.130, MID, 0.5, 5))
+        for i, (d, low, kick) in enumerate([(86, 0.055, 0.135), (106, -0.070, 0.125), (132, -0.020, 0.145), (156, -0.120, 0.110)]):
+            out.append(strand(f, [(sx * (d - 14), 0.370, 0.018), (sx * d, 0.240, 0.052), (sx * d, (low + 0.24) / 2.0 - 0.02, 0.046), (sx * (d + 3), low, kick)], 0.135, (LIGHT, MID, DARK, MID)[i], 0.45, 6, 4, 0.5))
+    return out + [strand(f, [(180, 0.370, 0.018), (180, 0.240, 0.050), (180, 0.050, 0.044), (180, -0.095, 0.130)], 0.150, LIGHT, 0.45, 6, 4, 0.5)]
 
 
 def _topknot(f):
-    out = [cap(f, 0.024, DARK)]
-    for i, d in enumerate((-30, 24, 74, 128, 180, 232, 286)):   # combed up to the knot
+    """Drawn up tight to a high knot whose tail falls behind to the shoulders; two thin locks frame the face."""
+    out = [cap(f, 0.014, DARK)]
+    for i, d in enumerate((-34, 0, 34, 78, 126, 180, 234, 282)):
         low = _hairline(d) + 0.004
-        out.append(strand(f, [(d, low, 0.010), (d, low + (0.39 - low) * 0.5, 0.026), (d, 0.385, 0.026), (d, 0.398, 0.020)], 0.120, (LIGHT, MID)[i % 2], 0.3, 5, 6, 0.5))
-    out.append(_band((0.0, 0.424, 0.030), (0.042, 0.018, 0.042)))
-    out += [free_lock([(0.0, 0.42, 0.03), (sx * 0.045, 0.52, 0.03 + dz), (sx * 0.125, 0.56 - abs(sx) * 0.03, 0.05 + dz * 2.6)], 0.130, col, (0.0, 0.3, 1.0), 0.75)
-            for sx, dz, col in ((-1.0, 0.02, MID), (1.0, 0.03, LIGHT), (0.1, 0.06, LIGHT), (0.0, -0.035, MID))]
-    return out + _sideburns(f, 0.105, 0.070) + [strand(f, [(-16, 0.36, 0.012), (-26, 0.28, 0.034), (-30, 0.19, 0.030), (-22, 0.125, 0.018)], 0.070, LIGHT)]
+        out.append(strand(f, [(d, low, 0.006), (d, low + (0.39 - low) * 0.5, 0.020), (d, 0.392, 0.022)], 0.125, (LIGHT, MID)[i % 2], 0.22, 4, 4, 0.5, 0.5))
+    out.append(_band((0.0, 0.440, 0.040), (0.040, 0.042, 0.040), rgb("e6dcc6")))
+    for i, (x, up, back, low, w) in enumerate([(0.0, 0.640, 0.230, 0.060, 0.135), (-0.080, 0.600, 0.200, 0.150, 0.110), (0.085, 0.590, 0.210, 0.110, 0.110)]):
+        out.append(free_lock([(x * 0.2, 0.455, 0.040), (x * 0.7, up, 0.080), (x * 1.3, up - 0.080, back), (x * 1.5, 0.300, back + 0.060), (x * 1.1, low, back + 0.020)], w, (LIGHT, MID, MID)[i],
+                             (0.0, 0.5, 1.0), 0.6, 7, 4, 0.45))
+    for x, y in ((-0.070, 0.560), (0.060, 0.580)):   # short ends that stand up in front of it
+        out.append(spike((x * 0.3, 0.455, 0.030), (x * 1.6, y, -0.050), 0.070, LIGHT, (0.0, 0.020, 0.0), 0.6, (0.0, 0.3, -1.0)))
+    return out + [strand(f, [(sx * 40, 0.330, 0.012), (sx * 54, 0.270, 0.048), (sx * 58, 0.120, 0.046), (sx * 50, low, 0.040)], 0.052, LIGHT, 0.6, 6)
+                  for sx, low in ((-1.0, -0.060), (1.0, -0.020))]
 
 
 def _mohawk(f):
-    out = [cap(f, 0.010, tone(0.34))]   # shaved short at the sides, still hair and no scalp
-    for i, (y0, z0, dy, dz) in enumerate([(0.30, -0.165, 0.050, -0.110), (0.365, -0.110, 0.135, -0.095), (0.395, -0.030, 0.170, -0.020),
-                                          (0.390, 0.055, 0.160, 0.070), (0.350, 0.130, 0.110, 0.130), (0.270, 0.180, 0.040, 0.140), (0.170, 0.190, -0.030, 0.100)]):
-        out.append(free_lock([(0.0, y0, z0), (0.006 if i % 2 else -0.006, y0 + dy * 0.55, z0 + dz * 0.45), (0.0, y0 + dy, z0 + dz)], 0.150, (LIGHT, MID)[i % 2],
-                             (1.0, 0.0, 0.0), 0.52, 5, 6, 0.25))
+    """Shaved at the sides, one tall fin of blades from the brow to the nape."""
+    out = [cap(f, 0.008, tone(0.34))]   # still hair, and no scalp
+    fin = [((0.285, -0.170), (0.375, -0.330)), ((0.350, -0.125), (0.550, -0.260)), ((0.385, -0.055), (0.680, -0.120)), ((0.390, 0.020), (0.720, 0.060)), ((0.370, 0.090), (0.660, 0.220)),
+           ((0.310, 0.150), (0.520, 0.340)), ((0.220, 0.180), (0.350, 0.390)), ((0.130, 0.170), (0.150, 0.360))]
+    for i, ((y0, z0), (y1, z1)) in enumerate(fin):
+        out.append(free_lock([(0.0, y0 - 0.020, z0 * 0.92), (0.010 if i % 2 else -0.010, (y0 + y1) / 2.0, (z0 + z1) / 2.0 - 0.012), (0.0, y1, z1)], 0.155, (LIGHT, MID)[i % 2],
+                             (1.0, 0.0, 0.0), 0.42, 4, 4, 0.30))
     return out
 
 
 def _bob(f):
-    out = [cap(f, 0.032, DARK)] + _fringe(f, 1.0, 0.120)
-    for i, d in enumerate((72, 100, 128, 156, 180, 204, 232, 260, 288)):   # rounded, turned in at the jaw
-        out.append(strand(f, [(d, 0.37, 0.018), (d, 0.26, 0.050), (d, 0.12, 0.060), (d, 0.005, 0.008)], 0.130, (MID, LIGHT, DARK)[i % 3], 0.5, 6, 6, 0.6))
-    return out
+    """A sharp geometric cut: a straight fringe, sides that lengthen to a corner at the jaw, the nape cut high."""
+    out = [cap(f, 0.024, DARK)]
+    for i, d in enumerate((-46, -23, 0, 23, 46)):
+        out.append(strand(f, [(d * 0.7, 0.385, 0.022), (d, 0.300, 0.046), (d, 0.196 - abs(d) * 0.0002, 0.036)], 0.098, (MID, LIGHT)[i % 2], 0.4, 4, 4, 0.6, 0.92))
+    for sx in (-1.0, 1.0):
+        out.append(strand(f, [(sx * 58, 0.375, 0.022), (sx * 66, 0.260, 0.054), (sx * 68, 0.090, 0.066), (sx * 56, -0.085, 0.046)], 0.120, LIGHT, 0.42, 6, 4, 0.55, 0.10))
+        for i, (d, low) in enumerate([(92, -0.040), (118, 0.010), (145, 0.045)]):
+            out.append(strand(f, [(sx * d, 0.370, 0.022), (sx * d, 0.250, 0.052), (sx * d, 0.130, 0.072), (sx * (d - 5), low, 0.050)], 0.140, (MID, LIGHT, DARK)[i], 0.42, 5, 4, 0.6, 0.55))
+    return out + [strand(f, [(180, 0.370, 0.022), (180, 0.250, 0.052), (180, 0.150, 0.066), (180, 0.060, 0.030)], 0.150, MID, 0.42, 5, 4, 0.6, 0.55)]
 
 
 def _long(f):
-    out = [cap(f, 0.030, DARK)] + _fringe(f, -1.0, 0.110)
-    for i, d in enumerate((104, 130, 156, 180, 204, 230, 256)):
-        out.append(strand(f, [(d, 0.36, 0.016), (d, 0.22, 0.044), (d, 0.00, 0.040), (d, -0.22, 0.020), (d, -0.38 + 0.05 * (i % 2), 0.040)], 0.145, (MID, LIGHT, DARK)[i % 3], 0.45, 7, 6, 0.55))
-    return out + [strand(f, [(sx * 66, 0.34, 0.012), (sx * 74, 0.20, 0.036), (sx * 70, 0.02, 0.030), (sx * 60, -0.15, 0.020)], 0.100, LIGHT, 0.45, 6) for sx in (-1.0, 1.0)]
+    """Straight to the waist, parted in the middle off a clear forehead; the ends are cut in steps."""
+    out = [cap(f, 0.020, DARK)]
+    for sx in (-1.0, 1.0):
+        out.append(strand(f, [(sx * 2, 0.394, 0.018), (sx * 30, 0.340, 0.048), (sx * 58, 0.210, 0.046), (sx * 58, 0.050, 0.036), (sx * 44, -0.080, 0.036)], 0.105, LIGHT, 0.45, 7, 4, 0.5))
+        out.append(strand(f, [(sx * 10, 0.394, 0.020), (sx * 54, 0.320, 0.052), (sx * 76, 0.140, 0.050), (sx * 66, -0.160, 0.040), (sx * 56, -0.430, 0.060)], 0.125, MID, 0.4, 8, 4, 0.6))
+        for i, (d, low) in enumerate([(104, -0.340), (130, -0.520), (156, -0.440)]):
+            out.append(strand(f, [(sx * (d - 10), 0.375, 0.020), (sx * d, 0.230, 0.048), (sx * d, 0.000, 0.040), (sx * (d + 4), -0.260, 0.044), (sx * (d + 6), low, 0.075)], 0.150, (LIGHT, DARK, MID)[i], 0.36, 7, 4, 0.6, 0.12))
+    for d, y in ((-13, 0.215), (9, 0.235)):   # two short ends that will not stay back
+        out.append(strand(f, [(d * 0.4, 0.390, 0.016), (d, 0.320, 0.044), (d * 1.5, y, 0.026)], 0.055, LIGHT, 0.5, 4))
+    return out + [strand(f, [(180, 0.375, 0.020), (180, 0.230, 0.048), (180, 0.000, 0.042), (180, -0.300, 0.050), (180, -0.560, 0.080)], 0.170, LIGHT, 0.36, 7, 4, 0.6, 0.12)]
 
 
 def _twintails(f):
-    out = [cap(f, 0.028, DARK)] + _fringe(f, 1.0, 0.115) + _sideburns(f, 0.040, 0.080, LIGHT) + _nape(f, 0.13, 0.12, 0.018)
+    """Two tails tied high that swing out wide and end in hooked points, and a fringe split in three."""
+    out = [cap(f, 0.020, DARK)]
+    for i, (a0, a1, y1, w) in enumerate([(-6, 2, 0.150, 0.090), (-26, -34, 0.170, 0.110), (26, 34, 0.170, 0.110), (-50, -62, 0.130, 0.090), (50, 62, 0.130, 0.090)]):
+        out.append(strand(f, [(a0, 0.385, 0.018), ((a0 + a1) / 2, 0.300, 0.048), (a1, y1, 0.034)], w, (LIGHT, MID, MID, LIGHT, LIGHT)[i], 0.45, 4))
+    for d in (112, 146, 180, 214, 248):   # drawn up from the nape
+        out.append(strand(f, [(d, 0.075 if 120 < d < 240 else 0.130, 0.006), (d, 0.220, 0.030), (d, 0.370, 0.020)], 0.125, (MID, DARK)[(d // 34) % 2], 0.3, 4, 4, 0.5, 0.4))
     for sx in (-1.0, 1.0):
-        out.append(_band((sx * 0.200, 0.315, 0.070), (0.036, 0.040, 0.036)))
-        for j, (dx, dz, low, col) in enumerate(((0.150, 0.03, -0.20, LIGHT), (0.105, 0.09, -0.13, MID), (0.190, 0.07, -0.06, DARK))):
-            out.append(free_lock([(sx * 0.195, 0.315, 0.070), (sx * (0.215 + dx * 0.75), 0.300, 0.080 + dz * 0.5), (sx * (0.215 + dx), 0.090, 0.090 + dz), (sx * (0.200 + dx * 0.7), low, 0.080 + dz)],
-                                 0.125, col, (sx, 0.0, 0.0), 0.65, 7))
+        out.append(_band((sx * 0.190, 0.355, 0.050), (0.042, 0.046, 0.044)))
+        for j, (reach, back, low, w, col) in enumerate([(0.250, 0.030, -0.420, 0.150, LIGHT), (0.180, 0.110, -0.260, 0.130, MID), (0.320, 0.080, -0.140, 0.115, MID)]):
+            x = 0.190 + reach
+            out.append(free_lock([(sx * 0.195, 0.360, 0.050), (sx * (0.205 + reach * 0.62), 0.445, 0.060 + back * 0.4), (sx * x, 0.250, 0.060 + back), (sx * (x - 0.030), 0.000, 0.070 + back),
+                                  (sx * (x + (0.080 if j != 1 else 0.030)), low, 0.050 + back)], w, col, (sx * 0.4, 0.0, -1.0), 0.6, 8, 4, 0.45))
     return out
 
 
 def _ponytail(f):
-    out = [cap(f, 0.028, DARK)] + _fringe(f, -1.0, 0.105) + _sideburns(f, 0.030, 0.080, LIGHT) + _nape(f, 0.12, 0.12, 0.018)
-    out.append(_band((0.0, 0.345, 0.205), (0.040, 0.040, 0.034)))
-    for dx, reach, low, col in ((0.0, 0.200, -0.26, LIGHT), (-0.065, 0.165, -0.16, MID), (0.065, 0.170, -0.10, MID), (0.0, 0.120, -0.19, DARK)):
-        out.append(free_lock([(0.0, 0.345, 0.200), (dx * 0.8, 0.385, 0.215 + reach * 0.7), (dx, 0.16, 0.225 + reach), (dx * 0.7, low, 0.190 + reach * 0.75)], 0.140, col, (0.0, 0.2, 1.0), 0.6, 7))
-    return out
+    """One great tail off the crown that rises and curls down behind; the whole fringe thrown to one side."""
+    out = [cap(f, 0.020, DARK)]
+    for i, (a0, a1, y1, w) in enumerate([(-36, 26, 0.165, 0.135), (-30, 56, 0.110, 0.130), (-44, -14, 0.215, 0.100), (-48, -64, 0.150, 0.085)]):
+        out.append(strand(f, [(a0, 0.350, 0.016), ((a0 * 2 + a1) / 3, 0.340, 0.052), ((a0 + a1 * 2) / 3, 0.265, 0.054), (a1, y1, 0.034)], w, (LIGHT, MID)[i % 2], 0.45, 5))
+    for d in (84, 114, 147, 180, 213, 246, 276):   # drawn up and back
+        out.append(strand(f, [(d, _hairline(d) + 0.010, 0.006), (d + (180 - d) * 0.15, 0.250, 0.028), (d + (180 - d) * 0.4, 0.385, 0.020)], 0.115, (MID, DARK, LIGHT)[(d // 30) % 3], 0.3, 4, 4, 0.5, 0.4))
+    out.append(_band((0.0, 0.410, 0.150), (0.046, 0.046, 0.044)))
+    for dx, up, reach, low, w, col in ((0.0, 0.600, 0.330, -0.330, 0.170, LIGHT), (-0.090, 0.560, 0.270, -0.120, 0.130, MID), (0.090, 0.550, 0.280, -0.200, 0.130, MID), (0.0, 0.500, 0.200, -0.040, 0.130, DARK)):
+        out.append(free_lock([(0.0, 0.415, 0.150), (dx * 0.7, up, 0.150 + reach * 0.45), (dx * 1.2, up - 0.130, 0.150 + reach), (dx * 1.2, 0.130, 0.140 + reach), (dx * 0.6, low, 0.230 + reach)], w, col,
+                             (0.0, 0.4, 1.0), 0.6, 8, 4, 0.45))
+    return out + [strand(f, [(-66, 0.300, 0.012), (-72, 0.200, 0.040), (-66, 0.050, 0.036), (-56, -0.090, 0.040)], 0.050, LIGHT, 0.6, 6)]
 
 
 def _bun(f):
-    out = [cap(f, 0.028, DARK)] + _fringe(f, 1.0, 0.120) + _sideburns(f, 0.010, 0.070, LIGHT) + _nape(f, 0.12, 0.12, 0.018)
-    out.append(_band((0.0, 0.372, 0.165), (0.066, 0.036, 0.060)))
-    out.append(ball((0.0, 0.425, 0.190), (0.094, 0.082, 0.088), MID, HEAD_WEIGHT, 9, 6))
-    for k in range(4):   # two turns of hair wound round it
-        a = math.pi / 2 * k
-        out.append(free_lock([(math.cos(a + t) * 0.082, 0.425 + 0.030 * math.sin(2 * t + k), 0.190 + math.sin(a + t) * 0.078) for t in (0.0, 0.7, 1.4, 2.0)],
-                             0.070, (LIGHT, DARK)[k % 2], (math.cos(a + 1.0), 0.0, math.sin(a + 1.0)), 0.5, 5))
-    return out + [free_lock([(sx * 0.03, 0.44, 0.250), (sx * 0.075, 0.46, 0.300), (sx * 0.115, 0.42, 0.320)], 0.055, LIGHT) for sx in (-1.0, 1.0)]
+    """Two knots high on the head like a cat's ears, ends sticking out of them, and long thin locks by the cheeks."""
+    out = [cap(f, 0.020, DARK)]
+    for i, (a0, a1, y1, w) in enumerate([(-10, -16, 0.180, 0.105), (12, 18, 0.165, 0.105), (-34, -44, 0.195, 0.095), (36, 46, 0.185, 0.095)]):
+        out.append(strand(f, [(a0, 0.385, 0.018), ((a0 + a1) / 2, 0.300, 0.044), (a1, y1, 0.030)], w, (LIGHT, MID)[i % 2], 0.42, 4))
+    for d in (112, 146, 180, 214, 248):
+        out.append(strand(f, [(d, 0.075 if 120 < d < 240 else 0.130, 0.006), (d, 0.220, 0.028), (d, 0.370, 0.020)], 0.125, (MID, DARK)[(d // 34) % 2], 0.3, 4, 4, 0.5, 0.4))
+    for sx in (-1.0, 1.0):
+        at = (sx * 0.172, 0.450, 0.030)
+        out.append(_band((sx * 0.135, 0.382, 0.028), (0.070, 0.036, 0.068)))
+        out.append(ball(at, (0.100, 0.092, 0.090), LIGHT, HEAD_WEIGHT, 7, 4))
+        for a in (0.5, 2.6, 4.7):   # wound round it, and one end left out
+            turn = [(at[0] + sx * math.cos(a + t) * 0.092, at[1] + math.sin(a + t) * 0.084, at[2] - 0.050) for t in (0.0, 0.8, 1.6)]
+            out.append(free_lock(turn, 0.070, MID, (0.0, 0.0, -1.0), 0.7, 4))
+        out.append(spike(_add(at, (sx * 0.040, 0.030, 0.0)), (at[0] + sx * 0.165, at[1] + 0.130, at[2] + 0.010), 0.075, MID, (0.0, 0.015, 0.0), 0.7, (0.0, 0.2, -1.0)))
+        out.append(strand(f, [(sx * 58, 0.330, 0.014), (sx * 68, 0.220, 0.044), (sx * 64, 0.020, 0.036), (sx * 52, -0.200, 0.040)], 0.068, LIGHT, 0.55, 7))
+    return out
 
 
 def _braid(f):
-    out = [cap(f, 0.030, DARK)] + _fringe(f, -1.0, 0.110) + _sideburns(f, 0.040, 0.085, LIGHT) + _nape(f, 0.10, 0.125, 0.020)
-    path = _spline([(0.120, 0.120, 0.200), (0.185, 0.020, 0.150), (0.200, -0.120, 0.060), (0.190, -0.300, -0.010)], 6)
-    for i, p in enumerate(path[:-1]):   # plaited knots, smaller toward the end
-        k = 1.0 - 0.07 * i
-        out.append(ball((p[0] + (0.014 if i % 2 else -0.010), p[1], p[2]), (0.056 * k, 0.047 * k, 0.050 * k), (LIGHT, MID)[i % 2], HEAD_WEIGHT, 7, 4))
-    end = path[-1]
-    out.append(_band((end[0], end[1] + 0.020, end[2]), (0.030, 0.018, 0.030)))
-    return out + [free_lock([end, (end[0] + 0.012, end[1] - 0.05, end[2] - 0.008), (end[0] + 0.004, end[1] - 0.12, end[2] - 0.004)], 0.075, LIGHT, (1.0, 0.0, 0.0), 0.8, 4)]
+    """A thick plait brought forward over one shoulder to the waist, the hair parted at the side."""
+    out = [cap(f, 0.020, DARK)]
+    for i, (a0, a1, y1, w) in enumerate([(-22, 14, 0.200, 0.120), (-16, 44, 0.150, 0.120), (-28, -46, 0.180, 0.105), (-34, -66, 0.070, 0.090)]):
+        out.append(strand(f, [(a0, 0.380, 0.018), ((a0 * 2 + a1) / 3, 0.330, 0.048), ((a0 + a1 * 2) / 3, 0.260, 0.050), (a1, y1, 0.034)], w, (LIGHT, MID)[i % 2], 0.42, 5))
+    out.append(strand(f, [(50, 0.360, 0.016), (66, 0.270, 0.046), (76, 0.160, 0.040), (74, 0.050, 0.030)], 0.095, MID, 0.42, 5))
+    for i, d in enumerate((-100, -132, -164, 164, 132, 104)):   # all gathered to the right of the nape
+        to = 150 + (d % 360 - 150) * 0.45
+        out.append(strand(f, [(d % 360, 0.360, 0.018), ((d % 360) * 0.8 + to * 0.2, 0.220, 0.044), (to, 0.070, 0.034)], 0.135, (MID, DARK, LIGHT)[i % 3], 0.4, 5, 4, 0.5, 0.35))
+    line = [(0.110, 0.110, 0.180), (0.215, 0.020, 0.120), (0.240, -0.130, -0.050), (0.195, -0.300, -0.170), (0.170, -0.500, -0.180)]
+    out.append(free_lock(line, 0.090, DARK, (0.4, 0.0, -1.0), 0.9, 8, 5, 0.4, 0.5))   # the core, so that no gap shows
+    count = 12
+    path = _spline(line, count)
+    for i, p in enumerate(path[:-1]):   # the plait: slanted links that overlap, left and right in turn
+        k, s = 1.0 - 0.035 * i, 1.0 if i % 2 else -1.0
+        across = _unit(_cross(_unit(_sub(path[i + 1], p)), (0.4, 0.0, -1.0)))
+        end = lambda side, drop: _add(_add(p, across, side * k), (0.0, drop * k, 0.0))
+        out.append(free_lock([end(s * 0.072, 0.050), end(s * 0.030, 0.012), end(-s * 0.040, -0.040)], 0.100 * k, (LIGHT, MID)[i % 2], (0.4, 0.0, -1.0), 0.95, 3, 5, 0.35, 0.30))
+    tip = path[-1]
+    out.append(_band(tip, (0.042, 0.026, 0.042)))
+    return out + [free_lock([tip, _add(tip, (0.012, -0.070, -0.006)), _add(tip, (-0.006, -0.170, 0.006))], 0.100, LIGHT, (0.4, 0.0, -1.0), 0.8, 4)]
 
 
 HAIR = {"crop": _crop, "spiky": _spiky, "swept": _swept, "mop": _mop, "topknot": _topknot, "mohawk": _mohawk,
@@ -701,7 +892,8 @@ def triangles(parts: list) -> int:
 
 if __name__ == "__main__":
     for body in BUILDS:
-        print(body, [triangles(body_parts(body, level)) for level in range(4)])
+        for outfit in ("", *OUTFITS):
+            print(body, outfit or "plain", [triangles(body_parts(body, level, outfit)) for level in range(4)])
     for head in HEADS:
         print(head, triangles(head_parts(head)))
     for shape in HAIR:

@@ -64,7 +64,7 @@ function consumableStateMachine() {
 // §10, §16, §17, §21, §35, §39). Separate from the item's inventory/economic
 // fields — these describe how the item composes into a character's visual
 // appearance. Non-equippable items (ingots, food, components) omit these.
-function equipmentVisualFields({ slot, deformationMode, masks, hideRegions, attachments, minLodLevel, size, metalTone, emissionColor = 200, compatibleTags, defense = 0 }) {
+function equipmentVisualFields({ slot, deformationMode, masks, hideRegions, attachments, minLodLevel, size, metalTone, emissionColor = 200, compatibleTags, defense = 0, outfit }) {
   return {
     equipmentSlot:   { type: 'string', description: 'Equipment slot — what is equipped (§6)', defaultValue: slot },
     deformationMode: { type: 'string', description: 'SKINNED | RIGID | HYBRID (§10)', defaultValue: deformationMode },
@@ -77,6 +77,8 @@ function equipmentVisualFields({ slot, deformationMode, masks, hideRegions, atta
     emissionColor:   { type: 'integer', description: 'Palette index in the emission region (192–223) for emissive regions (§22)', defaultValue: emissionColor },
     compatibleTags:  { type: 'json', description: 'Semantic tags required to equip (§39)', defaultValue: compatibleTags },
     defense:         { type: 'integer', description: 'Defense contributed to the character window total while worn (Phase 47); the panel sums this field, never prose', defaultValue: defense },
+    // Phase 405 — clothes redraw the wearer's body instead of hanging a model on it: models/characters/outfits/<outfit>_<body>.glb.raw.
+    ...(outfit ? { outfit: { type: 'string', description: 'Outfit the wearer\'s body is drawn in while this is worn: models/characters/outfits/<outfit>_<body>.glb.raw', defaultValue: outfit } } : {}),
   }
 }
 

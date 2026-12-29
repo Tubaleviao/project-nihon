@@ -5,12 +5,12 @@ const { CHIBI_RANGE } = require('./appearances')
 // Character creation (Phase 180)
 //
 // The choices a new player makes before entering the world: a name, a gender,
-// a hair style and a hair colour. Phase 181 builds the creation screen and the
+// a hair style, and the colours of hair, skin and eyes (Phase 405). Phase 181 builds the creation screen and the
 // host intent from this data. Read at runtime from
 // GameData.CREATIONS["CharacterCreation"].
 //
-// Gender picks a fixed body preset in appearances.js (body, head, eyes, skin
-// colour and the chibi proportions), so the player never picks those parts.
+// Gender picks a fixed body preset in appearances.js (body, head, eye shape and
+// the chibi proportions), so the player never picks those parts.
 // Attributes are not chosen: every character starts at the Phase 177 base.
 //
 // Name rule: 3–16 characters after trimming the edges; Unicode letters from a
@@ -108,15 +108,19 @@ const HAIR_STYLES = {
 // Curated hair colours: palette indices (DefaultPalette). Eight natural tones from the hair region
 // (32–63), then four bold ones from the accent and secondary regions for the chibi look.
 const HAIR_COLORS = [33, 37, 41, 45, 49, 53, 58, 62, 129, 133, 138, 151]
+// Phase 405 — skin from light to dark: the skin region (0–31), then two deeper browns of the hair region.
+const SKIN_COLORS = [0, 3, 6, 10, 13, 17, 20, 23, 26, 31, 44, 40]
+// Eyes: blues, greens, amber, browns and grey, then two bold ones.
+const EYE_COLORS = [225, 192, 149, 231, 235, 239, 128, 245, 41, 255, 157, 139]
 
-// Gender -> the appearance preset (appearances.js) that fixes body, head, eyes, skin and proportions.
+// Gender -> the appearance preset (appearances.js) that fixes body, head, eye shape and proportions.
 // The display name is a catalog key: creation.gender.<id>.
 const GENDERS = {
   masculine: { appearance: 'NoviceMasculine' },
   feminine:  { appearance: 'NoviceFeminine' },
 }
 
-const DEFAULT_CREATION = { gender: 'masculine', hair: 'hair_m_crop', hairColor: 41 }
+const DEFAULT_CREATION = { gender: 'masculine', hair: 'hair_m_crop', hairColor: 41, skinColor: 6, eyeColor: 225 }
 
 // Items given once at creation. Server rules may replace the list; the sandbox has no class kits.
 // Phase 262 — empty: a new character starts with nothing. Branches and loose stones on the newcomer grounds
@@ -127,7 +131,7 @@ const STARTING_KIT = []
 // Refusal keys the host sends; the client renders them through I18n.t (locale/ui.csv).
 const REFUSALS = [
   'name_length', 'name_chars', 'name_script', 'name_separator', 'name_reserved', 'name_taken',
-  'gender', 'hair', 'hair_gender', 'hair_color',
+  'gender', 'hair', 'hair_gender', 'hair_color', 'skin_color', 'eye_color',
   // Phase 181 — the runtime intent: too many tries in a row, or a character already exists.
   'rate_limited', 'already_created',
 ]
@@ -141,6 +145,8 @@ function creationData() {
     genders: JSON.parse(JSON.stringify(GENDERS)),
     hairStyles: JSON.parse(JSON.stringify(HAIR_STYLES)),
     hairColors: [...HAIR_COLORS],
+    skinColors: [...SKIN_COLORS],
+    eyeColors: [...EYE_COLORS],
     defaultCreation: { ...DEFAULT_CREATION },
     startingKit: JSON.parse(JSON.stringify(STARTING_KIT)),
     proportionPreset: 'chibi',
@@ -187,10 +193,12 @@ function creationProblems(data, refs) {
     if (!genders.includes(h.gender)) p.push(`hair ${id}: unknown gender ${h.gender}`)
     if (!refs.shapes.includes(h.shape)) p.push(`hair ${id}: unknown shape ${h.shape}`)
   }
-  const colors = data.hairColors || []
-  if (!colors.length) p.push('hairColors: empty')
-  if (new Set(colors).size !== colors.length) p.push('hairColors: duplicate index')
-  for (const c of colors) if (!(Number.isInteger(c) && c >= 0 && c < refs.paletteSize)) p.push(`hairColors: ${c} is not a palette index`)
+  for (const list of ['hairColors', 'skinColors', 'eyeColors']) {
+    const colors = data[list] || []
+    if (!colors.length) p.push(`${list}: empty`)
+    if (new Set(colors).size !== colors.length) p.push(`${list}: duplicate index`)
+    for (const c of colors) if (!(Number.isInteger(c) && c >= 0 && c < refs.paletteSize)) p.push(`${list}: ${c} is not a palette index`)
+  }
 
   const d = data.defaultCreation || {}
   const reason = creationRefusal(data, d)
@@ -202,13 +210,15 @@ function creationProblems(data, refs) {
   return p
 }
 
-// The refusal reason for a creation's gender, hair and colour (the name is checked separately), or ''.
+// The refusal reason for a creation's gender, hair and colours (the name is checked separately), or ''.
 function creationRefusal(data, c) {
   if (!(c.gender in (data.genders || {}))) return 'gender'
   const h = (data.hairStyles || {})[c.hair]
   if (!h) return 'hair'
   if (h.gender !== c.gender) return 'hair_gender'
   if (!(data.hairColors || []).includes(c.hairColor)) return 'hair_color'
+  if (!(data.skinColors || []).includes(c.skinColor)) return 'skin_color'
+  if (!(data.eyeColors || []).includes(c.eyeColor)) return 'eye_color'
   return ''
 }
 
@@ -245,8 +255,8 @@ function validateCreation(data, refs) {
 const CharacterCreation = defineEntity({
   tags: ['creation'],
   description:
-    'The choices a new player makes before entering the world: a name, a gender, a hair style and a hair ' +
-    'colour. Gender picks a fixed chibi body preset; attributes are not chosen (every character starts at ' +
+    'The choices a new player makes before entering the world: a name, a gender, a hair style, and the colours ' +
+    'of hair, skin and eyes. Gender picks a fixed chibi body preset; attributes are not chosen (every character starts at ' +
     'the AttributeSystem base). The host validates every field and refuses with a keyed reason.',
   goal: 'Let each player be someone recognisable from the first minute, with a name nobody else can impersonate',
   fields: {
@@ -257,10 +267,12 @@ const CharacterCreation = defineEntity({
         'reserved, confusables, confusableSequences, accentFold }; uniqueness is per server on the TR39-style skeleton',
       defaultValue: creationData().name,
     },
-    genders: { type: 'json', description: '{ <gender>: { appearance } }; the appearance preset fixes body, head, eyes, skin and proportions. Label: creation.gender.<id>', defaultValue: GENDERS },
+    genders: { type: 'json', description: '{ <gender>: { appearance } }; the appearance preset fixes body, head, eye shape and proportions. Label: creation.gender.<id>', defaultValue: GENDERS },
     hairStyles: { type: 'json', description: '{ <hair id>: { gender, shape } }; mesh models/characters/hair/<id>.glb.raw, icon icons/hair/<id>.png.raw', defaultValue: HAIR_STYLES },
     hairColors: { type: 'json', description: 'Curated hair colours as DefaultPalette indices', defaultValue: HAIR_COLORS },
-    defaultCreation: { type: 'json', description: 'The creation a player who skips the screen gets: { gender, hair, hairColor }', defaultValue: DEFAULT_CREATION },
+    skinColors: { type: 'json', description: 'Curated skin colours as DefaultPalette indices, light to dark (Phase 405)', defaultValue: SKIN_COLORS },
+    eyeColors: { type: 'json', description: 'Curated eye colours as DefaultPalette indices (Phase 405)', defaultValue: EYE_COLORS },
+    defaultCreation: { type: 'json', description: 'The creation a player who skips the screen gets: { gender, hair, hairColor, skinColor, eyeColor }; its skin and eyes also stand in for a character made before they could be chosen', defaultValue: DEFAULT_CREATION },
     startingKit: { type: 'json', description: 'Items given once at creation: [{ item, quantity, equip }]; empty in the shipped game (Phase 262), a server rule may fill it', defaultValue: STARTING_KIT },
     proportionPreset: { type: 'string', description: 'Body proportion preset both gender presets use', defaultValue: 'chibi' },
     headRatio: { type: 'json', description: 'Allowed head-to-height ratio of a created rig: { min, max }', defaultValue: CHIBI_RANGE },
@@ -268,11 +280,11 @@ const CharacterCreation = defineEntity({
   },
   behaviors: {
     create: {
-      description: 'Create a character on the host from a name, gender, hair style and hair colour',
+      description: 'Create a character on the host from a name, gender, hair style and the colours of hair, skin and eyes',
       rules: [
         'The name is 3–16 letters from one script group with at most one inner space, hyphen or apostrophe',
         'The name is unique per server on its skeleton (case, accents and confusable look-alikes folded) and is not reserved',
-        'The hair style belongs to the chosen gender and the colour is in the curated list',
+        'The hair style belongs to the chosen gender and every colour is in its curated list',
         'Attributes start at the AttributeSystem base; the client sends no attribute values',
         'A refusal carries a keyed reason the client renders in its own locale',
       ],
@@ -283,6 +295,6 @@ const CharacterCreation = defineEntity({
 
 module.exports = {
   CharacterCreation, NAME_LIMITS, SEPARATORS, SCRIPTS, CONFUSABLES, CONFUSABLE_SEQUENCES, RESERVED,
-  HAIR_SHAPES, HAIR_STYLES, HAIR_COLORS, GENDERS, DEFAULT_CREATION, STARTING_KIT, REFUSALS,
+  HAIR_SHAPES, HAIR_STYLES, HAIR_COLORS, SKIN_COLORS, EYE_COLORS, GENDERS, DEFAULT_CREATION, STARTING_KIT, REFUSALS,
   refusalKey, genderKey, creationData, creationRefs, creationProblems, creationRefusal, headRatio, validateCreation, buildAccentFold,
 }

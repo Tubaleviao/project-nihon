@@ -8,7 +8,7 @@ Writes 32x32 RGBA icons, one per key:
   coloured by the skill's category (the file it lives in) around a symbol for the skill;
 * ``assets/icons/attributes/<attribute>.png.raw`` - every attribute of ``fabric/gameplay/attributes.js``;
 * ``assets/icons/hair/<hair>.png.raw`` - every hair style of ``fabric/gameplay/characters/creation.js``
-  (Phase 180: the creation picker shows hair, not names), drawn from the style's ``shape``;
+  (Phase 180: the creation picker shows hair, not names), drawn from the style's own mesh in ``chibi_shapes.py``;
 * ``assets/icons/ui/hud/hp.png.raw`` and ``assets/icons/ui/hud/<effect>.png.raw`` - HP and every
   status effect of ``fabric/gameplay/combat.js``;
 * ``assets/icons/ui/creation/randomize.png.raw`` and ``assets/icons/ui/creation/gender_<gender>.png.raw`` -
@@ -33,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_placeholder import _png  # noqa: E402
+import chibi_shapes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = Path("assets/manifest.json")
@@ -650,73 +651,50 @@ SPECIALTIES = {
     "woodworker": s_saw, "smith": s_anvil, "hunter": s_bow, "builder": s_hammer, "forager": s_compass,
 }
 
-# Phase 180 — hair shape -> (behind the face, in front of it); every shape of creation.js needs one.
-def _cap(c):
-    c.ellipse(50, 42, 28, 17, "wood")
-    c.rect(22, 40, 78, 46, "wood")
-
-
-def _fringe(c):
-    _cap(c)
-    c.rect(24, 40, 76, 50, "wood")
-
-
-def _spikes(c):
-    _cap(c)
-    for x0, x1, tip in ((24, 40, (28, 10)), (38, 56, (47, 4)), (54, 72, (68, 8)), (68, 80, (84, 22))):
-        c.poly([(x0, 36), (x1, 36), tip], "wood")
-
-
-def _swept(c):
-    _cap(c)
-    c.poly([(18, 46), (30, 24), (88, 26), (82, 38), (40, 58), (20, 60)], "wood")
-    c.line((36, 34), (78, 30), 3, "wood_l")
-
-
-def _mop(c):
-    c.ellipse(50, 42, 34, 22, "wood")
-    c.rect(18, 42, 82, 54, "wood")
-
-
-def _topknot(c):
-    _cap(c)
-    c.circle(50, 16, 9, "wood")
-    c.rect(46, 22, 54, 28, "wood_d")
-
-
-def _mohawk(c):
-    c.rrect(43, 6, 57, 46, 5, "wood")
-
-
-def _nothing(c):
-    pass
-
-
-HAIR = {
-    "crop": (_nothing, _cap),
-    "spiky": (_nothing, _spikes),
-    "swept": (_nothing, _swept),
-    "mop": (lambda c: c.rect(18, 46, 82, 66, "wood_d"), _mop),
-    "topknot": (_nothing, _topknot),
-    "mohawk": (_nothing, _mohawk),
-    "bob": (lambda c: c.rrect(18, 34, 82, 82, 12, "wood_d"), _fringe),
-    "long": (lambda c: c.rect(20, 36, 80, 98, "wood_d"), _cap),
-    "twintails": (lambda c: (c.ellipse(15, 66, 9, 24, "wood_d"), c.ellipse(85, 66, 9, 24, "wood_d")), _fringe),
-    "ponytail": (lambda c: c.ellipse(82, 62, 9, 26, "wood_d"), _fringe),
-    "bun": (lambda c: c.circle(50, 17, 13, "wood_d"), _fringe),
-    "braid": (lambda c: [c.circle(22, y, 6, "wood_d") for y in (70, 81, 92)], _fringe),
-}
+HAIR_TURN = math.radians(22.0)   # the head looks a little to the side, so a tail behind it shows
+HAIR_LOW = -0.30                 # hair below this (head space, metres) is cut off: the head stays large enough to read
 
 
 def draw_hair(shape):
-    behind, front = HAIR[shape]
+    """The style's own mesh (`chibi_shapes.hair_parts`, Phase 405) on a head, seen from the front: the picker shows what
+    the character gets."""
+    solid = [(chibi_shapes.ball((0.0, 0.19, 0.0), (0.185, 0.19, 0.185), None, None, 14, 9), lambda _c: "skin")]
+    for part in chibi_shapes.hair_parts(shape):
+        # A tone of the hair colour (alpha 0.75) by how light it is; a colour of its own (alpha 0) is the hair band.
+        solid.append((part, lambda c: "red" if c[3] < 0.5 else "wood_l" if c[0] > 0.9 else "wood" if c[0] > 0.7 else "wood_d"))
+    turn = lambda p: (-(p[0] * math.cos(HAIR_TURN) + p[2] * math.sin(HAIR_TURN)), p[1], p[2] * math.cos(HAIR_TURN) - p[0] * math.sin(HAIR_TURN))
+    seen = [[turn(p) for p in part["pos"]] for part, _ in solid]
+    xs = [p[0] for pts in seen for p in pts if p[1] > HAIR_LOW]
+    ys = [max(p[1], HAIR_LOW) for pts in seen for p in pts]
     c = Canvas()
-    c.place(0.92, 4, 4)
-    behind(c)
-    c.ellipse(50, 60, 26, 25, "skin")
-    c.circle(41, 63, 3.5, "ink")
-    c.circle(59, 63, 3.5, "ink")
-    front(c)
+    k = 0.92 * RENDER / max(max(xs) - min(xs), max(ys) - min(ys))
+    mx, my = (max(xs) + min(xs)) / 2.0, (max(ys) + min(ys)) / 2.0
+    at = lambda p: (RENDER / 2.0 + (p[0] - mx) * k, RENDER / 2.0 - (p[1] - my) * k, p[2])
+    depth = [[math.inf] * RENDER for _ in range(RENDER)]
+    for (part, name), pts in zip(solid, seen):
+        flat = [at(p) for p in pts]
+        for tri in part["tris"]:
+            p0, p1, p2 = (flat[i] for i in tri)
+            area = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1])
+            if abs(area) < 1e-9:
+                continue
+            color = PALETTE[name(part["color"][tri[0]] or (1.0, 1.0, 1.0, 1.0))]
+            for y in range(max(0, int(min(p0[1], p1[1], p2[1]))), min(RENDER, int(max(p0[1], p1[1], p2[1])) + 2)):
+                for x in range(max(0, int(min(p0[0], p1[0], p2[0]))), min(RENDER, int(max(p0[0], p1[0], p2[0])) + 2)):
+                    u = ((x + 0.5 - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (y + 0.5 - p0[1])) / area
+                    v = ((p1[0] - p0[0]) * (y + 0.5 - p0[1]) - (x + 0.5 - p0[0]) * (p1[1] - p0[1])) / area
+                    if u < 0.0 or v < 0.0 or u + v > 1.0:
+                        continue
+                    z = p0[2] + u * (p1[2] - p0[2]) + v * (p2[2] - p0[2])
+                    if z < depth[y][x]:
+                        depth[y][x] = z
+                        c.px[y][x] = color
+    for sx in (-1.0, 1.0):   # the eyes, where no lock falls over them
+        ex, ey, ez = at(turn((sx * 0.080, 0.135, -0.180)))
+        for y in range(int(ey - 0.034 * k), int(ey + 0.034 * k) + 1):
+            for x in range(int(ex - 0.022 * k), int(ex + 0.022 * k) + 1):
+                if 0 <= x < RENDER and 0 <= y < RENDER and depth[y][x] > ez - 0.030:
+                    c.px[y][x] = PALETTE["ink"]
     return c.to_png()
 
 
@@ -877,8 +855,8 @@ def validate():
         if k not in CREATION:
             problems.append(f"creation control {k} has no drawing in gen_ui_icons.py")
     for h, shape in read_hair().items():
-        if shape not in HAIR:
-            problems.append(f"hair {h}: shape {shape} has no drawing in gen_ui_icons.py")
+        if shape not in chibi_shapes.HAIR:
+            problems.append(f"hair {h}: shape {shape} is not built by chibi_shapes.py")
     for a in read_attributes():
         if a not in ATTRIBUTES:
             problems.append(f"attribute {a} has no drawing in gen_ui_icons.py")

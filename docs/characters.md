@@ -1034,7 +1034,8 @@ evolution expected of a sandbox MMORPG.
 Measured rules (proportions, locks, light steps, outline, triangle budgets) are in [art/character-style.md](art/character-style.md).
 In code: `character_material.gdshader` has the light steps behind `TOON` and `character_outline.gdshader` the outline, both
 switched by the graphics option `character_look`; `worn_gear.gd` draws the helmet, cape, chestplate and off-hand item on the
-rig's bones, fitted to the wearer; `rig_lod.gd` swaps the body mesh with distance; `Locomotion.stance` blends the relaxed
+rig's bones, fitted to the wearer; `rig_lod.gd` swaps the body mesh with distance, and for the one in clothes while an item
+with an `outfit` is worn (with nothing equipped: a white shirt and shorts, hands and feet bare); `Locomotion.stance` blends the relaxed
 idle and the combat idle.
 
 ## Chibi body sheets and the novice outfit region (Phase 215)

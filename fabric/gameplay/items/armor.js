@@ -115,7 +115,8 @@ module.exports = {
 
   // ─── NoviceTunic ──────────────────────────────────────────────────────────
   // Phase 180 — the starting outfit. Phase 262: no longer given (the starting kit is empty); it is sewn at a
-  // carpentry bench (RecipeNoviceTunic), and a new character wears the plain clothes painted on the body.
+  // carpentry bench (RecipeNoviceTunic), and a new character has a plain shirt and shorts on (Phase 405).
+  // Worn, it dresses the whole body: vest, belt, neckerchief, gloves, trousers and shoes (`outfit`).
   NoviceTunic: defineEntity({
     tags: ['item'],
     description:
@@ -147,6 +148,7 @@ module.exports = {
         size: [0.62, 0.50, 0.36],
         metalTone: 'none',
         compatibleTags: ['humanoid'],
+        outfit: 'novice',
       }),
     },
     relations: {

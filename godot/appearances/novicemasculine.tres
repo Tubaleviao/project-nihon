@@ -17,5 +17,5 @@ hairColor = 41
 beard = "none"
 beardColor = 0
 equipment = {}
-description = "The masculine character-creation preset: a chibi body in the plain clothes painted on its sheet. The player picks hair and hair colour on top of it (CharacterCreation); everything else is fixed."
+description = "The masculine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed."
 tags = ["appearance"]

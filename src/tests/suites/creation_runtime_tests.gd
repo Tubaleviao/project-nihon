@@ -58,6 +58,7 @@ func _test_fields_refused() -> void:
 		["name", "Al", "name_length"], ["name", "R2D2", "name_chars"], ["name", "Аlice", "name_script"],
 		["name", "Admin", "name_reserved"], ["gender", "neuter", "gender"], ["hair", "hair_x", "hair"],
 		["hair", "hair_m_crop", "hair_gender"], ["hairColor", 0, "hair_color"],
+		["skinColor", 200, "skin_color"], ["skinColor", "6", "skin_color"], ["eyeColor", 200, "eye_color"], ["eyeColor", 1.5, "eye_color"],
 	]
 	for case in cases:
 		var c := VALID.duplicate()
@@ -72,7 +73,7 @@ func _test_fields_refused() -> void:
 	var state := reg.creation_of(pid)
 	assert_true(CreationRules.is_created(state), "and recorded")
 	assert_eq(reg.display_name(pid), "Akira", "the display name is the created one")
-	assert_eq(reg.look_of(pid), { "name": "Akira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "title": "Newcomer" }, "the look peers get")
+	assert_eq(reg.look_of(pid), { "name": "Akira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "skinColor": 6, "eyeColor": 225, "title": "Newcomer" }, "the look peers get")
 	var round := _reg()
 	round.apply_player_data(pid, reg.get_player_data(pid))
 	assert_eq(round.creation_of(pid), state, "the creation survives a save")
@@ -253,6 +254,9 @@ func _test_wire() -> void:
 	# The client keeps only choices that pass the rules.
 	var clean := CreationRules.sanitize_look({ "name": "Zed", "gender": "feminine", "hair": "hair_m_crop", "hairColor": 129 })
 	assert_eq(clean, { "name": "Zed" }, "a look with a bad hair keeps the name and the default body")
+	var painted := { "name": "Zed", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "skinColor": 31, "eyeColor": 157 }
+	assert_eq(CreationRules.sanitize_look(painted), painted, "skin and eye colours arrive")
+	assert_eq(CreationRules.sanitize_look(painted.merged({ "eyeColor": 9999 }, true)), { "name": "Zed" }, "a colour outside its list does not")
 	n.free()
 	reg.free()
 
@@ -431,6 +435,31 @@ func _test_screen() -> void:
 	for s in range(20):
 		assert_eq(CreationRules.choice_refusal(screen.randomize_choice(s)), "", "randomize %d picks a valid look" % s)
 	assert_eq(screen.randomize_choice(7), screen.randomize_choice(7), "a seeded randomize repeats")
+	# Phase 405 — the whole screen, its bottom row too, fits the project's default window in every language.
+	var window := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var was := TranslationServer.get_locale()
+	for loc in ["en", "pt_BR"]:
+		TranslationServer.set_locale(loc)
+		screen.refresh()
+		var need := Vector2.ZERO
+		for c in screen.get_children():
+			if c is MarginContainer:
+				need = need.max((c as MarginContainer).get_combined_minimum_size())
+		assert_true(need.x > 0.0 and need.x <= window.x and need.y <= window.y, "in %s the screen needs %s of %s" % [loc, need, window])
+	TranslationServer.set_locale(was)
+	screen.refresh()
+	# A swatch row for each colour, all choices sent.
+	for f in CreationRules.COLOR_FIELDS:
+		var options := CreationRules.color_options(f[0])
+		var row := screen.find_child("Colors_" + str(f[0]), true, false) as GridContainer
+		assert_true(row != null and row.get_child_count() == options.size(), "%s has %d swatches" % [f[0], options.size()])
+		if row == null:
+			continue
+		var pick: int = int(options[-1])
+		(row.get_node("Color_%d" % pick) as Button).pressed.emit()
+		assert_eq(int(screen.creation()[f[0]]), pick, "a press picks %s" % f[0])
+		screen.set_color(f[0], 9999)
+		assert_eq(int(screen.creation()[f[0]]), pick, "a colour outside the list is not picked")
 	var sent: Array = []
 	var on_intent := func(action: String, c: Dictionary, who: String) -> void: sent.append([action, c, who])
 	GameBus.character_creation_intent.connect(on_intent)
@@ -603,7 +632,7 @@ func _test_display_names() -> void:
 
 func _test_catalog() -> void:
 	var cats: Dictionary = I18nScript.parse_csv("res://locale/ui.csv")["catalog"]
-	var keys := ["creation.title", "creation.hair", "creation.hair_color", "creation.randomize", "creation.skip",
+	var keys := ["creation.title", "creation.hair", "creation.hair_color", "creation.skin_color", "creation.eye_color", "creation.refuse.skin_color", "creation.refuse.eye_color", "creation.randomize", "creation.skip",
 		"creation.name", "creation.enter", "creation.open", "creation.welcome", "creation.back",
 		"creation.refuse.rate_limited", "creation.refuse.already_created"]
 	for loc in ["en", "pt_BR"]:

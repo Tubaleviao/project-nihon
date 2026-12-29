@@ -477,7 +477,7 @@ func ensure_player(player_id: String) -> Dictionary:
 			"respawn_deadline": 0.0,
 			# Phase 129 — active status effects, [{ effect, remaining }]; none by default.
 			"status_effects": [],
-			# Phase 181 — the character creation: { state: none | skipped | created, name, gender, hair, hairColor }.
+			# Phase 181 — the character creation: { state: none | skipped | created, name, gender, hair, hairColor, skinColor, eyeColor }.
 			"creation": { "state": CreationRules.STATE_NONE },
 			}
 	return _players[player_id]
@@ -1088,7 +1088,7 @@ func _creation_too_soon(player_id: String, now_msec: int) -> bool:
 	_creation_tries[player_id] = now_msec
 	return false
 
-## Host: create `player_id`'s character from `c` ({ name, gender, hair, hairColor }); "" or a refusal reason
+## Host: create `player_id`'s character from `c` ({ name, gender, hair, hairColor, skinColor, eyeColor }); "" or a refusal reason
 ## (`creation.refuse.<reason>`). On success the name is taken, the starting kit given and `player_look_changed`
 ## emitted. A skipped player may still create; a created one may not create again.
 func create_character(player_id: String, c: Dictionary, now_msec: int = -1) -> String:

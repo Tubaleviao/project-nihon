@@ -137,7 +137,8 @@ func prefill_from_profile() -> void:
 	var c := CreationRules.intent_fields(profile)
 	screen.set_gender(str(c["gender"]))
 	screen.set_hair(str(c["hair"]))
-	screen.set_hair_color(int(c["hairColor"]))
+	for f in CreationRules.COLOR_FIELDS:
+		screen.set_color(f[0], int(c[f[0]]))
 	screen.set_name_text(str(c["name"]))
 	screen.show_refusal(profile_refusal)
 

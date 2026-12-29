@@ -47,6 +47,18 @@ meshes against (`character_look_tests.gd`).
 - **Production art:** Phase A86 of the art repository. Until it ships, a build with the art pack shows the old body, with the
   new shading, worn gear and item colours.
 
+**After the owner's first review (2026-12-29).** The owner asked for less open eyes, hair styles that differ more and are less
+round, a very simple look without equipment, and a choice of skin and eye colour.
+
+- **Eyes** as in anime: half closed under a flat heavy lid that cuts the iris (`chibi_shapes._eye`). The suite measures it.
+- **Hair:** the twelve styles are redrawn from ridged blades, each with an outline of its own. The suite compares their shadows:
+  two styles of a gender share at most 0.76 (the first version reached 0.84). The icons of the picker are drawn from the same meshes.
+- **Nothing equipped:** a white shirt and shorts, hands and feet bare. The clothes of the first version are the outfit `novice`, which the
+  body is drawn in while a Novice Tunic is worn (`outfit` on the item, `rig_lod.gd`). Armour goes over the shirt and shorts.
+- **Skin and eye colours:** twelve each (`CharacterCreation.skinColors`, `eyeColors`), picked on the creation screen, checked by the
+  host, saved with the character and seen by others. A character made earlier has the default ones, and there is no way to
+  change them later.
+
 ## Tasks
 
 - **Style document first.** `docs/art/character-style.md` gets the points above as measurable rules: heads tall, waist to hip

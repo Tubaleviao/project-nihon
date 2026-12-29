@@ -67,7 +67,10 @@ the heads `models/characters/heads/chibi_head_{m,f}.glb.raw` and one static mesh
 `textures/characters/bodies/chibi_body_{m,f}{,_color_mask,_channel}.png.raw` (white detail, two black masks;
 keys from `CharacterMaterial.body_sheet_keys`). The shapes are in `tools/chibi_shapes.py` and follow
 `docs/art/character-style.md` (Phase 405), whose tables the suite measures them against. Each body also has `_lod1` to
-`_lod3` meshes (no clips) and each beard a mesh at `models/characters/beards/<beard>.glb.raw`, on the same `anchor` as hair. `node tools/check_creation.js` fails when a preset part
+`_lod3` meshes (no clips), and for each outfit a mesh of the same body in those clothes, on the same skeleton and without
+clips, at `models/characters/outfits/<outfit>_<body>.glb.raw` with its own `_lod1` to `_lod3`: the game draws it in place of
+the body while an item with that `outfit` is worn (`src/character/rig_lod.gd`). A pack that replaces a body but not its
+outfit shows the plain body. Each beard has a mesh at `models/characters/beards/<beard>.glb.raw`, on the same `anchor` as hair. `node tools/check_creation.js` fails when a preset part
 or hair style has no placeholder or manifest entry.
 
 Character vertex colours (Phase 405): a body, head, hair or beard mesh may carry `COLOR_0`. Its alpha says what the

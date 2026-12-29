@@ -2,7 +2,7 @@ class_name ProfileStore
 extends RefCounted
 ## Phase 364 — the player's character profiles, kept on this machine and chosen before a world.
 ##
-## `user://characters/<id>/profile.json` is `{id, name, gender, hair, hairColor, created, last_played}`; `id` is 32
+## `user://characters/<id>/profile.json` is `{id, name, gender, hair, hairColor, skinColor, eyeColor, created, last_played}`; `id` is 32
 ## random lowercase hex characters minted here. The same folder holds the Phase 230 progress deltas
 ## (`DeltaStore`: `deltas.json`, `origins.json`, and `current.json` at the root), so a folder without a valid
 ## `profile.json` is not a profile and is left alone.
@@ -34,13 +34,15 @@ static func valid_id(id: String) -> bool:
 			return false
 	return true
 
-## A new profile for a creation choice ({name, gender, hair, hairColor}), or {} when the rules refuse it.
+## A new profile for a creation choice ({name, gender, hair, hairColor, skinColor, eyeColor}), or {} when the rules refuse it.
 static func make(c: Dictionary, now: int = -1) -> Dictionary:
 	if CreationRules.creation_refusal(c) != "":
 		return {}
 	var t := now if now >= 0 else int(Time.get_unix_time_from_system())
+	var look := CreationRules.with_colors(c)
 	return { "id": mint_id(), "name": CreationRules.normalize_name(str(c["name"])), "gender": str(c["gender"]),
-		"hair": str(c["hair"]), "hairColor": int(c["hairColor"]), "created": t, "last_played": 0 }
+		"hair": str(c["hair"]), "hairColor": int(c["hairColor"]), "skinColor": int(look["skinColor"]), "eyeColor": int(look["eyeColor"]),
+		"created": t, "last_played": 0 }
 
 ## The profiles, most recently played first (then newest created, then by name).
 static func list(root: String = "") -> Array:
@@ -82,7 +84,7 @@ static func sanitize(raw: Dictionary, id: String) -> Dictionary:
 	if CreationRules.creation_refusal(c) != "":
 		return {}
 	return { "id": id, "name": str(c["name"]), "gender": str(c["gender"]), "hair": str(c["hair"]),
-		"hairColor": int(c["hairColor"]), "created": _whole(raw.get("created", 0)), "last_played": _whole(raw.get("last_played", 0)) }
+		"hairColor": int(c["hairColor"]), "skinColor": int(c["skinColor"]), "eyeColor": int(c["eyeColor"]), "created": _whole(raw.get("created", 0)), "last_played": _whole(raw.get("last_played", 0)) }
 
 ## Write `profile` to its folder. False when its id or look is refused or the write fails.
 static func save(profile: Dictionary, root: String = "") -> bool:
@@ -128,12 +130,13 @@ static func touch(id: String, root: String = "", now: int = -1) -> bool:
 	p["last_played"] = now if now >= 0 else int(Time.get_unix_time_from_system())
 	return save(p, root)
 
-## What the menu choice carries: {id, name, gender, hair, hairColor}.
+## What the menu choice carries: {id, name, gender, hair, hairColor, skinColor, eyeColor}.
 static func choice_of(profile: Dictionary) -> Dictionary:
 	if profile.is_empty():
 		return {}
+	var look := CreationRules.with_colors(profile)
 	return { "id": str(profile["id"]), "name": str(profile["name"]), "gender": str(profile["gender"]),
-		"hair": str(profile["hair"]), "hairColor": int(profile["hairColor"]) }
+		"hair": str(profile["hair"]), "hairColor": int(profile["hairColor"]), "skinColor": int(look["skinColor"]), "eyeColor": int(look["eyeColor"]) }
 
 ## The level the characters page shows: the skill total of the profile's stored deltas.
 static func level_of(id: String, root: String = "") -> int:

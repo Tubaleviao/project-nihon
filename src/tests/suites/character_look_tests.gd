@@ -19,12 +19,19 @@ const SCALP_Y := 0.335
 const NAPE_Y := 0.12
 const MAX_HAIR_GAP := 0.05
 const GENDERS := ["masculine", "feminine"]
+## What a character wears in each state of the document's "Measured shape": item per slot.
+const STATES := { "plain": {}, "dressed": { "Chest": "NoviceTunic" } }
+const OUTFIT := "novice"
 const HAIR := { "masculine": "hair_m_crop", "feminine": "hair_f_bob" }
 
 func register() -> void:
 	_run_test("character look: both bodies measure inside the style document's ranges and differ by its margins (Phase 405)", _test_measured_shape)
 	_run_test("character look: triangle counts are within the document's budget at every LOD, and a LOD keeps the outline (Phase 405)", _test_budgets)
 	_run_test("character look: no scalp shows under any hair style, and none floats (Phase 405)", _test_no_scalp)
+	_run_test("character look: every hair style has an outline of its own (Phase 405)", _test_hair_apart)
+	_run_test("character look: the eyes are half closed, the lid cuts the iris (Phase 405)", _test_eyes)
+	_run_test("character look: with nothing equipped a shirt and shorts, hands and feet bare; clothes dress the body (Phase 405)", _test_plain_and_dressed)
+	_run_test("character look: skin and eyes take the colours the player picked (Phase 405)", _test_colors)
 	_run_test("character look: every helmet and beard sits on the head (Phase 405)", _test_helmet_and_beard)
 	_run_test("character look: a held item is in the hand in every clip, and no clip sinks into the ground (Phase 405)", _test_clips)
 	_run_test("character look: the bodies keep every bone, socket and clip of the default rig (Phase 405)", _test_rig_contract)
@@ -172,34 +179,45 @@ func _test_measured_shape() -> void:
 	var ch := _slice()
 	var ranges := _doc_table("Measure")
 	assert_eq(ranges.size(), 9, "the document lists nine measures")
-	var got := {}
-	for g in GENDERS:
-		got[g] = _measure(_scene(ch, _body(ch, g)))
-		assert_eq(got[g].size(), ranges.size(), "every measure has a range")
-		for m in ranges:
-			var v: float = got[g].get(m, -1.0)
-			assert_true(v >= float(ranges[m][0]) and v <= float(ranges[m][1]), "%s: %s is %.3f, inside %s to %s" % [g, m, v, ranges[m][0], ranges[m][1]])
 	var margins := _doc_table("Difference")
 	assert_eq(margins.size(), 2, "the document lists two margins")
-	for m in margins:
-		var apart: float = got["masculine"][m] - got["feminine"][m]
-		assert_true(apart >= float(margins[m][0]), "the bodies' %s differs by %.3f, at least %s" % [m, apart, margins[m][0]])
+	for state in STATES:
+		var at: int = STATES.keys().find(state) * 2
+		var got := {}
+		for g in GENDERS:
+			var iid := _body(ch, g)
+			for slot in STATES[state]:
+				assert_true(ch.apply_equipment(iid, slot, STATES[state][slot]), "%s wears %s" % [g, STATES[state][slot]])
+			got[g] = _measure(_scene(ch, iid))
+			assert_eq(got[g].size(), ranges.size(), "every measure has a range")
+			for m in ranges:
+				var v: float = got[g].get(m, -1.0)
+				assert_true(v >= float(ranges[m][at]) and v <= float(ranges[m][at + 1]), "%s, %s: %s is %.3f, inside %s to %s" % [g, state, m, v, ranges[m][at], ranges[m][at + 1]])
+		for m in margins:
+			var apart: float = got["masculine"][m] - got["feminine"][m]
+			assert_true(apart >= float(margins[m][0]), "%s: the bodies' %s differs by %.3f, at least %s" % [state, m, apart, margins[m][0]])
 	ch.free()
 
 func _test_budgets() -> void:
 	var budget := _doc_table("Mesh")
 	var checked := 0
+	var bodies: Array = []
 	for tag in ["m", "f"]:
-		var key := "models/characters/bodies/chibi_body_%s.glb.raw" % tag
+		var plain := "models/characters/bodies/chibi_body_%s.glb.raw" % tag
+		bodies.append(["body", plain])
+		assert_true(RigLod.dressed_key(plain, OUTFIT) != plain, "%s has the outfit" % plain)
+		bodies.append(["outfit", RigLod.dressed_key(plain, OUTFIT)])
+	for pair in bodies:
+		var key: String = pair[1]
 		var full := AssetOverlay.load_mesh(key)
-		assert_true(_tris(full) <= int(budget["body"][0]), "%s: %d triangles" % [key, _tris(full)])
+		assert_true(_tris(full) <= int(budget[pair[0]][0]), "%s: %d triangles" % [key, _tris(full)])
 		var last := _tris(full)
 		for level in [1, 2, 3]:
 			var mesh := RigLod.mesh_for(key, level)
 			assert_true(mesh != null, "%s has LOD %d" % [key, level])
 			if mesh == null:
 				continue
-			assert_true(_tris(mesh) <= int(budget["body"][level]) and _tris(mesh) < last, "%s LOD %d: %d triangles, budget %s" % [key, level, _tris(mesh), budget["body"][level]])
+			assert_true(_tris(mesh) <= int(budget[pair[0]][level]) and _tris(mesh) < last, "%s LOD %d: %d triangles, budget %s" % [key, level, _tris(mesh), budget[pair[0]][level]])
 			last = _tris(mesh)
 			var a := full.get_aabb()
 			var b := mesh.get_aabb()
@@ -240,6 +258,114 @@ func _test_no_scalp() -> void:
 					far = maxf(far, d - 0.004)
 			assert_eq(bare, 0, "%s on head %s: no bare scalp" % [id, tag])
 			assert_true(far <= MAX_HAIR_GAP, "%s on head %s: the hair lies within %.3f m of the scalp" % [id, tag, far])
+
+## The cells a style covers in a grid seen from the front and one seen from the side, as one set.
+func _shadow(hair: Mesh) -> Dictionary:
+	const CELL := 0.025
+	var out := {}
+	var corners := _corners(hair)
+	for i in range(0, corners.size(), 3):
+		var a := corners[i]
+		var b := corners[i + 1]
+		var c := corners[i + 2]
+		var n := int(ceil(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / (CELL * 0.7))) + 1
+		for u in n + 1:
+			for v in n + 1 - u:
+				var p := a + (b - a) * (float(u) / n) + (c - a) * (float(v) / n)
+				out[Vector3i(0, floori(p.x / CELL), floori(p.y / CELL))] = true
+				out[Vector3i(1, floori(p.z / CELL), floori(p.y / CELL))] = true
+	return out
+
+func _test_hair_apart() -> void:
+	const SHARED_MAX := 0.76   # the document's "Hair"
+	for g in GENDERS:
+		var shadows := {}
+		for id in CreationRules.hair_options(g):
+			shadows[id] = _shadow(AssetOverlay.load_mesh(AvatarBuilder.hair_key(id)))
+		var ids := shadows.keys()
+		assert_eq(ids.size(), 6, "%s has six styles" % g)
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				var both := 0
+				for cell in shadows[ids[i]]:
+					both += 1 if shadows[ids[j]].has(cell) else 0
+				var share: float = float(both) / (shadows[ids[i]].size() + shadows[ids[j]].size() - both)
+				assert_true(share <= SHARED_MAX, "%s and %s share %.2f of their outline, at most %.2f" % [ids[i], ids[j], share, SHARED_MAX])
+
+func _test_eyes() -> void:
+	const OPEN_MAX := 0.65   # the document's "Head and face"
+	for tag in ["m", "f"]:
+		var arrays := AssetOverlay.load_mesh(HEAD_KEY % tag).surface_get_arrays(0)
+		var white := AABB()
+		var iris := AABB()
+		var seen := [false, false]
+		for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			var p: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+			var c: Color = arrays[Mesh.ARRAY_COLOR][i]
+			if p.x < 0.0:
+				continue   # one eye of the two
+			if c.a < 0.1 and c.g > 0.8:   # its own light colour: the white and the glints on it
+				white = white.expand(p) if seen[0] else AABB(p, Vector3.ZERO)
+				seen[0] = true
+			elif c.a > 0.2 and c.a < 0.3:   # tinted by the eye colour
+				iris = iris.expand(p) if seen[1] else AABB(p, Vector3.ZERO)
+				seen[1] = true
+		assert_true(seen[0] and seen[1], "head %s has eyes with an iris in the eye colour" % tag)
+		assert_true(white.size.y <= white.size.x * OPEN_MAX, "head %s: the eye is %.3f high and %.3f wide" % [tag, white.size.y, white.size.x])
+		assert_true(iris.end.y > white.end.y - 0.004 and iris.size.x < white.size.x * 0.7, "head %s: the lid cuts the iris, with white beside it" % tag)
+
+func _test_plain_and_dressed() -> void:
+	var ch := _slice()
+	for g in GENDERS:
+		var iid := _body(ch, g)
+		var scene := _scene(ch, iid)
+		var node := _skinned(scene)
+		var plain := node.mesh
+		var s := _skin(node)
+		var colors: PackedColorArray = plain.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var cloth := {}
+		var covered := 0
+		for v in colors.size():
+			var bone := _owner(s, v)
+			if colors[v].a < 0.1:
+				cloth[colors[v].to_html(false)] = true
+				covered += 1 if bone.get_slice("_", 0) in ["Hand", "Foot", "Forearm"] else 0
+		assert_eq(cloth.size(), 2, "%s: two plain colours, the shirt's and the shorts'" % g)
+		assert_eq(covered, 0, "%s: hands, forearms and feet are bare skin" % g)
+		# Clothes redraw the body, at every distance, and come off again.
+		assert_true(ch.apply_equipment(iid, "Chest", "NoviceTunic"), "%s puts the tunic on" % g)
+		var key: String = ch._instances[iid]["rig_key"]
+		assert_eq(node.mesh, RigLod.full_mesh(RigLod.dressed_key(key, OUTFIT)), "%s is drawn in the outfit" % g)
+		assert_true(scene.find_child(WornGear.NODE_PREFIX + "Chest", true, false) == null, "with no box hung on top of it")
+		RigLod.apply(scene, key, 1)
+		assert_eq(node.mesh, RigLod.mesh_for(RigLod.dressed_key(key, OUTFIT), 1), "from afar too")
+		assert_true(ch.apply_equipment(iid, "Chest", "VeilsteelChestplate"), "%s changes into armour" % g)
+		assert_eq(node.mesh, plain, "armour goes over the plain body")
+		assert_true(ch.apply_equipment(iid, "Chest", "NoviceTunic") and ch.clear_equipment(iid, "Chest"), "%s takes the tunic off" % g)
+		assert_eq(node.mesh, plain, "%s has the shirt and shorts again" % g)
+	assert_eq(RigLod.dressed_key("models/no_such_rig.glb.raw", OUTFIT), "models/no_such_rig.glb.raw", "a rig without the outfit stays as it is")
+	# The doll is dressed the same way.
+	var recipe: Dictionary = ch.creation_recipe({ "gender": "feminine", "hair": "hair_f_bob", "hairColor": 41 })
+	recipe["equipment"] = { "Chest": { "item": "NoviceTunic", "state": "equipped" } }
+	var doll: Dictionary = ch.build_avatar("look_doll", recipe)
+	assert_eq(_skinned(doll["rig_node"]).mesh, RigLod.full_mesh(RigLod.dressed_key(doll["rig_key"], OUTFIT)), "the doll wears the clothes")
+	(doll["root"] as Node).free()
+	ch.free()
+
+func _test_colors() -> void:
+	var ch := _slice()
+	for g in GENDERS:
+		var look := { "name": "Look", "gender": g, "hair": str(HAIR[g]), "hairColor": 41, "skinColor": 40, "eyeColor": 157 }
+		var iid := ch.build_player_body(look, Vector3.ZERO)
+		var scene := _scene(ch, iid)
+		var head := scene.find_child(AvatarBuilder.HEAD_NODE, true, false) as MeshInstance3D
+		for node: MeshInstance3D in [head, _skinned(scene)]:
+			assert_eq(node.get_instance_shader_parameter("base_index"), 40, "%s: %s has the skin colour" % [g, node.name])
+		assert_eq(head.get_instance_shader_parameter("secondary_index"), 157, "%s: the iris has the eye colour" % g)
+		# In clothes the hands are gloved and the face is not: the colour stays on the same node.
+		ch.apply_equipment(iid, "Chest", "NoviceTunic")
+		assert_eq(_skinned(scene).get_instance_shader_parameter("base_index"), 40, "%s: and keeps it when dressed" % g)
+	ch.free()
 
 func _test_helmet_and_beard() -> void:
 	var ch := _slice()
@@ -309,50 +435,56 @@ func _test_helmet_and_beard() -> void:
 	ch.free()
 
 func _test_clips() -> void:
-	const GRIP_TO_PALM := 0.05
-	const SINK := 0.03
 	var ch := _slice()
 	for g in GENDERS:
-		var iid := _body(ch, g)
-		var scene := _scene(ch, iid)
-		var skel := _skeleton(scene)
-		# The coarse body has the same outline and a fifth of the vertices.
-		var s := _skin(_skinned(scene), RigLod.mesh_for(ch._instances[iid]["rig_key"], 2))
-		var pos: PackedVector3Array = s["pos"]
-		var owners := PackedStringArray()
-		for v in pos.size():
-			owners.append(_owner(s, v))
-		var palm := _bone_box(s, owners, "Hand_R").get_center()
-		ch.set_held_item(iid, "FerriteShortSword")
-		var held := scene.find_child("Held", true, false) as MeshInstance3D
-		assert_true(held != null, "%s: the sword is in the hand" % g)
-		var handle: Vector3 = held.transform * HeldItem.grip_point("FerriteShortSword")
-		var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		(ch._instances[iid]["anim_tree"] as AnimationTree).active = false
-		for clip in player.get_animation_list():
-			skel.reset_bone_poses()
-			var low := INF
-			var off := 0.0
-			for k in 5:
-				player.play(clip)
-				player.seek(player.get_animation(clip).length * k / 4.0, true)
-				skel.force_update_all_bone_transforms()
-				var turn: Array = []
-				for b in s["names"]:
-					var i := skel.find_bone(b)
-					turn.append(skel.get_bone_global_pose(i) * skel.get_bone_global_rest(i).affine_inverse())
-				for v in pos.size():
-					var y := 0.0
-					for w in 4:
-						if s["weights"][v * 4 + w] > 0.0:
-							y += (turn[s["bones"][v * 4 + w]] * pos[v]).y * s["weights"][v * 4 + w]
-					low = minf(low, y)
-				var hand := skel.find_bone("Hand_R")
-				off = maxf(off, (skel.get_bone_global_pose(hand) * skel.get_bone_global_rest(hand).affine_inverse() * palm).distance_to(skel.get_bone_global_pose(hand) * handle))
-			assert_true(off <= GRIP_TO_PALM, "%s, %s: the grip is %.3f m from the middle of the hand" % [g, clip, off])
-			if clip != "fall":   # in the air
-				assert_true(low >= -SINK, "%s, %s: the lowest point is %.3f m" % [g, clip, low])
+		for outfit in ["", OUTFIT]:
+			_check_clips(ch, g, outfit)
 	ch.free()
+
+## Every clip on one body, plain or in an outfit: the grip stays in the hand and nothing sinks into the ground.
+func _check_clips(ch: CharacterSlice, g: String, outfit: String) -> void:
+	const GRIP_TO_PALM := 0.05
+	const SINK := 0.03
+	var who := g if outfit == "" else "%s in %s" % [g, outfit]
+	var iid := _body(ch, g)
+	var scene := _scene(ch, iid)
+	var skel := _skeleton(scene)
+	# The coarse body has the same outline and a fifth of the vertices.
+	var s := _skin(_skinned(scene), RigLod.mesh_for(RigLod.dressed_key(ch._instances[iid]["rig_key"], outfit), 2))
+	var pos: PackedVector3Array = s["pos"]
+	var owners := PackedStringArray()
+	for v in pos.size():
+		owners.append(_owner(s, v))
+	var palm := _bone_box(s, owners, "Hand_R").get_center()
+	ch.set_held_item(iid, "FerriteShortSword")
+	var held := scene.find_child("Held", true, false) as MeshInstance3D
+	assert_true(held != null, "%s: the sword is in the hand" % who)
+	var handle: Vector3 = held.transform * HeldItem.grip_point("FerriteShortSword")
+	var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	(ch._instances[iid]["anim_tree"] as AnimationTree).active = false
+	for clip in player.get_animation_list():
+		skel.reset_bone_poses()
+		var low := INF
+		var off := 0.0
+		for k in 5:
+			player.play(clip)
+			player.seek(player.get_animation(clip).length * k / 4.0, true)
+			skel.force_update_all_bone_transforms()
+			var turn: Array = []
+			for b in s["names"]:
+				var i := skel.find_bone(b)
+				turn.append(skel.get_bone_global_pose(i) * skel.get_bone_global_rest(i).affine_inverse())
+			for v in pos.size():
+				var y := 0.0
+				for w in 4:
+					if s["weights"][v * 4 + w] > 0.0:
+						y += (turn[s["bones"][v * 4 + w]] * pos[v]).y * s["weights"][v * 4 + w]
+				low = minf(low, y)
+			var hand := skel.find_bone("Hand_R")
+			off = maxf(off, (skel.get_bone_global_pose(hand) * skel.get_bone_global_rest(hand).affine_inverse() * palm).distance_to(skel.get_bone_global_pose(hand) * handle))
+		assert_true(off <= GRIP_TO_PALM, "%s, %s: the grip is %.3f m from the middle of the hand" % [who, clip, off])
+		if clip != "fall":   # in the air
+			assert_true(low >= -SINK, "%s, %s: the lowest point is %.3f m" % [who, clip, low])
 
 func _test_rig_contract() -> void:
 	var names := func(scene: Node) -> Array:

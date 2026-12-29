@@ -134,6 +134,16 @@ func _test_choices_refused() -> void:
 	}
 	for reason in bad:
 		assert_eq(CreationRules.choice_refusal(bad[reason]), reason, "refused with %s" % reason)
+	for f in CreationRules.COLOR_FIELDS:
+		for allowed in CreationRules.color_options(f[0]):
+			assert_eq(CreationRules.choice_refusal(ok.merged({ f[0]: float(allowed) }, true)), "", "%s %d is accepted, as JSON reads it too" % [f[0], allowed])
+		for wrong in [-1, 256, "6", 6.5, NAN, true, []]:
+			assert_eq(CreationRules.choice_refusal(ok.merged({ f[0]: wrong }, true)), f[2], "%s %s is refused" % [f[0], wrong])
+			assert_eq(CreationRules.choice_refusal(CreationRules.intent_fields(ok.merged({ f[0]: wrong }, true))), f[2], "%s %s on the wire too" % [f[0], wrong])
+	# A character from before Phase 405 carries no skin or eye colour: it is accepted and gets the default's.
+	var old := CreationRules.sanitize_state(ok.merged({ "name": "Alice", "state": "created" }))
+	assert_true(CreationRules.is_created(old), "an old record is still a created character")
+	assert_eq([old["skinColor"], old["eyeColor"]], [6, 225], "with the default skin and eyes")
 	assert_eq(CreationRules.choice_refusal(ok.merged({ "hairColor": "33" }, true)), "hair_color", "a string colour is refused")
 	assert_eq(CreationRules.choice_refusal(ok.merged({ "hairColor": 33.5 }, true)), "hair_color", "a fractional colour is refused")
 	assert_eq(CreationRules.creation_refusal(ok.merged({ "name": "Al" }, true)), "name_length", "the name is checked first")

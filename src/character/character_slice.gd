@@ -693,10 +693,9 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 	if player == null:
 		rig_root.free()
 		return false
-	rig_root.name = "RigScene"; rig_root.set_meta(AvatarBuilder.OWN_HEAD_META, AvatarBuilder.is_body_key(rig_key))
+	AvatarBuilder.mark_rig(rig_root, rig_key)
 	var root: Node3D = inst["root"]
-	# The rig replaces the procedural box body: hide it (the limb swing stops too, see
-	# `_animate_limbs`) so both do not render over each other.
+	# The rig replaces the box body: hide it (its limb swing stops too, see `_animate_limbs`), so only one is drawn.
 	# The distance impostor is the exception: it stands in for the rig far away, and the LOD
 	# pass owns its visibility.
 	var impostor: Variant = inst.get("impostor", null)
@@ -915,6 +914,7 @@ func _equipment_def(item_id: String) -> Dictionary:
 		"metal":           GameDataReader.str_field(res, "metalTone", "none"),
 		"emissionColor":   GameDataReader.int_field(res, "emissionColor", 200),
 		"hideRegions":     GameDataReader.json_field(res, "hideRegions", []),
+		"outfit":          GameDataReader.str_field(res, "outfit", ""),   # Phase 405: clothes that redraw the body (`rig_lod.gd`)
 	}
 
 # ---------------------------------------------------------------------------

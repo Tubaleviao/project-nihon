@@ -7,7 +7,7 @@ title: "NoviceFeminine"
 
 `appearance`
 
-The feminine character-creation preset: a chibi body in the plain clothes painted on its sheet. The player picks hair and hair colour on top of it (CharacterCreation); everything else is fixed.
+The feminine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.
 
 > Give every new character the same readable chibi silhouette, told apart by hair and name
 
@@ -19,13 +19,13 @@ The feminine character-creation preset: a chibi body in the plain clothes painte
 | body | string | Body mesh identifier: models/characters/bodies/<id>.glb.raw |
 | proportionPreset | string | Named proportion preset these proportions come from |
 | proportions | json | Body proportion multipliers (§8, chibi preset) |
-| skinColor | integer | Palette index for skin |
+| skinColor | integer | Default skin colour (CharacterCreation.skinColors) |
 | head | string | Head mesh identifier: models/characters/heads/<id>.glb.raw |
 | eyes | string | Eyes texture identifier: textures/characters/eyes/<id>.png.raw |
-| eyeColor | integer | Palette index for eyes |
+| eyeColor | integer | Default eye colour (CharacterCreation.eyeColors) |
 | hair | string | Default hair style (CharacterCreation.hairStyles) |
 | hairColor | integer | Default hair colour (CharacterCreation.hairColors) |
 | beard | string | Beard component identifier |
 | beardColor | integer | Palette index for beard |
-| equipment | json | Equipment instances by slot: none, the plain clothes are painted on the body (Phase 262) |
+| equipment | json | Equipment instances by slot: none, the shirt and shorts are part of the body (Phase 262) |
 

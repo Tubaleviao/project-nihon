@@ -14,29 +14,37 @@ fallback). The camera rotates freely and flies, equipment, hair and the creation
 and sprites in 8 directions would need every piece of equipment rendered in every direction and clip. So the look has to
 come from three things: shape, shading and pose.
 
+## Two states: nothing equipped, and clothes on
+
+- **Plain.** With nothing equipped the character has a white shirt and shorts on, and nothing else: bare arms, legs, hands
+  and feet. No belt, no trim, no pattern. It is the canvas that everything worn is seen against.
+- **Dressed.** Clothes are an outfit: while an item with one is worn (`outfit` in the fabric; today the Novice Tunic) the body
+  is drawn as `models/characters/outfits/<outfit>_<body>.glb.raw` in place of the plain one.
+
 ## Silhouette
 
-A narrow top on a broad base. Slim chest, narrow waist and thin upper arms; wide trousers gathered at the ankle, large
-rounded shoes, big gloves. Volumes are rounded: no boxes, and no flat face wider than a hand. Hair and shoes break the
-outline, the torso does not.
+Plain, the figure is slight: a loose shirt, short legs, small bare feet. Dressed, it is a narrow top on a broad base: slim
+chest, narrow waist and thin upper arms; wide trousers gathered at the ankle, large rounded shoes, big gloves. Volumes are
+rounded: no boxes, and no flat face wider than a hand. The hair breaks the outline, the torso does not.
 
 ## Measured shape
 
 Widths and lengths are shares of the figure's height (soles to the top of the bare head), in the rest pose, for both bodies.
 
-| Measure | Min | Max | What is measured |
-|---|---|---|---|
-| heads_tall | 3.4 | 3.9 | Figure over head, both with the hair of the first style of its gender |
-| shoulder | 0.29 | 0.38 | Widest slice across chest and upper arms |
-| waist | 0.16 | 0.22 | Narrowest slice of the torso above the belt |
-| hip | 0.36 | 0.42 | Widest slice of the trousers |
-| shoe_length | 0.24 | 0.30 | Toe to heel |
-| shoe_width | 0.13 | 0.18 | Across the shoe |
-| hand | 0.10 | 0.13 | The glove, front to back |
-| waist_to_shoulder | 0.50 | 0.62 | Waist over shoulder |
-| shoulder_to_hip | 0.72 | 0.98 | Shoulder over trousers: always under 1 |
+| Measure | Plain min | Plain max | Dressed min | Dressed max | What is measured |
+|---|---|---|---|---|---|
+| heads_tall | 3.4 | 3.9 | 3.4 | 3.9 | Figure over head, both with the hair of the first style of its gender |
+| shoulder | 0.29 | 0.38 | 0.29 | 0.38 | Widest slice across chest and upper arms |
+| waist | 0.16 | 0.22 | 0.16 | 0.22 | Narrowest slice of the torso above the belt |
+| hip | 0.26 | 0.34 | 0.36 | 0.42 | Widest slice of the shorts or trousers |
+| shoe_length | 0.18 | 0.24 | 0.24 | 0.30 | Toe to heel, foot or shoe |
+| shoe_width | 0.08 | 0.12 | 0.13 | 0.18 | Across the foot or shoe |
+| hand | 0.07 | 0.10 | 0.10 | 0.13 | The hand or glove, front to back |
+| waist_to_shoulder | 0.50 | 0.66 | 0.50 | 0.62 | Waist over shoulder |
+| shoulder_to_hip | 0.95 | 1.35 | 0.72 | 0.98 | Shoulder over hip: over trousers always under 1 |
 
-The two bodies are told apart by the torso, not by the head. Both margins hold at once:
+The two bodies are told apart by the torso, not by the head. Both margins hold at once, plain and
+dressed:
 
 | Difference | At least | What is compared |
 |---|---|---|
@@ -49,21 +57,43 @@ stands on the Head joint.
 
 ## Clothes
 
-Layers with visible edges, modelled and not painted: an open vest over a shirt, a wrapped belt with a buckle and a hanging
-end, a pouch at the hip, a neckerchief, turned-up glove cuffs, a wrap at the ankle. Few hues, warm and slightly faded; one
-accent (neckerchief, hem and buckle share it). Skin, hair and eyes keep the palette the player picked.
+The outfit "novice". Layers with visible edges, modelled and not painted: an open vest over a shirt, a wrapped belt with a
+buckle and a hanging end, a pouch at the hip, a neckerchief, turned-up glove cuffs, a wrap at the ankle. Few hues, warm and
+slightly faded; one accent (neckerchief, hem and buckle share it).
 
 ## Head and face
 
 - A round skull that narrows to a jaw; the masculine jaw is squarer, the feminine chin smaller.
-- Eyes sit in the lower half of the head, wide apart: a dark oval, the iris in the player's eye colour, one glint.
-- Almost no nose and mouth: one small mark each. Brows carry the expression and take the hair colour.
+- Eyes as in anime, half closed and never staring: an opening at most 0.65 as high as it is wide, under a flat heavy upper lid
+  drawn on past the outer corner. The iris is taller than the opening, so the lid cuts it; it is dark under the lid and light
+  below, with one large glint and one small. White shows only beside the iris.
+- His lids are lower and his brows straight and close to the eyes; hers are rounder, with lashes and thin arched brows.
+- Almost no nose and mouth: one small mark each. Brows take the hair colour.
+- The player picks the colours of hair, skin and eyes (`CharacterCreation.hairColors`, `skinColors`, `eyeColors`).
 
 ## Hair
 
-- A style is a close cap plus **5 to 20 large locks**, each a pointed volume. A main lock is at least a fifth of the head's
-  width; nothing is modelled as strands.
-- Locks fall over the forehead, and some break the outline of the head.
+- **Every style has an outline of its own.** Two styles of one gender share at most 0.76 of their shadow, seen from the front
+  and from the side together. A new style needs a shape no other has, not another fringe on the same round head.
+- A style is a close thin cap plus **5 to 24 large locks**, each a four-sided blade with a ridge that ends in a point or a blunt
+  cut. A main lock is at least a fifth of the head's width; nothing is modelled as strands, and nothing is a smooth ball.
+- Locks leave the head: spikes, tails, a plait, kicked-out ends.
+
+| Style | What tells it apart |
+|---|---|
+| crop | Short and choppy, a saw's edge on top blown to one side |
+| spiky | A crown of long blades on every side |
+| swept | Combed straight back off a bare forehead, long behind |
+| mop | A shaggy mane to the shoulders, every end kicked outward |
+| topknot | Drawn tight to a high knot, its tail falling behind |
+| mohawk | Shaved sides and one tall fin |
+| bob | A straight fringe and sides cut to a corner at the jaw |
+| long | Straight to the waist, parted off a clear forehead |
+| twintails | Two tails tied high that swing out wide |
+| ponytail | One great tail off the crown, the fringe thrown to one side |
+| bun | Two knots like a cat's ears, long thin locks by the cheeks |
+| braid | A thick plait over one shoulder to the waist |
+
 - **Three tones** of the player's hair colour: dark underneath and at the nape, middle, light on top.
 - No scalp shows inside the hairline and no style floats: the surface under the hair is never more than 5 cm away (head
   mesh units, where the head is 40 cm tall).
@@ -97,13 +127,14 @@ Per mesh, public placeholders and production art alike. LOD 1 is drawn from 20 m
 
 | Mesh | LOD 0 | LOD 1 | LOD 2 | LOD 3 |
 |---|---|---|---|---|
-| body | 3600 | 2000 | 1000 | 700 |
-| head | 1200 | - | - | - |
+| body | 2400 | 1400 | 800 | 600 |
+| outfit | 3600 | 2000 | 1000 | 700 |
+| head | 1300 | - | - | - |
 | hair | 1600 | - | - | - |
 | beard | 600 | - | - | - |
 
-A LOD drops sides, rows and small parts (buckle, belt end). Torso, trousers, shoes and hands stay, so the outline is the
-same: each LOD's bounds are within 4% of the figure's height of the full mesh's.
+An outfit's mesh holds the whole body, and is drawn instead of the plain one. A LOD drops sides, rows and small parts (toes,
+buckle, belt end). Torso, legs, feet and hands stay, so the outline is the same: each LOD's bounds are within 4% of the figure's height of the full mesh's.
 
 ## Rig contract
 

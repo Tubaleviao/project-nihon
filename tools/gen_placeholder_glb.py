@@ -1183,8 +1183,9 @@ def chibi_clips(body: str, joints: dict, parts: list) -> list:
     and the falls lifted so the body rests on the ground instead of in it."""
     legs = [joints[j][1] for j in ("Leg_L", "Shin_L", "Foot_L")]
     share = (legs[0] - legs[2]) / (JOINTS["Leg_L"][1] - JOINTS["Foot_L"][1])
-    points = [p for part in parts for p in part["pos"]]
-    coarse = chibi_shapes.body_parts(body, 2)   # the outline, a fifth of the vertices
+    dressed = [chibi_shapes.body_parts(body, 0, o) for o in chibi_shapes.OUTFITS]   # the clips clear the ground in shoes too
+    points = [p for look in [parts, *dressed] for part in look for p in part["pos"]]
+    coarse = [p for o in ("", *chibi_shapes.OUTFITS) for p in chibi_shapes.body_parts(body, 2, o)]   # the outline, a fifth of the vertices
     out = []
     for name, times, channels in player_clips(legs[0] - legs[1], legs[1] - legs[2]):
         channels = dict(channels)
@@ -1236,7 +1237,7 @@ def _rest_lift(points: list, turns: list, axis: int) -> list:
 
 
 def character_parts() -> dict:
-    """{GLB path: bytes} for the creation bodies and their LODs, heads, hair styles and beards."""
+    """{GLB path: bytes} for the creation bodies, plain and in each outfit, with their LODs, heads, hair styles and beards."""
     out = {}
     anchor = {"Head": ("hair_anchor", SCALP_TOP)}
     for body in chibi_shapes.BUILDS:
@@ -1247,6 +1248,12 @@ def character_parts() -> dict:
         for level in LOD_LEVELS:
             out[CHAR_DIR / "bodies" / f"{body}_lod{level}.glb.raw"] = build_skinned_rig(
                 SKELETON_TRES, "HumanoidSkeleton", joints, REST, chibi_shapes.body_parts(body, level), [], "ChibiRig", anchor)
+        # The same body in an outfit, drawn in its place while the clothes are worn (`src/character/outfit.gd`): no clips.
+        for outfit in chibi_shapes.OUTFITS:
+            for level in (0, *LOD_LEVELS):
+                tail = f"_lod{level}" if level else ""
+                out[CHAR_DIR / "outfits" / f"{outfit}_{body}{tail}.glb.raw"] = build_skinned_rig(
+                    SKELETON_TRES, "HumanoidSkeleton", joints, REST, chibi_shapes.body_parts(body, level, outfit), [], "ChibiRig", anchor)
     for head in chibi_shapes.HEADS:
         out[CHAR_DIR / "heads" / f"{head}.glb.raw"] = build_static(chibi_shapes.head_parts(head), "Head", SCALP_TOP, "hair_anchor")
     for hair, shape in sorted(read_hair_styles().items()):

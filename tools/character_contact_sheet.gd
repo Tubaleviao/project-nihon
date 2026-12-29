@@ -1,13 +1,14 @@
 extends Node
-## Phase 405 — renders the character contact sheet the owner reviews: both bodies from four sides, the idle, combat, walk,
-## run and attack poses, three hair styles each, and worn gear, by day and by night. The bodies are the ones the game
+## Phase 405 — renders the character contact sheet the owner reviews. Per gender: the plain body from four sides and up close,
+## in the novice's clothes and in armour; the main poses; every hair style from the front and from behind; skin and eye
+## colours; by day and by night. The bodies are the ones the game
 ## builds (`CharacterSlice.build_player_body`), so what is on the sheet is what is in the world, with or without the pack.
 ##
 ##   godot --path . res://tools/character_contact_sheet.tscn -- --sheet-out <file.png> [--sheet-look off] [--sheet-rows 0,1]
 ##       [--sheet-clips kneel:1,sit:0.5]
 ##   godot --headless --path . res://tools/character_contact_sheet.tscn -- --sheet-out <file.png> --sheet-join <a.png>,<b.png>
 ##
-## The six rows (three per gender) may be drawn by several runs side by side and joined, top to bottom, by the second form.
+## The ten rows (five per gender) may be drawn by several runs side by side and joined, top to bottom, by the second form.
 ##
 ## Needs a display (`xvfb-run` works). It never opens a world and never touches a save.
 
@@ -21,6 +22,7 @@ const GENDERS := ["masculine", "feminine"]
 const HAIR := { "masculine": ["hair_m_crop", "hair_m_spiky", "hair_m_swept", "hair_m_mop", "hair_m_topknot", "hair_m_mohawk"],
 	"feminine": ["hair_f_bob", "hair_f_long", "hair_f_twintails", "hair_f_ponytail", "hair_f_bun", "hair_f_braid"] }
 const COLORS := { "masculine": 41, "feminine": 133 }
+const CLOTHES := { "Chest": "NoviceTunic" }
 const GEAR := { "Head": "FerriteHelmet", "Cape": "DuskfiberCloak", "Chest": "VeilsteelChestplate", "OffHand": "FerriteShield" }
 
 var _view: SubViewport
@@ -93,11 +95,12 @@ func _light(night: bool) -> void:
 func _shot(c: Dictionary) -> Image:
 	_light(bool(c.get("night", false)))
 	var g: String = c["gender"]
-	var look := { "name": "Sheet", "gender": g, "hair": c.get("hair", HAIR[g][0]), "hairColor": int(c.get("color", COLORS[g])) }
+	var look := { "name": "Sheet", "gender": g, "hair": c.get("hair", HAIR[g][0]), "hairColor": int(c.get("color", COLORS[g])),
+		"skinColor": int(c.get("skin", 6)), "eyeColor": int(c.get("eyes", 225)) }
 	var iid: String = _slice.build_player_body(look, Vector3.ZERO)
-	if c.get("gear", false):
-		for slot in GEAR:
-			_slice.apply_equipment(iid, slot, GEAR[slot])
+	var worn: Dictionary = GEAR if c.get("gear", false) else CLOTHES if c.get("clothes", false) else {}
+	for slot in worn:
+		_slice.apply_equipment(iid, slot, worn[slot])
 	_slice.set_held_item(iid, str(c.get("held", "")))
 	var inst: Dictionary = _slice._instances[iid]
 	var tree: AnimationTree = inst.get("anim_tree")
@@ -121,8 +124,10 @@ func _shot(c: Dictionary) -> Image:
 	else:
 		_view.size = CELL
 		_camera.fov = 24.0
-		var at := Vector3(0, 0.56, 0)
-		_camera.look_at_from_position(at + Vector3(sin(yaw) * 3.55, 0.45, -cos(yaw) * 3.55), at)
+		var close: float = c.get("close", 0.0)   # 1 is the face alone, 0.6 the head with all its hair
+		var at := Vector3(0, lerpf(0.56, 0.80, minf(1.0, close * 1.4)), 0)
+		var away := lerpf(3.55, 0.95, close)
+		_camera.look_at_from_position(at + Vector3(sin(yaw) * away, 0.45 * (1.0 - close), -cos(yaw) * away), at)
 	_label.text = str(c["label"])
 	_label.position = Vector2(8, 4)
 	_label.scale = Vector2.ONE
@@ -148,22 +153,30 @@ func _rows() -> Array:
 		rows.append([
 			{ "gender": g, "label": tag + " front" }, { "gender": g, "label": tag + " three-quarter", "yaw": 40 },
 			{ "gender": g, "label": tag + " side", "yaw": 90 }, { "gender": g, "label": tag + " back", "yaw": 180 },
-			{ "gender": g, "label": tag + " gear", "yaw": 30, "gear": true, "held": "FerriteShortSword", "clip": "idle_combat" },
-			{ "gender": g, "label": tag + " gear, back", "yaw": 205, "gear": true, "held": "FerriteShortSword", "clip": "idle_combat" },
+			{ "gender": g, "label": tag + " face", "yaw": 0, "close": 1.0 }, { "gender": g, "label": tag + " face, turned", "yaw": 35, "close": 1.0 },
 			{ "gender": g, "label": tag + " game camera", "yaw": 150, "far": true }])
+		rows.append([
+			{ "gender": g, "label": tag + " tunic worn", "clothes": true }, { "gender": g, "label": tag + " tunic, turned", "yaw": 40, "clothes": true },
+			{ "gender": g, "label": tag + " tunic, back", "yaw": 180, "clothes": true },
+			{ "gender": g, "label": tag + " armour", "yaw": 30, "gear": true, "held": "FerriteShortSword", "clip": "idle_combat" },
+			{ "gender": g, "label": tag + " armour, back", "yaw": 205, "gear": true, "held": "FerriteShortSword", "clip": "idle_combat" },
+			{ "gender": g, "label": tag + " run", "yaw": 70, "clip": "run", "clothes": true },
+			{ "gender": g, "label": tag + " game camera, tunic", "yaw": 150, "far": true, "clothes": true }])
 		rows.append([
 			{ "gender": g, "label": tag + " idle", "yaw": 35, "at": 0.25 },
 			{ "gender": g, "label": tag + " combat idle", "yaw": 35, "clip": "idle_combat", "held": "FerriteShortSword" },
-			{ "gender": g, "label": tag + " walk", "yaw": 70, "clip": "walk", "at": 0.0 },
-			{ "gender": g, "label": tag + " run", "yaw": 70, "clip": "run", "at": 0.0 },
+			{ "gender": g, "label": tag + " walk", "yaw": 70, "clip": "walk" }, { "gender": g, "label": tag + " run", "yaw": 70, "clip": "run" },
 			{ "gender": g, "label": tag + " attack: wind-up", "yaw": 50, "clip": "attack_1h", "at": 0.3, "held": "FerriteShortSword" },
 			{ "gender": g, "label": tag + " attack: blow", "yaw": 50, "clip": "attack_1h", "at": 0.6, "held": "FerriteShortSword" },
 			{ "gender": g, "label": tag + " night", "yaw": 35, "night": true }])
-		var hair_row: Array = []
-		for h in HAIR[g]:
-			hair_row.append({ "gender": g, "label": h, "yaw": 30, "hair": h, "color": COLORS[g] })
-		hair_row.append({ "gender": g, "label": tag + " game camera, night", "yaw": 150, "far": true, "night": true })
-		rows.append(hair_row)
+		for back in [false, true]:
+			var hair_row: Array = []
+			for h in HAIR[g]:
+				hair_row.append({ "gender": g, "label": h + (" back" if back else ""), "yaw": 145 if back else 25, "hair": h, "close": 0.45 })
+			var tone: Dictionary = { "masculine": [{ "skin": 40, "eyes": 128, "color": 33 }, { "skin": 20, "eyes": 235, "color": 151 }],
+				"feminine": [{ "skin": 31, "eyes": 192, "color": 62 }, { "skin": 0, "eyes": 157, "color": 49 }] }[g][int(back)]
+			hair_row.append({ "gender": g, "label": tag + " other skin and eyes", "close": 1.0, "yaw": 12, "hair": HAIR[g][1 + int(back)] }.merged(tone))
+			rows.append(hair_row)
 	var clips := _arg("--sheet-clips", "")
 	if clips != "":   # `kneel:1,sit:0.5`: any clip at a share of its length, one gender a row
 		return GENDERS.map(func(g): return Array(clips.split(",")).map(func(c: String): return { "gender": g, "label": c,

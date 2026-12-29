@@ -6,6 +6,7 @@ extends RefCounted
 ## changes none of them.
 
 const AvatarBuilder := preload("res://src/character/avatar_builder.gd")
+const RigLod := preload("res://src/character/rig_lod.gd")
 const SOCKET_NODE := "WornSocket"
 const NODE_PREFIX := "Worn_"
 ## Where each slot hangs. A slot not named here (or an item without a model) draws nothing.
@@ -36,8 +37,13 @@ static func refresh(sl: Node, scene: Variant, equipment: Dictionary) -> void:
 	if skel == null:
 		return
 	var covers_hair := false
+	# Clothes change the body itself; an item drawn that way has no model of its own on top.
+	var clothes := worn_outfit(equipment)
+	var dressed := RigLod.wear(scene, clothes[1])
 	for slot in equipment:
 		var rec: Dictionary = equipment[slot]
+		if dressed and slot == clothes[0]:
+			continue
 		if not BONES.has(slot) or skel.find_bone(BONES[slot]) == -1 or not str(rec.get("socket", "")) in _worn_sockets(slot):
 			continue
 		var model: Mesh = sl._item_model(str(rec.get("item_id", ""))) if sl.render_visuals else null
@@ -58,6 +64,15 @@ static func refresh(sl: Node, scene: Variant, equipment: Dictionary) -> void:
 		if slot == "Head" and (rec["def"].get("hideRegions", []) as Array).has("Hair"):
 			covers_hair = true
 	_cut_hair(scene, skel, covers_hair)
+
+## The slot and outfit of the clothes worn in `equipment`, ["", ""] without any.
+static func worn_outfit(equipment: Dictionary) -> Array:
+	for slot in equipment:
+		var rec: Dictionary = equipment[slot]
+		var outfit := str((rec.get("def", {}) as Dictionary).get("outfit", ""))
+		if outfit != "" and str(rec.get("socket", "")) in _worn_sockets(slot):
+			return [slot, outfit]
+	return ["", ""]
 
 ## The sockets that count as worn in a slot: a cape stored on the back or a shield slung there is not drawn on the arm.
 static func _worn_sockets(slot: String) -> Array:

@@ -31,10 +31,17 @@ expect('the shipped starting kit is empty', fresh().startingKit.map((k) => k.ite
 { const d = fresh(); d.hairStyles.hair_x = { gender: 'neuter', shape: 'crop' }; expect('a hair style of an unknown gender is refused', check(d), /hair hair_x: unknown gender/); }
 { const d = fresh(); d.hairStyles.hair_m_crop.shape = 'afro'; expect('a hair style with an unknown shape is refused', check(d), /unknown shape afro/); }
 { const d = fresh(); for (const [id, h] of Object.entries(d.hairStyles)) if (h.gender === 'feminine') delete d.hairStyles[id];
-  if (d.defaultCreation.gender === 'feminine') d.defaultCreation = { gender: 'masculine', hair: 'hair_m_crop', hairColor: d.hairColors[0] };
+  if (d.defaultCreation.gender === 'feminine') d.defaultCreation = { gender: 'masculine', hair: 'hair_m_crop', hairColor: d.hairColors[0], skinColor: d.skinColors[0], eyeColor: d.eyeColors[0] };
   expect('a gender without a hair style is refused', check(d), /gender feminine: no hair style/); }
 { const d = fresh(); d.hairColors.push(256); expect('a hair colour outside the palette is refused', check(d), /256 is not a palette index/); }
 { const d = fresh(); d.hairColors.push(d.hairColors[0]); expect('a duplicate hair colour is refused', check(d), /duplicate index/); }
+for (const list of ['skinColors', 'eyeColors']) {   // Phase 405
+  { const d = fresh(); d[list].push(-1); expect(`a value of ${list} outside the palette is refused`, check(d), new RegExp(`${list}: -1 is not a palette index`)); }
+  { const d = fresh(); d[list].push(d[list][0]); expect(`a duplicate in ${list} is refused`, check(d), new RegExp(`${list}: duplicate index`)); }
+  { const d = fresh(); d[list] = []; expect(`an empty ${list} is refused`, check(d), new RegExp(`${list}: empty`)); }
+}
+{ const d = fresh(); d.defaultCreation.skinColor = 200; expect('a default with an unlisted skin colour is refused', check(d), /defaultCreation: refused \(skin_color\)/); }
+{ const d = fresh(); d.defaultCreation.eyeColor = 200; expect('a default with an unlisted eye colour is refused', check(d), /defaultCreation: refused \(eye_color\)/); }
 { const d = fresh(); d.defaultCreation.hair = 'hair_f_bob'; expect('a default with the other gender\'s hair is refused', check(d), /defaultCreation: refused \(hair_gender\)/); }
 { const d = fresh(); d.defaultCreation.hairColor = 0; expect('a default with an unlisted colour is refused', check(d), /defaultCreation: refused \(hair_color\)/); }
 { const d = fresh(); d.startingKit = [{ item: 'GoldenCrown', quantity: 1 }]; expect('a starting kit naming no item is refused', check(d), /GoldenCrown is not an item/); }

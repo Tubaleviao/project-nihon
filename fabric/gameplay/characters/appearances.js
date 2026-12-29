@@ -21,32 +21,32 @@ const CHIBI_PROPORTIONS = { height: 0.8, bodyMass: 1.1, shoulderWidth: 1.0, armL
 // The head-to-height ratio a chibi rig must keep (head height / total height, placeholder landmarks).
 const CHIBI_RANGE = { min: 0.22, max: 0.28 }
 
-// A creation gender preset (Phase 180): body, head, eyes, skin and proportions are fixed by the gender;
-// hair and hair colour come from the player's creation. `hair` here is the default for the preset.
+// A creation gender preset (Phase 180): body, head, eye shape and proportions are fixed by the gender;
+// hair and the colours of hair, skin and eyes come from the player's creation. `hair` here is the default for the preset.
 function novicePreset({ gender, body, head, eyes, hair, proportions }) {
   return defineEntity({
     tags: ['appearance'],
     description:
-      `The ${gender} character-creation preset: a chibi body in the plain clothes painted on its sheet. ` +
-      'The player picks hair and hair colour on top of it (CharacterCreation); everything else is fixed.',
+      `The ${gender} character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. ` +
+      'The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.',
     goal: 'Give every new character the same readable chibi silhouette, told apart by hair and name',
     fields: {
       skeleton: { type: 'string', description: 'Skeleton key in GameData.SKELETONS', defaultValue: 'HumanoidSkeleton' },
       body: { type: 'string', description: 'Body mesh identifier: models/characters/bodies/<id>.glb.raw', defaultValue: body },
       proportionPreset: { type: 'string', description: 'Named proportion preset these proportions come from', defaultValue: 'chibi' },
       proportions: { type: 'json', description: 'Body proportion multipliers (§8, chibi preset)', defaultValue: proportions },
-      skinColor: { type: 'integer', description: 'Palette index for skin', defaultValue: 6 },
+      skinColor: { type: 'integer', description: 'Default skin colour (CharacterCreation.skinColors)', defaultValue: 6 },
       head: { type: 'string', description: 'Head mesh identifier: models/characters/heads/<id>.glb.raw', defaultValue: head },
       eyes: { type: 'string', description: 'Eyes texture identifier: textures/characters/eyes/<id>.png.raw', defaultValue: eyes },
-      eyeColor: { type: 'integer', description: 'Palette index for eyes', defaultValue: 225 },
+      eyeColor: { type: 'integer', description: 'Default eye colour (CharacterCreation.eyeColors)', defaultValue: 225 },
       hair: { type: 'string', description: 'Default hair style (CharacterCreation.hairStyles)', defaultValue: hair },
       hairColor: { type: 'integer', description: 'Default hair colour (CharacterCreation.hairColors)', defaultValue: 41 },
       beard: { type: 'string', description: 'Beard component identifier', defaultValue: 'none' },
       beardColor: { type: 'integer', description: 'Palette index for beard', defaultValue: 0 },
       equipment: {
         type: 'json',
-        // Phase 262 — none: a new character carries nothing; the plain clothes are part of the body, not an item.
-        description: 'Equipment instances by slot: none, the plain clothes are painted on the body (Phase 262)',
+        // Phase 262 — none: a new character carries nothing; the shirt and shorts are part of the body, not an item.
+        description: 'Equipment instances by slot: none, the shirt and shorts are part of the body (Phase 262)',
         defaultValue: {},
       },
     },

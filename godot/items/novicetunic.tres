@@ -24,6 +24,7 @@ metalTone = "none"
 emissionColor = 200
 compatibleTags = ["humanoid"]
 defense = 1
+outfit = "novice"
 state_machine_field = "condition"
 initial_state = "pristine"
 description = "Plain woven tunic with a belted waist, sewn from duskfiber at a carpentry bench. Barely armour at all; it marks a newcomer and is replaced as soon as anything better is made."

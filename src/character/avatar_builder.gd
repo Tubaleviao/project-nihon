@@ -7,6 +7,7 @@ extends RefCounted
 ## the sockets. The procedural body stays only as the fallback when the manifest lists no rig.
 
 const RigTree := preload("res://src/character/rig_tree.gd")
+const RigLod := preload("res://src/character/rig_lod.gd")
 const CharacterMaterial := preload("res://src/character/character_material.gd")
 const Diag := preload("res://src/core/diag.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
@@ -56,6 +57,12 @@ static func head_key(appearance: Dictionary) -> String:
 		head = str(appearance.get("body", "")).replace("body", "head")
 	var key := HEAD_KEY_FORMAT % head
 	return key if head != "" and AssetOverlay.has_key("meshes", key) else ""
+
+## Name a loaded rig scene and note on it what the views need: its key, and whether its head is a mesh of its own.
+static func mark_rig(scene: Node3D, key: String) -> void:
+	scene.name = "RigScene"
+	scene.set_meta(RigLod.KEY_META, key)
+	scene.set_meta(OWN_HEAD_META, is_body_key(key))
 
 ## Put the appearance's head mesh on the Head bone of a rig scene marked `own_head`. Returns the mesh node or null.
 static func attach_head(rig_scene: Node3D, appearance: Dictionary) -> MeshInstance3D:
@@ -250,8 +257,7 @@ static func build(ch: Node, instance_id: String, appearance: Dictionary) -> Dict
 	if player == null:
 		scene.free()
 		return built
-	scene.name = "RigScene"
-	scene.set_meta(OWN_HEAD_META, is_body_key(key))
+	mark_rig(scene, key)
 	var root: Node3D = built["root"]
 	var impostor: Variant = built.get("impostor", null)
 	for child in root.get_children():
