@@ -246,5 +246,7 @@ func _test_locales() -> void:
 			assert_true((cats[loc] as Dictionary).has(k) and str(cats[loc][k]) != "", "%s has %s" % [loc, k])
 	for kind in SkillPage.trainers("Smithing") + SkillPage.trainers("Mining") + SkillPage.trainers("Foraging") + SkillPage.trainers("Skinning") + SkillPage.trainers("Building"):
 		assert_true((cats["en"] as Dictionary).has("ui.work." + str(kind)), "work kind %s has a label" % kind)
+	for family: String in WorkSkills.table()["gather"]:   # Phase 338 added one without a label
+		assert_true((cats["en"] as Dictionary).has("ui.work.gather." + family), "gather family %s has a label" % family)
 	for domain: String in WorkSkills.table()["craft"]:   # Phase 341 added one without a label
 		assert_true((cats["en"] as Dictionary).has("ui.work.craft." + domain), "craft domain %s has a label" % domain)

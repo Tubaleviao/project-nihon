@@ -95,6 +95,7 @@ ARCHETYPE_BOUNDS = {
     "shovel": (0.16, 1.00, 0.06), "stick": (0.05, 0.05, 0.62), "hammer": (0.08, 0.55, 0.20), "pebble": (0.16, 0.10, 0.16),
     "raft": (0.56, 0.14, 0.96), "boat": (0.52, 0.38, 1.24), "nails": (0.12, 0.17, 0.12),
     "rod": (0.05, 0.05, 1.04), "fish": (0.20, 0.12, 0.20),
+    "hoe": (0.20, 1.00, 0.24), "seeds": (0.16, 0.08, 0.16), "produce": (0.18, 0.26, 0.18),   # Phase 338
     # Phase 366: placed stations, drawn full size in the world (the marker is 1 x 1 x 0.7 m).
     "workbench": (1.00, 0.96, 0.70), "forge": (0.86, 1.10, 0.70), "desk": (0.92, 1.12, 0.62),
     "masonry": (1.00, 0.90, 0.70), "alchemy": (0.92, 1.00, 0.62), "workshop": (0.96, 1.46, 0.70),
@@ -439,6 +440,20 @@ def _rod(rng):
             "line": cylinder(2, 0.5, 0.52, (0, 0.02), 0.004, 0.004, n=4)}
 
 
+def _hoe(rng):
+    return {"handle": cylinder(1, -0.48, 0.46, (0, 0), 0.018, 0.015, n=6),
+            "head": prism(2, -0.02, 0.16, (0, 0.42), (0.02, 0.07))}
+
+
+def _seeds(rng):
+    return {"body": sphere((0, 0.03, 0), 0.06, 4, 7, 0.5)}
+
+
+def _produce(rng):
+    return {"body": sphere((0, 0.07, 0), 0.07, 4, 7, 0.9),
+            "leaf": cylinder(1, 0.12, 0.22, (0, 0), 0.03, 0.006, n=5)}
+
+
 def _fish(rng):
     return {"body": sphere((0, 0.05, 0), 0.1, 4, 7, 0.6)}
 
@@ -529,6 +544,7 @@ ARCHETYPES = {
     "bed": _bed, "chest": _chest, "door": _door, "lockpick": _lockpick,
     "shovel": _shovel, "hammer": _hammer, "stick": _stick, "pebble": _pebble,
     "raft": _raft, "boat": _boat, "nails": _nails, "rod": _rod, "fish": _fish,
+    "hoe": _hoe, "seeds": _seeds, "produce": _produce,
     "workbench": _workbench, "forge": _forge, "desk": _desk, "masonry": _masonry, "alchemy": _alchemy,
     "workshop": _workshop,
 }

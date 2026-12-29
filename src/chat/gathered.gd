@@ -4,7 +4,7 @@ extends RefCounted
 
 const I18n := preload("res://src/core/i18n.gd")
 
-const WORKS := ["dig", "fell", "pickup", "harvest", "fish"]
+const WORKS := ["dig", "fell", "pickup", "harvest", "fish", "farm"]
 ## Most kinds of item one packet may name, and most units of one: bounded like any network input.
 const MAX_KINDS := 12
 const MAX_UNITS := 1000000

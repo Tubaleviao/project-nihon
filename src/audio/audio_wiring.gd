@@ -115,6 +115,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.combat_hit_resolved, _on_combat_hit_resolved)
 	connect_bus(GameBus.combat_hit_synced, _on_combat_hit_synced)
 	connect_bus(GameBus.fish_resolved, _on_fish_resolved)   # Phase 322
+	connect_bus(GameBus.system_message, _on_farm_message)   # Phase 338
 	connect_bus(GameBus.items_gathered, _on_items_gathered)   # a client hears its catch from the host's packet
 	connect_bus(GameBus.consumable_used, _on_consumable_used)   # Phase 341
 	connect_bus(GameBus.remote_player_state, _on_remote_player_state)   # Phase 277 — other players' footsteps
@@ -524,6 +525,12 @@ func _on_fish_resolved(player_id: String, item: String, _qty: int, _reason: Stri
 	if item != "" and player_id == root._registry.local_player_id:
 		Sound.play("world.fish_catch")
 
+## Phase 338 — this machine's player tilled or planted: the host's notice reaches that player alone, on both sides.
+func _on_farm_message(key: String, _args: Array, player_id: String) -> void:
+	var event: String = { "farm.tilled": "world.till", "farm.planted": "world.plant" }.get(key, "")
+	if event != "" and (root._is_client or player_id == root._registry.local_player_id):
+		Sound.play(event)
+
 ## Phase 341 — this machine's player ate or drank (a client hears of it from the host's `item_used`).
 func _on_consumable_used(use: String, _kind: String, _seconds: float) -> void:
 	Sound.play("world.drink" if use == "drink" else "world.eat")
@@ -532,6 +539,8 @@ func _on_consumable_used(use: String, _kind: String, _seconds: float) -> void:
 func _on_items_gathered(_player_id: String, work: String, items: Dictionary, _dropped: Dictionary) -> void:
 	if root._is_client and work == "fish" and not items.is_empty():
 		Sound.play("world.fish_catch")
+	if work == "farm" and not items.is_empty() and (root._is_client or _player_id == root._registry.local_player_id):
+		Sound.play(PICKUP_EVENT)   # Phase 338
 
 ## Host: a swing resolved here (a client hears the host's copy, `_on_combat_hit_synced`).
 func _on_combat_hit_resolved(attacker_id: String, _defender_id: String, _outcome: String, _damage: float) -> void:

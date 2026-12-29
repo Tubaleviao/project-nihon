@@ -20,7 +20,7 @@ const MAX_SEQ := 1 << 53
 const PRE_KEY_TYPES := ["key_hello", "key_proof", "join_intent", "roster_intent"]
 ## Every other type `_route_c2h` reads (the suite compares this list with the router). Any other type gets no channel.
 const TYPES := ["bake_request", "player_moved", "craft_intent", "repair_intent", "research_intent",
-	"waystone_travel_intent", "bed_place_intent", "settlement_intent", "clan_intent", "chest_intent", "fish_intent",
+	"waystone_travel_intent", "bed_place_intent", "settlement_intent", "clan_intent", "chest_intent", "fish_intent", "farm_intent",
 	"station_intent", "vehicle_intent", "writing_intent", "barber_intent", "tame_intent", "pickup_intent", "drop_intent",
 	"attack_intent", "aim_target", "ability_intent", "mount_intent", "dismount_intent", "chat_intent", "gesture_intent",
 	"held_intent", "creation_intent", "title_intent", "look_request", "harvest_intent", "carry_intent",

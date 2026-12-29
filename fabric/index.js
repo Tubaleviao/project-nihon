@@ -44,6 +44,7 @@ const combos       = require('./gameplay/combos')
 const workClips    = require('./gameplay/work_clips')
 const stoneTools   = require('./gameplay/stone_tools')
 const fishing      = require('./gameplay/fishing')
+const farming      = require('./gameplay/farming')
 const newcomer     = require('./gameplay/newcomer_grounds')
 const population   = require('./world/creature_population')
 const looseItems   = require('./gameplay/loose_items')
@@ -99,6 +100,7 @@ titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
 moderation.validateModeration(moderation.moderationData()) // Phase 344
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
 fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 322
+farming.validateFarming(farming.farmingData(), farming.farmingRefs()) // Phase 338
 newcomer.validateNewcomerGrounds(newcomer.newcomerGroundsData(), newcomer.newcomerGroundsRefs()) // Phase 261
 population.validateCreaturePopulation(population.creaturePopulationData(), population.creaturePopulationRefs()) // Phase 361
 looseItems.validateLooseItems(looseItems.looseItemsData(), looseItems.looseItemsRefs()) // Phase 318
@@ -272,6 +274,7 @@ module.exports = defineFabric({
       Woodcutting:     skills.Woodcutting,
       Foraging:        skills.Foraging,
       Fishing:         skills.Fishing,
+      Farming:         skills.Farming,
       Skinning:        skills.Skinning,
       Building:        skills.Building,
       Tailoring:       skills.Tailoring,
@@ -321,6 +324,13 @@ module.exports = defineFabric({
       ThornwoodPlank:           items.ThornwoodPlank,
       Raft:                     items.Raft,
       WoodenRod:                items.WoodenRod,
+      StoneHoe:                 items.StoneHoe,
+      SunwheatSeeds:            items.SunwheatSeeds,
+      MarrowrootSeeds:          items.MarrowrootSeeds,
+      DuskbeanSeeds:            items.DuskbeanSeeds,
+      Sunwheat:                 items.Sunwheat,
+      Marrowroot:               items.Marrowroot,
+      Duskbean:                 items.Duskbean,
       RiverTrout:               items.RiverTrout,
       LakeCarp:                 items.LakeCarp,
       SeaMackerel:              items.SeaMackerel,
@@ -384,6 +394,7 @@ module.exports = defineFabric({
       RecipeThornwoodPlank:            recipes.RecipeThornwoodPlank,
       RecipeRaft:                      recipes.RecipeRaft,
       RecipeWoodenRod:                 recipes.RecipeWoodenRod,
+      RecipeStoneHoe:                  recipes.RecipeStoneHoe,
       RecipeCookedTrout:               recipes.RecipeCookedTrout,
       RecipeCookedCarp:                recipes.RecipeCookedCarp,
       RecipeCookedMackerel:            recipes.RecipeCookedMackerel,
@@ -481,6 +492,7 @@ module.exports = defineFabric({
       Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
       FishingWaters:       fishing.Fishing,
+      Crops:               farming.Crops,
       Consumables:         consumables.Consumables,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
       CreaturePopulation:  population.CreaturePopulation,

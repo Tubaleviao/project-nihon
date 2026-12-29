@@ -15,4 +15,5 @@ Loose stones and branches on the ground by biome: a weight per kind, a density f
 | `branchRadiusMetres` | decimal | yes | A branch lies within this of a tree, m |
 | `scale` | json | yes | Base drawn scale per loose kind (the renderer jitter goes on top) |
 | `biomes` | json | yes | Per biome: density factor and weight per loose kind |
+| `seeds` | json | yes | Per biome: seeds a pickup may also turn up, { item, chance } (Phase 338) |
 

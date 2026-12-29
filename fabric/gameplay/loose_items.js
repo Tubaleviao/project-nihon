@@ -12,6 +12,15 @@ const LOOSE = {
   branchRadiusMetres: 12,       // a branch lies within this of a tree
   // Phase 354: base drawn scale per kind (the renderer's 0.85-1.15 jitter goes on top); no size constant in code
   scale: { LooseStone: 1.5, Branch: 1.5 },
+  // Phase 338 — wild plants: picking up a loose item may also turn up seeds. { <biome>: [{ item, chance }] }, each rolled
+  // by the host on its own; a biome not listed gives none. The spots and kinds of the loose items do not change.
+  seeds: {
+    TemperateGrassland: [{ item: 'SunwheatSeeds', chance: 0.25 }],
+    TemperateForest:    [{ item: 'MarrowrootSeeds', chance: 0.15 }, { item: 'SunwheatSeeds', chance: 0.1 }],
+    Taiga:              [{ item: 'MarrowrootSeeds', chance: 0.2 }],
+    Savanna:            [{ item: 'SunwheatSeeds', chance: 0.15 }, { item: 'DuskbeanSeeds', chance: 0.1 }],
+    TwilightGrove:      [{ item: 'DuskbeanSeeds', chance: 0.25 }],
+  },
   // weight per kind and a biome density factor (1 = the base density of the newcomer grounds table)
   biomes: {
     TemperateForest:    { density: 1.0,  stone: 0.3,  branch: 0.7 },
@@ -41,7 +50,8 @@ function looseItemsRefs() {
     const f = (e && e.fields) || {}
     if (f.treeDensity) rows[k] = { treeDensity: Number(f.treeDensity.defaultValue) }
   }
-  return { biomes: rows }
+  const seeds = Object.entries(require('./items/farming')).filter(([, e]) => e.fields.shape.defaultValue.archetype === 'seeds').map(([k]) => k)
+  return { biomes: rows, seeds }
 }
 
 /** Problems with the table, as strings. */
@@ -57,6 +67,14 @@ function looseItemsProblems(d, refs) {
     for (const k of KINDS) if (!(row[k] >= 0)) p.push(`${b}: ${k} weight must be >= 0`)
     if (row.branch > 0 && !(refs.biomes[b].treeDensity > 0)) p.push(`${b}: branch weight ${row.branch} in a biome with no tree species`)
     if (row.density > 0 && !(KINDS.reduce((s, k) => s + (row[k] || 0), 0) > 0)) p.push(`${b}: density > 0 but every weight is 0`)
+  }
+  for (const [b, list] of Object.entries(d.seeds || {})) {
+    if (!refs.biomes[b]) p.push(`seeds.${b} is not a biome`)
+    else if (!((table[b] || {}).density > 0)) p.push(`seeds.${b}: a biome with no loose items gives no seeds`)
+    for (const s of list) {
+      if (!refs.seeds.includes(s.item)) p.push(`seeds.${b}: ${s.item} is not a seed item`)
+      if (!(s.chance > 0 && s.chance <= 1)) p.push(`seeds.${b}: ${s.item} chance must be in (0, 1]`)
+    }
   }
   for (const b of Object.keys(table)) if (!refs.biomes[b]) p.push(`${b} is not a biome`)
   return p
@@ -77,6 +95,7 @@ const LooseItems = defineEntity({
     branchRadiusMetres: { type: 'decimal', description: 'A branch lies within this of a tree, m', defaultValue: LOOSE.branchRadiusMetres },
     scale:              { type: 'json', description: 'Base drawn scale per loose kind (the renderer jitter goes on top)', defaultValue: LOOSE.scale },
     biomes:             { type: 'json', description: 'Per biome: density factor and weight per loose kind', defaultValue: LOOSE.biomes },
+    seeds:              { type: 'json', description: 'Per biome: seeds a pickup may also turn up, { item, chance } (Phase 338)', defaultValue: LOOSE.seeds },
   },
 })
 

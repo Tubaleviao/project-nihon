@@ -104,6 +104,7 @@ func regen_world(save := true) -> String:
 	root._station.apply_station_data(stations)
 	root._bed_wiring.world_regenerated()   # Phase 185 — a regenerated world leaves no bed
 	root._chest_wiring.world_regenerated()   # Phase 208 — nor a chest or door
+	root._farming_wiring.world_regenerated()   # Phase 338 — nor a field
 	# Clients drop their copy first, so a teleport onto the new ground never lands among old terrain.
 	var hosting: bool = root._networking != null and root._networking.is_host()
 	if hosting:

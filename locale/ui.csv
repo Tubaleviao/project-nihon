@@ -369,6 +369,7 @@ reason.insufficient_points,Not enough research points.,Pontos de pesquisa insufi
 reason.no_settlement,Needs a settlement.,Exige um assentamento.
 reason.missing_materials,Missing materials.,Faltam materiais.
 reason.unknown_station_type,Unknown station type.,Tipo de estação desconhecido.
+reason.tilled_ground,The ground here is tilled.,O terreno aqui está arado.
 reason.too_close_station,Too close to {0}.,Perto demais de {0}.
 reason.needs_points,needs {0} research points,precisa de {0} pontos de pesquisa
 reason.unknown_proposal,Unknown proposal.,Proposta desconhecida.
@@ -1186,6 +1187,8 @@ ui.work.gather.wood,chopping wood,cortar madeira
 ui.work.gather.soil,digging,cavar
 ui.work.gather.plant,foraging plants,colher plantas
 ui.work.gather.carcass,skinning,esfolar
+ui.work.gather.fish,fishing,pescar
+ui.work.gather.crop,harvesting crops,colher plantações
 ui.work.build,building,construir
 ui.work.dismantle,dismantling,desmontar
 ui.work.repair,repairing,reparar
@@ -1311,6 +1314,30 @@ options.gather_lines,Show what you gather in the chat,Mostrar no chat o que voc�
 options.respawn,Respawn,Renascer
 options.respawn_ask,Respawn now? Your character dies here and comes back at your bed or the world spawn.,Renascer agora? Seu personagem morre aqui e volta na sua cama ou no ponto inicial do mundo.
 options.respawn_cancel,Cancel,Cancelar
+farm.tilled,You till the soil.,Você arou a terra.
+farm.planted,You plant the seed.,Você plantou a semente.
+farm.refused.no_hoe,You need a hoe in your hand to till.,Você precisa de uma enxada na mão para arar.
+farm.refused.not_soil,Nothing grows here: a hoe needs level grass or soil.,Nada cresce aqui: a enxada precisa de grama ou terra plana.
+farm.refused.foreign_circle,This land belongs to another clan.,Esta terra pertence a outro clã.
+farm.refused.not_owner,This ground is part of a structure that is not yours.,Este chão faz parte de uma construção que não é sua.
+farm.refused.newcomer_ground,The newcomers' ground cannot be farmed.,O terreno dos recém-chegados não pode ser cultivado.
+farm.refused.far,That spot is too far away.,Esse lugar está longe demais.
+farm.refused.rate,Not so fast.,Mais devagar.
+farm.refused.busy,You are still tilling.,Você ainda está arando.
+farm.refused.occupied,Something stands on this ground.,Há algo sobre este terreno.
+farm.refused.tilled,This spot is already tilled.,Este lugar já está arado.
+farm.refused.too_many,You cannot tend any more spots.,Você não consegue cuidar de mais canteiros.
+farm.refused.not_tilled,Till the soil before you plant.,Are a terra antes de plantar.
+farm.refused.planted,Something already grows here.,Algo já cresce aqui.
+farm.refused.no_seed,You need a seed in your hand to plant.,Você precisa de uma semente na mão para plantar.
+farm.refused.wrong_biome,This seed does not grow in this land.,Esta semente não cresce nesta terra.
+farm.refused.no_crop,There is nothing to harvest here.,Não há nada para colher aqui.
+farm.refused.unripe,This crop is not ripe yet.,Esta plantação ainda não está madura.
+farm.refused.full,Your pack is full.,Sua mochila está cheia.
+farm.refused.no_player,You cannot farm right now.,Você não pode cultivar agora.
+farm.refused.blocked,You cannot farm from here.,Você não pode cultivar daqui.
+farm.refused.bad_args,You cannot farm there.,Você não pode cultivar ali.
+farm.refused.not_host,You cannot farm right now.,Você não pode cultivar agora.
 chat.usage.kick,/kick <player> [reason] — disconnect a player,/kick <jogador> [motivo] — desconecta um jogador
 chat.usage.ban,/ban <player> <30m|12h|7d|perm> [reason] — remove a player and keep them out,/ban <jogador> <30m|12h|7d|perm> [motivo] — remove um jogador e impede que volte
 chat.usage.unban,/unban <player> — let a banned player back in,/unban <jogador> — deixa um jogador banido voltar

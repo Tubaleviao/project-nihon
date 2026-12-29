@@ -1113,6 +1113,27 @@ def character_parts() -> dict:
     return out
 
 
+CROPS_TRES = Path(__file__).resolve().parent.parent / "godot/world_systems/crops.tres"
+
+
+def crop_stages() -> dict:
+    """Phase 338 - `models/crops/<Crop>_<stage>.glb.raw`: one static mesh of stalk boxes per growth stage of each fabric
+    crop, taller and bushier at each stage, with a head only on the ripe one. The stages come from the generated table."""
+    text = CROPS_TRES.read_text(encoding="utf-8")
+    table = json.loads(re.search(r"^crops = (.*)$", text, re.M).group(1))
+    out = {}
+    for crop, row in table.items():
+        stages = row["stages"]
+        for i, stage in enumerate(stages):
+            h = 0.12 + 0.68 * i / (len(stages) - 1)
+            stalks = ((-0.2, -0.2), (0.2, -0.15), (0.0, 0.2))
+            boxes = [((x, h / 2.0, z), (0.05, h, 0.05)) for x, z in stalks[:min(3, i + 1)]]
+            if i == len(stages) - 1:
+                boxes += [((x, h, z), (0.14, 0.18, 0.14)) for x, z in stalks]
+            out[OUT.parent / "crops" / f"{crop}_{stage}.glb.raw"] = build_static(boxes, f"{crop}_{stage}")
+    return out
+
+
 # Phase 378 — what a fully worked body leaves, one per fabric skeleton kind: a static heap of bones in the lying pose of
 # Phase 377 (on the right side, feet toward -X, head toward -Z), its lowest face on y = 0.
 def _bone_boxes() -> dict:
@@ -1185,7 +1206,7 @@ if __name__ == "__main__":
         for line in found:
             print(line)
         sys.exit(1 if found else 0)
-    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **lod_rigs(), **carcass_bones(), **character_parts()}
+    outputs = {OUT: build(), PLAYER_OUT: build_player_rig(), WOLF_OUT: build_wolf_rig(), **creature_rigs(), **lod_rigs(), **carcass_bones(), **character_parts(), **crop_stages()}
     for path, data in outputs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

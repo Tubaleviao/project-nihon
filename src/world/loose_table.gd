@@ -36,6 +36,18 @@ static func table() -> Dictionary:
 	_from = res
 	return out
 
+## Phase 338 — the seeds picking `id` up in `biome` turns up, `{ seed: 1 }`: each row of the fabric's `seeds` rolled on
+## its own from a hash of the item and the pick's regrow time, so the host decides it and nothing a client sends moves it.
+static func seeds_of(biome: String, id: String, regrow_at: float) -> Dictionary:
+	var res: Resource = GameData.WORLD_SYSTEMS.get("LooseItems", null)
+	var by_biome: Variant = res.get("seeds") if res != null else null
+	var out := {}
+	if by_biome is Dictionary:
+		for row: Dictionary in (by_biome as Dictionary).get(biome, []):
+			if float(posmod(hash([id, regrow_at, "seed", row["item"]]), 10000)) / 10000.0 < float(row["chance"]):
+				out[str(row["item"])] = 1
+	return out
+
 static func branch_radius() -> float:
 	return float(table()["branchRadiusMetres"])
 

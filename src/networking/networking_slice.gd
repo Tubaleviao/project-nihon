@@ -324,7 +324,7 @@ func _ready() -> void:
 	GameBus.waystone_travel_intent.connect(_on_waystone_travel_intent)
 	GameBus.settlement_intent.connect(_on_settlement_intent)
 	GameBus.clan_intent.connect(_m2.forward_clan_intent)
-	GameBus.chest_intent.connect(_m2.forward_chest_intent); GameBus.fish_intent.connect(_m2.forward_fish_intent)   # Phase 322
+	GameBus.chest_intent.connect(_m2.forward_chest_intent); GameBus.fish_intent.connect(_m2.forward_fish_intent); GameBus.farm_intent.connect(_m2.forward_farm_intent)   # Phases 322, 338
 	GameBus.writing_intent.connect(_m2.forward_writing_intent)
 	GameBus.barber_intent.connect(_m2.forward_barber_intent)   # Phase 236
 	# Phase 35 — taming is per-player as well (the flag and companion live on the tamer's record), so it travels the same way.

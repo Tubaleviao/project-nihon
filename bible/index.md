@@ -144,6 +144,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [ChestnutHairDye](entities/chestnuthairdye.md) — A sealed flask of thornwood-tinted hair dye
 - [CookedFish](entities/cookedfish.md) — A fish roasted over a hearth
 - [Door](entities/door.md) — A plank door on ferrite hinges with a lock
+- [Duskbean](entities/duskbean.md) — Plump violet pods from the twilight groves
+- [DuskbeanSeeds](entities/duskbeanseeds.md) — Violet beans, dry enough to plant
 - [DuskfiberCloak](entities/duskfibercloak.md) — Hooded cloak woven from duskfiber bast
 - [DuskHairDye](entities/duskhairdye.md) — A sealed flask of grass-tinted hair dye
 - [EmberHairDye](entities/emberhairdye.md) — A sealed flask of lumenfite-tinted hair dye
@@ -164,6 +166,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Lockpick](entities/lockpick.md) — A bent ferrite pin on a thornwood grip
 - [LooseStone](entities/loosestone.md) — A fist-sized stone picked off the ground or knocked loose from host rock
 - [LumenfiteOrb](entities/lumenfiteorb.md) — A polished lumenfite sphere charged with stored magical energy by an Arcanist
+- [Marrowroot](entities/marrowroot.md) — A thick, sweet root that keeps a traveller going
+- [MarrowrootSeeds](entities/marrowrootseeds.md) — Small dark seeds from the forest floor
 - [MasonryBench](entities/masonrybench.md) — A stone slab on a plank frame for cutting blocks and mixing cement
 - [MasterForge](entities/masterforge.md) — A ferrite-clad forge on cut stone that holds the heat veilsteel needs
 - [NightHairDye](entities/nighthairdye.md) — A sealed flask of duskfiber-tinted hair dye
@@ -176,10 +180,13 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [SkinningKnife](entities/skinningknife.md) — Short ferrite blade on a thornwood grip, ground for pelts and meat
 - [StoneAxe](entities/stoneaxe.md) — A knapped stone lashed into a split branch
 - [StoneHammer](entities/stonehammer.md) — A heavy round stone bound to a short branch
+- [StoneHoe](entities/stonehoe.md) — A flat stone blade set across a long branch
 - [StoneKnife](entities/stoneknife.md) — A sharp flake of stone in a branch grip
 - [StonePick](entities/stonepick.md) — A pointed stone bound across a branch
 - [StoneShovel](entities/stoneshovel.md) — A flat stone tied to a long branch
 - [StylistBench](entities/stylistbench.md) — A plank bench with a fibre-bound shelf of combs, where hair is cut into another style
+- [Sunwheat](entities/sunwheat.md) — A sheaf of golden ears
+- [SunwheatSeeds](entities/sunwheatseeds.md) — A handful of pale grain shaken from wild grass
 - [ThornwoodPlank](entities/thornwoodplank.md) — Rough-cut plank milled from thornwood logs
 - [VeilsteelChestplate](entities/veilsteelchestplate.md) — Full torso armour forged from veilsteel plates over a ferrite under-layer
 - [VeilsteelHammer](entities/veilsteelhammer.md) — A veilsteel hammer balanced for the master forge
@@ -290,6 +297,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeSteel](entities/recipesteel.md) — Roll two ferrite ingots into two steel beams at a master forge
 - [RecipeStoneAxe](entities/recipestoneaxe.md) — Lash a knapped stone into a split branch: a stone axe
 - [RecipeStoneHammer](entities/recipestonehammer.md) — Bind a heavy round stone to a short branch: a stone hammer
+- [RecipeStoneHoe](entities/recipestonehoe.md) — Bind a flat stone across a long branch: a stone hoe
 - [RecipeStoneKnife](entities/recipestoneknife.md) — Set a sharp stone flake in a branch grip: a stone knife
 - [RecipeStonePaving](entities/recipestonepaving.md) — Dress two ashite blocks into four paving stones at a masonry bench
 - [RecipeStonePick](entities/recipestonepick.md) — Bind a pointed stone across a branch: a stone pick
@@ -325,6 +333,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Diplomacy](entities/diplomacy.md) — Negotiating with NPC factions, guilds, and governing bodies to obtain favourable terms, treaties, or permissions
 - [ElementalMagic](entities/elementalmagic.md) — Manipulation of the four classical elements — fire, earth, air, and water
 - [Enchanting](entities/enchanting.md) — Imbuing refined items and materials with persistent magical effects using aethermite catalysts
+- [Farming](entities/farming.md) — Tilling soil, planting seeds and bringing in the harvest
 - [Fishing](entities/fishing.md) — Casting a rod at open water
 - [Foraging](entities/foraging.md) — Gathering plants, herbs and fruit by hand
 - [Leadership](entities/leadership.md) — Inspiring and coordinating allies in combat and in civic roles
@@ -405,6 +414,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [CombatSystem](entities/combatsystem.md) — Defines the rules governing all combat interactions — player vs creature, player vs player, and structure damage
 - [Consumables](entities/consumables.md) — What eating and drinking do: the effect of each edible item on health, the cooldown each kind of effect shares, and what a spoiled or broken one does
 - [CreaturePopulation](entities/creaturepopulation.md) — How many animals live in the world: the host's cap on live creatures and the ceiling on every species' per-chunk spawn chance
+- [Crops](entities/crops.md) — Farming: a hoe tills soil, a seed planted there grows by the world clock through its stages, and a ripe crop is harvested for food and seeds
 - [DigBrushes](entities/digbrushes.md) — Which brush a dig makes: bare hands and each shovel or pick have a shape, a radius and the materials they cut; Mining skill grows the radius up to a cap; the rim is blended; yield is removed volume over a unit volume per material
 - [Equipment](entities/equipment.md) — Equipment categories and traits (Phase 295): every held item is equipment of a category, and what it can do in the world (fell, mine, dig, build, pick a lock, dissect, cut bone) follows from its traits by the work table
 - [FishingWaters](entities/fishingwaters.md) — Casting a rod at open water: the work a cast needs, how far it reaches, the wait and the catch table of each water kind (river, lake, sea)

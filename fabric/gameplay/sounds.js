@@ -37,6 +37,8 @@ const EVENTS = {
   'world.dig':                  { key: 'sounds/sfx/world/dig', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -5, pitchJitter: 0.06, loop: false, maxDistance: 30 },
   'world.pickup':               { key: 'sounds/sfx/world/pickup', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.04, loop: false },
   'world.fish_catch':           { key: 'sounds/sfx/world/fish_catch', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.05, loop: false }, // Phase 322
+  'world.till':                 { key: 'sounds/sfx/world/till', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -7, pitchJitter: 0.05, loop: false }, // Phase 338
+  'world.plant':                { key: 'sounds/sfx/world/plant', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false },
   'world.eat':                  { key: 'sounds/sfx/world/eat', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false }, // Phase 341
   'world.drink':                { key: 'sounds/sfx/world/drink', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false },
   'item.StonePick.hit':         { key: 'sounds/sfx/items/StonePick/hit', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -4, pitchJitter: 0.05, loop: false, maxDistance: 30 },

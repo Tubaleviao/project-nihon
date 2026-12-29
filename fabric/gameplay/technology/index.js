@@ -209,7 +209,7 @@ module.exports = {
       researchCost: { type: 'integer', description: 'Research points spent to begin research (Phase 124); earned by the ResearchPointRule table', defaultValue: 0 },
       tier:   { type: 'integer', description: 'Technology tree tier (1 = root)' },
       tech: techData({
-        unlocks: ['RecipeThornwoodPlank', 'RecipeCarpenterAxe', 'RecipeWaystone', 'RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeRaft', 'RecipeWoodenRod', 'RecipeCookedTrout', 'RecipeCookedCarp', 'RecipeCookedMackerel'],
+        unlocks: ['RecipeThornwoodPlank', 'RecipeCarpenterAxe', 'RecipeWaystone', 'RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeRaft', 'RecipeWoodenRod', 'RecipeStoneHoe', 'RecipeCookedTrout', 'RecipeCookedCarp', 'RecipeCookedMackerel'],
         requires: [],
         researchDuration: 10,
         researchMaterials: [{ item: 'Thornwood', quantity: 4 }],
@@ -223,6 +223,7 @@ module.exports = {
       unlocksRecipeChest:          { name: 'unlocksRecipeChest',          kind: 'hasOne', target: 'RecipeChest' },
       unlocksRecipeDoor:           { name: 'unlocksRecipeDoor',           kind: 'hasOne', target: 'RecipeDoor' },
       unlocksRecipeRaft:           { name: 'unlocksRecipeRaft',           kind: 'hasOne', target: 'RecipeRaft' },
+      unlocksRecipeStoneHoe:       { name: 'unlocksRecipeStoneHoe',       kind: 'hasOne', target: 'RecipeStoneHoe' },
       unlocksRecipeWoodenRod:      { name: 'unlocksRecipeWoodenRod',      kind: 'hasOne', target: 'RecipeWoodenRod' },
       unlocksRecipeCookedTrout: { name: 'unlocksRecipeCookedTrout', kind: 'hasOne', target: 'RecipeCookedTrout' },
       unlocksRecipeCookedCarp: { name: 'unlocksRecipeCookedCarp', kind: 'hasOne', target: 'RecipeCookedCarp' },

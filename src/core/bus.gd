@@ -174,6 +174,10 @@ signal block_edit_resolved(tile: Vector2i, edit_y: float)
 ## Timed work drops what was kept on a block whose span it overlaps (`WorkSession.forget_tile`).
 signal block_span_edited(tile: Vector2i, bottom: float, top: float)
 
+## Phase 338 — host: every tile one brush op (a dig, a flatten, a smooth) changed, as [tile, bottom, top] rows.
+## `block_span_edited` names only the op's centre tile; what lies on the ground beside it listens here (FarmingWiring).
+signal ground_tiles_edited(rows: Array)
+
 ## Host → clients: authoritative creature state delta (position + state enum).
 signal creature_state_changed(instance_id: String, creature_id: String, state: String, position: Dictionary)
 
@@ -353,6 +357,14 @@ signal use_item_intent(item_id: String, player_id: String)
 signal hotbar_use_requested()
 ## Phase 341 — this machine's player ate or drank (`use` "eat" or "drink"); `kind` runs for `seconds` (0 for at once).
 signal consumable_used(use: String, kind: String, seconds: float)
+
+## Phase 338 — a farming intent: `action` is "till", "plant" or "harvest", `args` { sx, sz } the spot (a whole cell of
+## `Crops.spotMetres`). A client forwards it; the host binds the identity and FarmingSlice checks the rest.
+signal farm_intent(action: String, args: Dictionary, player_id: String)
+## Phase 338 — host: how it ended (`reason` "" or a FarmingSlice.REASONS code; a till answers when its time is up).
+signal farm_resolved(player_id: String, action: String, reason: String)
+## Phase 338 — client: the host's change to the spots this player sees (`FarmingSlice.apply_view`).
+signal crops_synced(data: Dictionary)
 
 ## Phase 322 — a fishing intent: `action` is "cast" (`args` { dx, dz }: the metres from the angler to the water, which
 ## the host checks against its own record of where they stand, the rod in their hand, the reach and the rate). A client

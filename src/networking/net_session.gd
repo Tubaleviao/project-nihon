@@ -713,6 +713,8 @@ func _route_h2c(payload: Dictionary) -> void:
 				float(payload.get("respawn_at", 0.0)),
 				_tree_fall_yaw(payload.get("fall_yaw", NO_TREE_FALL))
 			)
+		"crops":
+			GameBus.crops_synced.emit(payload)   # Phase 338 — FarmingSlice.apply_view checks every row
 		"loose_picked":
 			var regrow: Variant = payload.get("regrow_at", 0.0)
 			if (regrow is float or regrow is int) and is_finite(float(regrow)):

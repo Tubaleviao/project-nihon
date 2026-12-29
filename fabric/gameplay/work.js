@@ -36,6 +36,7 @@ const SKILL_CURVES = {
   Woodcutting: { levelCap: LEVEL_CAP, xpToLevel: levels((l) => 40 * l * l) },
   Foraging:    { levelCap: LEVEL_CAP, xpToLevel: levels((l) => 30 * l * l) },
   Fishing:     { levelCap: LEVEL_CAP, xpToLevel: levels((l) => 30 * l * l) }, // Phase 322
+  Farming:     { levelCap: LEVEL_CAP, xpToLevel: levels((l) => 30 * l * l) }, // Phase 338
   Tailoring:   { levelCap: LEVEL_CAP, xpToLevel: levels((l) => 40 * l * l) },
   Lockpicking: { levelCap: LEVEL_CAP, xpToLevel: levels((l) => 60 * l * l) },
 }
@@ -53,10 +54,12 @@ const TIER_BONUSES = {
   Foraging:    { work: ['forage'],      effect: 'yield', byTier: { novice: 1, apprentice: 1.15, journeyman: 1.3, expert: 1.5, master: 1.75 } },
   // Phase 322 — a better angler lands more per cast: the catch's expected units are multiplied by the factor.
   Fishing:     { work: ['fish'],        effect: 'yield', byTier: { novice: 1, apprentice: 1.15, journeyman: 1.3, expert: 1.5, master: 1.75 } },
+  // Phase 338 — a better farmer takes more produce from the same crop.
+  Farming:     { work: ['farm'],        effect: 'yield', byTier: { novice: 1, apprentice: 1.15, journeyman: 1.3, expert: 1.5, master: 1.75 } },
 }
-const TIER_BONUS_SKILLS = ['Mining', 'Woodcutting', 'Foraging', 'Fishing']
+const TIER_BONUS_SKILLS = ['Mining', 'Woodcutting', 'Foraging', 'Fishing', 'Farming']
 const BONUS_EFFECTS = ['speed', 'yield']
-const BONUS_WORK = ['dig', 'mine', 'chop', 'forage', 'fish']
+const BONUS_WORK = ['dig', 'mine', 'chop', 'forage', 'fish', 'farm']
 // The category every gather row's skill belongs to.
 const GATHERING = 'gathering'
 
@@ -119,6 +122,7 @@ const WORK = {
     plant:   { skill: 'Foraging', xp: 2 },
     carcass: { skill: 'Skinning', xp: 10 },
     fish:    { skill: 'Fishing', xp: 6 }, // Phase 322: one catch from open water
+    crop:    { skill: 'Farming', xp: 5 }, // Phase 338: one ripe crop harvested
   },
   build:     { skill: 'Building', xp: 2 },
   dismantle: { skill: 'Building', xp: 2 },
@@ -252,7 +256,7 @@ function workProblems(data, refs) {
   for (const [fam, mats] of Object.entries(refs.families)) {
     if (!(fam in gather)) p.push(`WorkSkills.gather.${fam} is missing: gathering ${mats.join(', ')} must grow a skill`)
   }
-  for (const k of ['plant', 'carcass', 'fish']) if (!(k in gather)) p.push(`WorkSkills.gather.${k} is missing`)
+  for (const k of ['plant', 'carcass', 'fish', 'crop']) if (!(k in gather)) p.push(`WorkSkills.gather.${k} is missing`)
   for (const [k, row] of Object.entries(gather)) {
     p.push(...rowProblems(`WorkSkills.gather.${k}`, row, refs.skills))
     if (isObj(row) && refs.skills.includes(row.skill) && refs.categories[row.skill] !== GATHERING) {

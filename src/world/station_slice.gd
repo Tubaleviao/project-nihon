@@ -43,6 +43,8 @@ var _stations: Dictionary = {}
 ## Phase 205 — the structure guard (`(player_id, pos: Vector3) -> String`, `StructureSlice.edit_blocker`): a
 ## station on a structure its placer may not edit is refused. Unset: no ownership.
 var structure_guard: Callable = Callable()
+## Phase 338 — `(position) -> String` "" or why the ground there takes no station (a tilled spot; FarmingWiring).
+var ground_guard: Callable = Callable()
 
 ## Phase 63: the scene-origin offset a client rebase has applied to every marker (see `shift_scene`).
 const SceneOffset := preload("res://src/core/scene_offset.gd")
@@ -171,12 +173,23 @@ func placement_blocker(type: String, position: Vector3, player_id: String = "") 
 		var why := str(structure_guard.call(player_id, position))
 		if why != "":
 			return why
+	if ground_guard.is_valid():
+		var why_ground := str(ground_guard.call(position))
+		if why_ground != "":
+			return why_ground
 	for id in _stations:
 		var other: Vector3 = _stations[id]["position"]
 		# Compare on the x/z plane: the same cell at another height still collides.
 		if Vector2(other.x - position.x, other.z - position.z).length() < MIN_STATION_SPACING:
 			return "too_close_station:%s" % id
 	return ""
+
+## Phase 338 — whether `test` (`(position: Vector3) -> bool`) holds for any placed station.
+func any_position(test: Callable) -> bool:
+	for id in _stations:
+		if bool(test.call(_stations[id]["position"])):
+			return true
+	return false
 
 ## Validated placement: snaps to the grid, refuses on overlap. Returns the new
 ## station id, or "" when refused (see placement_blocker).

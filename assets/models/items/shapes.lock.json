@@ -87,6 +87,11 @@
       0.4,
       0.4
     ],
+    "hoe": [
+      0.2,
+      1.0,
+      0.24
+    ],
     "ingot": [
       0.3,
       0.12,
@@ -142,6 +147,11 @@
       0.3,
       0.18
     ],
+    "produce": [
+      0.18,
+      0.26,
+      0.18
+    ],
     "raft": [
       0.56,
       0.14,
@@ -161,6 +171,11 @@
       0.1,
       0.55,
       0.14
+    ],
+    "seeds": [
+      0.16,
+      0.08,
+      0.16
     ],
     "shard": [
       0.2,
@@ -449,6 +464,16 @@
       "scale": 1,
       "hash": "3c2fd467e57bc22a"
     },
+    "Duskbean": {
+      "archetype": "produce",
+      "scale": 1,
+      "hash": "867e9de907790b22"
+    },
+    "DuskbeanSeeds": {
+      "archetype": "seeds",
+      "scale": 1,
+      "hash": "c8927f852fc871f7"
+    },
     "DuskfiberCloak": {
       "archetype": "cloak",
       "scale": 1,
@@ -544,6 +569,16 @@
       "scale": 1,
       "hash": "2464a132d10b133d"
     },
+    "Marrowroot": {
+      "archetype": "produce",
+      "scale": 1,
+      "hash": "20da3609c7a4b348"
+    },
+    "MarrowrootSeeds": {
+      "archetype": "seeds",
+      "scale": 1,
+      "hash": "69d6c4278d251820"
+    },
     "MasonryBench": {
       "archetype": "masonry",
       "scale": 1,
@@ -604,6 +639,11 @@
       "scale": 1,
       "hash": "91faac37bcffbd27"
     },
+    "StoneHoe": {
+      "archetype": "hoe",
+      "scale": 1,
+      "hash": "6cdebda3ebf04ee5"
+    },
     "StoneKnife": {
       "archetype": "knife",
       "scale": 1,
@@ -623,6 +663,16 @@
       "archetype": "desk",
       "scale": 1,
       "hash": "f6464bf437a847f8"
+    },
+    "Sunwheat": {
+      "archetype": "produce",
+      "scale": 1,
+      "hash": "13e6019454294e35"
+    },
+    "SunwheatSeeds": {
+      "archetype": "seeds",
+      "scale": 1,
+      "hash": "de94f7b400501082"
     },
     "ThornwoodPlank": {
       "archetype": "plank",
