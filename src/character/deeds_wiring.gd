@@ -10,8 +10,8 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 
 const SAMPLE_SECONDS := 0.5
-## Farther than this between two samples is no travel: nothing a player rides comes near it, a lag stall included.
-const JUMP_M := 128.0
+## Farther than this between two samples is no travel: an admin flying at top speed (270 m/s) stays under it.
+const JUMP_M := 256.0
 
 var _since_sample := 0.0
 ## player_id -> { cell, x, z, jumps }: where the last sample had the body, and its peer's `MotionGuard.jumps` then.

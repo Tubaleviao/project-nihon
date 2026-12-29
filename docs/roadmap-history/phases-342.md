@@ -41,7 +41,7 @@ the host's record.
 - Runtime: `src/character/deeds_wiring.gd` reads the host's own state and grants through `WorkSkills.grant`;
   `src/character/deeds.gd` keeps what was already paid in the character's record (`deeds`, record version 3, bounded).
 - A cell counts when the body travels into it from the cell it was last seen in. `MotionGuard.jumps` counts the arrivals
-  that were no travel (host teleports, waystones, respawns); a move over 128 m in half a second is one too.
+  that were no travel (host teleports, waystones, respawns); a move over 256 m in half a second is one too.
 - `cap` periods are in-game time: a voyage's per hour, a trade partner's and a leader's per day. A recruit pays again
   after 30 in-game days. Partners and recruits are counted by account, so another character of theirs is no new one.
 - A clan remembers who sent each invite (`inviters`); an invite saved before this phase credits nobody.
