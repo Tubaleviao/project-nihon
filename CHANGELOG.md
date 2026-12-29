@@ -9,7 +9,7 @@ Phase numbers point at [docs/roadmap/](docs/roadmap/README.md) and [docs/roadmap
 
 **A character drawn like the classics (Phase 405).** The player's character has a new body and face, twelve new
 hair styles, light in steps with a coloured outline (Options, Graphics, "Outlined characters"), a low stance and a guard
-it raises in a fight. The colours of skin and eyes are chosen at creation. With nothing equipped it has a white shirt and
+it raises in a fight. The colours of skin and eyes and one of six eye styles are chosen at creation. With nothing equipped it has a white shirt and
 shorts on; a Novice Tunic dresses it in full, and worn helmets, capes, chestplates and shields now show on it.
 
 **No macOS build.** Releases ship Linux and Windows only.

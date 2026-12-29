@@ -501,12 +501,14 @@ creation.refuse.hair_gender,That hair style is not available for this body type.
 creation.refuse.hair_color,That hair colour is not available.,Essa cor de cabelo não está disponível.
 creation.refuse.skin_color,That skin colour is not available.,Essa cor de pele não está disponível.
 creation.refuse.eye_color,That eye colour is not available.,Essa cor de olhos não está disponível.
+creation.refuse.eyes,That eye style does not exist.,Esse estilo de olhos não existe.
 creation.refuse.rate_limited,Too many tries. Wait a moment and try again.,Tentativas demais. Espere um pouco e tente de novo.
 creation.refuse.already_created,This character already exists.,Este personagem já existe.
 creation.title,Create your character,Crie seu personagem
 creation.hair,Hair,Cabelo
 creation.hair_color,Hair colour,Cor do cabelo
 creation.skin_color,Skin colour,Cor da pele
+creation.eyes,Eyes,Olhos
 creation.eye_color,Eye colour,Cor dos olhos
 creation.randomize,Randomize,Aleatório
 creation.skip,Skip for now,Pular por enquanto

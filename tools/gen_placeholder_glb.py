@@ -1104,6 +1104,7 @@ PLAYER_CLIPS.extend(WORK_CLIPS)
 # (fabric/gameplay/characters/appearances.js), skinned to HumanoidSkeleton with every player clip, like
 # player_rig, and `<body>_lod1` to `_lod3` without clips. The head is modelled at
 # 0.40 m and drawn scaled to the fabric head ratio (Phase 379). `models/characters/heads/<head>.glb.raw`: the head alone, origin at the Head joint.
+# `models/characters/eyes/<eyes>_<head>.glb.raw`: the eyes and brows of one eye style on one head (Phase 405), same origin.
 # `models/characters/hair/<hair>.glb.raw`: one static mesh per hair style of
 # fabric/gameplay/characters/creation.js, origin at the Head joint, drawn from the style's `shape`.
 # `models/characters/beards/<beard>.glb.raw`: the same for the beards of appearances.js. Phase 405: the shapes
@@ -1121,6 +1122,18 @@ def read_hair_styles() -> dict:
     missing = sorted({sh for sh in styles.values() if sh not in chibi_shapes.HAIR})
     if missing:
         raise SystemExit(f"hair shapes tools/chibi_shapes.py does not build: {missing}")
+    return styles
+
+
+def read_eye_styles() -> dict:
+    """eyes id -> shape, from creation.js (`EYE_STYLES`)."""
+    m = re.search(r"const EYE_STYLES = \{(.*?)^\}", CREATION_JS.read_text(), re.M | re.S)
+    if not m:
+        raise SystemExit(f"{CREATION_JS}: EYE_STYLES not found")
+    styles = dict(re.findall(r"^\s+(\w+):\s*\{[^}]*shape:\s*'(\w+)'", m.group(1), re.M))
+    missing = sorted({sh for sh in styles.values() if sh not in chibi_shapes.EYES})
+    if missing:
+        raise SystemExit(f"eye shapes tools/chibi_shapes.py does not build: {missing}")
     return styles
 
 
@@ -1237,7 +1250,7 @@ def _rest_lift(points: list, turns: list, axis: int) -> list:
 
 
 def character_parts() -> dict:
-    """{GLB path: bytes} for the creation bodies, plain and in each outfit, with their LODs, heads, hair styles and beards."""
+    """{GLB path: bytes} for the creation bodies, plain and in each outfit, with their LODs, heads, eye styles, hair styles and beards."""
     out = {}
     anchor = {"Head": ("hair_anchor", SCALP_TOP)}
     for body in chibi_shapes.BUILDS:
@@ -1256,6 +1269,8 @@ def character_parts() -> dict:
                     SKELETON_TRES, "HumanoidSkeleton", joints, REST, chibi_shapes.body_parts(body, level, outfit), [], "ChibiRig", anchor)
     for head in chibi_shapes.HEADS:
         out[CHAR_DIR / "heads" / f"{head}.glb.raw"] = build_static(chibi_shapes.head_parts(head), "Head", SCALP_TOP, "hair_anchor")
+        for eyes, shape in sorted(read_eye_styles().items()):
+            out[CHAR_DIR / "eyes" / f"{eyes}_{head}.glb.raw"] = build_static(chibi_shapes.eye_parts(shape, head), "Eyes")
     for hair, shape in sorted(read_hair_styles().items()):
         out[CHAR_DIR / "hair" / f"{hair}.glb.raw"] = build_static(chibi_shapes.hair_parts(shape), "Hair", SCALP_TOP, "anchor")
     for beard in BEARDS:

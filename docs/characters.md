@@ -290,6 +290,9 @@ Beards follow the same principle. Examples: `Beard_None`, `Beard_Short`,
 
 Hair and beard remain independent of each other.
 
+The eyes are `models/characters/eyes/<eyes>_<head>.glb.raw` (Phase 405): one mesh per eye style and head, with the brows, in the head's own
+space, tinted by `eyeColor` and `hairColor`. A style without a mesh is drawn as the default one.
+
 A beard's mesh is `models/characters/beards/<beard>.glb.raw`, on the head's hair anchor and in the head's scale, tinted by
 `beardColor` (Phase 405). It is drawn on a head that is a mesh of its own.
 

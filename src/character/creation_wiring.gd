@@ -139,6 +139,7 @@ func prefill_from_profile() -> void:
 	screen.set_hair(str(c["hair"]))
 	for f in CreationRules.COLOR_FIELDS:
 		screen.set_color(f[0], int(c[f[0]]))
+	screen.set_eyes(str(c["eyes"]))
 	screen.set_name_text(str(c["name"]))
 	screen.show_refusal(profile_refusal)
 

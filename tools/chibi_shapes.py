@@ -528,15 +528,33 @@ def _decal(form: Form, pts: list, off: float, color) -> dict:
 INK = rgb("2c1a22")
 WHITE = rgb("fff8ec")
 EYE_Y = 0.132
-# An eye, in metres: half its width, how far the upper lid is over its middle and the lower one under it, how much the
-# outer corner is raised, and the iris, which is taller than the opening: the lid always cuts it.
+# An eye style, in metres: half its width, how far the upper lid is over its middle and the lower one under it, how much the
+# outer corner is raised, the iris (taller than the opening: the lid always cuts it), the pupil as a share of the iris, the
+# upper line's thickness and where it ends past the outer corner (half widths, metres up), and the brow over the lid
+# (inner end, middle, outer end). "lash" adds a second lash, "crease" the fold of a heavy lid. Either head can have any.
 EYES = {
-    "chibi_head_m": {"half": 0.041, "top": 0.019, "low": 0.023, "slant": 0.004, "iris": (0.0205, 0.031), "lid": 0.0150},
-    "chibi_head_f": {"half": 0.041, "top": 0.022, "low": 0.027, "slant": 0.006, "iris": (0.0240, 0.036), "lid": 0.0135},
+    # Half closed by a flat lid under a straight brow.
+    "calm": {"half": 0.041, "top": 0.019, "low": 0.023, "slant": 0.004, "iris": (0.0205, 0.031), "pupil": (0.44, 0.52), "lid": 0.0150,
+             "end": (1.20, -0.006), "brow": (0.018, 0.029, 0.030)},
+    # Rounder and more open, with lashes under a high thin arch.
+    "bright": {"half": 0.041, "top": 0.022, "low": 0.027, "slant": 0.006, "iris": (0.0240, 0.036), "pupil": (0.44, 0.52), "lid": 0.0135,
+               "end": (1.34, 0.013), "brow": (0.030, 0.038, 0.026), "lash": True},
+    # Long and narrow, rising outward, the brow drawn down to the nose.
+    "sharp": {"half": 0.046, "top": 0.013, "low": 0.014, "slant": 0.012, "iris": (0.0165, 0.026), "pupil": (0.42, 0.50), "lid": 0.0150,
+              "end": (1.30, 0.012), "brow": (0.008, 0.030, 0.048)},
+    # The outer corner hangs, and so does the brow.
+    "gentle": {"half": 0.041, "top": 0.022, "low": 0.024, "slant": -0.011, "iris": (0.0235, 0.034), "pupil": (0.44, 0.52), "lid": 0.0115,
+               "end": (1.24, -0.014), "brow": (0.044, 0.040, 0.018)},
+    # A lid that has almost fallen, its fold above it, and a brow lifted to hold it up.
+    "sleepy": {"half": 0.042, "top": 0.003, "low": 0.025, "slant": -0.003, "iris": (0.0220, 0.032), "pupil": (0.44, 0.52), "lid": 0.0155,
+               "end": (1.16, -0.008), "brow": (0.046, 0.054, 0.046), "crease": True},
+    # Wide irises with a slit, and corners drawn to a point.
+    "cat": {"half": 0.043, "top": 0.022, "low": 0.021, "slant": 0.011, "iris": (0.0285, 0.036), "pupil": (0.17, 0.80), "lid": 0.0130,
+            "end": (1.42, 0.022), "brow": (0.030, 0.044, 0.050)},
 }
 
 
-def _eye(form: Form, sx: float, e: dict, girl: bool) -> list:
+def _eye(form: Form, sx: float, e: dict) -> list:
     """An eye half closed by its lid, as drawn in anime: a flat heavy upper line that cuts the iris, a sliver of white on
     either side, the iris dark under the lid and light below, one large glint and one small."""
     ex, half = sx * 0.090, e["half"]
@@ -555,27 +573,45 @@ def _eye(form: Form, sx: float, e: dict, girl: bool) -> list:
 
     rx, ry = e["iris"]
     ix, iy = ex - sx * 0.002, EYE_Y - 0.001
+    glint = min(1.0, (e["top"] + e["low"]) / 0.042)   # a narrower eye has smaller glints
     shade = lambda p: (*([0.34 + 0.66 * min(1.0, max(0.0, (iy + 0.012 - p[1]) / (e["low"] * 1.1)))] * 3), 0.25)
     parts = [_decal(form, white, 0.003, WHITE), _decal(form, inside(ix, iy, rx, ry, 14, 0.0005), 0.0055, shade),
-             _decal(form, inside(ix, iy + 0.001, rx * 0.44, ry * 0.52, 10, 0.002), 0.0080, INK),
-             _patch(form, ix - 0.0085, iy + e["top"] * 0.36, 0.0075, 0.0085, 0.0105, WHITE, 0.0, 7),
-             _patch(form, ix + 0.0090, iy - e["low"] * 0.50, 0.0038, 0.0045, 0.0100, WHITE, 0.0, 6)]
+             _decal(form, inside(ix, iy + 0.001, rx * e["pupil"][0], ry * e["pupil"][1], 10, 0.002), 0.0080, INK),
+             _patch(form, ix - 0.0085, iy + e["top"] * 0.36, 0.0075 * glint, 0.0085 * glint, 0.0105, WHITE, 0.0, 7),
+             _patch(form, ix + 0.0090, iy - e["low"] * 0.50, 0.0038 * glint, 0.0045 * glint, 0.0100, WHITE, 0.0, 6)]
     ahead = [(0.0, 0.0, -1.0)]
     at = lambda u, up, off: form.front(ex + sx * u * half, up, off)
     # The upper lid: thickest outside the middle, drawn on past the corner.
-    end = 1.34 if girl else 1.20
+    end, rise = e["end"]
     lid = [at(-1.06, top(-1.0) - 0.002, 0.004), at(-0.60, top(-0.60) + 0.002, 0.008), at(0.0, top(0.0) + 0.003, 0.010),
-           at(0.60, top(0.60) + 0.003, 0.009), at(1.02, top(1.0) + 0.002, 0.006), at(end, top(1.0) + (0.013 if girl else -0.006), 0.003)]
+           at(0.60, top(0.60) + 0.003, 0.009), at(1.02, top(1.0) + 0.002, 0.006), at(end, top(1.0) + rise, 0.003)]
     w = e["lid"]
     parts.append(lock(lid, ahead * 6, [w * 0.35, w * 0.80, w, w * 1.10, w * 0.85, 0.0], 0.55, INK, HEAD_WEIGHT, 5))
-    if girl:   # a second lash under the first
+    if e.get("lash"):   # a second lash under the first
         parts.append(lock([at(0.70, top(0.70), 0.007), at(1.04, top(1.0) - 0.003, 0.006), at(1.32, top(1.0) - 0.004, 0.003)], ahead * 3, [0.007, 0.008, 0.0], 0.5, INK, HEAD_WEIGHT, 4))
+    if e.get("crease"):
+        fold = [at(u, EYE_Y + 0.022 * (1.0 - 0.45 * u * u) + e["slant"] * u, 0.003) for u in (-0.80, 0.0, 0.90)]
+        parts.append(lock(fold, ahead * 3, [0.002, 0.0055, 0.0], 0.5, INK, HEAD_WEIGHT, 4))
     parts.append(lock([at(0.10, low(0.10) - 0.001, 0.003), at(0.55, low(0.55) - 0.001, 0.005), at(0.98, low(0.98), 0.003)], ahead * 3,
                       [0.002, 0.0055, 0.0], 0.5, INK, HEAD_WEIGHT, 4))
     return parts
 
 
+def eye_parts(shape: str, head: str) -> list:
+    """Both eyes of a style with their brows, laid on `head`: a mesh of its own, so that the player can pick it."""
+    form, e = Form(head), EYES[shape]
+    thin = 0.68 if head.endswith("_f") else 1.0   # her brows are thinner than his
+    parts = []
+    for sx in (-1.0, 1.0):
+        parts += _eye(form, sx, e)
+        over = EYE_Y + e["top"]
+        brow = [form.front(sx * x, over + up, off) for x, up, off in zip((0.046, 0.092, 0.138), e["brow"], (0.003, 0.006, 0.003))]
+        parts.append(lock(brow, [(0.0, 0.0, -1.0)] * 3, [0.013 * thin, 0.016 * thin, 0.0], 0.6, (0.62, 0.62, 0.62, 0.5), HEAD_WEIGHT, 5))
+    return parts
+
+
 def head_parts(name: str) -> list:
+    """A head with ears, nose and mouth. Its eyes and brows are `eye_parts`."""
     form, girl = Form(name), name.endswith("_f")
     seg = 18
     rings = []
@@ -583,15 +619,8 @@ def head_parts(name: str) -> list:
         rings.append([(x, y, cz + z) for x, z in (_round(2.0 * math.pi * (i + 0.5) / seg, rx, rz, form.n) for i in range(seg))])
     rings.append([(0.0, SCALP_TOP, form.rows[-1][3])])
     parts = [rings_mesh(rings, SKIN, HEAD_WEIGHT)]
-    eye = EYES[name]
     for sx in (-1.0, 1.0):
         parts.append(ball((sx * 0.190, 0.145, 0.018), (0.020, 0.036, 0.026), SKIN, HEAD_WEIGHT, 7, 4))
-        parts += _eye(form, sx, eye, girl)
-        # Brows close over the eyes: straight and drawn together for him, a thin arch for her.
-        over = EYE_Y + eye["top"]
-        brow = [form.front(sx * 0.046, over + (0.030 if girl else 0.018), 0.003), form.front(sx * 0.092, over + (0.038 if girl else 0.029), 0.006),
-                form.front(sx * 0.138, over + (0.026 if girl else 0.030), 0.003)]
-        parts.append(lock(brow, [(0.0, 0.0, -1.0)] * 3, [0.009 if girl else 0.013, 0.010 if girl else 0.016, 0.0], 0.6, (0.62, 0.62, 0.62, 0.5), HEAD_WEIGHT, 5))
     # Almost no nose and mouth.
     parts.append(_patch(form, 0.0, 0.090, 0.006, 0.0045, 0.006, tone(0.86, 0.68, 0.62), 0.0, 6))
     mouth = 0.018 if girl else 0.024
@@ -757,7 +786,7 @@ def _topknot(f):
 
 def _mohawk(f):
     """Shaved at the sides, one tall fin of blades from the brow to the nape."""
-    out = [cap(f, 0.008, tone(0.34))]   # still hair, and no scalp
+    out = [cap(f, 0.015, tone(0.34), 18, 11)]   # still hair: thick and fine enough that the skull's own edges stay under it
     fin = [((0.285, -0.170), (0.375, -0.330)), ((0.350, -0.125), (0.550, -0.260)), ((0.385, -0.055), (0.680, -0.120)), ((0.390, 0.020), (0.720, 0.060)), ((0.370, 0.090), (0.660, 0.220)),
            ((0.310, 0.150), (0.520, 0.340)), ((0.220, 0.180), (0.350, 0.390)), ((0.130, 0.170), (0.150, 0.360))]
     for i, ((y0, z0), (y1, z1)) in enumerate(fin):
@@ -896,6 +925,8 @@ if __name__ == "__main__":
             print(body, outfit or "plain", [triangles(body_parts(body, level, outfit)) for level in range(4)])
     for head in HEADS:
         print(head, triangles(head_parts(head)))
+        for shape in EYES:
+            print(head, shape, triangles(eye_parts(shape, head)))
     for shape in HAIR:
         print(shape, triangles(hair_parts(shape)))
     print("beard", triangles(beard_parts()))

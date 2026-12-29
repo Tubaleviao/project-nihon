@@ -60,10 +60,11 @@ as the fallback when a key does not load.
 
 Character creation (Phase 180): `tools/gen_placeholder_glb.py` writes the two chibi gender bodies
 `models/characters/bodies/chibi_body_{m,f}.glb.raw` (skinned to HumanoidSkeleton with every player clip),
-the heads `models/characters/heads/chibi_head_{m,f}.glb.raw` and one static mesh per hair style at
+the heads `models/characters/heads/chibi_head_{m,f}.glb.raw`, the eyes and brows of every eye style on each head at
+`models/characters/eyes/<eyes>_<head>.glb.raw` (Phase 405; a pack that ships a head without them must draw the eyes on its head) and one static mesh per hair style at
 `models/characters/hair/<hair>.glb.raw` (origin at the Head joint, an `anchor` node at the scalp top that the head's `hair_anchor` node, Phase 284, is matched to; drawn from the style's `shape` in
-`fabric/gameplay/characters/creation.js`); `tools/gen_placeholder.py` writes the eyes
-`textures/characters/eyes/chibi_eyes_{m,f}.png.raw` and each body's 64x64 sheets
+`fabric/gameplay/characters/creation.js`); `tools/gen_placeholder.py` writes
+`textures/characters/eyes/chibi_eyes_{m,f}.png.raw` (kept because the art pack has the keys; the game does not read them) and each body's 64x64 sheets
 `textures/characters/bodies/chibi_body_{m,f}{,_color_mask,_channel}.png.raw` (white detail, two black masks;
 keys from `CharacterMaterial.body_sheet_keys`). The shapes are in `tools/chibi_shapes.py` and follow
 `docs/art/character-style.md` (Phase 405), whose tables the suite measures them against. Each body also has `_lod1` to

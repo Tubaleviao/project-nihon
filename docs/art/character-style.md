@@ -67,9 +67,18 @@ slightly faded; one accent (neckerchief, hem and buckle share it).
 - Eyes as in anime, half closed and never staring: an opening at most 0.65 as high as it is wide, under a flat heavy upper lid
   drawn on past the outer corner. The iris is taller than the opening, so the lid cuts it; it is dark under the lid and light
   below, with one large glint and one small. White shows only beside the iris.
-- His lids are lower and his brows straight and close to the eyes; hers are rounder, with lashes and thin arched brows.
+- Six eye styles, each with brows of its own, for either gender (`CharacterCreation.eyeStyles`). Her brows are thinner in every style.
 - Almost no nose and mouth: one small mark each. Brows take the hair colour.
 - The player picks the colours of hair, skin and eyes (`CharacterCreation.hairColors`, `skinColors`, `eyeColors`).
+
+| Eyes | What tells them apart |
+|---|---|
+| calm | Half closed under a flat lid and a straight low brow; his until he picks |
+| bright | Rounder and more open, with lashes under a high arched brow; hers until she picks |
+| sharp | Long and narrow, rising outward, the brow drawn down to the nose |
+| gentle | The outer corner hangs, and so does the brow |
+| sleepy | A lid that has almost fallen, with its fold above it |
+| cat | A wide iris with a slit, the corners drawn to a point |
 
 ## Hair
 
@@ -96,7 +105,7 @@ slightly faded; one accent (neckerchief, hem and buckle share it).
 
 - **Three tones** of the player's hair colour: dark underneath and at the nape, middle, light on top.
 - No scalp shows inside the hairline and no style floats: the surface under the hair is never more than 5 cm away (head
-  mesh units, where the head is 40 cm tall).
+  mesh units, where the head is 40 cm tall), nor less than 2 mm: closer, the skull's edges show through as pale lines.
 
 ## Shading
 
@@ -129,7 +138,8 @@ Per mesh, public placeholders and production art alike. LOD 1 is drawn from 20 m
 |---|---|---|---|---|
 | body | 2400 | 1400 | 800 | 600 |
 | outfit | 3600 | 2000 | 1000 | 700 |
-| head | 1300 | - | - | - |
+| head | 500 | - | - | - |
+| eyes | 800 | - | - | - |
 | hair | 1600 | - | - | - |
 | beard | 600 | - | - | - |
 

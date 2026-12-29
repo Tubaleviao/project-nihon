@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:6f63d09d5175267cbf6aea657fd9d5f2cb1f76e17c26e09d2d35d2410bad82fc",
+  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -67479,7 +67479,7 @@
         "tags": [
           "appearance"
         ],
-        "description": "The masculine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.",
+        "description": "The masculine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair, eyes and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.",
         "goal": "Give every new character the same readable chibi silhouette, told apart by hair and name",
         "fields": {
           "skeleton": {
@@ -67546,11 +67546,11 @@
           "eyes": {
             "name": "eyes",
             "type": "string",
-            "description": "Eyes texture identifier: textures/characters/eyes/<id>.png.raw",
+            "description": "Default eye style (CharacterCreation.eyeStyles)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": "chibi_eyes_m"
+            "defaultValue": "eyes_calm"
           },
           "eyeColor": {
             "name": "eyeColor",
@@ -67617,7 +67617,7 @@
         "tags": [
           "appearance"
         ],
-        "description": "The feminine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.",
+        "description": "The feminine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair, eyes and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.",
         "goal": "Give every new character the same readable chibi silhouette, told apart by hair and name",
         "fields": {
           "skeleton": {
@@ -67684,11 +67684,11 @@
           "eyes": {
             "name": "eyes",
             "type": "string",
-            "description": "Eyes texture identifier: textures/characters/eyes/<id>.png.raw",
+            "description": "Default eye style (CharacterCreation.eyeStyles)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
-            "defaultValue": "chibi_eyes_f"
+            "defaultValue": "eyes_bright"
           },
           "eyeColor": {
             "name": "eyeColor",
@@ -68038,7 +68038,7 @@
         "tags": [
           "creation"
         ],
-        "description": "The choices a new player makes before entering the world: a name, a gender, a hair style, and the colours of hair, skin and eyes. Gender picks a fixed chibi body preset; attributes are not chosen (every character starts at the AttributeSystem base). The host validates every field and refuses with a keyed reason.",
+        "description": "The choices a new player makes before entering the world: a name, a gender, a hair style, an eye style, and the colours of hair, skin and eyes. Gender picks a fixed chibi body preset; attributes are not chosen (every character starts at the AttributeSystem base). The host validates every field and refuses with a keyed reason.",
         "goal": "Let each player be someone recognisable from the first minute, with a name nobody else can impersonate",
         "fields": {
           "id": {
@@ -68628,7 +68628,7 @@
           "genders": {
             "name": "genders",
             "type": "json",
-            "description": "{ <gender>: { appearance } }; the appearance preset fixes body, head, eye shape and proportions. Label: creation.gender.<id>",
+            "description": "{ <gender>: { appearance } }; the appearance preset fixes body, head and proportions. Label: creation.gender.<id>",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -68765,10 +68765,38 @@
               139
             ]
           },
+          "eyeStyles": {
+            "name": "eyeStyles",
+            "type": "json",
+            "description": "{ <eyes id>: { shape } }, for either gender (Phase 405); mesh models/characters/eyes/<id>_<head>.glb.raw, icon icons/eyes/<id>.png.raw",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "eyes_calm": {
+                "shape": "calm"
+              },
+              "eyes_bright": {
+                "shape": "bright"
+              },
+              "eyes_sharp": {
+                "shape": "sharp"
+              },
+              "eyes_gentle": {
+                "shape": "gentle"
+              },
+              "eyes_sleepy": {
+                "shape": "sleepy"
+              },
+              "eyes_cat": {
+                "shape": "cat"
+              }
+            }
+          },
           "defaultCreation": {
             "name": "defaultCreation",
             "type": "json",
-            "description": "The creation a player who skips the screen gets: { gender, hair, hairColor, skinColor, eyeColor }; its skin and eyes also stand in for a character made before they could be chosen",
+            "description": "The creation a player who skips the screen gets: { gender, hair, hairColor, skinColor, eyeColor, eyes }; its skin and eye colours also stand in for a character made before they could be chosen, which has the eye style of its gender preset",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -68777,7 +68805,8 @@
               "hair": "hair_m_crop",
               "hairColor": 41,
               "skinColor": 6,
-              "eyeColor": 225
+              "eyeColor": 225,
+              "eyes": "eyes_calm"
             }
           },
           "startingKit": {
@@ -68830,6 +68859,7 @@
               "hair_color",
               "skin_color",
               "eye_color",
+              "eyes",
               "rate_limited",
               "already_created"
             ]
@@ -68839,11 +68869,11 @@
         "behaviors": {
           "create": {
             "name": "create",
-            "description": "Create a character on the host from a name, gender, hair style and the colours of hair, skin and eyes",
+            "description": "Create a character on the host from a name, gender, hair style, eye style and the colours of hair, skin and eyes",
             "rules": [
               "The name is 3–16 letters from one script group with at most one inner space, hyphen or apostrophe",
               "The name is unique per server on its skeleton (case, accents and confusable look-alikes folded) and is not reserved",
-              "The hair style belongs to the chosen gender and every colour is in its curated list",
+              "The hair style belongs to the chosen gender, the eye style is a known one and every colour is in its curated list",
               "Attributes start at the AttributeSystem base; the client sends no attribute values",
               "A refusal carries a keyed reason the client renders in its own locale"
             ],

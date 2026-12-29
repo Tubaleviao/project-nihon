@@ -14,10 +14,13 @@ const WornGear := preload("res://src/character/worn_gear.gd")
 
 const STYLE_DOC := "res://docs/art/character-style.md"
 const HEAD_KEY := "models/characters/heads/chibi_head_%s.glb.raw"
+const EYES_KEY := "models/characters/eyes/%s_chibi_head_%s.glb.raw"
 ## The scalp in head-mesh units: this high all around, and this high behind, is under the hair of every style.
 const SCALP_Y := 0.335
 const NAPE_Y := 0.12
 const MAX_HAIR_GAP := 0.05
+## Hair lies at least this far above the skull: closer, the skull's edges come through it or flicker with it.
+const MIN_HAIR_LIFT := 0.002
 const GENDERS := ["masculine", "feminine"]
 ## What a character wears in each state of the document's "Measured shape": item per slot.
 const STATES := { "plain": {}, "dressed": { "Chest": "NoviceTunic" } }
@@ -29,7 +32,8 @@ func register() -> void:
 	_run_test("character look: triangle counts are within the document's budget at every LOD, and a LOD keeps the outline (Phase 405)", _test_budgets)
 	_run_test("character look: no scalp shows under any hair style, and none floats (Phase 405)", _test_no_scalp)
 	_run_test("character look: every hair style has an outline of its own (Phase 405)", _test_hair_apart)
-	_run_test("character look: the eyes are half closed, the lid cuts the iris (Phase 405)", _test_eyes)
+	_run_test("character look: the eyes of every style are half closed, the lid cuts the iris (Phase 405)", _test_eyes)
+	_run_test("character look: every eye style is drawn on the head, and each looks unlike the others (Phase 405)", _test_eye_styles)
 	_run_test("character look: with nothing equipped a shirt and shorts, hands and feet bare; clothes dress the body (Phase 405)", _test_plain_and_dressed)
 	_run_test("character look: skin and eyes take the colours the player picked (Phase 405)", _test_colors)
 	_run_test("character look: every helmet and beard sits on the head (Phase 405)", _test_helmet_and_beard)
@@ -223,39 +227,48 @@ func _test_budgets() -> void:
 			var b := mesh.get_aabb()
 			var off := maxf((a.position - b.position).abs()[(a.position - b.position).abs().max_axis_index()], (a.end - b.end).abs()[(a.end - b.end).abs().max_axis_index()])
 			assert_true(off <= 0.04 * 0.94, "%s LOD %d keeps the outline (bounds %.3f m off)" % [key, level, off])
-	for pair in [["head", "models/characters/heads/"], ["hair", "models/characters/hair/"], ["beard", "models/characters/beards/"]]:
+	for pair in [["head", "models/characters/heads/"], ["eyes", "models/characters/eyes/"], ["hair", "models/characters/hair/"], ["beard", "models/characters/beards/"]]:
 		for key in AssetOverlay.manifest()["meshes"]:
 			if str(key).begins_with(pair[1]):
 				checked += 1
 				var n := _tris(AssetOverlay.load_mesh(key))
 				assert_true(n <= int(budget[pair[0]][0]), "%s: %d triangles, budget %s" % [key, n, budget[pair[0]][0]])
-	assert_true(checked >= 15, "two heads, twelve styles and a beard are checked (%d)" % checked)
+	assert_true(checked >= 27, "two heads, six eye styles on each, twelve hair styles and a beard are checked (%d)" % checked)
 
-## Points of the bare skull that hair must cover, with the way out of the head at each.
-func _scalp(head: Mesh) -> Array:
+## Points of the bare skull that hair must cover, with the way out of the head at each: the middle of every triangle, and
+## with `edges` points along its sides too, where the skull stands out most.
+func _scalp(head: Mesh, edges := false) -> Array:
 	var corners := _corners(head)
 	var out: Array = []
+	var seen := {}
 	for i in range(0, corners.size(), 3):
-		var p := (corners[i] + corners[i + 1] + corners[i + 2]) / 3.0
-		if absf(p.x) < 0.17 and (p.y > SCALP_Y or (p.z > 0.09 and p.y > NAPE_Y)):
-			out.append([p, (p - Vector3(0.0, minf(p.y, 0.20), 0.01)).normalized()])
+		var points: Array = [(corners[i] + corners[i + 1] + corners[i + 2]) / 3.0]
+		if edges:
+			for side in 3:
+				for t in [0.0, 0.25, 0.5, 0.75]:
+					points.append(corners[i + side].lerp(corners[i + (side + 1) % 3], t))
+		for p: Vector3 in points:
+			var at := p.snappedf(0.0005)
+			if not seen.has(at) and absf(p.x) < 0.17 and p.y < 0.399 and (p.y > SCALP_Y or (p.z > 0.09 and p.y > NAPE_Y)):
+				seen[at] = true
+				out.append([p, (p - Vector3(0.0, minf(p.y, 0.20), 0.01)).normalized()])
 	return out
 
 func _test_no_scalp() -> void:
 	for tag in ["m", "f"]:
 		var head := AssetOverlay.load_mesh(HEAD_KEY % tag)
-		var scalp := _scalp(head)
-		assert_true(scalp.size() >= 40, "the skull is sampled (%d points)" % scalp.size())
+		var scalp := _scalp(head, true)
+		assert_true(scalp.size() >= 150, "the skull is sampled (%d points)" % scalp.size())
 		for id in CreationRules.data().get("hairStyles"):
 			var hair := _corners(AssetOverlay.load_mesh(AvatarBuilder.hair_key(str(id))))   # both anchors are at the same height
 			var bare := 0
 			var far := 0.0
 			for s in scalp:
-				var d := _hit(hair, s[0] - s[1] * 0.004, s[1])
+				var d := _hit(hair, s[0] + s[1] * MIN_HAIR_LIFT, s[1])
 				if is_inf(d):
 					bare += 1
 				else:
-					far = maxf(far, d - 0.004)
+					far = maxf(far, d + MIN_HAIR_LIFT)
 			assert_eq(bare, 0, "%s on head %s: no bare scalp" % [id, tag])
 			assert_true(far <= MAX_HAIR_GAP, "%s on head %s: the hair lies within %.3f m of the scalp" % [id, tag, far])
 
@@ -294,25 +307,60 @@ func _test_hair_apart() -> void:
 
 func _test_eyes() -> void:
 	const OPEN_MAX := 0.65   # the document's "Head and face"
-	for tag in ["m", "f"]:
-		var arrays := AssetOverlay.load_mesh(HEAD_KEY % tag).surface_get_arrays(0)
-		var white := AABB()
-		var iris := AABB()
-		var seen := [false, false]
-		for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
-			var p: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
-			var c: Color = arrays[Mesh.ARRAY_COLOR][i]
-			if p.x < 0.0:
-				continue   # one eye of the two
-			if c.a < 0.1 and c.g > 0.8:   # its own light colour: the white and the glints on it
-				white = white.expand(p) if seen[0] else AABB(p, Vector3.ZERO)
-				seen[0] = true
-			elif c.a > 0.2 and c.a < 0.3:   # tinted by the eye colour
-				iris = iris.expand(p) if seen[1] else AABB(p, Vector3.ZERO)
-				seen[1] = true
-		assert_true(seen[0] and seen[1], "head %s has eyes with an iris in the eye colour" % tag)
-		assert_true(white.size.y <= white.size.x * OPEN_MAX, "head %s: the eye is %.3f high and %.3f wide" % [tag, white.size.y, white.size.x])
-		assert_true(iris.end.y > white.end.y - 0.004 and iris.size.x < white.size.x * 0.7, "head %s: the lid cuts the iris, with white beside it" % tag)
+	for id: String in CreationRules.eye_options():
+		for tag in ["m", "f"]:
+			var arrays := AssetOverlay.load_mesh(EYES_KEY % [id, tag]).surface_get_arrays(0)
+			var white := AABB()
+			var iris := AABB()
+			var seen := [false, false]
+			for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+				var p: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+				var c: Color = arrays[Mesh.ARRAY_COLOR][i]
+				if p.x < 0.0:
+					continue   # one eye of the two
+				if c.a < 0.1 and c.g > 0.8:   # its own light colour: the white and the glints on it
+					white = white.expand(p) if seen[0] else AABB(p, Vector3.ZERO)
+					seen[0] = true
+				elif c.a > 0.2 and c.a < 0.3:   # tinted by the eye colour
+					iris = iris.expand(p) if seen[1] else AABB(p, Vector3.ZERO)
+					seen[1] = true
+			assert_true(seen[0] and seen[1], "%s on head %s has an iris in the eye colour" % [id, tag])
+			assert_true(white.size.y <= white.size.x * OPEN_MAX, "%s on head %s: the eye is %.3f high and %.3f wide" % [id, tag, white.size.y, white.size.x])
+			# The white reaches up to a raised outer corner, over the lid at the iris: a slanted eye may differ by that much.
+			assert_true(iris.end.y > white.end.y - 0.013 and iris.size.x < white.size.x * 0.7, "%s on head %s: the lid cuts the iris, with white beside it" % [id, tag])
+
+func _test_eye_styles() -> void:
+	var ch := _slice()
+	var ids := CreationRules.eye_options()
+	assert_eq(ids.size(), 6, "six eye styles")
+	for g in GENDERS:
+		var look := { "name": "Look", "gender": g, "hair": str(HAIR[g]), "hairColor": 41 }
+		var plain := _scene(ch, ch.build_player_body(look, Vector3.ZERO)).find_child(AvatarBuilder.EYES_NODE, true, false) as MeshInstance3D
+		assert_true(plain != null, "%s: a look without an eye style has eyes" % g)
+		var faces: Array = []
+		for id: String in ids:
+			var iid := ch.build_player_body(look.merged({ "eyes": id }), Vector3.ZERO)
+			var scene := _scene(ch, iid)
+			var head := scene.find_child(AvatarBuilder.HEAD_NODE, true, false) as MeshInstance3D
+			var drawn := scene.find_children(AvatarBuilder.EYES_NODE, "MeshInstance3D", true, false)
+			assert_eq(drawn.size(), 1, "%s with %s has one pair of eyes" % [g, id])
+			var eyes := drawn[0] as MeshInstance3D
+			assert_eq(eyes.transform, head.transform, "they move and scale with the head")
+			assert_true(eyes.get_parent() == head.get_parent(), "on the same bone")
+			var skin := _corners(head.mesh)
+			var points: PackedVector3Array = eyes.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var off := 0.0
+			for p in points:
+				off = maxf(off, absf(p.z - (_hit(skin, Vector3(p.x, p.y, -1.0), Vector3(0, 0, 1)) - 1.0)))
+			assert_true(off < 0.02, "%s lies on the face of %s (at most %.3f m from the skin)" % [id, g, off])
+			assert_false(faces.has(points), "%s is not another style again" % id)
+			faces.append(points)
+			if id == CreationRules.default_eyes(g):
+				assert_eq(points, plain.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], "%s: without a choice they are the preset's" % g)
+			ch.remove_character(iid)
+	assert_eq(AvatarBuilder.eyes_key({ "eyes": "eyes_no_such" }, HEAD_KEY % "m"), EYES_KEY % [CreationRules.default_choice()["eyes"], "m"], "an unknown style is drawn as the default, not as a blank face")
+	assert_eq(AvatarBuilder.eyes_key({ "eyes": ids[0] }, "models/characters/heads/no_such_head.glb.raw"), "", "a head without eyes of its size gets none")
+	ch.free()
 
 func _test_plain_and_dressed() -> void:
 	var ch := _slice()
@@ -359,9 +407,10 @@ func _test_colors() -> void:
 		var iid := ch.build_player_body(look, Vector3.ZERO)
 		var scene := _scene(ch, iid)
 		var head := scene.find_child(AvatarBuilder.HEAD_NODE, true, false) as MeshInstance3D
+		var eyes := scene.find_child(AvatarBuilder.EYES_NODE, true, false) as MeshInstance3D
 		for node: MeshInstance3D in [head, _skinned(scene)]:
 			assert_eq(node.get_instance_shader_parameter("base_index"), 40, "%s: %s has the skin colour" % [g, node.name])
-		assert_eq(head.get_instance_shader_parameter("secondary_index"), 157, "%s: the iris has the eye colour" % g)
+		assert_eq([eyes.get_instance_shader_parameter("secondary_index"), eyes.get_instance_shader_parameter("primary_index")], [157, 41], "%s: the iris has the eye colour, the brows the hair's" % g)
 		# In clothes the hands are gloved and the face is not: the colour stays on the same node.
 		ch.apply_equipment(iid, "Chest", "NoviceTunic")
 		assert_eq(_skinned(scene).get_instance_shader_parameter("base_index"), 40, "%s: and keeps it when dressed" % g)

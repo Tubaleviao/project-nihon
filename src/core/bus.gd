@@ -1198,7 +1198,7 @@ signal carry_state_synced(carrying: bool, speed_factor: float)
 # Character creation (Phase 181)
 # ---------------------------------------------------------------------------
 
-## One creation ACTION from a player: `action` is "create" (with `creation` = { name, gender, hair, hairColor, skinColor, eyeColor })
+## One creation ACTION from a player: `action` is "create" (with `creation` = { name, gender, hair, hairColor, skinColor, eyeColor, eyes })
 ## or "skip" (keep the default look and the handle). CLIENT -> host: emitted with an empty player_id and
 ## forwarded; the host re-emits it under the identity bound to that connection, so a client can only create
 ## its OWN character. The host validates every field and the rate.
@@ -1231,6 +1231,6 @@ signal character_chosen(character_id: String)
 ## Host: a player's name or creation look changed. Networking scopes it to the peers whose AOI holds the player.
 signal player_look_changed(player_id: String, look: Dictionary)
 
-## Client: the host sent another peer's look ({ name } or { name, gender, hair, hairColor, skinColor, eyeColor }), named by its owner's
+## Client: the host sent another peer's look ({ name } or { name, gender, hair, hairColor, skinColor, eyeColor, eyes }), named by its owner's
 ## peer id. The avatar is rebuilt from it and its nameplate shows the name.
 signal peer_look_synced(peer_id: int, look: Dictionary)

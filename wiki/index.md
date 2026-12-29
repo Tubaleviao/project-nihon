@@ -44,7 +44,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 
 ## Creation
 
-- [CharacterCreation](entities/charactercreation.md) — The choices a new player makes before entering the world: a name, a gender, a hair style, and the colours of hair, skin and eyes
+- [CharacterCreation](entities/charactercreation.md) — The choices a new player makes before entering the world: a name, a gender, a hair style, an eye style, and the colours of hair, skin and eyes
 
 ## Creature
 

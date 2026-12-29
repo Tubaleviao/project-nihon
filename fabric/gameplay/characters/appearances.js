@@ -21,14 +21,14 @@ const CHIBI_PROPORTIONS = { height: 0.8, bodyMass: 1.1, shoulderWidth: 1.0, armL
 // The head-to-height ratio a chibi rig must keep (head height / total height, placeholder landmarks).
 const CHIBI_RANGE = { min: 0.22, max: 0.28 }
 
-// A creation gender preset (Phase 180): body, head, eye shape and proportions are fixed by the gender;
-// hair and the colours of hair, skin and eyes come from the player's creation. `hair` here is the default for the preset.
+// A creation gender preset (Phase 180): body, head and proportions are fixed by the gender; hair, eyes and the colours of
+// hair, skin and eyes come from the player's creation. `hair` and `eyes` here are the defaults for the preset.
 function novicePreset({ gender, body, head, eyes, hair, proportions }) {
   return defineEntity({
     tags: ['appearance'],
     description:
       `The ${gender} character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. ` +
-      'The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.',
+      'The player picks hair, eyes and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.',
     goal: 'Give every new character the same readable chibi silhouette, told apart by hair and name',
     fields: {
       skeleton: { type: 'string', description: 'Skeleton key in GameData.SKELETONS', defaultValue: 'HumanoidSkeleton' },
@@ -37,7 +37,7 @@ function novicePreset({ gender, body, head, eyes, hair, proportions }) {
       proportions: { type: 'json', description: 'Body proportion multipliers (§8, chibi preset)', defaultValue: proportions },
       skinColor: { type: 'integer', description: 'Default skin colour (CharacterCreation.skinColors)', defaultValue: 6 },
       head: { type: 'string', description: 'Head mesh identifier: models/characters/heads/<id>.glb.raw', defaultValue: head },
-      eyes: { type: 'string', description: 'Eyes texture identifier: textures/characters/eyes/<id>.png.raw', defaultValue: eyes },
+      eyes: { type: 'string', description: 'Default eye style (CharacterCreation.eyeStyles)', defaultValue: eyes },
       eyeColor: { type: 'integer', description: 'Default eye colour (CharacterCreation.eyeColors)', defaultValue: 225 },
       hair: { type: 'string', description: 'Default hair style (CharacterCreation.hairStyles)', defaultValue: hair },
       hairColor: { type: 'integer', description: 'Default hair colour (CharacterCreation.hairColors)', defaultValue: 41 },
@@ -56,13 +56,13 @@ function novicePreset({ gender, body, head, eyes, hair, proportions }) {
 module.exports = {
 
   NoviceMasculine: novicePreset({
-    gender: 'masculine', body: 'chibi_body_m', head: 'chibi_head_m', eyes: 'chibi_eyes_m', hair: 'hair_m_crop',
+    gender: 'masculine', body: 'chibi_body_m', head: 'chibi_head_m', eyes: 'eyes_calm', hair: 'hair_m_crop',
     // Phase 286: broader than the shared chibi base, so the two bodies read apart at gameplay distance.
     proportions: { ...CHIBI_PROPORTIONS, height: 0.85, shoulderWidth: 1.1 },
   }),
 
   NoviceFeminine: novicePreset({
-    gender: 'feminine', body: 'chibi_body_f', head: 'chibi_head_f', eyes: 'chibi_eyes_f', hair: 'hair_f_bob',
+    gender: 'feminine', body: 'chibi_body_f', head: 'chibi_head_f', eyes: 'eyes_bright', hair: 'hair_f_bob',
     proportions: { ...CHIBI_PROPORTIONS, height: 0.75, bodyMass: 1.05, shoulderWidth: 0.9 },
   }),
 

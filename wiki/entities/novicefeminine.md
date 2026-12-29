@@ -7,7 +7,7 @@ title: "NoviceFeminine"
 
 `appearance`
 
-The feminine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.
+The feminine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare. The player picks hair, eyes and the colours of hair, skin and eyes on top of it (CharacterCreation); everything else is fixed.
 
 > Give every new character the same readable chibi silhouette, told apart by hair and name
 
@@ -21,7 +21,7 @@ The feminine character-creation preset: a chibi body in a white shirt and shorts
 | proportions | json | Body proportion multipliers (§8, chibi preset) |
 | skinColor | integer | Default skin colour (CharacterCreation.skinColors) |
 | head | string | Head mesh identifier: models/characters/heads/<id>.glb.raw |
-| eyes | string | Eyes texture identifier: textures/characters/eyes/<id>.png.raw |
+| eyes | string | Default eye style (CharacterCreation.eyeStyles) |
 | eyeColor | integer | Default eye colour (CharacterCreation.eyeColors) |
 | hair | string | Default hair style (CharacterCreation.hairStyles) |
 | hairColor | integer | Default hair colour (CharacterCreation.hairColors) |

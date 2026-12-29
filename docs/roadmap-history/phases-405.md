@@ -59,6 +59,16 @@ round, a very simple look without equipment, and a choice of skin and eye colour
   host, saved with the character and seen by others. A character made earlier has the default ones, and there is no way to
   change them later.
 
+**After the second review (2026-12-29).** The owner asked for eye styles to pick from, and saw pale lines on the back of the
+mohawk's head.
+
+- **Eye styles:** six, each with its own brows, for either gender (`CharacterCreation.eyeStyles`): calm, bright, sharp, gentle, sleepy and
+  cat. Eyes are a mesh of their own on the head bone (`models/characters/eyes/<eyes>_<head>.glb.raw`), picked by icon on the creation
+  screen, checked by the host, saved and seen by others like the hair. A character made earlier has its gender's first ones.
+  A pack whose head has a face of its own shows that face, whatever the style, until it ships eyes too (Phase A86).
+- **Mohawk:** the shaved sides lay so close to the skull that its edges came through. They are thicker, and the suite now
+  checks the skull's edges, not only the middle of its triangles, with 2 mm to spare.
+
 ## Tasks
 
 - **Style document first.** `docs/art/character-style.md` gets the points above as measurable rules: heads tall, waist to hip

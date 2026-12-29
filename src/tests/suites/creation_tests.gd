@@ -55,11 +55,13 @@ func _test_parts_resolve() -> void:
 		var app := CreationRules.preset(str(g))
 		var body := "models/characters/bodies/%s.glb.raw" % app.get("body")
 		var head := "models/characters/heads/%s.glb.raw" % app.get("head")
-		var eyes := "textures/characters/eyes/%s.png.raw" % app.get("eyes")
-		for key in [body, head, eyes]:
+		assert_true(CreationRules.eye_options().has(str(app.get("eyes"))), "%s preset's eyes are an eye style" % g)
+		for id in CreationRules.eye_options():
+			var eyes := "models/characters/eyes/%s_%s.glb.raw" % [id, app.get("head")]
+			assert_true(_exists(eyes) and AssetOverlay.has_key("meshes", eyes), "eyes %s have a public mesh on the head of %s" % [id, g])
+		for key in [body, head]:
 			assert_true(_exists(key), "%s: %s has a public placeholder" % [g, key])
 		assert_true(AssetOverlay.has_key("meshes", body) and AssetOverlay.has_key("animations", body), "%s body is in the manifest" % g)
-		assert_true(AssetOverlay.load_texture(eyes) != null, "%s eyes decode" % g)
 		for sheet in CharacterMaterial.body_sheet_keys(str(app.get("body"))):
 			assert_true(_exists(sheet) and AssetOverlay.has_key("textures", sheet), "%s body sheet %s is public and in the manifest" % [g, sheet])
 			var tex := AssetOverlay.load_texture(sheet)
@@ -79,6 +81,11 @@ func _test_hair_icons() -> void:
 		assert_true(_exists(key) and AssetOverlay.has_key("textures", key), "hair %s has an icon" % id)
 		var tex := AssetOverlay.load_texture(key)
 		assert_true(tex != null and tex.get_width() == 32, "hair %s icon is 32x32" % id)
+	for id in CreationRules.eye_options():
+		var key := "icons/eyes/%s.png.raw" % id
+		assert_true(_exists(key) and AssetOverlay.has_key("textures", key), "eyes %s have an icon" % id)
+		var tex := AssetOverlay.load_texture(key)
+		assert_true(tex != null and tex.get_width() == 32, "eyes %s icon is 32x32" % id)
 
 
 func _test_names_accepted() -> void:
@@ -140,10 +147,18 @@ func _test_choices_refused() -> void:
 		for wrong in [-1, 256, "6", 6.5, NAN, true, []]:
 			assert_eq(CreationRules.choice_refusal(ok.merged({ f[0]: wrong }, true)), f[2], "%s %s is refused" % [f[0], wrong])
 			assert_eq(CreationRules.choice_refusal(CreationRules.intent_fields(ok.merged({ f[0]: wrong }, true))), f[2], "%s %s on the wire too" % [f[0], wrong])
-	# A character from before Phase 405 carries no skin or eye colour: it is accepted and gets the default's.
+	for gender in CreationRules.genders():
+		var c := ok.merged({ "gender": gender, "hair": CreationRules.hair_options(gender)[0] }, true)
+		for id in CreationRules.eye_options():
+			assert_eq(CreationRules.choice_refusal(c.merged({ "eyes": id })), "", "%s may have %s" % [gender, id])
+		assert_eq(CreationRules.with_later(c)["eyes"], str(CreationRules.preset(gender).get("eyes")), "%s without an eye style has the preset's" % gender)
+	for wrong in ["", "eyes_none", "calm", 3, true, [], ["eyes_calm"], { "eyes_calm": 1 }, "eyes_calm".repeat(100)]:
+		assert_eq(CreationRules.choice_refusal(ok.merged({ "eyes": wrong })), "eyes", "eyes %s are refused" % str(wrong).left(20))
+		assert_eq(CreationRules.choice_refusal(CreationRules.intent_fields(ok.merged({ "eyes": wrong }))), "eyes", "eyes %s on the wire too" % str(wrong).left(20))
+	# A character from before Phase 405 carries no skin or eye colour and no eye style: it is accepted and gets the default's.
 	var old := CreationRules.sanitize_state(ok.merged({ "name": "Alice", "state": "created" }))
 	assert_true(CreationRules.is_created(old), "an old record is still a created character")
-	assert_eq([old["skinColor"], old["eyeColor"]], [6, 225], "with the default skin and eyes")
+	assert_eq([old["skinColor"], old["eyeColor"], old["eyes"]], [6, 225, "eyes_calm"], "with the default skin and eyes")
 	assert_eq(CreationRules.choice_refusal(ok.merged({ "hairColor": "33" }, true)), "hair_color", "a string colour is refused")
 	assert_eq(CreationRules.choice_refusal(ok.merged({ "hairColor": 33.5 }, true)), "hair_color", "a fractional colour is refused")
 	assert_eq(CreationRules.creation_refusal(ok.merged({ "name": "Al" }, true)), "name_length", "the name is checked first")

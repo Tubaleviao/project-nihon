@@ -10,6 +10,7 @@ extends Resource
 @export var hairColors: Array
 @export var skinColors: Array
 @export var eyeColors: Array
+@export var eyeStyles: Dictionary
 @export var defaultCreation: Dictionary
 @export var startingKit: Array
 @export var proportionPreset: String

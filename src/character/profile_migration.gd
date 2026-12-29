@@ -72,7 +72,7 @@ static func migrate_world(world_dir: String, root: String = PROFILES_ROOT, by_na
 			var last := int(played.get(c, 0)) if (played.get(c, 0) is int or played.get(c, 0) is float) else 0
 			profile = { "id": ProfileStore.mint_id(), "name": str(state["name"]),
 				"gender": str(state["gender"]), "hair": str(state["hair"]), "hairColor": int(state["hairColor"]),
-				"skinColor": int(state["skinColor"]), "eyeColor": int(state["eyeColor"]),
+				"skinColor": int(state["skinColor"]), "eyeColor": int(state["eyeColor"]), "eyes": str(state["eyes"]),
 				"created": now, "last_played": last if last > 0 else now }
 			if not _write_profile(root, profile, c):
 				continue

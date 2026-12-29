@@ -18,6 +18,9 @@ const HEAD_BONE := "Head"
 ## Phase 286: the body type's own meshes on the shared skeleton and clips.
 const BODY_KEY_FORMAT := "models/characters/bodies/%s.glb.raw"
 const HEAD_KEY_FORMAT := "models/characters/heads/%s.glb.raw"
+## Phase 405: an eye style's mesh for one head (`<eyes>_<head>`): the eyes with their brows, in the head's own space.
+const EYES_KEY_FORMAT := "models/characters/eyes/%s_%s.glb.raw"
+const EYES_NODE := "Eyes"
 ## Phase 405: a beard's mesh, on the same anchor as the hair.
 const BEARD_KEY_FORMAT := "models/characters/beards/%s.glb.raw"
 const BEARD_NODE := "Beard"
@@ -58,13 +61,26 @@ static func head_key(appearance: Dictionary) -> String:
 	var key := HEAD_KEY_FORMAT % head
 	return key if head != "" and AssetOverlay.has_key("meshes", key) else ""
 
+## Phase 405 — the manifest key of the eyes an appearance has on the head mesh `head` (a `head_key`), "" when there are none
+## to draw. A style without a mesh is drawn as the default one, so no head is left blank. A pack's head has a face of its own
+## until the pack has eyes too: the public ones would lie in or over it.
+static func eyes_key(appearance: Dictionary, head: String) -> String:
+	var on := head.get_file().trim_suffix(".glb.raw")
+	var key := EYES_KEY_FORMAT % [str(appearance.get("eyes", "")), on]
+	if not AssetOverlay.has_key("meshes", key):
+		key = EYES_KEY_FORMAT % [str(CreationRules.default_choice().get("eyes", "")), on]
+	if not AssetOverlay.has_key("meshes", key) or (AssetOverlay.is_overridden(head) and not AssetOverlay.is_overridden(key)):
+		return ""
+	return key
+
 ## Name a loaded rig scene and note on it what the views need: its key, and whether its head is a mesh of its own.
 static func mark_rig(scene: Node3D, key: String) -> void:
 	scene.name = "RigScene"
 	scene.set_meta(RigLod.KEY_META, key)
 	scene.set_meta(OWN_HEAD_META, is_body_key(key))
 
-## Put the appearance's head mesh on the Head bone of a rig scene marked `own_head`. Returns the mesh node or null.
+## Put the appearance's head mesh, with its eyes, on the Head bone of a rig scene marked `own_head`. Returns the head's
+## mesh node or null.
 static func attach_head(rig_scene: Node3D, appearance: Dictionary) -> MeshInstance3D:
 	for old in rig_scene.find_children(HEAD_SOCKET, "BoneAttachment3D", true, false):
 		old.get_parent().remove_child(old)
@@ -86,6 +102,14 @@ static func attach_head(rig_scene: Node3D, appearance: Dictionary) -> MeshInstan
 	socket.bone_name = HEAD_BONE
 	skeleton.add_child(socket)
 	socket.add_child(node)
+	var eyes_at := eyes_key(appearance, key)
+	var eyes_mesh: Mesh = AssetOverlay.load_mesh(eyes_at) if eyes_at != "" else null
+	if eyes_mesh != null:
+		var eyes := MeshInstance3D.new()
+		eyes.name = EYES_NODE
+		eyes.mesh = eyes_mesh
+		eyes.transform = node.transform
+		socket.add_child(eyes)
 	return node
 
 ## Phase 379 — the scale that gives the figure the fabric's head-to-height ratio, whatever size the mesh was made at.

@@ -29,7 +29,7 @@ var hello_host_key: String = ""
 const PlayerKey := preload("res://src/networking/player_key.gd")
 const JoinAuth := preload("res://src/networking/join_auth.gd")
 var player_key: Dictionary = {}
-## Phase 364 — client: the menu's character profile ({ id, name, gender, hair, hairColor, skinColor, eyeColor }; {} for none). The join
+## Phase 364 — client: the menu's character profile ({ id, name, gender, hair, hairColor, skinColor, eyeColor, eyes }; {} for none). The join
 ## intent carries it (the host maps it to one of this account's characters there) and presents its deltas.
 var profile: Dictionary = {}
 var legacy_id: String = ""
@@ -1176,9 +1176,9 @@ func join_profile() -> Dictionary:
 		return {}
 	var out := { "id": str(profile.get("id", "")), "name": str(profile.get("name", "")), "gender": str(profile.get("gender", "")),
 		"hair": str(profile.get("hair", "")), "hairColor": int(profile.get("hairColor", -1)) }
-	for field: String in sl.CreationRules.LATER_COLORS:
+	for field: String in sl.CreationRules.LATER_FIELDS:
 		if profile.has(field):
-			out[field] = int(profile[field])
+			out[field] = str(profile[field]) if field == "eyes" else int(profile[field])
 	return out
 
 ## Phase 226 — client: the list chose a character; the join goes on with it.

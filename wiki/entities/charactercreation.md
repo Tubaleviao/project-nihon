@@ -7,7 +7,7 @@ title: "CharacterCreation"
 
 `creation`
 
-The choices a new player makes before entering the world: a name, a gender, a hair style, and the colours of hair, skin and eyes. Gender picks a fixed chibi body preset; attributes are not chosen (every character starts at the AttributeSystem base). The host validates every field and refuses with a keyed reason.
+The choices a new player makes before entering the world: a name, a gender, a hair style, an eye style, and the colours of hair, skin and eyes. Gender picks a fixed chibi body preset; attributes are not chosen (every character starts at the AttributeSystem base). The host validates every field and refuses with a keyed reason.
 
 > Let each player be someone recognisable from the first minute, with a name nobody else can impersonate
 
@@ -16,12 +16,13 @@ The choices a new player makes before entering the world: a name, a gender, a ha
 | Field | Type | Description |
 | ----- | ---- | ----------- |
 | name | json | Name rule: { minLength, maxLength, maxSeparators, maxMarksPerLetter, separators, combining, scripts: { <group>: [[lo, hi]] }, reserved, confusables, confusableSequences, accentFold }; uniqueness is per server on the TR39-style skeleton |
-| genders | json | { <gender>: { appearance } }; the appearance preset fixes body, head, eye shape and proportions. Label: creation.gender.<id> |
+| genders | json | { <gender>: { appearance } }; the appearance preset fixes body, head and proportions. Label: creation.gender.<id> |
 | hairStyles | json | { <hair id>: { gender, shape } }; mesh models/characters/hair/<id>.glb.raw, icon icons/hair/<id>.png.raw |
 | hairColors | json | Curated hair colours as DefaultPalette indices |
 | skinColors | json | Curated skin colours as DefaultPalette indices, light to dark (Phase 405) |
 | eyeColors | json | Curated eye colours as DefaultPalette indices (Phase 405) |
-| defaultCreation | json | The creation a player who skips the screen gets: { gender, hair, hairColor, skinColor, eyeColor }; its skin and eyes also stand in for a character made before they could be chosen |
+| eyeStyles | json | { <eyes id>: { shape } }, for either gender (Phase 405); mesh models/characters/eyes/<id>_<head>.glb.raw, icon icons/eyes/<id>.png.raw |
+| defaultCreation | json | The creation a player who skips the screen gets: { gender, hair, hairColor, skinColor, eyeColor, eyes }; its skin and eye colours also stand in for a character made before they could be chosen, which has the eye style of its gender preset |
 | startingKit | json | Items given once at creation: [{ item, quantity, equip }]; empty in the shipped game (Phase 262), a server rule may fill it |
 | proportionPreset | string | Body proportion preset both gender presets use |
 | headRatio | json | Allowed head-to-height ratio of a created rig: { min, max } |
@@ -31,12 +32,12 @@ The choices a new player makes before entering the world: a name, a gender, a ha
 
 ### create
 
-Create a character on the host from a name, gender, hair style and the colours of hair, skin and eyes
+Create a character on the host from a name, gender, hair style, eye style and the colours of hair, skin and eyes
 
 **Conditions:**
 - The name is 3–16 letters from one script group with at most one inner space, hyphen or apostrophe
 - The name is unique per server on its skeleton (case, accents and confusable look-alikes folded) and is not reserved
-- The hair style belongs to the chosen gender and every colour is in its curated list
+- The hair style belongs to the chosen gender, the eye style is a known one and every colour is in its curated list
 - Attributes start at the AttributeSystem base; the client sends no attribute values
 - A refusal carries a keyed reason the client renders in its own locale
 
