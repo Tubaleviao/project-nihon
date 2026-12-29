@@ -403,6 +403,8 @@ func invite(actor: String, target: String) -> String:
 	if (c["members"] as Dictionary).size() >= _member_cap():
 		return "full"
 	invites[target] = float(now_sec.call())
+	_prune_inviters(c)
+	(c.get_or_add("inviters", {}) as Dictionary)[target] = pid   # Phase 342: who the join is credited to
 	_changed(id)
 	return ""
 
@@ -421,6 +423,13 @@ func uninvite(actor: String, target: String) -> String:
 	_dirty_players[target] = true
 	_changed(id)
 	return ""
+
+## Phase 342 — `inviters` ({ invited: inviter }) holds nobody whose invite is gone.
+static func _prune_inviters(c: Dictionary) -> void:
+	var by: Dictionary = c.get("inviters", {})
+	for p: String in by.keys():
+		if not (c["invites"] as Dictionary).has(p):
+			by.erase(p)
 
 ## Drop the invites of `c` older than the invite lifetime. True when one lapsed.
 func _lapse_invites(c: Dictionary, now: float) -> bool:
@@ -449,11 +458,15 @@ func join(player_id: String, id: String) -> String:
 		return "not_invited"
 	if (c["members"] as Dictionary).size() >= _member_cap():
 		return "full"
+	var inviter := str((c.get("inviters", {}) as Dictionary).get(pid, ""))
 	(c["invites"] as Dictionary).erase(pid)
 	c["members"][pid] = "member"
 	_member_of[pid] = id
 	_drop_invites_of(pid)
+	_prune_inviters(c)
 	_changed(id)
+	if inviter != "":
+		GameBus.clan_recruited.emit(id, pid, inviter)
 	return ""
 
 ## A player turns an invite down.
@@ -770,6 +783,13 @@ func from_data(data: Variant) -> void:
 		_add_clan(id, { "id": id, "name": cname, "name_n": name_n, "founder": founder, "members": members,
 			"invites": invites, "created": float(c.get("created", 0.0)) if is_finite(float(c.get("created", 0.0))) else 0.0,
 			"settlement": str(c.get("settlement", "")).left(64) })
+		# Phase 342 — who sent each invite; one saved before it credits nobody.
+		var by: Variant = c.get("inviters", null)
+		var inviters := {}
+		for p: String in invites:
+			if by is Dictionary and by.get(p) is String:
+				inviters[p] = str(by[p]).left(64)
+		_clans[id]["inviters"] = inviters
 		# Phase 210 — the tier last given, so a load whose buildings score the same tells no one again. The score
 		# is the structure index's, sent again once the index loads.
 		var tier: Variant = c.get("tier", null)

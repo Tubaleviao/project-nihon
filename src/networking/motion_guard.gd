@@ -80,7 +80,7 @@ func note_joined(peer: int, pos: Vector3) -> void:
 	teleport_arrivals[peer] = { "pos": pos, "msec": Time.get_ticks_msec(), "pullback": false, "slack": JOIN_SLACK_M }   # the first report from it is an arrival
 
 func forget(peer: int) -> void:
-	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec, _rejoined, _nudged_msec, _hang]:
+	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec, _rejoined, _nudged_msec, _hang, jumps]:
 		d.erase(peer)
 
 ## The position the host accepts for `peer` instead of its report at `pos`, or null when the report stands. A refused
@@ -157,6 +157,8 @@ func _pull_back(sl: Node, peer: int, accepted: Vector3) -> void:
 		# Phase 235 — the pull-back's own arrival is not a fresh start: the ledger keeps judging it.
 		note_teleport(peer, back, true)
 var _pulled_msec: Dictionary = {}
+## Phase 342 — peer -> how many arrivals that were no travel (a host teleport, a respawn) stood. The body is elsewhere since.
+var jumps: Dictionary = {}
 
 ## The place `peer` may appear at by itself that `pos` is at, else null.
 func _known_place(peer: int, pos: Vector3) -> Variant:
@@ -192,6 +194,7 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 		var target: Vector3 = pending["pos"]
 		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
 			teleport_arrivals.erase(peer)
+			jumps[peer] = int(jumps.get(peer, 0)) + 1
 			speed_ledger.erase(peer)
 			_hang.erase(peer)
 			_ceiling[peer] = target.y + float(pending.get("slack", RISE_M))   # the height of the old place does not come along
@@ -216,6 +219,7 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 		var place: Variant = _known_place(peer, pos)
 		if place != null:
 			clock[peer] = now
+			jumps[peer] = int(jumps.get(peer, 0)) + 1
 			if place_used.is_valid():
 				place_used.call(peer)
 			teleport_arrivals.erase(peer)   # a death push's landing, never reported by the dead body, is no way back

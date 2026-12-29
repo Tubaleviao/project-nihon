@@ -7,7 +7,7 @@ title: "WorkSkills"
 
 `world-system`
 
-Which skill each kind of work grows, and by how much: crafting in each domain, gathering each family of material, plants and carcasses, building, dismantling, repairing and picking locks. The XP goes to the worker alone; nothing a member does is progress for a clan.
+Which skill each kind of work grows, and by how much: crafting in each domain, gathering each family of material, plants and carcasses, building, dismantling, repairing, picking locks, exploring, sailing, trading and leading. The XP goes to the worker alone; nothing a member does is progress for a clan.
 
 > Make a specialty the result of how someone plays (SkillsGrowFromWork, Phase 203)
 
@@ -15,7 +15,7 @@ Which skill each kind of work grows, and by how much: crafting in each domain, g
 
 | Field | Type | Description |
 | ----- | ---- | ----------- |
-| rules | json | Work table: { craft: { <domain>: { skill, xp } }, gather: { <family>: { skill, xp } }, build, dismantle, repair, lockpick } (validated at fabric load) |
+| rules | json | Work table: { craft: { <domain>: { skill, xp } }, gather: { <family>: { skill, xp } }, build, dismantle, repair, lockpick, pave, and with a cap each discover, voyage, trade, lead } (validated at fabric load) |
 | curves | json | XP curves of the skills added in Phase 203: { <skill>: { levelCap, xpToLevel } } |
 | tiers | json | Phase 207 review — cumulative XP in a skill at which each tier is reached: { novice: 0, apprentice, journeyman, expert, master } |
 | families | json | Phase 207 — each material's gather family { <material>: metal \| stone \| wood \| soil }, derived from the material files |

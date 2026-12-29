@@ -15,6 +15,7 @@ extends "res://src/tests/test_support.gd"
 ## fails the run when one exists on disk but is missing from this list).
 const SUITES: Array[String] = [
 	"res://src/tests/suites/bounded_state_tests.gd",
+	"res://src/tests/suites/deeds_tests.gd",
 	"res://src/tests/suites/dig_brush_tests.gd",
 	"res://src/tests/suites/backup_tests.gd",
 	"res://src/tests/suites/backup_review_tests.gd",   # #930

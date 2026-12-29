@@ -1194,6 +1194,10 @@ ui.work.dismantle,dismantling,desmontar
 ui.work.repair,repairing,reparar
 ui.work.lockpick,picking locks,arrombar fechaduras
 ui.work.pave,paving roads,pavimentar estradas
+ui.work.discover,travelling into new places,viajar para lugares novos
+ui.work.voyage,steering a boat,pilotar um barco
+ui.work.trade,trading and selling at the market,negociar e vender no mercado
+ui.work.lead,recruiting for a clan and getting proposals approved,recrutar para um clã e ter propostas aprovadas
 ui.work.combat.hit,landing hits on creatures,acertar golpes em criaturas
 ui.work.combat.shield,taking hits in a shield,aparar golpes com um escudo
 ui.title_unlocked_toast,New title: {0}. Pick it in the Character window.,Novo título: {0}. Escolha-o na janela do Personagem.

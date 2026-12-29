@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:3e1b0a8411b24131775bba15ebf916432c494d136f598d0229cb2978cfd57324",
+  "schemaHash": "sha256:e22a527df30c01d0b4c72c906e28ae158cf1be92ed5a67e4b187d5581c646a2e",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -52796,7 +52796,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "Which skill each kind of work grows, and by how much: crafting in each domain, gathering each family of material, plants and carcasses, building, dismantling, repairing and picking locks. The XP goes to the worker alone; nothing a member does is progress for a clan.",
+        "description": "Which skill each kind of work grows, and by how much: crafting in each domain, gathering each family of material, plants and carcasses, building, dismantling, repairing, picking locks, exploring, sailing, trading and leading. The XP goes to the worker alone; nothing a member does is progress for a clan.",
         "goal": "Make a specialty the result of how someone plays (SkillsGrowFromWork, Phase 203)",
         "fields": {
           "id": {
@@ -52809,7 +52809,7 @@
           "rules": {
             "name": "rules",
             "type": "json",
-            "description": "Work table: { craft: { <domain>: { skill, xp } }, gather: { <family>: { skill, xp } }, build, dismantle, repair, lockpick } (validated at fabric load)",
+            "description": "Work table: { craft: { <domain>: { skill, xp } }, gather: { <family>: { skill, xp } }, build, dismantle, repair, lockpick, pave, and with a cap each discover, voyage, trade, lead } (validated at fabric load)",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -52893,6 +52893,28 @@
               "lockpick": {
                 "skill": "Lockpicking",
                 "xp": 15
+              },
+              "discover": {
+                "skill": "Cartography",
+                "xp": 3,
+                "cap": 2048,
+                "cellMetres": 256
+              },
+              "voyage": {
+                "skill": "Navigation",
+                "xp": 8,
+                "cap": 2
+              },
+              "trade": {
+                "skill": "Trade",
+                "xp": 5,
+                "cap": 3
+              },
+              "lead": {
+                "skill": "Leadership",
+                "xp": 25,
+                "cap": 4,
+                "repeatDays": 30
               },
               "combat": {
                 "categories": {
@@ -53116,22 +53138,6 @@
               "Archery": {
                 "reason": "bows shoot no arrows yet",
                 "phase": 343
-              },
-              "Cartography": {
-                "reason": "the explored set is client-only",
-                "phase": 342
-              },
-              "Navigation": {
-                "reason": "no driven distance is recorded",
-                "phase": 342
-              },
-              "Trade": {
-                "reason": "a completed trade grants nothing",
-                "phase": 342
-              },
-              "Leadership": {
-                "reason": "recruiting a clan member grants nothing",
-                "phase": 342
               },
               "VoidSmithing": {
                 "reason": "no craft domain names it",

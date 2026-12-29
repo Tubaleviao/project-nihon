@@ -1,4 +1,6 @@
-# Phase 342 — Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership
+# Roadmap history — Phase 342
+
+## Phase 342 — Exploring, trading and leading earn XP: Navigation, Cartography, Trade and Leadership
 
 Filed by autopilot on 2026-12-16. Four more skills are read or shown but never granted. Leadership is the worst case:
 `ProposalSlice.can_form_guild` gates guild formation on an apprentice Leadership tier that no player can reach. Trade's
@@ -31,3 +33,17 @@ the host's record.
   to end; a leave-and-rejoin recruit grants nothing the second time.
 - Suite: the Phase 340 audit passes with the four skills removed from `SKILLS_WITHOUT_SOURCE`.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+**Done**
+- Fabric: `discover`, `voyage`, `trade` and `lead` rows in `WORK`, each with a `cap` (`CAPPED_KINDS` in
+  `fabric/gameplay/work.js` says what it counts); `tools/check_work.js` proves a row without one is refused. The four
+  skills left `SKILLS_WITHOUT_SOURCE`.
+- Runtime: `src/character/deeds_wiring.gd` reads the host's own state and grants through `WorkSkills.grant`;
+  `src/character/deeds.gd` keeps what was already paid in the character's record (`deeds`, record version 3, bounded).
+- A cell counts when the body travels into it from the cell it was last seen in. `MotionGuard.jumps` counts the arrivals
+  that were no travel (host teleports, waystones, respawns); a move over 128 m in half a second is one too.
+- `cap` periods are in-game time: a voyage's per hour, a trade partner's and a leader's per day. A recruit pays again
+  after 30 in-game days. Partners and recruits are counted by account, so another character of theirs is no new one.
+- A clan remembers who sent each invite (`inviters`); an invite saved before this phase credits nobody.
+- A seller, an author or an inviter who is away is paid in their saved record.
+- Tests: `src/tests/suites/deeds_tests.gd`.

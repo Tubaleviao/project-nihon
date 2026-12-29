@@ -65,6 +65,15 @@ expect('a skill with no source fails', (d) => { delete d.withoutSource.Archery; 
 expect('a listed skill that is granted fails', (d) => { d.withoutSource.Swordsmanship = { reason: 'x', phase: 0 }; }, /SKILLS_WITHOUT_SOURCE\.Swordsmanship is granted/);
 expect('a source entry with no reason fails', (d) => { d.withoutSource.Archery.reason = ''; }, /SKILLS_WITHOUT_SOURCE\.Archery needs \{ reason, phase \}/);
 
+// Phase 342 — exploring, sailing, trading and leading can be repeated for ever, so each row needs its cap.
+for (const k of ['discover', 'voyage', 'trade', 'lead']) {
+  expect(`${k} with no cap fails`, (d) => { delete d.work[k].cap; }, new RegExp(`WorkSkills\\.${k}\\.cap must be an integer >= 1`));
+}
+expect('a cap of zero fails', (d) => { d.work.trade.cap = 0; }, /trade\.cap must be an integer >= 1/);
+expect('discovery with no cell size fails', (d) => { delete d.work.discover.cellMetres; }, /discover\.cellMetres must be an integer >= 1/);
+expect('a recruit with no repeat window fails', (d) => { delete d.work.lead.repeatDays; }, /lead\.repeatDays must be an integer >= 1/);
+expect('a cap on work that has none fails', (d) => { d.work.build.cap = 3; }, /build\.cap: work grows only/);
+
 let threw = false;
 try { const d = w.workData(); delete d.work.build; w.validateWork(d, refs); } catch (e) { threw = true; }
 console.log(`${threw ? 'ok  ' : 'FAIL'} validateWork throws on bad data`);
