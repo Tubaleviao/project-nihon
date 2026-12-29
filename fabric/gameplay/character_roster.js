@@ -65,6 +65,7 @@ const OWNERSHIP = {
   spawnBed:        'character',
   friends:         'character',   // Phase 336: a friendship is between characters (Phase 330 records it on both)
   lastSeen:        'character',   // Phase 336: when the character last left, for its friends' lists
+  deeds:           'character',   // Phase 342: what its exploring, sailing, trading and leading were already paid for
   // The player: who the person is, the same for every character.
   friendCode:      'player',
   settings:        'player',
@@ -115,6 +116,7 @@ const RECORD_KEYS = {
   record_version:    'characterId',   // Phase 336: the record's schema, part of the record itself
   friends:           'friends',
   last_seen:         'lastSeen',
+  deeds:             'deeds',
 }
 
 const WORLD_KEYS = {
