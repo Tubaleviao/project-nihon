@@ -210,8 +210,11 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 	if gap.length() <= budget:
 		led["budget"] = budget - gap.length()
 		speed_ledger[peer] = led
+		# Phase 342 — `walked` answers true when this report is a respawned body that needed no jump to stand.
 		if walked.is_valid():
-			walked.call(peer)
+			var respawned: Variant = walked.call(peer)
+			if respawned is bool and respawned:
+				jumps[peer] = int(jumps.get(peer, 0)) + 1
 		return null
 	# Past the budget it is no walk (a respawn may be a few metres past it): it stands on a place the host knows.
 	var clock: Dictionary = _relocated_msec if gap.length() > LONG_RELOCATE_M else _nudged_msec

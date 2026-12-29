@@ -19,7 +19,7 @@ func register() -> void:
 	_run_test("deeds: a waystone jump, a teleport and a respawn into a new cell grant nothing; walking on does", _test_jumps)
 	_run_test("deeds: the host's motion guard counts the arrivals that were no travel", _test_guard_counts)
 	_run_test("deeds: the cells survive a save and load, an old save loads none, a forged one is bounded", _test_record)
-	_run_test("deeds: a boat steered by a player grants Navigation per kilometre up to the hour's cap; walking none", _test_voyage)
+	_run_test("deeds: a boat steered by a player grants Navigation per kilometre up to the day's cap; walking none", _test_voyage)
 	_run_test("deeds: a completed trade grants Trade to both; past the partner's daily cap none, the next day again", _test_trade)
 	_run_test("deeds: a trade between two characters of one key grants nothing", _test_same_key)
 	_run_test("deeds: a market sale grants its seller, away or not, and keeps an absent seller's pack", _test_market)
@@ -139,8 +139,12 @@ func _test_guard_counts() -> void:
 	guard.note_teleport(5, WorldPos.from_world(5000.0, 2.0, 0.0))
 	say.call(5000.0, 0.0)
 	assert_eq(int(guard.jumps.get(5, 0)), 2, "so is the arrival of a host teleport")
+	guard.walked = func(_peer: int) -> bool: return true
+	say.call(5001.0, 0.0)
+	assert_eq(int(guard.jumps.get(5, 0)), 3, "a respawn within the walking budget counts too")
+	guard.walked = Callable()
 	say.call(9000.0, 0.0)
-	assert_eq(int(guard.jumps.get(5, 0)), 2, "a refused jump moved nobody")
+	assert_eq(int(guard.jumps.get(5, 0)), 3, "a refused jump moved nobody")
 	guard.forget(5)
 	assert_true(guard.jumps.is_empty(), "a leaving peer's count goes")
 	n.free()
@@ -170,11 +174,11 @@ func _test_record() -> void:
 	var cells := { 7: 1, "": 1, "x".repeat(500): 1 }
 	for i in Deeds.MAX_CELLS + 50:
 		cells["%d,1" % i] = 1
-	var clean := Deeds.sanitize({ "cells": cells, "trade": { "a": "junk", "b": [3, 2] }, "voyage": { "hour": "x", "km": -4, "metres": INF },
+	var clean := Deeds.sanitize({ "cells": cells, "trade": { "a": "junk", "b": [3, 2] }, "voyage": { "day": "x", "km": -4, "metres": INF },
 		"lead": { "day": 2, "recruits": [] }, "junk": 1 })
 	assert_eq((clean["cells"] as Dictionary).size(), Deeds.MAX_CELLS, "a hand-edited set is bounded")
 	assert_eq(clean["trade"], { "b": [3, 2] }, "a malformed partner is dropped")
-	assert_eq(clean["voyage"], { "hour": 0, "km": 0, "metres": 0.0 }, "bad numbers read as none")
+	assert_eq(clean["voyage"], { "day": 0, "km": 0, "metres": 0.0 }, "bad numbers read as none")
 	assert_eq(clean["lead"], { "day": 2, "count": 0, "recruits": {} }, "a malformed recruit list reads as none")
 	assert_false(clean.has("junk"), "unknown keys go")
 	assert_eq(Deeds.sanitize("junk"), {}, "junk is no record")
@@ -206,10 +210,13 @@ func _test_voyage() -> void:
 	sail.call(120.0)
 	assert_eq(reg.get_skill_xp(p, "Navigation"), _xp("voyage"), "the first kilometre at the helm pays")
 	sail.call(1000.0 * (cap + 2))
-	assert_eq(reg.get_skill_xp(p, "Navigation"), cap * _xp("voyage"), "the hour's cap stops it")
-	r["root"]._clock.time_days += 1.0 / 24.0
+	assert_eq(reg.get_skill_xp(p, "Navigation"), cap * _xp("voyage"), "the day's cap stops it")
+	r["root"]._clock.time_days += 1.0
 	sail.call(1020.0)
-	assert_eq(reg.get_skill_xp(p, "Navigation"), (cap + 1) * _xp("voyage"), "the next in-game hour pays again")
+	assert_eq(reg.get_skill_xp(p, "Navigation"), (cap + 1) * _xp("voyage"), "the next in-game day pays again")
+	var clock := WorldClock.new()
+	var day_metres := float(preload("res://src/world/vehicle_rules.gd").spec("boat").get("waterSpeed", 0.0)) * clock.day_seconds()
+	assert_true(day_metres > cap * 1000.0, "a boat can reach the cap within a day, so it binds")
 	v.disembark(p)
 	var before := reg.get_skill_xp(p, "Navigation")
 	sail.call(3000.0)
@@ -243,6 +250,13 @@ func _test_trade() -> void:
 	var t := _trade_slice(r, r["ids"])
 	assert_true(_swap(t, a, b), "the trade completes")
 	assert_eq([reg.get_skill_xp(a, "Trade"), reg.get_skill_xp(b, "Trade")], [_xp("trade"), _xp("trade")], "both sides gain")
+	var empty := t.start_trade(a, b)
+	t.propose(empty, a, {}, {})
+	t.propose(empty, b, {}, {})
+	t.accept(empty, a)
+	t.accept(empty, b)
+	assert_eq(str(t.get_trade(empty).get("state", "")), "completed", "two empty offers complete")
+	assert_eq(reg.get_skill_xp(a, "Trade"), _xp("trade"), "and pay nothing")
 	var cap := int(WorkSkills.limits("trade")["cap"])
 	for i in cap + 1:
 		assert_true(_swap(t, a, b), "trading goes on")
@@ -266,11 +280,12 @@ func _test_same_key() -> void:
 	reg.ensure_player(twin)
 	assert_true(reg.roster.add_character(reg.accounts.account_of(a), twin), "a second character of the first account")
 	assert_true(r["w"].same_player(a, twin), "two characters of one account are one player")
-	GameBus.trade_completed.emit({ "parties": [a, twin] })
+	var offers := { a: { "give": { "wolf_fang": 1 }, "want": {} } }
+	GameBus.trade_completed.emit({ "parties": [a, twin], "offers": offers })
 	GameBus.market_sold.emit(a, twin)
 	GameBus.clan_recruited.emit("clan_1", twin, a)
 	assert_eq([reg.get_skill_xp(a, "Trade"), reg.get_skill_xp(twin, "Trade"), reg.get_skill_xp(a, "Leadership")], [0, 0, 0], "nothing between them pays")
-	GameBus.trade_completed.emit({ "parties": [a, b] })
+	GameBus.trade_completed.emit({ "parties": [a, b], "offers": offers })
 	assert_eq(reg.get_skill_xp(a, "Trade"), _xp("trade"), "a trade with another player does")
 	_free_rig(r)
 
@@ -353,6 +368,7 @@ func _test_recruit() -> void:
 	var s := ClanSlice.new()
 	s.registry = reg
 	add_child(s)
+	r["root"]._clans = s
 	assert_eq(s.found(boss, "Oakhold"), "", "a clan")
 	var id := s.clan_of(boss)
 	assert_eq(s.invite(boss, recruit), "", "an invite")
@@ -376,6 +392,21 @@ func _test_recruit() -> void:
 	s.invite(boss, recruit)
 	s.join(recruit, id)
 	assert_eq(reg.get_skill_xp(boss, "Leadership"), 3 * _xp("lead"), "the first again once the window is over")
+	# A second officer inviting a recruit back is paid nothing either, across a restart too.
+	var officer: String = r["ids"][2]
+	assert_eq(s.set_role(boss, officer, "elder"), "", "an officer")
+	assert_eq(s.leave(recruit), "", "the recruit leaves once more")
+	s.from_data(JSON.parse_string(JSON.stringify(s.to_data())))
+	assert_eq(s.invite(officer, recruit), "", "the officer invites them")
+	assert_eq(s.join(recruit, id), "", "they join")
+	assert_eq(reg.get_skill_xp(officer, "Leadership"), 0, "and the officer gains nothing")
+	# An inviter who has left the clan since is not paid.
+	r["root"]._clock.time_days += float(WorkSkills.limits("lead")["repeatDays"])
+	s.leave(recruit)
+	s.invite(officer, recruit)
+	s.leave(officer)
+	s.join(recruit, id)
+	assert_eq(reg.get_skill_xp(officer, "Leadership"), 0, "an inviter who left gains nothing")
 	s.free()
 	_free_rig(r)
 

@@ -35,6 +35,7 @@ const MAX_INTENT_ENTRIES := 256
 ## flood of founders from growing the record without end.
 const MAX_CLANS := 4096
 const MAX_MEMBERS := 512
+const MAX_RECRUITED := 256   # Phase 342: recent recruits a clan remembers
 ## Skills sent per member in the roster (the 22 fabric skills plus room for more).
 const MAX_ROSTER_SKILLS := 48
 ## A skill change re-sends a clan's roster at most this often (an XP grant fires on every harvest swing).
@@ -465,9 +466,23 @@ func join(player_id: String, id: String) -> String:
 	_drop_invites_of(pid)
 	_prune_inviters(c)
 	_changed(id)
-	if inviter != "":
+	if inviter != "" and (c["members"] as Dictionary).has(inviter):
 		GameBus.clan_recruited.emit(id, pid, inviter)
 	return ""
+
+## Phase 342 — note that `account` was recruited into `id` on in-game day `day`. False when it already was within
+## `window` days, or the clan holds `MAX_RECRUITED` recruits that recent.
+func note_recruit(id: String, account: String, day: int, window: int) -> bool:
+	if not _clans.has(id):
+		return false
+	var recruited: Dictionary = (_clans[id] as Dictionary).get_or_add("recruited", {})
+	for a: String in recruited.keys():
+		if day - int(recruited[a]) >= window:
+			recruited.erase(a)
+	if recruited.has(account) or recruited.size() >= MAX_RECRUITED:
+		return false
+	recruited[account] = day
+	return true
 
 ## A player turns an invite down.
 func decline(player_id: String, id: String) -> String:
@@ -790,6 +805,14 @@ func from_data(data: Variant) -> void:
 			if by is Dictionary and by.get(p) is String:
 				inviters[p] = str(by[p]).left(64)
 		_clans[id]["inviters"] = inviters
+		var recent: Variant = c.get("recruited", null)
+		var recruited := {}
+		if recent is Dictionary:
+			for a: Variant in (recent as Dictionary):
+				var day: Variant = recent[a]
+				if recruited.size() < MAX_RECRUITED and (day is float or day is int) and is_finite(float(day)):
+					recruited[str(a).left(96)] = int(day)
+		_clans[id]["recruited"] = recruited
 		# Phase 210 — the tier last given, so a load whose buildings score the same tells no one again. The score
 		# is the structure index's, sent again once the index loads.
 		var tier: Variant = c.get("tier", null)

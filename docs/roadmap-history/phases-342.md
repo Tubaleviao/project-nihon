@@ -42,8 +42,11 @@ the host's record.
   `src/character/deeds.gd` keeps what was already paid in the character's record (`deeds`, record version 3, bounded).
 - A cell counts when the body travels into it from the cell it was last seen in. `MotionGuard.jumps` counts the arrivals
   that were no travel (host teleports, waystones, respawns); a move over 256 m in half a second is one too.
-- `cap` periods are in-game time: a voyage's per hour, a trade partner's and a leader's per day. A recruit pays again
-  after 30 in-game days. Partners and recruits are counted by account, so another character of theirs is no new one.
+- `cap` periods are in-game days. The spec asked for an hourly voyage cap, but an in-game hour is one real minute and no
+  boat covers a kilometre in it, so that cap could never be reached: it is 4 km per in-game day.
+- A recruit pays again after 30 in-game days, to the inviter and for the clan, so another officer inviting them back
+  earns nothing. An inviter who left the clan is not paid. Partners and recruits are counted by account.
+- A trade in which neither side gave anything pays nothing.
 - A clan remembers who sent each invite (`inviters`); an invite saved before this phase credits nobody.
 - A seller, an author or an inviter who is away is paid in their saved record.
 - Tests: `src/tests/suites/deeds_tests.gd`.

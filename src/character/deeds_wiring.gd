@@ -83,7 +83,7 @@ func _jumps_of(player_id: String) -> int:
 func _on_vehicle_driven(player_id: String, metres: float) -> void:
 	if root._registry == null or not root._registry.has_player(player_id):
 		return
-	var km := Deeds.voyage(_deeds(player_id), metres, floori(_days() * 24.0), WorkSkills.limits("voyage"))
+	var km := Deeds.voyage(_deeds(player_id), metres, floori(_days()), WorkSkills.limits("voyage"))
 	if km > 0:
 		WorkSkills.grant(root._registry, player_id, WorkSkills.row("voyage"), km)
 
@@ -91,9 +91,14 @@ func _on_vehicle_driven(player_id: String, metres: float) -> void:
 
 func _on_trade_completed(record: Dictionary) -> void:
 	var parties: Array = record.get("parties", [])
-	if parties.size() == 2:
+	if parties.size() == 2 and _moved_goods(record):
 		_pay_trade(_id_of(str(parties[0])), _id_of(str(parties[1])))
 		_pay_trade(_id_of(str(parties[1])), _id_of(str(parties[0])))
+
+## Two empty offers complete too: a trade that moved nothing is no trade to learn from.
+static func _moved_goods(record: Dictionary) -> bool:
+	var offers: Dictionary = record.get("offers", {})
+	return offers.values().any(func(o: Variant) -> bool: return o is Dictionary and not (o as Dictionary).get("give", {}).is_empty())
 
 func _on_market_sold(seller: String, buyer: String) -> void:
 	_pay_trade(_id_of(seller), _id_of(buyer))
@@ -111,9 +116,14 @@ func _on_proposal_ratified(proposal_id: String, _title: String) -> void:
 	if root._proposal != null:
 		_pay_lead(_id_of(str(root._proposal.get_proposal(proposal_id).get("author", ""))), "")
 
-func _on_clan_recruited(_clan_id: String, recruit: String, inviter: String) -> void:
-	if not same_player(inviter, recruit):
-		_pay_lead(inviter, _account_of(recruit))
+## The clan remembers its recruits too, so another officer inviting one back is paid nothing within the window.
+func _on_clan_recruited(clan_id: String, recruit: String, inviter: String) -> void:
+	if same_player(inviter, recruit):
+		return
+	var account := _account_of(recruit)
+	var window := int(WorkSkills.limits("lead").get("repeatDays", 1))
+	if root._clans == null or root._clans.note_recruit(clan_id, account, floori(_days()), window):
+		_pay_lead(inviter, account)
 
 func _pay_lead(player_id: String, recruit: String) -> void:
 	_with_record(player_id, func() -> void:

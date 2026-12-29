@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:77b733c4562c532e69c598a70bae658c2dc889daf4a26d267d567ae53ea45652",
+  "schemaHash": "sha256:53d4a29649222192df17310786b9672af35591a6d363bf6ec7ddcefb75942410",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -52903,7 +52903,7 @@
               "voyage": {
                 "skill": "Navigation",
                 "xp": 8,
-                "cap": 2
+                "cap": 4
               },
               "trade": {
                 "skill": "Trade",

@@ -2,7 +2,7 @@ extends RefCounted
 ## Phase 342 — the host's record of the work that can be repeated for ever (`WorkSkills` rows with a cap: discover, voyage,
 ## trade, lead): the pure half. One Dictionary per character, saved with its record:
 ##   cells   { "x,z": 1 }              the discovery cells it was paid for, at most `MAX_CELLS`
-##   voyage  { hour, km, metres }      kilometres paid in in-game hour `hour`, and the metres steered toward the next
+##   voyage  { day, km, metres }       kilometres paid on in-game day `day`, and the metres steered toward the next
 ##   trade   { partner: [day, count] } what each partner's trades paid on in-game day `day`
 ##   lead    { day, count, recruits: { account: day } }
 ## Every function answers what the row pays now and notes it. The rows come from the fabric, the facts from the host.
@@ -20,12 +20,12 @@ static func discover(d: Dictionary, cell: String, limits: Dictionary) -> bool:
 	cells[cell] = 1
 	return true
 
-## The kilometres `metres` more at the helm complete and pay in in-game hour `hour`. A kilometre past the cap is spent
-## unpaid, so it is not saved up for the next hour.
-static func voyage(d: Dictionary, metres: float, hour: int, limits: Dictionary) -> int:
-	var v: Dictionary = d.get_or_add("voyage", { "hour": hour, "km": 0, "metres": 0.0 })
-	if int(v["hour"]) != hour:
-		v["hour"] = hour
+## The kilometres `metres` more at the helm complete and pay on in-game day `day`. A kilometre past the cap is spent
+## unpaid, so it is not saved up for the next day.
+static func voyage(d: Dictionary, metres: float, day: int, limits: Dictionary) -> int:
+	var v: Dictionary = d.get_or_add("voyage", { "day": day, "km": 0, "metres": 0.0 })
+	if int(v["day"]) != day:
+		v["day"] = day
 		v["km"] = 0
 	v["metres"] = float(v["metres"]) + maxf(metres, 0.0)
 	var whole := floori(float(v["metres"]) / 1000.0)
@@ -81,7 +81,7 @@ static func sanitize(raw: Variant) -> Dictionary:
 		out["cells"] = cells
 	var v := _dict(raw, "voyage")
 	if not v.is_empty():
-		out["voyage"] = { "hour": _int(v.get("hour")), "km": maxi(_int(v.get("km")), 0),
+		out["voyage"] = { "day": _int(v.get("day")), "km": maxi(_int(v.get("km")), 0),
 			"metres": clampf(_num(v.get("metres")), 0.0, 1000.0) }
 	var partners := {}
 	var t := _dict(raw, "trade")

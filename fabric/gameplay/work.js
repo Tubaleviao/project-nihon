@@ -128,7 +128,7 @@ const WORK = {
   // Phase 342 — exploring, sailing, trading and leading. Each row has a `cap` (see CAPPED_KINDS): none of these uses up
   // anything, so without one they could be repeated for ever.
   discover:  { skill: 'Cartography', xp: 3, cap: 2048, cellMetres: 256 },
-  voyage:    { skill: 'Navigation', xp: 8, cap: 2 },
+  voyage:    { skill: 'Navigation', xp: 8, cap: 4 },
   trade:     { skill: 'Trade', xp: 5, cap: 3 },
   lead:      { skill: 'Leadership', xp: 25, cap: 4, repeatDays: 30 },
   combat:    COMBAT,
@@ -137,7 +137,8 @@ const WORK = {
 // Phase 342 — the kinds of work with a cap, and the fields their rows have besides { skill, xp }. What `cap` counts:
 // `discover`: cells of `cellMetres` a character may be paid for in all, each once, when its own body travels into it
 //   (a teleport, a waystone or a respawn into one does not count). The host keeps the set with the character.
-// `voyage`: kilometres paid per in-game hour to whoever steers a boat.
+// `voyage`: kilometres paid per in-game day to whoever steers a boat. (A day, not an hour: an in-game hour is a real
+//   minute, in which no boat covers a kilometre, so an hourly cap would never be reached.)
 // `trade`: trades and market sales paid per in-game day with the same partner.
 // `lead`: recruits and ratified proposals paid per in-game day; the same recruit pays again only after `repeatDays`.
 const CAPPED_KINDS = { discover: ['cap', 'cellMetres'], voyage: ['cap'], trade: ['cap'], lead: ['cap', 'repeatDays'] }
