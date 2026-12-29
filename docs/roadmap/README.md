@@ -27,6 +27,11 @@ phase proceeds without it. The spec records the issue number where the criterion
 down first (fix, fold into the next phase, or close with a reason). `tools/check_followups.sh` counts them and leaves out
 any that is also labelled `human-verification`: no agent can close those.
 
+**Owner approval before merge.** A spec may say this under its title when the result is a matter of the owner's taste. It is
+the one exception to the rule above: the gates only say when the work is ready to show. The pull request is opened as a
+draft labelled `human-verification` and `autopilot-stuck`, no agent marks it ready or merges it, and it waits for the
+owner's explicit approval on it. Other phases go on meanwhile.
+
 **Done means merged into `main`.** A phase is done when its spec is in the history folder on `main`. A pull request merged
 into another feature branch finishes nothing until that branch reaches `main` with the change in it (Phase 362 was once
 marked done that way).

@@ -1,0 +1,35 @@
+# Phase 404 — The chest in the tutorial, right after the forge
+
+Owner's playtest, 2026-12-29: the chest is a very important item and the tutorial never mentions it. It goes right after the
+forge.
+
+A chest is made by hand from 8 thornwood planks and 1 ferrite ingot (`RecipeChest`, unlocked by Basic Carpentry). The ingot
+is smelted at the forge, so the first moment a player can make one is when the forge stands.
+
+## Tasks
+
+- Three steps in the `first_stations` chapter (`fabric/gameplay/tutorial.js`), between `place_forge` and `craft_tool`:
+  - `craft_chest`: requires `place_forge` and `mine_stone`; completes on `item_crafted` `Chest`. The card says to smelt ferrite
+    ore into an ingot at the forge, then craft the chest from the crafting window with planks and the ingot.
+  - `place_chest`: requires `craft_chest`; completes on `station_placed` `chest`.
+  - `store_item`: requires `place_chest`; completes when the player puts any item into a chest. The card names the key that
+    opens it, says that Shift + click moves a whole stack, and that only the owner can open it unless they change that.
+- A trigger kind `chest_stored` for the last step, raised on the player's own deposit once the host has accepted it (never
+  on the request), on a listen host and on a client.
+- `craft_tool` does not require the chest steps, so a player who skips them is not held.
+- Texts in `en` and `pt_BR`. The step count and any test that lists the steps follow.
+- Existing players: a chest already in the pack or placed near them passes `craft_chest` and `place_chest` silently
+  (`facts_complete`, Phase 369). Steps already done stay done.
+
+**Acceptance criteria**
+
+- `npm run validate`, `npm run check-drift` and `node tools/check_tutorial.js` pass; the checker rejects a `chest_stored`
+  trigger with a param.
+- Suite: the steps come up in the order `place_forge`, `craft_chest`, `place_chest`, `store_item`, `craft_tool`; `craft_tool`
+  can be completed with the chest steps open.
+- Suite: an accepted deposit completes `store_item`; a refused one and another player's deposit do not.
+- Suite: a player who already owns a placed chest is not asked to make one, and a saved tutorial from before this phase loads
+  with its progress.
+- Net harness: a client's accepted deposit completes the step on that client.
+- Playtest bot: the `tutorial` step makes, places and fills the chest.
+- The headless suite is green on both boot paths; every new key exists in both locales.
