@@ -213,7 +213,12 @@ static func apply_instance(mesh: GeometryInstance3D, base_index: int, opts: Dict
 	mesh.set_instance_shader_parameter("emission_strength", clampf(float(opts.get("emission_strength", 0.0)), 0.0, 1.0))
 	mesh.set_instance_shader_parameter("roughness", clampf(float(opts.get("roughness", 0.55)), 0.0, 1.0))
 	mesh.set_instance_shader_parameter("wear", clampf(float(opts.get("wear", 0.0)), 0.0, 1.0))
-	mesh.set_instance_shader_parameter("own_colour", 1.0 if bool(opts.get("own_colour", false)) else 0.0)
+	# A model exported without vertex colours would read as white: it keeps the palette tint instead.
+	mesh.set_instance_shader_parameter("own_colour", 1.0 if bool(opts.get("own_colour", false)) and not _lacks_colours(mesh) else 0.0)
+
+static func _lacks_colours(node: GeometryInstance3D) -> bool:
+	var mesh := (node as MeshInstance3D).mesh as ArrayMesh if node is MeshInstance3D else null
+	return mesh != null and mesh.get_surface_count() > 0 and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR == 0
 
 ## CPU mirror of the shader's colour-mask blend (before detail and wear): the base
 ## palette colour, then each mask channel mixes toward its own index (R primary,

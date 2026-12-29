@@ -763,7 +763,12 @@ func get_locomotion_state_name(instance_id: String) -> String:
 	return _instances[instance_id]["locomotion"].state_name() if _instances.has(instance_id) else ""
 
 ## Play the attack animation on an instance; `clip` "" picks the variant for the main hand.
-func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -> void: _m2.trigger_attack(instance_id, clip, now)
+func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0, blow: bool = true) -> void: _m2.trigger_attack(instance_id, clip, now, blow)
+
+## Phase 405 — put a body in its ready pose for a blow it took without a flinch of its own here.
+func raise_guard(instance_id: String) -> void:
+	if _instances.has(instance_id):
+		_instances[instance_id]["locomotion"].raise_guard()
 
 ## Phase 281 — work clips (see `WorkAnim`): play one, its length, turn to the target, stop.
 func trigger_work(instance_id: String, kind: String) -> String: return _m2.trigger_work(instance_id, kind)
@@ -773,8 +778,8 @@ func stop_work(instance_id: String) -> void: _m2.stop_work(instance_id)
 
 func attack_clip_of(instance_id: String) -> String: return _m2.attack_clip_of(instance_id)
 
-func trigger_hit(instance_id: String, stagger: bool = false) -> void:
-	_m2.trigger_hit(instance_id, stagger)
+func trigger_hit(instance_id: String, stagger: bool = false, blow: bool = true) -> void:
+	_m2.trigger_hit(instance_id, stagger, blow)
 
 ## Play the death animation on an instance (terminal DEATH state).
 func trigger_death(instance_id: String, clip: String = "death") -> void:
@@ -1205,6 +1210,8 @@ func _attach_equipment(rig, slot: String, entry: Dictionary, props: Dictionary) 
 		"bone":    bone,
 		"item_id": str(entry.get("item", "")),
 		"def":     def,
+		"base":    base_index,   # Phase 405 — `WornGear` draws the item again with the same channels
+		"opts":    opts,
 	}
 
 ## Longest axis (Vector3.AXIS_*) of a size; Z wins ties, as the placeholder box's long axis is Z.

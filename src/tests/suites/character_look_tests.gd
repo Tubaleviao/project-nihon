@@ -607,6 +607,21 @@ func _test_worn_gear() -> void:
 	var doll: Dictionary = ch.build_avatar("look_doll", recipe)
 	assert_true((doll["rig_node"] as Node).find_child(WornGear.NODE_PREFIX + "Head", true, false) != null, "the doll wears its helmet")
 	(doll["root"] as Node).free()
+	var worn_id := _body(ch, "masculine")
+	ch.apply_equipment(worn_id, "Head", "FerriteHelmet")
+	var rec: Dictionary = ch._instances[worn_id]["equipment"]["Head"]
+	rec["opts"]["wear"] = 0.75
+	WornGear.refresh(ch, _scene(ch, worn_id), ch._instances[worn_id]["equipment"])
+	var helmet := _scene(ch, worn_id).find_child(WornGear.NODE_PREFIX + "Head", true, false) as MeshInstance3D
+	assert_eq(float(helmet.get_instance_shader_parameter("wear")), 0.75, "worn gear shows its wear")
+	var arrays := BoxMesh.new().get_mesh_arrays()
+	var plain := ArrayMesh.new()
+	plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var part := MeshInstance3D.new()
+	part.mesh = plain
+	CharacterMaterial.apply_instance(part, 3, { "own_colour": true })
+	assert_eq(float(part.get_instance_shader_parameter("own_colour")), 0.0, "a model without colours keeps its tint")
+	part.free()
 	ch.free()
 
 func _test_doll_faces_the_player() -> void:
@@ -655,7 +670,17 @@ func _test_combat_stance() -> void:
 	loco.reset()
 	assert_eq(loco.stance, 0.0, "a reset relaxes")
 	for clip in ["mine", "chop", "attack_tool"]:
-		assert_false(Locomotion.is_blow(clip), "%s is work" % clip)
+		loco.trigger_attack(clip, 0.4, false)
+		loco.update(0.0, true, 0.0, 0.5)
+		assert_eq(loco.stance, 0.0, "%s as work keeps the body relaxed" % clip)
+	loco.trigger_hit(false, false)
+	loco.update(0.0, true, 0.0, 0.5)
+	assert_eq(loco.stance, 0.0, "damage nobody struck does too")
+	loco.trigger_attack("attack_tool", 0.4)
+	for i in 10:
+		loco.update(0.0, true, 0.0, 0.1)
+	assert_eq(loco.stance, 1.0, "a fight with a tool raises the guard")
+	loco.reset()
 	# The tree blends the two idles by it.
 	var ch := _slice()
 	var tree: AnimationTree = ch._instances[_body(ch, "masculine")]["anim_tree"]

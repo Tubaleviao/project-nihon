@@ -756,7 +756,7 @@ func _on_mine_swing(_position: Vector3, _normal: Vector3, player_id: String, _ex
 		return
 	var iid: String = root._character.get_player_character()
 	if iid != "":
-		root._character.trigger_attack(iid, RigTree.ATTACK_TOOL)
+		root._character.trigger_attack(iid, RigTree.ATTACK_TOOL, -1.0, false)
 
 ## "p:<peer id>" for a player body (the host's own is peer 1), "c:<id>" for a creature.
 func _wire_key(id: String) -> String:
@@ -805,16 +805,19 @@ func _animate_hit(a_key: String, d_key: String, outcome: String, reaction: Strin
 	var is_local_body := d_key.begins_with("p:") and _character_for_key(d_key) == root._character.get_player_character()
 	# A body killed by this blow (creature or player) goes to its death pose; a queued flinch would
 	# replay on respawn.
-	if outcome != "miss" and outcome != "kill" and not is_local_body:
-		_flinch(d_key, reaction)
+	if outcome != "miss" and outcome != "kill":
+		if is_local_body:
+			root._character.raise_guard(_character_for_key(d_key))
+		else:
+			_flinch(d_key, reaction)
 
-## The local body took damage, from any source: flinch.
+## The local body took damage, from any source: flinch. A blow raises the guard in `_animate_hit`.
 func _on_local_player_damaged(damage: float, _attacker_id: String, target_id: String) -> void:
 	if target_id != "" and target_id != "player" and target_id != root._registry.local_player_id:
 		return
 	var iid: String = root._character.get_player_character()
 	if iid != "":
-		root._character.trigger_hit(iid, reaction_for("player", damage) == "stagger")
+		root._character.trigger_hit(iid, reaction_for("player", damage) == "stagger", false)
 
 func _swing(key: String) -> void:
 	if key.begins_with("c:"):

@@ -20,7 +20,9 @@ void vertex() {
 	float dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float pixel = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float width = clamp(pixel * pixels, min_width, max_width);
-	VERTEX += normalize(NORMAL) * width / length(MODEL_MATRIX[1].xyz);
+	// Worn gear is stretched differently along each axis: the push is `width` along the surface's true normal.
+	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	VERTEX += normalize(NORMAL / scale) * width / scale;
 }
 
 void fragment() {

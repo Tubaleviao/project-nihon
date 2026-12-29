@@ -52,7 +52,8 @@ static func refresh(sl: Node, scene: Variant, equipment: Dictionary) -> void:
 		var node := MeshInstance3D.new()
 		node.name = NODE_PREFIX + str(slot)
 		node.mesh = model
-		sl._finish_part(node, 0, { "own_colour": true, "metalness": 1.0 if str(rec["def"].get("metal", "none")) != "none" else 0.0 })
+		var opts: Dictionary = rec.get("opts", {})   # wear and glow, as on the procedural rig
+		sl._finish_part(node, int(rec.get("base", 0)), opts.merged({ "own_colour": true }, true))
 		node.set_meta("socket", rec["socket"])   # like every worn mesh: it does not move the nameplate
 		var bone := skel.find_bone(BONES[slot])
 		var att := BoneAttachment3D.new()

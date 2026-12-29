@@ -169,19 +169,22 @@ func _ground_state(speed: float) -> int:
 	return State.RUN
 
 ## Request the attack pose (ignored while dead).
-func trigger_attack(clip: String = "attack", duration: float = -1.0) -> void:
+## `blow` is false for work (mining, gathering), which plays through this state too; the clip cannot say, since a
+## fight with an axe or a pick swings the tool clip.
+func trigger_attack(clip: String = "attack", duration: float = -1.0, blow: bool = true) -> void:
 	if _state == State.DEATH:
 		return
 	_set_state(State.ATTACK)
 	_timer = duration if duration > 0.0 else attack_duration
 	attack_clip = clip
 	swing_serial += 1
-	if is_blow(clip):
-		_combat_left = COMBAT_STANCE_S
+	if blow:
+		raise_guard()
 
-## Whether a clip is a blow at something, not a work swing (work plays through the attack state too).
-static func is_blow(clip: String) -> bool:
-	return clip.begins_with("attack") and clip != "attack_tool"
+## A blow given or taken: a body that stands holds its ready pose for `COMBAT_STANCE_S`.
+func raise_guard() -> void:
+	if _state != State.DEATH:
+		_combat_left = COMBAT_STANCE_S
 
 ## Phase 281 — end an attack/work pose now (the hold was released); a no-op in any other state.
 func end_attack() -> void:
@@ -218,10 +221,12 @@ func is_gesture_held() -> bool:
 
 ## Request the hit flinch (a stagger for a knockback). Plays over whatever the body is doing, so the
 ## state does not change; ignored while dead.
-func trigger_hit(stagger: bool = false) -> void:
+## `blow` is false for damage nobody struck (a burn, poison), which flinches without raising the guard.
+func trigger_hit(stagger: bool = false, blow: bool = true) -> void:
 	if _state == State.DEATH:
 		return
-	_combat_left = COMBAT_STANCE_S
+	if blow:
+		raise_guard()
 	hit_clip = "stagger" if stagger else "hit"
 	hit_serial += 1
 
