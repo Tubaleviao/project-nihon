@@ -7,6 +7,7 @@ const ComboChain := preload("res://src/battle/combo_chain.gd")
 
 ## Seconds a one-shot gesture plays when the rig has no clip to measure (the procedural body).
 const DEFAULT_GESTURE_SECONDS := 1.5
+const WornGear := preload("res://src/character/worn_gear.gd")
 const WorkAnim := preload("res://src/character/work_anim.gd")
 
 func _init(slice: Node) -> void:
@@ -60,6 +61,7 @@ func apply_equipment(instance_id: String, slot: String, item_key: String, state:
 	inst["lod"] = -1
 	inst.erase("_hidden")
 	sl._apply_lod(instance_id)
+	WornGear.refresh(sl, inst.get("rig_node", null), equipment)
 	if slot == "MainHand":
 		sl.refresh_held_item(instance_id)   # Phase 280 — a held hotbar item keeps replacing the worn mesh
 	GameBus.character_appearance_changed.emit(instance_id, app)

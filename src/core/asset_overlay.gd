@@ -64,6 +64,11 @@ func resolve_path(rel: String) -> String:
 	return "res://assets/" + rel
 
 
+## Whether the mounted pack replaces this key.
+func is_overridden(rel: String) -> bool:
+	return resolve_path(rel).begins_with(OVERLAY_PREFIX)
+
+
 ## Load a canonical asset key as a texture, decoding raw PNG bytes directly
 ## (never `Image.load()` / `load()` — both resolve through Godot's disk/import
 ## machinery and do not see pack-mounted overrides at the bare `res://` path;

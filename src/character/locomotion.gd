@@ -66,6 +66,13 @@ const IDLE_VARIANTS := ["idle_look", "idle_stretch"]
 var gesture_clip: String = ""
 var gesture_serial: int = 0
 var _gesture_hold: bool = false
+## Phase 405 — after a blow given or taken a body that stands keeps its guard up this long, then relaxes.
+const COMBAT_STANCE_S := 6.0
+## Shares of the way from the relaxed to the ready idle a second covers, so the stance is taken and dropped smoothly.
+const STANCE_RATE := 4.0
+var _combat_left: float = 0.0
+## 0 relaxed .. 1 ready to fight; the animation tree blends the two idle clips by it.
+var stance: float = 0.0
 var idle_serial: int = 0
 var idle_clip: String = ""
 var idle_delay: float = IDLE_DELAY_MIN
@@ -83,6 +90,8 @@ func seed_idle(seed_value: int) -> void:
 ## negative when falling). Returns the resulting State.
 func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> int:
 	_speed = speed
+	_combat_left = maxf(0.0, _combat_left - delta)
+	stance = move_toward(stance, 1.0 if _combat_left > 0.0 else 0.0, STANCE_RATE * delta)
 	_tick_idle(speed, grounded, delta)
 
 	# Death is terminal: no transition out.
@@ -134,7 +143,7 @@ func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> in
 ## Count standing-still time and fire a variant once it passes the delay. Any movement, jump or
 ## non-idle state restarts the count, so a variant never starts on a body that is moving.
 func _tick_idle(speed: float, grounded: bool, delta: float) -> void:
-	if _state != State.IDLE or speed >= walk_speed() or not grounded:
+	if _state != State.IDLE or speed >= walk_speed() or not grounded or _combat_left > 0.0:   # nobody stretches mid-fight
 		_idle_for = 0.0
 		return
 	_idle_for += delta
@@ -167,6 +176,12 @@ func trigger_attack(clip: String = "attack", duration: float = -1.0) -> void:
 	_timer = duration if duration > 0.0 else attack_duration
 	attack_clip = clip
 	swing_serial += 1
+	if is_blow(clip):
+		_combat_left = COMBAT_STANCE_S
+
+## Whether a clip is a blow at something, not a work swing (work plays through the attack state too).
+static func is_blow(clip: String) -> bool:
+	return clip.begins_with("attack") and clip != "attack_tool"
 
 ## Phase 281 — end an attack/work pose now (the hold was released); a no-op in any other state.
 func end_attack() -> void:
@@ -206,6 +221,7 @@ func is_gesture_held() -> bool:
 func trigger_hit(stagger: bool = false) -> void:
 	if _state == State.DEATH:
 		return
+	_combat_left = COMBAT_STANCE_S
 	hit_clip = "stagger" if stagger else "hit"
 	hit_serial += 1
 
@@ -220,6 +236,8 @@ func reset() -> void:
 	_set_state(State.IDLE)
 	_timer = 0.0
 	_airborne = 0.0
+	_combat_left = 0.0
+	stance = 0.0
 
 func get_speed() -> float:
 	return _speed

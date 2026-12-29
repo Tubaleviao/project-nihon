@@ -632,7 +632,7 @@ func clear_equipment(instance_id: String, slot: String) -> bool:
 			eq.erase(slot)
 	# Un-equipping can lift a hideRegions hide another slot no longer shares
 	# (or the cleared slot could have been the last thing hiding a part).
-	_apply_lod(instance_id)
+	_apply_lod(instance_id); _m2.WornGear.refresh(self, inst.get("rig_node", null), equipment)
 	if slot == "MainHand":
 		refresh_held_item(instance_id)
 	GameBus.character_appearance_changed.emit(instance_id, app)
@@ -717,11 +717,11 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 	inst["rig_node"] = rig_root
 	inst["rig_key"] = rig_key
 	_m3.place_nameplate(instance_id)   # Phase 293 — above this rig's head, and shown again (the rig hid the root's children)
-	# Re-run the LOD pass: the early-out would otherwise skip it, leaving the rig showing at
-	# whatever level this instance already resolved to.
+	# Re-run the LOD pass: the early-out would otherwise leave the rig showing at whatever level was resolved.
 	inst["lod"] = -1
 	inst.erase("_hidden")
 	_apply_lod(instance_id); refresh_held_item(instance_id)   # Phase 356 fix: a held item moves onto the rig's hand
+	_m2.WornGear.refresh(self, rig_root, inst["equipment"])   # Phase 405: and worn gear onto its body
 	return true
 
 ## Body sheet keys the rig material binds (assets/README.md "Rig textures"); the production
@@ -1181,7 +1181,7 @@ func _attach_equipment(rig, slot: String, entry: Dictionary, props: Dictionary) 
 		# Phase 153: the item's own model (origin at its grip), tinted by the same palette pipeline.
 		mesh = MeshInstance3D.new()
 		mesh.mesh = model
-		_finish_part(mesh, base_index, opts)
+		_finish_part(mesh, base_index, opts.merged({ "own_colour": true }))   # #1065: its parts' own colours
 		mesh.set_meta("item_model", item_id)
 	else:
 		mesh = _make_box(size, base_index, opts)

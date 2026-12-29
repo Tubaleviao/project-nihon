@@ -25,7 +25,7 @@ const SCALE_PARAM := "parameters/Locomotion/Scale/scale"
 ## Clips that loop, and clips that play once and hold their last key. The runtime glTF import
 ## leaves every clip at LOOP_NONE, so `prepare_library` applies this table; a new clip must be
 ## listed in one of the two (the suite asserts the table covers every clip a rig ships).
-const LOOPING_CLIPS := ["idle", "walk", "run", "fall"]
+const LOOPING_CLIPS := ["idle", "idle_combat", "walk", "run", "fall"]
 const ONE_SHOT_CLIPS := ["land", "attack", "attack_unarmed", "attack_1h", "attack_unarmed_2", "attack_1h_2", "attack_1h_3", "attack_2h", "attack_2h_2", "attack_tool", "death", "hit",
 	"stagger", "death_back", "death_forward", "death_side", "death_side_left", "death_side_right", "idle_look", "idle_stretch", "sit", "sit_ground", "lie_down", "wave", "point", "bow", "cheer", "shrug", "clap", "kneel",
 	"chop", "mine", "dig", "build", "dissect"]
@@ -40,6 +40,11 @@ const WORK_CLIPS := ["chop", "mine", "dig", "build", "dissect"]
 
 ## OneShot nodes inside the locomotion blend tree: the flinch (additive) and the idle variant
 ## (replaces the pose; aborted once the body moves).
+## Phase 405 — the standing pose: the relaxed idle blended with the ready one by `Locomotion.stance`. A rig without the
+## clip keeps the plain idle.
+const COMBAT_IDLE := "idle_combat"
+const STANCE_NODE := "Stance"
+const STANCE_PARAM := "parameters/Locomotion/Space/idle/Stance/blend_amount"
 const HIT_NODE := "Hit"
 const HIT_CLIP_NODE := "HitClip"
 const IDLE_NODE := "IdleVariant"
@@ -190,7 +195,8 @@ static func build_tree(player: AnimationPlayer) -> AnimationTree:
 	for pair in [["idle", 0.0], ["walk", 0.5], ["run", 1.0]]:
 		var clip := AnimationNodeAnimation.new()
 		clip.animation = _resolve_clip(player, pair[0])
-		space.add_blend_point(clip, pair[1], -1, StringName(pair[0]))
+		var point: AnimationRootNode = _standing(clip) if pair[0] == "idle" and player.has_animation(COMBAT_IDLE) else clip
+		space.add_blend_point(point, pair[1], -1, StringName(pair[0]))
 	space.min_space = 0.0
 	space.max_space = 1.0
 	var loco_tree := AnimationNodeBlendTree.new()
@@ -260,6 +266,20 @@ static func build_tree(player: AnimationPlayer) -> AnimationTree:
 	tree.set_meta("death_node", sm.get_node("Death"))
 	tree.set_meta("gesture_node", sm.get_node("Gesture"))
 	return tree
+
+
+## Phase 405 — the idle point of the locomotion space: `relaxed` and the ready idle through one blend.
+static func _standing(relaxed: AnimationNodeAnimation) -> AnimationNodeBlendTree:
+	var ready := AnimationNodeAnimation.new()
+	ready.animation = COMBAT_IDLE
+	var out := AnimationNodeBlendTree.new()
+	out.add_node("Relaxed", relaxed)
+	out.add_node("Ready", ready)
+	out.add_node(STANCE_NODE, AnimationNodeBlend2.new())
+	out.connect_node(STANCE_NODE, 0, "Relaxed")
+	out.connect_node(STANCE_NODE, 1, "Ready")
+	out.connect_node("output", 0, STANCE_NODE)
+	return out
 
 
 ## The animation track paths of the bones from the spine up (`UPPER_BONES`), read from the rig's clips.
@@ -427,3 +447,5 @@ static func drive(tree: AnimationTree, loco) -> void:
 	var on_upper: bool = loco.get_state() == Locomotion.State.ATTACK and bool(tree.get_meta("swing_upper", false))
 	travel_once(tree, playback, NODE_LOCOMOTION if on_upper else node_for_state(loco.get_state()))
 	apply_motion(tree, loco.get_speed(), loco.get_blend_weight())
+	if tree.get_meta("clips", {}).has(COMBAT_IDLE):
+		tree.set(STANCE_PARAM, loco.stance)

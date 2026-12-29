@@ -290,6 +290,9 @@ Beards follow the same principle. Examples: `Beard_None`, `Beard_Short`,
 
 Hair and beard remain independent of each other.
 
+A beard's mesh is `models/characters/beards/<beard>.glb.raw`, on the head's hair anchor and in the head's scale, tinted by
+`beardColor` (Phase 405). It is drawn on a head that is a mesh of its own.
+
 ---
 
 ## 15. Modular Equipment
@@ -1025,6 +1028,14 @@ UVs + controlled palettes + stylized materials + modern lighting**
 This foundation allows Project Nihon to maintain a strong, coherent visual
 identity while its architecture remains prepared for the scale, diversity, and
 evolution expected of a sandbox MMORPG.
+
+## The look of the player's character (Phase 405)
+
+Measured rules (proportions, locks, light steps, outline, triangle budgets) are in [art/character-style.md](art/character-style.md).
+In code: `character_material.gdshader` has the light steps behind `TOON` and `character_outline.gdshader` the outline, both
+switched by the graphics option `character_look`; `worn_gear.gd` draws the helmet, cape, chestplate and off-hand item on the
+rig's bones, fitted to the wearer; `rig_lod.gd` swaps the body mesh with distance; `Locomotion.stance` blends the relaxed
+idle and the combat idle.
 
 ## Chibi body sheets and the novice outfit region (Phase 215)
 

@@ -7,6 +7,10 @@ Phase numbers point at [docs/roadmap/](docs/roadmap/README.md) and [docs/roadmap
 
 ## Unreleased
 
+**A character drawn like the classics (Phase 405).** The player's character has a new body, face, hair and clothes,
+light in steps with a coloured outline (Options, Graphics, "Outlined characters"), a low stance and a guard it raises in
+a fight. Worn helmets, capes, chestplates and shields now show on it.
+
 **No macOS build.** Releases ship Linux and Windows only.
 
 ## v0.4.0

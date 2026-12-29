@@ -11,7 +11,12 @@ extends RefCounted
 ## palette texture / material are built once and shared.
 
 const SHADER := preload("res://src/character/character_material.gdshader")
+const OUTLINE_SHADER := preload("res://src/character/character_outline.gdshader")
 const PALETTE_SIZE := 256
+
+## Phase 405 — whether characters are drawn with light steps and an outline (docs/art/character-style.md "Shading").
+## The graphics option `character_look` writes it (`GameSettings`); off, the material is lit like any other.
+const LOOK_SETTING := "nihon/graphics/character_look"
 
 ## Palette index channels a caller may set per-instance (§20). Unknown keys are
 ## rejected (see set_index / get_index).
@@ -33,6 +38,44 @@ static var _rig_material: ShaderMaterial = null
 ## One rig material per creation body (`chibi_body_m`, ...) whose own sheets are bound (Phase 215).
 ## A body without sheets uses `_rig_material` and the `player*` sheets.
 static var _body_materials: Dictionary = {}
+
+## Phase 405 — `SHADER` compiled with its `TOON` part, and the one outline pass every drawn material shares.
+static var _look_shader: Shader = null
+static var _outline: ShaderMaterial = null
+
+# ---------------------------------------------------------------------------
+# The drawn look (Phase 405)
+# ---------------------------------------------------------------------------
+
+static func look_enabled() -> bool:
+	return bool(ProjectSettings.get_setting(LOOK_SETTING, true))
+
+## The character shader with the light steps compiled in: the same source, so the two cannot drift apart.
+static func look_shader() -> Shader:
+	if _look_shader == null:
+		_look_shader = Shader.new()
+		_look_shader.code = SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define TOON")
+	return _look_shader
+
+static func outline_material() -> ShaderMaterial:
+	if _outline == null:
+		_outline = ShaderMaterial.new()
+		_outline.shader = OUTLINE_SHADER
+	return _outline
+
+## Give a body, hair or gear material the look the option asks for. Its parameters stay, and so does every mesh on it.
+static func apply_look(mat: ShaderMaterial) -> void:
+	var on := look_enabled()
+	var shader: Shader = look_shader() if on else SHADER
+	if mat.shader != shader:
+		mat.shader = shader
+	mat.next_pass = outline_material() if on else null
+
+## The option changed: every character already drawn follows, since they share these materials.
+static func refresh_look() -> void:
+	for mat in [_shared_material, _rig_material] + _body_materials.values():
+		if mat != null:
+			apply_look(mat)
 
 # ---------------------------------------------------------------------------
 # Palette texture
@@ -89,6 +132,7 @@ static func _refresh_palette(mat: ShaderMaterial, colors: Array) -> void:
 static func shared_material(colors: Array) -> ShaderMaterial:
 	if _shared_material == null:
 		_shared_material = _make_material(colors)
+		apply_look(_shared_material)
 	else:
 		_refresh_palette(_shared_material, colors)
 	return _shared_material
@@ -99,6 +143,7 @@ static func shared_material(colors: Array) -> ShaderMaterial:
 static func rig_material(colors: Array) -> ShaderMaterial:
 	if _rig_material == null:
 		_rig_material = _make_material(colors)
+		apply_look(_rig_material)
 	else:
 		_refresh_palette(_rig_material, colors)
 	return _rig_material
@@ -110,6 +155,7 @@ static func body_material(colors: Array, body_id: String) -> ShaderMaterial:
 		return rig_material(colors)
 	if not _body_materials.has(body_id):
 		_body_materials[body_id] = _make_material(colors)
+		apply_look(_body_materials[body_id])
 	else:
 		_refresh_palette(_body_materials[body_id], colors)
 	return _body_materials[body_id]
@@ -156,7 +202,7 @@ static func bind_rig_textures(mat: ShaderMaterial, detail: Texture2D, color_mask
 ## Write every per-instance shader parameter onto a part mesh (no new material).
 ## `base_index` is the base palette colour; `opts` carries the optional channel
 ## scalars (primary/secondary/accent indices, metalness, emission_strength,
-## emission_index, roughness, wear).
+## emission_index, roughness, wear) and `own_colour` (an item model drawn in its vertex colours, Phase 405).
 static func apply_instance(mesh: GeometryInstance3D, base_index: int, opts: Dictionary = {}) -> void:
 	mesh.set_instance_shader_parameter("base_index", _idx(base_index))
 	mesh.set_instance_shader_parameter("primary_index", _idx(opts.get("primary_index", 0)))
@@ -167,6 +213,7 @@ static func apply_instance(mesh: GeometryInstance3D, base_index: int, opts: Dict
 	mesh.set_instance_shader_parameter("emission_strength", clampf(float(opts.get("emission_strength", 0.0)), 0.0, 1.0))
 	mesh.set_instance_shader_parameter("roughness", clampf(float(opts.get("roughness", 0.55)), 0.0, 1.0))
 	mesh.set_instance_shader_parameter("wear", clampf(float(opts.get("wear", 0.0)), 0.0, 1.0))
+	mesh.set_instance_shader_parameter("own_colour", 1.0 if bool(opts.get("own_colour", false)) else 0.0)
 
 ## CPU mirror of the shader's colour-mask blend (before detail and wear): the base
 ## palette colour, then each mask channel mixes toward its own index (R primary,

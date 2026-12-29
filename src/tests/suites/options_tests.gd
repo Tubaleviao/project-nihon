@@ -5,6 +5,7 @@ extends "res://src/tests/test_support.gd"
 
 const GameSettings := preload("res://src/core/game_settings.gd")
 const TreeMaterial := preload("res://src/world/tree_material.gd")
+const CharacterMaterial := preload("res://src/character/character_material.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const OptionsWindow := preload("res://src/ui/options_window.gd")
 const TutorialState := preload("res://src/tutorial/tutorial_state.gd")
@@ -31,6 +32,7 @@ func _with_settings(fn: Callable) -> void:
 	var old_quality: Variant = ProjectSettings.get_setting("nihon/graphics/terrain_quality")
 	var old_sway: Variant = ProjectSettings.get_setting("nihon/graphics/tree_sway", true)
 	var old_cover: Variant = ProjectSettings.get_setting("nihon/graphics/ground_cover_distance", 60.0)
+	var old_look: Variant = ProjectSettings.get_setting(CharacterMaterial.LOOK_SETTING, true)
 	var old_vol: Array = []
 	for b in BUSES:
 		old_vol.append(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(b)))
@@ -49,6 +51,8 @@ func _with_settings(fn: Callable) -> void:
 	ProjectSettings.set_setting("nihon/graphics/terrain_quality", old_quality)
 	ProjectSettings.set_setting("nihon/graphics/tree_sway", old_sway)
 	ProjectSettings.set_setting("nihon/graphics/ground_cover_distance", old_cover)
+	ProjectSettings.set_setting(CharacterMaterial.LOOK_SETTING, old_look)
+	CharacterMaterial.refresh_look()
 	var i := 0
 	for b in BUSES:
 		var idx := AudioServer.get_bus_index(b)
@@ -65,6 +69,7 @@ func _test_round_trip() -> void:
 			"scale_mode": "fsr2", "terrain_quality": "low", "tutorial": false, "mouse_sensitivity": 1.5, "invert_y": true,
 			"camera_shake": false, "hit_stop": false, "fight_bars": false, "fight_numbers": false, "ground_cover": "far",
 			"friend_toasts": false, "xp_sign": false, "gather_lines": false,
+			"character_look": false,
 		}
 		assert_eq(changes.size(), GameSettings.SPEC.size(), "the test changes every setting")
 		var vp := SubViewport.new()
@@ -83,6 +88,7 @@ func _test_round_trip() -> void:
 		assert_true(absf(db.call("Ambience") - linear_to_db(0.4)) < 0.01, "ambience bus volume applied (Phase 275)")
 		assert_true(absf(db.call("UI") - linear_to_db(0.6)) < 0.01, "UI bus volume applied (Phase 275)")
 		assert_eq(Engine.max_fps, 120, "FPS cap applied")
+		assert_false(CharacterMaterial.look_enabled(), "the character outline is off (Phase 405)")
 		assert_eq(int(ProjectSettings.get_setting("nihon/graphics/lod_rings")), 3, "view distance sets the LOD rings")
 		assert_eq(int(ProjectSettings.get_setting("nihon/graphics/terrain_quality")), 0, "terrain quality applied")
 		assert_false(TreeMaterial.sway_enabled(), "low terrain quality turns tree sway off (Phase 283)")

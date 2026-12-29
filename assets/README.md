@@ -64,9 +64,16 @@ the heads `models/characters/heads/chibi_head_{m,f}.glb.raw` and one static mesh
 `models/characters/hair/<hair>.glb.raw` (origin at the Head joint, an `anchor` node at the scalp top that the head's `hair_anchor` node, Phase 284, is matched to; drawn from the style's `shape` in
 `fabric/gameplay/characters/creation.js`); `tools/gen_placeholder.py` writes the eyes
 `textures/characters/eyes/chibi_eyes_{m,f}.png.raw` and each body's 64x64 sheets
-`textures/characters/bodies/chibi_body_{m,f}{,_color_mask,_channel}.png.raw` (checkerboard detail, two black masks;
-keys from `CharacterMaterial.body_sheet_keys`). `node tools/check_creation.js` fails when a preset part
+`textures/characters/bodies/chibi_body_{m,f}{,_color_mask,_channel}.png.raw` (white detail, two black masks;
+keys from `CharacterMaterial.body_sheet_keys`). The shapes are in `tools/chibi_shapes.py` and follow
+`docs/art/character-style.md` (Phase 405), whose tables the suite measures them against. Each body also has `_lod1` to
+`_lod3` meshes (no clips) and each beard a mesh at `models/characters/beards/<beard>.glb.raw`, on the same `anchor` as hair. `node tools/check_creation.js` fails when a preset part
 or hair style has no placeholder or manifest entry.
+
+Character vertex colours (Phase 405): a body, head, hair or beard mesh may carry `COLOR_0`. Its alpha says what the
+vertex is: 1 untouched (palette colour, masks and sheet; also what a mesh without colours reads), 0.75 a tone of the
+base palette colour, 0.5 of the primary, 0.25 of the secondary, 0 the vertex's own linear rgb. An item model in the hand
+or worn is drawn in its own colours whatever the alpha.
 
 Rig textures: an attached player rig is drawn with the character shader, whose three sheets are
 bound by key through `AssetOverlay.load_texture`: `textures/characters/player.png.raw` (detail),
@@ -155,7 +162,9 @@ pool, as does any creature whose model key is absent. Each type binds its own bo
 `textures/creatures/<Entity>{,_color_mask,_channel}.png.raw` through the character shader.
 The player rig and each creature also have `_lod1`, `_lod2` and `_lod3` meshes (`models/creatures/ForestBoar_lod1.glb.raw`):
 the placeholder ones are the same boxes on the same skeleton, without clips. They are listed under `meshes` only, since a
-key under `animations` is checked as a full rig with clips. The game does not load them yet.
+key under `animations` is checked as a full rig with clips. The game draws a player's `_lod1` from 20 m to the billboard
+at 60 m (`src/character/rig_lod.gd`, Phase 405), when it comes from the same side (public or pack) as the body itself;
+the creatures' and the coarser levels are not loaded yet.
 Regenerate all of them with `python3 tools/gen_placeholder_glb.py`.
 
 ## Sounds (Phase 275)

@@ -1,8 +1,10 @@
-# Phase 405 — A character drawn like the classics: silhouette, face, clothes and stance
+# Roadmap history — Phase 405
+
+## Phase 405 — A character drawn like the classics: silhouette, face, clothes and stance
 
 **Model: Opus.** The work is judgement on a look, so an Opus session does it itself and does not hand it to a smaller model.
 
-**Owner approval before merge.** See the rule in [README.md](README.md). No agent merges any pull request of this phase, in
+**Owner approval before merge.** See the rule in [README.md](../roadmap/README.md). No agent merges any pull request of this phase, in
 this repository or in the art repository, whatever CI and review say.
 
 Owner's playtest, 2026-12-29: the player's character still does not look like a Ragnarok Online character. Phase 266 set the
@@ -25,6 +27,25 @@ idle, and no toon steps or outline in `character_material.gdshader`, although `d
 
 The reference gives the feel only. The art is this game's own: nothing is traced, copied or colour-picked from it, no outfit
 or hair style of that game is reproduced, and the image is not committed.
+
+**Built (2026-12-29).** The rules are in `docs/art/character-style.md`, with tables the suite reads and measures the
+meshes against (`character_look_tests.gd`).
+
+- **Shapes** (`tools/chibi_shapes.py`, written by `tools/gen_placeholder_glb.py`): two rounded bodies with vest, shirt, belt,
+  pouch, neckerchief, gloves, baggy trousers and large shoes as geometry; two heads; twelve hair styles from large locks; a
+  short beard. LOD 1 to 3 of each body; the game now draws LOD 1 from 20 m (`rig_lod.gd`). `CHIBI_RANGE` is unchanged.
+- **Colour** comes from vertex colours whose alpha says what a vertex is (skin, a tone of the hair, the iris, cloth), so the
+  placeholders need no painted sheet. Held and worn items are drawn in their own colours too (#1065).
+- **Shading:** three light steps and a plum outline for bodies, hair, worn gear and held items, behind the graphics option
+  "Outlined characters". Creatures keep the plain material.
+- **Stance:** relaxed idle, `idle_combat` (new clip, held for 6 s after a blow given or taken), low walk and run, blows that wind up
+  away from the target and step in. `bow`, `kneel` and `dissect` leaned backwards; they lean forward now, and no clip sinks into the ground.
+- **What attaches:** helmet, cape, chestplate and shield were never visible on a rig body, because they hung on the
+  procedural skeleton that a rig hides. `worn_gear.gd` draws them on the rig's own bones, fitted to the wearer, in the world and on the doll.
+- **Creation screen and doll** showed the character's back, small and low in the frame; they start facing the player and fill it.
+- **To look at it:** `tools/character_contact_sheet.tscn`.
+- **Production art:** Phase A86 of the art repository. Until it ships, a build with the art pack shows the old body, with the
+  new shading, worn gear and item colours.
 
 ## Tasks
 

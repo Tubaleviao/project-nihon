@@ -674,18 +674,19 @@ func _test_hair_anchors_and_scalp_gap() -> void:
 				assert_true((fit * (hair_anchor as Vector3)).distance_to((head_anchor as Vector3) * s) <= 0.001,
 					"%s on %s at scale %s: the anchors coincide" % [id, head, s])
 				var hair_tris := _triangles(hair_mesh, fit.origin, s)
-				var top: float = (head_anchor as Vector3).y * s
 				var covered := 0
-				for p in [Vector2(0, 0), Vector2(0.22, 0.2), Vector2(-0.22, 0.2), Vector2(0.22, -0.2), Vector2(-0.22, -0.2)]:
+				# Phase 405: the scalp is round, so each point is measured from the head's own surface there.
+				for p in [Vector2(0, 0), Vector2(0.09, 0.08), Vector2(-0.09, 0.08), Vector2(0.09, -0.06), Vector2(-0.09, -0.06), Vector2(0, 0.12)]:
 					var hits := _hits(hair_tris, p.x * s, p.y * s)
 					if hits.is_empty():
 						continue
+					var top: float = _hits(head_tris, p.x * s, p.y * s).max()
 					covered += 1
 					var gap := maxf(0.0, float(hits.min()) - top)
 					var poke := maxf(0.0, top - float(hits.max()))
 					assert_true(gap <= 0.01, "%s on %s at scale %s: scalp gap %.3f m <= 1 cm" % [id, head, s, gap])
 					assert_true(poke <= 0.005, "%s on %s at scale %s: the scalp pokes %.3f m through" % [id, head, s, poke])
-				assert_true(covered > 0, "%s on %s: the hair covers part of the scalp" % [id, head])
+				assert_eq(covered, 6, "%s on %s: the hair covers the top of the scalp" % [id, head])
 				assert_true(not head_tris.is_empty(), "%s: the head has triangles" % head)
 
 
