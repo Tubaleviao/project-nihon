@@ -54,6 +54,7 @@ jobs:
         with:
           # The build writes to <repo>/site-dist (site/build.mjs resolves it from its own folder).
           path: site-dist
+          include-hidden-files: true   # site/build.mjs writes .nojekyll
 
   deploy:
     # Only deploys queue on the pages group, so a PR build never replaces a pending main deploy.

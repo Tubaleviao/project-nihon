@@ -263,8 +263,9 @@ them by it. A budget changes only with an entry and a cause in its `history`
 
 Actions are pinned to a commit with the version in a comment (`uses: owner/name@<commit> # v1.2.3`), and Dependabot moves
 both. Every workflow states its `permissions:`. A job that needs Godot uses `./.github/actions/godot` (`templates: true`
-adds the export templates), and any other download goes through `tools/fetch_verified.sh <url> <sha256> <dest>`.
-`tools/check_workflows.sh` checks this in CI, beside actionlint.
+adds the export templates), and any other file a workflow downloads goes through
+`tools/fetch_verified.sh <url> <sha256> <dest>`. In CI, beside actionlint, `tools/check_workflows.sh` checks the
+`permissions:` blocks, the pins and that no script is piped from the network into a shell.
 
 ## Wiki site
 

@@ -3,7 +3,8 @@ description: Put Godot 4.7-stable in /tmp/godot (and its export templates in pla
 
 # Phase 399. The archives are checked on every run, a cache hit included. Only main saves the cache (every branch and tag can
 # read main's): a copy per pull request, 1.3 GB with the templates, would push the SCons caches out of the repository's 10 GB.
-# A new Godot version changes the URLs, the checksums and the cache keys here, and the paths in the workflows.
+# A new Godot version changes the URLs, the checksums and the cache keys (which end in the start of the
+# checksum, so a changed one never restores the old archive) here, and the paths in the workflows.
 inputs:
   templates:
     description: "true: install the export templates too"
@@ -17,7 +18,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/godot/godot.zip
-        key: godot-4.7-stable-linux-x86_64
+        key: godot-4.7-stable-linux-x86_64-0b1a6c54c2c6
 
     - name: Restore the export templates archive
       id: templates
@@ -25,7 +26,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/godot/templates.tpz
-        key: godot-4.7-stable-templates
+        key: godot-4.7-stable-templates-9714459dc071
 
     - name: Fetch, check and unpack Godot
       shell: bash
@@ -52,11 +53,11 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/godot/godot.zip
-        key: godot-4.7-stable-linux-x86_64
+        key: godot-4.7-stable-linux-x86_64-0b1a6c54c2c6
 
     - name: Save the export templates archive
       if: github.ref == 'refs/heads/main' && inputs.templates == 'true' && steps.templates.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/godot/templates.tpz
-        key: godot-4.7-stable-templates
+        key: godot-4.7-stable-templates-9714459dc071
