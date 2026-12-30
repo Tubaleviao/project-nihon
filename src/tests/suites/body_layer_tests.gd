@@ -25,6 +25,8 @@ func register() -> void:
 	_run_test("jump: a rig without the clip falls back to fall", _test_jump_fallback)
 	_run_test("jump: another player's standing jump is seen, a climb is not one", _test_remote_jump)
 	_run_test("gait: the drawn speed eases to the body's, and the walk and the run keep one stride", _test_gait)
+	_run_test("gait: a foot on the ground stays where it was put, on every kind of legs", _test_feet_stay)
+	_run_test("gait: a rig's own strides are read from its clips, and bad ones are not", _test_strides_read)
 	_run_test("swing: a body that sets off in mid-swing finishes it on the upper body, from where it was", _test_swing_handover)
 	_run_test("clips: every blow starts and ends in the guard, every work clip where it began", _test_clip_ends)
 	_run_test("clips: the feet of a felling cut stay planted", _test_planted_feet)
@@ -324,12 +326,97 @@ func _test_gait() -> void:
 	var tree: AnimationTree = r["tree"]
 	var loco_tree: AnimationNodeBlendTree = tree.get_meta("loco_tree")
 	assert_true((loco_tree.get_node(RigTree.BLEND_NODE) as AnimationNodeBlendSpace1D).sync, "a clip at no weight keeps time")
-	for case in [[1.0, 0.5, RigTree.WALK_STRIDE_M], [4.5, 1.0, RigTree.RUN_STRIDE_M]]:
+	var own := RigTree.clip_ground_speeds(r["player"])
+	for case in [[1.0, 0.5, own.x * RigTree.WALK_CYCLE_S], [4.5, 1.0, own.y * RigTree.RUN_CYCLE_S]]:
 		RigTree.apply_motion(tree, case[0], case[1])
 		var strides := float(tree.get(RigTree.SCALE_PARAM)) / RigTree.WALK_CYCLE_S
 		assert_true(absf(strides * float(case[2]) - float(case[0])) < 0.01, "at %.1f m/s, %.2f strides a second cover it" % [case[0], strides])
 	assert_true(absf(float(tree.get(RigTree.RUN_SCALE_PARAM)) - RigTree.RUN_CYCLE_S / RigTree.WALK_CYCLE_S) < 0.001, "the run's cycle is stretched to the walk's")
 	r["scene"].free()
+
+## How far the feet of `r` slide at `speed`: the share of the ground passing under each foot that the point of it touching the
+## ground does not follow, over one stride at a steady speed, as the tree plays it.
+func _slide(r: Dictionary, speed: float, blend: float) -> float:
+	var tree: AnimationTree = r["tree"]
+	var skel: Skeleton3D = r["skel"]
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	tree.anim_player = tree.get_path_to(r["player"])
+	tree.active = true
+	RigTree.apply_motion(tree, speed, blend)
+	tree.advance(0.0)
+	for i in 20:
+		tree.advance(0.05)
+	var feet := {}   # bone -> its lowest vertices, in the bone's space
+	for mi in (r["scene"] as Node).find_children("*", "MeshInstance3D", true, false):
+		var skin: Skin = mi.skin
+		var arrays: Array = mi.mesh.surface_get_arrays(0) if skin != null else []
+		if arrays.is_empty():
+			continue
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var wide: int = arrays[Mesh.ARRAY_BONES].size() / points.size()
+		for i in points.size():
+			var top := 0
+			for k in wide:
+				if arrays[Mesh.ARRAY_WEIGHTS][i * wide + k] > arrays[Mesh.ARRAY_WEIGHTS][i * wide + top]:
+					top = k
+			var bind: int = arrays[Mesh.ARRAY_BONES][i * wide + top]
+			var bone := skin.get_bind_bone(bind) if skin.get_bind_bone(bind) >= 0 else skel.find_bone(skin.get_bind_name(bind))
+			var named := skel.get_bone_name(bone)
+			if points[i].y < 0.06 and (named.begins_with("Foot_") or named.begins_with("Leg_")):
+				(feet.get_or_add(bone, []) as Array).append(skin.get_bind_pose(bind) * points[i])
+	assert_true(feet.size() >= 2, "the rig has feet")
+	var step := 1.0 / 240.0
+	var slid := 0.0
+	var passed := 0.0
+	var last := {}
+	for i in int(ceilf(1.0 / (float(tree.get(RigTree.SCALE_PARAM)) * step))):
+		for bone in feet:
+			var at := skel.global_transform * skel.get_bone_global_pose(bone)
+			if last.has(bone):
+				slid += absf((at * (last[bone][0] as Vector3)).z - float(last[bone][1]) - speed * step)
+				passed += speed * step
+				last.erase(bone)
+			var low := Vector3(0.0, INF, 0.0)
+			var touching := Vector3.ZERO
+			for p in feet[bone]:
+				if (at * (p as Vector3)).y < low.y:
+					low = at * (p as Vector3)
+					touching = p
+			if low.y <= 0.005:
+				last[bone] = [touching, low.z]
+		tree.advance(step)
+	return slid / maxf(passed, 0.001)
+
+func _test_feet_stay() -> void:
+	# Box legs of the placeholder creatures turn over their corners, which costs them some.
+	for case in [["models/characters/bodies/chibi_body_m.glb.raw", 1.6, 0.5, 0.15], ["models/characters/bodies/chibi_body_f.glb.raw", 4.5, 1.0, 0.15],
+			["models/player_rig.glb.raw", 4.5, 1.0, 0.15], ["models/creatures/GraywolfPack.glb.raw", 1.2, Visuals.gait_blend(1.2), 0.3],
+			["models/creatures/GraywolfPack.glb.raw", 4.5, 1.0, 0.3], ["models/creatures/RidgeHawk.glb.raw", 3.5, 1.0, 0.3]]:
+		var r := _rig(case[0])
+		var slide := _slide(r, case[1], case[2])
+		assert_true(slide < float(case[3]), "%s at %.1f m/s: a planted foot slides over %d%% of the ground" % [str(case[0]).get_file(), case[1], roundi(slide * 100.0)])
+		var cadence := float((r["tree"] as AnimationTree).get(RigTree.SCALE_PARAM)) / RigTree.WALK_CYCLE_S
+		assert_true(cadence <= 3.2, "and its legs do not blur (%.1f strides a second)" % cadence)
+		r["scene"].free()
+
+func _test_strides_read() -> void:
+	var note := func(clips: Variant) -> Vector2:
+		var root := Node3D.new()
+		var player := AnimationPlayer.new()
+		player.name = "AnimationPlayer"
+		root.add_child(player)
+		AssetOverlay._note_strides(root, { "animations": clips } if clips != null else {})
+		var speeds := RigTree.clip_ground_speeds(player)
+		root.free()
+		return speeds
+	var plain := Vector2(RigTree.WALK_STRIDE_M / RigTree.WALK_CYCLE_S, RigTree.RUN_STRIDE_M / RigTree.RUN_CYCLE_S)
+	assert_eq(note.call([{ "name": "walk", "extras": { "stride_m": 0.5 } }, { "name": "run", "extras": { "stride_m": 1.5 } }]), Vector2(0.5, 1.5 / RigTree.RUN_CYCLE_S), "both strides are the rig's")
+	for bad in [null, "x", [], ["x"], [{ "name": "walk" }], [{ "name": "walk", "extras": 3 }], [{ "name": "walk", "extras": { "stride_m": "1" } }],
+			[{ "name": "walk", "extras": { "stride_m": 0.0 } }], [{ "name": "run", "extras": { "stride_m": -1.0 } }], [{ "name": "walk", "extras": { "stride_m": INF } }], [{ "name": "hit", "extras": { "stride_m": 2.0 } }]]:
+		assert_eq(note.call(bad), plain, "the stride of a rig that names none: %s" % [bad])
+	# Half way from the walk to the run both clips are in step and the foot covers the mean of the two strides.
+	var strides := RigTree.time_scale(2.0, 0.75, Vector2(0.6, 1.5 / RigTree.RUN_CYCLE_S)) / RigTree.cycle_seconds(0.75, 2.0)
+	assert_true(absf(strides * (0.6 + 1.5) * 0.5 - 2.0) < 0.001, "%.2f strides a second cover 2 m" % strides)
 
 class _Playback:
 	var travels: Array = []

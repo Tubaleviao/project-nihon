@@ -67,9 +67,10 @@ const HIT_REQUEST_PARAM := "parameters/Locomotion/Hit/request"
 const IDLE_REQUEST_PARAM := "parameters/Locomotion/IdleVariant/request"
 
 ## Stride length (metres of ground per cycle) and cycle length (seconds) of the walk and run
-## clips. `clip_ground_speed` is the speed the clip covers at time scale 1; the locomotion node
-## plays at `ground_speed / clip_ground_speed` so feet do not slide. A creature model overrides
-## either by metadata on its AnimationPlayer (`walk_stride_m`, `run_stride_m`).
+## clips. `clip_ground_speeds` is the speed the clips cover at time scale 1; the locomotion node
+## plays at `ground_speed / clip speed` so feet do not slide. The cycles are as long on every rig, the strides are the
+## rig's own: `stride_m` in the extras of its glTF clips, which `AssetOverlay` puts in metadata on the AnimationPlayer
+## (`walk_stride_m`, `run_stride_m`). These two are for a rig that names none.
 const WALK_STRIDE_M := 1.4
 const RUN_STRIDE_M := 3.0
 const WALK_CYCLE_S := 1.0
@@ -179,9 +180,9 @@ static func clip_ground_speeds(player: AnimationPlayer) -> Vector2:
 static func time_scale(speed: float, blend: float, clip_speeds: Vector2) -> float:
 	if speed < Locomotion.walk_speed():
 		return 1.0
-	var covered := clip_speeds.x
-	if blend > 0.5:
-		covered = lerpf(clip_speeds.x, clip_speeds.y, clampf((blend - 0.5) * 2.0, 0.0, 1.0))
+	# Half way from the walk to the run a foot covers the mean of the two strides, in the mean of the two cycles.
+	var stride := lerpf(clip_speeds.x * WALK_CYCLE_S, clip_speeds.y * RUN_CYCLE_S, clampf((blend - 0.5) * 2.0, 0.0, 1.0))
+	var covered := stride / cycle_seconds(blend, speed)
 	return clampf(speed / covered, MIN_TIME_SCALE, MAX_TIME_SCALE)
 
 

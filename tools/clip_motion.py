@@ -23,6 +23,7 @@ MOVE_TOLERANCE = 0.0008     # metres
 IDENTITY = [0.0, 0.0, 0.0, 1.0]
 PALM = 0.06                 # wrist to palm, as `HeldItem.PALM`
 BALL = 0.30                 # ankle to the ball of the foot, as a share of the leg
+HEEL = 0.12                 # and to the back of the heel
 
 
 def mul(a, b):
@@ -202,6 +203,7 @@ class Body:
         self.parent = dict(bones)
         if "Foot_L" in joints:
             self.leg = joints["Leg_L"][1] - joints["Foot_L"][1]
+        self.hip = next((at[1] for name, at in joints.items() if name.startswith("Leg_")), 0.0)   # above the ground
 
     def pose(self, turns, moves):
         """({joint: global turn}, {joint: position}) of a pose given as local turns and offsets."""
@@ -230,7 +232,11 @@ def _feet(body, clip, curves, t, turns, moves):
     for side, sx in (("L", -1.0), ("R", 1.0)):
         forward, out, lift, toe = curves["foot" + side].at(t)
         hip, knee, ankle = (body.joints[j + side] for j in ("Leg_", "Shin_", "Foot_"))
-        heel = BALL * math.sin(math.radians(max(0.0, -toe)))   # on its toes the ankle is up
+        pitch = math.radians(toe)
+        heel = BALL * math.sin(max(0.0, -pitch))   # on its toes the ankle is up
+        if "stride" in clip:   # the foot rolls over the heel it lands on and the ball it leaves from: those keep still, not the ankle
+            heel += HEEL * math.sin(max(0.0, pitch))
+            forward += (BALL * (1.0 - math.cos(pitch)) if pitch < 0.0 else 0.0) - ankle[1] / leg * math.sin(pitch)
         target = [ankle[0] + sx * out * leg, ankle[1] + (lift + heel) * leg, ankle[2] - forward * leg]
         upper, lower = limb(at["Leg_" + side], target, sub(knee, hip), sub(ankle, knee), [sx * 0.18, 0.0, -1.0], True)
         turns["Leg_" + side] = mul(held, upper)
@@ -345,6 +351,11 @@ def bake(name, clip, body, ground=None):
         for keys in out.values():
             keys[-1] = keys[0]
     return name, times, out
+
+
+def stride_metres(clip, body):
+    """Metres of ground one cycle of a gait covers on this body, 0.0 for a clip that is none (or has no feet to go by)."""
+    return round(clip.get("stride", 0.0) * getattr(body, "leg", body.hip), 4)
 
 
 def from_keys(times, channels, loop=False):
