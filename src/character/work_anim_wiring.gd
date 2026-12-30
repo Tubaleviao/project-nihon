@@ -5,6 +5,7 @@ extends "res://src/core/wiring.gd"
 ## once from its own hold and everyone else's from the host's packet.
 
 const WorkAnim := preload("res://src/character/work_anim.gd")
+const HitFeel := preload("res://src/battle/hit_feel.gd")
 
 ## peer -> { kind, clip, length, t, struck, loop }
 var _active: Dictionary = {}
@@ -282,6 +283,7 @@ func tick(delta: float) -> void:
 			a["struck"] = true
 			strikes[peer] = int(strikes.get(peer, 0)) + 1
 			GameBus.work_strike.emit(peer, a["kind"])
+			_strike_feel(peer, a)
 		if a["t"] >= a["length"]:
 			if a["loop"]:
 				a["t"] = 0.0
@@ -289,6 +291,20 @@ func tick(delta: float) -> void:
 				root._character.trigger_work(a["iid"], a["kind"])
 			else:
 				_active.erase(peer)
+
+## Phase 406 — how hard the thing struck gives the blow back to the arms, by kind; a hand or a knife feels none.
+const RECOIL := { "chop": 0.22, "mine": 0.32, "dig": 0.12, "build": 0.14 }
+
+## Phase 406 — the tool bites: the body is thrown back a little, and the local player's swing stops for a moment on it.
+func _strike_feel(peer: int, a: Dictionary) -> void:
+	var recoil := float(RECOIL.get(a["kind"], 0.0))
+	var inst: Dictionary = root._character._instances.get(a["iid"], {})
+	if recoil <= 0.0 or inst.is_empty():
+		return
+	var body: Node3D = inst["root"]
+	root._character.push_body(a["iid"], body.transform.basis.z, recoil)
+	if peer == _local_peer() and a["kind"] in ["chop", "mine"]:
+		HitFeel.hit_stop(inst.get("anim_tree", null))
 
 func is_working(peer: int) -> bool:
 	return _active.has(peer)

@@ -539,7 +539,7 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 	var reaction := reaction_for(defender_id, damage)
 	_animate_hit(a_key, d_key, outcome, reaction)
 	if outcome != "miss" and (attacker_id == "player" or attacker_id == root._registry.local_player_id):
-		_hit_feel()
+		_hit_feel(d_key)
 	if outcome != "miss" and outcome != "kill":
 		push_struck(attacker_id, defender_id, reaction)
 		if reaction == "stagger" and BattleSlice.is_player_target(defender_id):
@@ -735,7 +735,7 @@ func _on_combat_hit_synced(attacker_key: String, defender_key: String, outcome: 
 	_animate_hit(attacker_key, defender_key, outcome, reaction, swing)
 	if outcome != "miss" and attacker_key.begins_with("p:") and _character_for_key(attacker_key) == root._character.get_player_character() \
 			and root._character.get_player_character() != "":
-		_hit_feel()
+		_hit_feel(defender_key)
 
 ## Phase 312 — client: the host's damage and HP share go to the fight HUD (a bar over the creature, floating numbers).
 func _on_combat_hit_detail_synced(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float) -> void:
@@ -777,12 +777,41 @@ func _character_for_key(key: String) -> String:
 	return root._character.get_peer_character(peer)
 
 ## Phase 287 — the local attacker's landed hit: camera shake and a 40 ms hit-stop (each an option).
-func _hit_feel() -> void:
+func _hit_feel(d_key: String = "") -> void:
 	if root._player != null:
 		HitFeel.shake(root._player._camera)
 	var iid: String = root._character.get_player_character()
 	if iid != "" and root._character._instances.has(iid):
 		HitFeel.hit_stop(root._character._instances[iid].get("anim_tree", null))
+	if d_key.begins_with("c:") and root._creature != null and root._creature.visuals() != null:   # Phase 406: and the struck body with it
+		var struck: Dictionary = root._creature.visuals().models.get(d_key.substr(2), {})
+		HitFeel.hit_stop(struck.get("tree", null))
+
+## Phase 406 — how hard a blow throws the drawn body, by the reaction it gets.
+const PUSH_OF := { "hit": 0.6, "stagger": 1.15 }
+
+## Phase 406 — a landed blow throws the struck body away from the one who struck it. Drawing only: on every machine from
+## the same announced hit, nothing is sent and nobody is moved.
+func _push_struck(a_key: String, d_key: String, reaction: String) -> bool:
+	var from: Variant = _drawn_position(a_key)
+	var at: Variant = _drawn_position(d_key)
+	if from == null or at == null:
+		return false
+	var dir: Vector3 = (at as Vector3) - (from as Vector3)
+	var strength: float = PUSH_OF.get(reaction, PUSH_OF["hit"])
+	if d_key.begins_with("c:"):
+		var bodies: Node = root._creature.visuals()
+		return bodies != null and bodies.push_body(d_key.substr(2), dir, strength)
+	return root._character.push_body(_character_for_key(d_key), dir, strength)
+
+## Where the body of a combat key stands on this machine (world metres), or null when it is not here.
+func _drawn_position(key: String) -> Variant:
+	if key.begins_with("c:"):
+		var id := key.substr(2)
+		if root._creature == null or not root._creature._instances.has(id):
+			return null
+		return root._creature.get_instance_position(id)
+	return root._character._instances.get(_character_for_key(key), {}).get("position", null)
 
 ## Phase 287 — "stagger" for a hit past the fabric's share of the defender's max health, else "hit".
 func reaction_for(defender_id: String, damage: float) -> String:
@@ -806,6 +835,7 @@ func _animate_hit(a_key: String, d_key: String, outcome: String, reaction: Strin
 	# A body killed by this blow (creature or player) goes to its death pose; a queued flinch would
 	# replay on respawn.
 	if outcome != "miss" and outcome != "kill":
+		_push_struck(a_key, d_key, reaction)
 		if is_local_body:
 			root._character.raise_guard(_character_for_key(d_key))
 		else:

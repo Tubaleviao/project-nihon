@@ -11,6 +11,7 @@ const Locomotion := preload("res://src/character/locomotion.gd")
 const Diag := preload("res://src/core/diag.gd")
 const GameDataReader := preload("res://src/core/game_data_reader.gd")
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
+const BodyLayer := preload("res://src/character/body_layer.gd")
 
 ## Tree node name per state. IDLE/WALK/RUN all live in the "Locomotion" blend
 ## space; the rest are single clips named after the state.
@@ -21,12 +22,13 @@ const PLAYBACK_PARAM := "parameters/playback"
 const BLEND_NODE := "Space"
 const SCALE_NODE := "Scale"
 const SCALE_PARAM := "parameters/Locomotion/Scale/scale"
+const RUN_SCALE_PARAM := "parameters/Locomotion/Space/run/Scale/scale"
 
 ## Clips that loop, and clips that play once and hold their last key. The runtime glTF import
 ## leaves every clip at LOOP_NONE, so `prepare_library` applies this table; a new clip must be
 ## listed in one of the two (the suite asserts the table covers every clip a rig ships).
 const LOOPING_CLIPS := ["idle", "idle_combat", "walk", "run", "fall"]
-const ONE_SHOT_CLIPS := ["land", "attack", "attack_unarmed", "attack_1h", "attack_unarmed_2", "attack_1h_2", "attack_1h_3", "attack_2h", "attack_2h_2", "attack_tool", "death", "hit",
+const ONE_SHOT_CLIPS := ["jump", "land", "attack", "attack_unarmed", "attack_1h", "attack_unarmed_2", "attack_1h_2", "attack_1h_3", "attack_2h", "attack_2h_2", "attack_tool", "death", "hit",
 	"stagger", "death_back", "death_forward", "death_side", "death_side_left", "death_side_right", "idle_look", "idle_stretch", "sit", "sit_ground", "lie_down", "wave", "point", "bow", "cheer", "shrug", "clap", "kneel",
 	"chop", "mine", "dig", "build", "dissect"]
 
@@ -53,6 +55,9 @@ const IDLE_CLIP_NODE := "IdleVariantClip"
 ## bones from the spine up, so the feet keep moving.
 const UPPER_NODE := "UpperAttack"
 const UPPER_CLIP_NODE := "UpperAttackClip"
+## Phase 406 — the point of the clip an upper-body swing starts at, for a swing handed over from the Attack state.
+const UPPER_SEEK_NODE := "UpperAttackSeek"
+const UPPER_SEEK_PARAM := "parameters/Locomotion/UpperAttackSeek/seek_request"
 const UPPER_REQUEST_PARAM := "parameters/Locomotion/UpperAttack/request"
 const UPPER_BONES := ["Spine", "Chest", "Neck", "Head", "Shoulder_L", "Shoulder_R", "Arm_L", "Arm_R",
 	"Forearm_L", "Forearm_R", "Hand_L", "Hand_R"]
@@ -80,6 +85,12 @@ const XFADE_DEATH := 0.08
 const XFADE_FROM_LAND := 0.1
 ## Phase 159 — the stand-up out of a gesture is a 0.3 s transition, not a pop.
 const XFADE_STAND_UP := 0.3
+## Phase 406 — seconds an upper-body swing takes to give the arms back to the stride.
+const UPPER_FADE_OUT := 0.18
+## Seconds the change of pose is spread over (`BodyLayer.cut`) on a way into each node; the rest take the layer's own.
+const CUTS := { "Attack": 0.14, "Jump": 0.10, "Land": 0.09, "Death": 0.12, "Fall": 0.22, "Gesture": 0.25 }
+## A tool lifted over the head, or put down from there, takes longer than a swing: work is not a reflex.
+const WORK_CUT := 0.24
 
 
 ## The attack clip for a main-hand item (`""` for empty hands): unarmed, the work swing for a category whose
@@ -102,6 +113,7 @@ static func node_for_state(state: int) -> String:
 		Locomotion.State.ATTACK: return "Attack"
 		Locomotion.State.DEATH: return "Death"
 		Locomotion.State.GESTURE: return "Gesture"
+		Locomotion.State.JUMP: return "Jump"
 	return ""
 
 
@@ -115,6 +127,8 @@ static var _warned_missing: Dictionary = {}
 static func _resolve_clip(player: AnimationPlayer, clip: String) -> String:
 	if player.has_animation(clip):
 		return clip
+	if clip == "jump" and player.has_animation("fall"):
+		return "fall"   # Phase 406: a rig from before the jump clip
 	if not _warned_missing.has(clip):
 		_warned_missing[clip] = true
 		Diag.warn("[RigTree] rig has no '%s' clip; falling back to idle" % clip)
@@ -171,6 +185,14 @@ static func time_scale(speed: float, blend: float, clip_speeds: Vector2) -> floa
 	return clampf(speed / covered, MIN_TIME_SCALE, MAX_TIME_SCALE)
 
 
+## Seconds one stride takes at time scale 1 at blend position `blend`: the walk's up to the walk, then on to the run's. A
+## standing body keeps its idle at its own tempo.
+static func cycle_seconds(blend: float, speed: float) -> float:
+	if speed < Locomotion.walk_speed():
+		return 1.0
+	return lerpf(WALK_CYCLE_S, RUN_CYCLE_S, clampf((blend - 0.5) * 2.0, 0.0, 1.0))
+
+
 ## Cross-fade seconds for the transition from tree node `from` to `to`.
 static func xfade_for(from: String, to: String) -> float:
 	if to == "Attack":
@@ -195,8 +217,13 @@ static func build_tree(player: AnimationPlayer) -> AnimationTree:
 	for pair in [["idle", 0.0], ["walk", 0.5], ["run", 1.0]]:
 		var clip := AnimationNodeAnimation.new()
 		clip.animation = _resolve_clip(player, pair[0])
-		var point: AnimationRootNode = _standing(clip) if pair[0] == "idle" and player.has_animation(COMBAT_IDLE) else clip
+		var point: AnimationRootNode = clip
+		if pair[0] == "idle" and player.has_animation(COMBAT_IDLE):
+			point = _standing(clip)
+		elif pair[0] == "run":
+			point = _in_step(clip)
 		space.add_blend_point(point, pair[1], -1, StringName(pair[0]))
+	space.sync = true   # a clip at no weight keeps time, so the walk and the run stay on the same foot
 	space.min_space = 0.0
 	space.max_space = 1.0
 	var loco_tree := AnimationNodeBlendTree.new()
@@ -230,7 +257,14 @@ static func build_tree(player: AnimationPlayer) -> AnimationTree:
 		loco_tree.add_node(spec[0], shot)
 		loco_tree.add_node(spec[1], shot_clip)
 		loco_tree.connect_node(spec[0], 0, tail)
-		loco_tree.connect_node(spec[0], 1, spec[1])
+		if spec[0] == UPPER_NODE:
+			shot.fadein_time = 0.0   # the body layer's cut is the fade in
+			shot.fadeout_time = UPPER_FADE_OUT
+			loco_tree.add_node(UPPER_SEEK_NODE, AnimationNodeTimeSeek.new())
+			loco_tree.connect_node(UPPER_SEEK_NODE, 0, spec[1])
+			loco_tree.connect_node(spec[0], 1, UPPER_SEEK_NODE)
+		else:
+			loco_tree.connect_node(spec[0], 1, spec[1])
 		tail = spec[0]
 	loco_tree.connect_node("output", 0, tail)
 	sm.add_node(NODE_LOCOMOTION, loco_tree)
@@ -282,6 +316,17 @@ static func _standing(relaxed: AnimationNodeAnimation) -> AnimationNodeBlendTree
 	return out
 
 
+## Phase 406 — the run at the tempo of the walk's cycle, so one time scale drives both and a stride is a stride at any
+## speed between them (`apply_motion` counts strides, not seconds of a clip).
+static func _in_step(run: AnimationNodeAnimation) -> AnimationNodeBlendTree:
+	var out := AnimationNodeBlendTree.new()
+	out.add_node("Clip", run)
+	out.add_node(SCALE_NODE, AnimationNodeTimeScale.new())
+	out.connect_node(SCALE_NODE, 0, "Clip")
+	out.connect_node("output", 0, SCALE_NODE)
+	return out
+
+
 ## The animation track paths of the bones from the spine up (`UPPER_BONES`), read from the rig's clips.
 static func upper_body_paths(player: AnimationPlayer) -> Array:
 	var seen := {}
@@ -309,16 +354,36 @@ static func swing_on_upper_body(tree: Object, loco) -> bool:
 static func travel_once(tree: Object, playback: Object, node: String) -> bool:
 	if playback == null or tree.get_meta("travel_node", "") == node:
 		return false
+	var left := str(tree.get_meta("travel_node", ""))
 	tree.set_meta("travel_node", node)
 	playback.travel(node)
+	var handed_over := left == "Attack" and bool(tree.get_meta("swing_upper", false))
+	if (left == "Attack" or node == "Attack") and not handed_over \
+			and playback is AnimationNodeStateMachinePlayback and BodyLayer.of(tree) != null:
+		# The layer's cut alone carries the pose into a swing and out of it. The tree's own cross-fade turns each bone from
+		# its rest pose, and an arm more than half a turn from it would go the wrong way round.
+		playback.start(node)
+	_cut(tree, node, left)
 	return true
+
+
+## Phase 406 — the pose is about to change clips: let the body layer carry the drawn pose over.
+static func _cut(tree: Object, node: String, left: String = "") -> void:
+	var layer := BodyLayer.of(tree)
+	if layer != null:
+		var seconds := float(CUTS.get(node, BodyLayer.BodyMotion.CUT_SECONDS))
+		var swing: AnimationNodeAnimation = tree.get_meta("attack_node", null)
+		if (node == "Attack" or left == "Attack") and swing != null and str(swing.animation) in WORK_CLIPS:
+			seconds = maxf(seconds, WORK_CUT) if node != "Death" else seconds
+		layer.cut(seconds)
 
 
 ## Set the locomotion blend position and the stride-matched time scale for a ground `speed`.
 static func apply_motion(tree: AnimationTree, speed: float, blend: float) -> void:
 	tree.set(BLEND_PARAM, blend)
 	var speeds: Vector2 = tree.get_meta("clip_speeds", Vector2(WALK_STRIDE_M / WALK_CYCLE_S, RUN_STRIDE_M / RUN_CYCLE_S))
-	tree.set(SCALE_PARAM, time_scale(speed, blend, speeds))
+	tree.set(SCALE_PARAM, time_scale(speed, blend, speeds) / cycle_seconds(blend, speed))
+	tree.set(RUN_SCALE_PARAM, RUN_CYCLE_S / WALK_CYCLE_S)
 
 
 ## Point the Attack node at `clip` (a variant), falling back to `attack` when the rig lacks it (warns
@@ -375,6 +440,8 @@ static func _fire_shot(tree: Object, node_name: String, clip_node: String, param
 	if clips.has(clip):
 		(loco_tree.get_node(clip_node) as AnimationNodeAnimation).animation = clip
 	tree.set(param, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if node_name != HIT_NODE:   # a flinch is added to the pose, it does not replace it
+		_cut(tree, node_name)
 	tree.set_meta(count_key, int(tree.get_meta(count_key, 0)) + 1)
 	return true
 
@@ -414,7 +481,15 @@ static func drive_shots(tree: Object, playback: Object, loco) -> void:
 			set_attack_clip(tree, loco.attack_clip)
 			if playback != null and tree.get_meta("travel_node", "") == "Attack":
 				playback.start("Attack")
+				_cut(tree, "Attack")
 				tree.set_meta("swing_restarts", int(tree.get_meta("swing_restarts", 0)) + 1)
+	elif loco.get_state() == Locomotion.State.ATTACK and not bool(tree.get_meta("swing_upper", false)) and swing_on_upper_body(tree, loco):
+		# Phase 406 — the body set off in the middle of a standing swing: the arms finish it from where it is, the legs run.
+		tree.set_meta("swing_upper", true)
+		var clip: String = str(tree.get_meta("attack_clip", ATTACK_DEFAULT))
+		if _fire_shot(tree, UPPER_NODE, UPPER_CLIP_NODE, UPPER_REQUEST_PARAM, clip, "upper_shots"):
+			tree.set(UPPER_SEEK_PARAM, loco.attack_elapsed)
+			tree.set_meta("swing_handovers", int(tree.get_meta("swing_handovers", 0)) + 1)
 	var gesture: int = loco.gesture_serial
 	if gesture != int(tree.get_meta("gesture_serial", 0)):
 		tree.set_meta("gesture_serial", gesture)
@@ -422,6 +497,7 @@ static func drive_shots(tree: Object, playback: Object, loco) -> void:
 			set_gesture_clip(tree, loco.gesture_clip)
 			if playback != null and tree.get_meta("travel_node", "") == "Gesture":
 				playback.start("Gesture")   # the same gesture twice restarts the clip
+				_cut(tree, "Gesture")
 				tree.set_meta("gesture_restarts", int(tree.get_meta("gesture_restarts", 0)) + 1)
 	var hit: int = loco.hit_serial
 	if hit != int(tree.get_meta("hit_serial", 0)):
@@ -446,6 +522,11 @@ static func drive(tree: AnimationTree, loco) -> void:
 		set_death_clip(tree, loco.death_clip)
 	var on_upper: bool = loco.get_state() == Locomotion.State.ATTACK and bool(tree.get_meta("swing_upper", false))
 	travel_once(tree, playback, NODE_LOCOMOTION if on_upper else node_for_state(loco.get_state()))
-	apply_motion(tree, loco.get_speed(), loco.get_blend_weight())
+	apply_motion(tree, loco.gait_speed, loco.get_gait_weight())
+	if loco.land_serial != int(tree.get_meta("land_serial", 0)):
+		tree.set_meta("land_serial", loco.land_serial)
+		var layer := BodyLayer.of(tree)
+		if layer != null and loco.get_state() != Locomotion.State.LAND:   # the landing clip bends the knees itself
+			layer.settle(loco.land_strength)
 	if tree.get_meta("clips", {}).has(COMBAT_IDLE):
 		tree.set(STANCE_PARAM, loco.stance)

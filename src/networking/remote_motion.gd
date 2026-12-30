@@ -51,6 +51,10 @@ const OFFSET_MAX_SPEED := 4.0
 ## horizontal speed: steeper than any slope a body walks down), so a walk downhill never plays `fall`.
 const FALL_INFER_SPEED := 4.0
 const STEEP_DROP := 1.5
+## Phase 406 — and a body that rises at least this fast (m/s), more steeply than it could climb, has jumped. It stays in
+## the air until it has come down again (`LEAP_SECONDS` at most: it may have landed higher up).
+const RISE_INFER_SPEED := 2.5
+const LEAP_SECONDS := 1.4
 ## Horizontal m/s under which the body turns to the sent yaw (if any) instead of its movement.
 const FACE_SPEED := 0.05
 
@@ -67,6 +71,8 @@ var speed := 0.0
 var velocity_y := 0.0
 var airborne := false
 var has_position := false
+var _leap_left := 0.0
+var _leap_down := false
 ## Teleport snaps taken (the first placement is not one).
 var snaps := 0
 ## True once playback has passed the newest state by `extrapolate_ms`: the host's motion is over until a new
@@ -207,7 +213,7 @@ func step(now_ms: float, delta: float) -> void:
 	has_position = true
 	speed = Vector2(_s_vel.x, _s_vel.z).length() * _rate
 	velocity_y = _s_vel.y * _rate
-	airborne = _s_air or (velocity_y <= -FALL_INFER_SPEED and -velocity_y > STEEP_DROP * speed)
+	airborne = _s_air or (velocity_y <= -FALL_INFER_SPEED and -velocity_y > STEEP_DROP * speed) or _leaping(delta)
 	settled = _s_over >= extrapolate_ms
 	if speed >= FACE_SPEED:
 		_yaw_target = atan2(-_s_vel.x, -_s_vel.z)
@@ -216,6 +222,20 @@ func step(now_ms: float, delta: float) -> void:
 	yaw = wrapf(rotate_toward(yaw, _yaw_target, turn_rate * delta), -PI, PI)
 	if is_equal_approx(angle_difference(yaw, _yaw_target), 0.0):
 		yaw = _yaw_target
+
+
+## Phase 406 — is the drawn body in a jump it was seen to start (see `RISE_INFER_SPEED`)?
+func _leaping(delta: float) -> bool:
+	if _leap_left <= 0.0:
+		if velocity_y < RISE_INFER_SPEED or velocity_y <= STEEP_DROP * speed:
+			return false
+		_leap_left = LEAP_SECONDS
+		_leap_down = false
+	_leap_left -= delta
+	_leap_down = _leap_down or velocity_y < -1.0
+	if _s_over >= extrapolate_ms or (_leap_down and velocity_y > -0.3):
+		_leap_left = 0.0
+	return _leap_left > 0.0
 
 
 ## Put the body at `st` (the first state, or the one a teleport landed on) at once. Playback restarts one
