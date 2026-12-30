@@ -120,6 +120,8 @@ var _m1 := CharacterAppearance.new(self)
 var _held := HeldItem.new(self)
 const CharacterAvatar := preload("res://src/character/character_avatar.gd")
 var _m3 := CharacterAvatar.new(self)
+const EquipmentLook := preload("res://src/character/equipment_look.gd")
+var _look := EquipmentLook.new(self)
 
 ## Instance record: { "appearance", "position", "root", "parts" }.
 
@@ -1379,89 +1381,9 @@ func _attachment_socket(def: Dictionary, state: String) -> String:
 		return str(attachments["equipped"])
 	return "socket_back"
 
-## Palette index that drives an equipment mesh's base colour (Phase 22): RIGID
-## metal items resolve to a metals-region index (§21), otherwise the primary
-## mask colour drives it (multi-mask-region rendering needs authored mask
-## textures, deferred per §42). The deformation mode is normalised to upper case
-## (fabric authors it as SKINNED/RIGID/HYBRID) and the metal branch is gated on
-## the metal mask flag (masks.metal), consistent with the metalness channel.
-func _equipment_base_index(def: Dictionary, entry: Dictionary) -> int:
-	var mode: String = str(def.get("deformationMode", "RIGID")).to_upper()
-	var metal: String = str(def.get("metal", "none"))
-	var masks: Dictionary = def.get("masks", {})
-	if mode == "RIGID" and bool(masks.get("metal", false)) and metal != "none" and metal != "":
-		return _metal_palette_index(metal)
-	if bool(masks.get("primary", false)):
-		return int(entry.get("primaryColor", 0))
-	if bool(masks.get("accent", false)):
-		return int(entry.get("accentColor", 0))
-	return int(entry.get("secondaryColor", 0))
-
-## Per-instance channel opts for an equipment mesh (§21–§23): metalness from
-## the metal mask flag (masks.metal), wear from the discrete durability tiers,
-## roughness from the metal tone + wear, emission from the emission mask flag +
-## per-item emissionColor palette index.
-func _equipment_material_opts(def: Dictionary, entry: Dictionary) -> Dictionary:
-	var metal: String = str(def.get("metal", "none"))
-	var masks: Dictionary = def.get("masks", {})
-	var durability: float = clampf(float(entry.get("durability", 1.0)), 0.0, 1.0)
-	var metalness: float = 1.0 if bool(masks.get("metal", false)) else 0.0
-	var wear := _wear_value(durability)
-	var opts := {
-		"primary_index":     int(entry.get("primaryColor", 0)),
-		"secondary_index":   int(entry.get("secondaryColor", 0)),
-		"accent_index":      int(entry.get("accentColor", 0)),
-		"metalness":         metalness,
-		"wear":              wear,
-		"roughness":         _roughness_for(metal, wear, metalness),
-		"emission_strength": 1.0 if bool(masks.get("emission", false)) else 0.0,
-	}
-	if bool(masks.get("emission", false)):
-		opts["emission_index"] = _emission_index(def)
-	return opts
-
-## Metal tone → metals-region palette index (§21). The metals region bounds are
-## read from the generated palette's `regions` field (palettes.js), not
-## hardcoded; the within-region offset per tone is a content decision (dark
-## ferrite → bright gold).
-func _metal_palette_index(metal: String) -> int:
-	var start: int = _region_bounds("metals")["start"]
-	match metal:
-		"iron", "ferrite":
-			return start
-		"steel", "veilsteel":
-			return start + 16
-		"bronze":
-			return start + 24
-		"gold":
-			return start + 30
-		_:
-			return start + 8
-
-## Emission colour is a palette index in the emission region (192–223, §22),
-## read from the per-item emissionColor field, not a hardcoded RGB.
-func _emission_index(def: Dictionary) -> int:
-	var bounds := _region_bounds("emission")
-	var idx := int(def.get("emissionColor", 200))
-	return clampi(idx, int(bounds["start"]), int(bounds["end"]))
-
-## Metal tone + wear → surface roughness (§21): different tones reflect light
-## differently (iron rough, gold smooth) and wear roughens the surface.
-func _roughness_for(metal: String, wear: float, metalness: float) -> float:
-	var base := 0.55
-	if metalness > 0.5:
-		match metal:
-			"iron", "ferrite":
-				base = 0.55
-			"steel", "veilsteel":
-				base = 0.3
-			"bronze":
-				base = 0.4
-			"gold":
-				base = 0.2
-			_:
-				base = 0.5
-	return clampf(base + wear * 0.35, 0.0, 1.0)
+## Phase 405 — an equipment mesh's base colour and shader channels (see `equipment_look.gd`).
+func _equipment_base_index(def: Dictionary, entry: Dictionary) -> int: return _look.base_index(def, entry)
+func _equipment_material_opts(def: Dictionary, entry: Dictionary) -> Dictionary: return _look.material_opts(def, entry)
 
 ## Placeholder socket → local offset for the humanoid family, scaled by the
 ## current proportions via the same landmark formula the visual assembly and
