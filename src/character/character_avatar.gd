@@ -96,7 +96,7 @@ func sync_player_avatar(
 	inst["anim_phase"] = phase
 	sl._animate_limbs(inst, phase, inst["locomotion"].get_blend_weight() * sl.RUN_SWING_AMPLITUDE)
 
-## The appearance recipe of a look: the gender's chibi preset with the chosen hair and colour, or the default
+## The appearance recipe of a look: the gender's chibi preset with the chosen hair and colours, or the default
 ## traveller when the look carries no choices (a player who skipped or has not created yet).
 func creation_recipe(look: Dictionary) -> Dictionary:
 	var res: Resource = sl.CreationRules.preset(str(look.get("gender", ""))) if look.has("hair") else null
@@ -105,7 +105,11 @@ func creation_recipe(look: Dictionary) -> Dictionary:
 		return sl._appearance_to_recipe(res) if res != null else {}
 	var recipe: Dictionary = sl._appearance_to_recipe(res)
 	recipe["hair"] = str(look["hair"])
-	recipe["hairColor"] = int(look["hairColor"])
+	for field in ["hairColor", "skinColor", "eyeColor"]:   # a look without the last two keeps the preset's
+		if look.has(field):
+			recipe[field] = int(look[field])
+	if look.has("eyes"):   # and so does one without an eye style
+		recipe["eyes"] = str(look["eyes"])
 	return recipe
 
 ## Rebuild an instance in a look, keeping what it wears and its nameplate. False for an unknown instance.
@@ -203,7 +207,7 @@ func dress_peer(peer_id: int, instance_id: String) -> void:
 	set_nameplate(instance_id, sl.TitleRules.nameplate(str(look.get("name", "")), str(look.get("title", ""))))
 
 ## Phase 293 — the one builder of a player body from a look dictionary (`CreationRules.look`: name, gender, hair,
-## hairColor; {} or a look without hair is the default player body): the look's recipe on the player rig its body
+## hairColor, skinColor, eyeColor, eyes; {} or a look without hair is the default player body): the look's recipe on the player rig its body
 ## type picks (Phase 286), hair on the head (Phase 284). The client's own body at boot and every remote player are
 ## built here; the Character window's doll dresses the same recipe through `AvatarBuilder.build`. "" on failure.
 func build_player_body(look: Dictionary, pos: Vector3) -> String:

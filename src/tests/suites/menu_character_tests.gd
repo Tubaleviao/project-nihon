@@ -91,7 +91,7 @@ func _test_profile_store() -> void:
 	assert_false(ProfileStoreScript.remove(delta_id, root), "a folder that is not a profile is not removed")
 	assert_true(ProfileStoreScript.remove(str(b["id"]), root), "a profile is removed")
 	assert_false(DirAccess.dir_exists_absolute(root + str(b["id"])), "with its folder")
-	assert_eq(ProfileStoreScript.choice_of(a), { "id": a["id"], "name": "Akira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129 },
+	assert_eq(ProfileStoreScript.choice_of(a), { "id": a["id"], "name": "Akira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "skinColor": 6, "eyeColor": 225, "eyes": "eyes_bright" },
 		"the choice carries id, name and look only")
 	_remove(root)
 

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Appearance recipes and their level of detail: `apply_appearance`, `_apply_lod`, the far impostor. Methods moved verbatim out of `character_slice.gd` (Phase 154, renamed Phase 257). `sl` is the owning slice; each moved method keeps a forwarder there. Does not hold: equipment or animation (`character_body_actions.gd`) or the player avatar and nameplates (`character_avatar.gd`).
 
+const RigLod := preload("res://src/character/rig_lod.gd")
+
 var sl: Node
 
 func _init(slice: Node) -> void:
@@ -112,6 +114,8 @@ func _apply_lod(instance_id: String) -> void:
 	var rig_node: Variant = inst.get("rig_node", null)
 	if has_rig and rig_node != null and is_instance_valid(rig_node):
 		(rig_node as Node3D).visible = not use_impostor
+		if not use_impostor:
+			RigLod.apply(rig_node, str(inst.get("rig_key", "")), lod)
 	var impostor = inst.get("impostor", null)
 	if impostor != null:
 		impostor.visible = use_impostor

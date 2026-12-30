@@ -1,9 +1,10 @@
 extends Control
 ## Phase 181 — the character creation screen, shown before a new player enters the world.
 ##
-## Layout (fixed here, in code): the hair style grid (icons) on the left with the hair colour row under it, the
-## live chibi rig in the centre on a dark backdrop inside a frame, a gender toggle on either side of the rig, and
-## the name field with "enter the world" at the bottom right. A randomize button picks a gender, hair and colour;
+## Layout (fixed here, in code): the hair style grid (icons) with the hair colours on the left, the live chibi rig in the
+## centre on a dark backdrop inside a frame with a gender toggle on either side, the skin colours, the eye style grid
+## (icons) and the eye colours on the right, and the name field with "enter the world" at the bottom right. A randomize
+## button picks a gender, hair, eyes and colours;
 ## "skip" keeps the default look and the handle.
 ##
 ## The skin is art at overlay keys, never a theme: each PNG is loaded through `AssetOverlay.load_texture` and the
@@ -28,13 +29,14 @@ const SKIN := {
 	"button_hover":   { "key": "textures/ui/creation/button_hover.png.raw",   "size": Vector2i(48, 32) },
 	"button_pressed": { "key": "textures/ui/creation/button_pressed.png.raw", "size": Vector2i(48, 32) },
 }
-## Icon keys the screen reads beside the hair icons (`icons/hair/<id>.png.raw`).
+## Icon keys the screen reads beside the hair and eye icons (`icons/hair/<id>.png.raw`, `icons/eyes/<id>.png.raw`).
 const ICONS := {
 	"randomize": "icons/ui/creation/randomize.png.raw",
 	"masculine": "icons/ui/creation/gender_masculine.png.raw",
 	"feminine":  "icons/ui/creation/gender_feminine.png.raw",
 }
 const HAIR_ICON_FORMAT := "icons/hair/%s.png.raw"
+const EYES_ICON_FORMAT := "icons/eyes/%s.png.raw"
 ## 9-slice patch margins (px), the same on every side.
 const PANEL_MARGIN := 12
 ## Phase 221 — Back (or Esc) on a screen opened from the Character window; the UI hides it and frees the body.
@@ -46,11 +48,12 @@ const FRAME_MARGIN := 16
 const BUTTON_MARGIN := 8
 ## Layout sizes (px).
 const OUTER_MARGIN := 32
-const HAIR_COLUMNS := 3
-const HAIR_BUTTON := Vector2(64, 64)
+const STYLE_COLUMNS := 3
+const STYLE_BUTTON := Vector2(64, 64)
 const SWATCH := Vector2(28, 28)
 const SWATCH_COLUMNS := 6
-const RIG_SIZE := Vector2(300, 420)
+## The least the doll takes; it grows with the window.
+const RIG_SIZE := Vector2(300, 360)
 const GENDER_BUTTON := Vector2(72, 72)
 const NAME_WIDTH := 260.0
 const TITLE_FONT := 30
@@ -69,7 +72,8 @@ var _name: LineEdit
 var _error: Label
 var _doll: CharacterSheet.Doll
 var _hair_grid: GridContainer
-var _colors: GridContainer
+var _eyes_grid: GridContainer
+var _colors: Dictionary = {}   # colour field -> its GridContainer of swatches
 var _gender_buttons: Dictionary = {}
 var _texts: Array = []   # [control, property, key] re-rendered on a locale change
 var _doll_key := ""
@@ -101,13 +105,15 @@ static func skin_keys() -> Array:
 	return out
 
 
-## Every icon key the screen reads: its own controls and one per hair style.
+## Every icon key the screen reads: its own controls and one per hair and eye style.
 static func icon_keys() -> Array:
 	var out: Array = ICONS.values()
 	var d := CreationRules.data()
 	if d != null:
 		for id in (d.get("hairStyles") as Dictionary):
 			out.append(HAIR_ICON_FORMAT % id)
+	for id in CreationRules.eye_options():
+		out.append(EYES_ICON_FORMAT % id)
 	return out
 
 
@@ -185,27 +191,34 @@ func _build() -> void:
 	body.add_theme_constant_override("separation", 24)
 	column.add_child(body)
 
-	# Left: the hair grid, the colour row under it.
+	# Left: the hair grid with its colours. Right (below): the skin's colours, then the eye grid with its colours.
 	var left := _panel()
 	left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	body.add_child(left)
 	var left_box := VBoxContainer.new()
 	left_box.add_theme_constant_override("separation", 10)
 	left.add_child(left_box)
-	var hair_label := Label.new()
-	hair_label.add_theme_font_size_override("font_size", LABEL_FONT)
-	_tr(hair_label, "text", "creation.hair")
-	left_box.add_child(hair_label)
-	_hair_grid = GridContainer.new()
-	_hair_grid.columns = HAIR_COLUMNS
-	left_box.add_child(_hair_grid)
-	var color_label := Label.new()
-	color_label.add_theme_font_size_override("font_size", LABEL_FONT)
-	_tr(color_label, "text", "creation.hair_color")
-	left_box.add_child(color_label)
-	_colors = GridContainer.new()
-	_colors.columns = SWATCH_COLUMNS
-	left_box.add_child(_colors)
+	_hair_grid = _style_grid(left_box, "creation.hair")
+	var right := _panel()
+	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var right_box := VBoxContainer.new()
+	right_box.add_theme_constant_override("separation", 10)
+	right.add_child(right_box)
+	for f in CreationRules.COLOR_FIELDS:
+		var box := left_box if f[0] == "hairColor" else right_box
+		if f[0] == "eyeColor":
+			_eyes_grid = _style_grid(right_box, "creation.eyes")
+			for id: String in CreationRules.eye_options():
+				_eyes_grid.add_child(_style_button("Eyes_" + id, EYES_ICON_FORMAT % id, set_eyes.bind(id)))
+		var color_label := Label.new()
+		color_label.add_theme_font_size_override("font_size", LABEL_FONT)
+		_tr(color_label, "text", "creation." + str(f[2]))
+		box.add_child(color_label)
+		var grid := GridContainer.new()
+		grid.name = "Colors_" + str(f[0])
+		grid.columns = SWATCH_COLUMNS
+		box.add_child(grid)
+		_colors[f[0]] = grid
 
 	# Centre: a gender toggle either side of the framed rig.
 	var centre := HBoxContainer.new()
@@ -227,6 +240,7 @@ func _build() -> void:
 		centre.add_child(_gender_button(str(genders[i])))
 	if genders.size() < 2:
 		centre.add_child(rig_frame)
+	body.add_child(right)
 
 	# Bottom: randomize and skip on the left, the name and "enter the world" on the right.
 	var bottom := HBoxContainer.new()
@@ -287,6 +301,30 @@ func _build() -> void:
 	name_box.add_child(_error)
 
 
+## A labelled grid of style buttons in `box`.
+func _style_grid(box: Container, label_key: String) -> GridContainer:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", LABEL_FONT)
+	_tr(label, "text", label_key)
+	box.add_child(label)
+	var grid := GridContainer.new()
+	grid.columns = STYLE_COLUMNS
+	box.add_child(grid)
+	return grid
+
+
+func _style_button(node_name: String, icon_key: String, pick: Callable) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.toggle_mode = true
+	b.custom_minimum_size = STYLE_BUTTON
+	b.icon = UiIcons.load_icon(icon_key)
+	b.expand_icon = true
+	_skin_button(b)
+	b.pressed.connect(pick)
+	return b
+
+
 func _gender_button(gender: String) -> Button:
 	var b := Button.new()
 	b.name = "Gender_" + gender
@@ -315,12 +353,16 @@ func refresh() -> void:
 		_rebuild_hair()
 	for b in _hair_grid.get_children():
 		(b as Button).set_pressed_no_signal(str(b.name) == "Hair_" + str(choice.get("hair", "")))
-	if _colors.get_child_count() == 0:
-		_build_swatches()
-	for sw in _colors.get_children():
-		var on := str(sw.name) == "Color_%d" % int(choice.get("hairColor", -1))
-		(sw as Button).set_pressed_no_signal(on)
-		((sw as Button).get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(3 if on else 0)
+	for b in _eyes_grid.get_children():
+		(b as Button).set_pressed_no_signal(str(b.name) == "Eyes_" + str(choice.get("eyes", "")))
+	for field: String in _colors:
+		var grid: GridContainer = _colors[field]
+		if grid.get_child_count() == 0:
+			_build_swatches(field, grid)
+		for sw in grid.get_children():
+			var on := str(sw.name) == "Color_%d" % int(choice.get(field, -1))
+			(sw as Button).set_pressed_no_signal(on)
+			((sw as Button).get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(3 if on else 0)
 	_refresh_doll()
 
 var _grid_gender := ""
@@ -331,19 +373,10 @@ func _rebuild_hair() -> void:
 		_hair_grid.remove_child(c)
 		c.free()
 	for row in hair_rows(_grid_gender):
-		var b := Button.new()
-		b.name = "Hair_" + str(row["id"])
-		b.toggle_mode = true
-		b.custom_minimum_size = HAIR_BUTTON
-		b.icon = UiIcons.load_icon(str(row["icon_key"]))
-		b.expand_icon = true
-		_skin_button(b)
-		var id := str(row["id"])
-		b.pressed.connect(func() -> void: set_hair(id))
-		_hair_grid.add_child(b)
+		_hair_grid.add_child(_style_button("Hair_" + str(row["id"]), str(row["icon_key"]), set_hair.bind(str(row["id"]))))
 
-func _build_swatches() -> void:
-	for idx in CreationRules.color_options():
+func _build_swatches(field: String, grid: GridContainer) -> void:
+	for idx in CreationRules.color_options(field):
 		var sw := Button.new()
 		sw.name = "Color_%d" % int(idx)
 		sw.toggle_mode = true
@@ -354,8 +387,8 @@ func _build_swatches() -> void:
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
 			sw.add_theme_stylebox_override(state, flat)
 		var color := int(idx)
-		sw.pressed.connect(func() -> void: set_hair_color(color))
-		_colors.add_child(sw)
+		sw.pressed.connect(func() -> void: set_color(field, color))
+		grid.add_child(sw)
 
 
 func _refresh_doll() -> void:
@@ -379,10 +412,13 @@ func has_rig() -> bool:
 	return _doll != null and _doll.has_rig()
 
 
-## Pick a gender: its first hair style replaces a hair of the other gender; the colour is kept.
+## Pick a gender: its first hair style replaces a hair of the other gender, and its own eyes those the other gender starts
+## with; eyes the player picked and the colours are kept.
 func set_gender(gender: String) -> void:
 	if not CreationRules.genders().has(gender):
 		return
+	if str(choice.get("eyes", "")) == CreationRules.default_eyes(str(choice.get("gender", ""))):
+		choice["eyes"] = CreationRules.default_eyes(gender)
 	choice["gender"] = gender
 	var hairs := CreationRules.hair_options(gender)
 	if not hairs.has(str(choice.get("hair", ""))) and not hairs.is_empty():
@@ -396,13 +432,24 @@ func set_hair(hair: String) -> void:
 		refresh()
 
 
-func set_hair_color(color: int) -> void:
-	if CreationRules.color_options().has(color):
-		choice["hairColor"] = color
+func set_eyes(eyes: String) -> void:
+	if CreationRules.eye_options().has(eyes):
+		choice["eyes"] = eyes
 		refresh()
 
 
-## Randomize gender, hair and colour (the name is the player's own).
+## Pick a colour: `field` is `hairColor`, `skinColor` or `eyeColor`.
+func set_color(field: String, color: int) -> void:
+	if CreationRules.color_options(field).has(color):
+		choice[field] = color
+		refresh()
+
+
+func set_hair_color(color: int) -> void:
+	set_color("hairColor", color)
+
+
+## Randomize gender, hair and colours (the name is the player's own).
 func randomize_choice(rng_seed: int = -1) -> Dictionary:
 	if rng_seed >= 0:
 		_rng.seed = rng_seed

@@ -120,6 +120,8 @@ var _m1 := CharacterAppearance.new(self)
 var _held := HeldItem.new(self)
 const CharacterAvatar := preload("res://src/character/character_avatar.gd")
 var _m3 := CharacterAvatar.new(self)
+const EquipmentLook := preload("res://src/character/equipment_look.gd")
+var _look := EquipmentLook.new(self)
 
 ## Instance record: { "appearance", "position", "root", "parts" }.
 
@@ -632,7 +634,7 @@ func clear_equipment(instance_id: String, slot: String) -> bool:
 			eq.erase(slot)
 	# Un-equipping can lift a hideRegions hide another slot no longer shares
 	# (or the cleared slot could have been the last thing hiding a part).
-	_apply_lod(instance_id)
+	_apply_lod(instance_id); _m2.WornGear.refresh(self, inst.get("rig_node", null), equipment)
 	if slot == "MainHand":
 		refresh_held_item(instance_id)
 	GameBus.character_appearance_changed.emit(instance_id, app)
@@ -693,10 +695,9 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 	if player == null:
 		rig_root.free()
 		return false
-	rig_root.name = "RigScene"; rig_root.set_meta(AvatarBuilder.OWN_HEAD_META, AvatarBuilder.is_body_key(rig_key))
+	AvatarBuilder.mark_rig(rig_root, rig_key)
 	var root: Node3D = inst["root"]
-	# The rig replaces the procedural box body: hide it (the limb swing stops too, see
-	# `_animate_limbs`) so both do not render over each other.
+	# The rig replaces the box body: hide it (its limb swing stops too, see `_animate_limbs`), so only one is drawn.
 	# The distance impostor is the exception: it stands in for the rig far away, and the LOD
 	# pass owns its visibility.
 	var impostor: Variant = inst.get("impostor", null)
@@ -717,11 +718,11 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 	inst["rig_node"] = rig_root
 	inst["rig_key"] = rig_key
 	_m3.place_nameplate(instance_id)   # Phase 293 — above this rig's head, and shown again (the rig hid the root's children)
-	# Re-run the LOD pass: the early-out would otherwise skip it, leaving the rig showing at
-	# whatever level this instance already resolved to.
+	# Re-run the LOD pass: the early-out would otherwise leave the rig showing at whatever level was resolved.
 	inst["lod"] = -1
 	inst.erase("_hidden")
 	_apply_lod(instance_id); refresh_held_item(instance_id)   # Phase 356 fix: a held item moves onto the rig's hand
+	_m2.WornGear.refresh(self, rig_root, inst["equipment"])   # Phase 405: and worn gear onto its body
 	return true
 
 ## Body sheet keys the rig material binds (assets/README.md "Rig textures"); the production
@@ -764,7 +765,12 @@ func get_locomotion_state_name(instance_id: String) -> String:
 	return _instances[instance_id]["locomotion"].state_name() if _instances.has(instance_id) else ""
 
 ## Play the attack animation on an instance; `clip` "" picks the variant for the main hand.
-func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -> void: _m2.trigger_attack(instance_id, clip, now)
+func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0, blow: bool = true) -> void: _m2.trigger_attack(instance_id, clip, now, blow)
+
+## Phase 405 — put a body in its ready pose for a blow it took without a flinch of its own here.
+func raise_guard(instance_id: String) -> void:
+	if _instances.has(instance_id):
+		_instances[instance_id]["locomotion"].raise_guard()
 
 ## Phase 281 — work clips (see `WorkAnim`): play one, its length, turn to the target, stop.
 func trigger_work(instance_id: String, kind: String) -> String: return _m2.trigger_work(instance_id, kind)
@@ -774,8 +780,8 @@ func stop_work(instance_id: String) -> void: _m2.stop_work(instance_id)
 
 func attack_clip_of(instance_id: String) -> String: return _m2.attack_clip_of(instance_id)
 
-func trigger_hit(instance_id: String, stagger: bool = false) -> void:
-	_m2.trigger_hit(instance_id, stagger)
+func trigger_hit(instance_id: String, stagger: bool = false, blow: bool = true) -> void:
+	_m2.trigger_hit(instance_id, stagger, blow)
 
 ## Play the death animation on an instance (terminal DEATH state).
 func trigger_death(instance_id: String, clip: String = "death") -> void:
@@ -915,6 +921,7 @@ func _equipment_def(item_id: String) -> Dictionary:
 		"metal":           GameDataReader.str_field(res, "metalTone", "none"),
 		"emissionColor":   GameDataReader.int_field(res, "emissionColor", 200),
 		"hideRegions":     GameDataReader.json_field(res, "hideRegions", []),
+		"outfit":          GameDataReader.str_field(res, "outfit", ""),   # Phase 405: clothes that redraw the body (`rig_lod.gd`)
 	}
 
 # ---------------------------------------------------------------------------
@@ -1181,7 +1188,7 @@ func _attach_equipment(rig, slot: String, entry: Dictionary, props: Dictionary) 
 		# Phase 153: the item's own model (origin at its grip), tinted by the same palette pipeline.
 		mesh = MeshInstance3D.new()
 		mesh.mesh = model
-		_finish_part(mesh, base_index, opts)
+		_finish_part(mesh, base_index, opts.merged({ "own_colour": true }))   # #1065: its parts' own colours
 		mesh.set_meta("item_model", item_id)
 	else:
 		mesh = _make_box(size, base_index, opts)
@@ -1205,6 +1212,8 @@ func _attach_equipment(rig, slot: String, entry: Dictionary, props: Dictionary) 
 		"bone":    bone,
 		"item_id": str(entry.get("item", "")),
 		"def":     def,
+		"base":    base_index,   # Phase 405 — `WornGear` draws the item again with the same channels
+		"opts":    opts,
 	}
 
 ## Longest axis (Vector3.AXIS_*) of a size; Z wins ties, as the placeholder box's long axis is Z.
@@ -1372,89 +1381,9 @@ func _attachment_socket(def: Dictionary, state: String) -> String:
 		return str(attachments["equipped"])
 	return "socket_back"
 
-## Palette index that drives an equipment mesh's base colour (Phase 22): RIGID
-## metal items resolve to a metals-region index (§21), otherwise the primary
-## mask colour drives it (multi-mask-region rendering needs authored mask
-## textures, deferred per §42). The deformation mode is normalised to upper case
-## (fabric authors it as SKINNED/RIGID/HYBRID) and the metal branch is gated on
-## the metal mask flag (masks.metal), consistent with the metalness channel.
-func _equipment_base_index(def: Dictionary, entry: Dictionary) -> int:
-	var mode: String = str(def.get("deformationMode", "RIGID")).to_upper()
-	var metal: String = str(def.get("metal", "none"))
-	var masks: Dictionary = def.get("masks", {})
-	if mode == "RIGID" and bool(masks.get("metal", false)) and metal != "none" and metal != "":
-		return _metal_palette_index(metal)
-	if bool(masks.get("primary", false)):
-		return int(entry.get("primaryColor", 0))
-	if bool(masks.get("accent", false)):
-		return int(entry.get("accentColor", 0))
-	return int(entry.get("secondaryColor", 0))
-
-## Per-instance channel opts for an equipment mesh (§21–§23): metalness from
-## the metal mask flag (masks.metal), wear from the discrete durability tiers,
-## roughness from the metal tone + wear, emission from the emission mask flag +
-## per-item emissionColor palette index.
-func _equipment_material_opts(def: Dictionary, entry: Dictionary) -> Dictionary:
-	var metal: String = str(def.get("metal", "none"))
-	var masks: Dictionary = def.get("masks", {})
-	var durability: float = clampf(float(entry.get("durability", 1.0)), 0.0, 1.0)
-	var metalness: float = 1.0 if bool(masks.get("metal", false)) else 0.0
-	var wear := _wear_value(durability)
-	var opts := {
-		"primary_index":     int(entry.get("primaryColor", 0)),
-		"secondary_index":   int(entry.get("secondaryColor", 0)),
-		"accent_index":      int(entry.get("accentColor", 0)),
-		"metalness":         metalness,
-		"wear":              wear,
-		"roughness":         _roughness_for(metal, wear, metalness),
-		"emission_strength": 1.0 if bool(masks.get("emission", false)) else 0.0,
-	}
-	if bool(masks.get("emission", false)):
-		opts["emission_index"] = _emission_index(def)
-	return opts
-
-## Metal tone → metals-region palette index (§21). The metals region bounds are
-## read from the generated palette's `regions` field (palettes.js), not
-## hardcoded; the within-region offset per tone is a content decision (dark
-## ferrite → bright gold).
-func _metal_palette_index(metal: String) -> int:
-	var start: int = _region_bounds("metals")["start"]
-	match metal:
-		"iron", "ferrite":
-			return start
-		"steel", "veilsteel":
-			return start + 16
-		"bronze":
-			return start + 24
-		"gold":
-			return start + 30
-		_:
-			return start + 8
-
-## Emission colour is a palette index in the emission region (192–223, §22),
-## read from the per-item emissionColor field, not a hardcoded RGB.
-func _emission_index(def: Dictionary) -> int:
-	var bounds := _region_bounds("emission")
-	var idx := int(def.get("emissionColor", 200))
-	return clampi(idx, int(bounds["start"]), int(bounds["end"]))
-
-## Metal tone + wear → surface roughness (§21): different tones reflect light
-## differently (iron rough, gold smooth) and wear roughens the surface.
-func _roughness_for(metal: String, wear: float, metalness: float) -> float:
-	var base := 0.55
-	if metalness > 0.5:
-		match metal:
-			"iron", "ferrite":
-				base = 0.55
-			"steel", "veilsteel":
-				base = 0.3
-			"bronze":
-				base = 0.4
-			"gold":
-				base = 0.2
-			_:
-				base = 0.5
-	return clampf(base + wear * 0.35, 0.0, 1.0)
+## Phase 405 — an equipment mesh's base colour and shader channels (see `equipment_look.gd`).
+func _equipment_base_index(def: Dictionary, entry: Dictionary) -> int: return _look.base_index(def, entry)
+func _equipment_material_opts(def: Dictionary, entry: Dictionary) -> Dictionary: return _look.material_opts(def, entry)
 
 ## Placeholder socket → local offset for the humanoid family, scaled by the
 ## current proportions via the same landmark formula the visual assembly and

@@ -7,6 +7,7 @@ const ComboChain := preload("res://src/battle/combo_chain.gd")
 
 ## Seconds a one-shot gesture plays when the rig has no clip to measure (the procedural body).
 const DEFAULT_GESTURE_SECONDS := 1.5
+const WornGear := preload("res://src/character/worn_gear.gd")
 const WorkAnim := preload("res://src/character/work_anim.gd")
 
 func _init(slice: Node) -> void:
@@ -60,6 +61,7 @@ func apply_equipment(instance_id: String, slot: String, item_key: String, state:
 	inst["lod"] = -1
 	inst.erase("_hidden")
 	sl._apply_lod(instance_id)
+	WornGear.refresh(sl, inst.get("rig_node", null), equipment)
 	if slot == "MainHand":
 		sl.refresh_held_item(instance_id)   # Phase 280 — a held hotbar item keeps replacing the worn mesh
 	GameBus.character_appearance_changed.emit(instance_id, app)
@@ -236,7 +238,7 @@ func _make_visual(instance_id: String, appearance: Dictionary) -> Dictionary:
 
 ## Play an attack swing on an instance. `clip` is the variant ("" for the one the main hand picks); the
 ## hold time follows the clip that will actually play (a variant the rig lacks plays `attack`).
-func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -> void:
+func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0, blow: bool = true) -> void:
 	if not sl._instances.has(instance_id):
 		return
 	var inst: Dictionary = sl._instances[instance_id]
@@ -246,7 +248,7 @@ func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -
 	elif not lengths.is_empty():
 		clip = ComboChain.resolve_clip(clip, lengths)   # #726: a named step this rig lacks falls back like `clip_for`
 	var played: String = clip if lengths.has(clip) else sl.RigTree.ATTACK_DEFAULT
-	inst["locomotion"].trigger_attack(clip, float(lengths.get(played, -1.0)))
+	inst["locomotion"].trigger_attack(clip, float(lengths.get(played, -1.0)), blow)
 
 ## Phase 287 — the clip of the next swing: repeated swings inside the weapon class's window step through its variants
 ## (`ComboChain`), a pause or another weapon restarts the chain, a rig without a variant plays the base clip.
@@ -270,7 +272,7 @@ func trigger_work(instance_id: String, kind: String) -> String:
 	var inst: Dictionary = sl._instances[instance_id]
 	var lengths: Dictionary = inst.get("swing_lengths", {})
 	var clip: String = WorkAnim.resolve(kind, lengths) if inst.has("swing_lengths") else WorkAnim.clip_of(kind)
-	inst["locomotion"].trigger_attack(clip, float(lengths.get(clip, -1.0)))
+	inst["locomotion"].trigger_attack(clip, float(lengths.get(clip, -1.0)), false)
 	inst["work_clip"] = clip
 	inst["work_serial"] = int(inst["locomotion"].swing_serial)   # #714: which swing is the work clip
 	return clip
@@ -400,9 +402,9 @@ func get_character_yaw(instance_id: String) -> Variant:
 		return null
 	return (sl._instances[instance_id]["root"] as Node3D).rotation.y
 
-func trigger_hit(instance_id: String, stagger: bool = false) -> void:
+func trigger_hit(instance_id: String, stagger: bool = false, blow: bool = true) -> void:
 	if sl._instances.has(instance_id):
-		sl._instances[instance_id]["locomotion"].trigger_hit(stagger)
+		sl._instances[instance_id]["locomotion"].trigger_hit(stagger, blow)
 
 ## The worn set of an instance as { slot: item_key } (empty for an unknown id).
 func get_equipment_set(instance_id: String) -> Dictionary:

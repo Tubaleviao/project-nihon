@@ -207,7 +207,9 @@ func _test_roster_record() -> void:
 	assert_eq(back.profile_of_character(ACC, c2), "", "and a malformed id")
 	r.remove_character(c2)
 	assert_eq(r.character_of_profile(ACC, str(P1["id"])), "", "a deleted character leaves the map")
-	assert_true(RegistryAccounts.clean_profile(P1).size() == 5, "a well-formed profile is kept")
+	assert_eq(RegistryAccounts.clean_profile(P1), P1.merged({ "skinColor": 6, "eyeColor": 225, "eyes": "eyes_bright" }), "a well-formed profile is kept, the colours and eyes it lacks are the default's")
+	var whole: Dictionary = P1.merged({ "skinColor": 31, "eyeColor": 157, "eyes": "eyes_cat" })
+	assert_eq(RegistryAccounts.clean_profile(whole), whole, "the ones it has are kept")
 
 # ── join ─────────────────────────────────────────────────────────────────
 

@@ -1105,7 +1105,7 @@ func _test_rig_wears_character_material() -> void:
 	assert_true(ch.attach_rig(b, "models/player_rig.glb.raw"), "rig b attaches")
 	var mat := CharacterMaterial.rig_material(ch._palette_colors())
 	assert_true(mat != CharacterMaterial.shared_material(ch._palette_colors()), "the rig material is not the capsules' one")
-	assert_eq(mat.shader, CharacterMaterial.SHADER, "the rig material runs the character shader")
+	assert_eq(mat.shader, CharacterMaterial.look_shader() if CharacterMaterial.look_enabled() else CharacterMaterial.SHADER, "the rig material runs the character shader")
 	for pair in [["detail_tex", CharacterSlice.RIG_DETAIL_KEY], ["color_mask_tex", CharacterSlice.RIG_COLOR_MASK_KEY],
 			["channel_tex", CharacterSlice.RIG_CHANNEL_KEY]]:
 		assert_true(mat.get_shader_parameter(pair[0]) is Texture2D, "%s is bound from %s" % pair)
@@ -1648,6 +1648,9 @@ func _test_rig_tree_loop_modes() -> void:
 		var player := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		RigTree.prepare_library(player)
 		for clip in RigTree.LOOPING_CLIPS:
+			if clip == RigTree.COMBAT_IDLE and not key.ends_with("player_rig.glb.raw"):
+				assert_false(player.has_animation(clip), "%s: the combat idle is a player's clip (Phase 405)" % key)
+				continue
 			assert_eq(player.get_animation(clip).loop_mode, Animation.LOOP_LINEAR, "%s: %s loops" % [key, clip])
 		for clip in ["land", "attack", "death"]:
 			assert_eq(player.get_animation(clip).loop_mode, Animation.LOOP_NONE, "%s: %s plays once" % [key, clip])

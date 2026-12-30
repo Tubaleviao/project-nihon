@@ -30,6 +30,8 @@ import re
 import struct
 from pathlib import Path
 
+import chibi_shapes
+
 OUT = Path(__file__).resolve().parent.parent / "assets" / "models" / "placeholder_rig.glb.raw"
 
 # --- the unit cube every part is made of (half-extent 0.5, one normal per face) ----
@@ -328,33 +330,147 @@ for _side, _sx in (("L", -1.0), ("R", 1.0)):
 # applied at the joint on top of its rest (`build_player_rig` turns them into local
 # joint rotations, so they read the same whatever the rests are). A hanging limb swings forward (-Z) with +X; an
 # upright bone leans back with +X; an arm lifts sideways with -Z (left) / +Z (right).
-# walk and run share a stride phase: left leg forward at t=0, right leg forward at half.
+# walk and run share a stride phase: left leg forward at t=0, right leg forward at half (`_footfall`).
 # Knees (`Shin_*`) bend with -X (the foot swings back) and fold most while the leg swings
 # through under the body; elbows (`Forearm_*`) bend with +X and fold most as the arm
 # swings forward.
 
 
-def _stride(leg: float, arm: float, knee: list, elbow: list) -> dict:
-    """One stride over five keys. `knee` and `elbow` are the left limb's bend per key; the
-    right limb plays them half a stride later."""
-    phase = [1.0, 0.0, -1.0, 0.0, 1.0]
-    half = lambda keys: keys[2:4] + keys[0:3]
-    return {
-        "Leg_L": [(leg * p, 0, 0) for p in phase], "Leg_R": [(-leg * p, 0, 0) for p in phase],
-        "Arm_L": [(-arm * p, 0, 0) for p in phase], "Arm_R": [(arm * p, 0, 0) for p in phase],
-        "Shin_L": [(-k, 0, 0) for k in knee], "Shin_R": [(-k, 0, 0) for k in half(knee)],
-        "Forearm_L": [(e, 0, 0) for e in elbow], "Forearm_R": [(e, 0, 0) for e in half(elbow)],
-    }
+
+
+def _leg(thigh: float, shin: float, forward: float, lift: float, drop: float, splay: float = 0.0, toe: float = 0.0) -> tuple:
+    """(leg, shin, foot) turns that put a foot `forward` metres ahead of its hip and `lift` off the ground while the hips
+    are `drop` lower than at rest: two-bone IK in the side plane. `splay` leans the leg out (degrees, signed by side),
+    the foot stays flat but for `toe` (degrees, toes down with -)."""
+    down = (thigh + shin - drop - lift) / math.cos(math.radians(splay))
+    d = min(math.hypot(forward, down), (thigh + shin) * 0.9995)
+    clamp = lambda v: max(-1.0, min(1.0, v))
+    lean = math.atan2(forward, down) + math.acos(clamp((thigh ** 2 + d ** 2 - shin ** 2) / (2 * thigh * d)))
+    bend = math.pi - math.acos(clamp((thigh ** 2 + shin ** 2 - d ** 2) / (2 * thigh * shin)))
+    lean, bend = math.degrees(lean), math.degrees(bend)
+    r = lambda *v: tuple(round(c, 3) for c in v)
+    return r(lean, 0.0, splay), r(-bend, 0.0, 0.0), r(bend - lean + toe, 0.0, -splay)
+
+
+def _legs(keys_l: list, keys_r: list) -> dict:
+    out = {}
+    for side, keys in (("L", keys_l), ("R", keys_r)):
+        for i, joint in enumerate(("Leg_", "Shin_", "Foot_")):
+            out[joint + side] = [k[i] for k in keys]
+    return out
+
+
+def _footfall(thigh: float, shin: float, reach: float, lift: float, drop: float, bob: float, stance: float, splay: float) -> tuple:
+    """(leg channels, Root:t) of one stride over nine keys: the planted foot travels back at an even speed on the ground,
+    the other swings through off it, the hips are lowest as a foot lands. Lengths are shares of the leg. The left foot
+    leads at t = 0, the right half a stride later."""
+    leg = thigh + shin
+    phases = [i / 8.0 for i in range(9)]
+    hips = lambda p: drop + bob * math.cos(4.0 * math.pi * p)
+
+    def key(p, side):
+        q = p % 1.0
+        if q <= stance:
+            f, up, toe = reach * (1.0 - 2.0 * q / stance), 0.0, (-14.0 if q == stance else 0.0)
+        else:
+            u = (q - stance) / (1.0 - stance)
+            f, up, toe = -reach * math.cos(math.pi * u), lift * math.sin(math.pi * u), -26.0 * math.sin(math.pi * u) * (1.0 - u)
+        return _leg(thigh, shin, f * leg, up * leg, hips(p) * leg, splay * side, toe)
+
+    channels = _legs([key(p, -1.0) for p in phases], [key(p + 0.5, 1.0) for p in phases])
+    return channels, [(0.0, round(-hips(p) * leg, 5), 0.0) for p in phases]
+
+
+# Phase 405 — the clips that carry the stance: weight low, knees bent, feet apart. They depend on the leg's two lengths,
+# so each body gets its own; every other clip is shared.
+STANCE_NAMES = ("idle", "idle_combat", "walk", "run", "attack", "attack_unarmed", "attack_1h", "attack_unarmed_2", "attack_1h_2",
+                "attack_1h_3", "attack_2h", "attack_2h_2", "attack_tool")
+# How each blow steps: (hips drop, left foot forward, right foot forward) as shares of the leg, at the wind-up and the blow.
+LUNGES = {
+    "attack": ((0.10, 0.10, -0.16), (0.17, 0.30, -0.30)), "attack_1h": ((0.12, 0.08, -0.22), (0.19, 0.34, -0.32)),
+    "attack_1h_2": ((0.12, 0.18, -0.12), (0.17, 0.28, -0.30)), "attack_1h_3": ((0.05, 0.10, -0.14), (0.24, 0.36, -0.34)),
+    "attack_unarmed": ((0.10, 0.10, -0.18), (0.15, 0.28, -0.28)), "attack_unarmed_2": ((0.12, 0.18, -0.20), (0.15, 0.24, -0.30)),
+    "attack_2h": ((0.12, 0.10, -0.24), (0.22, 0.34, -0.34)), "attack_2h_2": ((0.12, 0.16, -0.20), (0.22, 0.32, -0.34)),
+    "attack_tool": ((0.06, 0.10, -0.14), (0.20, 0.24, -0.24)),
+}
+
+
+def stance_clips(thigh: float, shin: float) -> dict:
+    """{name: (name, times, channels)} of the stance clips for a leg of these two lengths."""
+    leg = thigh + shin
+    out = {}
+    # Relaxed: feet a little apart, knees soft, the weight going from one leg to the other, a slow breath and look.
+    times = [0.0, 0.75, 1.5, 2.25, 3.0]
+    drops = [0.030, 0.042, 0.030, 0.042, 0.030]
+    foot = lambda f, side, d: _leg(thigh, shin, f * leg, 0.0, d * leg, 5.0 * side)
+    out["idle"] = ("idle", times, {
+        "Root:t": [(0.0, round(-d * leg, 5), 0.0) for d in drops],
+        **_legs([foot(0.05, -1.0, d) for d in drops], [foot(-0.05, 1.0, d) for d in drops]),
+        "Spine": [(-2, 6, 0), (-3, 6, 0), (-2, 6, 0), (-3, 6, 0), (-2, 6, 0)],
+        "Chest": [(0, 0, 0), (3, 0, 0), (0, 0, 0), (3, 0, 0), (0, 0, 0)],
+        "Head": [(0, -6, 0), (-2, 6, 2), (0, -6, 0), (-2, -16, -2), (0, -6, 0)],
+        "Arm_L": [(-4, 0, -9), (-4, 0, -12), (-4, 0, -9), (-4, 0, -12), (-4, 0, -9)],
+        "Arm_R": [(-4, 0, 9), (-4, 0, 12), (-4, 0, 9), (-4, 0, 12), (-4, 0, 9)],
+        "Forearm_L": [(16, 0, 0), (20, 0, 0), (16, 0, 0), (20, 0, 0), (16, 0, 0)],
+        "Forearm_R": [(16, 0, 0), (20, 0, 0), (16, 0, 0), (20, 0, 0), (16, 0, 0)]})
+    # Ready to fight: knees bent, left foot forward, the torso turned so the weapon side is held back, the face ahead.
+    times = [0.0, 0.4, 0.8, 1.2, 1.6]
+    drops = [0.130, 0.155, 0.130, 0.155, 0.130]
+    foot = lambda f, side, d: _leg(thigh, shin, f * leg, 0.0, d * leg, 9.0 * side)
+    out["idle_combat"] = ("idle_combat", times, {
+        "Root:t": [(0.0, round(-d * leg, 5), 0.0) for d in drops],
+        **_legs([foot(0.26, -1.0, d) for d in drops], [foot(-0.24, 1.0, d) for d in drops]),
+        "Spine": [(-8, -18, 0), (-10, -18, 0), (-8, -18, 0), (-10, -18, 0), (-8, -18, 0)],
+        "Chest": [(-2, -16, 0), (0, -16, 0), (-2, -16, 0), (0, -16, 0), (-2, -16, 0)],
+        "Head": [(8, 32, 0), (8, 32, 0), (8, 32, 0), (8, 32, 0), (8, 32, 0)],
+        "Arm_L": [(36, 0, -22), (39, 0, -24), (36, 0, -22), (39, 0, -24), (36, 0, -22)],
+        "Forearm_L": [(62, 0, 0), (66, 0, 0), (62, 0, 0), (66, 0, 0), (62, 0, 0)],
+        "Arm_R": [(-30, 0, 30), (-27, 0, 32), (-30, 0, 30), (-27, 0, 32), (-30, 0, 30)],
+        "Forearm_R": [(52, 0, 0), (56, 0, 0), (52, 0, 0), (56, 0, 0), (52, 0, 0)]})
+    eight = [i / 8.0 for i in range(9)]
+    wave = lambda amp, off=0.0: [round(amp * math.cos(2.0 * math.pi * p) + off, 3) for p in eight]
+    bend = lambda base, amp, sign: [round(base + amp * (0.5 - 0.5 * sign * math.cos(2.0 * math.pi * p)), 3) for p in eight]
+
+    def travel(name, length, reach, lift, drop, bob, stance, arm, elbow, lean, twist, out_deg):
+        legs, root = _footfall(thigh, shin, reach, lift, drop, bob, stance, 3.0)
+        out[name] = (name, [round(length * p, 5) for p in eight], {
+            "Root:t": root, **legs,
+            "Spine": [(lean, y, 0) for y in wave(-twist)], "Chest": [(lean * 0.4, y, 0) for y in wave(-twist * 0.6)],
+            "Head": [(-lean * 1.1, -y * 1.5, 0) for y in wave(-twist)],
+            "Arm_L": [(x, 0, -out_deg) for x in wave(-arm)], "Arm_R": [(x, 0, out_deg) for x in wave(arm)],
+            "Forearm_L": [(e, 0, 0) for e in bend(elbow, 18.0, 1.0)], "Forearm_R": [(e, 0, 0) for e in bend(elbow, 18.0, -1.0)]})
+
+    travel("walk", 1.0, 0.36, 0.16, 0.090, 0.022, 0.5, 26.0, 24.0, -5.0, 7.0, 11.0)
+    travel("run", 0.6, 0.62, 0.34, 0.130, 0.035, 0.5, 48.0, 66.0, -14.0, 11.0, 13.0)
+    return out
+
+
+def player_clips(thigh: float, shin: float) -> list:
+    """Every player clip for a leg of these two lengths: the stance clips, and the blows stepping into a lunge."""
+    leg = thigh + shin
+    stance = stance_clips(thigh, shin)
+    resting = stance["idle"][2]
+    out = []
+    for name, times, channels in PLAYER_CLIPS:
+        if name in stance:
+            out.append(stance.pop(name))
+            continue
+        if name in ("idle_look", "idle_stretch"):   # played in place of idle: what they do not move stays as idle holds it
+            channels = {**{joint: [keys[0]] * len(times) for joint, keys in resting.items()}, **channels}
+        if name in LUNGES:
+            still = _leg(thigh, shin, 0.0, 0.0, 0.0)
+            keys = [(0.0, still, still)] + [(d, _leg(thigh, shin, l * leg, 0.0, d * leg, -6.0), _leg(thigh, shin, r * leg, 0.0, d * leg, 6.0))
+                                           for d, l, r in LUNGES[name]] + [(0.0, still, still)]
+            channels = {**channels, "Root:t": [(0.0, round(-k[0] * leg, 5), 0.0) for k in keys],
+                        **_legs([k[1] for k in keys], [k[2] for k in keys])}
+        out.append((name, times, channels))
+    return out + list(stance.values())
 
 
 PLAYER_CLIPS = [
-    # A breathing and weight-shift loop: chest +-6 degrees, hips sway, a slow head turn (about 3 s).
-    ("idle", [0.0, 0.75, 1.5, 2.25, 3.0], {
-        "Chest": [(0, 0, 0), (-6, 0, 0), (0, 0, 0), (6, 0, 0), (0, 0, 0)],
-        "Hips": [(0, 0, 0), (0, 0, 4), (0, 0, 0), (0, 0, -4), (0, 0, 0)],
-        "Head": [(0, 0, 0), (0, 12, 0), (0, 0, 0), (0, -12, 0), (0, 0, 0)],
-        "Arm_L": [(0, 0, -3), (0, 0, -6), (0, 0, -3), (0, 0, -6), (0, 0, -3)],
-        "Arm_R": [(0, 0, 3), (0, 0, 6), (0, 0, 3), (0, 0, 6), (0, 0, 3)]}),
+    # idle, walk and run stand here only for their place in the list: `player_clips` fills in the stance of the body
+    # that plays them.
+    ("idle", [], {}), ("walk", [], {}), ("run", [], {}),
     # Variants that play once after a long idle.
     ("idle_look", [0.0, 0.6, 1.8, 2.4], {
         "Head": [(0, 0, 0), (0, 35, 0), (0, -35, 0), (0, 0, 0)],
@@ -365,9 +481,6 @@ PLAYER_CLIPS = [
         "Arm_R": [(0, 0, 0), (0, 0, 150), (0, 0, 150), (0, 0, 0)],
         "Chest": [(0, 0, 0), (-12, 0, 0), (-12, 0, 0), (0, 0, 0)],
         "Head": [(0, 0, 0), (-15, 0, 0), (-15, 0, 0), (0, 0, 0)]}),
-    ("walk", [0.0, 0.25, 0.5, 0.75, 1.0], _stride(25, 20, [5, 12, 20, 55, 5], [10, 20, 35, 20, 10])),
-    ("run", [0.0, 0.15, 0.3, 0.45, 0.6], dict(_stride(45, 50, [15, 35, 30, 100, 15], [60, 75, 90, 75, 60]),
-        Spine=[(-8, 0, 0)] * 5)),
     ("fall", [0.0, 0.4, 0.8], {
         "Arm_L": [(0, 0, -70), (0, 0, -90), (0, 0, -70)], "Arm_R": [(0, 0, 70), (0, 0, 90), (0, 0, 70)],
         "Forearm_L": [(20, 0, 0), (30, 0, 0), (20, 0, 0)], "Forearm_R": [(20, 0, 0), (30, 0, 0), (20, 0, 0)],
@@ -378,29 +491,30 @@ PLAYER_CLIPS = [
         "Arm_L": [(25, 0, 0), (12, 0, 0), (0, 0, 0)], "Arm_R": [(25, 0, 0), (12, 0, 0), (0, 0, 0)],
         "Leg_L": [(12, 0, 0), (6, 0, 0), (0, 0, 0)], "Leg_R": [(12, 0, 0), (6, 0, 0), (0, 0, 0)],
         "Shin_L": [(-24, 0, 0), (-12, 0, 0), (0, 0, 0)], "Shin_R": [(-24, 0, 0), (-12, 0, 0), (0, 0, 0)]}),
+    # The striking shoulder winds up backwards and comes through with the blow (Phase 405); `player_clips` adds the step.
     ("attack", [0.0, 0.15, 0.3, 0.5], {
-        "Chest": [(0, 0, 0), (0, 15, 0), (-8, -15, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, -15, 0), (-8, 15, 0), (0, 0, 0)],
         "Arm_R": [(0, 0, 0), (160, 0, 0), (40, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (-15, 0, 0), (15, 0, 0), (0, 0, 0)]}),
     # Variants by what the main hand holds (the rig picks one; `attack` is the fallback).
     ("attack_unarmed", [0.0, 0.1, 0.2, 0.4], {
-        "Chest": [(0, 0, 0), (0, 20, 0), (-6, -20, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, -20, 0), (-6, 20, 0), (0, 0, 0)],
         "Arm_R": [(0, 0, 0), (-40, 0, 0), (100, 0, 0), (0, 0, 0)],
         "Forearm_R": [(0, 0, 0), (60, 0, 0), (5, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (-20, 0, 0), (10, 0, 0), (0, 0, 0)]}),
     ("attack_1h", [0.0, 0.15, 0.3, 0.5], {
-        "Chest": [(0, 0, 0), (0, 25, 0), (-10, -25, 0), (0, 0, 0)],
-        "Arm_R": [(0, 0, 0), (0, 0, 130), (60, 0, 20), (0, 0, 0)],
-        "Forearm_R": [(0, 0, 0), (50, 0, 0), (10, 0, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, -25, 0), (-10, 25, 0), (0, 0, 0)],
+        "Arm_R": [(0, 0, 0), (150, 0, 45), (58, 0, -12), (0, 0, 0)],
+        "Forearm_R": [(0, 0, 0), (75, 0, 0), (10, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (-15, 0, 0), (15, 0, 0), (0, 0, 0)]}),
     # Phase 287 — combo variants: the second and third blows swing the other way, the two-handed swings use both arms.
     ("attack_unarmed_2", [0.0, 0.1, 0.2, 0.4], {
-        "Chest": [(0, 0, 0), (0, -20, 0), (-6, 20, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, 20, 0), (-6, -20, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (-40, 0, 0), (100, 0, 0), (0, 0, 0)],
         "Forearm_L": [(0, 0, 0), (60, 0, 0), (5, 0, 0), (0, 0, 0)],
         "Arm_R": [(0, 0, 0), (-20, 0, 0), (10, 0, 0), (0, 0, 0)]}),
     ("attack_1h_2", [0.0, 0.15, 0.3, 0.5], {
-        "Chest": [(0, 0, 0), (0, -25, 0), (-10, 25, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, 25, 0), (-10, -25, 0), (0, 0, 0)],
         "Arm_R": [(0, 0, 0), (0, 0, -40), (70, 0, 80), (0, 0, 0)],
         "Forearm_R": [(0, 0, 0), (40, 0, 0), (10, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (-15, 0, 0), (15, 0, 0), (0, 0, 0)]}),
@@ -410,11 +524,11 @@ PLAYER_CLIPS = [
         "Forearm_R": [(0, 0, 0), (50, 0, 0), (10, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (-20, 0, 0), (15, 0, 0), (0, 0, 0)]}),
     ("attack_2h", [0.0, 0.2, 0.35, 0.6], {
-        "Chest": [(0, 0, 0), (0, 30, 0), (-12, -30, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, -30, 0), (-12, 30, 0), (0, 0, 0)],
         "Arm_R": [(0, 0, 0), (150, 0, 20), (50, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (140, 0, -20), (45, 0, 0), (0, 0, 0)]}),
     ("attack_2h_2", [0.0, 0.2, 0.4, 0.65], {
-        "Chest": [(0, 0, 0), (0, -30, 0), (-12, 30, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (0, 30, 0), (-12, -30, 0), (0, 0, 0)],
         "Arm_R": [(0, 0, 0), (140, 0, -20), (55, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (150, 0, 20), (50, 0, 0), (0, 0, 0)]}),
     ("attack_tool", [0.0, 0.2, 0.35, 0.5], {
@@ -464,6 +578,19 @@ def _norm(q: tuple) -> list:
     return [c / length for c in q]
 
 
+def _flatten(parts: list) -> tuple:
+    """(positions, normals, 16-bit colours, indices) of `chibi_shapes` parts as flat glTF arrays."""
+    positions, normals, colors, indices = [], [], [], []
+    for part in parts:
+        base = len(positions) // 3
+        for p, n, c in zip(part["pos"], part["normal"], part["color"]):
+            positions.extend(round(v, 6) for v in p)
+            normals.extend(round(v, 6) for v in n)
+            colors.extend(round(min(max(v, 0.0), 1.0) * 65535) for v in c)
+        indices.extend(base + i for t in part["tris"] for i in t)
+    return positions, normals, colors, indices
+
+
 def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dict, parts: list, clips: list,
                       root_name: str = "PlayerRig", anchors: dict = None) -> bytes:
     """A skinned box rig for one fabric skeleton: joints, rests, boxes and clips as the player rig's tables."""
@@ -494,7 +621,16 @@ def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dic
             node["children"] = children
         nodes.append(node)
 
-    positions, normals, joints, weights, indices = [], [], [], [], []
+    positions, normals, joints, weights, indices, colors = [], [], [], [], [], []
+    if parts and isinstance(parts[0], dict):   # Phase 405: rounded parts with colours and blended weights
+        positions, normals, colors, indices = _flatten(parts)
+        for part in parts:
+            for share in part["weights"]:
+                rows = sorted(share.items(), key=lambda kv: -kv[1])[:4]
+                total = sum(w for _, w in rows)
+                joints.extend([index[j] for j, _ in rows] + [0] * (4 - len(rows)))
+                weights.extend([round(w / total, 5) for _, w in rows] + [0.0] * (4 - len(rows)))
+        parts = []
     for joint, centre, size in parts:
         for normal, corners in CUBE_FACES:
             base = len(positions) // 3
@@ -526,6 +662,9 @@ def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dic
         "WEIGHTS_0": add(struct.pack("<%df" % len(weights), *weights), 34962, 16, componentType=5126,
                          count=count, type="VEC4"),
     }
+    if colors:
+        attributes["COLOR_0"] = add(struct.pack("<%dH" % len(colors), *colors), 34962, 8, componentType=5123,
+                                    count=count, type="VEC4", normalized=True)
     index_accessor = add(struct.pack("<%dH" % len(indices), *indices), 34963, 0, componentType=5123,
                          count=len(indices), type="SCALAR")
     # A joint's inverse bind matrix undoes its rest in figure space: rotation R^T, translation
@@ -591,8 +730,11 @@ def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dic
     return _glb(doc, blob)
 
 
+PLAYER_LEG = (JOINTS["Leg_L"][1] - JOINTS["Shin_L"][1], JOINTS["Shin_L"][1] - JOINTS["Foot_L"][1])
+
+
 def build_player_rig() -> bytes:
-    return build_skinned_rig(SKELETON_TRES, "HumanoidSkeleton", JOINTS, REST, PARTS, PLAYER_CLIPS)
+    return build_skinned_rig(SKELETON_TRES, "HumanoidSkeleton", JOINTS, REST, PARTS, player_clips(*PLAYER_LEG))
 
 
 # ---------------------------------------------------------------------------
@@ -887,9 +1029,9 @@ GESTURE_CLIPS = [
         "Chest": [(0, 0, 0), (0, -12, 0), (0, -12, 0), (0, 0, 0)],
         "Head": [(0, 0, 0), (0, -15, 0), (0, -15, 0), (0, 0, 0)]}),
     ("bow", [0.0, 0.5, 1.1, 1.6], {
-        "Spine": [(0, 0, 0), (35, 0, 0), (35, 0, 0), (0, 0, 0)],
-        "Chest": [(0, 0, 0), (20, 0, 0), (20, 0, 0), (0, 0, 0)],
-        "Head": [(0, 0, 0), (15, 0, 0), (15, 0, 0), (0, 0, 0)],
+        "Spine": [(0, 0, 0), (-35, 0, 0), (-35, 0, 0), (0, 0, 0)],
+        "Chest": [(0, 0, 0), (-20, 0, 0), (-20, 0, 0), (0, 0, 0)],
+        "Head": [(0, 0, 0), (-15, 0, 0), (-15, 0, 0), (0, 0, 0)],
         "Arm_L": [(0, 0, 0), (10, 0, 0), (10, 0, 0), (0, 0, 0)], "Arm_R": [(0, 0, 0), (10, 0, 0), (10, 0, 0), (0, 0, 0)]}),
     ("cheer", [0.0, 0.3, 0.6, 0.9, 1.2, 1.5], {
         "Arm_L": [(0, 0, 0), (0, 0, -160), (0, 0, -150), (0, 0, -160), (0, 0, -150), (0, 0, 0)],
@@ -909,7 +1051,7 @@ GESTURE_CLIPS = [
         "Root:t": [(0, 0, 0), (0, -0.25, 0), (0, -0.48, 0)],
         "Leg_L": [(0, 0, 0), (40, 0, 0), (80, 0, 0)], "Leg_R": [(0, 0, 0), (-5, 0, 0), (-10, 0, 0)],
         "Shin_L": [(0, 0, 0), (-40, 0, 0), (-80, 0, 0)], "Shin_R": [(0, 0, 0), (-90, 0, 0), (-150, 0, 0)],
-        "Head": [(0, 0, 0), (10, 0, 0), (20, 0, 0)]}),
+        "Head": [(0, 0, 0), (-10, 0, 0), (-20, 0, 0)]}),
 ]
 PLAYER_CLIPS.extend(GESTURE_CLIPS)
 
@@ -949,7 +1091,7 @@ WORK_CLIPS = [
         "Leg_L": [(80, 0, 0)] * 6,
         "Shin_L": [(-80, 0, 0)] * 6,
         "Shin_R": [(-140, 0, 0)] * 6,
-        "Spine": [(35, 0, 0), (40, 0, 0), (35, 0, 0), (40, 0, 0), (35, 0, 0), (35, 0, 0)],
+        "Spine": [(-35, 0, 0), (-40, 0, 0), (-35, 0, 0), (-40, 0, 0), (-35, 0, 0), (-35, 0, 0)],
         "Arm_R": [(50, 0, 0), (20, 0, 20), (50, 0, 0), (20, 0, 20), (35, 0, 10), (50, 0, 0)],
         "Forearm_R": [(60, 0, 0), (90, 0, 0), (60, 0, 0), (90, 0, 0), (75, 0, 0), (60, 0, 0)]}),
 ]
@@ -960,85 +1102,15 @@ PLAYER_CLIPS.extend(WORK_CLIPS)
 # ---------------------------------------------------------------------------
 # `models/characters/bodies/<body>.glb.raw`: the two gender bodies of the creation presets
 # (fabric/gameplay/characters/appearances.js), skinned to HumanoidSkeleton with every player clip, like
-# player_rig. Chibi: about 1.1 m tall, short limbs, big hands and boots. The head is modelled at
+# player_rig, and `<body>_lod1` to `_lod3` without clips. The head is modelled at
 # 0.40 m and drawn scaled to the fabric head ratio (Phase 379). `models/characters/heads/<head>.glb.raw`: the head alone, origin at the Head joint.
-# `models/characters/hair/<hair>.glb.raw`: one static mesh of boxes per hair style of
+# `models/characters/eyes/<eyes>_<head>.glb.raw`: the eyes and brows of one eye style on one head (Phase 405), same origin.
+# `models/characters/hair/<hair>.glb.raw`: one static mesh per hair style of
 # fabric/gameplay/characters/creation.js, origin at the Head joint, drawn from the style's `shape`.
+# `models/characters/beards/<beard>.glb.raw`: the same for the beards of appearances.js. Phase 405: the shapes
+# themselves are in `tools/chibi_shapes.py`, by the rules of docs/art/character-style.md.
 CHAR_DIR = OUT.parent / "characters"
 CREATION_JS = Path(__file__).resolve().parent.parent / "fabric" / "gameplay" / "characters" / "creation.js"
-
-
-def _chibi_tables(shoulder: float, hip: float, waist: float = 1.0, neck: float = 1.0, bust: bool = False) -> tuple:
-    """(joints, parts) of a chibi body; `shoulder`, `hip`, `waist` and `neck` scale the widths, `bust` adds a modest
-    chest relief. The head is its own mesh (`heads/<head>.glb.raw`, Phase 286), so the body has no Head part."""
-    joints = {
-        "Root": (0.0, 0.0, 0.0), "Hips": (0.0, 0.42, 0.0), "Spine": (0.0, 0.50, 0.0),
-        "Chest": (0.0, 0.58, 0.0), "Neck": (0.0, 0.68, 0.0), "Head": (0.0, 0.70, 0.0),
-    }
-    parts = [
-        ("Hips", (0.0, 0.40, 0.0), (0.26 * hip, 0.10, 0.18)),
-        ("Spine", (0.0, 0.50, 0.0), (0.24 * waist, 0.12, 0.17)),
-        ("Chest", (0.0, 0.60, 0.0), (0.30 * shoulder, 0.14, 0.20)),
-        ("Neck", (0.0, 0.68, 0.0), (0.08 * neck, 0.04, 0.08 * neck)),
-    ]
-    if bust:
-        parts += [("Chest", (sx * 0.065, 0.585, -0.115), (0.085, 0.075, 0.05)) for sx in (-1.0, 1.0)]
-    for side, sx in (("L", -1.0), ("R", 1.0)):
-        joints.update({
-            "Shoulder_" + side: (sx * 0.03, 0.64, 0.0), "Arm_" + side: (sx * 0.14 * shoulder, 0.64, 0.0),
-            "Forearm_" + side: (sx * 0.155 * shoulder, 0.52, 0.0), "Hand_" + side: (sx * 0.165 * shoulder, 0.43, 0.0),
-            "Leg_" + side: (sx * 0.07 * hip, 0.38, 0.0), "Shin_" + side: (sx * 0.07 * hip, 0.21, 0.0),
-            "Foot_" + side: (sx * 0.07 * hip, 0.05, 0.0),
-        })
-        parts += [
-            ("Arm_" + side, (sx * 0.15 * shoulder, 0.58, 0.0), (0.09, 0.13, 0.09)),
-            ("Forearm_" + side, (sx * 0.16 * shoulder, 0.475, 0.0), (0.08, 0.10, 0.08)),
-            ("Hand_" + side, (sx * 0.17 * shoulder, 0.39, 0.0), (0.10, 0.09, 0.11)),
-            ("Leg_" + side, (sx * 0.07 * hip, 0.30, 0.0), (0.11, 0.17, 0.12)),
-            ("Shin_" + side, (sx * 0.07 * hip, 0.14, 0.0), (0.10, 0.14, 0.11)),
-            ("Foot_" + side, (sx * 0.07 * hip, 0.04, -0.03), (0.13, 0.08, 0.21)),
-        ]
-    return joints, parts
-
-
-# Phase 286: the body type picks its own body and head. Male: broad shoulders, narrow hips, a thick neck, a square
-# jaw and a heavy brow. Female: narrow shoulders, wide hips, a narrow waist, a modest bust, a soft jaw and lashes.
-CHIBI_BODIES = {
-    "chibi_body_m": dict(shoulder=1.14, hip=0.92, waist=1.0, neck=1.45),
-    "chibi_body_f": dict(shoulder=0.86, hip=1.14, waist=0.80, neck=0.85, bust=True),
-}
-CHIBI_HEADS = {"chibi_head_m": (0.44, 0.40, 0.42), "chibi_head_f": (0.42, 0.40, 0.40)}
-# Extra boxes (centre, size) of each head, in head space, kept under the scalp top (y 0.40).
-HEAD_FEATURES = {
-    "chibi_head_m": [((0.0, 0.03, -0.005), (0.46, 0.08, 0.43)),        # a squarer, heavier jaw
-                     ((0.0, 0.265, -0.215), (0.46, 0.05, 0.05))],       # a heavy brow
-    "chibi_head_f": [((0.0, 0.17, -0.205), (0.36, 0.04, 0.02)),         # long lashes over the eyes
-                     ((0.0, 0.015, -0.01), (0.30, 0.05, 0.34))],        # a softer, narrower chin
-}
-
-# Hair shapes as boxes (centre, size) in head space: origin at the Head joint, the head box spans
-# x +-0.22, y 0..0.40, z +-0.21, the face looks down -Z. Every shape starts from a cap.
-_CAP = [((0.0, 0.37, 0.01), (0.48, 0.10, 0.46))]
-_BACK = [((0.0, 0.24, 0.225), (0.47, 0.24, 0.06))]
-_FRINGE = [((0.0, 0.31, -0.225), (0.46, 0.08, 0.05))]
-_SIDES = [((sx * 0.245, 0.20, 0.0), (0.05, 0.30, 0.44)) for sx in (-1.0, 1.0)]
-HAIR_BOXES = {
-    "crop": _CAP + [((0.0, 0.27, 0.215), (0.46, 0.16, 0.05))],
-    "spiky": _CAP + _BACK + [((x, 0.47, z), (0.09, 0.14, 0.09))
-                             for x, z in ((0.0, 0.0), (-0.14, -0.08), (0.14, -0.08), (-0.12, 0.12), (0.12, 0.12))],
-    "swept": _CAP + _BACK + [((-0.07, 0.33, -0.225), (0.34, 0.10, 0.06)), ((-0.20, 0.42, 0.0), (0.10, 0.08, 0.30))],
-    "mop": [((0.0, 0.37, 0.0), (0.52, 0.14, 0.50))] + _SIDES + _FRINGE + _BACK,
-    "topknot": _CAP + _BACK + [((0.0, 0.48, 0.06), (0.13, 0.13, 0.13))],
-    "mohawk": [((0.0, 0.46, 0.02), (0.09, 0.18, 0.44)), ((0.0, 0.34, 0.215), (0.09, 0.14, 0.05))],
-    "bob": _CAP + _SIDES + _FRINGE + [((0.0, 0.20, 0.23), (0.48, 0.32, 0.06))],
-    "long": _CAP + _FRINGE + [((sx * 0.245, 0.10, 0.02), (0.05, 0.50, 0.40)) for sx in (-1.0, 1.0)]
-            + [((0.0, 0.02, 0.235), (0.48, 0.72, 0.07))],
-    "twintails": _CAP + _FRINGE + _BACK + [((sx * 0.30, 0.04, 0.12), (0.10, 0.46, 0.10)) for sx in (-1.0, 1.0)]
-                 + [((sx * 0.27, 0.30, 0.12), (0.08, 0.08, 0.08)) for sx in (-1.0, 1.0)],
-    "ponytail": _CAP + _FRINGE + _BACK + [((0.0, 0.12, 0.30), (0.11, 0.42, 0.11)), ((0.0, 0.34, 0.27), (0.08, 0.08, 0.08))],
-    "bun": _CAP + _FRINGE + _BACK + [((0.0, 0.40, 0.25), (0.19, 0.17, 0.15))],
-    "braid": _CAP + _FRINGE + _BACK + [((0.17, -0.04, 0.14), (0.08, 0.56, 0.08)), ((0.17, -0.34, 0.14), (0.11, 0.06, 0.11))],
-}
 
 
 def read_hair_styles() -> dict:
@@ -1047,9 +1119,21 @@ def read_hair_styles() -> dict:
     if not m:
         raise SystemExit(f"{CREATION_JS}: HAIR_STYLES not found")
     styles = dict(re.findall(r"^\s+(\w+):\s*\{[^}]*shape:\s*'(\w+)'", m.group(1), re.M))
-    missing = sorted({sh for sh in styles.values() if sh not in HAIR_BOXES})
+    missing = sorted({sh for sh in styles.values() if sh not in chibi_shapes.HAIR})
     if missing:
-        raise SystemExit(f"hair shapes without boxes in gen_placeholder_glb.py: {missing}")
+        raise SystemExit(f"hair shapes tools/chibi_shapes.py does not build: {missing}")
+    return styles
+
+
+def read_eye_styles() -> dict:
+    """eyes id -> shape, from creation.js (`EYE_STYLES`)."""
+    m = re.search(r"const EYE_STYLES = \{(.*?)^\}", CREATION_JS.read_text(), re.M | re.S)
+    if not m:
+        raise SystemExit(f"{CREATION_JS}: EYE_STYLES not found")
+    styles = dict(re.findall(r"^\s+(\w+):\s*\{[^}]*shape:\s*'(\w+)'", m.group(1), re.M))
+    missing = sorted({sh for sh in styles.values() if sh not in chibi_shapes.EYES})
+    if missing:
+        raise SystemExit(f"eye shapes tools/chibi_shapes.py does not build: {missing}")
     return styles
 
 
@@ -1061,7 +1145,10 @@ SCALP_TOP = (0.0, 0.40, 0.0)
 def build_static(boxes: list, name: str, anchor: tuple = None, anchor_name: str = "") -> bytes:
     """One static mesh of boxes ((centre, size) pairs), on one node named `name`, plus an optional empty node
     `anchor_name` at `anchor`."""
-    positions, normals, indices = [], [], []
+    positions, normals, indices, colors = [], [], [], []
+    if boxes and isinstance(boxes[0], dict):   # Phase 405: rounded parts with colours
+        positions, normals, colors, indices = _flatten(boxes)
+        boxes = []
     for (cx, cy, cz), (sx, sy, sz) in boxes:
         for normal, corners in CUBE_FACES:
             base = len(positions) // 3
@@ -1082,13 +1169,18 @@ def build_static(boxes: list, name: str, anchor: tuple = None, anchor_name: str 
         {"bufferView": views[1], "componentType": 5126, "count": len(xs), "type": "VEC3"},
         {"bufferView": views[2], "componentType": 5123, "count": len(indices), "type": "SCALAR"},
     ]
+    attributes = {"POSITION": 0, "NORMAL": 1}
+    if colors:
+        attributes["COLOR_0"] = len(accessors)
+        accessors.append({"bufferView": blob.add(struct.pack("<%dH" % len(colors), *colors), 34962, 8), "componentType": 5123,
+                          "count": len(xs), "type": "VEC4", "normalized": True})
     doc = {
         "asset": {"version": "2.0", "generator": "gen_placeholder_glb.py"},
         "scene": 0,
         "scenes": [{"nodes": [0] + ([1] if anchor else [])}],
         "nodes": [{"name": name, "mesh": 0}] + (
             [{"name": anchor_name, "translation": list(anchor)}] if anchor else []),
-        "meshes": [{"name": name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}, "indices": 2, "mode": 4}]}],
+        "meshes": [{"name": name, "primitives": [{"attributes": attributes, "indices": 2, "mode": 4}]}],
         "buffers": [{"byteLength": len(blob.data)}],
         "bufferViews": blob.views,
         "accessors": accessors,
@@ -1096,20 +1188,93 @@ def build_static(boxes: list, name: str, anchor: tuple = None, anchor_name: str 
     return _glb(doc, blob)
 
 
+BEARDS = ("beard_short_02",)
+
+
+def chibi_clips(body: str, joints: dict, parts: list) -> list:
+    """The player clips on a chibi body: the stance clips for its own legs, every other drop of the body scaled to them,
+    and the falls lifted so the body rests on the ground instead of in it."""
+    legs = [joints[j][1] for j in ("Leg_L", "Shin_L", "Foot_L")]
+    share = (legs[0] - legs[2]) / (JOINTS["Leg_L"][1] - JOINTS["Foot_L"][1])
+    dressed = [chibi_shapes.body_parts(body, 0, o) for o in chibi_shapes.OUTFITS]   # the clips clear the ground in shoes too
+    points = [p for look in [parts, *dressed] for part in look for p in part["pos"]]
+    coarse = [p for o in ("", *chibi_shapes.OUTFITS) for p in chibi_shapes.body_parts(body, 2, o)]   # the outline, a fifth of the vertices
+    out = []
+    for name, times, channels in player_clips(legs[0] - legs[1], legs[1] - legs[2]):
+        channels = dict(channels)
+        if name.startswith("death") or name == "lie_down":
+            x, _y, z = channels["Root"][-1]
+            channels["Root:t"] = _rest_lift(points, channels["Root"], 0 if x else 2)
+        elif "Root:t" in channels and name not in STANCE_NAMES:
+            channels["Root:t"] = [tuple(v * share for v in key) for key in channels["Root:t"]]
+        if name in ("kneel", "sit", "sit_ground"):   # large single-axis turns: a key between each two, so the way down clears the ground too
+            half = lambda keys: [k for a, b in zip(keys, keys[1:]) for k in (a, tuple((i + j) / 2.0 for i, j in zip(a, b)))] + [keys[-1]]
+            times, channels = [k[0] for k in half([(t,) for t in times])], {joint: half(keys) for joint, keys in channels.items()}
+        if not name.startswith("death") and name not in ("lie_down", "fall"):
+            _keep_above_ground(joints, coarse, len(times), channels)
+        out.append((name, times, channels))
+    return out
+
+
+def _keep_above_ground(joints: dict, parts: list, count: int, channels: dict) -> None:
+    """Raise "Root:t" at every key whose pose puts the lowest vertex under y = 0: a toe that turns down, a knee on the
+    ground. The turns are figure-space turns on top of the rest (see `build_skinned_rig`), so they chain as they are."""
+    if not any(j.startswith(("Leg", "Shin", "Foot", "Root")) for j in channels):
+        return
+    lifts = []
+    for k in range(count):
+        turn, at = {}, {}
+        for name, parent in fabric_bones(SKELETON_TRES):
+            own = _quat_euler(channels[name][k]) if name in channels else [0.0, 0.0, 0.0, 1.0]
+            if parent:
+                turn[name] = _quat_mul(turn[parent], own)
+                step = _quat_rotate(turn[parent], tuple(a - b for a, b in zip(joints[name], joints[parent])))
+                at[name] = [a + b for a, b in zip(at[parent], step)]
+            else:
+                turn[name] = own
+                at[name] = [a + b for a, b in zip(joints[name], channels.get("Root:t", [(0.0, 0.0, 0.0)] * count)[k])]
+        low = min(sum(w * (at[j][1] + _quat_rotate(turn[j], tuple(a - b for a, b in zip(p, joints[j])))[1]) for j, w in share.items())
+                  for part in parts for p, share in zip(part["pos"], part["weights"]))
+        lifts.append(max(0.0, -low))
+    if max(lifts) > 1e-4:
+        channels["Root:t"] = [(x, round(y + up, 5), z) for (x, y, z), up in zip(channels.get("Root:t", [(0.0, 0.0, 0.0)] * count), lifts)]
+
+
+def _rest_lift(points: list, turns: list, axis: int) -> list:
+    """Root offsets that keep the lowest of `points` on y = 0 through the turns of a fall about `axis` (0 x, 2 z)."""
+    keys = []
+    for turn in turns:
+        q = _quat_euler(turn)
+        keys.append((0.0, max(0.0, -min(_quat_rotate(q, p)[1] for p in points)), 0.0))
+    return keys
+
+
 def character_parts() -> dict:
-    """{GLB path: bytes} for the creation bodies, heads and hair styles."""
+    """{GLB path: bytes} for the creation bodies, plain and in each outfit, with their LODs, heads, eye styles, hair styles and beards."""
     out = {}
-    for body, shape in CHIBI_BODIES.items():
-        joints, parts = _chibi_tables(**shape)
+    anchor = {"Head": ("hair_anchor", SCALP_TOP)}
+    for body in chibi_shapes.BUILDS:
+        joints = chibi_shapes.body_joints(body)
+        parts = chibi_shapes.body_parts(body)
         out[CHAR_DIR / "bodies" / f"{body}.glb.raw"] = build_skinned_rig(
-            SKELETON_TRES, "HumanoidSkeleton", joints, REST, parts, PLAYER_CLIPS, "ChibiRig",
-            {"Head": ("hair_anchor", SCALP_TOP)})
-    for head, size in CHIBI_HEADS.items():
-        out[CHAR_DIR / "heads" / f"{head}.glb.raw"] = build_static(
-            [((0.0, 0.20, 0.0), size)] + HEAD_FEATURES[head], "Head", SCALP_TOP, "hair_anchor")
+            SKELETON_TRES, "HumanoidSkeleton", joints, REST, parts, chibi_clips(body, joints, parts), "ChibiRig", anchor)
+        for level in LOD_LEVELS:
+            out[CHAR_DIR / "bodies" / f"{body}_lod{level}.glb.raw"] = build_skinned_rig(
+                SKELETON_TRES, "HumanoidSkeleton", joints, REST, chibi_shapes.body_parts(body, level), [], "ChibiRig", anchor)
+        # The same body in an outfit, drawn in its place while the clothes are worn (`src/character/outfit.gd`): no clips.
+        for outfit in chibi_shapes.OUTFITS:
+            for level in (0, *LOD_LEVELS):
+                tail = f"_lod{level}" if level else ""
+                out[CHAR_DIR / "outfits" / f"{outfit}_{body}{tail}.glb.raw"] = build_skinned_rig(
+                    SKELETON_TRES, "HumanoidSkeleton", joints, REST, chibi_shapes.body_parts(body, level, outfit), [], "ChibiRig", anchor)
+    for head in chibi_shapes.HEADS:
+        out[CHAR_DIR / "heads" / f"{head}.glb.raw"] = build_static(chibi_shapes.head_parts(head), "Head", SCALP_TOP, "hair_anchor")
+        for eyes, shape in sorted(read_eye_styles().items()):
+            out[CHAR_DIR / "eyes" / f"{eyes}_{head}.glb.raw"] = build_static(chibi_shapes.eye_parts(shape, head), "Eyes")
     for hair, shape in sorted(read_hair_styles().items()):
-        out[CHAR_DIR / "hair" / f"{hair}.glb.raw"] = build_static(
-            HAIR_BOXES[shape], "Hair", SCALP_TOP, "anchor")
+        out[CHAR_DIR / "hair" / f"{hair}.glb.raw"] = build_static(chibi_shapes.hair_parts(shape), "Hair", SCALP_TOP, "anchor")
+    for beard in BEARDS:
+        out[CHAR_DIR / "beards" / f"{beard}.glb.raw"] = build_static(chibi_shapes.beard_parts(), "Beard", SCALP_TOP, "anchor")
     return out
 
 
@@ -1166,9 +1331,9 @@ def carcass_bones() -> dict:
     return out
 
 
-LOOP_CLIPS = ("idle", "walk", "run", "fall")
+LOOP_CLIPS = ("idle", "idle_combat", "walk", "run", "fall")
 MIN_PEAK_DEGREES = 10.0
-RIGS = lambda: {"player": PLAYER_CLIPS, "wolf": WOLF_CLIPS, "bird": BIRD_CLIPS, "serpent": SERPENT_CLIPS}
+RIGS = lambda: {"player": player_clips(*PLAYER_LEG), "wolf": WOLF_CLIPS, "bird": BIRD_CLIPS, "serpent": SERPENT_CLIPS}
 
 
 def check_loops() -> list:

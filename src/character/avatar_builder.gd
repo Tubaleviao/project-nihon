@@ -7,6 +7,7 @@ extends RefCounted
 ## the sockets. The procedural body stays only as the fallback when the manifest lists no rig.
 
 const RigTree := preload("res://src/character/rig_tree.gd")
+const RigLod := preload("res://src/character/rig_lod.gd")
 const CharacterMaterial := preload("res://src/character/character_material.gd")
 const Diag := preload("res://src/core/diag.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
@@ -17,6 +18,13 @@ const HEAD_BONE := "Head"
 ## Phase 286: the body type's own meshes on the shared skeleton and clips.
 const BODY_KEY_FORMAT := "models/characters/bodies/%s.glb.raw"
 const HEAD_KEY_FORMAT := "models/characters/heads/%s.glb.raw"
+## Phase 405: an eye style's mesh for one head (`<eyes>_<head>`): the eyes with their brows, in the head's own space.
+const EYES_KEY_FORMAT := "models/characters/eyes/%s_%s.glb.raw"
+const EYES_NODE := "Eyes"
+## Phase 405: a beard's mesh, on the same anchor as the hair.
+const BEARD_KEY_FORMAT := "models/characters/beards/%s.glb.raw"
+const BEARD_NODE := "Beard"
+const BEARD_SOCKET := "BeardSocket"
 const HEAD_SOCKET := "HeadSocket"
 const HEAD_NODE := "HeadMesh"
 ## Meta on a rig scene whose body has no head of its own mesh: the builder attaches the head's mesh.
@@ -53,7 +61,26 @@ static func head_key(appearance: Dictionary) -> String:
 	var key := HEAD_KEY_FORMAT % head
 	return key if head != "" and AssetOverlay.has_key("meshes", key) else ""
 
-## Put the appearance's head mesh on the Head bone of a rig scene marked `own_head`. Returns the mesh node or null.
+## Phase 405 — the manifest key of the eyes an appearance has on the head mesh `head` (a `head_key`), "" when there are none
+## to draw. A style without a mesh is drawn as the default one, so no head is left blank. A pack's head has a face of its own
+## until the pack has eyes too: the public ones would lie in or over it.
+static func eyes_key(appearance: Dictionary, head: String) -> String:
+	var on := head.get_file().trim_suffix(".glb.raw")
+	var key := EYES_KEY_FORMAT % [str(appearance.get("eyes", "")), on]
+	if not AssetOverlay.has_key("meshes", key):
+		key = EYES_KEY_FORMAT % [str(CreationRules.default_choice().get("eyes", "")), on]
+	if not AssetOverlay.has_key("meshes", key) or (AssetOverlay.is_overridden(head) and not AssetOverlay.is_overridden(key)):
+		return ""
+	return key
+
+## Name a loaded rig scene and note on it what the views need: its key, and whether its head is a mesh of its own.
+static func mark_rig(scene: Node3D, key: String) -> void:
+	scene.name = "RigScene"
+	scene.set_meta(RigLod.KEY_META, key)
+	scene.set_meta(OWN_HEAD_META, is_body_key(key))
+
+## Put the appearance's head mesh, with its eyes, on the Head bone of a rig scene marked `own_head`. Returns the head's
+## mesh node or null.
 static func attach_head(rig_scene: Node3D, appearance: Dictionary) -> MeshInstance3D:
 	for old in rig_scene.find_children(HEAD_SOCKET, "BoneAttachment3D", true, false):
 		old.get_parent().remove_child(old)
@@ -75,6 +102,14 @@ static func attach_head(rig_scene: Node3D, appearance: Dictionary) -> MeshInstan
 	socket.bone_name = HEAD_BONE
 	skeleton.add_child(socket)
 	socket.add_child(node)
+	var eyes_at := eyes_key(appearance, key)
+	var eyes_mesh: Mesh = AssetOverlay.load_mesh(eyes_at) if eyes_at != "" else null
+	if eyes_mesh != null:
+		var eyes := MeshInstance3D.new()
+		eyes.name = EYES_NODE
+		eyes.mesh = eyes_mesh
+		eyes.transform = node.transform
+		socket.add_child(eyes)
 	return node
 
 ## Phase 379 — the scale that gives the figure the fabric's head-to-height ratio, whatever size the mesh was made at.
@@ -149,6 +184,33 @@ static func dress(ch: Node, rig_scene: Node3D, appearance: Dictionary) -> void:
 			"accent_index": int(appearance.get("beardColor", 0)),
 		})
 	attach_hair(ch, rig_scene, appearance)
+	attach_beard(ch, rig_scene, appearance)
+
+## Phase 405 — the appearance's beard on a head mesh of its own, tinted by the beard colour. Null when it has none, or
+## when the head is part of the body mesh (no surface for the beard to lie on).
+static func attach_beard(ch: Node, rig_scene: Node3D, appearance: Dictionary) -> MeshInstance3D:
+	var key := BEARD_KEY_FORMAT % str(appearance.get("beard", "none"))
+	var head := rig_scene.find_child(HEAD_NODE, true, false) as MeshInstance3D
+	for old in rig_scene.find_children(BEARD_SOCKET, "BoneAttachment3D", true, false):
+		old.get_parent().remove_child(old)
+		old.free()
+	# Head and beard fit each other only when they come from the same side: a pack's head has another jaw.
+	if head == null or not AssetOverlay.has_key("meshes", key) or AssetOverlay.is_overridden(key) != AssetOverlay.is_overridden(head_key(appearance)):
+		return null
+	var mesh: Mesh = AssetOverlay.load_mesh(key)
+	if mesh == null:
+		return null
+	var node := MeshInstance3D.new()
+	node.name = BEARD_NODE
+	node.mesh = mesh
+	node.transform = head.transform
+	ch._finish_part(node, int(appearance.get("beardColor", 40)), {})
+	var socket := BoneAttachment3D.new()
+	socket.name = BEARD_SOCKET
+	socket.bone_name = HEAD_BONE
+	head.get_parent().get_parent().add_child(socket)
+	socket.add_child(node)
+	return node
 
 ## Replace the rig scene's hair with the appearance's style, tinted by its hair colour. Returns the hair mesh
 ## node, or null when the style has no mesh (the head stays bare).
@@ -219,8 +281,7 @@ static func build(ch: Node, instance_id: String, appearance: Dictionary) -> Dict
 	if player == null:
 		scene.free()
 		return built
-	scene.name = "RigScene"
-	scene.set_meta(OWN_HEAD_META, is_body_key(key))
+	mark_rig(scene, key)
 	var root: Node3D = built["root"]
 	var impostor: Variant = built.get("impostor", null)
 	for child in root.get_children():
@@ -232,6 +293,7 @@ static func build(ch: Node, instance_id: String, appearance: Dictionary) -> Dict
 	RigTree.prepare_library(player)
 	if player.has_animation(IDLE_CLIP):
 		player.play(IDLE_CLIP)
+	ch._m2.WornGear.refresh(ch, scene, built.get("equipment", {}))   # Phase 405
 	built["rig_node"] = scene
 	built["rig_key"] = key
 	return built

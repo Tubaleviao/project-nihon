@@ -1,8 +1,10 @@
-# Phase 405 — A character drawn like the classics: silhouette, face, clothes and stance
+# Roadmap history — Phase 405
+
+## Phase 405 — A character drawn like the classics: silhouette, face, clothes and stance
 
 **Model: Opus.** The work is judgement on a look, so an Opus session does it itself and does not hand it to a smaller model.
 
-**Owner approval before merge.** See the rule in [README.md](README.md). No agent merges any pull request of this phase, in
+**Owner approval before merge.** See the rule in [README.md](../roadmap/README.md). No agent merges any pull request of this phase, in
 this repository or in the art repository, whatever CI and review say.
 
 Owner's playtest, 2026-12-29: the player's character still does not look like a Ragnarok Online character. Phase 266 set the
@@ -25,6 +27,47 @@ idle, and no toon steps or outline in `character_material.gdshader`, although `d
 
 The reference gives the feel only. The art is this game's own: nothing is traced, copied or colour-picked from it, no outfit
 or hair style of that game is reproduced, and the image is not committed.
+
+**Built (2026-12-29).** The rules are in `docs/art/character-style.md`, with tables the suite reads and measures the
+meshes against (`character_look_tests.gd`).
+
+- **Shapes** (`tools/chibi_shapes.py`, written by `tools/gen_placeholder_glb.py`): two rounded bodies with vest, shirt, belt,
+  pouch, neckerchief, gloves, baggy trousers and large shoes as geometry; two heads; twelve hair styles from large locks; a
+  short beard. LOD 1 to 3 of each body; the game now draws LOD 1 from 20 m (`rig_lod.gd`). `CHIBI_RANGE` is unchanged.
+- **Colour** comes from vertex colours whose alpha says what a vertex is (skin, a tone of the hair, the iris, cloth), so the
+  placeholders need no painted sheet. Held and worn items are drawn in their own colours too (#1065).
+- **Shading:** three light steps and a plum outline for bodies, hair, worn gear and held items, behind the graphics option
+  "Outlined characters". Creatures keep the plain material.
+- **Stance:** relaxed idle, `idle_combat` (new clip, held for 6 s after a blow given or taken), low walk and run, blows that wind up
+  away from the target and step in. `bow`, `kneel` and `dissect` leaned backwards; they lean forward now, and no clip sinks into the ground.
+- **What attaches:** helmet, cape, chestplate and shield were never visible on a rig body, because they hung on the
+  procedural skeleton that a rig hides. `worn_gear.gd` draws them on the rig's own bones, fitted to the wearer, in the world and on the doll.
+- **Creation screen and doll** showed the character's back, small and low in the frame; they start facing the player and fill it.
+- **To look at it:** `tools/character_contact_sheet.tscn`.
+- **Production art:** Phase A86 of the art repository. Until it ships, a build with the art pack shows the old body, with the
+  new shading, worn gear and item colours.
+
+**After the owner's first review (2026-12-29).** The owner asked for less open eyes, hair styles that differ more and are less
+round, a very simple look without equipment, and a choice of skin and eye colour.
+
+- **Eyes** as in anime: half closed under a flat heavy lid that cuts the iris (`chibi_shapes._eye`). The suite measures it.
+- **Hair:** the twelve styles are redrawn from ridged blades, each with an outline of its own. The suite compares their shadows:
+  two styles of a gender share at most 0.76 (the first version reached 0.84). The icons of the picker are drawn from the same meshes.
+- **Nothing equipped:** a white shirt and shorts, hands and feet bare. The clothes of the first version are the outfit `novice`, which the
+  body is drawn in while a Novice Tunic is worn (`outfit` on the item, `rig_lod.gd`). Armour goes over the shirt and shorts.
+- **Skin and eye colours:** twelve each (`CharacterCreation.skinColors`, `eyeColors`), picked on the creation screen, checked by the
+  host, saved with the character and seen by others. A character made earlier has the default ones, and there is no way to
+  change them later.
+
+**After the second review (2026-12-29).** The owner asked for eye styles to pick from, and saw pale lines on the back of the
+mohawk's head.
+
+- **Eye styles:** six, each with its own brows, for either gender (`CharacterCreation.eyeStyles`): calm, bright, sharp, gentle, sleepy and
+  cat. Eyes are a mesh of their own on the head bone (`models/characters/eyes/<eyes>_<head>.glb.raw`), picked by icon on the creation
+  screen, checked by the host, saved and seen by others like the hair. A character made earlier has its gender's first ones.
+  A pack whose head has a face of its own shows that face, whatever the style, until it ships eyes too (Phase A86).
+- **Mohawk:** the shaved sides lay so close to the skull that its edges came through. They are thicker, and the suite now
+  checks the skull's edges, not only the middle of its triangles, with 2 mm to spare.
 
 ## Tasks
 

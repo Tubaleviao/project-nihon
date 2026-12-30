@@ -101,7 +101,14 @@ static func column_of(slot: String) -> String:
 class Doll extends SubViewportContainer:
 	var viewport: SubViewport
 	var pivot: Node3D
+	var camera: Camera3D
 	var _dragging := false
+	## Phase 405 — a rig faces -Z and the camera looks from +Z: a new doll starts a little before facing the player and
+	## its slow turn carries it through.
+	const FACING := PI - 0.45
+	## The figure's height over its Head joint's, hair included, and the camera's distance over that height.
+	const HEIGHT_OVER_HEAD_JOINT := 1.5
+	const DISTANCE_OVER_HEIGHT := 1.9
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(150, 220)
@@ -113,11 +120,12 @@ class Doll extends SubViewportContainer:
 		viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 		add_child(viewport)
 		pivot = Node3D.new()
+		pivot.rotation.y = FACING
 		viewport.add_child(pivot)
-		var cam := Camera3D.new()
-		cam.position = Vector3(0.0, 0.7, 3.1)
-		cam.fov = 38.0
-		viewport.add_child(cam)
+		camera = Camera3D.new()
+		camera.position = Vector3(0.0, 0.7, 3.1)
+		camera.fov = 38.0
+		viewport.add_child(camera)
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = Vector3(-35.0, 30.0, 0.0)
 		viewport.add_child(sun)
@@ -136,6 +144,17 @@ class Doll extends SubViewportContainer:
 			c.free()
 		if visual != null:
 			pivot.add_child(visual)
+			_frame(visual)
+
+	## Phase 405 — stand back as far as the rig is tall, so a chibi body fills the doll as a tall one does.
+	func _frame(visual: Node3D) -> void:
+		for n in visual.find_children("*", "Skeleton3D", true, false):
+			var skel := n as Skeleton3D
+			var joint := skel.find_bone("Head")
+			if joint != -1 and skel.is_visible_in_tree():
+				var tall := skel.get_bone_global_rest(joint).origin.y * HEIGHT_OVER_HEAD_JOINT
+				camera.position = Vector3(0.0, tall * 0.5, tall * DISTANCE_OVER_HEIGHT)
+				return
 
 	func has_rig() -> bool:
 		return pivot.get_child_count() > 0

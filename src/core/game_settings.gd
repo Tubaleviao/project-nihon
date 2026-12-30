@@ -10,6 +10,7 @@ const Diag := preload("res://src/core/diag.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 const LodRingPolicy := preload("res://src/terrain/lod_ring_policy.gd")
 const TerrainMaterialScript := preload("res://src/terrain/terrain_material.gd")
+const CharacterMaterialScript := preload("res://src/character/character_material.gd")
 const TreeMaterialScript := preload("res://src/world/tree_material.gd")
 const TutorialState := preload("res://src/tutorial/tutorial_state.gd")
 
@@ -57,6 +58,7 @@ const SPEC := {
 	"scale_mode": { "tab": "graphics", "type": "choice", "default": "native", "values": SCALE_MODES },
 	"terrain_quality": { "tab": "graphics", "type": "choice", "default": "auto", "values": TERRAIN_QUALITIES },
 	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": GROUND_COVER_CHOICES },
+	"character_look": { "tab": "graphics", "type": "bool", "default": true },   # Phase 405 — light steps and an outline on characters
 	"tutorial": { "tab": "game", "type": "bool", "default": true },
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },
@@ -204,6 +206,9 @@ static func apply(key: String, viewport: Viewport = null) -> void:
 			ProjectSettings.set_setting(TerrainMaterialScript.QUALITY_SETTING, terrain_quality_setting(str(v)))
 			# Phase 283: tree sway is off on the low graphics path
 			ProjectSettings.set_setting(TreeMaterialScript.SWAY_SETTING, str(v) != "low")
+		"character_look":
+			ProjectSettings.set_setting(CharacterMaterialScript.LOOK_SETTING, bool(v))
+			CharacterMaterialScript.refresh_look()
 		"ground_cover":
 			ProjectSettings.set_setting(GROUND_COVER_SETTING, ground_cover_metres(str(v)))
 		_:

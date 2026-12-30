@@ -2,7 +2,7 @@
 // Phase 180 — proves the character-creation validator catches bad data: a gender preset naming a missing
 // appearance, a hair style or colour that refers to nothing, a gender without a hair style, a preset outside
 // the chibi head ratio and an invalid default all fail, and the shipped fabric passes. Also checks that
-// every preset part and hair style has a public placeholder at its key, and every refusal and gender a
+// every preset part, hair style and eye style has a public placeholder at its key, and every refusal and gender a
 // catalog entry in each locale.
 //   node tools/check_creation.js
 'use strict';
@@ -31,10 +31,22 @@ expect('the shipped starting kit is empty', fresh().startingKit.map((k) => k.ite
 { const d = fresh(); d.hairStyles.hair_x = { gender: 'neuter', shape: 'crop' }; expect('a hair style of an unknown gender is refused', check(d), /hair hair_x: unknown gender/); }
 { const d = fresh(); d.hairStyles.hair_m_crop.shape = 'afro'; expect('a hair style with an unknown shape is refused', check(d), /unknown shape afro/); }
 { const d = fresh(); for (const [id, h] of Object.entries(d.hairStyles)) if (h.gender === 'feminine') delete d.hairStyles[id];
-  if (d.defaultCreation.gender === 'feminine') d.defaultCreation = { gender: 'masculine', hair: 'hair_m_crop', hairColor: d.hairColors[0] };
+  if (d.defaultCreation.gender === 'feminine') d.defaultCreation = { gender: 'masculine', hair: 'hair_m_crop', hairColor: d.hairColors[0], skinColor: d.skinColors[0], eyeColor: d.eyeColors[0], eyes: 'eyes_calm' };
   expect('a gender without a hair style is refused', check(d), /gender feminine: no hair style/); }
 { const d = fresh(); d.hairColors.push(256); expect('a hair colour outside the palette is refused', check(d), /256 is not a palette index/); }
 { const d = fresh(); d.hairColors.push(d.hairColors[0]); expect('a duplicate hair colour is refused', check(d), /duplicate index/); }
+for (const list of ['skinColors', 'eyeColors']) {   // Phase 405
+  { const d = fresh(); d[list].push(-1); expect(`a value of ${list} outside the palette is refused`, check(d), new RegExp(`${list}: -1 is not a palette index`)); }
+  { const d = fresh(); d[list].push(d[list][0]); expect(`a duplicate in ${list} is refused`, check(d), new RegExp(`${list}: duplicate index`)); }
+  { const d = fresh(); d[list] = []; expect(`an empty ${list} is refused`, check(d), new RegExp(`${list}: empty`)); }
+}
+{ const d = fresh(); d.eyeStyles.eyes_x = { shape: 'spiral' }; expect('an eye style with an unknown shape is refused', check(d), /eyes eyes_x: unknown shape spiral/); }
+{ const d = fresh(); d.eyeStyles.eyes_x = { shape: 'calm' }; expect('two eye styles of one shape are refused', check(d), /two styles of one shape/); }
+{ const d = fresh(); d.eyeStyles = {}; expect('no eye style is refused', check(d), /eyeStyles: empty/); }
+{ const d = fresh(); delete d.eyeStyles.eyes_bright; expect('a preset with unlisted eyes is refused', check(d), /gender feminine: preset eyes eyes_bright are not an eye style/); }
+{ const d = fresh(); d.defaultCreation.eyes = 'eyes_none'; expect('a default with an unlisted eye style is refused', check(d), /defaultCreation: refused \(eyes\)/); }
+{ const d = fresh(); d.defaultCreation.skinColor = 200; expect('a default with an unlisted skin colour is refused', check(d), /defaultCreation: refused \(skin_color\)/); }
+{ const d = fresh(); d.defaultCreation.eyeColor = 200; expect('a default with an unlisted eye colour is refused', check(d), /defaultCreation: refused \(eye_color\)/); }
 { const d = fresh(); d.defaultCreation.hair = 'hair_f_bob'; expect('a default with the other gender\'s hair is refused', check(d), /defaultCreation: refused \(hair_gender\)/); }
 { const d = fresh(); d.defaultCreation.hairColor = 0; expect('a default with an unlisted colour is refused', check(d), /defaultCreation: refused \(hair_color\)/); }
 { const d = fresh(); d.startingKit = [{ item: 'GoldenCrown', quantity: 1 }]; expect('a starting kit naming no item is refused', check(d), /GoldenCrown is not an item/); }
@@ -56,15 +68,16 @@ expect('accent fold covers é, ã, ç, ñ, ё and ά', ['é', 'ã', 'ç', 'ñ', 
   const apps = refs().appearances;
   for (const g of Object.values(d.genders)) {
     const a = apps[g.appearance];
-    keys.push(['meshes', `models/characters/bodies/${a.body}.glb.raw`], ['meshes', `models/characters/heads/${a.head}.glb.raw`],
-      ['textures', `textures/characters/eyes/${a.eyes}.png.raw`]);
+    keys.push(['meshes', `models/characters/bodies/${a.body}.glb.raw`], ['meshes', `models/characters/heads/${a.head}.glb.raw`]);
+    for (const id of Object.keys(d.eyeStyles)) keys.push(['meshes', `models/characters/eyes/${id}_${a.head}.glb.raw`]);
     for (const suffix of ['', '_color_mask', '_channel']) keys.push(['textures', `textures/characters/bodies/${a.body}${suffix}.png.raw`]);
   }
   for (const id of Object.keys(d.hairStyles)) keys.push(['meshes', `models/characters/hair/${id}.glb.raw`], ['textures', `icons/hair/${id}.png.raw`]);
+  for (const id of Object.keys(d.eyeStyles)) keys.push(['textures', `icons/eyes/${id}.png.raw`]);
   // Item icons are read by key without a manifest entry (gen_item_assets.py), so only the file is required.
   for (const k of d.startingKit) keys.push(['meshes', `models/items/${k.item}.glb.raw`], [null, `icons/items/${k.item}.png.raw`]);
   const missing = keys.filter(([sec, k]) => !fs.existsSync(path.join(ROOT, 'assets', k)) || (sec && manifest[sec][k] !== k)).map(([, k]) => k);
-  expect('every preset part, hair style and kit item has a placeholder and a manifest entry', missing, null);
+  expect('every preset part, hair style, eye style and kit item has a placeholder and a manifest entry', missing, null);
 }
 
 // Every refusal and gender label is in both catalogs.

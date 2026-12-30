@@ -499,11 +499,17 @@ creation.refuse.gender,Pick a body type.,Escolha um tipo de corpo.
 creation.refuse.hair,That hair style does not exist.,Esse estilo de cabelo não existe.
 creation.refuse.hair_gender,That hair style is not available for this body type.,Esse estilo de cabelo não está disponível para este tipo de corpo.
 creation.refuse.hair_color,That hair colour is not available.,Essa cor de cabelo não está disponível.
+creation.refuse.skin_color,That skin colour is not available.,Essa cor de pele não está disponível.
+creation.refuse.eye_color,That eye colour is not available.,Essa cor de olhos não está disponível.
+creation.refuse.eyes,That eye style does not exist.,Esse estilo de olhos não existe.
 creation.refuse.rate_limited,Too many tries. Wait a moment and try again.,Tentativas demais. Espere um pouco e tente de novo.
 creation.refuse.already_created,This character already exists.,Este personagem já existe.
 creation.title,Create your character,Crie seu personagem
 creation.hair,Hair,Cabelo
 creation.hair_color,Hair colour,Cor do cabelo
+creation.skin_color,Skin colour,Cor da pele
+creation.eyes,Eyes,Olhos
+creation.eye_color,Eye colour,Cor dos olhos
 creation.randomize,Randomize,Aleatório
 creation.skip,Skip for now,Pular por enquanto
 creation.name,Name,Nome
@@ -1022,6 +1028,7 @@ options.fps_cap,FPS cap (0 = none),Limite de FPS (0 = sem limite)
 options.render_scale,Render scale,Escala de renderização
 options.scale_mode,Upscaling,Ampliação
 options.terrain_quality,Terrain quality,Qualidade do terreno
+options.character_look,Outlined characters,Personagens com contorno
 options.tutorial,Tutorial,Tutorial
 options.mouse_sensitivity,Mouse sensitivity,Sensibilidade do mouse
 options.invert_y,Invert vertical look,Inverter o olhar vertical

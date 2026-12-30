@@ -102,7 +102,7 @@ func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 	if model != null:
 		mesh = MeshInstance3D.new()
 		mesh.mesh = model
-		sl._finish_part(mesh, 0, {})
+		sl._finish_part(mesh, 0, { "own_colour": true })   # Phase 405 — its parts' own colours, as in the world
 		mesh.set_meta("item_model", shown)
 	else:
 		mesh = sl._make_box(Vector3(FALLBACK_BOX, FALLBACK_BOX, FALLBACK_BOX), 0)
