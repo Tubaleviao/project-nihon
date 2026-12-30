@@ -715,6 +715,7 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 	tree.anim_player = tree.get_path_to(player)
 	tree.active = true
 	inst["anim_tree"] = tree
+	RigTree.BodyLayer.attach(rig_root, tree)   # Phase 406
 	inst["rig_node"] = rig_root
 	inst["rig_key"] = rig_key
 	_m3.place_nameplate(instance_id)   # Phase 293 — above this rig's head, and shown again (the rig hid the root's children)
@@ -782,6 +783,9 @@ func attack_clip_of(instance_id: String) -> String: return _m2.attack_clip_of(in
 
 func trigger_hit(instance_id: String, stagger: bool = false, blow: bool = true) -> void:
 	_m2.trigger_hit(instance_id, stagger, blow)
+
+## Phase 406 — throw the drawn body the way a blow travels (`dir`, world); nothing the game reads moves.
+func push_body(instance_id: String, dir: Vector3, strength: float) -> bool: return _m2.push_body(instance_id, dir, strength)
 
 ## Play the death animation on an instance (terminal DEATH state).
 func trigger_death(instance_id: String, clip: String = "death") -> void:

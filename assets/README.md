@@ -159,7 +159,8 @@ head at +Z; `CreatureVisuals.yaw_for_direction` reconciles the two).
 The nine roster creatures reuse that wolf rig (boar, bison, fox, stalker, warden), or use a
 `BirdSkeleton` box rig (hawk, gargoyle) or a `SerpentSkeleton` box rig (void serpent, slug).
 Each creature entity names its family in the fabric `skeleton` field.
-Each rig carries idle, walk, run, fall, land, attack and death. The game attaches these models
+Each rig carries idle, walk, run, fall, land, attack and death (the player's also `jump`; the motion is authored in
+`tools/motion_clips.py`, see `docs/art/animation.md`). The game attaches these models
 (`src/creature/creature_visuals.gd`): a creature within 40 m of the camera (at most 24, nearest first) is
 drawn as its model with the clips driven from its AI state and speed, the rest stay boxes in the shared
 pool, as does any creature whose model key is absent. Each type binds its own body sheets

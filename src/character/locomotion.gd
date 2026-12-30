@@ -19,6 +19,7 @@ enum State {
 	ATTACK,
 	DEATH,
 	GESTURE,
+	JUMP,
 }
 
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
@@ -41,11 +42,30 @@ const FALL_GRACE := 0.4
 ## Downward speed (m/s) that reads as falling at once, grace or not: about 0.8 m of free
 ## fall, more than a step down.
 const FALL_SPEED := 4.0
+## Phase 406 — upward speed (m/s) at which a body that was on the ground has jumped; a step up or a bump is slower.
+const JUMP_SPEED := 2.5
+## Downward speed (m/s) at which a jump turns into a fall: past the top, the legs reach for the ground.
+const JUMP_FALL_SPEED := 1.5
+## Downward speed (m/s) of a landing that takes the whole body (about 3 m of free fall).
+const HARD_LANDING_SPEED := 7.7
+## Seconds the landing pose holds after a hard landing.
+const HARD_LAND_DURATION := 0.34
+## How fast the drawn gait follows the body's speed (shares per second): the controller starts and stops in one frame.
+const GAIT_RATE := 13.0
 
 var _state: int = State.IDLE
 var _timer: float = 0.0
 var _speed: float = 0.0
 var _airborne: float = 0.0
+var _was_grounded: bool = false
+var _down_speed: float = 0.0
+## The speed the legs are drawn at: `get_speed()`, eased.
+var gait_speed: float = 0.0
+## Bumped when the body comes down from a jump or a fall; `land_strength` is 0..1.5 by how fast.
+var land_serial: int = 0
+var land_strength: float = 0.0
+## Seconds since the swing playing now began.
+var attack_elapsed: float = 0.0
 ## Attack hold time: the attack clip's length once a rig is attached, `ATTACK_DURATION` before.
 var attack_duration: float = ATTACK_DURATION
 ## Bumped on every attack request, so a second swing while one plays restarts the clip instead of
@@ -90,6 +110,17 @@ func seed_idle(seed_value: int) -> void:
 ## negative when falling). Returns the resulting State.
 func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> int:
 	_speed = speed
+	gait_speed = lerpf(gait_speed, speed, 1.0 - exp(-GAIT_RATE * maxf(delta, 0.0)))
+	if absf(gait_speed - speed) < 0.02:
+		gait_speed = speed
+	attack_elapsed += delta
+	var took_off := _was_grounded and not grounded and velocity_y >= JUMP_SPEED
+	var landed := not _was_grounded and grounded and _down_speed > JUMP_FALL_SPEED
+	if landed:
+		land_strength = clampf(_down_speed / HARD_LANDING_SPEED, 0.0, 1.5)
+		land_serial += 1
+	_was_grounded = grounded
+	_down_speed = maxf(_down_speed, -velocity_y) if not grounded else 0.0
 	_combat_left = maxf(0.0, _combat_left - delta)
 	stance = move_toward(stance, 1.0 if _combat_left > 0.0 else 0.0, STANCE_RATE * delta)
 	_tick_idle(speed, grounded, delta)
@@ -118,9 +149,13 @@ func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> in
 			return _state
 
 	# Airborne: falling only while moving downward, and only once the drop lasts
-	# longer than a step down (FALL_GRACE) or is fast (FALL_SPEED). Rising (a jump)
-	# keeps the previous ground state so a hop does not flicker to FALL.
+	# longer than a step down (FALL_GRACE) or is fast (FALL_SPEED). Rising is a JUMP when the
+	# body threw itself off the ground, else (a bump) the ground state holds.
 	if not grounded:
+		if took_off:
+			_set_state(State.JUMP)
+		elif _state == State.JUMP and velocity_y <= -JUMP_FALL_SPEED:
+			_set_state(State.FALL)
 		# Only the time spent descending counts: a long jump must not enter FALL at its apex.
 		if velocity_y < -0.1:
 			_airborne += delta
@@ -131,10 +166,11 @@ func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> in
 		return _state
 	_airborne = 0.0
 
-	# Just landed from a fall: play a brief LAND pose.
-	if _state == State.FALL:
+	# Just landed from a fall: a LAND pose, longer the harder it was. A body that runs on is not held in it: its
+	# knees take the landing under the stride (`land_serial`), unless the landing was a hard one.
+	if _state == State.FALL and (speed < run_speed() or land_strength >= 1.0):
 		_set_state(State.LAND)
-		_timer = LAND_DURATION
+		_timer = lerpf(LAND_DURATION, HARD_LAND_DURATION, clampf(land_strength, 0.0, 1.0))
 		return _state
 
 	_set_state(_ground_state(speed))
@@ -177,6 +213,7 @@ func trigger_attack(clip: String = "attack", duration: float = -1.0, blow: bool 
 	_set_state(State.ATTACK)
 	_timer = duration if duration > 0.0 else attack_duration
 	attack_clip = clip
+	attack_elapsed = 0.0
 	swing_serial += 1
 	if blow:
 		raise_guard()
@@ -243,6 +280,12 @@ func reset() -> void:
 	_airborne = 0.0
 	_combat_left = 0.0
 	stance = 0.0
+	gait_speed = 0.0
+	_down_speed = 0.0
+
+## The blend weight the legs are drawn with (see `gait_speed`).
+func get_gait_weight() -> float:
+	return blend_curve(gait_speed)
 
 func get_speed() -> float:
 	return _speed

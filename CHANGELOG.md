@@ -12,6 +12,11 @@ hair styles, light in steps with a coloured outline (Options, Graphics, "Outline
 it raises in a fight. The colours of skin and eyes and one of six eye styles are chosen at creation. With nothing equipped it has a white shirt and
 shorts on; a Novice Tunic dresses it in full, and worn helmets, capes, chestplates and shields now show on it.
 
+**Bodies that move like bodies (Phase 406).** Every animation of the character and the creatures is redone: felling, mining,
+digging, swings, being hit, falling and dying have a wind-up, weight and a follow-through. Jumping has its own pose, a runner
+lands in stride, and a blow throws the body it hits away from the one who struck it. Moves flow into each other instead of
+snapping, and creatures stand ready between bites and lean with the ground.
+
 **No macOS build.** Releases ship Linux and Windows only.
 
 ## v0.4.0

@@ -68,6 +68,11 @@ func sync_player_avatar(
 		0.0
 	)
 	var ground_y: float = maxf(feet["foot_l"].y, feet["foot_r"].y)
+	# Phase 406 — off the ground (a jump, a fall, swimming) the avatar is where the body is, not on the ground below it.
+	if not grounded:
+		ground_y = maxf(ground_y, position.y)
+	var rise: float = ground_y - (inst["position"] as Vector3).y if grounded and bool(inst.get("on_ground", false)) else 0.0
+	inst["on_ground"] = grounded
 	var world_pos := Vector3(position.x, ground_y, position.z)
 	root.position = world_pos + sl._origin.value
 	# Far from the origin `position` (a float32 world position) is quantised to metres, which would
@@ -86,6 +91,8 @@ func sync_player_avatar(
 	sl._m2.apply_seat_lift(inst, root)
 	if inst.has("anim_tree") and is_instance_valid(inst["anim_tree"]):
 		sl.RigTree.drive(inst["anim_tree"], inst["locomotion"])
+		sl._m2.track_body(inst, horizontal_velocity, root.rotation.y, rise,
+			Vector2(feet["foot_l"].y - ground_y, feet["foot_r"].y - ground_y) if grounded else Vector2.ZERO, delta)
 
 	# Procedural locomotion animation — advance the walk phase by distance
 	# travelled and swing the limb pivots. The blend weight (0 idle → 1 run)
