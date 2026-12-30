@@ -110,6 +110,16 @@ func _test_cut() -> void:
 		assert_true(_worst(last, _turns(skel)) < 40.0, "no frame jumps")
 		last = _turns(skel)
 	assert_true(_worst(wanted, last) < 0.5, "and the new pose is reached (%.2f degrees off)" % _worst(wanted, last))
+	# A respawn: nothing of the pose an unfinished cut was fading from may show on the next one.
+	layer.cut(0.15)
+	_pose(r, "idle", 0.0)
+	layer.apply(DT)
+	layer.still()
+	layer.cut(0.15)
+	_pose(r, "idle", 0.0)
+	var fresh := _turns(skel)
+	layer.apply(DT)
+	assert_true(_worst(fresh, _turns(skel)) < 0.5, "a body that started again shows no old pose (%.1f degrees off)" % _worst(fresh, _turns(skel)))
 	r["scene"].free()
 
 func _test_push() -> void:
@@ -295,6 +305,11 @@ func _test_remote_jump() -> void:
 	var hop := func(t: float) -> float: return maxf(0.0, 5.0 * (t - 0.5) - 4.9 * (t - 0.5) * (t - 0.5)) if t > 0.5 else 0.0
 	assert_eq(seen.call(0.0, hop, 2.2), [false, true, false], "in the air once, and down")
 	assert_eq(seen.call(4.0, func(t: float) -> float: return t * 4.0, 1.5), [false], "running up a slope of 45 degrees is not a jump")
+	assert_eq(seen.call(4.5, hop, 2.2), [false, true, false], "a running jump is one too")
+	var late := func(t: float) -> float: return hop.call(t - 0.05)
+	assert_eq(seen.call(4.5, late, 2.2), [false, true, false], "whenever between two sends it began")
+	var step := func(t: float) -> float: return 0.3 if t > 0.55 else 0.0
+	assert_eq(seen.call(1.6, step, 1.5), [false], "a slow body stepping up a block is not a jump")
 
 func _test_gait() -> void:
 	var loco := Loco.new()
@@ -427,6 +442,14 @@ func _test_combat_push() -> void:
 	assert_true((BodyMotion.turn(man._trunk.speed.normalized() * 0.3) * Vector3.UP).z > 0.05, "the other way")
 	assert_true(cw._drawn_position("c:nobody") == null and cw._drawn_position("p:99") == null, "a body that is not here has no place")
 	assert_false(cw._push_struck("p:99", "c:w0", "hit"), "so it throws nobody")
+	var other := ch.create_character_from_recipe({"skeleton": "HumanoidSkeleton"}, Vector3(0, 0, 3))
+	ch.attach_rig(other, "models/player_rig.glb.raw")
+	ch._peer_characters[7] = other
+	var tree: AnimationTree = ch._instances[other]["anim_tree"]
+	var mode := tree.callback_mode_process
+	cw._hit_feel("p:7")
+	assert_eq(tree.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL, "a struck player stops with the striker")
+	tree.callback_mode_process = mode
 	cw.unwire()
 	gr._registry.free()
 	gr.free()

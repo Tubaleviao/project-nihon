@@ -191,6 +191,8 @@ func still() -> void:
 	_spin = 0.0
 	_cut_pending = false
 	_cut_seconds = 0.0
+	_offsets.clear()
+	_offset_root = Vector3.ZERO
 	_plant = Vector2.ZERO
 	_plant_target = Vector2.ZERO
 	_shown.clear()

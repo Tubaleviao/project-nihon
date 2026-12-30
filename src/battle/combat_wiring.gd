@@ -783,7 +783,12 @@ func _hit_feel(d_key: String = "") -> void:
 	var iid: String = root._character.get_player_character()
 	if iid != "" and root._character._instances.has(iid):
 		HitFeel.hit_stop(root._character._instances[iid].get("anim_tree", null))
-	if d_key.begins_with("c:") and root._creature != null and root._creature.visuals() != null:   # Phase 406: and the struck body with it
+	# Phase 406: and the struck body with it, a player's or a creature's.
+	if d_key.begins_with("p:"):
+		var other := _character_for_key(d_key)
+		if other != "" and other != iid and root._character._instances.has(other):
+			HitFeel.hit_stop(root._character._instances[other].get("anim_tree", null))
+	elif d_key.begins_with("c:") and root._creature != null and root._creature.visuals() != null:
 		var struck: Dictionary = root._creature.visuals().models.get(d_key.substr(2), {})
 		HitFeel.hit_stop(struck.get("tree", null))
 
