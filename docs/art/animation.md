@@ -37,6 +37,12 @@ that a beat leaves out keep moving to their next beat. `HARD` marks a blow: the 
 Give a strike a wind-up, a blow and a recovery, start it and end it in the guard, and keep the blow at the impact share the
 fabric states. A loop must end in the pose it starts in.
 
+A walk lasts 1.0 s and a run 0.6 s on every rig, and each names the ground one cycle covers: `stride_m` in the glTF extras of the
+animation, in metres. `AssetOverlay` reads it when the rig loads and `RigTree` plays the clip as fast as the body needs to cover
+its ground, so a planted foot stays where it was put. For that the foot must travel back at one speed, `stride_m` per cycle. Short
+legs need long strides (`walk_short`, `run_short`), or they blur: keep it under about 3 cycles a second at 4.5 m/s. A gait that
+names no `stride_m` is played as the 1.4 m and 3.0 m of the first rig, and its feet slide.
+
 ```bash
 python3 tools/gen_placeholder_glb.py           # writes assets/models; the same input gives the same bytes
 python3 tools/gen_placeholder_glb.py --check   # loops close, blows peak at the impact, no joint turns too fast

@@ -381,8 +381,9 @@ def _flatten(parts: list) -> tuple:
 
 
 def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dict, parts: list, clips: list,
-                      root_name: str = "PlayerRig", anchors: dict = None) -> bytes:
-    """A skinned box rig for one fabric skeleton: joints, rests, boxes and clips as the player rig's tables."""
+                      root_name: str = "PlayerRig", anchors: dict = None, strides: dict = None) -> bytes:
+    """A skinned box rig for one fabric skeleton: joints, rests, boxes and clips as the player rig's tables. `strides`
+    ({clip: metres of ground a cycle covers}) go into the clips' glTF extras, where `RigTree` reads them."""
     bones = fabric_bones(tres)
     names = [n for n, _ in bones]
     if sorted(names) != sorted(joint_pos):
@@ -496,6 +497,8 @@ def build_skinned_rig(tres: Path, skin_name: str, joint_pos: dict, rest_rot: dic
             samplers.append({"input": input_accessor, "output": output, "interpolation": "LINEAR"})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": 2 + index[joint], "path": "rotation"}})
         animations.append({"name": clip, "samplers": samplers, "channels": channels})
+        if clip in (strides or {}):
+            animations[-1]["extras"] = {"stride_m": strides[clip]}
 
     # Empty marker nodes under a joint ({joint: (name, local position)}), e.g. a head's `hair_anchor`.
     for joint, (marker, pos) in (anchors or {}).items():
@@ -537,6 +540,13 @@ def _baked(moves: dict, tres: Path, joints: dict, points: list) -> list:
     return out
 
 
+def _strides(moves: dict, tres: Path, joints: dict) -> dict:
+    """{clip: metres of ground a cycle covers} of the gaits among `moves`, on one body."""
+    body = clip_motion.Body(joints, fabric_bones(tres))
+    metres = {name: clip_motion.stride_metres(moves[name](), body) for name in ("walk", "run")}
+    return {name: m for name, m in metres.items() if m > 0.0}
+
+
 def _on_ground(body, points: list, times: list, channels: dict, rest: bool, hops: list) -> None:
     """Move "Root:t" at every sample so the lowest of `points` is not under y = 0, or (`rest`) is on it plus the hop."""
     if not any(j.startswith(("Leg", "Shin", "Foot", "Root")) for j in channels):
@@ -556,10 +566,10 @@ def _on_ground(body, points: list, times: list, channels: dict, rest: bool, hops
         channels["Root:t"] = lifted
 
 
-def player_clips(joints: dict = JOINTS, points: list = None) -> list:
+def player_clips(joints: dict = JOINTS, points: list = None, table: dict = motion_clips.PLAYER) -> list:
     """Every player clip on a body with these joints; `points` is its outline."""
     share = (joints["Leg_L"][1] - joints["Foot_L"][1]) / (JOINTS["Leg_L"][1] - JOINTS["Foot_L"][1])
-    moves = dict(motion_clips.PLAYER)
+    moves = dict(table)
     for name, times, channels in GESTURE_CLIPS:   # their drops are metres of the player rig's leg
         channels = {j: [tuple(v * share for v in key) for key in keys] if j.endswith(":t") else keys for j, keys in channels.items()}
         moves[name] = lambda t=times, c=channels, lies=name == "lie_down": {**clip_motion.from_keys(t, c), "rest": lies}
@@ -567,7 +577,8 @@ def player_clips(joints: dict = JOINTS, points: list = None) -> list:
 
 
 def build_player_rig() -> bytes:
-    return build_skinned_rig(SKELETON_TRES, "HumanoidSkeleton", JOINTS, REST, PARTS, player_clips())
+    return build_skinned_rig(SKELETON_TRES, "HumanoidSkeleton", JOINTS, REST, PARTS, player_clips(),
+                              strides=_strides(motion_clips.PLAYER, SKELETON_TRES, JOINTS))
 
 
 # ---------------------------------------------------------------------------
@@ -612,7 +623,8 @@ def wolf_clips() -> list:
 
 
 def build_wolf_rig() -> bytes:
-    return build_skinned_rig(QUAD_TRES, "QuadrupedSkeleton", WOLF_JOINTS, {}, WOLF_PARTS, wolf_clips(), "WolfRig")
+    return build_skinned_rig(QUAD_TRES, "QuadrupedSkeleton", WOLF_JOINTS, {}, WOLF_PARTS, wolf_clips(), "WolfRig",
+                              strides=_strides(motion_clips.WOLF, QUAD_TRES, WOLF_JOINTS))
 
 
 # ---------------------------------------------------------------------------
@@ -684,7 +696,8 @@ def serpent_clips() -> list:
 def creature_rigs() -> dict:
     """{GLB path: bytes} for the roster beyond GraywolfPack."""
     quad = build_wolf_rig()
-    bird = build_skinned_rig(BIRD_TRES, "BirdSkeleton", BIRD_JOINTS, {}, BIRD_PARTS, bird_clips(), "BirdRig")
+    bird = build_skinned_rig(BIRD_TRES, "BirdSkeleton", BIRD_JOINTS, {}, BIRD_PARTS, bird_clips(), "BirdRig",
+                              strides=_strides(motion_clips.BIRD, BIRD_TRES, BIRD_JOINTS))
     serpent = build_skinned_rig(SERPENT_TRES, "SerpentSkeleton", SERPENT_JOINTS, {}, SERPENT_PARTS, serpent_clips(), "SerpentRig")
     rigs = {}
     for names, data in ((QUADRUPED_CREATURES, quad), (BIRD_CREATURES, bird), (SERPENT_CREATURES, serpent)):
@@ -866,7 +879,7 @@ BEARDS = ("beard_short_02",)
 def chibi_clips(body: str, joints: dict) -> list:
     """The player clips on a chibi body: solved for its own legs and arms, and clear of the ground in shoes too."""
     coarse = [part for o in ("", *chibi_shapes.OUTFITS) for part in chibi_shapes.body_parts(body, 2, o)]   # the outline, a fifth of the vertices
-    return player_clips(joints, _outline(coarse))
+    return player_clips(joints, _outline(coarse), motion_clips.PLAYER_SHORT)
 
 
 def character_parts() -> dict:
@@ -877,7 +890,8 @@ def character_parts() -> dict:
         joints = chibi_shapes.body_joints(body)
         parts = chibi_shapes.body_parts(body)
         out[CHAR_DIR / "bodies" / f"{body}.glb.raw"] = build_skinned_rig(
-            SKELETON_TRES, "HumanoidSkeleton", joints, REST, parts, chibi_clips(body, joints), "ChibiRig", anchor)
+            SKELETON_TRES, "HumanoidSkeleton", joints, REST, parts, chibi_clips(body, joints), "ChibiRig", anchor,
+            _strides(motion_clips.PLAYER_SHORT, SKELETON_TRES, joints))
         for level in LOD_LEVELS:
             out[CHAR_DIR / "bodies" / f"{body}_lod{level}.glb.raw"] = build_skinned_rig(
                 SKELETON_TRES, "HumanoidSkeleton", joints, REST, chibi_shapes.body_parts(body, level), [], "ChibiRig", anchor)

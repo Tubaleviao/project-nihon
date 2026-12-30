@@ -119,7 +119,8 @@ def idle_combat():
 
 def stride(length, reach, back, lift, drop, bob, stance, arm, elbow, fold, lean, twist, out, sway, heel, push, kick):
     """One stride of a walk or a run. The planted foot travels back at an even speed for `stance` of the cycle, lands on
-    its heel and leaves from its toes; the other folds up behind and reaches through. The left foot lands at t = 0."""
+    its heel and leaves from its toes; the other folds up behind and reaches through. The left foot lands at t = 0.
+    `stride` in the result is the ground one cycle covers, in legs: what a foot planted all the while would travel."""
     steps = 24
     feet = {"L": [], "R": []}
     for i in range(steps + 1):
@@ -135,7 +136,7 @@ def stride(length, reach, back, lift, drop, bob, stance, arm, elbow, fold, lean,
                 u = (q - stance) / (1.0 - stance)
                 ease = u * u * (3.0 - 2.0 * u)
                 f = -back + (reach + back) * ease - 0.10 * math.sin(math.pi * u) * (1.0 - u)
-                up = lift * math.sin(math.pi * u ** 0.85) ** 1.2
+                up = lift * math.sin(math.pi * u ** 0.85) ** 0.8   # clear of the ground at once: it is moving over it
                 toe = -push * (1.0 - u) ** 1.5 - kick * math.sin(math.pi * u) * (1.0 - u) + heel * u ** 3
             feet[side].append((length * p, (round(f, 4), out, round(up, 4), round(toe, 3))))
     # The hips are lowest just after a foot lands and highest as it passes under them (a walk) or in the air (a run).
@@ -153,8 +154,7 @@ def stride(length, reach, back, lift, drop, bob, stance, arm, elbow, fold, lean,
             "Forearm_L": cosine((elbow + fold, 0, 12), (-fold, 0, 0), 0.09), "Forearm_R": cosine((elbow + fold, 0, -12), (fold, 0, 0), 0.09),
             "Hand_L": cosine((0, 0, 0), (8, 0, 0), 0.2), "Hand_R": cosine((0, 0, 0), (-8, 0, 0), 0.2)}
     # A pelvis turned over planted feet: the legs are solved in figure space, so its turn is taken off the thighs.
-    clip = {"length": length, "loop": True, "feet": feet, "root": hips, "turn": turn}
-    return clip
+    return {"length": length, "loop": True, "feet": feet, "root": hips, "turn": turn, "stride": (reach + back) / stance}
 
 
 def walk():
@@ -163,6 +163,16 @@ def walk():
 
 def run():
     return stride(0.6, 0.55, 0.78, 0.52, 0.130, 0.055, 0.40, 46, 62, 16, -13, 11, 0.0, 0.025, 8, 42, 34)
+
+
+# Short legs (the bodies players wear, a leg of 0.28 m) at the speeds the game moves them: the strides above would need five
+# cycles a second. So they reach farther, stay down for less of the cycle and leave the ground in between.
+def walk_short():
+    return stride(1.0, 0.50, 0.52, 0.24, 0.120, 0.025, 13 / 24, 32, 18, 14, -6, 9, 0.02, 0.045, 18, 38, 20)
+
+
+def run_short():
+    return stride(0.6, 0.52, 0.86, 0.50, 0.230, 0.050, 6 / 24, 50, 66, 16, -15, 13, 0.0, 0.025, 10, 46, 34)
 
 
 def idle_look():
@@ -476,23 +486,51 @@ PLAYER = {
     "chop": chop, "mine": mine, "dig": dig, "build": build, "dissect": dissect, "hit": hit, "stagger": stagger,
     "death": lambda: death_back(1.2), "death_back": lambda: death_back(1.1), "death_forward": lambda: death_forward(1.1), "death_side": lambda: death_side(1.1),
 }
+PLAYER_SHORT = {**PLAYER, "walk": walk_short, "run": run_short}   # the same moves on short legs
 
 
 # --- four legs ---------------------------------------------------------------------------------------------------
 
-def quad_gait(length, swing, falls, back, sway, nod, hop):
-    """A gait of straight legs. `falls` is the share of the cycle at which each foot lands; a leg stays down while it
-    travels back and is thrown forward faster than that. `back` bends the spine, `hop` lifts the body (metres)."""
+def straight_leg(length, swing, at, down, lift, steps=24):
+    """(turn keys, move keys) of an unjointed leg whose foot lands at the share `at` of the cycle. For `down` of the cycle the
+    foot travels back over the ground at an even speed, then it is lifted by `lift` metres and thrown forward."""
+    turn, move = [], []
+    for i in range(steps + 1):
+        q = (i / steps - at) % 1.0
+        u = max(0.0, (q - down) / (1.0 - down))
+        a = math.degrees(math.asin(math.sin(math.radians(swing)) * (1.0 - 2.0 * q / down))) if q < down else -swing * math.cos(math.pi * u)
+        turn.append((length * i / steps, (round(a, 3), 0, 0)))
+        move.append((length * i / steps, (0.0, round(lift * math.sin(math.pi * u), 4), 0.0)))
+    return turn, move
+
+
+def straight_stride(swing, down):
+    """The ground a cycle of `straight_leg` covers, in legs."""
+    return 2.0 * math.sin(math.radians(swing)) / down
+
+
+def flight(length, falls, down, height, steps=24):
+    """Hop keys: the body rises by `height` metres while no foot is down, and only then."""
+    lands = sorted(at % 1.0 for at in falls)
+    keys = [0.0] * (steps + 1)
+    for at, after in zip(lands, lands[1:] + [lands[0] + 1.0]):
+        gap = after - (at + down)
+        if gap > 0.0:   # the last foot to land is the last to leave, so this is all the time between them
+            for i in range(steps * 2 + 1):
+                u = (i / steps - (at + down)) / gap
+                if 0.0 < u < 1.0:
+                    keys[i % steps] = height * math.sin(math.pi * u)
+    keys[steps] = keys[0]
+    return [(length * i / steps, (0.0, round(h, 4), 0.0)) for i, h in enumerate(keys)]
+
+
+def quad_gait(length, swing, down, lift, falls, back, sway, nod, hop):
+    """A gait of straight legs. `falls` is the share of the cycle at which each foot lands, `down` the share it stays
+    (`straight_leg`, `lift`). `back` bends the spine, `hop` lifts the body (metres) in its flight."""
     steps = 16
-    turn = {}
+    turn, move = {}, {}
     for leg, at in falls.items():
-        keys = []
-        for i in range(steps + 1):
-            q = (i / steps - at) % 1.0
-            down = 0.58
-            a = swing * (1.0 - 2.0 * q / down) if q < down else swing * -math.cos(math.pi * (q - down) / (1.0 - down))
-            keys.append((length * i / steps, (round(a, 3), 0, 0)))
-        turn["Leg_" + leg] = keys
+        turn["Leg_" + leg], move["Leg_" + leg] = straight_leg(length, swing, at, down, lift)
     c = lambda base, amp, late, k=1: [(length * i / steps, tuple(round(b + a * math.cos(2 * math.pi * k * (i / steps - late)), 3) for b, a in zip(base, amp))) for i in range(steps + 1)]
     turn["Hips"] = c((0, 0, 0), (back, sway, sway * 0.6), 0.10)
     turn["Spine"] = c((0, 0, 0), (-back * 1.3, -sway * 0.8, 0), 0.10)
@@ -500,8 +538,8 @@ def quad_gait(length, swing, falls, back, sway, nod, hop):
     turn["Neck"] = c((-4 if back > 4 else 0, 0, 0), (nod, sway * 0.5, 0), 0.22, 1 if back > 4 else 2)
     turn["Head"] = c((2, 0, 0), (-nod * 0.8 + back * 0.5, sway * 0.4, 0), 0.30, 1 if back > 4 else 2)
     turn["Tail"] = c((back * 1.5, 0, 0), (back * 1.2, sway * 3.0, 0), 0.35)
-    return {"length": length, "loop": True, "turn": turn, "rest": True,
-            "hop": [(length * i / steps, (0.0, round(hop * max(0.0, math.sin(2 * math.pi * (i / steps - 0.52))), 4), 0.0)) for i in range(steps + 1)]}
+    return {"length": length, "loop": True, "turn": turn, "move": move, "rest": True, "stride": straight_stride(swing, down),
+            "hop": flight(length, falls.values(), down, hop)}
 
 
 _Q0 = {j: (0, 0, 0) for j in ("Hips", "Spine", "Chest", "Neck", "Head", "Tail", "Leg_FL", "Leg_FR", "Leg_BL", "Leg_BR")}
@@ -552,8 +590,8 @@ WOLF = {
     "idle_look": lambda: beats(2.4, [(0.0, _Q0), (0.5, dict(Neck=(8, 18, 0), Head=(6, 34, 6), Chest=(0, 4, 0))), (1.0, dict(Neck=(8, 20, 0), Head=(4, 38, 8), Chest=(0, 4, 0))),
                                      (1.5, dict(Neck=(6, -18, 0), Head=(6, -34, -6), Chest=(0, -4, 0), Tail=(0, 14, 0))), (1.9, dict(Neck=(6, -20, 0), Head=(4, -38, -8))), (2.4, _Q0)], lag=_QLAG),
     # A walk sets the feet down one by one, hind then fore on each side; the run is a gallop: hinds together, a stretch, fores.
-    "walk": lambda: quad_gait(1.0, 21, {"BL": 0.0, "FL": 0.25, "BR": 0.5, "FR": 0.75}, 1.5, 3.5, 4, 0.0),
-    "run": lambda: quad_gait(0.6, 42, {"BL": 0.0, "BR": 0.10, "FL": 0.42, "FR": 0.54}, 10, 1.5, 8, 0.07),
+    "walk": lambda: quad_gait(1.0, 26, 0.58, 0.12, {"BL": 0.0, "FL": 0.25, "BR": 0.5, "FR": 0.75}, 1.5, 3.5, 4, 0.0),
+    "run": lambda: quad_gait(0.6, 44, 0.375, 0.22, {"BL": 0.0, "BR": 0.10, "FL": 0.36, "FR": 0.46}, 10, 1.5, 8, 0.07),
     "fall": lambda: {"length": 0.8, "loop": True, "turn": {"Leg_FL": _wave(0.8, (34, 0, 0), (12, 0, 0)), "Leg_FR": _wave(0.8, (28, 0, 0), (-12, 0, 0)), "Leg_BL": _wave(0.8, (-30, 0, 0), (12, 0, 0), 0.2),
                                                         "Leg_BR": _wave(0.8, (-24, 0, 0), (-12, 0, 0), 0.2), "Spine": _wave(0.8, (6, 0, 0), (3, 0, 0)), "Neck": _wave(0.8, (8, 0, 0), (3, 0, 0)), "Tail": _wave(0.8, (24, 0, 0), (0, 14, 0))}},
     "land": lambda: beats(0.32, [(0.0, of(_Q0, Leg_FL=(20, 0, 0), Leg_FR=(16, 0, 0), Leg_BL=(-14, 0, 0), Leg_BR=(-10, 0, 0), Neck=(8, 0, 0))),
@@ -573,12 +611,13 @@ def _wings(a, turn=0):
     return dict(Wing_L=(turn, 0, -a), Wing_R=(turn, 0, a))
 
 
-def bird_step(length, swing, bob):
+def bird_step(length, swing, down, lift, hop, bob):
     n = 16
+    (left, lift_left), (right, lift_right) = (straight_leg(length, swing, at, down, lift) for at in (0.0, 0.5))
     keys = lambda f: [(length * i / n, f(2 * math.pi * i / n)) for i in range(n + 1)]
     r = lambda *v: tuple(round(c, 3) for c in v)
-    return {"length": length, "loop": True, "rest": True, "turn": {
-        "Leg_L": keys(lambda a: r(swing * math.cos(a), 0, 0)), "Leg_R": keys(lambda a: r(-swing * math.cos(a), 0, 0)),
+    return {"length": length, "loop": True, "rest": True, "stride": straight_stride(swing, down), "hop": flight(length, (0.0, 0.5), down, hop), "move": {"Leg_L": lift_left, "Leg_R": lift_right}, "turn": {
+        "Leg_L": left, "Leg_R": right,
         "Spine": keys(lambda a: r(-4 - bob * 0.2, 0, 4 * math.sin(a))),
         # A bird's head is thrust forward and held still over the ground while the body catches it up.
         "Neck": keys(lambda a: r(bob * math.cos(2 * a - 0.5), 0, 0)), "Head": keys(lambda a: r(4 - bob * math.cos(2 * a - 0.8), 0, -4 * math.sin(a))),
@@ -609,7 +648,7 @@ BIRD = {
         "Wing_R": [(0.0, (0, 0, -26)), (0.6, (0, 0, -28)), (0.8, (0, 0, -10)), (1.0, (0, 0, -30)), (2.0, (0, 0, -25))]}},
     "idle_look": lambda: beats(2.0, [(0.0, _B0), (0.18, dict(Head=(0, 42, 8), Neck=(0, 8, 0))), (0.8, dict(Head=(-6, 45, 10), Neck=(0, 8, 0))), (1.0, dict(Head=(0, -42, -8), Neck=(0, -8, 0))),
                                      (1.7, dict(Head=(-6, -45, -10), Neck=(0, -8, 0))), (2.0, _B0)], lag={}),
-    "walk": lambda: bird_step(1.0, 24, 9), "run": lambda: bird_step(0.6, 38, 12),
+    "walk": lambda: bird_step(1.0, 32, 0.54, 0.10, 0.0, 9), "run": lambda: bird_step(0.6, 46, 0.375, 0.17, 0.03, 12),
     # In the air: a fast pull down, a slower fold up, the body rising with the stroke.
     "fall": lambda: {"length": 0.9, "loop": True, "turn": {
         "Wing_L": [(0.0, (0, 0, -46)), (0.36, (-10, 0, 40)), (0.62, (8, 0, 6))], "Wing_R": [(0.0, (0, 0, 46)), (0.36, (-10, 0, -40)), (0.62, (8, 0, -6))],

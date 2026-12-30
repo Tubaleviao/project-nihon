@@ -17,6 +17,9 @@ digging, swings, being hit, falling and dying have a wind-up, weight and a follo
 lands in stride, and a blow throws the body it hits away from the one who struck it. Moves flow into each other instead of
 snapping, and creatures stand ready between bites and lean with the ground.
 
+**Feet that stay put.** The feet of a character or creature no longer skate over the ground as it walks or runs: each body
+takes strides of its own length, and short legs reach farther and leave the ground between two steps.
+
 **No macOS build.** Releases ship Linux and Windows only.
 
 ## v0.4.0

@@ -231,7 +231,27 @@ func _load_gltf_scene(rel: String) -> Node:
 	if err != OK:
 		Diag.warn("[AssetOverlay] failed to parse %s: %s" % [path, error_string(err)])
 		return null
-	return doc.generate_scene(state)
+	var scene := doc.generate_scene(state)
+	_note_strides(scene, state.json)
+	return scene
+
+
+## The metres of ground a cycle of a rig's `walk` and `run` covers, from the clips' glTF extras (`stride_m`), as the
+## metadata `RigTree.clip_ground_speeds` reads on the AnimationPlayer: the importer drops the extras of an animation.
+static func _note_strides(scene: Node, json: Dictionary) -> void:
+	var clips: Variant = json.get("animations", null)
+	if scene == null or not clips is Array:
+		return
+	var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player == null:
+		return
+	for clip in clips:
+		var extras: Variant = (clip as Dictionary).get("extras", null) if clip is Dictionary else null
+		if not extras is Dictionary or not str((clip as Dictionary).get("name", "")) in ["walk", "run"]:
+			continue
+		var metres: Variant = (extras as Dictionary).get("stride_m", null)
+		if (metres is float or metres is int) and is_finite(float(metres)) and float(metres) > 0.0:
+			player.set_meta("%s_stride_m" % clip["name"], float(metres))
 
 
 static func _first_mesh(n: Node) -> Mesh:
