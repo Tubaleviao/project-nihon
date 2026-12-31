@@ -8,6 +8,8 @@ const Hotbar := preload("res://src/ui/hotbar.gd")
 const UiScript := preload("res://src/ui/ui_slice.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const InteractInput := preload("res://src/player/interact_input.gd")
+const GameRoot := preload("res://src/core/game_root.gd")
+const PlayerRules := preload("res://src/core/player_rules.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 
 func register() -> void:
@@ -20,6 +22,9 @@ func register() -> void:
 	_run_test("consumables: the wire keeps a checked packet and drops a bad one; the HUD line is localized", _test_wire_and_hud)
 	_run_test("consumables: food and drink offer Use in the inventory", _test_ui)
 	_run_test("consumables: the use key ignores the lock chords, an emptied food box stays, and eating toasts", _test_key_box_toast)
+	_run_test("consumables: a food box stays when its last unit is eaten, and empties when it is sold or stored (#1011)", _test_food_box)
+	_run_test("consumables: a focused window takes the use key, and a rod is not cast by the lock chords (#1011)", _test_key_guards)
+	_run_test("consumables: a peer never hurt is as full as its own bar says, after a join and after a Vitality point (#1011)", _test_full_health)
 	_run_test("consumables: a raw fish cooks at a hearth and nowhere else", _test_cooking)
 
 func _table() -> Dictionary:
@@ -208,6 +213,120 @@ func _test_key_box_toast() -> void:
 	ui._on_system_notice("hud.carcass.nothing", [], "")
 	assert_eq(ui.toast_queue(), [I18n.t("hud.use.refused.full")] as Array[String], "a use answer is a toast, other chat lines are not")
 	ui.free()
+
+func _test_food_box() -> void:
+	var pack := { "CookedFish": 2, "Thornwood": 1 }
+	var bar: Node = Hotbar.new()
+	bar.save_path = ""
+	bar.held_provider = func() -> Dictionary: return pack
+	bar.slots = Hotbar.place(bar.slots, 0, "CookedFish")
+	var fish := func() -> String: return str(bar.slots[0])
+	bar.refresh()
+	# Eaten: the last unit is asked for, then leaves the pack.
+	bar.note_eating("CookedFish")
+	assert_true(bar._eating.is_empty(), "eating one of two spends no box")
+	pack["CookedFish"] = 1
+	bar.refresh()
+	bar.note_eating("CookedFish")
+	pack.erase("CookedFish")
+	bar.refresh()
+	assert_eq(fish.call(), "CookedFish", "the last one eaten: the box waits for the next catch")
+	bar.refresh()
+	assert_eq(fish.call(), "CookedFish", "and goes on waiting")
+	# Sold, traded or stored: nothing was asked.
+	pack["CookedFish"] = 1
+	bar.refresh()
+	pack.erase("CookedFish")
+	bar.refresh()
+	assert_eq(fish.call(), "", "the last one sold frees the box for auto-fill")
+	# A use the host refused, and the food sold long after it.
+	pack["CookedFish"] = 1
+	bar.slots = Hotbar.place(bar.slots, 0, "CookedFish")
+	bar.refresh()
+	bar.note_eating("CookedFish")
+	bar._eating["CookedFish"] = int(bar._eating["CookedFish"]) - Hotbar.EATING_MS
+	pack.erase("CookedFish")
+	bar.refresh()
+	assert_eq(fish.call(), "", "an old refused bite does not keep it")
+	# A saved bar whose food was eaten up before the last session ended.
+	bar.slots = Hotbar.place(bar.slots, 0, "CookedFish")
+	bar.refresh()
+	assert_eq(fish.call(), "CookedFish", "a loaded bar keeps the food it was saved with")
+	bar.free()
+	# Either machine's own use reaches the bar before the pack changes.
+	var root := GameRoot.new()
+	var ui: Node = UiScript.new()
+	root._ui = ui
+	ui.hotbar = Hotbar.new()
+	ui.hotbar.held_provider = func() -> Dictionary: return { "CookedFish": 1 }
+	root._is_client = true
+	root._consumable_wiring.on_use_intent("CookedFish", "")
+	assert_true(ui.hotbar._eating.has("CookedFish"), "the use intent tells the bar")
+	ui.hotbar.free()
+	ui.hotbar = null
+	ui.free()
+	root._ui = null
+	root.free()
+
+func _test_key_guards() -> void:
+	var press := InputEventKey.new()
+	press.keycode = KEY_E
+	press.physical_keycode = KEY_E
+	press.pressed = true
+	var asked: Array = []
+	var on_use := func() -> void: asked.append("use")
+	var on_cast := func(action: String, _args: Dictionary, _pid: String) -> void: asked.append(action)
+	GameBus.hotbar_use_requested.connect(on_use)
+	GameBus.fish_intent.connect(on_cast)
+	var body := PlayerSlice.new()
+	body.window_focus_hold = true
+	body._unhandled_input(press)
+	assert_eq(asked, [], "with a window in focus E eats nothing")
+	body.window_focus_hold = false
+	body._unhandled_input(press)
+	assert_eq(asked, ["use"], "a click back into the world gives E to the food again")
+	asked.clear()
+	var inv := InventorySlice.new()
+	add_child(inv)
+	inv.add_item("WoodenRod", 1)
+	_rig_hand(inv, "WoodenRod")
+	for chord: String in ["shift_pressed", "ctrl_pressed"]:
+		var held := press.duplicate() as InputEventKey
+		held.set(chord, true)
+		assert_false(InteractInput.try_cast(held, true, inv, Vector2(0.0, -1.0)), "%s + interact casts no rod" % chord)
+	assert_eq(asked, [], "and sends nothing")
+	assert_true(InteractInput.try_cast(press, true, inv, Vector2(0.0, -1.0)), "the bare key casts")
+	assert_eq(asked, ["cast"], "once")
+	GameBus.hotbar_use_requested.disconnect(on_use)
+	GameBus.fish_intent.disconnect(on_cast)
+	inv.free()
+	body.free()
+
+func _test_full_health() -> void:
+	var root := GameRoot.new()
+	var reg := PlayerRegistry.new()
+	reg.set_local_player("host")
+	reg.ensure_player("p1")
+	root._registry = reg
+	assert_eq(reg.get_hp("p1"), -1.0, "the host has hurt nobody")
+	assert_true(root._consumable_wiring.is_full("p1"), "so the peer is full")
+	var rows: Array = reg.grant_skill_xp("p1", "Skinning", 100000)
+	assert_true(rows.has("vitality") and reg.max_hp_of("p1") > PlayerRules.MAX_HP, "Vitality grew the maximum")
+	assert_eq(reg.get_hp("p1"), PlayerRules.MAX_HP, "the peer stands at the maximum it had, as its bar shows")
+	assert_false(root._consumable_wiring.is_full("p1"), "and may eat")
+	reg.ensure_player("host")
+	reg.grant_skill_xp("host", "Skinning", 100000)
+	assert_eq(reg.get_hp("host"), -1.0, "the local body's health is its own to report")
+	# A join: the snapshot names the full health of a peer with no number here.
+	reg.get_record("p1")["hp"] = -1.0
+	root._terrain = null
+	var own: Dictionary = root._snapshot_wiring.snapshot_own_record("p1")
+	assert_eq(float(own["player"]["hp"]), reg.max_hp_of("p1"), "a joining client is told its full health")
+	reg.record_simulated_hp("p1", 12.0)
+	assert_eq(float(root._snapshot_wiring.snapshot_own_record("p1")["player"]["hp"]), 12.0, "or the health it left with")
+	root._registry = null
+	reg.free()
+	root.free()
 
 func _test_cooking() -> void:
 	for id: String in ["RecipeCookedTrout", "RecipeCookedCarp", "RecipeCookedMackerel"]:

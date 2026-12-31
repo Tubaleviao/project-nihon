@@ -917,6 +917,10 @@ func grant_skill_xp(player_id: String, skill: String, amount: int, defer_sync: b
 	var gained := AttributeRules.grow(attrs, growth, category, xp)
 	rec["attribute_growth"] = growth
 	if not gained.is_empty():
+		# #1011 — an unmodelled peer is at full health under the maximum it had; a maximum that grows heals nobody, so
+		# that number is written down now and the host agrees with the bar the player reads.
+		if player_id != local_player_id and float(rec.get("hp", -1.0)) < 0.0:
+			rec["hp"] = max_hp_of(player_id)
 		rec["attributes"] = attrs
 	# Phase 179: emitted on every grant, not only on a gained point, so the owner's growth bar moves with the XP.
 	if defer_sync and gained.is_empty():

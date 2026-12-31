@@ -51,6 +51,8 @@ func _hurt(pid: String, amount: float) -> void:
 ## Host: `player_id` ("" for this machine's own player) uses one `item_id`. On a client the same signal is the outbound
 ## one: the item id goes to the host.
 func on_use_intent(item_id: String, player_id: String) -> void:
+	if player_id == "" and root._ui != null and root._ui.hotbar != null:
+		root._ui.hotbar.note_eating(item_id)   # before the unit leaves the pack: an eaten-up food keeps its box
 	if root._is_client:
 		if player_id == "" and root._networking != null:
 			root._networking._broadcast({ "type": "use_item_intent", "id": item_id })

@@ -149,7 +149,10 @@ func snapshot_own_record(player_id: String) -> Dictionary:
 	# float-array record is re-encoded, and a record with no position stays empty so the client
 	# leaves its spawn alone.
 	var own_pos = PlayerRegistry.snapshot_position(own)
-	snapshot["player"] = { "position": own_pos, "hp": own.get("hp", -1.0) }
+	# #1011 — a body this host never hurt is at full health, and the client is told the number: its own default is the
+	# base 100, below a maximum Vitality has raised.
+	var hp := float(own.get("hp", -1.0))
+	snapshot["player"] = { "position": own_pos, "hp": hp if hp >= 0.0 else root._registry.max_hp_of(player_id) }
 	# Phase 66 — the original spawn point, so a reconnecting client respawns there and not
 	# where it happened to be standing when it rejoined.
 	if own.has("spawn"):
