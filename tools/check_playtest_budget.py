@@ -70,7 +70,8 @@ def runner_scale(reports, budgets):
         return 1.0, [f"{len(bad)} of {len(reports)} reports have no calibration time of version {table['version']}"]
     ms, ref = statistics.median(r["calibration_ms"] for r in reports), float(table["reference_ms"])
     scale = min(max(ms / ref, float(table["min_scale"])), float(table["max_scale"]))
-    line = f"runner: calibration {ms:.2f} ms (reference {ref:.2f} ms), budgets of {', '.join(table['steps'])} x{scale:.2f}"
+    cpus = " / ".join(sorted({str(r.get("calibration_cpu", "unnamed CPU")) for r in reports}))
+    line = f"runner: calibration {ms:.2f} ms on {cpus} (reference {ref:.2f} ms), budgets of {', '.join(table['steps'])} x{scale:.2f}"
     print(line)
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::notice title=Runner calibration::{line}")

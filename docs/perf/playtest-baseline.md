@@ -53,7 +53,7 @@ takes care of that. Before raising a budget, find what the step does more of (`-
 
 GitHub hands out several CPU models under one label. Every bot run times a fixed workload that runs no game code
 (`src/tests/runner_calibration.gd`: script-shaped work on dictionaries, vectors and a sort; the fastest of 12 rounds,
-taken at the start and the end of the run) and writes it to the report as `calibration_ms`. The gate multiplies the
+taken at the start and the end of the run) and writes it to the report as `calibration_ms`, with the CPU's name as `calibration_cpu`. The gate multiplies the
 budgets of the steps in `calibration.steps` (walk and craft) by the median of the three runs' times over `calibration.reference_ms`, clamped between `min_scale`
 (1.0) and `max_scale` (1.6). A report without the time, or made by another version of the workload, fails the gate.
 

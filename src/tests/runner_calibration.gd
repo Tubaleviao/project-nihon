@@ -27,12 +27,13 @@ static var _best_ms := INF   ## the fastest `sample()` of this process
 ## Measure again and return the fastest time so far.
 static func sample() -> float:
 	_best_ms = minf(_best_ms, measure())
-	print("[Playtest] calibration %.2f ms" % _best_ms)
+	print("[Playtest] calibration %.2f ms on %s" % [_best_ms, OS.get_processor_name()])
 	return _best_ms
 
-## What the playtest report carries for tools/check_playtest_budget.py.
+## What the playtest report carries for tools/check_playtest_budget.py. `calibration_cpu` decides nothing: it says which
+## CPU a reading in an old report is from (`reference_ms` is one CPU's, read here).
 static func report_fields() -> Dictionary:
-	return { "calibration_ms": _best_ms, "calibration_version": VERSION }
+	return { "calibration_ms": _best_ms, "calibration_version": VERSION, "calibration_cpu": OS.get_processor_name() }
 
 ## The per-step budgets of `budgets` for a machine whose round took `ms`: only the steps named in `calibration.steps`
 ## follow the machine (fight reads no slower on a slow runner); the rest and the tables are untouched.
