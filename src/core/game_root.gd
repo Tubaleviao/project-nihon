@@ -502,7 +502,9 @@ func _build_and_boot() -> void:
 		# machine's own player would have overwritten the merchant's stock.
 		merchant_inv.owner_id = "merchant"
 		add_child(merchant_inv)
-		merchant_inv.add_item("hawk_feather", 10)
+		var stock := { "hawk_feather": 10 }   # what the trade window's fixed offer gives
+		TradeSlice.restock(merchant_inv, stock)
+		_trade.merchant_traded.connect(TradeSlice.restock.bind(merchant_inv, stock))
 		merchant_inv.add_item("wolf_fang", 3)
 		_trade.set_party_inventory("merchant", merchant_inv)
 		_market.set_party_inventory("merchant", merchant_inv)
