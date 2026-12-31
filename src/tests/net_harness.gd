@@ -393,7 +393,7 @@ func run(root: Node, role: String) -> void:
 			return
 		_root._boot_server()
 		# Every step stands its peer at RENDEZVOUS, so a join with no friend code goes there (with one, the real placer).
-		_root._road_wiring.extra_places = [RENDEZVOUS]   # Phase 385: the client reports it from anywhere
+		_root._motion_wiring.extra_places = [RENDEZVOUS]   # Phase 385: the client reports it from anywhere
 		_root._registry.set_spawn_placer(func(player_id: String, code: String) -> Dictionary:
 			if code == "":
 				return { "position": RENDEZVOUS, "source": "search", "message": "" }
@@ -1448,7 +1448,7 @@ func _step_far_peers_simulated() -> void:
 		# places it, as a spawn placement does: the host records where it put the peer and opens
 		# the window there, then the client's own reports agree with it.
 		# Repeated until the window is there: the client may still be mid-reconnect or sending near-origin reports.
-		_root._road_wiring.extra_places.append(pos)
+		_root._motion_wiring.extra_places.append(pos)
 		var place := func() -> void:
 			var placed: int = _root._registry.get_peer_id(_bound_id())
 			if placed <= 0:

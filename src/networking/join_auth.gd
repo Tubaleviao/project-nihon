@@ -61,6 +61,9 @@ var _fails: Dictionary = {}
 var _used: Dictionary = {}
 ## peer -> the nonce whose proof got `keyInUse`: a repeat of it is answered the same, not counted as a failure.
 var _in_use_nonce: Dictionary = {}
+## fingerprint -> { at_ms, left_s } of a proof refused as banned: for FAIL_WINDOW_MSEC its next hellos are refused with
+## no challenge, so a banned key that reconnects in a loop costs one signature check a minute, not one a connection.
+var _banned: Dictionary = {}
 var refusals_total: int = 0
 
 func _init(key_source: Callable = Callable(), cert_source: Callable = Callable()) -> void:
@@ -138,6 +141,10 @@ func hello(peer: int, address: String, algorithm: Variant, public_key_hex: Varia
 	if pk.is_empty():
 		return _refuse(address, "keyInvalid")
 	var fp := HostKey.fingerprint(pk, str(algorithm))
+	var ban_left := _known_ban(fp)
+	if ban_left != 0:
+		refusals_total += 1
+		return { "reason": "banned", "left_s": ban_left }
 	# A key a live peer holds still gets a challenge: only a proof shows the hello comes from the key's holder, and
 	# a proof for a held key evicts the old connection (`proof`).
 	var own_pk := _own_public_key()
@@ -205,11 +212,32 @@ func revoke(peer: int, address: String, reason: String) -> Dictionary:
 	return _refuse(address, reason)
 
 ## Phase 344 — undo a proof whose key is banned. It is not a failure of the address: the proof was good, and other
-## players may join from the same machine or network.
-func refuse_banned(peer: int) -> Dictionary:
+## players may join from the same machine or network. `left_s`: the seconds left of the ban, negative for no end.
+func refuse_banned(peer: int, left_s: int) -> Dictionary:
+	if _banned.size() >= MAX_ADDRESSES:
+		_banned.clear()
+	_banned[fingerprint_of(peer)] = { "at_ms": _now(), "left_s": left_s }
 	_keyed.erase(peer)
 	refusals_total += 1
-	return { "reason": "banned" }
+	return { "reason": "banned", "left_s": left_s }
+
+## The seconds left of a ban `fp` was refused for within the last window (negative for no end), or 0.
+func _known_ban(fp: String) -> int:
+	if not _banned.has(fp):
+		return 0
+	var waited := _now() - int(_banned[fp]["at_ms"])
+	var left := int(_banned[fp]["left_s"])
+	if waited >= FAIL_WINDOW_MSEC or (left > 0 and waited >= left * 1000):
+		_banned.erase(fp)
+		return 0
+	return left if left < 0 else maxi(1, left - waited / 1000)
+
+## A ban was lifted: every key is checked again at its next proof.
+func forget_bans() -> void:
+	_banned.clear()
+
+func keyed_peers() -> Array:
+	return _keyed.keys()
 
 ## The peers keyed with `fp`.
 func peers_of(fp: String) -> Array:

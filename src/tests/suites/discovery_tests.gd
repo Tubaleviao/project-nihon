@@ -321,6 +321,11 @@ func _test_host_args() -> void:
 	var off := BootWiring.new()
 	off.parse_host_args(PackedStringArray(["--port", "7300", "--status-port", "0"]))
 	assert_eq(int(off.host_options({}, true)["status_port"]), 0, "--status-port 0 turns it off")
+	assert_eq(int(off.host_options({}, true)["max_joining_per_address"]), -1, "without its flag the per-address limit is the default")
+	off.parse_host_args(PackedStringArray(["--max-joining-per-address", "40"]))
+	assert_eq(int(off.host_options({}, true)["max_joining_per_address"]), 40, "--max-joining-per-address sets it (#1032)")
+	d.parse_host_args(PackedStringArray(["--max-joining-per-address", "-3"]))
+	assert_eq(int(d.host_options({}, true)["max_joining_per_address"]), -1, "a malformed one keeps the default")
 	Diag.quiet = was_quiet
 
 ## Real sockets on loopback, polled by hand (the suite has no frames): Godot's default "*" bind is one dual-stack

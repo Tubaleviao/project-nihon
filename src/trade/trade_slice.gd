@@ -92,6 +92,8 @@ var friends: Node = preload("res://src/social/friend_slice.gd").new()
 var player_slice: Node = null
 var _registry: Node = null
 
+var _merchant_stock: Dictionary = {}
+
 ## Active trades keyed by trade id.
 var _trades: Dictionary = {}
 ## Phase 390 — trades that ended (trade id -> record), only for a window still showing one: the last FINISHED_KEPT, never
@@ -239,6 +241,8 @@ func _set_offer(t: Dictionary, party: String, give: Dictionary, want: Dictionary
 	var changed: bool = t["offers"].get(party, { "give": {}, "want": {} }) != offer
 	t["offers"][party] = offer
 	if changed:
+		# Whoever had accepted the old terms is told their accept no longer holds (#1015).
+		_tell_parties((t["accepted"] as Dictionary).keys().filter(func(p: Variant) -> bool: return str(p) != party), "trade.refused.changed")
 		t["accepted"] = {}
 		if not t.has("revs"):
 			t["revs"] = {}   # a trade saved before Phase 382
@@ -617,7 +621,21 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 	_push_pack(b, inv_b)
 	_emit_synced()
 	GameBus.trade_completed.emit(t.duplicate(true))
+	if "merchant" in t["parties"]:
+		stock_merchant(_merchant_stock)
 	return { "trade_id": t["id"], "success": true, "reason": "", "state": "completed" }
+
+## The demo merchant's stock (DEBUG, `GameRoot`): filled up to `stock` now and again after each of its trades, so the
+## second one completes as the first did (#1015). Items above `stock` are left alone.
+func stock_merchant(stock: Dictionary) -> void:
+	_merchant_stock = stock
+	var inv := _inventory_for("merchant")
+	if inv == null:
+		return
+	for item_id: String in stock:
+		var missing := int(stock[item_id]) - int(inv.get_item_count(item_id))
+		if missing > 0:
+			inv.add_item(item_id, missing)
 
 ## Phase 395 — a remote party's pack as this trade left it, to its owner's peer alone (networking addresses it). The
 ## local player's pack is the one the trade changed.
@@ -705,6 +723,7 @@ func _on_propose_intent(trade_id: String, party: String, give: Dictionary, want:
 		_tell_refusal(party, propose(trade_id, party, give, want))
 
 ## Phase 382 — `seen_rev` is the partner's offer the sender was looking at: an accept that crossed a swap is refused.
+## Only an open trade (`_trades`) is judged by it: one that has ended is reported as ended, never as "look again".
 func _on_accept_intent(trade_id: String, party: String, seen_rev: int) -> void:
 	if not is_authoritative:
 		return

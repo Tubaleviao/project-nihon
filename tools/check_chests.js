@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Phase 203 — proves the chest and door validator catches bad tables: an unknown access mode, a mode set by
 // anyone but the owner, a chest that keeps its contents when destroyed, a lock of an unknown material or
-// technology, a multiplier below 1 and a lock that opens instantly all fail; the shipped table passes.
+// technology, a multiplier below 1, a lock that opens instantly and one with no XP cap (Phase 396) all fail; the shipped table passes.
 //   node tools/check_chests.js
 'use strict';
 const c = require('../fabric/gameplay/chests');
@@ -31,6 +31,10 @@ expect('a station placed by a non-station item fails', (d) => { d.stations.chest
 expect('two stations placed by one item fail', (d) => { d.stations.door.placementItem = 'Chest'; }, /places two station types/);
 expect('a lock of no lock material fails', (d) => { d.stations.door.lockMaterial = 'Grass'; }, /lockMaterial "Grass" is not a lock material/);
 expect('a lock no item picks fails', (d) => { d.locks.work = 'hairpin'; }, /no lock could be picked/);
+expect('a lock with no XP cap fails', (d) => { delete d.locks.xpCap; }, /xpCap must be an integer/);
+expect('a lock that teaches nothing fails', (d) => { d.locks.xpCap = 0; }, /xpCap must be an integer/);
+expect('an XP cap under one pick fails', (d) => { d.locks.xpCap = refs.pickXp - 1; }, /xpCap must be an integer/);
+expect('an endless XP cap fails', (d) => { d.locks.xpCap = Infinity; }, /xpCap must be an integer/);
 expect('a lock that opens instantly fails', (d) => { d.locks.skillSpeedup = 1; }, /no lock opens instantly/);
 
 let threw = false;

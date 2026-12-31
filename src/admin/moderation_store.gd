@@ -17,6 +17,8 @@ const BROKEN_EXT := ".broken"
 var dir_source: Callable = Callable()
 ## () -> int: unix seconds (tests drive it); unset reads the system clock.
 var now_unix: Callable = Callable()
+## Called when a file that could not be read is read at last: its bans were not in force until now.
+var on_late_read: Callable = Callable()
 ## Test hook, see `SaveTxn`.
 var fault: Callable = Callable()
 
@@ -25,6 +27,8 @@ var _mutes: Dictionary = {}
 var _loaded_dir: String = ""
 ## True while the file is there but could not be opened or moved aside: it is tried again at each use and never written over.
 var _held := false
+## Test hook: the read of `moderation.json` fails while it is set, as when another program locks it.
+var fail_open := false
 ## The log of a store with no folder.
 var _memory_log: PackedStringArray = []
 
@@ -42,7 +46,18 @@ func mutes() -> Dictionary:
 	_ensure_loaded()
 	return _mutes
 
+## Read the lists now, at host boot, so a file that cannot be opened is known before anyone joins. False while it cannot be.
+func load_now() -> bool:
+	_ensure_loaded()
+	return not _held
+
 func _ensure_loaded() -> void:
+	var was_held := _held
+	_read_file()
+	if was_held and not _held and on_late_read.is_valid():
+		on_late_read.call()
+
+func _read_file() -> void:
 	var dir := _dir()
 	if dir == _loaded_dir and not _held:
 		return
@@ -55,7 +70,7 @@ func _ensure_loaded() -> void:
 	if dir == "" or not FileAccess.file_exists(path):
 		_held = false
 		return
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ) if not fail_open else null
 	if file == null:
 		_hold("Moderation: %s cannot be opened (%s), so its bans and mutes are not in force; it is left as it is" % [path, error_string(FileAccess.get_open_error())])
 		return

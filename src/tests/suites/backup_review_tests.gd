@@ -204,6 +204,8 @@ func _test_seed_last() -> void:
 	assert_true(BackupHost.due(BackupHost.seed_last(back, NOW), NOW + 3000, BackupHost.AUTO_GAP_SECS), "an hour after it is")
 	BackupStore.snapshot(save, back, BackupRules.stamp_for(NOW + 86400))
 	assert_eq(BackupHost.seed_last(back, NOW), NOW - 600, "a stamp from a clock ahead is not counted from")
+	BackupStore.snapshot(save, back, BackupRules.stamp_for(NOW + 240))
+	assert_false(BackupHost.due(BackupHost.seed_last(back, NOW), NOW, BackupHost.AUTO_GAP_SECS), "but a clock a few minutes behind takes no extra snapshot at boot (#1017)")
 	BackupStore._remove_tree(root)
 
 

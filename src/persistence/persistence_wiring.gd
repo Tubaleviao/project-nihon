@@ -18,6 +18,18 @@ const HostKey := preload("res://src/networking/host_key.gd")
 const BackupHost := preload("res://src/persistence/backup_host.gd")
 const BackupStore := preload("res://src/persistence/backup_store.gd")
 
+## Chest actions that move goods between a pack and the world: a "pick" uses up lockpicks, and a chest a "hit" broke
+## spills what it held.
+const CHEST_MOVES := ["take", "put", "pick", "place", "hit"]
+## The least time between two whole saves that departures ask for (#1020: one owed inside it waits, `_departing_due_ms`).
+const DEPARTING_SAVE_MIN_MS := 10000
+
+## Phase 386 — the players an item changed hands with since the last save was collected ("*": somebody the event does not
+## name). One player's record alone would then put the item on two sides, or none, until the next autosave.
+var _handovers: Dictionary = {}
+var _last_departing_save_ms: int = -1
+var _departing_due_ms: int = -1   # when the whole save the held records wait for is due (-1 = none is owed)
+
 func _connect_all() -> void:
 	connect_bus(GameBus.player_teleport, _on_player_teleport)
 	connect_bus(GameBus.load_completed, _on_load_completed)
@@ -62,6 +74,7 @@ func _tick_save_lifecycle(delta: float) -> void:
 			DirAccess.remove_absolute(root._persistence.shutdown_request_path)
 			root.get_tree().quit()
 			return
+	_tick_departing_save(Time.get_ticks_msec())
 	root._autosave_elapsed += delta
 	if not PersistenceSlice.autosave_due(root._autosave_elapsed, root._persistence.autosave_interval):
 		return
@@ -216,12 +229,7 @@ func collect_save_job(incremental: bool) -> Dictionary:
 		"stations":    stations.size(),
 		"players":     players.size(),
 	}
-	_handovers.clear()
-	return { "world": world, "incremental": incremental, "players": players, "gen": root._persistence.next_player_gen() }
-
-## Phase 386 — the players an item changed hands with since the last save was collected ("*": somebody the event does not
-## name). One player's record alone would then put the item on two sides, or none, until the next autosave.
-var _handovers: Dictionary = {}
+	return departures_into({ "world": world, "incremental": incremental, "players": players, "gen": root._persistence.next_player_gen() })
 
 func note_handover(player_id: String) -> void:
 	if root != null and not root._is_client:
@@ -231,20 +239,24 @@ func _on_trade_completed(trade: Dictionary) -> void:
 	for party: Variant in trade.get("parties", ["*"]):
 		note_handover(str(party))
 
+## Marks the acting player only. When somebody else breaks a chest, its goods lie on the ground: they are the world's, in
+## the same save as the chest, and in nobody's pack. Whoever picks them up is marked then, by the pickup.
 func _on_chest_resolved(player_id: String, action: String, ok: bool, _reason: String) -> void:
 	if ok and action in CHEST_MOVES:
 		note_handover(player_id)
-const DEPARTING_SAVE_MIN_MS := 10000
-var _last_departing_save_ms: int = -1
-const CHEST_MOVES := ["take", "put", "pick", "place", "hit"]   # a broken or taken chest spills its goods
 
 ## A departing player's save. After a hand-over it is a whole save (the world with its chests and every online player, one
 ## transaction), written before the disconnect goes on; otherwise the player's own record is enough.
 func save_departing(player_id: String) -> void:
-	var now_ms := Time.get_ticks_msec()
-	# Rate limit: a client can mark itself with a drop and a pickup, so it must not be able to force a
-	# synchronous whole-world save on every reconnect. Inside the window the single-record write below applies.
-	if (_handovers.has(player_id) or _handovers.has("*")) and (_last_departing_save_ms < 0 or now_ms - _last_departing_save_ms >= DEPARTING_SAVE_MIN_MS):
+	if _handovers.has(player_id) or _handovers.has("*"):
+		var now_ms := Time.get_ticks_msec()
+		# Rate limit: a client can mark itself with a drop and a pickup, so it must not be able to force a synchronous
+		# whole-world save on every reconnect. Inside the window the record waits for the save at its end (#1020): alone on
+		# disk, a crash before that save would leave this player the goods and roll the other side back.
+		if _last_departing_save_ms >= 0 and now_ms - _last_departing_save_ms < DEPARTING_SAVE_MIN_MS \
+				and root._persistence.hold_player(player_id, root._registry.get_player_data(player_id)):
+			_departing_due_ms = _last_departing_save_ms + DEPARTING_SAVE_MIN_MS
+			return
 		_last_departing_save_ms = now_ms
 		flush_save()
 		save_everything(true)
@@ -252,6 +264,25 @@ func save_departing(player_id: String) -> void:
 		if _handovers.is_empty():
 			return
 	root._persistence.save_player(player_id, root._registry.get_player_data(player_id))
+
+## The whole save a departure inside the window left owed, on the save thread like an autosave. It waits for a save or a
+## snapshot copy in progress, so the tick never blocks on one.
+func _tick_departing_save(now_ms: int) -> void:
+	if _departing_due_ms < 0 or now_ms < _departing_due_ms:
+		return
+	if (root._save_thread != null and root._save_thread.is_alive()) or (_backup_thread != null and _backup_thread.is_alive()):
+		return
+	_last_departing_save_ms = now_ms
+	save_everything(true)
+
+## `job` with the records departures left waiting; nothing is owed after it. A player who is back online is in the job
+## already, newer.
+func departures_into(job: Dictionary) -> Dictionary:
+	(job["players"] as Dictionary).merge(root._persistence.held_players())
+	root._save_summary["gen"] = int(job["gen"])
+	_handovers.clear()
+	_departing_due_ms = -1
+	return job
 
 func _start_save_thread(job: Dictionary) -> void:
 	# Deep-copied before it crosses the thread boundary: the payload holds references
@@ -311,6 +342,7 @@ func _finish_save(result: int) -> void:
 	root._persistence.forget_player_gens()   # Phase 386: only the reaped job could still write an older record
 	if result != OK:
 		_handovers["*"] = true   # nothing is known to be on both sides yet
+		root._persistence.write_held()
 		Diag.error("[Server] world save failed — %s" % error_string(result))
 		GameBus.world_save_failed.emit(error_string(result))
 		# The dirty set was cleared when the payload was collected, so a failed write
@@ -318,6 +350,7 @@ func _finish_save(result: int) -> void:
 		root._voxel.mark_dirty_chunks(root._chunks_to_remark(root._save_summary.get("dirty", []), root._persistence.failed_chunk_keys()))
 		root._save_summary = {}
 		return
+	root._persistence.settle_held(int(root._save_summary.get("gen", 0)))
 	print("[Server] world saved (%s) — %d chunk manifest(s), %d creature(s), %d station(s), %d player record(s)" % [
 		"incremental" if bool(root._save_summary.get("incremental", false)) else "full",
 		int(root._save_summary.get("chunks", 0)),

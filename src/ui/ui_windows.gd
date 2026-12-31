@@ -427,7 +427,7 @@ func set_admin(admin: bool) -> void:
 func refresh_trade() -> void:
 	if sl._trade_status == null:
 		return
-	sl._trade_status.text = sl._trade_status_text()
+	sl._trade_status.text = "\n".join([sl._trade_status_text()] + accept_lines())
 	if trade_box == null:
 		return
 	for child in trade_box.get_children():
@@ -440,6 +440,18 @@ func refresh_trade() -> void:
 		lbl.text = sl.PartyLabel.trade_line(row, sl.own_display_name())
 		hbox.add_child(lbl)
 		trade_box.add_child(hbox)
+
+## One line per side that has accepted the offers as they stand; none once the trade is over.
+func accept_lines() -> Array:
+	var trade: Dictionary = sl.trade_slice.get_trade(sl._active_trade_id) if sl.trade_slice != null and sl._active_trade_id != "" else {}
+	if str(trade.get("state", "")) != "pending" or not trade.get("accepted") is Dictionary:
+		return []
+	var names: Dictionary = trade.get("names", {}) if trade.get("names") is Dictionary else {}
+	var out: Array = []
+	for party: Variant in trade["accepted"]:
+		if bool(trade["accepted"][party]):
+			out.append(sl.I18n.t("trade.accepted_by", [sl.PartyLabel.label(str(party), sl.PartyLabel.name_for(names.get(party), str(party), sl.party_name_of), sl.own_display_name())]))
+	return out
 
 ## One row per item in the active trade's offers: { party, party_name (Phase 292), side ("give" | "want"),
 ## item_id, quantity, icon_key }. Empty with no open trade.

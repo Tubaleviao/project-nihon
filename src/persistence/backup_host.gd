@@ -24,9 +24,13 @@ static func policy_from_args(args: Array) -> Dictionary:
 			return BackupRules.parse_policy(str(a).trim_prefix(POLICY_ARG + "="))
 	return BackupRules.parse_policy("")
 
+## A last snapshot stamped at most this far ahead of the clock still counts for the schedule: the clock runs a little
+## behind. One further ahead was stamped by a clock that was wrong, and says nothing (#1017).
+const SCHEDULE_SLACK_SECS := 3600
+
 ## Whether a snapshot may be taken at `now` given the last one taken (0 = never).
 static func due(last_unix: int, now: int, gap: int) -> bool:
-	return last_unix <= 0 or now - last_unix >= gap
+	return last_unix <= 0 or now - last_unix >= gap or last_unix - now > SCHEDULE_SLACK_SECS
 
 ## One run: snapshot `save_dir` now, then prune. `{ "err": int, "stamp": String, "pruned": Array, "cap_too_small": bool }`.
 ##
@@ -70,11 +74,11 @@ static func result_line(r: Dictionary) -> String:
 	return "[Backup] snapshot %s failed — %s" % [r["stamp"], error_string(err)]
 
 ## The time the automatic schedule counts from at process start (#930): the newest snapshot on disk that is not stamped
-## later than `now` (a stamp from a clock that was wrong says nothing about when the last one was taken). A process that
+## more than `SCHEDULE_SLACK_SECS` later than `now` (a stamp from a clock that was wrong says nothing about when the last one was taken). A process that
 ## restarts every few minutes then keeps its last good hourly snapshot instead of replacing it with one taken right
 ## after each boot.
 static func seed_last(backups_dir: String, now: int) -> int:
-	return BackupStore.newest_unix(backups_dir, now)
+	return BackupStore.newest_unix(backups_dir, now + SCHEDULE_SLACK_SECS)
 
 ## Whether `--restore-backup <stamp>` names a snapshot that exists under `backups_dir`.
 static func known_stamp(backups_dir: String, stamp: String) -> bool:
@@ -94,5 +98,7 @@ static func integrity_lines(problems: Array) -> Array:
 		var line := "[Backup] broken save file %s (%s)" % [p["path"], p["why"]]
 		if str(p["restore_from"]) != "":
 			line += " — verified snapshot %s holds it: run with --server -- --restore-backup %s" % [p["restore_from"], p["restore_from"]]
+		if str(p.get("later", "")) != "":
+			line += ". Snapshot %s holds it too and is stamped later than this machine's clock: if the clock is behind, restore that one" % p["later"]
 		out.append(line)
 	return out

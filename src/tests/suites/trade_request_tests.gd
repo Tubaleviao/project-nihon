@@ -19,6 +19,7 @@ func register() -> void:
 	_run_test("trade 382: an offer that is not whole positive quantities is refused, no pack changes", _test_bad_quantities_382)
 	_run_test("trade 382: an offer swapped after the accept takes nothing until both accept again", _test_swap_after_accept_382)
 	_run_test("trade 382: an accept sent before the swap is refused", _test_stale_accept_382)
+	_run_test("trade #1015: an accept that crosses a change and a reject is not told to look again", _test_accept_after_end)
 	_run_test("trade 382: the same offer again keeps the accepts, so two players pressing accept finish", _test_same_offer_382)
 	_run_test("trade 382: one press each finishes a trade with nothing offered", _test_two_presses_382)
 	_run_test("trade 382: the open window redraws when the partner's offer changes", _test_window_redraws_382)
@@ -86,10 +87,16 @@ func _test_swap_after_accept_382() -> void:
 		t.propose(id, "x", { "wolf_fang": 5 }, {})
 		t.propose(id, "y", { "hawk_feather": 5 }, {})
 		t.accept(id, "y")
+		var told: Array = []
+		var on_message := func(key: String, _params: Array, to: String) -> void: told.append([key, to])
+		GameBus.system_message.connect(on_message)
 		if counter:
 			t.counter_offer(id, "x", {}, {})
 		else:
 			t.propose(id, "x", {}, {})
+		t.propose(id, "x", {}, {})
+		GameBus.system_message.disconnect(on_message)
+		assert_eq(told, [["trade.refused.changed", "y"]], "the partner whose accept was dropped is told, once")
 		assert_eq(t.get_trade(id)["accepted"], {}, "a changed offer clears both accepts")
 		t.accept(id, "x")
 		assert_eq(str(t.get_trade(id)["state"]), "pending", "the swapper's accept alone resolves nothing")
@@ -120,6 +127,25 @@ func _test_stale_accept_382() -> void:
 	assert_eq(r["y"].get_item_count("hawk_feather"), 5, "y keeps its goods")
 	GameBus.trade_accept_intent.emit(id, "y", t.partner_rev(id, "y"))
 	assert_eq(str(t.get_trade(id)["state"]), "completed", "an accept of the offer as it stands does")
+	_free_packs(r)
+
+
+func _test_accept_after_end() -> void:
+	var r := _packs()
+	var t: TradeSlice = r["t"]
+	var id: String = r["id"]
+	t.propose(id, "y", { "hawk_feather": 5 }, {})
+	var seen := t.partner_rev(id, "y")
+	t.propose(id, "x", { "wolf_fang": 5 }, {})
+	t.reject(id, "x")
+	assert_true(seen != t.partner_rev(id, "y"), "the offer y was looking at has changed")
+	var told: Array = []
+	var on_message := func(key: String, _params: Array, _to: String) -> void: told.append(key)
+	GameBus.system_message.connect(on_message)
+	GameBus.trade_accept_intent.emit(id, "y", seen)
+	GameBus.system_message.disconnect(on_message)
+	assert_false("trade.refused.changed" in told, "the trade is over: there is nothing to look at again (told %s)" % [told])
+	assert_eq(str(t.get_trade(id)["state"]), "rejected", "and it stays over")
 	_free_packs(r)
 
 
@@ -165,6 +191,14 @@ func _test_window_redraws_382() -> void:
 	assert_eq(_live_rows(box), 1, "the partner's offer is drawn without a press")
 	t.propose(r["id"], "y", {}, {})
 	assert_eq(_live_rows(box), 0, "and its withdrawal")
+	var open_text: String = ui._trade_status.text
+	t.accept(r["id"], "y")
+	assert_eq(ui._m2.accept_lines().size(), 1, "one side has accepted")
+	assert_eq(ui._trade_status.text, open_text + "\n" + ui._m2.accept_lines()[0], "and the window says so")
+	t.propose(r["id"], "y", { "hawk_feather": 5 }, {})
+	assert_eq(ui._trade_status.text, open_text, "until the terms change")
+	t.reject(r["id"], "x")
+	assert_eq(ui._m2.accept_lines(), [], "an ended trade shows none")
 	ui.free()
 	_free_packs(r)
 
@@ -245,15 +279,20 @@ func _test_merchant_window_382() -> void:
 	add_child(mine)
 	var stock := InventorySlice.new()
 	add_child(stock)
-	stock.add_item("hawk_feather", 10)
 	t.set_party_inventory("player", mine)
 	t.set_party_inventory("merchant", stock)
+	t.stock_merchant({ "hawk_feather": 10 })   # as the demo does
 	var ui := UiSlice.new()
 	add_child(ui)
 	ui.trade_slice = t
 	ui._trade_request_card.start_pressed()
 	ui._trade_request_card.accept_pressed()
-	assert_true(mine.get_item_count("hawk_feather") > 0, "the merchant's feathers arrive")
+	var first: int = mine.get_item_count("hawk_feather")
+	assert_true(first > 0, "the merchant's feathers arrive")
+	assert_eq(stock.get_item_count("hawk_feather"), 10, "and its stock is filled up again (#1015)")
+	ui._trade_request_card.start_pressed()
+	ui._trade_request_card.accept_pressed()
+	assert_eq(mine.get_item_count("hawk_feather"), first * 2, "so the next trade completes too")
 	for n: Node in [ui, t, mine, stock]:
 		n.free()
 

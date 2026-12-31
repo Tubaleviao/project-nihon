@@ -29,6 +29,8 @@ func register() -> void:
 	_run_test("tech tree (362): every path that sends a player its tree sends seconds left, no host time", _test_research_wire_paths)
 	_run_test("tech tree (362): the tree sent at the start of a research already carries its end", _test_research_start_snapshot)
 	_run_test("tech tree (362): a join snapshot's research applies on arrival, not after the bake wait", _test_research_snapshot_on_arrival)
+	_run_test("tech tree (#976): the state line ends above the progress bar", _test_progress_bar_clears_label)
+	_run_test("tech tree (#976): a record whose technology is no table is sent as an empty one", _test_wire_statuses_any_record)
 	_run_test("tech tree: a node's state follows the player's research", _test_state_follows_research)
 	_run_test("tech tree: the detail panel shows cost, time, unlocks and a Research button when available", _test_detail_panel)
 	_run_test("tech tree: the books list is gone from the technology window (358) and the tree row has the room", _test_writing_list_height)
@@ -341,6 +343,28 @@ func _test_research_start_snapshot() -> void:
 	tech.free()
 
 ## The held join snapshot must not keep the research state: a completion pushed during the bake wait would be undone.
+## A client whose bake always has to be fetched.
+class HeldSnapshot extends SnapshotWiring:
+	func _hold_for_bake_fetch(data: Dictionary) -> bool:
+		_held_snapshot = data
+		return true
+
+func _test_progress_bar_clears_label() -> void:
+	var parts := _new_tree_ui()
+	var node: Button = parts[0]._tech_tree.nodes[LONG_TECH]
+	var state: Label = node.get_node("State")
+	var bar: ProgressBar = node.get_node("Progress")
+	var size := state.get_theme_font_size("font_size")
+	var text_bottom: float = state.position.y + state.get_theme_font("font").get_height(size)
+	assert_true(text_bottom <= bar.position.y, "the state line's descenders end above the bar (%.0f, bar at %.0f)" % [text_bottom, bar.position.y])
+	assert_true(bar.position.y + maxf(bar.size.y, bar.custom_minimum_size.y) <= TechTreeView.NODE_SIZE.y, "which stays inside the node")
+	_free_all(parts)
+
+func _test_wire_statuses_any_record() -> void:
+	for bad: Variant in ["unlocked", 7, [1], null]:
+		assert_eq(TechnologySlice.wire_statuses(bad), {}, "a record holding %s is sent as an empty table" % [bad])
+	assert_eq(TechnologySlice.wire_statuses({ LONG_TECH: "unlocked" }), { LONG_TECH: "unlocked" }, "a table goes as it is")
+
 func _test_research_snapshot_on_arrival() -> void:
 	var root := GameRoot.new()
 	var registry := PlayerRegistry.new()
@@ -348,13 +372,28 @@ func _test_research_snapshot_on_arrival() -> void:
 	tech.is_authoritative = false
 	root._registry = registry
 	root._technology = tech
-	var snap := SnapshotWiring.new()
+	var snap := HeldSnapshot.new()
 	snap.root = root
-	var data := { "seed": 5, "technology": { LONG_TECH: "researching", TechnologySlice.LEFT_KEY: { LONG_TECH: 30.0 } } }
-	var rest: Dictionary = snap._adopt_snapshot_technology(data)
-	assert_false(rest.has("technology"), "what is held no longer carries the tree")
-	assert_true(rest.has("seed") and data.has("technology"), "the rest is kept and the packet is left as it was")
+	root._is_client = true
+	var circumference := TerrainSlice.circumference_km()
+	var data := { "seed": 5, "circumferenceKm": circumference, "technology": { LONG_TECH: "researching", TechnologySlice.LEFT_KEY: { LONG_TECH: 30.0 } },
+		"inventory": { "wolf_fang": 1 }, "inventory_durability": {}, "bed": { "old": 1 }, "companions": ["wolf_1"], "player": { "hp": 90.0 } }
+	snap.on_world_snapshot_received(data)
+	var held: Dictionary = snap._held_snapshot
+	assert_true(held.has("seed") and not held.has("technology"), "what is held no longer carries the tree")
+	assert_true(data.has("technology"), "the packet is left as it was")
 	assert_true(absf(tech.research_seconds_left(LONG_TECH) - 30.0) < 5.0, "the clock runs from arrival")
+	# The host's newer own-state pushes reach the held snapshot, so applying it later puts nothing back.
+	snap.note_own_state({ "bed": {}, "companions": [], "clan_view": {} })
+	snap._on_inventory_synced("", { "wolf_fang": 3 }, { "wolf_fang": [5] })
+	snap._on_inventory_synced("somebody", { "wolf_fang": 9 }, {})
+	snap._hp_before_hit = 90.0
+	snap._on_player_damaged(25.0, "boar", "player")
+	assert_eq([held["bed"], held["companions"], held["inventory"], held["inventory_durability"]], [{}, [], { "wolf_fang": 3 }, { "wolf_fang": [5] }], "each key it carries is the newest")
+	assert_eq(held["player"]["hp"], 65.0, "the health is the one after the hit")
+	assert_false(held.has("clan_view"), "it gains no key it did not carry")
+	assert_eq([data["bed"], data["player"]["hp"]], [{ "old": 1 }, 90.0], "and the packet still is as it was")
+	TerrainSlice.adopt_record_circumference({ "circumferenceKm": circumference })
 	tech.free()
 	registry.free()
 	root.free()

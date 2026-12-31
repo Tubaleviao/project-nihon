@@ -22,6 +22,7 @@ var _told: Dictionary = {}
 
 func _init(chat_slice: Node) -> void:
 	chat = chat_slice
+	store.on_late_read = _drop_banned
 
 func run(cmd: String, speaker: String, args: Array) -> void:
 	match cmd:
@@ -45,6 +46,15 @@ func ban_of(fingerprint: String, legacy_id: String = "") -> int:
 		account = chat.player_registry.roster.account_of_key(fingerprint)
 	var entry := Rules.find_active(store.bans(), Rules.identities(fingerprint, account, legacy_id), store.now())
 	return Rules.left(entry, store.now()) if not entry.is_empty() else 0
+
+## Remove every connection whose key is banned: the ones let in while the list could not be read.
+func _drop_banned() -> void:
+	if chat.networking == null:
+		return
+	for peer: int in chat.networking._m2.join_auth.keyed_peers():
+		var left := ban_of(chat.networking._m2.join_auth.fingerprint_of(peer))
+		if left != 0:
+			chat.networking._m2.remove_peer(peer, Rules.key("banned"), [Rules.time_arg(left)])
 
 ## Whether `player_id` is muted now, so its line is dropped. It hears so once each time it comes on.
 func silenced(player_id: String) -> bool:
@@ -123,6 +133,8 @@ func _lift(speaker: String, args: Array, ban: bool) -> void:
 	var name := str(entries[id]["name"])
 	for e in found:
 		entries.erase(e)
+	if ban and chat.networking != null:
+		chat.networking._m2.join_auth.forget_bans()
 	if not store.save():
 		chat._reply(speaker, Rules.key("notSaved"))
 	chat._reply(speaker, Rules.key("didUnban" if ban else "didUnmute"), [name])

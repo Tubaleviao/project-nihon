@@ -41,14 +41,22 @@ const RISE_M := 8.0   ## the slack over the ground, and over the body's own last
 const JOIN_SLACK_M := 0.01
 ## `(peer_id)`: a jump to one of `places_of` was accepted; the owner spends whatever allowed it.
 var place_used: Callable = Callable()
-## `(peer_id)`: a report within the travel budget stood; the owner lapses a respawn jump the body did not need.
+## `(peer_id) -> bool`: a death the host resolved still owes this peer its respawn jump. `place_used` spends it, so one
+## owed inside `RELOCATE_MIN_MSEC` of the last jump is a new death's, and does not wait for the old one's pause (#1018).
+var respawn_owed: Callable = Callable()
+## `(peer_id, pos)`: a report within the travel budget stood; the owner lapses a respawn jump the body did not need.
 var walked: Callable = Callable()
 ## Gravity is simulated by the client, so the host checks its effect: a body above `height_limit` must be at least
 ## `HANG_DROP_M` lower each `HANG_MSEC`. A real fall drops far more; a hover or a level walk through the air does not.
 const HANG_MSEC := 3000
 const HANG_DROP_M := 3.0
-## peer -> { msec, y, aloft }: the last gravity sample (the ground is read once per `HANG_MSEC`).
+## peer -> { msec, y, aloft }: the last gravity sample (the ground is read once per `HANG_MSEC`). One carried over a
+## reconnect holds `aged` instead of `msec` until the first report: how old it was when the player left.
 var _hang: Dictionary = {}
+## player id -> { y, aged }: the sample of a player who left in the air, so that reconnecting every few seconds is no
+## way to hang there (#1018). The oldest goes when there are more than `MAX_LEFT_ALOFT`.
+var _left_aloft: Dictionary = {}
+const MAX_LEFT_ALOFT := 256
 
 ## #474 — a report that arrives after a lag stall may cover the stall's travel, up to this many seconds of it,
 ## so a legit carrier is not pulled back by its catch-up report. Average speed stays capped.
@@ -69,7 +77,7 @@ func note_teleport(peer: int, position: Dictionary, pullback: bool = false) -> v
 ## The join snapshot put `peer` at `pos` (scene, chunk-zero frame).
 ## A repeated join of a peer that has reported since its first one (the handshake is re-answered) changes nothing: it
 ## would restart the gravity check and offer the stored position, which is behind the body, as an arrival.
-func note_joined(peer: int, pos: Vector3) -> void:
+func note_joined(peer: int, pos: Vector3, player_id: String = "") -> void:
 	if joined_at.has(peer) and not _rejoined.has(peer):
 		return
 	joined_at[peer] = { "pos": pos, "msec": Time.get_ticks_msec() }
@@ -77,9 +85,19 @@ func note_joined(peer: int, pos: Vector3) -> void:
 	speed_ledger.erase(peer)
 	_ceiling.erase(peer)
 	_hang.erase(peer)
+	if _left_aloft.has(player_id):
+		_hang[peer] = { "y": float(_left_aloft[player_id]["y"]), "aged": int(_left_aloft[player_id]["aged"]), "aloft": true }
+		_left_aloft.erase(player_id)
 	teleport_arrivals[peer] = { "pos": pos, "msec": Time.get_ticks_msec(), "pullback": false, "slack": JOIN_SLACK_M }   # the first report from it is an arrival
 
-func forget(peer: int) -> void:
+## The connection is gone. `player_id` is whose it was: a gravity sample taken in the air waits for that player.
+func forget(peer: int, player_id: String = "") -> void:
+	var mark: Dictionary = _hang.get(peer, {})
+	if player_id != "" and bool(mark.get("aloft", false)):
+		_left_aloft.erase(player_id)   # to the end of the insertion order
+		_left_aloft[player_id] = { "y": float(mark["y"]), "aged": mini(HANG_MSEC, _age(mark)) }
+		if _left_aloft.size() > MAX_LEFT_ALOFT:
+			_left_aloft.erase(_left_aloft.keys()[0])
 	for d: Dictionary in [speed_ledger, _relocated_msec, teleport_arrivals, joined_at, _ceiling, _pulled_msec, _rejoined, _nudged_msec, _hang]:
 		d.erase(peer)
 
@@ -88,7 +106,11 @@ func forget(peer: int) -> void:
 func judge(sl: Node, peer: int, pos: Vector3) -> Variant:
 	var had: Variant = _last_place(sl, peer)
 	var capped: Variant = _clamp_to_speed_cap(sl, peer, pos)
-	_rejoined.erase(peer)
+	if _rejoined.has(peer):
+		# The join position is an arrival for the first report only: kept, it was one unbudgeted jump back (#1018).
+		if bool((teleport_arrivals.get(peer, {}) as Dictionary).has("slack")):
+			teleport_arrivals.erase(peer)
+		_rejoined.erase(peer)
 	if capped != null:
 		# The height is a claim of its own: a report that is too fast must not carry a forged one through.
 		var held: Vector3 = capped
@@ -136,6 +158,9 @@ func _grounded(peer: int, pos: Vector3) -> Vector3:
 		return pos
 	var now := Time.get_ticks_msec()
 	var mark: Dictionary = _hang.get(peer, {})
+	if mark.has("aged"):   # carried over a reconnect: the time away does not count, the body was nowhere
+		mark = { "msec": now - int(mark["aged"]), "y": mark["y"], "aloft": mark["aloft"] }
+		_hang[peer] = mark
 	if not mark.is_empty() and now - int(mark["msec"]) < HANG_MSEC:
 		return pos
 	var limit := float(height_limit.call(peer, pos))
@@ -145,6 +170,10 @@ func _grounded(peer: int, pos: Vector3) -> Vector3:
 		return pos
 	_ceiling[peer] = limit
 	return Vector3(pos.x, limit - RISE_M, pos.z)
+
+## How old a gravity sample is (ms).
+static func _age(mark: Dictionary) -> int:
+	return int(mark["aged"]) if mark.has("aged") else Time.get_ticks_msec() - int(mark["msec"])
 
 ## Teleport `peer` to the place the host accepts, at most once per SPEED_PULLBACK_MIN_MS.
 func _pull_back(sl: Node, peer: int, accepted: Vector3) -> void:
@@ -193,7 +222,8 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 		if Vector2(pos.x - target.x, pos.z - target.z).length() <= sl.TELEPORT_ARRIVED_M:
 			teleport_arrivals.erase(peer)
 			speed_ledger.erase(peer)
-			_hang.erase(peer)
+			if not pending.has("slack"):   # a join is no new place: the sample the player left with goes on
+				_hang.erase(peer)
 			_ceiling[peer] = target.y + float(pending.get("slack", RISE_M))   # the height of the old place does not come along
 			return null
 	var max_budget: float = cap * SPEED_BUDGET_SECONDS
@@ -208,11 +238,11 @@ func _clamp_to_speed_cap(sl: Node, peer: int, pos: Vector3) -> Variant:
 		led["budget"] = budget - gap.length()
 		speed_ledger[peer] = led
 		if walked.is_valid():
-			walked.call(peer)
+			walked.call(peer, pos)
 		return null
 	# Past the budget it is no walk (a respawn may be a few metres past it): it stands on a place the host knows.
 	var clock: Dictionary = _relocated_msec if gap.length() > LONG_RELOCATE_M else _nudged_msec
-	if now - int(clock.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC:
+	if now - int(clock.get(peer, -RELOCATE_MIN_MSEC)) >= RELOCATE_MIN_MSEC or (respawn_owed.is_valid() and bool(respawn_owed.call(peer))):
 		var place: Variant = _known_place(peer, pos)
 		if place != null:
 			clock[peer] = now

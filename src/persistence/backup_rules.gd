@@ -2,7 +2,13 @@ extends RefCounted
 ## Phase 347 — which world snapshots to keep (pure). A snapshot is named by its UTC time, `YYYYMMDD-HHMMSS`.
 ##
 ## A policy keeps the newest snapshot of each of the last `hourly` hours, `daily` days and `weekly` weeks (UTC
-## calendar) that hold one; the single newest snapshot is always kept, whatever the policy says.
+## calendar) that hold one; the two newest snapshots are always kept, whatever the policy says: the newest may hold damage
+## the one before it does not (a `/backup` after a griefing, in the same hour as the last automatic one).
+##
+## #1017 — "newest" means taken last. A clock that is wrong, or was, stamps snapshots out of order, and nothing on disk
+## says which clock was right, so each snapshot also carries the number of its capture (`seqs`, {stamp: number}; 0 or
+## missing for one from before the numbers, older than any numbered one). In a slot the last one taken wins, so a
+## snapshot stamped ahead of time cannot take the place of a real one once the calendar reaches it.
 
 const DEFAULT_HOURLY := 6
 const DEFAULT_DAILY := 7
@@ -13,6 +19,7 @@ const HOUR := 3600
 const DAY := 86400
 const WEEK := 604800
 const WEEK_START := 345600   # 1970-01-05, the first Monday
+const ALWAYS_KEPT := 2
 const CLOCK_SLACK := DAY   # a stamp less than this ahead of the clock is a clock running a little behind, not a wrong one
 
 ## `{ "hourly": n, "daily": n, "weekly": n, "max_bytes": n }` from `--backup-policy=6,7,4[,bytes]` text.
@@ -49,7 +56,7 @@ static func unix_for(stamp: String) -> int:
 ## The stamps of `stamps` to keep under `policy` as of time `now`, newest first. Unparseable stamps are never listed
 ## (and so never pruned by a caller that only deletes what is not kept and is a valid stamp).
 ## Stamps later than `now` (the clock was once wrong) follow the policy on their own: they never crowd out real ones.
-static func keep(stamps: Array, policy: Dictionary, now: int) -> Array:
+static func keep(stamps: Array, policy: Dictionary, now: int, seqs: Dictionary = {}) -> Array:
 	var past: Array = []
 	var future: Array = []
 	for s in stamps:
@@ -60,35 +67,56 @@ static func keep(stamps: Array, policy: Dictionary, now: int) -> Array:
 	for group: Array in [past, future]:
 		group.sort()
 		group.reverse()   # newest first; the stamp sorts like time
-		if not group.is_empty():
-			kept[group[0]] = true
-		_pick(group, HOUR, 0, int(policy.get("hourly", 0)), kept)
-		_pick(group, DAY, 0, int(policy.get("daily", 0)), kept)
-		_pick(group, WEEK, WEEK_START, int(policy.get("weekly", 0)), kept)
+		for s in in_order(group, now, seqs).slice(-ALWAYS_KEPT):
+			kept[s] = true
+		_pick(group, HOUR, 0, int(policy.get("hourly", 0)), kept, seqs)
+		_pick(group, DAY, 0, int(policy.get("daily", 0)), kept, seqs)
+		_pick(group, WEEK, WEEK_START, int(policy.get("weekly", 0)), kept, seqs)
 	return (future + past).filter(func(s: String) -> bool: return kept.has(s))
+
+## `stamps` in the order they were taken, oldest first: by number, then (none has one, or a copied folder repeats one)
+## the ones stamped later than `now` before the rest, since the newest was taken just now, then by stamp.
+static func in_order(stamps: Array, now: int, seqs: Dictionary) -> Array:
+	var out := stamps.duplicate()
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return _taken_before(str(a), str(b), now, seqs))
+	return out
+
+static func _taken_before(a: String, b: String, now: int, seqs: Dictionary) -> bool:
+	var na := int(seqs.get(a, 0))
+	var nb := int(seqs.get(b, 0))
+	if na != nb:
+		return na < nb
+	var late_a := now >= 0 and unix_for(a) > now
+	if late_a != (now >= 0 and unix_for(b) > now):
+		return late_a
+	return a < b
 
 ## Keep the newest snapshot of each of the `count` newest slots that hold one. A slot is a fixed piece of the UTC
 ## calendar (an hour, a day, a week from Monday), not an age: the last snapshot of a day stays that day's as time passes
 ## (Phase 384). Only slots that hold a snapshot are counted, so an outage of any length ages nothing out.
-static func _pick(newest_first: Array, span: int, offset: int, count: int, kept: Dictionary) -> void:
-	var seen := {}
+static func _pick(newest_first: Array, span: int, offset: int, count: int, kept: Dictionary, seqs: Dictionary) -> void:
+	var best := {}   # slot -> the last snapshot taken in it
 	for s in newest_first:
 		var slot := _slot(s, span, offset)
-		if seen.has(slot):
-			continue
-		if seen.size() >= count:
-			return
-		seen[slot] = true
+		if not best.has(slot):
+			if best.size() >= count:
+				break
+			best[slot] = s
+		elif int(seqs.get(s, 0)) > int(seqs.get(best[slot], 0)):
+			best[slot] = s
+	for s in best.values():
 		kept[s] = true
 
-## The stamps to delete so the total of `sizes` ({stamp: bytes}) fits `max_bytes`. The newest stamp not later than
-## `now` (the one just taken; `now` < 0 = no stamp is later) is never listed. Within that rule (Phase 384):
-## - the previous snapshot goes only when nothing else is left: the one just taken may hold damaged or griefed state;
+## The stamps to delete so the total of `sizes` ({stamp: bytes}) fits `max_bytes`. The last snapshot taken (`in_order`;
+## `now` < 0 = no stamp is later) is never listed. Within that rule (Phase 384):
+## - the one taken before it goes only when nothing else is left: the one just taken may hold damaged or griefed state.
+##   A snapshot stamped ahead of time therefore goes before it, however small the cap (#1017);
 ## - before it, the generations go last: first the older snapshots of a day that has a newer one, then of a week, then
 ##   the oldest;
 ## - stamps later than `now` are thinned apart from the real ones, from whichever side holds more, so neither a clock
-##   that was ahead nor one that is behind now lets one side push the other out.
-static func over_cap(sizes: Dictionary, max_bytes: int, now: int = -1) -> Array:
+##   that was ahead nor one that is behind now lets one side push the other out: with room for three, history from
+##   before a clock fell behind is still there.
+static func over_cap(sizes: Dictionary, max_bytes: int, now: int = -1, seqs: Dictionary = {}) -> Array:
 	var past: Array = []
 	var future: Array = []
 	var total := 0
@@ -97,11 +125,20 @@ static func over_cap(sizes: Dictionary, max_bytes: int, now: int = -1) -> Array:
 		(future if now >= 0 and unix_for(str(s)) > now else past).append(s)
 	past.sort()   # oldest first
 	future.sort()
+	var last: Array = in_order(sizes.keys(), now, seqs).slice(-ALWAYS_KEPT)
+	var spare := func(s: Variant) -> bool: return not last.has(s)
 	var drop: Array = []
 	while total > max_bytes and past.size() + future.size() > 1:
 		var group := future if past.is_empty() or (not future.is_empty() and future.size() >= past.size()) else past
-		var victim: String = _victim(group)
-		group.erase(victim)
+		if not group.any(spare):
+			group = past if group == future else future
+		var victim: String = last[0]
+		if group.any(spare):
+			victim = _victim(group)
+			if last.has(victim):
+				victim = group.filter(spare)[0]
+		past.erase(victim)
+		future.erase(victim)
 		drop.append(victim)
 		total -= int(sizes[victim])
 	return drop

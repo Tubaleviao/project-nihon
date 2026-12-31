@@ -116,7 +116,7 @@ func seed_from_player() -> void:
 func pass_met_steps() -> void:
 	if not _facts_dirty or slice == null:
 		return
-	var rec: Dictionary = root._registry.get_record(_local())
+	var rec := _own_record()
 	if rec.is_empty():
 		return
 	_facts_dirty = false
@@ -129,6 +129,13 @@ func pass_met_steps() -> void:
 		return   # nothing open a fact could pass: skip reading the pack, the stations and the bed
 	if not slice.complete_met(_player_facts(rec)).is_empty() and card != null:
 		card.show_check()
+
+## What this machine knows of its own player. A client holds no registry record (the host does): it has the technology
+## table the host sent, so research that finished before its step came up passes that step here too (#976).
+func _own_record() -> Dictionary:
+	if not root._is_client:
+		return root._registry.get_record(_local())
+	return {} if root._snapshot_pending else { "technology": root._technology.get_statuses(_local()) }
 
 ## The player's facts for `TutorialRules.facts_complete`, from the record, the pack, the stations near the player
 ## and the bed.
@@ -239,9 +246,14 @@ func _on_settlement_resolved(player_id: String, action: String, ok: bool, _reaso
 		"project_give":
 			_note("project_contributed")
 
+## The local player's own, or on the host a peer's: that peer alone is told, for its own tutorial.
 func _on_tech_unlocked(tech_id: String, player_id: String) -> void:
 	if player_id == _local() or player_id == "" or player_id == "player":
 		_note("technology_researched", { "technology": tech_id })
+	elif not root._is_client:
+		var peer: int = root._registry.get_peer_id(player_id)
+		if peer != 0:
+			root._networking._m2.send_technology_researched(peer, tech_id)
 
 func _on_creature_died(entity_id: String, _pos: Vector3, killer_id: String, _landing: Vector3) -> void:
 	if killer_id == _local() or killer_id == "player":

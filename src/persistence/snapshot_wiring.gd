@@ -22,6 +22,10 @@ const TreeSlice        := preload("res://src/world/tree_slice.gd")
 func _connect_all() -> void:
 	connect_bus(GameBus.world_snapshot_received, on_world_snapshot_received)
 	connect_bus(GameBus.planet_bake_fetched, _on_planet_bake_fetched)
+	connect_bus(GameBus.inventory_synced, _on_inventory_synced)
+	connect_bus(GameBus.dig_credit_synced, func(_pid: String, slabs: Dictionary) -> void: note_own_state({ "dig_credit": slabs }))
+	connect_bus(GameBus.player_hp_synced, func(hp: float) -> void: _hp_before_hit = hp)
+	connect_bus(GameBus.player_damaged, _on_player_damaged)
 	# Phase 302 — a host serves the bake it holds (read when the first client asks).
 	if root._networking != null and root._terrain != null:
 		root._networking._m3.bake.bytes_provider = Callable(root._terrain, "planet_bake_file_bytes")
@@ -117,7 +121,7 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 		var own := snapshot_own_record(player_id)
 		snapshot.merge(own)
 		if WorldPos.is_wire(own["player"]["position"]):   # Phase 385: the peer's first report is judged from here
-			root._networking._m2.motion.note_joined(peer_id, WorldPos.from_wire(own["player"]["position"]))
+			root._networking._m2.motion.note_joined(peer_id, WorldPos.from_wire(own["player"]["position"]), player_id)
 	return snapshot
 
 ## The peer's own record as the handshake snapshot carries it (`inventory`, `technology`, `flags`,
@@ -352,6 +356,35 @@ func _adopt_snapshot_technology(data: Dictionary) -> Dictionary:
 	rest.erase("technology")
 	return rest
 
+## #976 — the join snapshot that waits for a planet bake (held for a fetch, or for the worker), {} when none does. The host
+## goes on sending this player's own state during the wait, and the snapshot is older than all of it.
+var _waiting: Dictionary = {}
+var _hp_before_hit := -1.0
+
+## A newer value of own-record keys arrived: the waiting snapshot takes them, so applying it later puts nothing back. Only
+## keys it carries, which have one shape in both packets.
+func note_own_state(data: Dictionary) -> void:
+	if not root._is_client:
+		return
+	for key: String in OWN_RECORD_KEYS:
+		if _waiting.has(key) and data.has(key):
+			_waiting[key] = data[key]
+
+## The keys of `snapshot_own_record` that are also pushed alone. `technology` is not one: it never waits
+## (`_adopt_snapshot_technology`). `player` holds the health, which hits change (`_on_player_damaged`).
+const OWN_RECORD_KEYS := ["inventory", "inventory_durability", "dig_credit", "flags", "companions", "professions",
+	"attributes", "attribute_growth", "waystones", "equipment", "creation", "creation_refusal", "bed"]
+
+func _on_inventory_synced(owner_id: String, contents: Dictionary, durabilities: Dictionary) -> void:
+	if owner_id == "" or owner_id == "player":
+		note_own_state({ "inventory": contents, "inventory_durability": durabilities })
+
+## The host's number after a hit on this player's body (`player_hp_synced` carries the one before it).
+func _on_player_damaged(damage: float, _attacker_id: String, target_id: String) -> void:
+	if root._is_client and target_id == "player" and _hp_before_hit >= 0.0 and _waiting.get("player") is Dictionary:
+		_waiting["player"]["hp"] = maxf(0.0, _hp_before_hit - damage)
+	_hp_before_hit = -1.0
+
 ## Client-side: apply the host's world snapshot and begin rendering.
 func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) -> void:
 	_snapshot_serial += 1
@@ -360,6 +393,10 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 	data = _adopt_snapshot_technology(data)
 	if data.has("seed"):
 		TerrainSlice.adopt_record_circumference(data)   # Phase 238: before any chunk is streamed
+		data = data.duplicate()   # its own-record keys may change while it waits; the packet stays as it was
+		if data.get("player") is Dictionary:
+			data["player"] = (data["player"] as Dictionary).duplicate()
+		_waiting = data
 		# Phase 302 — a host bake this client lacks is fetched BEFORE the world starts (the snapshot waits, up to the
 		# fetch's stall limit); a client that has it, or a host without one, joins as before.
 		if not bake_settled and _hold_for_bake_fetch(data):
@@ -383,6 +420,7 @@ func on_world_snapshot_received(data: Dictionary, bake_settled: bool = false) ->
 		if host_hash != "" and root._terrain.planet_bake_hash() != host_hash:
 			Diag.warn("Snapshot: this client's planet bake (%s) differs from the host's (%s): rivers may differ" % [
 				root._terrain.planet_bake_hash().substr(0, 12), host_hash.substr(0, 12)])
+		_waiting = {}
 
 	if data.has("clock"):
 		root._clock.from_data(data["clock"])

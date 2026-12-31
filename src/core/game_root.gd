@@ -29,6 +29,7 @@ const CarcassWiring    := preload("res://src/loot/carcass_wiring.gd")
 const LootWiring       := preload("res://src/loot/loot_wiring.gd")
 const MountWiring      := preload("res://src/creature/mount_wiring.gd"); const VehicleWiring := preload("res://src/world/vehicle_wiring.gd")
 const RoadWiring       := preload("res://src/roads/road_wiring.gd")
+const MotionWiring     := preload("res://src/networking/motion_wiring.gd")
 const InventorySlice   := preload("res://src/inventory/inventory_slice.gd")
 const CharacterSlice   := preload("res://src/character/character_slice.gd")
 const CraftingSlice    := preload("res://src/crafting/crafting_slice.gd")
@@ -103,7 +104,7 @@ var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWir
 var _creation_wiring := CreationWiring.new(); var _title_wiring := TitleWiring.new(); var _roster_wiring := RosterWiring.new()   # Phase 226
 var _carcass_wiring := CarcassWiring.new(); var _loot_wiring := LootWiring.new()
 var _mount_wiring := MountWiring.new(); var _vehicle_wiring := VehicleWiring.new()   # Phase 234 boats
-var _road_wiring := RoadWiring.new()   # Phase 235
+var _road_wiring := RoadWiring.new(); var _motion_wiring := MotionWiring.new()   # Phase 235; Phase 385 — what the motion guard asks
 var _peer_wiring := PeerWiring.new()
 var _snapshot_wiring := SnapshotWiring.new()
 var _persistence_wiring := PersistenceWiring.new()
@@ -271,7 +272,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _motion_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
@@ -488,11 +489,8 @@ func _build_and_boot() -> void:
 	# Host-only, like the demo sequence in _boot_host(): the seeded counterparty
 	# is single-player scaffolding and `_ui` is not in the tree on a server.
 	if DEBUG and not _is_server:
-		# Single-player social demo (DEBUG only): a seeded merchant counterparty
-		# lets the trade window commit a real exchange, a merchant market listing
-		# gives a solo player a non-self seller to buy from, and a couple of
-		# other-authored proposals give them something to vote on. This is demo
-		# scaffolding — it must not run in a production boot.
+		# Single-player social demo (DEBUG only, never a production boot): a merchant to trade
+		# with, a market listing of its own to buy, and two proposals of others to vote on.
 		var merchant_inv := InventorySlice.new()
 		merchant_inv.name = "MerchantInventory"
 		# Phase 37 — the merchant's inventory answers to "merchant" and to nothing
@@ -500,9 +498,9 @@ func _build_and_boot() -> void:
 		# machine's own player would have overwritten the merchant's stock.
 		merchant_inv.owner_id = "merchant"
 		add_child(merchant_inv)
-		merchant_inv.add_item("hawk_feather", 10)
 		merchant_inv.add_item("wolf_fang", 3)
 		_trade.set_party_inventory("merchant", merchant_inv)
+		_trade.stock_merchant({ "hawk_feather": 10 })   # what the trade window's fixed offer gives
 		_market.set_party_inventory("merchant", merchant_inv)
 		_market.list_item("merchant", "wolf_fang", 2, 15.0)
 		_proposal.submit_proposal("merchant", "Open a northern trade route", "Connect the settlement to the northern passes.")
@@ -1054,6 +1052,7 @@ func _boot_server() -> void:
 	_chunk_manager.build_first_ring(_chunk_manager.player_chunk())
 	_chunk_manager.refresh()
 	_persistence_wiring.apply_loaded_creature_state()
+	_admin_wiring.load_moderation()
 	_networking.host(_boot_wiring.host_port, _boot_wiring.max_clients, _boot_wiring.host_options(_menu_wiring.world, _is_server))
 
 ## A remote avatar is dropped only once it is this far away, a margin PAST the host's AOI

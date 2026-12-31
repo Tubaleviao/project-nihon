@@ -700,14 +700,10 @@ func _on_join_refused(reason_key: String, args: Array) -> void:
 	root._snapshot_pending = false
 	root._menu_wiring.join_failed(reason_key, args)
 
-## Phase 228 — client boot: this player's key (`--identity-dir`), the id a pre-Phase-228 build cached (only read: it
-## rides the first proof to each host, so the host that minted it binds that account to the key once), and the host
-## key a public-list join expects, which the client checks BEFORE it signs a challenge (`NetSession.expected_host_key`).
+## Phase 228 — client boot: this player's key (`--identity-dir`) and the host key a public-list join expects, which the client checks BEFORE it signs a challenge (`NetSession.expected_host_key`).
 func prepare_client_key() -> void:
 	var m3: RefCounted = root._networking._m3
 	m3.player_key = preload("res://src/networking/player_key.gd").load_or_create(root._boot_wiring.identity_dir)
-	m3.legacy_id = root._persistence.load_client_identity()
-	m3.legacy_host_fp = root._persistence.load_client_identity_host()   # Phase 337: the id goes to this host only
 	m3.expected_host_key = str(root._menu_wiring._expected_host_key) if root._menu_wiring != null else ""
 
 func _on_server_disconnected() -> void:
@@ -784,6 +780,7 @@ func apply_own_attributes(raw: Dictionary) -> void:
 func on_own_state_synced(data: Dictionary) -> void:
 	if not root._is_client:
 		return
+	root._snapshot_wiring.note_own_state(data)
 	if data.has("equipment") and data["equipment"] is Dictionary:
 		# Phase 70 — a correction that answers an action older than the newest one sent
 		# would wipe the newer item; the newer action's own reply sets the record.

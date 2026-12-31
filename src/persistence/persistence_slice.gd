@@ -376,6 +376,43 @@ func forget_player_gens() -> void:
 	_player_written.clear()
 	_player_lock.unlock()
 
+## #1020 — the records of players who left just after a hand-over, while the whole save that puts both sides on disk is
+## still owed (`PersistenceWiring.save_departing`): player id -> { data, gen }. Writing one alone would keep the goods on
+## one side of a crash, so it waits here, on the main thread only: `load_player` answers from it, and the next save job
+## carries it. Any newer write of the same player replaces it.
+var _held: Dictionary = {}
+
+## False when `player_id` is not canonical (nothing is held, as `save_player` writes nothing).
+func hold_player(player_id: String, data: Dictionary) -> bool:
+	if player_id.is_empty() or sanitize_player_id(player_id) != player_id:
+		return false
+	_held[player_id] = { "data": data, "gen": next_player_gen() }
+	return true
+
+## The waiting records, for a save job's `players`: player id -> record.
+func held_players() -> Dictionary:
+	var out := {}
+	for pid: String in _held:
+		out[pid] = _held[pid]["data"]
+	return out
+
+## The save job collected at generation `gen` landed: what was held before it is on disk.
+func settle_held(gen: int) -> void:
+	for pid: String in _held.keys():
+		if int(_held[pid]["gen"]) < gen:
+			_held.erase(pid)
+
+## The save the records waited for failed: each is written alone, as a departure without a hand-over is. Better a copy of
+## the leaving player than none.
+func write_held() -> void:
+	var waiting := held_players()
+	for pid: String in waiting:
+		save_player(pid, waiting[pid])
+
+## Whether `player_id` has a record, on disk or waiting for it.
+func has_player_record(player_id: String) -> bool:
+	return _held.has(player_id) or FileAccess.file_exists(player_path(player_id))
+
 ## Write one record unless a newer one is on disk already (OK then: the newer one is the saved state).
 func _write_player(player_id: String, data: Dictionary, gen: int) -> Error:
 	_player_lock.lock()
@@ -562,6 +599,7 @@ func save_player(player_id: String, data: Dictionary) -> Error:
 		return ERR_INVALID_PARAMETER
 	var err := _write_player(player_id, data, next_player_gen())
 	if err == OK:
+		_held.erase(player_id)
 		GameBus.player_saved.emit(player_id)
 	return err
 
@@ -579,6 +617,7 @@ func save_players_together(records: Dictionary) -> Error:
 	_player_lock.unlock()
 	if err == OK:
 		for pid in records:
+			_held.erase(str(pid))
 			GameBus.player_saved.emit(str(pid))
 	return err
 
@@ -609,13 +648,15 @@ func _save_players_together(records: Dictionary) -> Error:
 		SaveTxn.discard(ops)   # nothing retries a friend write: a deferred commit's staged files go now
 	return err as Error
 
-## One player record from disk, or an empty dict when absent. A non-canonical id
+## One player record from disk (or the newer one still waiting for it), or an empty dict when absent. A non-canonical id
 ## is refused: `player_path` sanitizes, so reading with one would silently read a
 ## DIFFERENT record (the sanitized id's) rather than the one asked for.
 func load_player(player_id: String) -> Dictionary:
 	if player_id.is_empty() or sanitize_player_id(player_id) != player_id:
 		Diag.warn("PersistenceSlice: refusing to load a non-canonical player id '%s'" % player_id)
 		return {}
+	if _held.has(player_id):
+		return (_held[player_id]["data"] as Dictionary).duplicate(true)
 	var path := player_path(player_id)
 	_player_lock.lock()   # Phase 386: a save worker's commit moves the file aside for a moment
 	var data := _read_json(path) if FileAccess.file_exists(path) else {}
@@ -626,6 +667,7 @@ func load_player(player_id: String) -> Dictionary:
 func delete_player(player_id: String) -> Error:
 	if player_id.is_empty() or sanitize_player_id(player_id) != player_id:
 		return ERR_INVALID_PARAMETER
+	_held.erase(player_id)
 	var path := player_path(player_id)
 	_player_lock.lock()
 	_player_written[player_id] = next_player_gen()   # Phase 386: a save job collected before this must not bring it back
@@ -647,34 +689,11 @@ func list_player_records() -> Array:
 		pid = pid.substr(0, pid.length() - SAVE_EXT.length())
 		if not pid.is_empty():
 			out.append(pid)
+	for held: String in _held:
+		if not held in out:
+			out.append(held)
 	out.sort()
 	return out
-
-# ---------------------------------------------------------------------------
-# Client identity cache
-# ---------------------------------------------------------------------------
-
-## The id the host last assigned to this client. A client caches it so a
-## reconnect can present it and re-bind to the same record — the record itself
-## always stays on the host.
-const CLIENT_ID_FILE := "user://identity.json"
-
-## Phase 337 (#863): the id is stored with the fingerprint of the host that minted it; `load_client_identity_host`
-## reads that fingerprint back. A cache from before that has none: it is unbound, and no host is sent the id.
-func save_client_identity(player_id: String, host_fingerprint: String = "") -> Error:
-	return _write_json(CLIENT_ID_FILE, { "player_id": player_id, "host_fp": host_fingerprint })
-
-func load_client_identity_host() -> String:
-	if not FileAccess.file_exists(CLIENT_ID_FILE):
-		return ""
-	return str(_read_json(CLIENT_ID_FILE).get("host_fp", ""))
-
-func load_client_identity() -> String:
-	# A client with no cache is the normal first-join case, not an error.
-	if not FileAccess.file_exists(CLIENT_ID_FILE):
-		return ""
-	var data := _read_json(CLIENT_ID_FILE)
-	return str(data.get("player_id", ""))
 
 # ---------------------------------------------------------------------------
 # Paths

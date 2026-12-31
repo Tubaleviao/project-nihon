@@ -91,6 +91,10 @@ static func pick_seconds(diff: float, level: int, level_cap: int) -> float:
 	var skill := clampf(float(level) / float(maxi(1, level_cap)), 0.0, 1.0)
 	return float(l.get("pickSeconds", 6.0)) * maxf(1.0, diff) * (1.0 - float(l.get("skillSpeedup", 0.0)) * skill)
 
+## Phase 396 — the Lockpicking XP one lock grants in all (0 without a table: then a lock teaches nothing).
+static func xp_cap() -> int:
+	return maxi(0, int(_locks().get("xpCap", 0)))
+
 ## The chance a failed pick breaks the tool: `breakChance` / difficulty, capped at 1.
 static func break_chance(diff: float) -> float:
 	return clampf(float(_locks().get("breakChance", 0.0)) / maxf(1.0, diff), 0.0, 1.0)

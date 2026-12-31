@@ -19,6 +19,11 @@ extends Node
 ## station is removed and a chest spills everything it held for anyone to take. A destroyer gets nothing else.
 ## Only an outsider hits: whoever it opens for, and anyone in its owner's clan, is refused (`protected`).
 ##
+## Phase 396 — a lock teaches only so much: its successful picks grant Lockpicking XP until `ChestRules.xp_cap()` is
+## paid out for that lock, whoever picks it, and never to a player whose own key placed it (`by`, whichever of their
+## characters did). Taking a chest down does not start it afresh: what its lock had paid waits for its placer
+## (`_paid`) and counts against the next locks they place. Another player key placing it does start afresh.
+##
 ## Every refusal is a code in REASONS (`chest.refused.<code>` in the catalog).
 
 const ChestRules := preload("res://src/world/chest_rules.gd")
@@ -39,6 +44,9 @@ const HIT_GAP_SEC := 0.4
 const MAX_LOCKS := 65536
 const MAX_QTY := 100000
 const STACK_SIZE := 100
+## Most placers `_paid` remembers; past it the one with the least to remember goes.
+const MAX_PAID := 4096
+const MAX_IDENTITY_CHARS := 128
 
 ## Set by the wiring (host). `registry`: inventories, skills and who is online; `clans`: clan membership;
 ## `structures`: the structure index doors ask about.
@@ -64,13 +72,15 @@ var mono_sec: Callable = Callable()
 var is_host: bool = true
 
 ## station id -> { type, kind ("private" | "clan"), owner (pid | clan id), mode, items {item: n}, material,
-##                 tech, hp, max_hp, pos (Vector3) }
+##                 tech, hp, max_hp, pos (Vector3), by (the placer's identity, "" unknown), xp (paid by it) }
 var _locks: Dictionary = {}
 ## station id -> { pid: true }: players a picked lock lets in until they close it or walk away.
 var _grants: Dictionary = {}
 ## pid -> { id, remaining, origin (Vector3), diff, tool }: picks in progress.
 var _picks: Dictionary = {}
 var _last_hit: Dictionary = {}
+## Phase 396 — placer identity -> Lockpicking XP paid by locks of theirs that were taken down since.
+var _paid: Dictionary = {}
 ## pid -> station id the player has open (the window's chest), for pushing views and walking away.
 var _open: Dictionary = {}
 ## Station ids whose state changed and players whose open chest changed since the last `take_dirty`.
@@ -243,7 +253,49 @@ func register(id: String, type: String, pos: Vector3, player_id: String) -> bool
 		owner = _clan_of(pid)
 	var tech := ChestRules.best_technology(func(t: String) -> bool: return tech_known.is_valid() and bool(tech_known.call(pid, t)))
 	_add(id, type, kind, owner, ChestRules.default_mode(), {}, tech, pos)
+	var by := _identity(pid)
+	var paid := mini(int(_paid.get(by, 0)), ChestRules.xp_cap())
+	_locks[id]["by"] = by
+	_locks[id]["xp"] = paid
+	_remember_paid(by, -paid)
 	return true
+
+## Who `pid`'s player is (`RegistryAccounts.identity_of`), or `pid` without accounts.
+func _identity(pid: String) -> String:
+	return registry.accounts.identity_of(pid) if registry != null and "accounts" in registry else pid
+
+## Who placed `l`: a private lock from before Phase 396 names only its owner.
+func _placer(l: Dictionary) -> String:
+	if str(l["by"]) != "" or str(l["kind"]) != "private":
+		return str(l["by"])
+	return _identity(str(l["owner"]))
+
+func _remember_paid(by: String, xp: int) -> void:
+	if by == "" or xp == 0:
+		return
+	var total := int(_paid.get(by, 0)) + xp
+	if total <= 0:
+		_paid.erase(by)
+		return
+	_paid[by] = total
+	if _paid.size() > MAX_PAID:
+		var least := by
+		for k: String in _paid:
+			if int(_paid[k]) < int(_paid[least]):
+				least = k
+		_paid.erase(least)
+
+## Host: `pid` picked `l`. Grants the lockpick row, or what is left of the lock's XP.
+func _teach(pid: String, l: Dictionary) -> void:
+	var by := _placer(l)
+	if by == _identity(pid) or (registry != null and "accounts" in registry and registry.accounts.is_identity(pid, by)):
+		return
+	var left := maxi(0, ChestRules.xp_cap() - int(l["xp"]))
+	var xp := int(WorkSkills.row("lockpick", left).get("xp", 0))
+	if xp <= 0:
+		return
+	l["xp"] = int(l["xp"]) + xp
+	WorkSkills.grant(registry, pid, WorkSkills.row("lockpick", left))
 
 ## Host: a clan chest holding `items` at `pos` (part of a migrated settlement's stockpile,
 ## `Clan.migration.stockpile`). Refused, nothing kept, when `items` is more than the chest holds: the caller
@@ -293,7 +345,8 @@ func _add(id: String, type: String, kind: String, owner: String, mode: String, i
 	var material := ChestRules.lock_material(type)
 	var max_hp := ChestRules.lock_durability(material, tech)
 	_locks[id] = { "type": type, "kind": kind, "owner": owner, "mode": mode, "items": items, "material": material,
-		"tech": tech, "max_hp": max_hp, "hp": max_hp if hp < 0.0 else clampf(hp, 0.0, max_hp), "pos": pos }
+		"tech": tech, "max_hp": max_hp, "hp": max_hp if hp < 0.0 else clampf(hp, 0.0, max_hp), "pos": pos,
+		"by": "", "xp": 0 }
 
 ## Host: the station `id` left the world. A chest's items are never lost: they spill where it stood.
 func forget(id: String) -> void:
@@ -301,6 +354,7 @@ func forget(id: String) -> void:
 		return
 	var l: Dictionary = _locks[id]
 	_spill(l)
+	_remember_paid(_placer(l), int(l["xp"]))
 	_locks.erase(id)
 	_grants.erase(id)
 	for pid: String in _picks.keys():
@@ -326,6 +380,7 @@ func _spill(l: Dictionary) -> void:
 
 func clear_all() -> void:
 	_locks.clear()
+	_paid.clear()
 	_grants.clear()
 	_picks.clear()
 	_open.clear()
@@ -548,7 +603,7 @@ func tick(delta: float) -> void:
 		if not _grants.has(id):
 			_grants[id] = {}
 		(_grants[id] as Dictionary)[pid] = true
-		WorkSkills.grant(registry, pid, WorkSkills.row("lockpick"))
+		_teach(pid, _locks[id])
 		_notify(id, "lock.picked")
 		GameBus.lock_pick_resolved.emit(pid, id, "", false)
 	for pid: String in _open.keys():
@@ -699,8 +754,11 @@ func to_data() -> Dictionary:
 		var l: Dictionary = _locks[id]
 		var p: Vector3 = l["pos"]
 		out[id] = { "type": l["type"], "kind": l["kind"], "owner": l["owner"], "mode": l["mode"], "items": (l["items"] as Dictionary).duplicate(),
-			"tech": l["tech"], "hp": float(l["hp"]), "pos": [p.x, p.y, p.z] }
-	return { "format": DATA_FORMAT, "locks": out }
+			"tech": l["tech"], "hp": float(l["hp"]), "pos": [p.x, p.y, p.z], "by": l["by"], "xp": l["xp"] }
+	return { "format": DATA_FORMAT, "locks": out, "paid": _paid.duplicate() }
+
+static func _clean_xp(v: Variant) -> int:
+	return int(clampf(float(v), 0.0, 1.0e9)) if (v is int or v is float) and is_finite(float(v)) else 0
 
 ## Load a saved record, keeping only well-formed entries whose station `has_station(id) -> bool` still stands.
 func from_data(data: Variant, has_station: Callable = Callable()) -> void:
@@ -729,6 +787,12 @@ func from_data(data: Variant, has_station: Callable = Callable()) -> void:
 		_add(id, type, kind, owner, mode if ChestRules.modes().has(mode) else ChestRules.default_mode(),
 			_clean_items(e.get("items", {})) if ChestRules.holds_items(type) else {}, tech, Vector3(float(p[0]), float(p[1]), float(p[2])),
 			float(hp) if (hp is float or hp is int) and is_finite(float(hp)) else -1.0)
+		_locks[id]["by"] = str(e.get("by", "")).left(MAX_IDENTITY_CHARS)
+		_locks[id]["xp"] = _clean_xp(e.get("xp", 0))
+	var paid: Variant = data.get("paid", null)
+	if paid is Dictionary:
+		for by: Variant in paid:
+			_remember_paid(str(by).left(MAX_IDENTITY_CHARS), _clean_xp(paid[by]))
 
 static func _clean_items(raw: Variant) -> Dictionary:
 	var out := {}

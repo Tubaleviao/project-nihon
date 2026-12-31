@@ -29,7 +29,10 @@ func register() -> void:
 	_run_test("moderation: a player who left is found by handle, with no created name or no character left", _test_away_by_handle)
 	_run_test("moderation: a name that is the start of another's never hits the wrong player", _test_name_overlap)
 	_run_test("moderation: a mute is listed, and lifted by any character of the player", _test_lift_by_character)
-	_run_test("moderation: a banned connection gets one signature check", _test_banned_proof_once)
+	_run_test("moderation: a banned key gets one signature check a connection and a minute", _test_banned_proof_once)
+	_run_test("moderation (#1058): a removed connection leaves the join deadline", _test_removed_leaves_gate)
+	_run_test("moderation (#1058): /players shows every code whole, in pages", _test_players_pages)
+	_run_test("moderation (#1058): a ban list read late removes who got in", _test_late_read)
 	_run_test("moderation: restoring a backup keeps the live bans", _test_restore_keeps_bans)
 	_run_test("moderation: a bad list file is never lost", _test_bad_files_never_lost)
 	_run_test("moderation: entries dropped from the file are logged and kept in a copy", _test_dropped_entries_kept)
@@ -502,8 +505,88 @@ func _test_banned_proof_once() -> void:
 	assert_eq(n._m2.join_auth.refusals_total, refusals, "and nothing more is checked for it")
 	_leave(rig, 7)
 	n._m2._route_c2h(7, hello)
-	assert_eq(_sent(rig, 7, "key_challenge").size(), 1, "a new connection with that peer id is read")
+	assert_eq(_sent(rig, 7, "key_refused").size(), 2, "a new connection with that peer id is read and answered")
+	assert_eq(_sent(rig, 7, "key_challenge"), [], "with no challenge: its ban was just checked")
+	assert_true(int(_sent(rig, 7, "key_refused")[1]["left_s"]) > 3500, "and told the time left")
+	_leave(rig, 7)
+	var ms := [Time.get_ticks_msec() + JoinAuth.FAIL_WINDOW_MSEC]
+	n._m2.join_auth.now_msec = func() -> int: return ms[0]
+	n._m2._route_c2h(7, hello)
+	assert_eq(_sent(rig, 7, "key_challenge").size(), 1, "a minute later it may prove itself again")
+	_leave(rig, 7)
+	_key_peer(n, 8, key)
+	_leave(rig, 8)
+	_say(rig, "/unban %s" % _handle(rig, rig["p5"]))
+	_key_peer(n, 8, key)
+	assert_true(n._m2.join_auth.is_keyed(8), "and a lifted ban is forgotten at once")
 	_free_rig(rig)
+
+## #1058 — the join deadline must not cut a removed player's reason off.
+func _test_removed_leaves_gate() -> void:
+	var rig := _rig()
+	var n: Node = rig["net"]
+	for peer in [5, 7]:
+		n._m2.gate.opened(peer)
+	_say(rig, "/ban %s 1h" % _handle(rig, rig["p5"]))
+	assert_false(n._m2.gate._waiting.has(5), "a removed player's connection is no longer held to the join deadline")
+	_key_peer(n, 7, rig["key5"])
+	assert_false(n._m2.gate._waiting.has(7), "nor is a banned one's")
+	_free_rig(rig)
+
+## #1058 — `/players` must show every code whole: the ambiguous-name refusals send the admin there.
+func _test_players_pages() -> void:
+	var rig := _rig()
+	var reg: PlayerRegistry = rig["reg"]
+	var ids: Array = [rig["p5"], rig["p6"]]
+	for peer in range(20, 32):
+		ids.append(reg.resolve_identity(peer, ""))
+		reg._names[ids[-1]] = "Same Long Name %d" % peer
+	var said: Array = []
+	var cb := func(key: String, args: Array, _t: String) -> void: said.append([key, args])
+	GameBus.system_message.connect(cb)
+	rig["chat"].handle_intent("/players", "")
+	var first := said.duplicate()
+	rig["chat"].handle_intent("/players 2", "")
+	GameBus.system_message.disconnect(cb)
+	assert_true(first.size() <= ChatSlice.VISIBLE_LINES, "a page fits the chat box")
+	assert_eq(first[-1], ["chat.players_more", [1, 2, "/players 2"]], "and names the next one")
+	assert_eq(int(first[0][1][0]), 15, "the count is everyone's")
+	assert_false(said.any(func(l: Array) -> bool: return l[1].any(func(a: Variant) -> bool: return str(a).length() > I18n.MAX_ARG_LEN)), "no argument is cut")
+	var text := str(said)
+	for id: String in ids:
+		assert_true(text.contains(_handle(rig, id)), "%s's code is shown whole" % id.left(12))
+	_free_rig(rig)
+
+## #1058 — a list that could not be read when a banned player joined: they are removed once it is.
+func _test_late_read() -> void:
+	_clear_dir()
+	var rig := _rig(DIR)
+	var store: Store = rig["chat"].moderation.store
+	assert_true(store.load_now(), "no file is a list that was read")
+	_say(rig, "/ban %s 1h" % _handle(rig, rig["p5"]))
+	_leave(rig, 5)
+	# The host starts again with the file locked.
+	var fresh := Store.new()
+	fresh.now_unix = store.now_unix
+	fresh.dir_source = store.dir_source
+	fresh.fail_open = true
+	fresh.on_late_read = rig["chat"].moderation._drop_banned
+	rig["chat"].moderation.store = fresh
+	var was_quiet := Diag.quiet
+	Diag.quiet = true
+	assert_false(fresh.load_now(), "the host knows at boot that it has no list")
+	var n: Node = rig["net"]
+	n._m2.join_auth.forget_bans()
+	_key_peer(n, 7, rig["key5"])
+	Diag.quiet = was_quiet
+	assert_true(n._m2.join_auth.is_keyed(7), "meanwhile the banned key gets in")
+	fresh.fail_open = false
+	assert_true(fresh.load_now(), "the file opens")
+	assert_eq(_sent(rig, 7, "removed").size(), 1, "and the banned player is removed")
+	assert_false(n._m2.join_auth.is_keyed(7), "its connection is read no more")
+	assert_eq(_sent(rig, 6, "removed"), [], "nobody else is")
+	_free_rig(rig)
+	_clear_dir()
 
 func _test_restore_keeps_bans() -> void:
 	var root := "user://test_moderation_restore_%d" % Time.get_ticks_usec()

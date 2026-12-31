@@ -17,7 +17,6 @@ func register() -> void:
 	_run_test("key backup: the file holds no run of the seed, and a low iteration count is refused", _test_audit)
 	_run_test("key backup: a restore moves the old key aside, owner-only, and load_or_create returns the restored key", _test_restore)
 	_run_test("key backup: a Phase 337 backup (version 1, 200k iterations, any passphrase) still restores", _test_old_backup)
-	_run_test("key backup: a cached legacy id lives with its host's fingerprint; an old cache has none", _test_legacy_cache)
 	_run_test("key backup: every new key exists in en and pt_BR", _test_keys)
 	_run_test("key backup: #899 a backup path gets .json when the player left it off", _test_backup_path_899)
 	_run_test("key backup: #899 the rows work on the game's key folder, which --identity-dir sets", _test_identity_dir_899)
@@ -133,27 +132,6 @@ func _test_old_backup() -> void:
 	assert_eq([int(made["version"]), int(made["iterations"])], [2, 600000], "a new backup is version 2 at 600k")
 	_clean()
 	DirAccess.remove_absolute(DIR)
-
-func _test_legacy_cache() -> void:
-	var file := PersistenceSlice.CLIENT_ID_FILE
-	var had := FileAccess.file_exists(file)
-	var before := FileAccess.get_file_as_string(file) if had else ""
-	var p := PersistenceSlice.new()
-	var f := FileAccess.open(file, FileAccess.WRITE)
-	f.store_string(JSON.stringify({ "player_id": "player_1_1_old" }))
-	f.close()
-	assert_eq(p.load_client_identity(), "player_1_1_old", "an old-format cache loads")
-	assert_eq(p.load_client_identity_host(), "", "with no host bound")
-	p.save_client_identity("player_1_1_new", "ed25519:abc")
-	assert_eq(p.load_client_identity(), "player_1_1_new", "a new cache keeps the id")
-	assert_eq(p.load_client_identity_host(), "ed25519:abc", "and the host's fingerprint")
-	if had:
-		f = FileAccess.open(file, FileAccess.WRITE)
-		f.store_string(before)
-		f.close()
-	else:
-		DirAccess.remove_absolute(file)
-	p.free()
 
 func _test_keys() -> void:
 	var parsed := I18n.parse_csv(I18n.CATALOG_PATH)

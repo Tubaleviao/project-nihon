@@ -104,6 +104,12 @@ func send_player_healed(peer_id: int, amount: float) -> void:
 		return
 	sl._deliver(peer_id, { "type": "player_healed", "amount": amount })
 
+## Host → one peer: that peer's research of `tech_id` finished (or it learnt or discovered it). Its client only sees a
+## new status table, so this is how its tutorial learns of it (#976). Peer-scoped, like the kill below.
+func send_technology_researched(peer_id: int, tech_id: String) -> void:
+	if sl._role == sl.Role.HOST:
+		sl._deliver(peer_id, { "type": "technology_researched", "technology": tech_id })
+
 ## Host → one peer: that peer's swing killed a creature of species `creature_id` ("" when unknown). Its client
 ## resolves no rounds, so this is how its tutorial learns of the kill. Peer-scoped, never world state.
 func send_creature_killed(peer_id: int, creature_id: String) -> void:
@@ -384,9 +390,8 @@ func protocol_ok(sender: int, payload: Dictionary) -> bool:
 			# may be gone already (a listen host that left to the menu).
 			if not is_instance_valid(sl) or not is_instance_valid(peer):
 				return
-			if _protocol_refused.has(sender) and sl._peer == peer \
-					and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
-				peer.disconnect_peer(sender))
+			if _protocol_refused.has(sender) and sl._peer == peer:
+				close_peer(sender))
 	return false
 
 ## Seconds until the link emulator (Phase 135) has handed every packet queued for `peer` to ENet; 0 without
@@ -412,6 +417,9 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 			c["type"] = "key_challenge"
 			sl._deliver(sender, c)
 			return
+		if str(out.get("reason", "")) == "banned":
+			_refuse_banned(sender, int(out["left_s"]))
+			return
 	else:
 		out = join_auth.proof(sender, address, payload.get("host_fp", null), payload.get("nonce", null), payload.get("signature", null))
 		if out.has("fingerprint") and not out.has("again"):
@@ -422,11 +430,8 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 			var ban_left := int(ban_check.call(str(out["fingerprint"]), legacy_id)) if ban_check.is_valid() else 0
 			if ban_left != 0:
 				# Phase 344 — before the registry binds the key: a banned key reaches no account and no intent of it is read.
-				join_auth.refuse_banned(sender)
-				_removed[sender] = true   # one signature check a connection: no further hello or proof is read
-				ClientInput.warn("key_banned", "NetworkingSlice: peer %d joined with a banned key — refused" % sender)
-				sl._deliver(sender, { "type": "key_refused", "reason": "banned", "left_s": ban_left })
-				_drop_later(sender)
+				join_auth.refuse_banned(sender, ban_left)
+				_refuse_banned(sender, ban_left)
 				return
 			if sl.player_registry != null and "accounts" in sl.player_registry:
 				refusal = sl.player_registry.accounts.bind_key(sender, str(out["fingerprint"]), legacy_id)
@@ -444,21 +449,35 @@ func _on_key_packet(sender: int, ptype: String, payload: Dictionary) -> void:
 	_key_refused.erase(sender)
 	sl._deliver(sender, { "type": "key_accepted" })
 
+func _refuse_banned(sender: int, left_s: int) -> void:
+	_removed[sender] = true   # one signature check a connection: no further hello or proof is read
+	gate.closed(sender)   # as `remove_peer`
+	ClientInput.warn("key_banned", "NetworkingSlice: peer %d joined with a banned key — refused" % sender)
+	sl._deliver(sender, { "type": "key_refused", "reason": "banned", "left_s": left_s })
+	_drop_later(sender)
+
 ## Phase 228 — a key's holder proved it on a new connection while its old one is still live here: drop the old one.
 ## Its ENet timeout is cut first, so a dead client (crashed, link gone) is let go in about a second instead of ENet's
 ## default 5-30 s; the disconnect then comes through the usual `peer_disconnected` path and its cleanup.
 const EVICT_TIMEOUT_MS := 1000
 
 func _evict_stale(old_peer: int, new_peer: int) -> void:
-	if not (sl._peer is ENetMultiplayerPeer):
-		return
+	if close_peer(old_peer):
+		ClientInput.warn("key_evict", "NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
+
+## Host: end `peer`'s connection now. False when it is gone already (asking ENet for a peer it does not have is an engine
+## error). `disconnect_peer` waits for the peer's answer, so the timeout is cut first: a silent one would keep its slot,
+## and its player in play, for ENet's default 5-30 s.
+func close_peer(peer: int) -> bool:
+	if not (sl._peer is ENetMultiplayerPeer) or not sl._connected() or not sl._connected_peers().has(peer):
+		return false
 	var mp := sl._peer as ENetMultiplayerPeer
-	var p: ENetPacketPeer = mp.get_peer(old_peer)
+	var p: ENetPacketPeer = mp.get_peer(peer)
 	if p == null:
-		return
-	ClientInput.warn("key_evict", "NetworkingSlice: peer %d's key proved itself on a new connection — dropping peer %d" % [new_peer, old_peer])
+		return false
 	p.set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
-	mp.disconnect_peer(old_peer)
+	mp.disconnect_peer(peer)
+	return true
 
 ## The address a peer connected from ("peer:<id>" without a live ENet peer: a test's router call).
 func _peer_address(sender: int) -> String:
@@ -474,6 +493,7 @@ func remove_peer(peer: int, key: String, args: Array) -> void:
 	sl._deliver(peer, { "type": "removed", "key": key, "args": args })
 	_removed[peer] = true
 	join_auth.forget(peer)   # its key may join again on a new connection
+	gate.closed(peer)   # its own drop is on the way: the join deadline must not cut the reason off
 	_drop_later(peer)
 
 ## Disconnect a refused peer after its refusal has left (the link emulator's queue included).
@@ -489,11 +509,7 @@ func _drop_later(sender: int) -> void:
 				or join_auth.is_keyed(sender):
 			return
 		_key_refused.erase(sender)
-		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_peer(sender) != null:
-			if _removed.has(sender):
-				# As `_evict_stale`: a frozen client would hold its player in play, and a rejoin out, for ENet's 5-30 s.
-				peer.get_peer(sender).set_timeout(1, EVICT_TIMEOUT_MS / 2, EVICT_TIMEOUT_MS)
-			peer.disconnect_peer(sender))
+		close_peer(sender))
 
 func peer_known(peer: int) -> bool: return join_auth.is_keyed(peer) or sl.get_player_id(peer) != ""
 func _drop_unkeyed(sender: int, ptype: String) -> void:
@@ -1291,7 +1307,10 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 			return
 		pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
 		exact = sl.WorldPos.pos_from_packet(payload) if payload.has("pk") else {}
-		if edit_normal(payload) == Vector3.ZERO or not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH):
+		# The tile the work really changes must be in reach too (#1018), as at its completion: else the bar fills for nothing.
+		var step := "mine" if kind == "block" else kind
+		if edit_normal(payload) == Vector3.ZERO or not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH) \
+				or not sl._within_reach(sender, edited_point(step, pos, edit_normal(payload)), sl.MAX_EDIT_REACH):
 			_refuse_work(sender, kind, "out_of_reach", pos, edit_normal(payload), exact)
 			return
 	else:

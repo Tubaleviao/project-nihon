@@ -4,6 +4,7 @@ extends "res://src/tests/test_support.gd"
 ## edit's normal is a unit vector whose shifted tile is within reach.
 
 const GameRootScript := preload("res://src/core/game_root.gd")
+const AttributeRules := preload("res://src/character/attribute_rules.gd")
 const NetPackets := NetworkingSlice.NetPackets
 const MotionGuard := NetPackets.MotionGuard
 const PEER := 5
@@ -24,6 +25,11 @@ func register() -> void:
 	_run_test("motion guard: a leaving peer's records are dropped, the load test's host knows every place", _test_forget)
 	_run_test("motion guard: an edit normal off unit length is refused and the shifted tile must be in reach", _test_normal)
 	_run_test("motion guard: a hit carries the host's HP, so client and host see the same death", _test_hp_sync)
+	_run_test("motion guard: reconnecting is no way to hang in the air", _test_hang_over_reconnects)
+	_run_test("motion guard: a new death's respawn does not wait for the last one's pause", _test_second_death)
+	_run_test("motion guard: the join position is an arrival for the first report only", _test_join_arrival_once)
+	_run_test("motion guard: a work whose tile is past the reach is refused at its start", _test_work_start_reach)
+	_run_test("motion guard: a full body stays full when its maximum grows, and a hurt one is not healed", _test_full_hp_grows)
 	_run_test("motion guard: the real host wires a bed, a spawn, its ground height and the join position", _test_wired)
 
 func _host() -> Node:
@@ -166,6 +172,115 @@ func _test_hang() -> void:
 	assert_near(_say(n, 1.5, 70.0, 0.0).y, GROUND, "and cannot go back up")
 	n.free()
 
+## One connection of `player_5_1_cafe` that reports `y` over low ground and leaves after the host has seen `age_ms` of it.
+func _hanging_visit(n: Node, y: float, age_ms: int) -> float:
+	n.set_player_id(PEER, "player_5_1_cafe")
+	n._m2.motion.note_joined(PEER, Vector3(0.0, y, 0.0), "player_5_1_cafe")
+	var got := _say(n, 0.0, y, 0.0).y
+	n._m2.motion._hang[PEER]["msec"] -= age_ms
+	n.forget_player_id(PEER)
+	return got
+
+func _test_hang_over_reconnects() -> void:
+	var n := _host()
+	n.forget_player_id(PEER)
+	n._m2.motion.height_limit = func(_peer: int, _pos: Vector3) -> float: return GROUND + MotionGuard.RISE_M
+	assert_near(_hanging_visit(n, 100.0, 1600), 100.0, "a player who left in the air comes back there")
+	assert_near(_hanging_visit(n, 100.0, 1600), 100.0, "the host has seen 1.6 s of it by the second visit")
+	assert_near(_hanging_visit(n, 100.0, 0), GROUND, "3.2 s over three visits is a hover: the body is put on the ground")
+	n.free()
+	n = _host()
+	n.forget_player_id(PEER)
+	n._m2.motion.height_limit = func(_peer: int, _pos: Vector3) -> float: return GROUND + MotionGuard.RISE_M
+	_hanging_visit(n, 100.0, MotionGuard.HANG_MSEC + 100)
+	assert_near(_hanging_visit(n, 80.0, 0), 80.0, "a body that came down between two visits falls on")
+	_hanging_visit(n, GROUND, MotionGuard.HANG_MSEC + 100)
+	assert_near(_hanging_visit(n, GROUND, 0), GROUND, "and lands")
+	assert_true(n._m2.motion._left_aloft.is_empty(), "a player who left on the ground leaves no sample")
+	for i in MotionGuard.MAX_LEFT_ALOFT + 20:
+		n._m2.motion._hang[PEER] = { "msec": 0, "y": 50.0, "aloft": true }
+		n._m2.motion.forget(PEER, "player_%d" % i)
+	assert_eq(n._m2.motion._left_aloft.size(), MotionGuard.MAX_LEFT_ALOFT, "the samples kept are bounded")
+	assert_false(n._m2.motion._left_aloft.has("player_0"), "the oldest goes first")
+	n.free()
+
+func _test_second_death() -> void:
+	var n := _host()
+	_say(n, 0.0, GROUND, 0.0)
+	var owed := [true]
+	n._m2.motion.places_of = func(_peer: int) -> Array: return [Vector3(900.0, GROUND, 0.0)] if owed[0] else []
+	n._m2.motion.place_used = func(_peer: int) -> void: owed[0] = false
+	n._m2.motion.respawn_owed = func(_peer: int) -> bool: return owed[0]
+	assert_near(_say(n, 900.0, GROUND, 0.0).x, 900.0, "the first respawn stands")
+	n._m2.motion.note_teleport(PEER, WorldPos.from_world(0.0, GROUND, 0.0))
+	_say(n, 0.0, GROUND, 0.0)
+	assert_true(_say(n, 900.0, GROUND, 0.0).x < 100.0, "with no new death there is no second one")
+	owed[0] = true
+	assert_near(_say(n, 900.0, GROUND, 0.0).x, 900.0, "a second death inside the pause has its own respawn")
+	n.free()
+
+func _test_join_arrival_once() -> void:
+	var n := _host()
+	n._m2.motion.note_joined(PEER, Vector3(100.0, GROUND, 100.0))
+	var step: float = n.TELEPORT_ARRIVED_M + 0.5
+	assert_near(_say(n, 100.0 + step, GROUND, 100.0).x, 100.0 + step, "a first report a step away is travel")
+	assert_false(n._m2.motion.teleport_arrivals.has(PEER), "and the join position is no longer an arrival")
+	n._m2.motion.note_teleport(PEER, WorldPos.from_world(500.0, GROUND, 100.0))
+	_say(n, 100.0 + step, GROUND, 100.0)
+	assert_true(n._m2.motion.teleport_arrivals.has(PEER), "a host teleport still waits for its own arrival")
+	n.free()
+
+func _test_work_start_reach() -> void:
+	var n := _host()
+	var wire := MemoryTransport.new([PEER])
+	n.set_transport(wire)
+	_say(n, 0.0, GROUND, 0.0)
+	n.set_meta("work_host", preload("res://src/core/work_host.gd").new())
+	var edge: float = n.MAX_EDIT_REACH - 0.05
+	var refused := func(normal: Array) -> bool:
+		wire.outbox.clear()
+		n._route_c2h(PEER, { "type": "work_start_intent", "work": "block", "position": [edge, 2.0, 0.0], "normal": normal })
+		return JSON.stringify(wire.outbox).contains("out_of_reach")
+	assert_true(refused.call([-1.0, 0.0, 0.0]), "the tile behind the clicked face is past the reach, so no bar starts")
+	assert_false(refused.call([1.0, 0.0, 0.0]), "the tile behind the far face is in reach")
+	n.free()
+
+func _test_full_hp_grows() -> void:
+	var body := PlayerSlice.new()
+	body.render_visuals = false
+	add_child(body)
+	body.set_attributes({})
+	var strong := {}
+	for id: String in AttributeRules.sanitize({}):
+		strong[id] = 40
+	var base := body.max_hp
+	body.set_attributes(strong)
+	assert_true(body.max_hp > base, "the maximum grew (%f to %f)" % [base, body.max_hp])
+	assert_eq(body.get_hp(), body.max_hp, "a full body is still full")
+	body.set_attributes({})
+	body.set_hp(base * 0.5)
+	body.set_attributes(strong)
+	assert_eq(body.get_hp(), base * 0.5, "a hurt one is not healed")
+	body.set_attributes({})
+	body.set_hp(0.0)
+	body.set_attributes(strong)
+	assert_eq(body.get_hp(), 0.0, "nor is a dead one stood up")
+	body.free()
+	# The host's record of that player moves the same way.
+	var reg := PlayerRegistry.new()
+	add_child(reg)
+	reg.set_local_player("host")
+	for hurt: bool in [false, true]:
+		var pid := "player_%d_1_cafe" % int(hurt)
+		reg.ensure_player(pid)
+		var top: float = reg.max_hp_of(pid)
+		reg.record_simulated_hp(pid, top - (10.0 if hurt else 0.0))
+		for i in 400:
+			reg.grant_skill_xp(pid, "Mining", 100)
+		assert_true(reg.max_hp_of(pid) > top, "work raised the host's maximum too")
+		assert_eq(reg.get_hp(pid), top - 10.0 if hurt else reg.max_hp_of(pid), "hurt %s: the record is %s" % [hurt, "kept" if hurt else "full"])
+	reg.free()
+
 func _test_arrival_height() -> void:
 	var n := _host()
 	n._m2.motion.height_limit = func(_peer: int, pos: Vector3) -> float: return (500.0 if pos.x < 100.0 else GROUND) + MotionGuard.RISE_M
@@ -239,6 +354,10 @@ func _test_normal() -> void:
 	GameBus.block_place_requested.disconnect(on_place)
 	n.free()
 
+## Time passes until the respawn of the player's last death is due.
+func _make_due(reg: Node, pid: String) -> void:
+	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() + PlayerRegistry.RESPAWN_OWED_GRACE - 0.5
+
 func _test_wired() -> void:
 	var n := _host()
 	var reg := PlayerRegistry.new()
@@ -255,43 +374,60 @@ func _test_wired() -> void:
 	root._mount_wiring.root = root
 	root._carcass_wiring.root = root
 	root._vehicle_wiring.root = root
-	var roads: RefCounted = root._road_wiring
-	roads.root = root
-	roads._connect_all()
-	assert_eq(n._m2.motion.places_of, roads.places_of, "the wiring gives the guard the host's places")
+	var wiring: RefCounted = root._motion_wiring
+	wiring.root = root
+	wiring._connect_all()
+	assert_eq(n._m2.motion.places_of, wiring.places_of, "the wiring gives the guard the host's places")
 	n._m2.motion.note_joined(PEER, Vector3(7.0, 2.0, 7.0))
-	assert_eq(roads.places_of(PEER), [], "a living player has nowhere to jump to")
+	assert_eq(wiring.places_of(PEER), [], "a living player has nowhere to jump to")
 	reg.record_simulated_hp(pid, 0.0)
-	assert_eq(roads.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "after a death the host resolved, where it joined")
+	assert_eq(wiring.places_of(PEER), [], "nor has a dead one before its respawn is due")
+	_make_due(reg, pid)
+	assert_eq(wiring.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "after a death the host resolved, where it joined")
+	# A hit that leaves the float dust of a health reads as down on the host, so the client is told 0 (#1018).
+	reg.record_simulated_hp(pid, 50.0)
+	reg._peer_ids[PEER] = pid
+	root._combat_wiring.root = root
+	var wire := MemoryTransport.new([PEER])
+	n.set_transport(wire)
+	root._combat_wiring.on_player_damaged(50.0 - PlayerRegistry.HP_EPSILON * 0.5, "", pid)
+	var hits := wire.outbox.filter(func(m: Variant) -> bool: return JSON.stringify(m).contains("player_damaged"))
+	assert_eq(hits.size(), 1, "the hit goes to its player")
+	assert_true(JSON.stringify(hits).contains('"hp":0.0'), "with a health of exactly 0 (%s)" % JSON.stringify(hits))
+	assert_true(PlayerRegistry.is_downed(reg.get_hp(pid)), "and the host's record is down")
 	var other := PlayerRegistry.new()
 	add_child(other)
 	other.apply_player_data(pid, reg.get_player_data(pid))
 	assert_true(float(other.get_record(pid).get("respawn_owed_until", 0.0)) > Time.get_unix_time_from_system(), "the owed respawn survives a save")
 	other.free()
-	roads.place_used(PEER)
-	assert_eq(roads.places_of(PEER), [], "one death is one jump")
+	wiring.place_used(PEER)
+	assert_eq(wiring.places_of(PEER), [], "one death is one jump")
 	reg.record_simulated_hp(pid, 0.0)
 	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() - 1.0
-	assert_eq(roads.places_of(PEER), [], "an unspent jump lapses, it is not saved up")
-	assert_eq(n._m2.motion.walked, roads.walked, "the wiring hears of walked reports")
+	assert_eq(wiring.places_of(PEER), [], "an unspent jump lapses, it is not saved up")
+	assert_eq(n._m2.motion.walked, wiring.walked, "the wiring hears of walked reports")
+	assert_eq(n._m2.motion.respawn_owed, wiring.respawn_owed, "and knows of an owed respawn")
 	reg.get_record(pid)["respawn_deadline"] = 0.0
 	reg.record_simulated_hp(pid, 0.0)
-	roads.walked(PEER)
-	assert_false(roads.places_of(PEER).is_empty(), "a report from before the respawn is due keeps the jump")
-	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() + PlayerRegistry.RESPAWN_OWED_GRACE - 1.0
-	roads.walked(PEER)
-	assert_eq(roads.places_of(PEER), [], "a respawned body that only walked keeps none")
+	wiring.walked(PEER, Vector3(7.0, 2.0, 7.0))
+	_make_due(reg, pid)
+	assert_false(wiring.places_of(PEER).is_empty(), "a report from before the respawn is due keeps the jump")
+	wiring.walked(PEER, Vector3(60.0, 2.0, 7.0))
+	assert_false(wiring.places_of(PEER).is_empty(), "so does one from a body whose fatal hit is still on the way")
+	wiring.walked(PEER, Vector3(8.0, 2.0, 7.0))
+	assert_eq(wiring.places_of(PEER), [], "a respawned body that only walked keeps none")
 	reg.get_record(pid)["respawn_deadline"] = 0.0
 	reg.record_simulated_hp(pid, 0.0)
+	_make_due(reg, pid)
 	reg.record_spawn(pid, Vector3(40.0, 2.0, 8.0))
 	reg.get_record(pid)["bed"] = WorldPos.pos_to_wire(WorldPos.from_world(70.0, 2.0, 9.0))
-	assert_eq(roads.places_of(PEER), [Vector3(70.0, 2.0, 9.0), Vector3(40.0, 2.0, 8.0)], "else its bed and its spawn")
+	assert_eq(wiring.places_of(PEER), [Vector3(70.0, 2.0, 9.0), Vector3(40.0, 2.0, 8.0)], "else its bed and its spawn")
 	var top := float(v.get_voxel_height_at(Vector2(16.0, 16.0)))
-	var limit: float = roads.height_limit(PEER, Vector3(16.0, 300.0, 16.0))
+	var limit: float = wiring.height_limit(PEER, Vector3(16.0, 300.0, 16.0))
 	assert_true(limit >= top + MotionGuard.RISE_M and limit < 300.0, "the height limit is the host's ground plus the slack (got %f)" % limit)
 	# A one-tile pillar beside and diagonal to the tile under the body's centre still holds it.
 	v.apply_edits({ "40,40": [{ "op": "add", "bottom": top, "top": top + 40.0, "material": "Stone" }] })
-	assert_true(roads.height_limit(PEER, Vector3(20.7, 300.0, 20.7)) >= top + 40.0, "a narrow pillar's edge bounds the height")
+	assert_true(wiring.height_limit(PEER, Vector3(20.7, 300.0, 20.7)) >= top + 40.0, "a narrow pillar's edge bounds the height")
 	v.free()
 	root.free()
 	reg.free()
