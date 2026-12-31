@@ -92,8 +92,7 @@ var friends: Node = preload("res://src/social/friend_slice.gd").new()
 var player_slice: Node = null
 var _registry: Node = null
 
-## A trade with the demo merchant completed (its stock is `GameRoot`'s to fill).
-signal merchant_traded
+var _merchant_stock: Dictionary = {}
 
 ## Active trades keyed by trade id.
 var _trades: Dictionary = {}
@@ -623,12 +622,16 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 	_emit_synced()
 	GameBus.trade_completed.emit(t.duplicate(true))
 	if "merchant" in t["parties"]:
-		merchant_traded.emit()
+		stock_merchant(_merchant_stock)
 	return { "trade_id": t["id"], "success": true, "reason": "", "state": "completed" }
 
-## The demo merchant's stock (DEBUG, `GameRoot`): filled up to `stock` again after each of its trades, so the second one
-## completes as the first did (#1015). Items above `stock` are left alone.
-static func restock(inv: Node, stock: Dictionary) -> void:
+## The demo merchant's stock (DEBUG, `GameRoot`): filled up to `stock` now and again after each of its trades, so the
+## second one completes as the first did (#1015). Items above `stock` are left alone.
+func stock_merchant(stock: Dictionary) -> void:
+	_merchant_stock = stock
+	var inv := _inventory_for("merchant")
+	if inv == null:
+		return
 	for item_id: String in stock:
 		var missing := int(stock[item_id]) - int(inv.get_item_count(item_id))
 		if missing > 0:

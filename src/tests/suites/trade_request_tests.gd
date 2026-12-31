@@ -279,10 +279,9 @@ func _test_merchant_window_382() -> void:
 	add_child(mine)
 	var stock := InventorySlice.new()
 	add_child(stock)
-	TradeSlice.restock(stock, { "hawk_feather": 10 })
-	t.merchant_traded.connect(TradeSlice.restock.bind(stock, { "hawk_feather": 10 }))   # as the demo wires it
 	t.set_party_inventory("player", mine)
 	t.set_party_inventory("merchant", stock)
+	t.stock_merchant({ "hawk_feather": 10 })   # as the demo does
 	var ui := UiSlice.new()
 	add_child(ui)
 	ui.trade_slice = t

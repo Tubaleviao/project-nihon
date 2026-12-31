@@ -104,8 +104,7 @@ var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWir
 var _creation_wiring := CreationWiring.new(); var _title_wiring := TitleWiring.new(); var _roster_wiring := RosterWiring.new()   # Phase 226
 var _carcass_wiring := CarcassWiring.new(); var _loot_wiring := LootWiring.new()
 var _mount_wiring := MountWiring.new(); var _vehicle_wiring := VehicleWiring.new()   # Phase 234 boats
-var _road_wiring := RoadWiring.new()   # Phase 235
-var _motion_wiring := MotionWiring.new()   # Phase 385 — what the motion guard asks
+var _road_wiring := RoadWiring.new(); var _motion_wiring := MotionWiring.new()   # Phase 235; Phase 385 — what the motion guard asks
 var _peer_wiring := PeerWiring.new()
 var _snapshot_wiring := SnapshotWiring.new()
 var _persistence_wiring := PersistenceWiring.new()
@@ -490,11 +489,8 @@ func _build_and_boot() -> void:
 	# Host-only, like the demo sequence in _boot_host(): the seeded counterparty
 	# is single-player scaffolding and `_ui` is not in the tree on a server.
 	if DEBUG and not _is_server:
-		# Single-player social demo (DEBUG only): a seeded merchant counterparty
-		# lets the trade window commit a real exchange, a merchant market listing
-		# gives a solo player a non-self seller to buy from, and a couple of
-		# other-authored proposals give them something to vote on. This is demo
-		# scaffolding — it must not run in a production boot.
+		# Single-player social demo (DEBUG only, never a production boot): a merchant to trade
+		# with, a market listing of its own to buy, and two proposals of others to vote on.
 		var merchant_inv := InventorySlice.new()
 		merchant_inv.name = "MerchantInventory"
 		# Phase 37 — the merchant's inventory answers to "merchant" and to nothing
@@ -502,11 +498,9 @@ func _build_and_boot() -> void:
 		# machine's own player would have overwritten the merchant's stock.
 		merchant_inv.owner_id = "merchant"
 		add_child(merchant_inv)
-		var stock := { "hawk_feather": 10 }   # what the trade window's fixed offer gives
-		TradeSlice.restock(merchant_inv, stock)
-		_trade.merchant_traded.connect(TradeSlice.restock.bind(merchant_inv, stock))
 		merchant_inv.add_item("wolf_fang", 3)
 		_trade.set_party_inventory("merchant", merchant_inv)
+		_trade.stock_merchant({ "hawk_feather": 10 })   # what the trade window's fixed offer gives
 		_market.set_party_inventory("merchant", merchant_inv)
 		_market.list_item("merchant", "wolf_fang", 2, 15.0)
 		_proposal.submit_proposal("merchant", "Open a northern trade route", "Connect the settlement to the northern passes.")
