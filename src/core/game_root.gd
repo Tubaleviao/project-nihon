@@ -1054,6 +1054,7 @@ func _boot_server() -> void:
 	_chunk_manager.build_first_ring(_chunk_manager.player_chunk())
 	_chunk_manager.refresh()
 	_persistence_wiring.apply_loaded_creature_state()
+	_admin_wiring.load_moderation()
 	_networking.host(_boot_wiring.host_port, _boot_wiring.max_clients, _boot_wiring.host_options(_menu_wiring.world, _is_server))
 
 ## A remote avatar is dropped only once it is this far away, a margin PAST the host's AOI

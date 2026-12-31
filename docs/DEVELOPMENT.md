@@ -111,6 +111,7 @@ Phase 297. A listen host and a dedicated server take these user args (after `--`
 | `--port <n>` | 7777 | The game port (UDP, ENet). |
 | `--bind <addr>` | `*` | The address to listen on. `*` is one dual-stack socket (IPv4 and IPv6; IPv4 alone where the OS has no IPv6). |
 | `--status-port <n>` | game port + 1 | The UDP status port that LAN discovery and the Join screen's ping ask. `0` turns it off. |
+| `--max-joining-per-address <n>` | a quarter of the slots, at least 8 | How many connections from one address (an IPv6 /64 counts as one) may be on the handshake and character screens at once; more are closed. Players in the world do not count, and neither does loopback. Raise it for a server behind a relay or proxy on another machine; `0` turns it off. |
 | `--world-name <text>` | the menu world's name | What the status answer calls a dedicated server's world. |
 
 A player types `host`, `host:port`, `1.2.3.4:port`, `[2001:db8::1]:port` or a bare `2001:db8::1` (no port) on the

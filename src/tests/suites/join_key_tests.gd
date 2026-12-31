@@ -20,6 +20,8 @@ func register() -> void:
 	_run_test("join key (389): an idle connection is dropped at its deadline, a joined one never", _test_deadlines)
 	_run_test("join key (389): a second join on one connection is ignored", _test_one_join)
 	_run_test("join key (389): keyed connections that never join cannot fill the server", _test_unjoined_cap)
+	_run_test("join key (#1032): a crowd over the cap pays even when a younger one is larger", _test_crowd_next_address)
+	_run_test("join key (#1032): one address may hold only so many connections that have not joined", _test_per_address_limit)
 	_run_test("join key (389): the other clients are told that a player left", _test_peer_left)
 	_run_test("join key (389): the gate's packet types are the router's", _test_gate_types)
 	_run_test("join key: every refusal reason has a catalog key in en and pt_BR", _test_reason_keys)
@@ -293,6 +295,66 @@ func _test_unjoined_cap() -> void:
 	var from := func(peer: int) -> String: return "player" if peer == 20 else "crowd"
 	assert_eq(crowd.overdue(wait, keyed, joined, from), [], "a young crowd does not cost the older player their slot")
 	assert_eq(crowd.overdue(1000 + wait, keyed, joined, from), [21], "the crowded address pays")
+
+## #1032 — the most crowded address is young, but another crowded one has waited: that one pays, not nobody.
+func _test_crowd_next_address() -> void:
+	var gate := ConnGate.new()
+	gate.set_slots(12, 0)
+	var keyed := func(_peer: int) -> bool: return true
+	var joined := func(_peer: int) -> bool: return false
+	var wait := int(ConnGate.CROWDED_SECONDS * 1000.0)
+	gate.opened(2, 0)   # alone
+	for peer in [3, 4, 5]:
+		gate.opened(peer, 10)   # three from "old"
+	for peer in range(10, 16):
+		gate.opened(peer, 5000)   # six from "young"
+	var from := func(peer: int) -> String: return "alone" if peer == 2 else ("old" if peer < 10 else "young")
+	assert_eq(gate.overdue(wait + 100, keyed, joined, from), [3, 4], "the older crowd's oldest go, down to the cap")
+	for peer in [3, 4]:
+		gate.closed(peer)
+	gate.opened(20, 6000)
+	assert_eq(gate.overdue(wait + 100, keyed, joined, from), [], "a player alone at an address is spared")
+
+## #1032 — one address may not hold every slot by reconnecting at each handshake deadline.
+func _test_per_address_limit() -> void:
+	var gate := ConnGate.new()
+	for c in [[64, 16], [20, 8], [8, 7], [1, 1]]:
+		gate.set_slots(c[0])
+		assert_eq(gate.per_address_limit, c[1], "%d slots let one address hold %d" % c)
+	gate.set_slots(64, 3)
+	assert_eq(gate.per_address_limit, 3, "the host's own number is taken")
+	var no_key := func(_peer: int) -> bool: return false
+	var in_world := { 100: true, 101: true, 102: true, 103: true }
+	var joined := func(peer: int) -> bool: return in_world.has(peer)
+	var at := {}
+	var from := func(peer: int) -> String: return str(at[peer])
+	for peer: int in in_world:
+		at[peer] = "203.0.113.5"
+		gate.opened(peer, 0)
+	for peer in [1, 2, 3, 4, 5]:
+		at[peer] = "203.0.113.5"
+		gate.opened(peer, 0)
+	at[6] = "203.0.113.6"
+	gate.opened(6, 0)
+	assert_eq(gate.overdue(1, no_key, joined, from), [4, 5], "the newest over the limit go; players in the world and other addresses do not count")
+	for peer in [4, 5]:
+		gate.closed(peer)
+	assert_eq(gate.overdue(1, no_key, joined, from), [], "at the limit nobody does")
+	var v6 := ConnGate.new()
+	v6.set_slots(64, 2)
+	for peer in [1, 2, 3, 4]:
+		at[peer] = "2001:db8:0:%d::%d" % [1 if peer < 4 else 2, peer]
+		v6.opened(peer, 0)
+	assert_eq(v6.overdue(1, no_key, joined, from), [3], "an IPv6 /64 is one address")
+	var local := ConnGate.new()
+	local.set_slots(64, 2)
+	for peer in [1, 2, 3, 4, 5, 6]:
+		at[peer] = ["127.0.0.1", "::1", "::ffff:127.0.0.1", "0:0:0:0:0:0:0:1", "127.0.0.1", "::1"][peer - 1]
+		local.opened(peer, 0)
+	assert_eq(local.overdue(1, no_key, joined, from), [], "loopback, where a tunnel on the host's machine comes from, is not limited")
+	local.set_slots(64, 0)
+	local.limit_loopback = true
+	assert_eq(local.overdue(1, no_key, joined, from), [], "and 0 limits nobody")
 
 func _test_peer_left() -> void:
 	var host := _host()

@@ -16,6 +16,8 @@ chat.no_player,No player '{0}' online.,Nenhum jogador '{0}' online.
 chat.pack_full,Your pack is full (weight or slots): drop or use something to pick up more.,Sua mochila está cheia (peso ou espaços): largue ou use algo para pegar mais.
 chat.player_joined,{0} joined the world.,{0} entrou no mundo.
 chat.players,{0} online: {1},{0} online: {1}
+chat.players_line,"… {0}","… {0}"
+chat.players_more,Page {0} of {1}. Next: {2},Página {0} de {1}. Próxima: {2}
 chat.pos_unknown,Position of {0} is unknown.,A posição de {0} é desconhecida.
 chat.qty_range,Quantity must be 1–{0}.,A quantidade deve ser de 1 a {0}.
 chat.sender.server,Server,Servidor
@@ -30,7 +32,7 @@ chat.usage.give,/give <item> [quantity] [player] — create items,/give <item> [
 chat.usage.gestures,"/sit, /wave … — gestures (or open the gesture wheel with its key)","/sit, /wave … — gestos (ou abra a roda de gestos com a tecla dela)"
 chat.usage.help,/help — list commands,/help — lista os comandos
 chat.usage.kill,/kill [player] — kill a player,/kill [jogador] — mata um jogador
-chat.usage.players,/players — who is online,/players — quem está online
+chat.usage.players,/players [page] — who is online,/players [página] — quem está online
 chat.usage.say,/say <message> — global announcement,/say <mensagem> — anúncio global
 chat.usage.tp,/tp <x> <y> <z> | /tp <player> — teleport yourself,/tp <x> <y> <z> | /tp <jogador> — teletransporta você
 chat.usage.weather,/weather <state> <hours> — override the weather of your cell,/weather <estado> <horas> — força o clima da sua célula

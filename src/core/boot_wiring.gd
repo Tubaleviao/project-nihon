@@ -37,6 +37,8 @@ var world_name: String = ""
 ## `--region <tag>` (one of `RegistryWire.REGIONS`) and `--save-dir user://…/` (a second dedicated server on one
 ## machine keeps its own save).
 var public: bool = false
+## `--max-joining-per-address <n>`: `ConnGate.per_address_limit`, 0 for none; -1 keeps its default.
+var max_joining_per_address: int = -1
 ## Phase 392 — `--public-address <ip>[,<ip>]`: the IPv4 and IPv6 address this server is listed at, for a host whose
 ## registries might not agree on it. Without it the host signs the address they see it at (`RegistryHeartbeat`).
 var public_addresses: Array = []
@@ -119,6 +121,11 @@ func parse_host_args(args: PackedStringArray) -> void:
 					status_port = sp
 				else:
 					Diag.warn("[Networking] invalid --status-port '%s' — using the game port + 1" % v)
+			"--max-joining-per-address":
+				if v.is_valid_int() and int(v) >= 0 and int(v) <= 65535:
+					max_joining_per_address = int(v)
+				else:
+					Diag.warn("[Networking] invalid --max-joining-per-address '%s' — using the default" % v)
 			"--gossip-s":
 				var g := int(v) if v.is_valid_int() else 0
 				if g >= GOSSIP_S_MIN and g <= 86400:
@@ -178,6 +185,7 @@ func host_options(menu_world: Dictionary, dedicated: bool) -> Dictionary:
 	return {
 		"bind": bind_address,
 		"status_port": status_port if status_port >= 0 else ServerStatus.default_status_port(host_port),
+		"max_joining_per_address": max_joining_per_address,
 		"world_name": str(menu_world.get("name", "")) if str(menu_world.get("name", "")) != "" else world_name,
 		"local_players": 0 if dedicated else 1,
 		# A menu world follows its Play-page choices; a dedicated server or a CLI listen host its flags.

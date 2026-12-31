@@ -33,6 +33,15 @@ func _connect_all() -> void:
 	if not root._is_client and not root._is_server:
 		GameBus.admin_status_synced.emit(true)
 
+## How often a ban list that could not be opened is tried again, in seconds.
+const BANS_RETRY_S := 5.0
+
+## Host, before it listens: read the ban and mute lists, and keep trying while the file cannot be opened (it is only
+## read again when someone joins or chats otherwise).
+func load_moderation() -> void:
+	if root._chat != null and not root._chat.moderation.store.load_now() and root.is_inside_tree():
+		root.get_tree().create_timer(BANS_RETRY_S).timeout.connect(load_moderation)
+
 func _save_dir() -> String:
 	return str(root._persistence.server_save_dir) if root._persistence != null else ""
 

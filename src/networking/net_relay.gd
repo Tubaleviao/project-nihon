@@ -121,8 +121,8 @@ func send_peer_equipment_to(peer_id: int) -> void:
 		var o := int(other)
 		if o == peer_id or not sl._has_subject_position(o) or center.distance_to(sl._subject_position(o)) > sl.AOI_RADIUS:
 			continue
-		# A join intent the host re-answers (the client's snapshot retry) lands here again:
-		# a pair already sent is current, because every later change goes out through
+		# `_refresh_equipment_pairs` may have sent a pair before the identity was bound; one
+		# already sent is current, because every later change goes out through
 		# `_on_equipment_changed`, and a disconnect clears the pair.
 		if sl._equipment_sent.has(sl._pair_key(peer_id, o)):
 			continue

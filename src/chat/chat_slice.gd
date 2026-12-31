@@ -39,6 +39,8 @@ const ADMINS_PATH := "user://admins.json"
 ## Lines kept in the log, and shown at once while the box is closed.
 const MAX_LINES := 60
 const VISIBLE_LINES := 8
+## Lines of names one page of `/players` holds, so the line naming the next page fits too.
+const PLAYERS_LINES := VISIBLE_LINES - 1
 ## Seconds a line stays on screen after it arrives, while the input is closed.
 const LINE_LIFETIME := 12.0
 const KILL_DAMAGE := PlayerRules.MAX_HP * 100.0
@@ -252,7 +254,7 @@ func handle_intent(text: String, player_id: String) -> void:
 			for key in ChatCommands.help_lines(is_admin(speaker)):
 				_reply(speaker, str(key))
 		"players":
-			_cmd_players(speaker)
+			_cmd_players(speaker, args)
 		ChatCommands.MSG_NAME:
 			_cmd_msg(speaker, args)
 		ChatCommands.RESPAWN_NAME:
@@ -345,14 +347,30 @@ func _prune_buckets(limit: int = MAX_BUCKETS) -> void:
 # Commands (host)
 # ---------------------------------------------------------------------------
 
-func _cmd_players(speaker: String) -> void:
+## One page of who is online, named by the first argument, as `/bans`. An argument over `I18n.MAX_ARG_LEN` is cut, so the
+## names go in lines that fit it: a code that is cut off cannot be typed.
+func _cmd_players(speaker: String, args: Array = []) -> void:
 	var ids := _online_ids()
-	var names: Array = []
+	var lines: Array = [""]
 	for pid in ids:
 		# Phase 181 — the name, and the handle commands take (the friend code), when they differ.
+		var handle := _handle_of(str(pid))
 		var shown := _name_of(str(pid))
-		names.append(shown if shown == _handle_of(str(pid)) else "%s (%s)" % [shown, _handle_of(str(pid))])
-	_reply(speaker, "chat.players", [ids.size(), ", ".join(names)])
+		if shown != handle:
+			shown = "%s (%s)" % [shown.left(I18n.MAX_ARG_LEN - handle.length() - 3), handle]
+		var longer := shown if lines[-1] == "" else "%s, %s" % [lines[-1], shown]
+		if longer.length() <= I18n.MAX_ARG_LEN:
+			lines[-1] = longer
+		else:
+			lines.append(shown)
+	var pages := ceili(float(lines.size()) / PLAYERS_LINES)
+	var page := clampi(str(args[0]).left(3).to_int() if not args.is_empty() else 1, 1, pages)
+	var from := (page - 1) * PLAYERS_LINES
+	_reply(speaker, "chat.players", [ids.size(), lines[from]])
+	for line in lines.slice(from + 1, from + PLAYERS_LINES):
+		_reply(speaker, "chat.players_line", [line])
+	if page < pages:
+		_reply(speaker, "chat.players_more", [page, pages, "/players %d" % (page + 1)])
 
 ## Phase 204 — the fabric's private-message rules (`Clan.messages`, from the clan slice's merged table):
 ## { maxLength, perMinute }.
