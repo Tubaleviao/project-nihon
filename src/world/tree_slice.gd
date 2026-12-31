@@ -563,6 +563,13 @@ func get_all_trees() -> Array:
 		out.append(get_tree_record(str(tid)))
 	return out
 
+## Whether `test.call(position)` is true of any tree or stump; reads the records in place (nothing is copied).
+func any_position(test: Callable) -> bool:
+	for tid in _trees:
+		if bool(test.call(_trees[tid]["position"])):
+			return true
+	return false
+
 ## Ids of the trees in one chunk.
 func trees_in_chunk(chunk_pos: Vector2i) -> Array:
 	var out: Array = []

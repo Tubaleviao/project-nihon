@@ -35,6 +35,8 @@ func register() -> void:
 	_run_test("farming: a plant or harvest marks the farmer for a whole save on leaving", _test_handover)
 	_run_test("farming: a station and a tilled spot never share ground", _test_stations)
 	_run_test("farming: a refused harvest lets E go on for a moment", _test_backoff)
+	_run_test("farming: a floor above a field is told so, and E there goes on to the rod or food (#1059)", _test_levels)
+	_run_test("farming: the nearest rows of a crowded view are sent first (#1059)", _test_sync_nearest)
 	_run_test("farming: a crowded view draws the nearest spots", _test_nearest)
 
 ## A host with one farmer "p1" at the origin holding `item`, on level soil of a temperate grassland.
@@ -347,6 +349,8 @@ func _test_wiring_ground() -> void:
 	trees._trees["t"] = { "position": Vector3((cell.x + 0.5) * side, 2.0, (cell.y + 0.5) * side) }
 	assert_true(w.occupied_at(cell, 2.0), "a tree takes the spot")
 	assert_true(not w.occupied_at(cell + Vector2i(1, 0), 2.0), "but not the one beside it")
+	assert_true(trees.any_position(func(at: Vector3) -> bool: return at.y == 2.0), "the trees are tested where they are")
+	assert_false(trees.any_position(func(_at: Vector3) -> bool: return false), "and none passes a test that fails")
 	trees._trees.clear()
 	root._tree = null
 	trees.free()
@@ -556,6 +560,77 @@ func _test_backoff() -> void:
 	w._on_message("farm.refused.full", [], "")
 	assert_true(w._harvest_refused_ms > before, "a full pack is")
 	root.free()
+
+func _test_levels() -> void:
+	var rig := _planted("Sunwheat")
+	var s: Node = rig["slice"]
+	var w: Dictionary = rig["w"]
+	w["y"] = 10.0
+	w["here_y"] = 10.0
+	s.position_of = func(_pid: String) -> Array: return [0.0, w["here_y"], 0.0]
+	s.ground_of = func(_c: Vector2i, _y: float) -> Dictionary: return { "material": w["material"], "y": w["y"], "biome": w["biome"] }
+	_hold(rig, "StoneHoe")
+	assert_eq(_act(rig, "till"), "tilled", "the bed itself is already tilled")
+	for height: float in [2.5, 8.0]:   # within the reach in height, and beyond it
+		w["y"] = 10.0 + height
+		w["here_y"] = 10.0 + height
+		assert_eq(_act(rig, "till"), "tilled_level", "a floor %.1f m above the field has no bed, and says where it is" % height)
+	w["material"] = "Ferrite"
+	assert_eq(_act(rig, "till"), "not_soil", "a floor that is no soil says that")
+	assert_eq(s.count(), 1, "nothing was tilled there")
+	assert_eq(_act(rig, "harvest"), "far", "the field below is out of reach")
+	# The key on this machine: E on the roof does not ask for the crop below.
+	w["days"] += 100.0
+	assert_true(s.spot_in_reach(CELL, 10.0)["ripe"], "beside the field the ripe crop is in reach")
+	assert_eq(s.spot_in_reach(CELL, 18.0), {}, "from the roof it is not")
+	var root := GameRoot.new()
+	var body := PlayerSlice.new()
+	add_child(body)
+	var inv := InventorySlice.new()
+	add_child(inv)
+	root._player = body
+	root._inventory = inv
+	var farming: RefCounted = root._farming_wiring
+	farming.slice = s
+	var asked: Array = []
+	var on_ask := func(action: String, _args: Dictionary, _pid: String) -> void: asked.append(action)
+	s.is_host = false   # the intent is only watched
+	GameBus.farm_intent.connect(on_ask)
+	for y: float in [10.0, 18.0]:
+		body.spawn_at(Vector3(1.5, y, 0.5))
+		assert_eq(farming.use_here(), y == 10.0, "E at %.0f m %s" % [y, "harvests" if y == 10.0 else "goes on to the rod and the food"])
+	inv.add_item("StoneHoe", 1)
+	_rig_hand(inv, "StoneHoe")
+	assert_true(farming.use_here(), "a hoe on the roof")
+	GameBus.farm_intent.disconnect(on_ask)
+	assert_eq(asked, ["harvest", "till"], "asks to till the roof, not to harvest the field")
+	farming.slice = null
+	root._player = null
+	root._inventory = null
+	inv.free()
+	body.free()
+	root.free()
+	_free(rig)
+
+func _test_sync_nearest() -> void:
+	var now := {}
+	for i in FarmingWiring.MAX_ROWS * 2:
+		now[Vector2i(i, 0)] = [1.0, "", 0]
+	var last := FarmingWiring.MAX_ROWS * 2 - 1
+	var first := FarmingWiring.delta_of({}, now, true, Vector2(last + 0.5, 0.5))
+	var sent: Array = (first["set"] as Array).map(func(r: Array) -> int: return r[0])
+	assert_eq(sent.size(), FarmingWiring.MAX_ROWS, "one packet's worth")
+	assert_eq([sent[0], sent.min()], [last, FarmingWiring.MAX_ROWS], "the field underfoot leads, the far half waits")
+	assert_eq(FarmingWiring.delta_of(first["held"], now, false, Vector2(last + 0.5, 0.5))["set"].size(), FarmingWiring.MAX_ROWS, "and follows")
+	# Beside the seam the spots on its far side are the near ones.
+	var lap := FarmingSlice.lap()
+	var seam := {}
+	for i in FarmingWiring.MAX_ROWS:
+		seam[Vector2i(10 + i, 0)] = [1.0, "", 0]
+	var over := FarmingSlice.cell_at(-lap * 0.5 + 1.0, 0.0)
+	seam[over] = [1.0, "", 0]
+	var row: Array = FarmingWiring.delta_of({}, seam, true, Vector2(lap * 0.5 - 1.0, 0.5))["set"][0]
+	assert_eq(Vector2i(row[0], row[1]), over, "the distance goes the short way round the world")
 
 func _test_nearest() -> void:
 	var view := {}

@@ -371,7 +371,7 @@ signal crops_synced(data: Dictionary)
 ## forwards it; the host binds the identity (FishingSlice).
 signal fish_intent(action: String, args: Dictionary, player_id: String)
 ## Phase 322 — host: a cast began (`seconds` of wait over `kind` water), and how it ended. `item` is the catch ("" for
-## none), `reason` "" on a catch, else a FishingSlice.REASONS code or "moved".
+## none; with "full" the one that got away), `reason` "" on a catch, else a FishingSlice.REASONS code or "moved".
 signal fish_cast_started(player_id: String, kind: String, seconds: float)
 signal fish_resolved(player_id: String, item: String, qty: int, reason: String)
 

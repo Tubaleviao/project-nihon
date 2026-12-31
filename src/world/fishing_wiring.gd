@@ -7,6 +7,7 @@ const FishingSlice := preload("res://src/world/fishing_slice.gd")
 const FishingRules := preload("res://src/world/fishing_rules.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
+const I18n := preload("res://src/core/i18n.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 
 var slice: Node = null
@@ -50,10 +51,14 @@ func _on_started(player_id: String, _kind: String, _seconds: float) -> void:
 	if not root._is_client:
 		GameBus.system_message.emit("fish.cast", [], player_id)
 
-func _on_resolved(player_id: String, _item: String, _qty: int, reason: String) -> void:
+func _on_resolved(player_id: String, item: String, qty: int, reason: String) -> void:
 	if root._is_client or player_id == "":
 		return
 	if reason == "rate":
+		return
+	if reason == "full":
+		# #1024 — one line, and not a `gathered` one: a player who turned those off is still told the catch was lost.
+		GameBus.system_message.emit("fish.refused.full", [I18n.counted_ref({ item: qty })], player_id)
 		return
 	if reason != "":
 		GameBus.system_message.emit("fish.refused." + reason if reason != "moved" else "fish.lost", [], player_id)

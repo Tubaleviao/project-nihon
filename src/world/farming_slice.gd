@@ -16,12 +16,14 @@ const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 
 const REASONS := ["not_host", "bad_args", "no_player", "blocked", "rate", "busy", "far", "no_hoe", "not_soil",
-	"foreign_circle", "newcomer_ground", "not_owner", "occupied", "tilled", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
+	"foreign_circle", "newcomer_ground", "not_owner", "occupied", "tilled", "tilled_level", "too_many", "not_tilled", "planted", "no_seed", "wrong_biome",
 	"no_crop", "unripe", "full"]
 const BUCKET := 32   # spots per side of a lookup bucket
 const MAX_CELL := 1000000000
 ## Metres above or below the ground a farmer may stand and still reach a spot.
 const REACH_Y := 3.0
+## Metres of height within which the ground of a cell is the bed tilled there, and not a floor above or below it.
+const BED_Y := 0.5
 const REACH_SLACK_M := 0.75   # a client's own position runs a little ahead of the host's record of it
 
 var registry: Object = null
@@ -102,6 +104,12 @@ func spot_at(cell: Vector2i) -> Dictionary:
 	var stage := _stage(s)
 	return { "crop": s["crop"], "stage": stage, "ripe": FarmingRules.is_ripe(str(s["crop"]), stage), "y": s["y"] }
 
+## The spot `cell` as `spot_at`, for a farmer whose height is `near_y`: {} when its bed lies out of `REACH_Y` above or
+## below them (a field under a roof, or at the foot of a cliff), as the host refuses it.
+func spot_in_reach(cell: Vector2i, near_y: float) -> Dictionary:
+	var s := spot_at(cell)
+	return s if not s.is_empty() and absf(float(s["y"]) - near_y) <= REACH_Y else {}
+
 func _stage(s: Dictionary) -> int:
 	if str(s["crop"]) == "":
 		return 0
@@ -149,7 +157,7 @@ func act(action: String, pid: String, cell: Variant) -> String:
 	if _work.has(pid):
 		return "busy"
 	var inv: Object = registry.get_inventory(pid) if registry.has_method("get_inventory") else null
-	var why := _common_refusal(pid, inv, cell)
+	var why := _common_refusal(pid, inv, cell, action)
 	if why != "":
 		return why
 	match action:
@@ -162,7 +170,9 @@ func act(action: String, pid: String, cell: Variant) -> String:
 			return _plant(pid, inv, cell)
 	return _harvest(pid, inv, cell)
 
-func _common_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
+## What any action needs. The height reached for is the bed's, or for a till the ground the farmer stands by: a cell
+## names a column, so a bed on another floor of it says nothing about the ground here.
+func _common_refusal(pid: String, inv: Object, cell: Vector2i, action: String) -> String:
 	var here: Array = position_of.call(pid) if position_of.is_valid() else []
 	if inv == null or here.size() != 3:
 		return "no_player"
@@ -173,7 +183,7 @@ func _common_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 	var dz := (cell.y + 0.5) * m - float(here[2])
 	if sqrt(dx * dx + dz * dz) > FarmingRules.reach() + REACH_SLACK_M:
 		return "far"
-	var y := float(_spots[cell]["y"]) if _spots.has(cell) else NAN
+	var y := float(_spots[cell]["y"]) if action != "till" and _spots.has(cell) else NAN
 	if is_nan(y):
 		var g := _ground(pid, cell)
 		y = float(g.get("y", here[1]))
@@ -189,11 +199,14 @@ func _ground(pid: String, cell: Vector2i) -> Dictionary:
 func _till_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 	if str(inv.held_for_work(FarmingRules.till_work())) == "":
 		return "no_hoe"
-	if _spots.has(cell):
-		return "tilled"
 	var ground := _ground(pid, cell)
+	var bed_here: bool = _spots.has(cell) and absf(float(ground.get("y", _spots[cell]["y"])) - float(_spots[cell]["y"])) <= BED_Y
+	if bed_here:
+		return "tilled"
 	if not FarmingRules.tillable(str(ground.get("material", ""))):
 		return "not_soil"
+	if _spots.has(cell):
+		return "tilled_level"   # one bed a column: the field above or below keeps it
 	if occupied.is_valid() and bool(occupied.call(cell, float(ground.get("y", 0.0)))):
 		return "occupied"
 	if int(_owned.get(pid, 0)) >= FarmingRules.max_spots(true) or _spots.size() >= FarmingRules.max_spots(false):
@@ -203,7 +216,7 @@ func _till_refusal(pid: String, inv: Object, cell: Vector2i) -> String:
 ## A till whose time ran out: every check again (the farmer may have walked off, the ground may be gone).
 func _finish_till(pid: String, cell: Vector2i) -> String:
 	var inv: Object = registry.get_inventory(pid)
-	var why := _common_refusal(pid, inv, cell)
+	var why := _common_refusal(pid, inv, cell, "till")
 	if why == "":
 		why = _till_refusal(pid, inv, cell)
 	if why != "":
@@ -285,7 +298,7 @@ func on_ground_edited(tile: Vector2i, tile_metres: float, bottom: float, top: fl
 	var cell := cell_at((tile.x + 0.5) * tile_metres, (tile.y + 0.5) * tile_metres)
 	if is_host and _spots.has(cell):
 		var y := float(_spots[cell]["y"])
-		if bottom <= y + 0.5 and top >= y - 0.5:
+		if bottom <= y + BED_Y and top >= y - BED_Y:
 			_drop(cell)
 
 func clear_all() -> void:
