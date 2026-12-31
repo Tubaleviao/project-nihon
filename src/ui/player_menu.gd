@@ -5,8 +5,9 @@ extends RefCounted
 
 const CarcassHover := preload("res://src/player/carcass_hover.gd")
 
-## The entries, in order. Each one's label key is `playermenu.<entry>`.
-const ENTRIES: Array = ["trade", "friend"]
+## The entries, in order. Each one's label key is `playermenu.<entry>`. Phase 345: the last is `block`, or `unblock`
+## for a player already in the own block list.
+const ENTRIES: Array = ["trade", "friend", "block"]
 ## Pick radius (m) of a player's body around its centre, and the centre's height above the feet.
 const PICK_RADIUS_M := 1.0
 const CENTRE_LIFT_M := 0.9
@@ -66,7 +67,8 @@ func open_for(peer: int, at: Vector2) -> void:
 	_target_peer = peer
 	_menu = PanelContainer.new()
 	var box := VBoxContainer.new()
-	for entry in ENTRIES:
+	for listed in ENTRIES:
+		var entry: String = "unblock" if listed == "block" and blocked_handle(peer) != "" else str(listed)
 		var b := Button.new()
 		b.set_meta("entry", entry)
 		sl._set_tr(b, "text", "playermenu." + str(entry))
@@ -75,6 +77,14 @@ func open_for(peer: int, at: Vector2) -> void:
 	_menu.add_child(box)
 	_menu.position = at
 	sl._ui.add_child(_menu)
+
+## The handle of the blocked player at `peer`, "" when that body is not in the own block list.
+func blocked_handle(peer: int) -> String:
+	if sl.friend_slice != null:
+		for r: Dictionary in sl.friend_slice.social.synced_blocked:
+			if int(r["peer"]) == peer:
+				return str(r["handle"])
+	return ""
 
 ## `deferred`: closing from one of the menu's own buttons must not free it inside that button's signal.
 func close(deferred: bool = false) -> void:
@@ -89,6 +99,7 @@ func close(deferred: bool = false) -> void:
 ## Run one entry on the menu's target, then close.
 func choose(entry: String) -> void:
 	var peer := _target_peer
+	var blocked := blocked_handle(peer)
 	close(true)
 	if peer < 0:
 		return
@@ -99,6 +110,14 @@ func choose(entry: String) -> void:
 			return
 		var r: Dictionary = tr.request_trade("player", token)
 		sl.push_toast(sl.I18n.t("trade.request.sent" if bool(r.get("success", false)) or str(r.get("reason", "")) == "forwarded" else str(r.get("reason", "trade.refused.busy"))))
+	elif (entry == "block" or entry == "unblock") and sl.friend_slice != null:
+		var on := entry == "block"
+		var s: Dictionary = sl.friend_slice.social.set_block("player", token if on else blocked, on)
+		var refused := str(s.get("reason", ""))
+		if not bool(s.get("success", false)) and refused != "forwarded":
+			sl.push_toast(sl.I18n.t(refused))
+		else:
+			sl.push_toast(sl.I18n.t("social.blocked" if on else "social.unblocked"))
 	elif entry == "friend" and sl.friend_slice != null:
 		var f: Dictionary = sl.friend_slice.request("player", token)
 		var why := str(f.get("reason", ""))

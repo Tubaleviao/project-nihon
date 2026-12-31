@@ -7,6 +7,11 @@
       1.0,
       0.62
     ],
+    "arrow": [
+      0.06,
+      0.06,
+      0.8
+    ],
     "axe": [
       0.1,
       0.8,
@@ -192,6 +197,11 @@
       1.0,
       0.06
     ],
+    "sign": [
+      1.0,
+      1.4,
+      0.14
+    ],
     "stick": [
       0.05,
       0.05,
@@ -253,6 +263,11 @@
       "archetype": "forge",
       "scale": 1,
       "hash": "f3be6456c5ecf6f1"
+    },
+    "Arrow": {
+      "archetype": "arrow",
+      "scale": 1,
+      "hash": "b4a769a56354c4b9"
     },
     "AshiteBlock": {
       "archetype": "block",
@@ -318,6 +333,11 @@
       "archetype": "tablet",
       "scale": 1,
       "hash": "1ed6a0fc0ad61be7"
+    },
+    "BlueprintRecipeSign": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "badcec39c5db3b96"
     },
     "BlueprintRecipeStylistBench": {
       "archetype": "tablet",
@@ -623,6 +643,11 @@
       "archetype": "fish",
       "scale": 1,
       "hash": "5d32b7edd13c838a"
+    },
+    "Sign": {
+      "archetype": "sign",
+      "scale": 1,
+      "hash": "6ac2905255104ab2"
     },
     "SkinningKnife": {
       "archetype": "knife",

@@ -66,6 +66,25 @@ module.exports = {
     },
   }),
 
+  // ─── Arrow ────────────────────────────────────────────────────────────────
+  // Phase 343 — a bow's ammunition (Ranged.ammo). One is spent per shot, hit or miss.
+  Arrow: defineEntity({
+    tags: ['item'],
+    description: 'A straight branch with a knapped stone point. A bow looses one at a time, and it is not recovered.',
+    goal: 'What a bow shoots (Phase 343)',
+    fields: {
+      id:        { type: 'uuid', primaryKey: true },
+      weight:    { type: 'decimal', description: 'kg per arrow', defaultValue: 0.08 },
+      rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
+      stackable: { type: 'boolean', description: 'True; arrows stack', defaultValue: true },
+      shape: itemShape({ archetype: 'arrow', parts: { shaft: 'Thornwood', head: 'Ashite' } }),
+    },
+    relations: {
+      thornwood: { name: 'thornwood', kind: 'hasOne', target: 'Thornwood' },
+      ashite: { name: 'ashite', kind: 'hasOne', target: 'Ashite' },
+    },
+  }),
+
   // ─── LooseStone ───────────────────────────────────────────────────────────
   LooseStone: defineEntity({
     tags: ['item'],

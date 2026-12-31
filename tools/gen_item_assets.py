@@ -91,7 +91,7 @@ ARCHETYPE_BOUNDS = {
     "plank": (0.14, 0.06, 0.60), "block": (0.34, 0.34, 0.34), "orb": (0.25, 0.30, 0.25),
     "tablet": (0.34, 0.44, 0.10), "potion": (0.18, 0.30, 0.18), "rations": (0.22, 0.12, 0.18),
     "hearth": (0.70, 0.30, 0.70), "waystone": (0.50, 1.20, 0.40), "bed": (0.60, 0.40, 1.00),
-    "chest": (0.80, 0.60, 0.70), "door": (0.90, 2.00, 0.16), "lockpick": (0.04, 0.22, 0.04),
+    "chest": (0.80, 0.60, 0.70), "door": (0.90, 2.00, 0.16), "sign": (1.00, 1.40, 0.14), "arrow": (0.06, 0.06, 0.80), "lockpick": (0.04, 0.22, 0.04),
     "shovel": (0.16, 1.00, 0.06), "stick": (0.05, 0.05, 0.62), "hammer": (0.08, 0.55, 0.20), "pebble": (0.16, 0.10, 0.16),
     "raft": (0.56, 0.14, 0.96), "boat": (0.52, 0.38, 1.24), "nails": (0.12, 0.17, 0.12),
     "rod": (0.05, 0.05, 1.04), "fish": (0.20, 0.12, 0.20),
@@ -409,6 +409,18 @@ def _door(rng):
     return {"panel": prism(1, 0.0, 1.9, (0, 0), (0.035, 0.4)), "hinge": hinge}
 
 
+def _arrow(rng):
+    """A thin shaft along +Z with a stone point at the front."""
+    return {"shaft": cylinder(2, -0.36, 0.30, (0, 0.0), 0.009, 0.009, n=6),
+            "head": prism(2, 0.30, 0.40, (0, 0.0), (0.028, 0.008), (0.002, 0.002))}
+
+
+def _sign(rng):
+    """A post in the ground and a plank board on it, facing +Z."""
+    return {"post": prism(1, 0.0, 0.85, (0, -0.02), (0.045, 0.035)),
+            "board": prism(1, 0.75, 1.30, (0, 0.035), (0.45, 0.025))}
+
+
 def _lockpick(rng):
     return {"grip": cylinder(1, -0.06, 0.03, (0, 0), 0.012, n=6),
             "pin": prism(1, 0.03, 0.14, (0, 0), (0.002, 0.003)) + prism(2, -0.002, 0.012, (0, 0.145), (0.002, 0.006))}
@@ -541,7 +553,7 @@ ARCHETYPES = {
     "shield": _shield, "helmet": _helmet, "chestplate": _chestplate, "cloak": _cloak, "ingot": _ingot,
     "shard": _shard, "dust": _dust, "plank": _plank, "block": _block, "orb": _orb, "tablet": _tablet,
     "potion": _potion, "rations": _rations, "hearth": _hearth, "waystone": _waystone,
-    "bed": _bed, "chest": _chest, "door": _door, "lockpick": _lockpick,
+    "bed": _bed, "chest": _chest, "door": _door, "sign": _sign, "arrow": _arrow, "lockpick": _lockpick,
     "shovel": _shovel, "hammer": _hammer, "stick": _stick, "pebble": _pebble,
     "raft": _raft, "boat": _boat, "nails": _nails, "rod": _rod, "fish": _fish,
     "hoe": _hoe, "seeds": _seeds, "produce": _produce,

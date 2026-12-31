@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/recipes/recipesign.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+domain = 0
+outputCount = 0
+recipe = {"domain":"carpentry","station":"carpentry bench","requiredTier":"novice","inputs":[{"item":"ThornwoodPlank","quantity":2}],"outputs":[{"item":"Sign","quantity":1}],"skillGuards":[{"skill":"Carpentry","tier":"novice"}]}
+description = "Nail two thornwood planks into a board on a post, at a carpentry bench."
+tags = ["recipe"]

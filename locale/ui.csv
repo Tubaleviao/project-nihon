@@ -1381,3 +1381,45 @@ moderation.time.permanent,no end,sem fim
 moderation.time.days,{0} d {1} h,{0} d {1} h
 moderation.time.hours,{0} h {1} min,{0} h {1} min
 moderation.time.minutes,{0} min,{0} min
+playermenu.block,Block,Bloquear
+playermenu.unblock,Unblock,Desbloquear
+friends.tab_friends,Friends,Amigos
+friends.tab_blocked,Blocked,Bloqueados
+friends.blocked_empty,You block nobody.,Você não bloqueia ninguém.
+friends.block,Block,Bloquear
+friends.unblock,Unblock,Desbloquear
+friends.write_letter,Write letter,Escrever carta
+social.blocked,Player blocked.,Jogador bloqueado.
+social.unblocked,Player unblocked.,Jogador desbloqueado.
+social.refused.unavailable,That player is not available.,Esse jogador não está disponível.
+social.refused.self,You cannot block yourself.,Você não pode bloquear a si mesmo.
+social.refused.block_full,Your block list is full.,Sua lista de bloqueio está cheia.
+social.refused.mailbox_full,That friend's mailbox is full.,A caixa de cartas desse amigo está cheia.
+social.refused.sender_full,That friend already has as many letters from you as fit.,Esse amigo já tem o máximo de cartas suas.
+social.refused.save,That could not be saved. Try again.,Não foi possível salvar. Tente de novo.
+social.letter.sent,Letter left for {0}.,Carta deixada para {0}.
+chat.letter_from,"[Letter from {0}, {1}]","[Carta de {0}, {1}]"
+sign.title,Sign,Placa
+sign.save,Save,Salvar
+sign.close,Close,Fechar
+sign.hint,Up to {0} lines of {1} characters,Até {0} linhas de {1} caracteres
+sign.blank,Nothing is written here.,Não há nada escrito aqui.
+sign.saved,The sign is written.,A placa foi escrita.
+sign.cleared,The sign was cleared.,A placa foi apagada.
+sign.refused.no_sign,There is no sign there.,Não há placa aí.
+sign.refused.not_owner,That sign is not yours.,Essa placa não é sua.
+sign.refused.far,Stand closer to the sign.,Chegue mais perto da placa.
+sign.refused.too_long,That is more than the sign holds.,Isso é mais do que cabe na placa.
+sign.refused.rate,Wait a moment before writing again.,Espere um momento antes de escrever de novo.
+sign.refused.muted,You are muted and cannot write.,Você está silenciado e não pode escrever.
+sign.refused.not_admin,Only an admin may do that.,Só um administrador pode fazer isso.
+chat.usage.clearsign,/clearsign — erase the sign nearest to you,/clearsign — apaga a placa mais próxima de você
+ranged.refused.no_bow,You need a bow in your hand.,Você precisa de um arco na mão.
+ranged.refused.broken_bow,Your bow is broken.,Seu arco está quebrado.
+ranged.refused.no_arrow,You have no arrows.,Você não tem flechas.
+ranged.refused.not_drawn,The bow was not fully drawn.,O arco não estava totalmente armado.
+ranged.refused.too_soon,Too soon to shoot again.,Cedo demais para atirar de novo.
+ranged.refused.too_many,Too many arrows are in the air.,Há flechas demais no ar.
+ranged.refused.cannot,You cannot shoot right now.,Você não pode atirar agora.
+ranged.refused.bad_aim,That is not a direction you can shoot.,Não dá para atirar nessa direção.
+controls.row22,With a bow: hold to draw and let go to shoot,Com um arco: segure para armar e solte para atirar

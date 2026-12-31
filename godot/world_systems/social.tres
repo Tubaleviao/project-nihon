@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/social.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+block = {"maxBlocked":200}
+letters = {"maxPerRecipient":20,"maxPerSender":5,"maxLength":280,"ttlSeconds":1209600,"friendsOnly":true}
+description = "Blocking and letters: a player stops another from whispering, trading with or befriending them without the blocked player being told, and friends leave each other short letters that arrive on the next join."
+tags = ["world-system"]

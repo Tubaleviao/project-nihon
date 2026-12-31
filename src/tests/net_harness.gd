@@ -193,7 +193,7 @@ static func steps() -> Array:
 		{ "name": "reconnect_alive",   "compare": true },
 		{ "name": "disconnect_evicts", "compare": true },
 		{ "name": "far_peers_simulated", "compare": true },
-		{ "name": "spawn_near_friend", "compare": true },
+		{ "name": "sign_written", "compare": true }, { "name": "spawn_near_friend", "compare": true }, { "name": "sign_read_by_another", "compare": true },
 		{ "name": "chunk_record_synced", "compare": true },
 		{ "name": "frontier_record_synced", "compare": true },
 		{ "name": "fold_carries_creatures", "compare": true },
@@ -205,7 +205,7 @@ static func steps() -> Array:
 		{ "name": "admin_moves_synced", "compare": true },
 		{ "name": "attributes_synced", "compare": true },
 		{ "name": "creation_skip_button", "compare": true },
-		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true }, { "name": "barber_color_synced", "compare": true }, { "name": "combat_xp_synced", "compare": true },
+		{ "name": "create_character", "compare": true }, { "name": "remote_player_body", "compare": true }, { "name": "remote_walk_smooth", "compare": true }, { "name": "remote_footsteps", "compare": true }, { "name": "barber_color_synced", "compare": true }, { "name": "combat_xp_synced", "compare": true }, { "name": "bow_shot_synced", "compare": true },
 		{ "name": "title_choice", "compare": true },
 		{ "name": "creation_button_synced", "compare": true },
 		{ "name": "world_regen_synced", "compare": true },
@@ -214,7 +214,7 @@ static func steps() -> Array:
 		{ "name": "book_teaches_client", "compare": true }, { "name": "write_book_at_station", "compare": true },
 		{ "name": "mount_dismount", "compare": true }, { "name": "forged_motion_refused", "compare": true },   # runs after road_walk_synced
 		{ "name": "self_respawn", "compare": true },
-		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "eat_cooked_fish", "compare": true }, { "name": "farm_harvest_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "trade_tampered_refused", "compare": true }, { "name": "trade_packs_match", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true }, { "name": "connection_limits", "compare": true }, { "name": "moderation_ban", "compare": true },
+		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "eat_cooked_fish", "compare": true }, { "name": "farm_harvest_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "trade_tampered_refused", "compare": true }, { "name": "trade_packs_match", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "block_and_letter", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true }, { "name": "connection_limits", "compare": true }, { "name": "moderation_ban", "compare": true },
 	]
 
 ## The step names, comma-joined — the payload of the `plan` line the runner prints
@@ -454,7 +454,7 @@ func run(root: Node, role: String) -> void:
 	await _step_reconnect_alive()
 	await _step_disconnect_evicts()
 	await _step_far_peers_simulated()
-	await _step_spawn_near_friend()
+	await preload("res://src/tests/net_harness_signs.gd").new().around_spawn_near_friend(self)   # Phase 351, around step 14
 	await _step_chunk_record_synced()
 	await _step_frontier_record_synced()
 	await _step_fold_carries_creatures()
@@ -473,6 +473,7 @@ func run(root: Node, role: String) -> void:
 	await preload("res://src/tests/net_harness_audio.gd").new().remote_footsteps(self)   # Phase 277
 	await preload("res://src/tests/net_harness_barber.gd").new().barber_color_synced(self)   # Phase 236
 	await preload("res://src/tests/net_harness_combat_xp.gd").new().combat_xp_synced(self)   # Phase 340
+	await preload("res://src/tests/net_harness_ranged.gd").new().bow_shot_synced(self)   # Phase 343
 	await LateSteps.new().title_choice(self)
 	await LateSteps.new().creation_button_synced(self)
 	await _step_world_regen_synced()

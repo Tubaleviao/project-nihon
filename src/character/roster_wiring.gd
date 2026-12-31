@@ -136,6 +136,8 @@ func delete_character(id: String) -> void:
 		root._structures.release_owner(id, clan)
 	if root._chests != null:
 		root._chests.release_owner(id, clan)
+	if root._signs != null:
+		root._signs.release_owner(id)
 	root._registry.accounts.drop_character(id)
 	if root._persistence != null:
 		root._persistence.delete_player(id)

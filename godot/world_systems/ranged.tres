@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/ranged.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+rules = {"ammo":"Arrow","bows":{"AethermiteBow":{"drawSeconds":0.8,"speedMps":45,"rangeM":72,"damageMultiplier":1.2,"gravityMps2":9.8}},"minIntervalSeconds":0.6,"maxLivePerShooter":4,"maxLive":64,"aim":{"spreadDeg":1,"apprenticeBonus":0.1,"windThresholdKmh":20,"windFactor":0.1,"critChance":0.05,"expertStationaryCrit":0.1},"xp":{"hit":3,"kill":12,"maxHitsPerTarget":6},"windByWeather":{"clear":8,"rain":22,"storm":45,"blizzard":40,"fog":4,"ash_fall":18,"electrical_storm":35,"void_storm":30}}
+description = "Bows: the host simulates each arrow from the shooter, along gravity, to the first body or ground it meets."
+tags = ["world-system"]

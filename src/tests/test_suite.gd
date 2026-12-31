@@ -21,6 +21,9 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/unreadable_world_tests.gd",
 	"res://src/tests/suites/profile_host_tests.gd",
 	"res://src/tests/suites/friends_list_tests.gd",
+	"res://src/tests/suites/social_tests.gd",   # Phase 345
+	"res://src/tests/suites/sign_tests.gd",   # Phase 351
+	"res://src/tests/suites/ranged_tests.gd",   # Phase 343
 	"res://src/tests/suites/character_look_tests.gd",
 	"res://src/tests/suites/boulders_tests.gd",
 	"res://src/tests/suites/roads_tests.gd",

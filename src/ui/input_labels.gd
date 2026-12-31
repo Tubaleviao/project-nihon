@@ -78,7 +78,7 @@ static func controls_rows() -> Array:
 const CATEGORIES := ["move", "world", "interface"]
 const CATEGORY_OF := {
 	"move": "move", "jump": "move", "look": "move", "zoom": "move", "mount": "move",
-	"attack": "world", "mine": "world", "shovel_mode": "world", "place": "world", "next_block": "world",
+	"attack": "world", "bow": "world", "mine": "world", "shovel_mode": "world", "place": "world", "next_block": "world",
 	"station": "world", "tame": "world", "interact": "world", "chest": "world",
 }
 
@@ -92,6 +92,7 @@ static func _controls_rows_raw() -> Array:
 		{"action": "hotbar_expand", "keys": "▴", "desc": I18n.t("controls.row5"), "mouse": 0},
 		{"action": "drag", "keys": I18n.t("controls.key.drag"), "desc": I18n.t("controls.row6"), "mouse": 0},
 		{"action": "attack", "keys": "", "desc": I18n.t("controls.row7"), "mouse": MOUSE_BUTTON_LEFT},
+		{"action": "bow", "keys": I18n.t("controls.key.hold"), "desc": I18n.t("controls.row22"), "mouse": MOUSE_BUTTON_LEFT},   # Phase 343
 		{"action": "mine", "keys": "Shift +", "desc": I18n.t("controls.row8"), "mouse": MOUSE_BUTTON_LEFT},
 		{"action": "shovel_mode", "keys": key_name(KEY_N), "desc": I18n.t("controls.row21"), "mouse": 0},   # Phase 301 (`ShovelMode.KEY`)
 		{"action": "place", "keys": "", "desc": I18n.t("controls.row9"), "mouse": MOUSE_BUTTON_MIDDLE},

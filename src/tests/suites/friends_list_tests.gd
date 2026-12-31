@@ -103,7 +103,7 @@ func _test_migration() -> void:
 	reg.apply_player_data("p_old", old)
 	assert_eq(reg.get_record("p_old").get("friends", null), [], "a version-1 record has no friends")
 	assert_eq(float(reg.get_record("p_old").get("last_seen", -1.0)), 0.0, "and was never seen leaving")
-	assert_eq(int(reg.get_player_data("p_old")["record_version"]), 2, "it is written back as version 2")
+	assert_eq(int(reg.get_player_data("p_old")["record_version"]), RecordSanitize.RECORD_VERSION, "it is written back at the current version")
 	var m := RecordSanitize.migrate_record({ "record_version": 2, "player_id": "x",
 			"friends": ["b", "b", "x", "bad id!", 7, "a"], "last_seen": -5 })
 	assert_eq(m["friends"], ["a", "b"], "a version-2 list is kept, deduplicated, without self or junk")

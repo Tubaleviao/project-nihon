@@ -28,7 +28,7 @@ const TYPES := ["bake_request", "player_moved", "craft_intent", "repair_intent",
 	"work_start_intent", "work_cancel_intent", "market_list_intent", "market_buy_intent", "proposal_submit_intent",
 	"proposal_vote_intent", "proposal_supersede_intent", "trade_start_intent", "trade_propose_intent",
 	"trade_accept_intent", "trade_reject_intent", "friend_request_intent", "friend_answer_intent",
-	"friend_remove_intent", "friends_list_intent", "use_item_intent"]
+	"friend_remove_intent", "friends_list_intent", "block_intent", "sign_intent", "bow_intent", "use_item_intent"]
 
 ## The deadlines in force (the net harness shortens the first).
 var handshake_seconds := HANDSHAKE_SECONDS

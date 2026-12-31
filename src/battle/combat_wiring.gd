@@ -570,6 +570,8 @@ func _on_combat_hit_resolved(attacker_id: String, defender_id: String, outcome: 
 func _grant_combat_xp(attacker_id: String, defender_id: String, outcome: String) -> void:
 	if outcome == "miss" or outcome == "swing" or root._registry == null:
 		return
+	if root._battle != null and root._battle.resolving_shot:
+		return   # Phase 343: an arrow grows Archery where it is shot (RangedWiring), whatever is in hand by now
 	if BattleSlice.is_player_target(defender_id):
 		if not is_creature_attacker(attacker_id, root._creature):
 			return   # a player's hit on a player grows nothing

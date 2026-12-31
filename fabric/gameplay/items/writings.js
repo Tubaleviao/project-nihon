@@ -12,13 +12,13 @@ const RUNE = {
   TechConcrete: 'Concrete', TechSteel: 'Steel', TechLeyframe: 'Leyframe',
   RecipeBed: 'Grass', RecipeChest: 'Ferrite', RecipeDoor: 'Thornwood', RecipeHearth: 'Ashite',
   RecipeWaystone: 'Lumenfite', RecipeCarpentryBench: 'Soil', RecipeForge: 'Steel', RecipeMasonryBench: 'Concrete', RecipeWritingStation: 'Duskfiber', RecipeStylistBench: 'Ashite',
-  RecipeAlchemyBench: 'Aethermite', RecipeMasterForge: 'Veilsteel', RecipeArcaneForge: 'Leyframe', RecipeVoidShieldedWorkshop: 'Voidite',
+  RecipeAlchemyBench: 'Aethermite', RecipeMasterForge: 'Veilsteel', RecipeArcaneForge: 'Leyframe', RecipeVoidShieldedWorkshop: 'Voidite', RecipeSign: 'Thornwood',
   palisade: 'Duskfiber', storehouse: 'Veilsteel', workshop: 'Aethermite', watchtower: 'Lumenfite',
 }
 // Phase 268 — the station blueprints added with the station items sit on a Snow slab, so their runes only need
 // to differ from each other (there are more blueprints than materials).
 const SNOW_SLAB = new Set(['RecipeWaystone', 'RecipeCarpentryBench', 'RecipeForge', 'RecipeMasonryBench', 'RecipeAlchemyBench', 'RecipeWritingStation', 'RecipeStylistBench',
-  'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop'])
+  'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop', 'RecipeSign'])
 const lookOf = (writing, teaches) => ({ slab: SNOW_SLAB.has(teaches) ? 'Snow' : SLAB[writing], rune: RUNE[teaches] })
 const KIND_TEXT = { technology: 'the technology', station: 'how to build the station of', project: 'the settlement project' }
 

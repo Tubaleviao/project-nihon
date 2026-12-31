@@ -61,6 +61,8 @@ const CHANNEL_SYSTEM := "system"
 ## echo ("whisper_to", the recipient's name).
 const CHANNEL_WHISPER := "whisper"
 const CHANNEL_WHISPER_TO := "whisper_to"
+## Phase 345 — a letter written while the reader was away (`msg` holds its send time).
+const CHANNEL_LETTER := "letter"
 ## Phase 204 — the private-message window: at most `Clan.messages.perMinute` per sender in any minute.
 const PRIVATE_WINDOW_SEC := 60.0
 ## The sender of a `/say` announcement; the client shows it translated.
@@ -69,6 +71,8 @@ const SERVER_SENDER := "Server"
 ## Set by game_root.
 var player_registry: Node = null
 var player_slice: Node = null
+## Phase 345 — the host's blocking and letters (`SocialSlice`); null in a rig without one.
+var social: Node = null
 var inventory_slice: Node = null
 ## Phase 128 — the host's weather, for the admin `/weather` override.
 var weather_slice: Node = null
@@ -114,6 +118,7 @@ func _ready() -> void:
 	GameBus.chat_posted.connect(_on_chat_posted)
 	GameBus.chat_compose_requested.connect(open_input)
 	GameBus.system_message.connect(_on_system_message)
+	GameBus.letters_delivered.connect(_on_letters)
 	GameBus.items_gathered.connect(_on_items_gathered)
 	GameBus.locale_changed.connect(_on_locale_changed)
 	GameBus.player_left.connect(_on_player_left)
@@ -236,7 +241,7 @@ func handle_intent(text: String, player_id: String) -> void:
 	if (not is_cmd or str(ChatCommands.parse(clean)["name"]) == ChatCommands.MSG_NAME) and moderation.silenced(speaker):
 		return
 	if not is_cmd:
-		_post(CHANNEL_CHAT, _name_of(speaker), clean, "")
+		_say_plain(speaker, clean)
 		return
 	var parsed := ChatCommands.parse(clean)
 	var cmd: String = parsed["name"]
@@ -285,10 +290,23 @@ func handle_intent(text: String, player_id: String) -> void:
 			_cmd_regen(speaker, args)
 		"backup":
 			GameBus.backup_requested.emit(speaker)   # Phase 347 — PersistenceWiring takes the snapshot
+		"clearsign":
+			GameBus.sign_clear_requested.emit(speaker)   # Phase 351 — SignWiring clears the nearest one and logs it
 		"kick", "ban", "unban", "mute", "unmute", "bans", "mutes":
 			moderation.run(cmd, speaker, args)
 		_:
 			pass
+
+## Phase 345 — plain chat reaches everyone; when someone online blocks the speaker it goes to each of the others
+## alone, so the blocker's peer is never sent the line.
+func _say_plain(speaker: String, text: String) -> void:
+	var others: Array = _online_ids()
+	var hearers: Array = others if social == null else others.filter(func(pid: Variant) -> bool: return not social.is_blocked(str(pid), speaker))
+	if hearers.size() == others.size():
+		_post(CHANNEL_CHAT, _name_of(speaker), text, "")
+		return
+	for pid in hearers:
+		_post(CHANNEL_CHAT, _name_of(speaker), text, str(pid))
 
 ## Spend one token of `speaker`'s bucket (plain chat and non-admin commands). False (and the line is dropped) when it is empty; the
 ## player is told to slow down at most once per `SLOW_DOWN_NOTICE_SEC`.
@@ -382,6 +400,15 @@ func _cmd_msg(speaker: String, args: Array) -> void:
 		if target != "":
 			used = n
 			break
+	var away := false
+	if target == "" and social != null:
+		# Phase 345 — nobody online by that name: an offline friend gets a letter.
+		for n in range(mini(3, args.size() - 1), 0, -1):
+			target = social.offline_friend(speaker, " ".join(PackedStringArray(args.slice(0, n))))
+			if target != "":
+				used = n
+				away = true
+				break
 	if target == "":
 		_reply(speaker, "chat.no_player", [str(args[0])])
 		return
@@ -395,6 +422,13 @@ func _cmd_msg(speaker: String, args: Array) -> void:
 	var text := " ".join(rest).left(int(r["maxLength"]))
 	if not _take_private(speaker, int(r["perMinute"])):
 		_reply(speaker, "chat.msg_slow", [int(r["perMinute"])])
+		return
+	if away:
+		var why: String = social.send_letter(speaker, target, text)
+		_reply(speaker, why if why != "" else "social.letter.sent", [] if why != "" else [_name_of(target)])
+		return
+	if social != null and social.is_blocked(target, speaker):
+		_reply(speaker, "social.refused.unavailable")
 		return
 	_post(CHANNEL_WHISPER, _name_of(speaker), text, target)
 	_post(CHANNEL_WHISPER_TO, _name_of(target), text, speaker)
@@ -893,6 +927,11 @@ func _on_system_message(key: String, args: Array, target_id: String) -> void:
 		return
 	_add_msg(I18n.sanitize_msg(key, args))
 
+## Phase 345 — letters that waited for this player, as chat lines in its own locale.
+func _on_letters(rows: Array) -> void:
+	for r: Dictionary in rows:
+		_add_line(CHANNEL_LETTER, str(r["name"]), str(r["text"]), { "at": int(r["at"]) })
+
 ## Phase 372 — what this machine's own player gathered, one line per work, unless the setting is off.
 func _on_items_gathered(player_id: String, _work: String, items: Dictionary, dropped: Dictionary) -> void:
 	if Gathered.is_local(player_id, player_registry) and bool(GameSettings.get_value("gather_lines")):
@@ -1002,6 +1041,9 @@ func _refresh_log() -> void:
 
 static func _format_line(line: Dictionary) -> String:
 	var msg: Dictionary = line.get("msg", {})
+	if str(line["channel"]) == CHANNEL_LETTER:
+		var from := I18n.t("chat.letter_from", [str(line["sender"]), I18n.date_time(int(msg.get("at", 0)))])
+		return "[color=#e8c58a]%s[/color] %s" % [from.replace("[", "[lb]"), str(line["text"]).replace("[", "[lb]")]
 	var body := (I18n.render(msg) if not msg.is_empty() else str(line["text"])).replace("[", "[lb]")
 	var is_server: bool = str(line["channel"]) == CHANNEL_ANNOUNCE and str(line["sender"]) == SERVER_SENDER
 	var sender := (I18n.t("chat.sender.server") if is_server else str(line["sender"])).replace("[", "[lb]")

@@ -819,6 +819,7 @@ func on_own_state_synced(data: Dictionary) -> void:
 		root._settlements.apply_view(data["settlement_view"])
 	root._structure_wiring.apply_circle_view(data)
 	root._chest_wiring.apply_own_view(data)
+	root._sign_wiring.apply_own_view(data)   # Phase 351
 	root._station_wiring.apply_own_view(data)   # Phase 268 — the station this player placed
 	if "_vehicle_wiring" in root and root._vehicle_wiring != null:
 		root._vehicle_wiring.apply_own_view(data)   # Phase 234 — this player's vehicle result

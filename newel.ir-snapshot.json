@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:33faabe0b5388c051b45efd7adc3aade96441db4d181aaaa63233e0170012197",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -30682,6 +30682,293 @@
         "pii": [],
         "gdpr": {}
       },
+      "Sign": {
+        "name": "Sign",
+        "tags": [
+          "item",
+          "station"
+        ],
+        "description": "A plank board on a thornwood post. Its owner writes a few short lines on it; anyone near reads them.",
+        "goal": "Leave words in the world for others (Phase 351)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per sign",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 4
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "False; one sign per slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "sign",
+              "parts": {
+                "board": "Thornwood",
+                "post": "Thornwood"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "plank": {
+            "name": "plank",
+            "kind": "hasOne",
+            "target": "ThornwoodPlank"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A sign does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a sign"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-join a worn sign at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a sign"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a sign"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a sign"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Arrow": {
+        "name": "Arrow",
+        "tags": [
+          "item"
+        ],
+        "description": "A straight branch with a knapped stone point. A bow looses one at a time, and it is not recovered.",
+        "goal": "What a bow shoots (Phase 343)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per arrow",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.08
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; arrows stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "arrow",
+              "parts": {
+                "shaft": "Thornwood",
+                "head": "Ashite"
+              },
+              "scale": 1
+            }
+          }
+        },
+        "relations": {
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          },
+          "ashite": {
+            "name": "ashite",
+            "kind": "hasOne",
+            "target": "Ashite"
+          }
+        },
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "CarpentryBench": {
         "name": "CarpentryBench",
         "tags": [
@@ -39767,6 +40054,244 @@
         "pii": [],
         "gdpr": {}
       },
+      "BlueprintRecipeSign": {
+        "name": "BlueprintRecipeSign",
+        "tags": [
+          "item",
+          "writing"
+        ],
+        "description": "A blueprint that teaches how to build the station of RecipeSign. Reading it teaches it and keeps it, so it can be read again or lent.",
+        "goal": "Research shared by writing, never through a clan (ResearchSharedByWriting, Phase 209)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per blueprint",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; copies of one writing stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "writing": {
+            "name": "writing",
+            "type": "string",
+            "description": "The writing rule it follows (GameData.WRITINGS)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Blueprint"
+          },
+          "teaches": {
+            "name": "teaches",
+            "type": "string",
+            "description": "The technology, recipe or project key it teaches",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "RecipeSign"
+          },
+          "teachesKind": {
+            "name": "teachesKind",
+            "type": "string",
+            "description": "technology, station or project",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "station"
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "tablet",
+              "parts": {
+                "slab": "Snow",
+                "rune": "Thornwood"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Binding integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "snow": {
+            "name": "snow",
+            "kind": "hasOne",
+            "target": "Snow"
+          },
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A blueprint does not wear while carried or read",
+            "rules": [
+              "Reading never consumes or wears it"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-bind a worn blueprint at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "BlueprintPalisade": {
         "name": "BlueprintPalisade",
         "tags": [
@@ -46151,6 +46676,213 @@
         "pii": [],
         "gdpr": {}
       },
+      "RecipeSign": {
+        "name": "RecipeSign",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Nail two thornwood planks into a board on a post, at a carpentry bench.",
+        "goal": "words left in the world: a gate name, a road sign, a shop board",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "ThornwoodPlank",
+                  "quantity": 2
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Sign",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputThornwoodPlank": {
+            "name": "inputThornwoodPlank",
+            "kind": "hasOne",
+            "target": "ThornwoodPlank"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Sign"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make a sign from planks",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Needs a carpentry bench"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeArrow": {
+        "name": "RecipeArrow",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Point branches with knapped stone at a carpentry bench.",
+        "goal": "ammunition for a bow",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "Branch",
+                  "quantity": 2
+                },
+                {
+                  "item": "LooseStone",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Arrow",
+                  "quantity": 4
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputBranch": {
+            "name": "inputBranch",
+            "kind": "hasOne",
+            "target": "Branch"
+          },
+          "inputLooseStone": {
+            "name": "inputLooseStone",
+            "kind": "hasOne",
+            "target": "LooseStone"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Arrow"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Make arrows from branches and a stone",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Needs a carpentry bench"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "RecipeStoneAxe": {
         "name": "RecipeStoneAxe",
         "tags": [
@@ -49065,6 +49797,8 @@
                 "RecipeBed",
                 "RecipeChest",
                 "RecipeDoor",
+                "RecipeSign",
+                "RecipeArrow",
                 "RecipeRaft",
                 "RecipeWoodenRod",
                 "RecipeStoneHoe",
@@ -49113,6 +49847,16 @@
             "name": "unlocksRecipeDoor",
             "kind": "hasOne",
             "target": "RecipeDoor"
+          },
+          "unlocksRecipeArrow": {
+            "name": "unlocksRecipeArrow",
+            "kind": "hasOne",
+            "target": "RecipeArrow"
+          },
+          "unlocksRecipeSign": {
+            "name": "unlocksRecipeSign",
+            "kind": "hasOne",
+            "target": "RecipeSign"
           },
           "unlocksRecipeRaft": {
             "name": "unlocksRecipeRaft",
@@ -52911,6 +53655,7 @@
                 },
                 "bareHands": "Unarmed",
                 "shield": "Shieldcraft",
+                "bow": "Archery",
                 "hit": 3,
                 "kill": 12,
                 "shieldHit": 3,
@@ -53122,10 +53867,6 @@
             "primaryKey": false,
             "pii": false,
             "defaultValue": {
-              "Archery": {
-                "reason": "bows shoot no arrows yet",
-                "phase": 343
-              },
               "Cartography": {
                 "reason": "the explored set is client-only",
                 "phase": 342
@@ -56604,6 +57345,158 @@
         "pii": [],
         "gdpr": {}
       },
+      "Social": {
+        "name": "Social",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Blocking and letters: a player stops another from whispering, trading with or befriending them without the blocked player being told, and friends leave each other short letters that arrive on the next join.",
+        "goal": "Give players their own defence against a nuisance and keep a friend reachable while away (Phase 345)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "block": {
+            "name": "block",
+            "type": "json",
+            "description": "{ maxBlocked }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "maxBlocked": 200
+            }
+          },
+          "letters": {
+            "name": "letters",
+            "type": "json",
+            "description": "{ maxPerRecipient, maxPerSender, maxLength, ttlSeconds, friendsOnly }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "maxPerRecipient": 20,
+              "maxPerSender": 5,
+              "maxLength": 280,
+              "ttlSeconds": 1209600,
+              "friendsOnly": true
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Signs": {
+        "name": "Signs",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Signs: a placed board with a short text its owner writes and everyone near can read.",
+        "goal": "Let a settlement name itself, a road say where it goes and a shop say what it sells (Phase 351)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "rules": {
+            "name": "rules",
+            "type": "json",
+            "description": "{ stationType, placementItem, maxLines, maxCharsPerLine, editsPerMinute, reachMetres, labelMetres }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "stationType": "sign",
+              "placementItem": "Sign",
+              "maxLines": 4,
+              "maxCharsPerLine": 24,
+              "editsPerMinute": 6,
+              "reachMetres": 3,
+              "labelMetres": 24
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Ranged": {
+        "name": "Ranged",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Bows: the host simulates each arrow from the shooter, along gravity, to the first body or ground it meets.",
+        "goal": "Ranged combat that teaches Archery (Phase 343)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "rules": {
+            "name": "rules",
+            "type": "json",
+            "description": "{ ammo, bows, minIntervalSeconds, maxLivePerShooter, maxLive, aim, xp, windByWeather }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "ammo": "Arrow",
+              "bows": {
+                "AethermiteBow": {
+                  "drawSeconds": 0.8,
+                  "speedMps": 45,
+                  "rangeM": 72,
+                  "damageMultiplier": 1.2,
+                  "gravityMps2": 9.8
+                }
+              },
+              "minIntervalSeconds": 0.6,
+              "maxLivePerShooter": 4,
+              "maxLive": 64,
+              "aim": {
+                "spreadDeg": 1,
+                "apprenticeBonus": 0.1,
+                "windThresholdKmh": 20,
+                "windFactor": 0.1,
+                "critChance": 0.05,
+                "expertStationaryCrit": 0.1
+              },
+              "xp": {
+                "hit": 3,
+                "kill": 12,
+                "maxHitsPerTarget": 6
+              },
+              "windByWeather": {
+                "clear": 8,
+                "rain": 22,
+                "storm": 45,
+                "blizzard": 40,
+                "fog": 4,
+                "ash_fall": 18,
+                "electrical_storm": 35,
+                "void_storm": 30
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "Vehicles": {
         "name": "Vehicles",
         "tags": [
@@ -57776,6 +58669,9 @@
                 },
                 "door": {
                   "placementItem": "Door"
+                },
+                "sign": {
+                  "placementItem": "Sign"
                 }
               }
             }
@@ -58072,6 +58968,26 @@
                 "pitchJitter": 0.05,
                 "loop": false
               },
+              "combat.bow_fire": {
+                "key": "sounds/sfx/world/bow_fire",
+                "bus": "Effects",
+                "spatial": "3d",
+                "variants": 2,
+                "volumeDb": -6,
+                "pitchJitter": 0.05,
+                "loop": false,
+                "maxDistance": 40
+              },
+              "combat.arrow_hit": {
+                "key": "sounds/sfx/world/arrow_hit",
+                "bus": "Effects",
+                "spatial": "3d",
+                "variants": 2,
+                "volumeDb": -5,
+                "pitchJitter": 0.06,
+                "loop": false,
+                "maxDistance": 40
+              },
               "item.StonePick.hit": {
                 "key": "sounds/sfx/items/StonePick/hit",
                 "bus": "Effects",
@@ -58181,6 +59097,14 @@
               "world.drink": [
                 "sounds/sfx/world/drink_01.ogg.raw",
                 "sounds/sfx/world/drink_02.ogg.raw"
+              ],
+              "combat.bow_fire": [
+                "sounds/sfx/world/bow_fire_01.ogg.raw",
+                "sounds/sfx/world/bow_fire_02.ogg.raw"
+              ],
+              "combat.arrow_hit": [
+                "sounds/sfx/world/arrow_hit_01.ogg.raw",
+                "sounds/sfx/world/arrow_hit_02.ogg.raw"
               ],
               "item.StonePick.hit": [
                 "sounds/sfx/items/StonePick/hit_01.ogg.raw",
@@ -65312,7 +66236,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "Several characters per player (Phase 226). The player is the account that connects; a character is who walks the world. A player keeps up to 4 characters on a server, picked from a list after choosing a world or joining a server. A new character starts from scratch: no items, base attributes, no skills, research, books or clan, and nothing from the player's other characters. Names are unique on the server across every character. Deleting a character asks for its name typed out; its structures go to its clan, or become ownerless when it had none. The character owns: characterId, body, name, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skills, skillXp, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed, friends, lastSeen. The player owns: friendCode, settings, admin, lastCharacter.",
+        "description": "Several characters per player (Phase 226). The player is the account that connects; a character is who walks the world. A player keeps up to 4 characters on a server, picked from a list after choosing a world or joining a server. A new character starts from scratch: no items, base attributes, no skills, research, books or clan, and nothing from the player's other characters. Names are unique on the server across every character. Deleting a character asks for its name typed out; its structures go to its clan, or become ownerless when it had none. The character owns: characterId, body, name, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skills, skillXp, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed, friends, lastSeen, blocked, letters. The player owns: friendCode, settings, admin, lastCharacter.",
         "goal": "A player can start over as someone new without losing the character they already have",
         "fields": {
           "id": {
@@ -65359,6 +66283,8 @@
               "spawnBed": "character",
               "friends": "character",
               "lastSeen": "character",
+              "blocked": "character",
+              "letters": "character",
               "friendCode": "player",
               "settings": "player",
               "admin": "player",
@@ -65440,7 +66366,9 @@
               "inventory_durability": "inventory",
               "record_version": "characterId",
               "friends": "friends",
-              "last_seen": "lastSeen"
+              "last_seen": "lastSeen",
+              "blocked": "blocked",
+              "letters": "letters"
             }
           },
           "worldKeys": {
@@ -65598,7 +66526,7 @@
         "tags": [
           "world-system"
         ],
-        "description": "What of a character travels between worlds (Phase 227; runtime Phase 230). Only knowledge moves, and only as evidence the host can verify. Portable: body, name, skills, skillXp. World-bound: characterId, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed, friends, lastSeen. Skill XP travels only in progress deltas signed by the host that counted it, never as a total the client holds; name and appearance are presented by the client. A world's import policy decides which deltas it adds: local (the default; every character starts from scratch), trusted (deltas signed by listed host keys) or open (deltas signed by any host; never the default). An import is bounded: at most 256 deltas and 262144 bytes, 1000 XP per skill per delta, 5000 XP per key per day and 6 imports per key per hour. Skills stay capped by the gear (GearTiers, Phase 229), so an imported master still climbs the new world's gear ladder.",
+        "description": "What of a character travels between worlds (Phase 227; runtime Phase 230). Only knowledge moves, and only as evidence the host can verify. Portable: body, name, skills, skillXp. World-bound: characterId, hp, position, spawnPoint, statusEffects, attributes, attributeGrowth, inventory, equipment, skillFocus, digRemainder, professions, titles, cooldowns, craftCounter, research, booksLearned, tamingFlags, companions, waystones, clanMembership, ownedStructures, spawnBed, friends, lastSeen, blocked, letters. Skill XP travels only in progress deltas signed by the host that counted it, never as a total the client holds; name and appearance are presented by the client. A world's import policy decides which deltas it adds: local (the default; every character starts from scratch), trusted (deltas signed by listed host keys) or open (deltas signed by any host; never the default). An import is bounded: at most 256 deltas and 262144 bytes, 1000 XP per skill per delta, 5000 XP per key per day and 6 imports per key per hour. Skills stay capped by the gear (GearTiers, Phase 229), so an imported master still climbs the new world's gear ladder.",
         "goal": "A character can level up in a friend's world and keep that progress at home, without one world flooding another's economy",
         "fields": {
           "id": {
@@ -65644,7 +66572,9 @@
               "ownedStructures": "world_bound",
               "spawnBed": "world_bound",
               "friends": "world_bound",
-              "lastSeen": "world_bound"
+              "lastSeen": "world_bound",
+              "blocked": "world_bound",
+              "letters": "world_bound"
             }
           },
           "importPolicies": {

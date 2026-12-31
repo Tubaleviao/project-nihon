@@ -29,3 +29,13 @@ it goes, and a shop cannot say what it sells. A sign is the smallest piece of th
 - Net harness step: a client places a sign and writes on it; the second client receives the text; the second client's
   edit of the first client's sign is refused.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Built
+
+- `fabric/gameplay/signs.js` (`Signs`, `tools/check_signs.js` in CI): 4 lines of 24 characters, 6 edits a minute,
+  3 m reach, text drawn within 24 m. The `Sign` item (2 thornwood planks at a carpentry bench) is placed through the
+  station path; its blueprint is `BlueprintRecipeSign`. Signs stand on the ground; wall mounting is not built.
+- `src/world/sign_slice.gd` / `sign_wiring.gd`: owner or clan (structure ownership), reach, length, rate and the muted
+  rule are the host's; texts are saved with the world. `/clearsign` empties the nearest written sign and writes the
+  moderation audit log (Phase 344 had landed, so nothing is skipped).
+- Net harness steps `sign_written` and `sign_read_by_another`, either side of `spawn_near_friend`.

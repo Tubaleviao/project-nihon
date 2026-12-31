@@ -151,6 +151,8 @@ func owned_count(pid: String) -> int:
 ## Phase 391 — a chest's or door's own answer to a pick-up (`ChestSlice.pickup_refusal`: a clan's belongs to the
 ## clan, not its placer), or null for a station that is neither.
 func _lock_refusal(station_id: String, pid: String) -> Variant:
+	if root._signs != null and root._signs.has(station_id):   # Phase 351: a clan's sign is the clan's
+		return root._signs.pickup_refusal(pid, station_id)
 	if root._chests == null or not root._chests.has_lock(station_id):
 		return null
 	return root._chests.pickup_refusal(pid, station_id)

@@ -763,6 +763,11 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 336 — this player's own friends list (the host sends it to the owner's peer alone); rows are
 			# re-validated and bounded by FriendSlice.sanitize_rows.
 			GameBus.friends_list_synced.emit(sl.FriendSlice.sanitize_rows(payload.get("list", [])))
+		"blocked_list":
+			# Phase 345 — this player's own block list; letters that waited for it.
+			GameBus.blocked_list_synced.emit(sl.FriendSlice.SocialSlice.sanitize_rows(payload.get("list", [])))
+		"letters":
+			GameBus.letters_delivered.emit(sl.FriendSlice.SocialSlice.sanitize_letter_rows(payload.get("list", [])))
 		"friend_presence":
 			GameBus.friend_presence_changed.emit(str(payload.get("name", "")).left(64), bool(payload.get("online", false)))
 		"system_message":

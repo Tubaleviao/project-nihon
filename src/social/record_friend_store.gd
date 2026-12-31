@@ -3,7 +3,7 @@ extends RefCounted
 ## `RecordSanitize.migrate_record`). Same methods as `FriendStore`.
 ##
 ## A loaded record (an online player, or one the registry still holds) is read from the registry; any other from disk,
-## once, into a bounded least-recently-used index of { friends, last_seen } (never the whole record). A pair
+## once, into a bounded least-recently-used index of { friends, blocked, last_seen } (never the whole record). A pair
 ## is written as one `PersistenceSlice.save_players_together` transaction, so both characters change or neither does. `before_write` runs first: it joins the threaded autosave, whose worker writes
 ## the same player files from a snapshot taken before this change.
 
@@ -15,7 +15,7 @@ const MAX_CACHED := 4096
 var registry: Node = null
 var persistence: Node = null
 var before_write: Callable = Callable()
-var _disk: Dictionary = {}   # player id -> { friends, last_seen } read from disk, least recently used first
+var _disk: Dictionary = {}   # player id -> { friends, blocked, last_seen } read from disk, least recently used first
 
 func _init(p_registry: Node = null, p_persistence: Node = null, p_before_write: Callable = Callable()) -> void:
 	registry = p_registry
@@ -30,23 +30,51 @@ func friends_of(party: String) -> Array:
 	return (_from_disk(party)["friends"] as Array).duplicate()
 
 func write_pair(a: String, la: Array, b: String, lb: Array) -> bool:
-	if not _valid() or a == "" or b == "" or a == b:
+	if a == b:
+		return false
+	return write_fields({ a: { "friends": la }, b: { "friends": lb } })
+
+## Phase 345 — the ids `party` blocks; read like `friends_of`.
+func blocked_of(party: String) -> Array:
+	if party == "":
+		return []
+	if _loaded(party):
+		return RecordSanitize.sanitize_friends(registry.get_record(party).get("blocked", []), party)
+	return (_from_disk(party)["blocked"] as Array).duplicate()
+
+## Phase 345 — the mailbox. Never indexed: it is read only to add a letter or to deliver.
+func letters_of(party: String) -> Array:
+	if party == "":
+		return []
+	if _loaded(party):
+		return RecordSanitize.sanitize_letters(registry.get_record(party).get("letters", []))
+	if persistence == null or not is_instance_valid(persistence):
+		return []
+	return RecordSanitize.sanitize_letters(persistence.load_player(party).get("letters", []))
+
+## Phase 336/345 — set `friends`, `blocked` or `letters` on several records as one transaction.
+func write_fields(changes: Dictionary) -> bool:
+	if not _valid() or changes.is_empty():
 		return false
 	if before_write.is_valid():
 		before_write.call()
 	var records := {}
-	for pair in [[a, la], [b, lb]]:
-		var data := _record_to_write(str(pair[0]))
+	for pid: String in changes:
+		var data := _record_to_write(pid) if pid != "" else {}
 		if data.is_empty():
 			return false
-		data["friends"] = RecordSanitize.sanitize_friends(pair[1], str(pair[0]))
-		records[str(pair[0])] = data
+		var fields: Dictionary = changes[pid]
+		for k: String in fields:
+			data[k] = RecordSanitize.sanitize_letters(fields[k]) if k == "letters" else RecordSanitize.sanitize_friends(fields[k], pid)
+		records[pid] = data
 	if int(persistence.save_players_together(records)) != OK:
 		return false
 	for pid: String in records:
 		if registry.has_player(pid):
-			registry.get_record(pid)["friends"] = (records[pid]["friends"] as Array).duplicate()
+			for k: String in changes[pid]:
+				registry.get_record(pid)[k] = (records[pid][k] as Array).duplicate(true)
 		_remember(pid, { "friends": (records[pid]["friends"] as Array).duplicate(),
+				"blocked": (records[pid]["blocked"] as Array).duplicate(),
 				"last_seen": float(records[pid].get("last_seen", 0.0)) })
 	return true
 
@@ -79,6 +107,7 @@ func note_online(party: String, online: bool, _unix: float = -1.0) -> void:
 	if not online and _loaded(party):
 		var rec: Dictionary = registry.get_record(party)
 		_remember(party, { "friends": RecordSanitize.sanitize_friends(rec.get("friends", []), party),
+				"blocked": RecordSanitize.sanitize_friends(rec.get("blocked", []), party),
 				"last_seen": float(rec.get("last_seen", 0.0)) })
 
 func _valid() -> bool:
@@ -105,12 +134,12 @@ func _from_disk(pid: String) -> Dictionary:
 		_disk.erase(pid)   # re-inserted last: the Dictionary's order is the recency order
 		_disk[pid] = hit
 		return hit
-	var entry := { "friends": [], "last_seen": 0.0 }
+	var entry := { "friends": [], "blocked": [], "last_seen": 0.0 }
 	if persistence != null and is_instance_valid(persistence):
 		var rec: Dictionary = persistence.load_player(pid)
 		if not rec.is_empty():
 			var m := RecordSanitize.migrate_record(rec)
-			entry = { "friends": m["friends"], "last_seen": float(m["last_seen"]) }
+			entry = { "friends": m["friends"], "blocked": m["blocked"], "last_seen": float(m["last_seen"]) }
 	_remember(pid, entry)
 	return entry
 

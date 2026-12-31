@@ -19,6 +19,8 @@ const PEER_PREFIX := RequestRules.PEER_PREFIX
 const FriendStore := preload("res://src/social/friend_store.gd")
 const RecordFriendStore := preload("res://src/social/record_friend_store.gd")
 const RecordSanitize := preload("res://src/persistence/record_sanitize.gd")
+const SocialSlice := preload("res://src/social/social_slice.gd")
+const BlockRules := preload("res://src/social/block_rules.gd")
 
 ## Phase 336 — seconds between two unfriend (or list) intents from one party; a faster one is refused.
 const INTENT_INTERVAL := 1.0
@@ -53,6 +55,11 @@ var store: RefCounted = FriendStore.new()
 
 ## Phase 336 — client and UI: the owner's list as last synced by the host (`list_for` rows).
 var synced_list: Array = []
+## Phase 345 — every online character id (set by `bind`).
+var online_fn: Callable = func() -> Array: return []
+
+## Phase 345 — blocking and letters.
+var social: Node = SocialSlice.new(self)
 
 var _requests: Dictionary = {}   # id -> { id, from, to, at }
 var _intent_at: Dictionary = {}   # party -> now_fn time of the last unfriend / list intent
@@ -60,6 +67,7 @@ var _next_id: int = 0
 var _bound: Array = []   # [signal, callable] pairs connected by bind()
 
 func _ready() -> void:
+	add_child(social)
 	GameBus.friend_request_intent.connect(_on_request_intent)
 	GameBus.friend_answer_intent.connect(_on_answer_intent)
 	GameBus.friend_remove_intent.connect(_on_remove_intent)
@@ -82,6 +90,8 @@ func request(from: String, to: String) -> Dictionary:
 		return _no("friend.refused.nobody")
 	if from == to:
 		return _no("friend.refused.self")
+	if social.between(from, to):
+		return _no(BlockRules.UNAVAILABLE)
 	if are_friends(from, to):
 		return _no("friend.refused.already")
 	for id in _requests:
@@ -220,6 +230,7 @@ func note_presence(party: String, online: bool) -> void:
 	if party == "":
 		return
 	store.note_online(party, online)
+	_resync_blockers(party)
 	for f: String in friends_of(party):
 		if not store.is_online(f):
 			continue
@@ -230,12 +241,28 @@ func note_presence(party: String, online: bool) -> void:
 			GameBus.friend_presence_notify.emit(f, _name(party), online)
 	if online:
 		sync_list(party)
+		social.sync_blocked(party)
+		social.deliver(party)
+
+## Phase 345 — the pending requests between `a` and `b`, either way, go (one of them blocked the other).
+func drop_between(a: String, b: String) -> void:
+	for id in _requests.keys():
+		var r: Dictionary = _requests[id]
+		if (r["from"] == a and r["to"] == b) or (r["from"] == b and r["to"] == a):
+			_requests.erase(id)
+
+## Phase 345 — a blocked player's peer changes with their connection: resync the lists that name them.
+func _resync_blockers(party: String) -> void:
+	for pid: String in online_fn.call():
+		if pid != party and store.blocked_of(pid).has(party):
+			social.sync_blocked(pid)
 
 ## Client or host UI: ask for the own list again (opening the Friends window). The host answers at once; a client
 ## asks the host, which rate-limits it.
 func refresh_own() -> void:
 	if is_authoritative:
 		sync_list("player")
+		social.sync_blocked("player")
 	else:
 		GameBus.friends_list_intent.emit("player")
 
@@ -325,6 +352,7 @@ func _on_remove_intent(party: String, handle: String) -> void:
 func _on_list_intent(party: String) -> void:
 	if is_authoritative and not is_local.call(party) and _take_intent("list:" + _canon(party)):
 		sync_list(party)
+		social.sync_blocked(party)
 
 ## Client and host UI: keep the last list the host sent.
 func _on_list_synced(rows: Array) -> void:
@@ -355,6 +383,13 @@ func bind(player: Node, registry: Node, networking: Node) -> void:
 		var n: String = registry.character_name(pid)
 		return n if n != "" else str(registry.public_handle(pid))
 	handle_of = func(party: String) -> String: return str(registry.public_handle(party))
+	online_fn = func() -> Array:
+		if not registry.has_method("get_online_player_ids"):
+			return []
+		var ids: Array = registry.get_online_player_ids()
+		var local: String = str(registry.local_player_id)
+		return ids if local == "" or ids.has(local) else ids + [local]
+	social.bind(registry, networking)
 	local_id = func() -> String: return str(registry.local_player_id)
 	is_local = func(party: String) -> bool: return party == "player" or (party != "" and party == registry.local_player_id)
 	canon = func(party: String) -> String:

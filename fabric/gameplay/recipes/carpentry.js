@@ -320,6 +320,70 @@ module.exports = {
       },
     },
   }),
+  // ─── RecipeArrow ──────────────────────────────────────────────────────────
+  // Phase 343
+  RecipeArrow: defineEntity({
+    tags: ['recipe'],
+    description: 'Point branches with knapped stone at a carpentry bench.',
+    goal: 'ammunition for a bow',
+    fields: {
+      id:     { type: 'uuid', primaryKey: true },
+      domain: { type: 'enum', values: ['smithing', 'alchemy', 'arcane', 'carpentry'], description: 'Crafting station required' },
+      outputCount:  { type: 'integer', description: 'Number of output items produced per craft' },
+      recipe: recipeData({
+        domain: 'carpentry',
+        station: 'carpentry bench',
+        requiredTier: 'novice',
+        inputs: [{ item: 'Branch', quantity: 2 }, { item: 'LooseStone', quantity: 1 }],
+        outputs: [{ item: 'Arrow', quantity: 4 }],
+        skillGuards: [{ skill: 'Carpentry', tier: 'novice' }],
+      }),
+    },
+    relations: {
+      inputBranch: { name: 'inputBranch', kind: 'hasOne', target: 'Branch' },
+      inputLooseStone: { name: 'inputLooseStone', kind: 'hasOne', target: 'LooseStone' },
+      output: { name: 'output', kind: 'hasOne', target: 'Arrow' },
+    },
+    behaviors: {
+      craft: {
+        description: 'Make arrows from branches and a stone',
+        rules: ['Requires Carpentry: Novice', 'Needs a carpentry bench'],
+        auth: { roles: ['maintainer'] },
+      },
+    },
+  }),
+
+  // ─── RecipeSign ───────────────────────────────────────────────────────────
+  // Phase 351
+  RecipeSign: defineEntity({
+    tags: ['recipe'],
+    description: 'Nail two thornwood planks into a board on a post, at a carpentry bench.',
+    goal: 'words left in the world: a gate name, a road sign, a shop board',
+    fields: {
+      id:     { type: 'uuid', primaryKey: true },
+      domain: { type: 'enum', values: ['smithing', 'alchemy', 'arcane', 'carpentry'], description: 'Crafting station required' },
+      outputCount:  { type: 'integer', description: 'Number of output items produced per craft' },
+      recipe: recipeData({
+        domain: 'carpentry',
+        station: 'carpentry bench',
+        requiredTier: 'novice',
+        inputs: [{ item: 'ThornwoodPlank', quantity: 2 }],
+        outputs: [{ item: 'Sign', quantity: 1 }],
+        skillGuards: [{ skill: 'Carpentry', tier: 'novice' }],
+      }),
+    },
+    relations: {
+      inputThornwoodPlank: { name: 'inputThornwoodPlank', kind: 'hasOne', target: 'ThornwoodPlank' },
+      output: { name: 'output', kind: 'hasOne', target: 'Sign' },
+    },
+    behaviors: {
+      craft: {
+        description: 'Make a sign from planks',
+        rules: ['Requires Carpentry: Novice', 'Needs a carpentry bench'],
+        auth: { roles: ['maintainer'] },
+      },
+    },
+  }),
   // ─── RecipeCement ──────────────────────────────────────────────────────────
   // Phase 212 — a material above stone.
   RecipeCement: defineEntity({

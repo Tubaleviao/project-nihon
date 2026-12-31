@@ -9,6 +9,9 @@ extends RefCounted
 ##   note_online(party, online)          a party connected or left (the record store reads the registry instead)
 ##   is_loaded(party) -> bool            its record is in memory, so checking it lists the other side back is cheap
 ##   has_record(party) -> bool           the character still exists (a deleted one's id is pruned from lists)
+##   blocked_of(party) -> Array          the ids `party` blocks (Phase 345)
+##   letters_of(party) -> Array          the letters waiting for `party` (Phase 345)
+##   write_fields({ party: { friends | blocked | letters: Array } }) -> bool   all together, or nothing
 
 var _friends: Dictionary = {}    # party -> { other: true }
 var _seen: Dictionary = {}       # party -> unix seconds
@@ -22,10 +25,28 @@ func friends_of(party: String) -> Array:
 	return out
 
 func write_pair(a: String, la: Array, b: String, lb: Array) -> bool:
+	return write_fields({ a: { "friends": la }, b: { "friends": lb } })
+
+var _blocked: Dictionary = {}    # party -> Array
+var _letters: Dictionary = {}    # party -> Array
+
+func blocked_of(party: String) -> Array:
+	return (_blocked.get(party, []) as Array).duplicate()
+
+func letters_of(party: String) -> Array:
+	return (_letters.get(party, []) as Array).duplicate(true)
+
+func write_fields(changes: Dictionary) -> bool:
 	if fault.is_valid() and bool(fault.call()):
 		return false
-	_put(a, la)
-	_put(b, lb)
+	for party: String in changes:
+		var fields: Dictionary = changes[party]
+		if fields.has("friends"):
+			_put(party, fields["friends"])
+		if fields.has("blocked"):
+			_blocked[party] = (fields["blocked"] as Array).duplicate()
+		if fields.has("letters"):
+			_letters[party] = (fields["letters"] as Array).duplicate(true)
 	return true
 
 func is_loaded(_party: String) -> bool:

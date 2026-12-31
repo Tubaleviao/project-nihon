@@ -49,7 +49,7 @@ func _test_entries_and_close() -> void:
 	var m: RefCounted = ui.player_menu
 	m.open_for(7, Vector2(10, 10))
 	assert_true(m.is_open(), "the menu opens")
-	assert_eq(m.open_entries(), ["trade", "friend"], "exactly Trade, then Friend request")
+	assert_eq(m.open_entries(), ["trade", "friend", "block"], "Trade, Friend request, then Block")
 	ui.open_window("inventory")
 	assert_false(m.is_open(), "a window opening closes it")
 	ui.free()

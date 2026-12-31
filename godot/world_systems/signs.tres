@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/signs.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+rules = {"stationType":"sign","placementItem":"Sign","maxLines":4,"maxCharsPerLine":24,"editsPerMinute":6,"reachMetres":3,"labelMetres":24}
+description = "Signs: a placed board with a short text its owner writes and everyone near can read."
+tags = ["world-system"]

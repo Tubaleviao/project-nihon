@@ -180,6 +180,7 @@ static func granted_skills() -> Dictionary:
 		out[str(skill)] = true
 	out[str(c.get("bareHands", ""))] = true
 	out[str(c.get("shield", ""))] = true
+	out[str(c.get("bow", ""))] = true
 	out.erase("")
 	return out
 
@@ -204,4 +205,5 @@ static func combat_row(skill: String, xp: int) -> Dictionary:
 	var names: Array = (c.get("categories", {}) as Dictionary).values()
 	names.append(c.get("bareHands", ""))
 	names.append(c.get("shield", ""))
+	names.append(c.get("bow", ""))
 	return _row({ "skill": skill, "xp": xp }) if skill != "" and names.has(skill) else {}

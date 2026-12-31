@@ -75,6 +75,7 @@ const COMBAT = {
   categories: { sword: 'Swordsmanship', greatsword: 'Swordsmanship', knife: 'Swordsmanship' },
   bareHands: 'Unarmed',
   shield: 'Shieldcraft',
+  bow: 'Archery',   // Phase 343: an arrow that hits (the numbers are Ranged.xp)
   hit: 3,
   kill: 12,
   shieldHit: 3,
@@ -83,13 +84,12 @@ const COMBAT = {
   newcomerTier: 'novice',
 }
 const COMBAT_NUMBERS = ['hit', 'kill', 'shieldHit', 'maxHitsPerTarget']
-const COMBAT_FIELDS = ['categories', 'bareHands', 'shield', 'bands', 'newcomerTier', ...COMBAT_NUMBERS]
+const COMBAT_FIELDS = ['categories', 'bareHands', 'shield', 'bow', 'bands', 'newcomerTier', ...COMBAT_NUMBERS]
 
 // Phase 340 — the skill-XP source audit: every skill is granted by a row of WORK that the runtime wires, or is listed
 // here with why it is not yet and the phase meant to add its source (0 = no phase yet). A listed skill that gains a
 // source fails the suite until its row is removed, so a skill can never again be read but never earned.
 const SKILLS_WITHOUT_SOURCE = {
-  Archery:          { reason: 'bows shoot no arrows yet', phase: 343 },
   Cartography:      { reason: 'the explored set is client-only', phase: 342 },
   Navigation:       { reason: 'no driven distance is recorded', phase: 342 },
   Trade:            { reason: 'a completed trade grants nothing', phase: 342 },
@@ -211,7 +211,7 @@ function combatProblems(c, refs) {
     else if (!combat.includes(skill)) p.push(`WorkSkills.combat.categories.${cat}: "${skill}" is not a combat skill`)
     if ((refs.equipmentCategories || []).length && !refs.equipmentCategories.includes(cat)) p.push(`WorkSkills.combat.categories.${cat} is not an equipment category`)
   }
-  for (const k of ['bareHands', 'shield']) {
+  for (const k of ['bareHands', 'shield', 'bow']) {
     if (!combat.includes(c[k])) p.push(`WorkSkills.combat.${k}: "${c[k]}" is not a combat skill`)
   }
   for (const k of COMBAT_NUMBERS) if (!Number.isInteger(c[k]) || c[k] < 1) p.push(`WorkSkills.combat.${k} must be an integer >= 1`)
@@ -234,7 +234,7 @@ function sourceProblems(data, refs) {
   for (const g of ['craft', 'gather']) for (const r of Object.values(isObj(w[g]) ? w[g] : {})) if (isObj(r)) granted.add(r.skill)
   for (const k of SINGLE_KINDS) if (isObj(w[k])) granted.add(w[k].skill)
   const c = isObj(w.combat) ? w.combat : {}
-  for (const s of [...Object.values(isObj(c.categories) ? c.categories : {}), c.bareHands, c.shield]) granted.add(s)
+  for (const s of [...Object.values(isObj(c.categories) ? c.categories : {}), c.bareHands, c.shield, c.bow]) granted.add(s)
   const listed = isObj(data.withoutSource) ? data.withoutSource : {}
   for (const [s, e] of Object.entries(listed)) {
     if (!refs.skills.includes(s)) p.push(`SKILLS_WITHOUT_SOURCE.${s} is not a skill`)

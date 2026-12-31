@@ -66,6 +66,8 @@ const StructureWiring := preload("res://src/structure/structure_wiring.gd")
 const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FarmingWiring := preload("res://src/world/farming_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const WritingWiring := preload("res://src/technology/writing_wiring.gd")
+const SignWiring := preload("res://src/world/sign_wiring.gd")
+const RangedWiring := preload("res://src/battle/ranged_wiring.gd")
 const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
 const CharacterWiring := preload("res://src/character/character_wiring.gd")
 const GestureWiring   := preload("res://src/character/gesture_wiring.gd"); const HeldItemWiring := preload("res://src/character/held_item_wiring.gd")
@@ -97,6 +99,10 @@ var _structure_wiring := StructureWiring.new()
 var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _farming_wiring := FarmingWiring.new(); var _consumable_wiring := ConsumableWiring.new()   # Phase 322
 var _station_wiring := StationWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
 var _writing_wiring := WritingWiring.new()
+var _signs: Node   # Phase 351 — signs: owners and texts
+var _sign_wiring := SignWiring.new()
+var _ranged: Node   # Phase 343 — arrows in the air
+var _ranged_wiring := RangedWiring.new()
 var _crafting_wiring := CraftingWiring.new()
 var _character_wiring := CharacterWiring.new()
 var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWiring.new()   # Phase 280 held item
@@ -271,7 +277,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _sign_wiring, _ranged_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
@@ -344,6 +350,8 @@ func _build_and_boot() -> void:
 	_structures  = _structure_wiring.make_slice(self)
 	_chests      = _chest_wiring.make_slice(self)
 	_writing     = _writing_wiring.make_slice(self)
+	_signs       = _sign_wiring.make_slice(self)
+	_ranged      = _ranged_wiring.make_slice(self)
 	_barber      = _creation_wiring.make_barber(self)
 	# Phase 129 — status effects live on the host; the battle slice rolls them and the AI honours them.
 	_status = StatusEffects.new()
@@ -387,7 +395,7 @@ func _build_and_boot() -> void:
 
 	# The UI (Phase 14) is presentation only, so a headless dedicated server (Phase 27) keeps it out of the
 	# tree — its _ready() would otherwise build windows nothing can render or click.
-	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _fishing_wiring.make_slice(self), _farming_wiring.make_slice(self), _writing, _barber]
+	var slices: Array = [_terrain, _voxel, _chunk_manager, _battle, _creature, _creature_ai, _networking, _persistence, _registry, _player, _loot, _carcass, _inventory, _character, _crafting, _technology, _taming, _professions, _station, _tree, _loose, _market, _trade, _proposal, _chat, _gesture, _waystones, _bed, _settlements, _clans, _mount_wiring.make_slice(self), _vehicle_wiring.make_slice(self), _weather, _structures, _chests, _signs, _ranged, _fishing_wiring.make_slice(self), _farming_wiring.make_slice(self), _writing, _barber]
 	if not _is_server:
 		slices.append(_ui)
 		_rebase = RebaseDriver.new([_voxel, _tree, _creature, _station, _player, _loot, _carcass, _character, _loose, _vehicle_wiring.slice])
@@ -521,6 +529,7 @@ func _build_and_boot() -> void:
 	_market.is_authoritative    = not _is_client
 	_trade.is_authoritative     = not _is_client
 	_trade.bind(_player, _registry, _networking, _persistence, _persistence_wiring.flush_save)   # Phase 331; Phase 336: friends on the records
+	_chat.social = _trade.friends.social   # Phase 345 — blocks and letters
 	_proposal.is_authoritative  = not _is_client
 	# Phase 33 — a client owns no player records: the host mints ids, keeps the
 	# records, and ships the client only its own state. Crafting follows the same
