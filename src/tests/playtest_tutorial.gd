@@ -205,25 +205,35 @@ func _chest_steps() -> String:
 	if id == "":
 		return "no chest among the placed stations"
 	bot._root._inventory.add_item(CHEST_ITEM, 2)
-	_stand_beside(id)
-	await bot._until(func(): return false, 1.0)   # the body settles
-	bot._root._ui.clear_window_focus()
-	var opened: bool = false
-	for _try in 4:
-		if str(bot._root._chests.open_of("")) == id:
-			opened = true
-			break
-		# E acts on what is nearest the middle of the view: other stations stand here and the fight step can leave a
-		# carcass, so the view turns until the chest is the target.
-		for _turn in 8:
-			if await bot._until(func() -> bool: return str(bot._root._player._interact.target.get("id", "")) == id, 0.3):
-				break
-			bot._root._player._pivot.global_rotation.y += PI * 0.25
+	# E acts on what is nearest the middle of the view, and other stations stand here and the fight step can leave a
+	# carcass: from each side in turn, look round until the chest is the target, and only then press. A loose item lying
+	# at the chest is picked up first, as a player's first press would.
+	var press := func() -> void:
 		bot._key(InputLabels.action_keycode(InputLabels.INTERACT), true)
 		bot._key(InputLabels.action_keycode(InputLabels.INTERACT), false)
+	var is_target := func() -> bool: return str(bot._root._player._interact.target.get("id", "")) == id
+	var opened: bool = false
+	for side: Vector2 in [Vector2(1.2, 0), Vector2(-1.2, 0), Vector2(0, 1.2), Vector2(0, -1.2)]:
+		_stand_beside(id, side)
+		await bot._until(func(): return false, 1.0)   # the body settles
+		bot._root._ui.clear_window_focus()
+		for _turn in 8:
+			if await bot._until(is_target, 0.3):
+				break
+			if str(bot._root._player._interact.target.get("kind", "")) in ["loose", "pickup"]:
+				press.call()
+				if await bot._until(is_target, 1.0):
+					break
+			bot._root._player._pivot.global_rotation.y += PI * 0.25
+		if not is_target.call():
+			continue
+		press.call()
 		opened = await bot._until(func() -> bool: return str(bot._root._chests.open_of("")) == id, 1.0)
+		if opened:
+			break
 	if not opened:
-		return "the interact key did not open the chest (target %s)" % str(bot._root._player._interact.target)
+		return "the interact key did not open the chest (target %s, chest at %s, body at %s, state %s)" % [str(bot._root._player._interact.target),
+			str(bot._root._station.get_station(id).get("position", null)), str(bot._player_pos()), str(_jump_state())]
 	var said: String = bot._root._ui._m1.quick_put(CHEST_ITEM, 2)
 	await bot._until(func() -> bool: return int(bot._root._chests.items_of(id).get(CHEST_ITEM, 0)) == 2, 2.0)
 	var held: int = int(bot._root._chests.items_of(id).get(CHEST_ITEM, 0))
@@ -243,14 +253,14 @@ func _shelter_steps() -> String:
 	await bot._until(func(): return false, 0.3)   # the tutorial reads the crafts a frame later
 	return await preload("res://src/tests/playtest_shelter.gd").new(bot).run()
 
-## Stand the player a step east of station `id`, inside the interact key's reach, looking at it.
-func _stand_beside(id: String) -> void:
+## Stand the player `side` metres from station `id`, inside the interact key's reach, looking at it.
+func _stand_beside(id: String, side: Vector2) -> void:
 	var at: Vector3 = bot._root._station.get_station(id)["position"]
 	var m := WorldPos.CHUNK_METERS
-	var x := at.x + 1.2
-	var chunk := Vector2i(floori(x / m), floori(at.z / m))
-	bot._teleport_to(chunk, Vector3(x - float(chunk.x) * m, 0.0, at.z - float(chunk.y) * m))
-	bot._root._player._pivot.global_rotation.y = PI * 0.5
+	var spot := Vector2(at.x, at.z) + side
+	var chunk := Vector2i(floori(spot.x / m), floori(spot.y / m))
+	bot._teleport_to(chunk, Vector3(spot.x - float(chunk.x) * m, 0.0, spot.y - float(chunk.y) * m))
+	bot._root._player._pivot.global_rotation.y = atan2(side.x, side.y)
 
 func run() -> Array:
 	var wiring = bot._root._tutorial_wiring
@@ -281,7 +291,14 @@ func run() -> Array:
 	for _try in 5:
 		if not bot._root._player.is_alive():
 			await bot._settle_unharmed()
-		await bot._until(jump_ready, 10.0)
+		# A body left leaning on a trunk, a station or a steep bank is held there with no floor under it, and cannot jump:
+		# it turns and walks off, as a player does.
+		if not await bot._until(jump_ready, 4.0):
+			bot._root._player._pivot.global_rotation.y += PI * 0.5
+			bot._key(KEY_W, true)
+			await bot._until(func(): return false, 1.0)
+			bot._key(KEY_W, false)
+			await bot._until(jump_ready, 4.0)
 		jump_tries.append(_jump_state())
 		bot._key(KEY_SPACE, true)
 		await bot._until(jumped, 0.3)

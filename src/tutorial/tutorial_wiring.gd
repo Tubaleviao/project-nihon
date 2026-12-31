@@ -49,6 +49,8 @@ var _pack_dirty: bool = false
 var _crafted: Dictionary = {}
 var _bed: Dictionary = {}
 var _shelter_clock: float = 0.0
+## Phase 402 — what the hand has shown this session (`_note_new`).
+var _hand_noted: Dictionary = {}
 var _seeded: bool = false
 ## Phase 369 — the tutorial or the player's state may have changed since the steps the player already meets were last
 ## passed: set by `tutorial_changed`, a pack change and every SHELTER_CHECK_S (a pack, a station or a bed that arrives
@@ -141,6 +143,7 @@ func pass_met_steps() -> void:
 			break
 	if not any_fact:
 		return   # nothing open a fact could pass: skip reading the pack, the stations and the bed
+	_check_shelter()   # Phase 402: a shelter closed this moment is an event, like the pieces that closed it
 	if not slice.complete_met(_player_facts(rec)).is_empty() and card != null:
 		card.show_check()
 
@@ -315,9 +318,12 @@ func _note_hand() -> void:
 	if BuildPlacer.material_of(root._voxel) != "":
 		_note_new("block_selected", {})
 
-## Note an event whose step is still open (the hand changes all session long; its history is capped).
+## Note what the hand shows once a session, and again while its step is open (it changes all session long, and the
+## history is capped).
 func _note_new(kind: String, params: Dictionary) -> void:
-	if Rules.eligible(slice.state, slice.steps()).any(func(s: Dictionary) -> bool: return Rules.event_completes(s, kind, params)):
+	var key := "%s %s" % [kind, str(params)]
+	if not _hand_noted.has(key) or Rules.eligible(slice.state, slice.steps()).any(func(s: Dictionary) -> bool: return Rules.event_completes(s, kind, params)):
+		_hand_noted[key] = true
 		_note(kind, params)
 
 func _on_piece_placed(piece: String, player_id: String) -> void:

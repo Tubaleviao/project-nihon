@@ -15,7 +15,7 @@ const TAG := "wall_placed_synced"
 const DETAIL := "wall-%s-refused-rolled-back"
 const HAMMER := "StoneHammer"
 const WOOD := "Thornwood"
-const LOGS := 14
+const LOGS := 40   # a wall on uneven ground fills down to it: up to 14 logs, and there are two
 ## Metres from the client's body the wall is tried at, the first that fits taken; and a spot past the host's reach (60 m).
 const OFFSETS := [Vector2(4, 0), Vector2(-4, 0), Vector2(0, 5), Vector2(0, -5), Vector2(7, 4), Vector2(-7, 4), Vector2(7, -5), Vector2(-7, -5)]
 const FAR_M := 66.0
@@ -90,15 +90,16 @@ func _host(h: Node) -> void:
 	GameBus.block_changed.connect(on_changed)
 	GameBus.structure_resolved.connect(on_answer)
 	var refused: bool = await h._await_until(func() -> bool: return walls.size() == 1 and reasons.has("out_of_reach"), h._step_timeout() * 8.0)
-	await h._await_settle(1.5 * h._time_scale)
 	GameBus.block_changed.disconnect(on_changed)
 	GameBus.structure_resolved.disconnect(on_answer)
 	var held := digest(h._root._voxel, tiles_of(walls[0])) if not walls.is_empty() else "none"
 	var paid: int = LOGS - int(pack.get_item_count(WOOD))
+	var cost := BuildPlacement.items_for(WOOD, BuildPieces.count(BuildPlacement.decode(walls[0]).get("cells", []))) if not walls.is_empty() else -1
 	pack.replace_contents(had)
-	h._root._chest_wiring._push_inventory(bound)
-	var ok: bool = refused and walls.size() == 1 and paid == 10
-	h._report(TAG, h.verdict(ok, true), DETAIL % held if ok else "walls%d-reasons%s-paid%d" % [walls.size(), ",".join(reasons), paid])
+	h._root._chest_wiring._push_inventory(bound)   # the client goes on once it has this pack back
+	await h._await_settle(1.5 * h._time_scale)
+	var ok: bool = refused and walls.size() == 1 and paid == cost
+	h._report(TAG, h.verdict(ok, true), DETAIL % held if ok else "walls%d-reasons%s-paid%dof%d-held_%s" % [walls.size(), ",".join(reasons), paid, cost, held])
 
 func _client(h: Node) -> void:
 	var made := _make_second(h)
@@ -110,6 +111,8 @@ func _client(h: Node) -> void:
 	await h._await_settle(1.0 * h._time_scale)
 	second.disconnect_all()
 	holder.queue_free()
+	var inv: Node = h._root._inventory   # the next step spends logs: not the ones the host is still counting
+	await h._await_until(func() -> bool: return inv.get_item_count(WOOD) < LOGS - 14, h._step_timeout() * 2.0)
 	h._report(TAG, h.verdict(said.begins_with("wall-"), true), said)
 
 func _wall(h: Node, second: Node) -> String:

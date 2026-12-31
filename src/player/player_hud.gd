@@ -75,7 +75,7 @@ static func build(p: Node) -> void:
 	p._hud.add_child(aim_label)
 	p._aim_label = aim_label
 	p._interact.attach(p._hud)
-	# Phase 268 — the station item being placed (and why the ghost is refused) shows in the bottom-right corner.
+	# Phase 268 — the station item being placed (and why the ghost is refused) shows at the bottom right.
 	p._station_label = Label.new()
 	p._station_label.name = "StationLabel"
 	p._station_label.anchor_left = 1.0
@@ -84,8 +84,8 @@ static func build(p: Node) -> void:
 	p._station_label.anchor_bottom = 1.0
 	p._station_label.offset_left = -360.0
 	p._station_label.offset_right = -12.0
-	p._station_label.offset_top = -36.0
-	p._station_label.offset_bottom = -12.0
+	p._station_label.offset_top = -104.0   # over the bottom bar, whose boxes reach 70 px up
+	p._station_label.offset_bottom = -80.0
 	p._station_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	p._station_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p._station_label.add_theme_font_size_override("font_size", 14)

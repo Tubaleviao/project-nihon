@@ -192,7 +192,8 @@ func _chapter() -> String:
 		return "three walls and a roof do not shelter the bed (%s)" % str(ShelterRule.checklist(bed, v.get_runs_at_tile))
 	var spent: int = had - int(inv.get_item_count(WOOD))
 	if not await bot._until(func() -> bool: return root._tutorial_wiring.slice.history.any(func(e: Dictionary) -> bool: return str(e["kind"]) == "shelter_complete"), 5.0):
-		return "the tutorial never saw the shelter"
+		var tw: RefCounted = root._tutorial_wiring
+		return "the tutorial never saw the shelter (bed %s of %s, step done %s, %d events)" % [str(tw._bed), str(bed), str(tw.slice.is_done("build_shelter")), tw.slice.history.size()]
 	await bot._screenshot("tutorial_shelter")
 	print("[Playtest] shelter: a bed, three walls and a roof for %d logs on ground uneven by %.2f m" % [spent, float(found["spread"])])
 	inv.consume_items({ WOOD: int(inv.get_item_count(WOOD)), HAMMER: int(inv.get_item_count(HAMMER)) })
