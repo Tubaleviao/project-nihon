@@ -117,7 +117,8 @@ static func stage(save_dir: String, backups_dir: String, stamp: String, journals
 	if SaveTxn.commits != commits_before or _journal_live(journals):
 		_remove_tree(staging)
 		return ERR_BUSY
-	var merr := SaveTxn.write_bytes(staging.path_join(MANIFEST), JSON.stringify({ "version": 1, "files": manifest }).to_utf8_buffer())
+	var seq := 1 + int(sequence(backups_dir).values().reduce(func(a: int, b: int) -> int: return maxi(a, b), 0))
+	var merr := SaveTxn.write_bytes(staging.path_join(MANIFEST), JSON.stringify({ "version": 1, "seq": seq, "files": manifest }).to_utf8_buffer())
 	if merr != OK:
 		_remove_tree(staging)
 	return merr
@@ -152,6 +153,16 @@ static func list(backups_dir: String) -> Array:
 			out.append(d)
 	out.sort()
 	return out
+
+## #1017 — {stamp: the number of its capture} for the snapshots under `backups_dir`, 0 for one from before the numbers.
+## The clock may go back or ahead between two snapshots; the number only grows.
+static func sequence(backups_dir: String) -> Dictionary:
+	var out := {}
+	for s in list(backups_dir):
+		var n: Variant = _read_manifest(backups_dir.path_join(s)).get("seq", 0)
+		out[s] = int(clampf(float(n), 0.0, MAX_SEQ)) if (n is int or n is float) and is_finite(float(n)) else 0
+	return out
+const MAX_SEQ := 1.0e15   # exact as a JSON number
 
 ## The unix time of the newest snapshot under `backups_dir` stamped no later than `now`, or 0 when there is none.
 static func newest_unix(backups_dir: String, now: int) -> int:
@@ -210,7 +221,8 @@ static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 			if d.ends_with(STAGING_SUFFIX):
 				_remove_tree(backups_dir.path_join(d))
 	var all := list(backups_dir)
-	var kept := BackupRules.keep(all, policy, now)
+	var seqs := sequence(backups_dir)
+	var kept := BackupRules.keep(all, policy, now, seqs)
 	var gone: Array = []
 	for s in all:
 		if not kept.has(s):
@@ -219,7 +231,7 @@ static func prune(backups_dir: String, policy: Dictionary, now: int) -> Array:
 	var sizes := {}
 	for s in kept:
 		sizes[s] = size_of(backups_dir, s)
-	for s in BackupRules.over_cap(sizes, int(policy.get("max_bytes", BackupRules.DEFAULT_MAX_BYTES)), now):
+	for s in BackupRules.over_cap(sizes, int(policy.get("max_bytes", BackupRules.DEFAULT_MAX_BYTES)), now, seqs):
 		_remove_tree(backups_dir.path_join(s))
 		gone.append(s)
 	return gone
@@ -286,11 +298,12 @@ static func _put_back(save_dir: String, aside: String, moved: Array) -> void:
 	for rel in moved:
 		DirAccess.rename_absolute(aside.path_join(rel), save_dir.path_join(rel))
 
-## Boot integrity: `[{ "path": rel, "why": "unparsable" | "bad_header", "restore_from": stamp or "" }]` for each broken
+## Boot integrity: `[{ "path": rel, "why": "unparsable" | "bad_header", "restore_from": stamp or "", "later": stamp or "" }]` for each broken
 ## world/player record (must parse as a JSON object) and region file (must carry `version` and `chunks`). `restore_from`
 ## is the newest verified snapshot holding the same file whose copy is itself sound; one stamped more than
 ## `BackupRules.CLOCK_SLACK` later than `now` (the clock was once wrong; `now` < 0 = the system clock) is named only when
-## no other holds it. Never repairs.
+## no other holds it. `later` is then the newest sound one stamped that late, when `restore_from` is another: the clock may
+## be the one that is behind, and only the operator can tell. Never repairs.
 ##
 ## #930: only the save's known file names are read (`checked_kind`), and a file that is gone by the time it is read
 ## (moved aside by a commit) is skipped, not reported. The server runs this on a worker thread after crash recovery.
@@ -307,22 +320,24 @@ static func integrity_check(save_dir: String, backups_dir: String, now: int = -1
 		var why := _file_problem(path, kind == "region")
 		if why == "" or not FileAccess.file_exists(path):
 			continue
-		var from := ""
 		var stamps := list(backups_dir)
 		stamps.reverse()
 		var later := func(s: String) -> bool: return BackupRules.unix_for(s) > now + BackupRules.CLOCK_SLACK
-		stamps = stamps.filter(func(s: String) -> bool: return not later.call(s)) + stamps.filter(later)
-		for s in stamps:
-			if not FileAccess.file_exists(backups_dir.path_join(s).path_join(rel)):
-				continue
-			if not verified.has(s):
-				verified[s] = verify(backups_dir, s)
-			if verified[s] \
-					and _file_problem(backups_dir.path_join(s).path_join(rel), rel.begins_with(REGIONS_SUBDIR)) == "":
-				from = s
-				break
-		problems.append({ "path": rel, "why": why, "restore_from": from })
+		var from := _first_sound(backups_dir, stamps.filter(func(s: String) -> bool: return not later.call(s)), rel, verified)
+		var ahead := _first_sound(backups_dir, stamps.filter(later), rel, verified)
+		problems.append({ "path": rel, "why": why, "restore_from": from if from != "" else ahead, "later": ahead if from != "" else "" })
 	return problems
+
+## The first of `stamps` whose snapshot verifies and holds a sound `rel`, or "". `verified` keeps what was hashed.
+static func _first_sound(backups_dir: String, stamps: Array, rel: String, verified: Dictionary) -> String:
+	for s: String in stamps:
+		if not FileAccess.file_exists(backups_dir.path_join(s).path_join(rel)):
+			continue
+		if not verified.has(s):
+			verified[s] = verify(backups_dir, s)
+		if verified[s] and _file_problem(backups_dir.path_join(s).path_join(rel), rel.begins_with(REGIONS_SUBDIR)) == "":
+			return s
+	return ""
 
 ## What the boot check reads `rel` as: "region" for `regions/r.<x>.<z>.json`, "record" for the world record and
 ## `player_*.json`, "" for anything else (not checked).

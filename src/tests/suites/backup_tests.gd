@@ -11,6 +11,10 @@ func register() -> void:
 	_run_test("backups 384: ten days of hourly snapshots hold hourly, daily and weekly generations", _test_rules_generations_384)
 	_run_test("backups 384: an outage keeps the snapshots from before it", _test_rules_gap_384)
 	_run_test("backups 384: the disk cap keeps generations and never drops the new snapshot", _test_cap_384)
+	_run_test("backups 1017: a snapshot stamped ahead of time costs no real one", _test_clock_ahead_1017)
+	_run_test("backups 1017: a clock that falls behind never costs the history from before it", _test_clock_behind_1017)
+	_run_test("backups 1017: /backup after damage keeps the snapshot before it", _test_backup_after_damage_1017)
+	_run_test("backups 1017: snapshots are numbered as they are taken", _test_sequence_1017)
 	_run_test("backups: stamps round-trip and bad ones are refused", _test_stamps)
 	_run_test("backups: a snapshot copies every save file and verifies; a live journal refuses it", _test_snapshot)
 	_run_test("backups: pruning respects the policy and the disk cap", _test_prune)
@@ -182,9 +186,12 @@ func _test_cap_384() -> void:
 	_put(save.path_join("world.json"), "{broken")
 	var report := BackupStore.integrity_check(save, back, now)
 	assert_eq(report[0]["restore_from"], BackupRules.stamp_for(now - 86400), "not the future one")
+	assert_eq(report[0]["later"], BackupRules.stamp_for(now + 365 * 86400), "which is named beside it (#1017)")
+	assert_true(str(BackupHost.integrity_lines(report)[0]).contains("if the clock is behind"), "and the log says why")
 	# A boot clock a little behind the newest snapshot does not send the operator to an older one.
 	report = BackupStore.integrity_check(save, back, now + 365 * 86400 - 600)
 	assert_eq(report[0]["restore_from"], BackupRules.stamp_for(now + 365 * 86400), "ten minutes ahead is still the newest")
+	assert_eq(report[0]["later"], "", "and there is no other to name")
 	BackupStore._remove_tree(root)
 
 
@@ -202,7 +209,7 @@ func _test_rules_keep() -> void:
 	assert_true(kept.size() <= 3 + 4 + 2 + 1, "never more than the policy plus the newest")
 	assert_eq(kept[0], stamps[0], "newest first")
 	var none := BackupRules.keep(stamps, { "hourly": 0, "daily": 0, "weekly": 0 }, now)
-	assert_eq(none, [stamps[0]], "an empty policy still keeps the newest snapshot")
+	assert_eq(none, [stamps[0], stamps[1]], "an empty policy still keeps the two newest snapshots (#1017)")
 	assert_eq(BackupRules.keep([], policy, now), [], "nothing in, nothing out")
 	assert_eq(BackupRules.over_cap({ "20261220-100000": 10, "20261220-110000": 10, "20261220-120000": 10 }, 15), ["20261220-100000", "20261220-110000"], "oldest go first")
 	assert_eq(BackupRules.over_cap({ "20261220-100000": 99 }, 1), [], "the newest stays even over the cap")
@@ -210,6 +217,91 @@ func _test_rules_keep() -> void:
 	assert_eq(BackupRules.parse_policy("x,-1,5")["hourly"], BackupRules.DEFAULT_HOURLY, "a bad field falls back")
 	assert_eq(BackupRules.parse_policy("x,-1,5")["weekly"], 5, "a good field applies")
 
+
+## #1017 — a clock that was ahead: its snapshot does not crowd out the previous real one under a small cap, and does not
+## take a real one's slot when the calendar reaches it.
+func _test_clock_ahead_1017() -> void:
+	var now := BackupRules.unix_for("20261220-120000")
+	var bogus := BackupRules.stamp_for(now + 30 * 86400 + 2400)
+	var held := { bogus: 10 }
+	var seqs := { bogus: 1 }
+	for h in 5:
+		var t: int = now + h * 3600
+		held[BackupRules.stamp_for(t)] = 10
+		seqs[BackupRules.stamp_for(t)] = 2 + h
+		for s in BackupRules.over_cap(held, 20, t, seqs):
+			held.erase(s)
+		if h > 0:
+			assert_eq(held.keys(), [BackupRules.stamp_for(t - 3600), BackupRules.stamp_for(t)], "hour %d: the last two real snapshots fill the cap" % h)
+	# From before the numbers, too.
+	var old := { BackupRules.stamp_for(now - 3600): 10, BackupRules.stamp_for(now): 10, bogus: 10 }
+	assert_eq(BackupRules.over_cap(old, 20, now), [bogus], "with no numbers the one stamped ahead goes first")
+	# A month later the calendar reaches it: a real snapshot of that hour was taken after it.
+	var real := BackupRules.stamp_for(now + 30 * 86400 + 600)
+	var later: int = now + 32 * 86400
+	var newest := [BackupRules.stamp_for(later - 3600), BackupRules.stamp_for(later)]
+	var all := [real, bogus] + newest
+	var policy := { "hourly": 6, "daily": 7, "weekly": 4 }
+	var kept := BackupRules.keep(all, policy, later, { bogus: 1, real: 700, newest[0]: 760, newest[1]: 761 })
+	assert_true(kept.has(real), "the real snapshot keeps its hour, day and week")
+	assert_false(kept.has(bogus), "and the one stamped ahead of time goes")
+
+## #1017 — a clock that is behind: everything from before it looks like the future, and is the world's real history.
+func _test_clock_behind_1017() -> void:
+	var real_now := BackupRules.unix_for("20261220-120000")
+	var held := {}
+	var seqs := {}
+	for d in 3:
+		held[BackupRules.stamp_for(real_now - (2 - d) * 86400)] = 10
+		seqs[BackupRules.stamp_for(real_now - (2 - d) * 86400)] = d + 1
+	var policy := BackupRules.parse_policy("")
+	var behind := BackupRules.unix_for("20200101-000000")
+	for h in 24 * 60:
+		var t: int = behind + h * 3600
+		held[BackupRules.stamp_for(t)] = 10
+		seqs[BackupRules.stamp_for(t)] = 10 + h
+		var kept := BackupRules.keep(held.keys(), policy, t, seqs)
+		for s in held.keys():
+			if not kept.has(s):
+				held.erase(s)
+		for s in BackupRules.over_cap(held, 30, t, seqs):
+			held.erase(s)
+	assert_true(held.has(BackupRules.stamp_for(real_now)), "60 days of a wrong clock and a cap of three: the last snapshot from before it is still there")
+	assert_eq(held.size(), 3, "within the cap")
+	assert_true(held.has(BackupRules.stamp_for(behind + (24 * 60 - 1) * 3600)) and held.has(BackupRules.stamp_for(behind + (24 * 60 - 2) * 3600)), "beside the last two taken")
+
+## #1017 — `/backup` after damage must not cost the clean automatic snapshot of the same hour.
+func _test_backup_after_damage_1017() -> void:
+	var clean := "20261220-100500"
+	var damaged := "20261220-104000"
+	var kept := BackupRules.keep([clean, damaged], { "hourly": 6, "daily": 7, "weekly": 4 }, BackupRules.unix_for(damaged), { clean: 1, damaged: 2 })
+	assert_eq(kept, [damaged, clean], "both stay")
+
+## #1017 — the numbers live in the manifests, grow whatever the clock does, and leave the names a restore takes alone.
+func _test_sequence_1017() -> void:
+	var root := _fresh_dir()
+	_fill(root)
+	var back := root.path_join("backups")
+	var save := root.path_join("save")
+	var now := BackupRules.unix_for("20261220-120000")
+	var policy := BackupRules.parse_policy("")
+	for t in [now, now + 90 * 86400, now + 3600]:
+		assert_eq(BackupHost.run(save, back, [], policy, t)["err"], OK, "taken")
+	assert_eq(BackupStore.sequence(back), { BackupRules.stamp_for(now): 1, BackupRules.stamp_for(now + 3600): 3, BackupRules.stamp_for(now + 90 * 86400): 2 },
+		"numbered in the order they were taken")
+	assert_true(BackupStore.list(back).all(func(s: String) -> bool: return BackupStore.verify(back, s)), "each verifies")
+	assert_eq(BackupStore.restore(back, BackupRules.stamp_for(now + 90 * 86400), save, now), OK, "and the one stamped ahead restores by its name")
+	var manifest := back.path_join(BackupRules.stamp_for(now)).path_join(BackupStore.MANIFEST)
+	var m: Dictionary = JSON.parse_string(_read(manifest))
+	for bad: Variant in ["x", -4, null, 1e300]:
+		m["seq"] = bad
+		_put(manifest, JSON.stringify(m))
+		var n := int(BackupStore.sequence(back)[BackupRules.stamp_for(now)])
+		assert_true(n >= 0 and n <= int(BackupStore.MAX_SEQ), "a hand-edited number (%s) is bounded" % str(bad))
+	BackupStore._remove_tree(root)
+	# The schedule: a clock a few minutes behind still counts from the newest snapshot, one far ahead does not stop it.
+	assert_false(BackupHost.due(now + 300, now, BackupHost.AUTO_GAP_SECS), "five minutes ahead of the clock: not due")
+	assert_true(BackupHost.due(now + 86400, now, BackupHost.AUTO_GAP_SECS), "a day ahead, after the clock was set back: due")
 
 func _test_stamps() -> void:
 	var t := 1766232000
@@ -244,7 +336,7 @@ func _test_prune() -> void:
 	var save := root.path_join("save")
 	var back := root.path_join("backups")
 	var now := BackupRules.unix_for("20261220-120000")
-	for h in 5:
+	for h in [4, 3, 2, 1, 0]:   # in the order a host takes them
 		assert_eq(BackupStore.snapshot(save, back, BackupRules.stamp_for(now - h * 3600)), OK, "snapshot %d" % h)
 	var gone := BackupStore.prune(back, { "hourly": 2, "daily": 0, "weekly": 0 }, now)
 	assert_eq(BackupStore.list(back).size(), 2, "two hourly picks remain")
