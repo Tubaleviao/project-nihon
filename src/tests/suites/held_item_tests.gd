@@ -17,6 +17,7 @@ const AXE := "StoneAxe"
 func register() -> void:
 	_run_test("held item: a hotbar item attaches its mesh under socket_weapon_r and a missing model is a box", _test_attach_and_fallback)
 	_run_test("held item (356): a selected stone axe is the real model under socket_weapon_r, not the box", _test_axe_is_real_model)
+	_run_test("held item (403): a log is held by its middle as its own model, at a hand's size", _test_held_material)
 	_run_test("held item (356 fix): on a rig scene the item hangs on the scene's hand bone and is drawn", _test_rig_scene_hand)
 	_run_test("held item (356 fix): an item held before the rig attaches moves onto the rig's hand", _test_held_before_rig)
 	_run_test("held item (367): an empty slot empties the hand, the worn main hand hidden too, and switching frees the old mesh", _test_restore_and_free)
@@ -98,6 +99,23 @@ func _test_axe_is_real_model() -> void:
 		assert_true(again.is_visible_in_tree(), "the axe on the rebuilt body is drawn")
 	ch.free()
 
+
+func _test_held_material() -> void:
+	var f := _char_fixture()
+	var ch: CharacterSlice = f["ch"]
+	var iid: String = f["iid"]
+	CharacterSlice._item_models.erase("Thornwood")
+	assert_true(ch.set_held_item(iid, "Thornwood"), "a log is held")
+	var node := ch.held_node_of(iid) as MeshInstance3D
+	assert_eq(str(node.get_meta("item_model", "")), "Thornwood", "it is the log's model, not a box")
+	var at := _root_xf(ch, iid, node)
+	var box := node.mesh.get_aabb()
+	var longest := maxf(box.size.x, maxf(box.size.y, box.size.z)) * at.basis.get_scale().x
+	assert_true(absf(longest - HeldItem.HELD_STACK_M) < 0.01, "%.2f m long in the hand" % longest)
+	ch.set_held_item(iid, AXE)
+	var tool_at := _root_xf(ch, iid, ch.held_node_of(iid)) * HeldItem.grip_point(AXE)
+	assert_true((at * box.get_center()).distance_to(tool_at) < 0.12, "its middle is where a tool's grip is")
+	ch.free()
 
 ## The node's transform in its character's root space (the body root, not the world).
 func _root_xf(ch: CharacterSlice, iid: String, node: Node) -> Transform3D:

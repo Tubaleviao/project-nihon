@@ -1275,8 +1275,8 @@ func _test_asset_item_models() -> void:
 		for file in DirAccess.get_files_at(dir_and_suffix[0]):
 			if file.ends_with(dir_and_suffix[1]):
 				var id: String = file.trim_suffix(dir_and_suffix[1])
-				# Icons of materials and harvest outputs share the directory (Phase 176).
-				var held: bool = dir_and_suffix[1] == ".png.raw" and HoldablesData.ids().has(id)
+				# Icons (Phase 176) and models (Phase 403) of materials and harvest outputs share the directories.
+				var held: bool = HoldablesData.ids().has(id)
 				# Phase 278: loose-item variant models `<Id>_v<n>` sit beside the base model.
 				var variant: bool = dir_and_suffix[1] == ".glb.raw" and GameData.ITEMS.has(id.rsplit("_v", true, 1)[0]) and id.contains("_v")
 				assert_true(GameData.ITEMS.has(id) or held or variant, "%s/%s is for an item" % [dir_and_suffix[0], file])

@@ -12,6 +12,8 @@ const RATE_WINDOW_MS := 1000
 const SOCKET := "socket_weapon_r"
 ## Edge of the box that stands in for an item without a model.
 const FALLBACK_BOX := 0.25
+## The longest side of a material or harvest output in the hand, m (Phase 403).
+const HELD_STACK_M := 0.35
 ## Metadata keys a model resource may carry for its grip (offset in metres, rotation in degrees).
 const GRIP_POS_META := "grip_pos"
 const GRIP_ROT_META := "grip_rot"
@@ -120,11 +122,19 @@ func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 		mesh.scale = Vector3(s, s, s)
 		var forward: float = sl._socket_offset(rig, SOCKET, props).z
 		grip = { "pos": Vector3(0.0, 0.0, forward) - mesh.get_aabb().get_center() * s, "rot": Vector3.ZERO }
+	var in_palm: Vector3 = grip["pos"]
+	if model != null and not carried and not GameData.ITEMS.has(shown) and Holdables.ids().has(shown):
+		# Phase 403 — a log, a hide, a heap of soil has a ground model and no grip: held by its middle, at a hand's size.
+		var size := mesh.get_aabb().size
+		var k := minf(1.0, HELD_STACK_M / maxf(size.x, maxf(size.y, size.z)))
+		mesh.scale = Vector3(k, k, k)
+		in_palm = -mesh.get_aabb().get_center()
+		grip["pos"] = in_palm * k
 	mesh.rotation_degrees = grip["rot"]
 	# Phase 356 fix — a rig scene (the glTF body, public placeholder included) hides the procedural body and its
 	# skeleton: the item hangs on the scene's own bone, so it shows and follows the clips. The procedural rig
 	# is the fallback for a body with no rig scene (or a scene without the bone).
-	if not _attach_to_scene(inst, mesh, socket, bone, offset + grip["pos"], grip["pos"], hold_of(shown)):
+	if not _attach_to_scene(inst, mesh, socket, bone, offset + grip["pos"], in_palm, hold_of(shown)):
 		rig.attach(socket, mesh, "SKINNED", offset + grip["pos"])
 		mesh.rotation_degrees = grip["rot"]
 	if carried:

@@ -11,6 +11,8 @@ extends "res://src/core/wiring.gd"
 
 const Gathered := preload("res://src/chat/gathered.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
+const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
+const DrawnGround := preload("res://src/terrain/drawn_ground.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 
@@ -32,7 +34,15 @@ var _aoi_clock: float = 0.0
 var _last_pickup_ms: Dictionary = {}
 var _last_drop_ms: Dictionary = {}
 
+## Phase 403 — a drop above solid ground by up to this lies on it; the drawn surface is read within the same distance of
+## the solid column, so a drop under a roof lies on the floor and not on the roof.
+const GROUND_STEP_M := 1.0
+
 func _connect_all() -> void:
+	if root._loot != null:
+		root._loot.ground_fn = ground_under
+		if root._player != null:
+			root._player._interact.pickups_near = root._loot.pickups_in_reach
 	connect_bus(GameBus.loot_dropped, _on_dropped)
 	connect_bus(GameBus.loot_removed, _on_removed)
 	connect_bus(GameBus.loot_expired, _on_removed)
@@ -50,6 +60,27 @@ func _on_items_gathered(player_id: String, work: String, items: Dictionary, drop
 	var peer: int = root._registry.get_peer_id(player_id)
 	if peer != 0:
 		root._networking._deliver(peer, { "type": "gathered", "work": work, "items": items, "dropped": dropped })
+
+## Phase 403 — the height a drop at the logical position `at` lies at: the highest solid ground not above it (a step of
+## GROUND_STEP_M allowed), as it is drawn when the drawn surface is that ground. NAN when no ground is loaded there.
+func ground_under(at: Vector3) -> float:
+	if root._voxel == null or not root._voxel.is_inside_tree():
+		return NAN
+	var runs: Array = root._voxel.get_runs_at_tile(Vector2i(floori(at.x / VoxelConsts.TILE_SIZE), floori(at.z / VoxelConsts.TILE_SIZE)))
+	var solid := solid_under(runs, at.y)
+	var drawn := DrawnGround.height_at(root._voxel.get_tree(), root._loot.scene_offset(), Vector2(at.x, at.z))
+	if is_nan(solid):
+		return drawn if not is_nan(drawn) and absf(drawn - at.y) <= GROUND_STEP_M else NAN
+	return drawn if not is_nan(drawn) and absf(drawn - solid) <= GROUND_STEP_M else solid
+
+## The top of the highest run of `runs` that is not more than a step over `y`; NAN when there is none.
+static func solid_under(runs: Array, y: float) -> float:
+	var best := NAN
+	for r: Dictionary in runs:
+		var top := float(r["top"])
+		if top <= y + GROUND_STEP_M and (is_nan(best) or top > best):
+			best = top
+	return best
 
 func _is_host() -> bool:
 	return not root._is_client and root._networking != null and root._networking.is_host()

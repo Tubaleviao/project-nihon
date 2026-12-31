@@ -382,6 +382,7 @@ func _build_and_boot() -> void:
 	# Headless server (Phase 27): no presentation nodes (Phase 163: no chunk geometry); set BEFORE the slices enter the tree.
 	for presenter in [_creature, _player, _tree, _chat, _character, _carcass, _station]:
 		presenter.render_visuals = not _is_server
+	_loot.render_visuals = not _is_server and DisplayServer.get_name() != "headless"   # Phase 403: a headless boot draws no drops
 	_voxel.attach_geometry = not _is_server
 	_voxel._build.render_server_surfaces = not _is_server
 

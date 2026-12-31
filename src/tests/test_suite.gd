@@ -100,6 +100,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/death_tests.gd",
 	"res://src/tests/suites/combat_net_tests.gd",
 	"res://src/tests/suites/loot_net_tests.gd",
+	"res://src/tests/suites/pickup_visual_tests.gd",
 	"res://src/tests/suites/gathered_tests.gd",
 	"res://src/tests/suites/gesture_tests.gd",
 	"res://src/tests/suites/held_item_tests.gd",

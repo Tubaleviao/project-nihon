@@ -212,6 +212,7 @@ static func steps() -> Array:
 		{ "name": "world_regen_synced", "compare": true },
 		{ "name": "structure_damage", "compare": true },
 		{ "name": "chest_take_refused", "compare": true }, { "name": "chest_stored", "compare": true },
+		{ "name": "drop_taken_with_e", "compare": true },
 		{ "name": "book_teaches_client", "compare": true }, { "name": "write_book_at_station", "compare": true },
 		{ "name": "mount_dismount", "compare": true }, { "name": "forged_motion_refused", "compare": true },   # runs after road_walk_synced
 		{ "name": "self_respawn", "compare": true },
@@ -479,6 +480,7 @@ func run(root: Node, role: String) -> void:
 	await NetHarnessDamage.run_structure_damage(self)
 	await LateSteps.new().chest_take_refused(self)
 	await preload("res://src/tests/net_harness_chest.gd").new().chest_stored(self)   # Phase 404
+	await preload("res://src/tests/net_harness_pickup.gd").new().drop_taken_with_e(self)   # Phase 403
 	await LateSteps.new().book_teaches_client(self)
 	await WritingSteps.new().write_book_at_station(self)   # Phase 332
 	await LateSteps.new().mount_dismount(self)

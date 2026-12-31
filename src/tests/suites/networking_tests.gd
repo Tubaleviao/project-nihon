@@ -2150,6 +2150,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "book_teaches_client",
 		"after a book handed to the client teaching the client, not the host (Phase 209)")
 	steps = steps.slice(0, steps.size() - 2) + [steps[steps.size() - 1]]
+	assert_eq(str(steps.pop_at(steps.size() - 2).get("name", "")), "drop_taken_with_e", "after a drop beside the client taken with the interact key (Phase 403)")
 	assert_eq(str(steps.pop_at(steps.size() - 2).get("name", "")), "chest_stored", "after a client's accepted chest deposit completing its tutorial step (Phase 404)")
 	assert_eq(str(steps[steps.size() - 2].get("name", "")), "chest_take_refused",
 		"after a take from a chest the client may not open refused (Phase 208)")

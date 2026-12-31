@@ -340,7 +340,7 @@ static func flight_speed_from_args(args: Array) -> float:
 	return FLIGHT_SPEED_MPS
 
 static func all_step_names() -> Array:
-	return ["create", "walk", "stream", "flight", "revisit", "mine", "gather", "craft", "character_sheet", "place", "fight", "tutorial", "travel", "mount", "horizon", "far_peak", "pole", "tower"]
+	return ["create", "walk", "stream", "flight", "revisit", "mine", "gather", "drop", "craft", "character_sheet", "place", "fight", "tutorial", "travel", "mount", "horizon", "far_peak", "pole", "tower"]
 
 # ---------------------------------------------------------------------------
 # Pure report maths
@@ -840,7 +840,7 @@ func _run_step(step: String) -> Dictionary:
 	if _profiler != null:
 		rec["profile"] = ProcessProfiler.summarize(_profile_frames)
 		rec["profile_creatures"] = _profile_creatures
-	if step != "create" and step != "tower" and step != "mine":   # Phase 181: create shoots the screen itself, before it closes; tower its two views; mine mid-hold (289)
+	if step not in ["create", "tower", "mine", "drop"]:   # Phase 181: create shoots the screen itself, before it closes; tower its two views; mine mid-hold (289); drop before it takes the drops back (403)
 		await _screenshot(step)
 	if step == "craft": _root._ui.close_window(_root._ui.WINDOW_STATION)   # Phase 288 — opened for the screenshot
 	if step == "character_sheet":   # Phase 317 — the sheet's windows were open for the screenshot; left up they sit under the next steps' clicks
@@ -1459,6 +1459,10 @@ func _step_gather() -> Array:
 	var ok: bool = await _until(func(): return _chopped.size() > before, STEP_TIMEOUT_SECS)
 	if ok and _work_clip != "chop": return [false, "the chop hold played '%s', not 'chop'" % _work_clip]
 	return [ok, "felled %s after holding work %.1f s (clip %s)" % [str(_chopped.back()), held, _work_clip] if ok else "chop %s gave nothing (work held %.1f s)" % [target, held]]
+
+## Phase 403 — drop four things, see them drawn as what they are, take them back with the interact key.
+func _step_drop() -> Array:
+	return await preload("res://src/tests/playtest_drop.gd").new(self).run()
 
 ## Research `tech_id` through the player's own intent (research points and materials granted first, the
 ## way a session would earn them). "" on success.

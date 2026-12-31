@@ -23,6 +23,10 @@ takes strides of its own length, and short legs reach farther and leave the grou
 **A chest in the tutorial (Phase 404).** After the forge the tutorial has the player make a chest, place it and put
 something in it. A player who already has one is not asked again, and the next steps do not wait for it.
 
+**Dropped items look like what they are (Phase 403).** An item on the ground is drawn as itself, lying on the ground with a
+soft ring under it that shows at night and in tall grass. E picks up the one you look at, and the prompt names it and says
+how many there are.
+
 **No macOS build.** Releases ship Linux and Windows only.
 
 ## v0.4.0
