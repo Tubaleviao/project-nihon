@@ -290,26 +290,15 @@ func _on_own_synced(item_id: String) -> void:
 		return
 	_own_held = item_id
 	_own_chosen = true
-	var me := _own_peer()
+	var me := own_peer_id()
 	if me != 0:
-		_show(me, item_id)   # out of the tree (suite) there is no own body to show it on
+		_show(me, item_id)   # 0 while a join reconnects (#864): there is no own body to show it on
 
 ## Phase 314 — a (re)join starts with empty hands: the host forgot this player's hand when its connection dropped.
 func _on_identity_assigned(_player_id: String) -> void:
 	if root._is_client:
 		_own_held = ""
 		_own_chosen = false
-
-## This machine's own peer id: 1 on a host, the unique id on a client (0 out of the tree, as in the suite).
-func _own_peer() -> int:
-	if not root._is_client:
-		return 1
-	# #864: no peer while a join reconnects pinned (`NetSession._reconnect_pinned`): asking would log an error.
-	# A closed peer (the host is gone) logs one too, every frame while a hand is pending.
-	if not root.is_inside_tree() or not root.multiplayer.has_multiplayer_peer() \
-			or root.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
-		return 0
-	return root.multiplayer.get_unique_id()
 
 ## Show `item_id` on peer `peer_id`'s avatar; the host's own body is peer 1 and a client's own body its unique id.
 func _show(peer_id: int, item_id: String) -> void:
@@ -319,7 +308,7 @@ func _show(peer_id: int, item_id: String) -> void:
 	_apply_pending()
 
 func _avatar_of(peer_id: int) -> String:
-	if peer_id == _own_peer():
+	if peer_id == own_peer_id():
 		return root._character.get_player_character()
 	return root._character.get_peer_character(peer_id)
 

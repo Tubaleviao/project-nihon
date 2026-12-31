@@ -56,7 +56,7 @@ func on_mark_synced(key: String, duration: float, done: float = 0.0) -> void:
 
 ## The local player's work answer names its target: its strikes take that mark.
 func _on_own_work_started(key: String, duration: float, _action: String, _material: String) -> void:
-	_note_peer_key(_local_peer(), key, duration)
+	_note_peer_key(own_peer_id(), key, duration)
 
 func _note_peer_key(peer: int, key: String, duration: float) -> void:
 	if peer <= 0:
@@ -65,9 +65,6 @@ func _note_peer_key(peer: int, key: String, duration: float) -> void:
 		peer_keys[peer] = key
 	elif str(peer_keys.get(peer, "")) == key:
 		peer_keys.erase(peer)
-
-func _local_peer() -> int:
-	return root.multiplayer.get_unique_id() if root._is_client and root.is_inside_tree() else 1
 
 ## The peer of `player_id` on the host: 1 for this machine's own player, 0 when unknown.
 func _peer_of(player_id: String) -> int:

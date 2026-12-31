@@ -57,7 +57,7 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 	var players := {}
 	# Phase 122 — scoped on exact positions, so a far-from-origin peer sees who is really near.
 	if NetworkingSlice.within_aoi_exact(aoi_exact, root._player.get_world_pos()):
-		players[str(root.multiplayer.get_unique_id())] = WorldPos.pos_to_wire(root._player.get_world_pos())
+		players[str(own_peer_id())] = WorldPos.pos_to_wire(root._player.get_world_pos())
 	# Phase 19 — include last-known remote player states so a rejoining client
 	# resumes from its last authoritative position after a disconnect.
 	var last_known := root._networking.get_last_known_states()

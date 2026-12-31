@@ -20,6 +20,22 @@ func wire(ctx: GameRoot) -> void:
 func _connect_all() -> void:
 	pass
 
+## This machine's own ENet peer id: 1 on a host, this connection's unique id on a client, 0 on a client with no live
+## connection. A module asks here, never `multiplayer.get_unique_id()` itself (a suite audit checks it).
+func own_peer_id() -> int:
+	return live_peer_id(root) if root._is_client else 1
+
+## The unique id of `node`'s connection; 0 without one (between two joins, the host gone): asking a missing or closed
+## peer logs an error on every call, and some modules ask every frame (#864, #1064). 1 out of the tree, which only a
+## suite fixture is: its one body is peer 1.
+static func live_peer_id(node: Node) -> int:
+	if not node.is_inside_tree():
+		return 1
+	var mp := node.multiplayer
+	if not mp.has_multiplayer_peer() or mp.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return 0
+	return mp.get_unique_id()
+
 ## Virtual: per-frame work, called by GameRoot for every module once the host's boot has finished
 ## (the world record is loaded), so no module drives another's tick by hand.
 func tick(_delta: float) -> void:

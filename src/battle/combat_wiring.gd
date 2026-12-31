@@ -158,7 +158,7 @@ func _ensure_hud() -> void:
 
 ## The local player's wire key as the host names it: "p:<peer id>" on a client, "p:1" on the host or offline.
 func _local_wire_key() -> String:
-	return "p:%d" % root.multiplayer.get_unique_id() if root._is_client else "p:1"
+	return "p:%d" % own_peer_id()
 
 func _connect_all() -> void:
 	if root._battle != null and not root._is_client:
@@ -771,8 +771,7 @@ func _character_for_key(key: String) -> String:
 	if not key.begins_with("p:"):
 		return ""
 	var peer := int(key.substr(2))
-	var local_peer: int = root.multiplayer.get_unique_id() if root._is_client and root.is_inside_tree() else 1
-	if peer == local_peer:
+	if peer == own_peer_id():
 		return root._character.get_player_character()
 	return root._character.get_peer_character(peer)
 
