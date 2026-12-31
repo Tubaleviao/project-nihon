@@ -3,6 +3,8 @@ extends "res://src/tests/test_support.gd"
 
 const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 const CarcassHover := preload("res://src/player/carcass_hover.gd")
+const DeathPush := preload("res://src/battle/death_push.gd")
+const NetPackets := preload("res://src/networking/net_packets.gd")
 
 
 
@@ -30,6 +32,7 @@ func register() -> void:
 	_run_test("carcass: a body with no model to adopt draws the creature's own, never a white block", _test_own_body_model)
 	_run_test("carcass: a fully worked body is a skeleton: saved, refused, and gone after the fabric's time (Phase 378)", _test_skeleton)
 	_run_test("carcass: the bones are drawn in place of the body, one model per skeleton kind (Phase 378)", _test_skeleton_drawn)
+	_run_test("carcass: how a body lies is saved, sent and checked; bones mirror a fall to the left and keep a model's own look (#1030)", _test_lie)
 	_run_test("carcass: bones give way to bodies: pointer, region cap, a second harvester (Phase 378)", _test_bones_give_way)
 	_run_test("carcass: a carried body rides on the carrier's shoulders, a dragged one stays down", _test_carried_body_lift)
 
@@ -536,10 +539,10 @@ func _test_adopts_dying_model() -> void:
 	sl.render_visuals = true
 	add_child(sl)
 	var built := [0]
-	sl.model_source = func(_cid: String) -> Node3D:
+	sl.model_source = func(_cid: String, _pose: String) -> Node3D:
 		built[0] += 1
 		return Node3D.new()
-	var a: String = sl.create_for_death("ForestBoar", Vector3(10, 0, 0), "p1")
+	var a: String = sl.create_for_death("ForestBoar", Vector3(10, 0, 0), "p1", 1.0)
 	assert_false(sl._nodes.has(a), "a fresh body waits for the dying model instead of drawing one")
 	var holder := Node3D.new()
 	add_child(holder)
@@ -559,7 +562,7 @@ func _test_adopts_dying_model() -> void:
 	assert_eq(dying.get_parent(), sl, "the carcass owns the node")
 	assert_eq(sl._nodes[a], dying, "it is the body's node")
 	assert_eq(dying.position, Vector3(10, 0, 0), "drawn where the body lies")
-	assert_true(absf(dying.rotation.y - 1.0) < 0.001, "keeping the way it fell")
+	assert_true(absf(dying.rotation.y - 1.0) < 0.001, "lying the way the record says it fell")
 	sl.tick_visuals(CarcassSlice.ADOPT_WAIT_SECONDS)
 	assert_eq(built[0], 0, "no second body is built")
 	assert_eq(sl.get_child_count(), 1, "one body node for one kill")
@@ -578,7 +581,7 @@ func _test_own_body_model() -> void:
 	sl.render_visuals = true
 	add_child(sl)
 	var asked: Array = []
-	sl.model_source = func(cid: String) -> Node3D:
+	sl.model_source = func(cid: String, _pose: String) -> Node3D:
 		asked.append(cid)
 		return Node3D.new()
 	var a: String = sl.create_for_death("ForestBoar", Vector3(3, 0, 0), "p1")
@@ -592,7 +595,7 @@ func _test_own_body_model() -> void:
 	sl.apply_view({ "id": "carcass_late", "creature": "ForestBoar", "position": Vector3(5, 0, 0), "remaining": 1.0 })
 	assert_true(sl._nodes.has("carcass_late"), "an old body does not wait")
 	# A type with no usable model draws an earth-toned marker, not the untextured white box.
-	sl.model_source = func(_cid: String) -> Node3D: return null
+	sl.model_source = func(_cid: String, _pose: String) -> Node3D: return null
 	var b: String = sl.create_for_death("ForestBoar", Vector3(7, 0, 0), "p1")
 	sl.tick_visuals(CarcassSlice.ADOPT_WAIT_SECONDS)
 	var marker := sl._nodes[b] as MeshInstance3D
@@ -607,7 +610,7 @@ func _test_carried_body_lift() -> void:
 	var f := _fixture()
 	var sl: Node = f["sl"]
 	sl.render_visuals = true
-	sl.model_source = func(_cid: String) -> Node3D: return Node3D.new()
+	sl.model_source = func(_cid: String, _pose: String) -> Node3D: return Node3D.new()
 	var cid: String = sl.create_for_death("GlimmerFox", Vector3(1, 0, 0), "p1")
 	sl.tick_visuals(CarcassSlice.ADOPT_WAIT_SECONDS)
 	sl._carcasses[cid]["mass"] = 1.0   # light enough to lift at Skinning 0
@@ -623,6 +626,70 @@ func _test_carried_body_lift() -> void:
 	# Phase 195 — it goes down at the carrier's host position (the fixture's p1 stands at the origin, in reach).
 	assert_eq((sl._nodes[cid] as Node3D).position, Vector3(0, 0, 0), "a dropped body lies on the ground at its carrier")
 	_free_fixture(f)
+
+
+func _test_lie() -> void:
+	var sl := CarcassSlice.new()
+	sl.render_visuals = true
+	sl.model_source = func(_c: String, _pose: String) -> Node3D: return Node3D.new()
+	add_child(sl)
+	# Facing north (yaw 0) and thrown west: onto its left. Saved, sent and loaded as it lay.
+	var left: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1", 0.5, Vector3(-1, 0, 0))
+	var right: String = sl.create_for_death("ForestBoar", Vector3(9, 0, 0), "p1", 0.5, Vector3(1, 0, 0))
+	assert_eq([sl.get_carcass(left)["pose"], sl.get_carcass(right)["pose"]], [DeathPush.DEATH_SIDE_LEFT, DeathPush.DEATH_SIDE_RIGHT], "the side away from the blow")
+	var packet := NetPackets.carcass_packet(sl.view_of(left))
+	assert_eq([packet["yaw"], packet["pose"]], [0.5, DeathPush.DEATH_SIDE_LEFT], "the packet carries both")
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.CLIENT
+	var got: Array = []
+	var on_view := func(rec: Dictionary) -> void: got.append(rec)
+	GameBus.peer_carcass_synced.connect(on_view)
+	n._route_h2c(JSON.parse_string(JSON.stringify(packet)))
+	n._route_h2c(packet.merged({ "id": "forged", "yaw": NAN, "pose": ["x"] }, true))
+	GameBus.peer_carcass_synced.disconnect(on_view)
+	n.free()
+	var c := CarcassSlice.new()
+	add_child(c)
+	for rec: Dictionary in got:
+		c.apply_view(rec)
+	assert_eq([c.get_carcass(left)["yaw"], c.get_carcass(left)["pose"]], [0.5, DeathPush.DEATH_SIDE_LEFT], "a client keeps what the host chose")
+	assert_eq([c.get_carcass("forged")["yaw"], c.get_carcass("forged")["pose"]], [0.0, DeathPush.DEATH_SIDE_RIGHT], "a bad value reads as the default")
+	c.free()
+	var data: Dictionary = JSON.parse_string(JSON.stringify(sl.to_data()))
+	var g := CarcassSlice.new()
+	add_child(g)
+	g.from_data(data)
+	assert_eq([g.get_carcass(left)["yaw"], g.get_carcass(left)["pose"]], [0.5, DeathPush.DEATH_SIDE_LEFT], "a save keeps both")
+	for rec: Dictionary in data["carcasses"]:
+		rec.erase("yaw")
+		rec.erase("pose")
+	data["carcasses"][1].merge({ "yaw": "north", "pose": DeathPush.DEATH_BACK })
+	g.from_data(data)
+	for id: String in [left, right]:
+		assert_eq([g.get_carcass(id)["yaw"], g.get_carcass(id)["pose"]], [0.0, DeathPush.DEATH_SIDE_RIGHT], "an older or a bad save loads as bodies were drawn before")
+	g.free()
+	# The bones of each: one model, mirrored for the left.
+	for id: String in [left, right]:
+		_to_bones(sl, id)
+	var a := (sl._nodes[left] as Node3D).basis
+	var b := (sl._nodes[right] as Node3D).basis
+	assert_true(b.is_equal_approx(Basis(Vector3.UP, 0.5)), "bones of a body on its right are the model as made")
+	assert_true(a.determinant() < 0.0 and (a * Vector3.RIGHT).is_equal_approx(b * Vector3.LEFT), "on its left, the mirror image")
+	assert_true((a * Vector3.FORWARD).is_equal_approx(b * Vector3.FORWARD), "with the head the same way")
+	# The public bones are plain and get the bone colour; a model with a look of its own keeps it.
+	var bones := sl._nodes[right] as MeshInstance3D
+	assert_eq((bones.get_active_material(0) as StandardMaterial3D).albedo_color, CarcassSlice.BONE_COLOR, "a plain model is bone-coloured")
+	assert_true(CarcassSlice._is_plain(null) and CarcassSlice._is_plain(StandardMaterial3D.new()), "no material, or an untouched one, is plain")
+	var tinted := StandardMaterial3D.new()
+	tinted.albedo_color = Color.RED
+	var painted := StandardMaterial3D.new()
+	painted.vertex_color_use_as_albedo = true
+	var textured := StandardMaterial3D.new()
+	textured.albedo_texture = ImageTexture.create_from_image(Image.create_empty(2, 2, false, Image.FORMAT_RGB8))
+	for mat: Material in [tinted, painted, textured, ShaderMaterial.new()]:
+		assert_false(CarcassSlice._is_plain(mat), "%s is a look of its own" % mat)
+	sl.free()
 
 
 func _test_bones_give_way() -> void:
@@ -732,11 +799,11 @@ func _test_skeleton_drawn() -> void:
 	var sl := CarcassSlice.new()
 	add_child(sl)
 	sl.render_visuals = true
-	sl.model_source = func(_c: String) -> Node3D: return Node3D.new()
-	var id: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1")
+	sl.model_source = func(_c: String, _pose: String) -> Node3D: return Node3D.new()
+	var id: String = sl.create_for_death("ForestBoar", Vector3(1, 0, 0), "p1", 1.0)
 	sl.tick_visuals(CarcassSlice.ADOPT_WAIT_SECONDS + 0.1)
 	assert_false(sl._nodes[id] is MeshInstance3D, "the body draws the creature")
-	(sl._nodes[id] as Node3D).rotation.y = 1.0
+	assert_true(is_equal_approx((sl._nodes[id] as Node3D).rotation.y, 1.0), "the way it faced")
 	_to_bones(sl, id)
 	assert_true(is_equal_approx((sl._nodes[id] as Node3D).rotation.y, 1.0), "the bones face the way the body lay")
 	assert_true(sl._nodes[id] is MeshInstance3D and (sl._nodes[id] as MeshInstance3D).mesh != null, "worked off, the bones")

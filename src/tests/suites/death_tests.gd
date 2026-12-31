@@ -3,6 +3,7 @@ extends "res://src/tests/test_support.gd"
 
 const DeathPush := preload("res://src/battle/death_push.gd")
 const RigTree := preload("res://src/character/rig_tree.gd")
+const GameRoot := preload("res://src/core/game_root.gd")
 const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 
 
@@ -17,6 +18,7 @@ func register() -> void:
 	_run_test("death: a rig without the side clips falls back, and a fresh carcass lies on its side (Phase 377)", _test_side_fallbacks)
 	_run_test("death: every rig has the variants and ends lying on the ground", _test_rigs_end_grounded)
 	_run_test("death: a creature model falls to its landing and plays the variant", _test_visuals_fall_and_variant)
+	_run_test("death: the host settles the side and the heading, and every screen draws them (#1026)", _test_host_settles_the_pose)
 	_run_test("death: the corpse lifetime is the fabric's corpseSeconds, else the constant", _test_corpse_lifetime)
 
 
@@ -156,12 +158,13 @@ func _test_side_kinds() -> void:
 
 
 ## Phase 377 — at the end of each side clip the body lies flat: Root rolled 80 to 95 degrees with no pitch, every bone
-## on the ground or within the body's own width of it.
+## on the ground or within the body's own width of it. The committed files are read, whatever pack is mounted: the
+## production models get their side clips on their own time.
 func _test_side_clips_lie_flat() -> void:
 	for cid: String in GameData.CREATURES:
 		if not DeathPush.SIDE_KINDS.has(CreatureVisuals.skeleton_kind(cid)):
 			continue
-		var root := AssetOverlay.load_rig_scene("models/creatures/%s.glb.raw" % cid)
+		var root := AssetOverlay.load_rig_scene("models/creatures/%s.glb.raw" % cid, true)
 		assert_true(root != null, "%s loads" % cid)
 		if root == null:
 			continue
@@ -207,9 +210,21 @@ func _test_side_fallbacks() -> void:
 	if node != null:
 		add_child(node)
 		var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		assert_eq(str(player.assigned_animation), "death_side_right", "it holds the side pose")
+		assert_eq(str(player.assigned_animation), _side_clip_of(player, "death_side_right"), "it holds the side pose")
 		node.free()
+	# #1026 — the pose the host recorded, and a pose this kind cannot fall into reads as the default.
+	for pose: Array in [["death_side_left", "death_side_left"], ["death_back", "death_side_right"], ["idle", "death_side_right"], ["", "death_side_right"]]:
+		var body: Node3D = cr.build_corpse_model("GraywolfPack", pose[0])
+		add_child(body)
+		var held := body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		assert_eq(str(held.assigned_animation), _side_clip_of(held, pose[1]), "asked for '%s'" % pose[0])
+		body.free()
 	cr.free()
+
+
+## The clip a rig plays for the side clip `clip`: a production model may still have the one old side clip.
+func _side_clip_of(player: AnimationPlayer, clip: String) -> String:
+	return clip if player.has_animation(clip) else ("death_side" if player.has_animation("death_side") else "death")
 
 
 ## A bone's pose in the skeleton's frame, from the poses just set. Outside the tree `get_bone_global_pose` keeps the
@@ -246,7 +261,7 @@ func _test_rigs_end_grounded() -> void:
 	var keys := _clip_rig_keys()
 	var checked := 0
 	for key in keys:
-		var root := AssetOverlay.load_rig_scene(key)
+		var root := AssetOverlay.load_rig_scene(key, true)
 		if root == null:
 			assert_true(false, "%s loads" % key)
 			continue
@@ -278,13 +293,83 @@ func _test_visuals_fall_and_variant() -> void:
 	cr._instances["w0"]["state"] = "dead"
 	CreatureSlice._store_pos(cr._instances["w0"], {"chunk": Vector2i.ZERO, "local": Vector3(11.0, 0.0, 0.0)})
 	vis._update_model("w0", cr._instances["w0"], 0.016)
-	assert_eq(str(m["tree"].get_meta("death_clip", "")), "death_side_right", "a throw to its right rolls it onto its right side (Phase 377)")
 	var node: Node3D = m["node"]
+	var clips := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	assert_eq(str(m["tree"].get_meta("death_clip", "")), _side_clip_of(clips, "death_side_right"), "a throw to its right rolls it onto its right side (Phase 377)")
 	assert_true(node.position.x < 11.0 and node.position.x >= 10.0, "mid-fall the body is between start and landing")
 	assert_true(node.position.y > 0.0, "and above the ground on the arc")
 	vis._update_model("w0", cr._instances["w0"], 1.0)
 	assert_true(absf(node.position.x - 11.0) <= 0.001, "after the fall it lies at the landing")
 	assert_true(absf(node.position.y - 0.0) <= 0.001, "on the ground")
+	cr.free()
+
+
+## #1026 — the host settles the side and the heading of a body; every screen draws that, whenever it first sees it.
+func _test_host_settles_the_pose() -> void:
+	var gr := GameRoot.new()
+	var cr := CreatureSlice.new()
+	add_child(cr)
+	var sl := CarcassSlice.new()
+	sl.render_visuals = true
+	add_child(sl)
+	gr._creature = cr
+	gr._carcass = sl
+	var w: RefCounted = gr._carcass_wiring
+	w.root = gr
+	cr.corpse_pose = sl.pose_near
+	cr.corpse_handoff = sl.adopt_corpse
+	sl.model_source = cr.build_corpse_model
+	cr.apply_creature_state("w0", "GraywolfPack", "patrol", Vector3(10.0, 0.0, 0.0), 10.0)
+	assert_eq(cr.facing_of("w0"), 0.0, "a creature that never walked faces the way its model is first drawn")
+	cr.set_instance_position("w0", Vector3(10.0, 0.0, 0.0))
+	cr.set_instance_position("w0", Vector3(11.0, 0.0, 0.0))
+	assert_true(is_equal_approx(cr.facing_of("w0"), -PI / 2.0), "it walked east: it faces east (%.2f)" % cr.facing_of("w0"))
+	cr.set_instance_position("w0", Vector3(11.0, 0.0, 0.05))
+	assert_true(is_equal_approx(cr.facing_of("w0"), -PI / 2.0), "a nudge does not turn it")
+	cr.set_instance_position("w0", Vector3(500.0, 0.0, 0.0))
+	cr.set_instance_position("w0", Vector3(500.0, 0.0, 0.05))
+	assert_true(is_equal_approx(cr.facing_of("w0"), -PI / 2.0), "nor does being put somewhere else")
+	# Facing east its right is south (+Z): a throw to the north lays it on its left.
+	w._on_creature_died("w0", Vector3(500.0, 0.0, 0.0), "p1", Vector3(500.0, 0.0, -1.0))
+	var cid := str(sl.ids()[0])
+	var rec: Dictionary = sl.get_carcass(cid)
+	assert_eq(rec["pose"], "death_side_left", "thrown to its left, it lies on its left")
+	assert_true(is_equal_approx(float(rec["yaw"]), -PI / 2.0), "facing the way it stood")
+	assert_eq(sl.pose_near("GraywolfPack", Vector3(500.0, 0.0, -1.0)), { "pose": rec["pose"], "yaw": rec["yaw"] }, "the dying model asks for it")
+	assert_eq(sl.pose_near("GraywolfPack", Vector3(520.0, 0.0, 0.0)), {}, "one that died elsewhere gets none")
+	# A dying model drawn facing another way turns to the record as it falls, and plays its side.
+	var vis := cr.visuals()
+	assert_true(vis.attach("w0", cr._instances["w0"]), "the wolf has a model")
+	vis.models["w0"]["yaw"] = 1.0
+	cr._instances["w0"]["state"] = "dead"
+	CreatureSlice._store_pos(cr._instances["w0"], { "chunk": Vector2i.ZERO, "local": Vector3(500.0, 0.0, -1.0) })
+	vis._update_model("w0", cr._instances["w0"], 0.05)
+	var m: Dictionary = vis.models["w0"]
+	var node: Node3D = m["node"]
+	var clips := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	assert_eq(str(m["tree"].get_meta("death_clip", "")), _side_clip_of(clips, "death_side_left"), "the recorded side")
+	var early := absf(angle_difference(float(m["yaw"]), 1.0))
+	assert_true(early > 0.0 and early < 1.0, "it has begun to turn (%.2f)" % early)
+	vis._update_model("w0", cr._instances["w0"], 1.0)
+	assert_eq(sl._nodes.get(cid), node, "landed, it is the carcass's")
+	assert_true(absf(angle_difference(node.basis.get_euler().y, -PI / 2.0)) < 0.001, "lying the recorded way")
+	# A later joiner's copy builds its own body from the same record.
+	var late := CarcassSlice.new()
+	late.render_visuals = true
+	add_child(late)
+	var asked: Array = []
+	late.model_source = func(_c: String, pose: String) -> Node3D:
+		asked.append(pose)
+		return Node3D.new()
+	late.apply_view(sl.view_of(cid).merged({ "remaining": 1.0 }, true))
+	assert_eq(asked, ["death_side_left"], "in the same pose")
+	assert_true(is_equal_approx((late._nodes[cid] as Node3D).rotation.y, -PI / 2.0), "and heading")
+	late.free()
+	w.root = null
+	gr._creature = null
+	gr._carcass = null
+	gr.free()
+	sl.free()
 	cr.free()
 
 

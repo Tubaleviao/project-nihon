@@ -7,7 +7,9 @@ extends Node
 ##
 ## The host owns every record; a client holds a view (`apply_view` / `remove_view`) the host sent. Records:
 ##   { id, creature, position: Vector3, entries: Array (harvest entries not yet worked), killer, remaining
-##     (seconds until it decays), carrier (player id or ""), mode ("carry" | "drag" | "") , mass }
+##     (seconds until it decays), carrier (player id or ""), mode ("carry" | "drag" | "") , mass, yaw (radians about +Y,
+##     the way it faced), pose (the `DeathPush` clip it lies in) }
+## #1026 — the host chooses `yaw` and `pose` at the kill, saves and sends them; a client only draws them.
 ## Phase 378 — a record with no entry left is a skeleton (`is_skeleton`): bones that nobody can work or carry and that
 ## decay on the fabric's `skeletonSeconds`.
 ## The rules (what a tool can take, how a level scales a yield, capacity against mass) live in
@@ -17,6 +19,7 @@ const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const RegionStore := preload("res://src/persistence/region_store.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const SceneOffset := preload("res://src/core/scene_offset.gd")
+const DeathPush := preload("res://src/battle/death_push.gd")
 const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 
 ## Why a harvest or carry was refused (also what the wiring sends the player as a key).
@@ -42,7 +45,7 @@ var _pending: Dictionary = {}
 var _adopted: Dictionary = {}
 ## carcass id -> true while its node draws the bones (Phase 378).
 var _bones: Dictionary = {}
-## `(creature_key) -> Node3D`: a body in its death pose for a carcass with no dying model to adopt (null when
+## `(creature_key, pose) -> Node3D`: a body lying in `pose` for a carcass with no dying model to adopt (null when
 ## the type has no usable model; the fallback marker is drawn then).
 var model_source: Callable = Callable()
 ## A fresh body waits this long (seconds) for the dying creature's model before it builds its own.
@@ -58,9 +61,9 @@ var _origin: SceneOffset = SceneOffset.new()
 # Host: records
 # ---------------------------------------------------------------------------
 
-## Leave the body of `creature_key` at `position`. Returns the carcass id ("" when the creature has no
-## harvest entries and so no body worth keeping).
-func create_for_death(creature_key: String, position: Vector3, killer: String) -> String:
+## Leave the body of `creature_key`, which faced `yaw` and was thrown along `hit_dir` (ZERO: not thrown), at `position`.
+## Returns the carcass id ("" when the creature has no harvest entries and so no body worth keeping).
+func create_for_death(creature_key: String, position: Vector3, killer: String, yaw: float = 0.0, hit_dir: Vector3 = Vector3.ZERO) -> String:
 	var entries := CarcassRules.entries_for(creature_key)
 	if entries.is_empty():
 		return ""
@@ -69,11 +72,16 @@ func create_for_death(creature_key: String, position: Vector3, killer: String) -
 	_carcasses[id] = {
 		"id": id, "creature": creature_key, "position": position, "entries": entries, "killer": killer,
 		"remaining": CarcassRules.corpse_seconds(creature_key), "carrier": "", "mode": "",
-		"mass": CarcassRules.mass_of(creature_key),
+		"mass": CarcassRules.mass_of(creature_key), "yaw": clean_yaw(yaw),
+		"pose": DeathPush.variant(hit_dir, yaw, CreatureVisuals.skeleton_kind(creature_key)),
 	}
 	_enforce_region_cap(position, id)
 	_refresh(id)
 	return id
+
+## A heading off a save or the wire: finite and within a turn, else 0.
+static func clean_yaw(raw: Variant) -> float:
+	return wrapf(float(raw), -PI, PI) if (raw is float or raw is int) and is_finite(float(raw)) else 0.0
 
 func has_carcass(id: String) -> bool:
 	return _carcasses.has(id)
@@ -108,7 +116,7 @@ func view_of(id: String) -> Dictionary:
 		return {}
 	var c: Dictionary = _carcasses[id]
 	return { "id": id, "creature": c["creature"], "position": c["position"], "entries": (c["entries"] as Array).duplicate(true),
-		"carrier": c["carrier"], "mode": c["mode"], "mass": c["mass"], "remaining": c["remaining"] }
+		"carrier": c["carrier"], "mode": c["mode"], "mass": c["mass"], "remaining": c["remaining"], "yaw": c["yaw"], "pose": c["pose"] }
 
 ## The yield entries left on `id`, read in place: the caller must not change them.
 func entries_of(id: String) -> Array:
@@ -337,7 +345,7 @@ func to_data() -> Dictionary:
 		var c: Dictionary = _carcasses[id]
 		var p: Vector3 = c["position"]
 		list.append({ "id": id, "creature": c["creature"], "pos": [p.x, p.y, p.z], "entries": c["entries"],
-			"killer": c["killer"], "remaining": c["remaining"], "mass": c["mass"] })
+			"killer": c["killer"], "remaining": c["remaining"], "mass": c["mass"], "yaw": c["yaw"], "pose": c["pose"] })
 	return { "next_id": _next_id, "carcasses": list }
 
 ## Restore saved bodies. A carried body comes back on the ground; an unknown creature or a body past its
@@ -382,7 +390,8 @@ func from_data(data: Variant) -> void:
 			continue
 		_carcasses[id] = { "id": id, "creature": creature, "position": Vector3(float(p[0]), float(p[1]), float(p[2])),
 			"entries": kept, "killer": str(rec.get("killer", "")), "remaining": minf(remaining, CarcassRules.rule_f("skeletonSeconds", 120.0) if bones else CarcassRules.corpse_seconds(creature)),
-			"carrier": "", "mode": "", "mass": CarcassRules.mass_of(creature) }
+			"carrier": "", "mode": "", "mass": CarcassRules.mass_of(creature),
+			"yaw": clean_yaw(rec.get("yaw", 0.0)), "pose": DeathPush.clean_pose(rec.get("pose", ""), CreatureVisuals.skeleton_kind(creature)) }
 		_refresh(id, false)
 		_enforce_region_cap(_carcasses[id]["position"], id)
 		# Never hand out an id a restored body already holds.
@@ -408,7 +417,9 @@ func apply_view(rec: Dictionary) -> void:
 		return
 	_carcasses[id] = { "id": id, "creature": str(rec.get("creature", "")), "position": pos,
 		"entries": rec.get("entries", []), "killer": "", "remaining": float(rec.get("remaining", 0.0)),
-		"carrier": str(rec.get("carrier", "")), "mode": str(rec.get("mode", "")), "mass": float(rec.get("mass", 0.0)) }
+		"carrier": str(rec.get("carrier", "")), "mode": str(rec.get("mode", "")), "mass": float(rec.get("mass", 0.0)),
+		"yaw": clean_yaw(rec.get("yaw", 0.0)),
+		"pose": DeathPush.clean_pose(rec.get("pose", ""), CreatureVisuals.skeleton_kind(str(rec.get("creature", "")))) }
 	_place(id)
 
 func remove_view(id: String) -> void:
@@ -444,12 +455,8 @@ func _place(id: String) -> void:
 	if not render_visuals or not _carcasses.has(id) or not is_inside_tree():
 		return
 	if is_skeleton(id) and not _bones.has(id):
-		var old: Node3D = _nodes.get(id, null)
-		var yaw := old.basis.get_euler().y if old != null else 0.0
-		_free_node(id)   # the flesh is gone: bones take its place, facing the way it lay
+		_free_node(id)   # the flesh is gone: bones take its place, lying the way it lay
 		_build_own(id)
-		if _nodes.has(id):
-			(_nodes[id] as Node3D).rotation.y = yaw
 		return
 	var node: Node3D = _nodes.get(id, null)
 	if node != null:
@@ -464,13 +471,21 @@ func _build_own(id: String) -> void:
 	if not _carcasses.has(id) or _nodes.has(id) or not is_inside_tree():
 		return
 	var bones := is_skeleton(id)
-	var node := _bones_of(str(_carcasses[id]["creature"])) if bones else _own_body(str(_carcasses[id]["creature"]))
+	var node := _bones_of(str(_carcasses[id]["creature"])) if bones else _own_body(str(_carcasses[id]["creature"]), str(_carcasses[id]["pose"]))
 	if bones:
 		_bones[id] = true
 	node.name = "Carcass_%s" % id
 	add_child(node)
 	_nodes[id] = node
+	node.basis = _lie(id, bones)
 	node.position = _scene_pos(id)
+
+## How body `id` is turned. The bone models lie as a body fallen on its right does, so for one fallen on its left the
+## bones are their mirror image.
+func _lie(id: String, bones: bool) -> Basis:
+	var turned := Basis(Vector3.UP, float(_carcasses[id]["yaw"]))
+	var left := bones and str(_carcasses[id]["pose"]) == DeathPush.DEATH_SIDE_LEFT
+	return turned * Basis.from_scale(Vector3(-1.0, 1.0, 1.0)) if left else turned
 
 ## Where body `id` is drawn: on the ground, or on its carrier's shoulders when carried (not dragged).
 func _scene_pos(id: String) -> Vector3:
@@ -485,22 +500,34 @@ func _scene_pos(id: String) -> Vector3:
 const BONES_KEY := "models/carcass/%s.glb.raw"
 const BONE_COLOR := Color(0.87, 0.83, 0.72)
 
-## Phase 378 — the bones a worked creature leaves, lying as it lay: one model per fabric skeleton kind. No model: the
-## marker box, bone-coloured.
+## Phase 378 — the bones a worked creature leaves: one model per fabric skeleton kind, drawn as it is made; a surface
+## with no look of its own (the public placeholders) is bone-coloured. No model: the marker box, bone-coloured.
 func _bones_of(creature: String) -> Node3D:
 	var node := MeshInstance3D.new()
 	node.mesh = AssetOverlay.load_mesh(BONES_KEY % CreatureVisuals.skeleton_kind(creature))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = BONE_COLOR
 	if node.mesh == null:
 		node.free()
 		node = _marker(creature)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BONE_COLOR
-	node.material_override = mat
+		node.material_override = mat
+		return node
+	for s in node.mesh.get_surface_count():
+		if _is_plain(node.mesh.surface_get_material(s)):
+			node.set_surface_override_material(s, mat)
 	return node
 
-## The creature's body in its death pose, or a small earth-toned marker when its type has no usable model.
-func _own_body(creature: String) -> Node3D:
-	var model: Node3D = model_source.call(creature) if model_source.is_valid() else null
+## Whether a surface's material says nothing about its look: none, or the untouched white the glTF importer gives a
+## primitive without one.
+static func _is_plain(mat: Material) -> bool:
+	if mat == null:
+		return true
+	var base := mat as BaseMaterial3D
+	return base != null and base.albedo_color == Color.WHITE and base.albedo_texture == null and not base.vertex_color_use_as_albedo
+
+## The creature's body lying in `pose`, or a small earth-toned marker when its type has no usable model.
+func _own_body(creature: String, pose: String) -> Node3D:
+	var model: Node3D = model_source.call(creature, pose) if model_source.is_valid() else null
 	if model != null:
 		return model
 	return _marker(creature)
@@ -523,18 +550,7 @@ func _marker(creature: String) -> MeshInstance3D:
 func adopt_corpse(creature: String, node: Node3D) -> bool:
 	if not render_visuals or not is_inside_tree() or node == null:
 		return false
-	var at := node.global_position
-	var best := ""
-	var best_d := ADOPT_RADIUS_M
-	for id in _carcasses:
-		var c: Dictionary = _carcasses[id]
-		if str(c["creature"]) != creature or _adopted.has(id) or is_skeleton(id):
-			continue
-		var p := _origin.to_scene(c["position"] as Vector3)
-		var d := Vector2(at.x - p.x, at.z - p.z).length()
-		if d <= best_d:
-			best_d = d
-			best = id
+	var best := _unclaimed_near(creature, node.global_position)
 	if best == "":
 		return false
 	_free_node(best)
@@ -542,8 +558,30 @@ func adopt_corpse(creature: String, node: Node3D) -> bool:
 	_reparent_rig(node)
 	node.name = "Carcass_%s" % best
 	_nodes[best] = node
+	node.basis = _lie(best, false)   # the way it fell towards already, unless its record came after the fall began
 	node.position = _scene_pos(best)
 	return true
+
+## { pose, yaw } the host gave the body a `creature` that dies at the scene position `at` leaves; {} for none.
+func pose_near(creature: String, at: Vector3) -> Dictionary:
+	var id := _unclaimed_near(creature, at, true)
+	return { "pose": _carcasses[id]["pose"], "yaw": _carcasses[id]["yaw"] } if id != "" else {}
+
+## The nearest body of a `creature` within ADOPT_RADIUS_M of the scene position `at` that has adopted no model ("").
+## `fresh`: only one whose creature has just died.
+func _unclaimed_near(creature: String, at: Vector3, fresh: bool = false) -> String:
+	var best := ""
+	var best_d := ADOPT_RADIUS_M
+	for id in _carcasses:
+		var c: Dictionary = _carcasses[id]
+		if str(c["creature"]) != creature or _adopted.has(id) or is_skeleton(id) or (fresh and not _is_fresh(c)):
+			continue
+		var p := _origin.to_scene(c["position"] as Vector3)
+		var d := Vector2(at.x - p.x, at.z - p.z).length()
+		if d <= best_d:
+			best_d = d
+			best = id
+	return best
 
 ## Rebase (Phase 63): shift every body node by `shift`; the records keep their world positions.
 func shift_scene(shift: Vector3) -> void:

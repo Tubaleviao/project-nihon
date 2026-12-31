@@ -260,10 +260,14 @@ func send_peer_gestures_to(peer_id: int, poses: Dictionary, lifts: Dictionary = 
 func send_carcass(record: Dictionary) -> void:
 	if sl._role != sl.Role.HOST:
 		return
-	var p: Vector3 = record["position"]
-	sl._broadcast_aoi({ "type": "carcass", "id": record["id"], "creature": record["creature"], "pos": [p.x, p.y, p.z],
-		"entries": record["entries"], "carrier": record["carrier"], "mode": record["mode"], "mass": record["mass"],
-		"remaining": record["remaining"] }, p)
+	sl._broadcast_aoi(carcass_packet(record), record["position"])
+
+## The `carcass` packet of a `CarcassSlice.view_of` record: how it lies (`yaw`, `pose`) is the host's choice too (#1026).
+static func carcass_packet(r: Dictionary) -> Dictionary:
+	var p: Vector3 = r["position"]
+	return { "type": "carcass", "id": r["id"], "creature": r["creature"], "pos": [p.x, p.y, p.z],
+		"entries": r["entries"], "carrier": r["carrier"], "mode": r["mode"], "mass": r["mass"], "remaining": r["remaining"],
+		"yaw": r["yaw"], "pose": r["pose"] }
 
 func send_carcass_removed(carcass_id: String, only_peer: int = 0) -> void:
 	if sl._role != sl.Role.HOST or not sl._connected():
@@ -283,9 +287,7 @@ func send_carcasses_to(peer_id: int, records: Array) -> Array:
 	var center = sl._joiner_aoi_center(peer_id)
 	for r in records:
 		if center.distance_to(r["position"]) <= sl.AOI_RADIUS:
-			var p: Vector3 = r["position"]
-			sl._deliver(peer_id, { "type": "carcass", "id": r["id"], "creature": r["creature"], "pos": [p.x, p.y, p.z],
-				"entries": r["entries"], "carrier": r["carrier"], "mode": r["mode"], "mass": r["mass"], "remaining": r["remaining"] })
+			sl._deliver(peer_id, carcass_packet(r))
 			sent.append(r["id"])
 	return sent
 

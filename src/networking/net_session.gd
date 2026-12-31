@@ -882,7 +882,8 @@ func _route_h2c(payload: Dictionary) -> void:
 					"position": Vector3(float(cpos[0]), float(cpos[1]), float(cpos[2])),
 					"entries": payload.get("entries", []) if payload.get("entries", []) is Array else [],
 					"carrier": str(payload.get("carrier", "")), "mode": str(payload.get("mode", "")),
-					"mass": float(payload.get("mass", 0.0)), "remaining": float(payload.get("remaining", 0.0)) })
+					"mass": float(payload.get("mass", 0.0)), "remaining": float(payload.get("remaining", 0.0)),
+					"yaw": payload.get("yaw", 0.0), "pose": payload.get("pose", "") })   # the slice checks both
 		"pickup":
 			# A ground pickup in our AOI; LootSlice keeps a view of it.
 			var lpos: Variant = payload.get("pos", [])
@@ -893,12 +894,11 @@ func _route_h2c(payload: Dictionary) -> void:
 		"pickup_result":
 			# Our pickup intent's answer: taken (the pickup sound and toast) or refused for a full bag.
 			if sl._role == sl.Role.CLIENT:
-				var r_item := str(payload.get("item", ""))
-				var r_qty: Variant = payload.get("qty", 0)
 				if bool(payload.get("ok", false)):
-					if (GameData.ITEMS.has(r_item) or GameData.MATERIALS.has(r_item)) and (r_qty is int or r_qty is float) \
-							and int(r_qty) > 0:
-						GameBus.item_picked_up.emit(r_item, mini(int(r_qty), 1000000))
+					# The gathered line's check: an item, a material or a named creature drop (raw_boar_meat), in a sane number.
+					var taken := Gathered.clean({ payload.get("item", ""): payload.get("qty", 0) })
+					for r_item: String in taken:
+						GameBus.item_picked_up.emit(r_item, int(taken[r_item]))
 				elif str(payload.get("reason", "")) == "inventory_full":
 					GameBus.inventory_full.emit()
 		"gathered":

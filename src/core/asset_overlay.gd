@@ -219,8 +219,8 @@ static func item_model_key(item_id: String) -> String:
 
 ## Parse a `.glb.raw` key into a scene root via GLTFDocument (bytes only —
 ## never `load()`). Null (with a warning) when missing or undecodable.
-func _load_gltf_scene(rel: String) -> Node:
-	var path := resolve_path(rel)
+func _load_gltf_scene(rel: String, public_only: bool = false) -> Node:
+	var path := "res://assets/" + rel if public_only else resolve_path(rel)
 	if not FileAccess.file_exists(path):
 		Diag.warn("[AssetOverlay] missing model %s" % rel)
 		return null
@@ -255,19 +255,24 @@ static func _note_strides(scene: Node, json: Dictionary) -> void:
 
 
 static func _first_mesh(n: Node) -> Mesh:
+	var node := _first_mesh_node(n)
+	return node.mesh if node != null else null
+
+static func _first_mesh_node(n: Node) -> MeshInstance3D:
 	if n is MeshInstance3D and n.mesh != null:
-		return n.mesh
+		return n
 	for c in n.get_children():
-		var m := _first_mesh(c)
+		var m := _first_mesh_node(c)
 		if m != null:
 			return m
 	return null
 
 
 ## Load a canonical key as a full scene root (meshes, skeleton and AnimationPlayer
-## with node paths intact, so its clips resolve). Caller owns the node. Null on failure.
-func load_rig_scene(rel: String) -> Node3D:
-	var root := _load_gltf_scene(rel)
+## with node paths intact, so its clips resolve). Caller owns the node. Null on failure. `public_only` reads the committed
+## placeholder even when the mounted pack overrides it (a test of the public files).
+func load_rig_scene(rel: String, public_only: bool = false) -> Node3D:
+	var root := _load_gltf_scene(rel, public_only)
 	if root == null:
 		return null
 	if not root is Node3D:
@@ -297,22 +302,32 @@ func load_mesh(rel: String) -> Mesh:
 
 
 ## Position of the first node named `node_name` in a model, in the model root's space (an empty marker such as a
-## hair `anchor`, Phase 284). Null when the key does not load or has no such node.
-func load_marker(rel: String, node_name: String) -> Variant:
+## hair `anchor`, Phase 284). Null when the key does not load or has no such node. `in_mesh` gives it in the space of the
+## mesh `load_mesh` returns, which leaves the mesh node's own transform behind (#1031).
+func load_marker(rel: String, node_name: String, in_mesh: bool = false) -> Variant:
 	var root := _load_gltf_scene(rel)
 	if root == null:
 		return null
-	var out: Variant = null
-	var node := root.find_child(node_name, true, false)
-	if node is Node3D:
-		var t := Transform3D.IDENTITY
-		var n: Node = node
-		while n != null and n != root:
-			t = (n as Node3D).transform * t
-			n = n.get_parent()
-		out = t.origin
+	var out: Variant = marker_in(root, node_name, in_mesh)
 	root.free()
 	return out
+
+static func marker_in(root: Node, node_name: String, in_mesh: bool = false) -> Variant:
+	var node := root.find_child(node_name, true, false)
+	if not node is Node3D:
+		return null
+	var at := _in_root(node, root)
+	var mesh := _first_mesh_node(root) if in_mesh else null
+	return (_in_root(mesh, root).affine_inverse() * at).origin if mesh != null else at.origin
+
+static func _in_root(node: Node, root: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n := node
+	while n != null and n != root:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
 
 
 ## Load a canonical key's clips as an AnimationLibrary. Empty library (with a

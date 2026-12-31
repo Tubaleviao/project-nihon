@@ -20,6 +20,9 @@ func register() -> void:
 	_run_test("interact key: E at a carcass sends one harvest intent, X sends none, Z still carries (Phase 371)", _test_e_skins)
 	_run_test("interact key: a pickup nearer the aim takes E from a carcass; an emptied or carried body is no target (Phase 371)", _test_carcass_target)
 	_run_test("interact key: nothing behind the camera is a target (Phase 371)", _test_behind_camera)
+	_run_test("interact key: a passenger looking aft can still disembark; the prompt waits until the helm is in view (#1023)", _test_disembark_looking_aft)
+	_run_test("interact key: bones take E only under the pointer, and from no other target (#1030)", _test_bones_when_pointed)
+	_run_test("interact key: a dead player, or one typing, is offered neither E nor the carry key (#1023)", _test_no_prompt_when_keys_are_dead)
 	_run_test("interact key: the pointed body's prompt offers the skin key only when E acts on that body (Phase 371)", _test_body_prompt_matches_e)
 	_run_test("interact key: the skin hint, the controls row and the hunting step name E in every locale, no carcass text writes a key (Phase 371)", _test_skin_texts)
 
@@ -266,8 +269,9 @@ func _test_carcass_target() -> void:
 	carcasses._carcasses[cid]["entries"] = []
 	var rod := InventorySlice.new()
 	add_child(rod)
-	var bones := InteractInput.bodies_near(carcasses, Vector3.ZERO, false, rod)
-	assert_eq(bones.map(func(b: Dictionary) -> String: return b["id"]), [cid], "bones are offered to any hand (Phase 378)")
+	assert_eq(InteractInput.bodies_near(carcasses, Vector3.ZERO, false, rod), [], "bones nobody points at leave the rod its cast (#1030)")
+	var bones := InteractInput.bodies_near(carcasses, Vector3.ZERO, false, rod, cid)
+	assert_eq(bones.map(func(b: Dictionary) -> String: return b["id"]), [cid], "bones under the pointer are offered to any hand (Phase 378)")
 	assert_eq(InteractTarget.gather(Vector3.ZERO, [], [], [], bones)[0]["name_key"], "interact.bones", "under their own name")
 	rod.free()
 	var full := str(carcasses.create_for_death("ForestBoar", Vector3(1.0, 0.0, -2.0), "p1"))
@@ -299,6 +303,98 @@ func _test_behind_camera() -> void:
 	stations.free()
 	ps.free()
 	carcasses.free()
+
+## A PlayerSlice with an active camera looking along -Z from the player's place, and an attached prompt.
+func _camera_rig() -> Dictionary:
+	var ps := PlayerSlice.new()
+	var stations := StationSlice.new()
+	var cam := Camera3D.new()
+	var hud := Control.new()
+	add_child(cam)
+	add_child(hud)
+	ps.station_slice = stations
+	ps._camera = cam
+	ps._interact.attach(hud)
+	return { "ps": ps, "stations": stations, "cam": cam, "hud": hud }
+
+func _free_camera_rig(rig: Dictionary) -> void:
+	for key: String in ["cam", "hud", "stations", "ps"]:
+		(rig[key] as Node).free()
+
+func _test_disembark_looking_aft() -> void:
+	var rig := _camera_rig()
+	var ps: Node = rig["ps"]
+	var boat := { "id": "b1", "pos": Vector3(0.0, 0.0, 2.5), "aboard": true }
+	ps._interact.vehicles_near = func(_here: Vector3) -> Array: return [boat]
+	ps._interact.refresh(ps, null, true)
+	assert_eq(str(ps._interact.target.get("id", "")), "b1", "the boat the player is aboard is a target with its helm behind the camera")
+	assert_false(ps._interact._prompt.visible, "but no prompt is drawn for a place that is not on the screen")
+	var asked: Array = []
+	var on_ask := func(action: String, _args: Dictionary, _pid: String) -> void: asked.append(action)
+	GameBus.vehicle_intent.connect(on_ask)
+	_feed(ps, _key(KEY_E))
+	GameBus.vehicle_intent.disconnect(on_ask)
+	assert_eq(asked, ["disembark"], "E gets off instead of casting or eating")
+	boat["aboard"] = false
+	ps._interact.refresh(ps, null, true)
+	assert_eq(ps._interact.target, {}, "a boat to board, behind the camera, is no target")
+	boat["aboard"] = true
+	(rig["cam"] as Camera3D).rotation.y = PI
+	ps._interact.refresh(ps, null, true)
+	assert_true(ps._interact._prompt.visible, "looking at the helm the prompt shows")
+	_free_camera_rig(rig)
+
+func _test_bones_when_pointed() -> void:
+	var rig := _camera_rig()
+	var ps: Node = rig["ps"]
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	ps.carcass_slice = carcasses
+	var bones := str(carcasses.create_for_death("ForestBoar", Vector3(0.0, 0.0, -1.0), "p1"))
+	carcasses._carcasses[bones]["entries"] = []
+	var target := func() -> String:
+		ps._interact.refresh(ps, null, true)
+		return str(ps._interact.target.get("id", ""))
+	assert_eq(target.call(), "", "bones nobody points at are no target: E casts or eats")
+	ps._aimed_carcass_id = bones
+	assert_eq(target.call(), bones, "under the pointer they are")
+	# A body E can work but not see (behind the camera) does not hide the bones in front.
+	var full := str(carcasses.create_for_death("ForestBoar", Vector3(0.0, 0.0, 1.2), "p1"))
+	var entry: Dictionary = (carcasses._carcasses[full]["entries"][0] as Dictionary).duplicate(true)
+	entry["tool"] = "none"
+	carcasses._carcasses[full]["entries"] = [entry]
+	assert_eq(target.call(), bones, "a body behind the camera leaves the bones their prompt")
+	carcasses._carcasses[full]["position"] = Vector3(1.2, 0.0, -0.3)
+	assert_eq(target.call(), full, "one in view takes E, however near the centre the bones are")
+	carcasses.free()
+	ps.carcass_slice = null
+	_free_camera_rig(rig)
+
+func _test_no_prompt_when_keys_are_dead() -> void:
+	var rig := _camera_rig()
+	var ps: Node = rig["ps"]
+	var carcasses := CarcassSlice.new()
+	add_child(carcasses)
+	ps.carcass_slice = carcasses
+	var cid := str(carcasses.create_for_death("ForestBoar", Vector3(0.0, 0.0, -1.0), "p1"))
+	ps._aimed_carcass_id = cid
+	assert_true(ps._carcass_prompt() != "", "alive and in the world, the body has its prompt")
+	var line := LineEdit.new()
+	add_child(line)
+	line.grab_focus()
+	assert_eq(ps._carcass_prompt(), "", "while typing Z carries nothing, so nothing says it does")
+	line.free()
+	ps.window_focus_hold = true
+	assert_eq(ps._carcass_prompt(), "", "nor with a window in focus")
+	ps.window_focus_hold = false
+	ps._alive = false
+	assert_eq(ps._carcass_prompt(), "", "nor for a dead player")
+	# The E target of a dead player's frame is cleared too (the frame's own call).
+	var src := FileAccess.get_file_as_string("res://src/player/player_slice.gd")
+	assert_true(src.contains("_interact.refresh(self, loose_slice, _alive and world_input_allowed())"), "a dead player's frame offers E nothing")
+	carcasses.free()
+	ps.carcass_slice = null
+	_free_camera_rig(rig)
 
 func _test_body_prompt_matches_e() -> void:
 	var was := TranslationServer.get_locale()

@@ -423,7 +423,7 @@ func _process(delta: float) -> void:
 		_update_flight_camera(delta)
 		_update_camera_clearance()
 		_update_aim()
-		_interact.refresh(self, loose_slice, world_input_allowed())
+		_interact.refresh(self, loose_slice, _alive and world_input_allowed())
 		_update_station_ghost()
 		if _work_hold != null: _work_hold.tick(delta, _aimed_tree_id, _block_aim() if _aimed_block_hit else {})
 	_tick_ghosts(delta)
@@ -1427,8 +1427,11 @@ func _try_tame() -> void:
 		return
 	GameBus.tame_requested.emit(iid)
 
-## Phase 161 — the prompt for the body under the pointer (or the one being carried), through I18n; "" when none.
+## Phase 161 — the prompt for the body under the pointer (or the one being carried), through I18n; "" when none, or when
+## its keys would do nothing (a dead player, or the chat or a window holding the input).
 func _carcass_prompt() -> String:
+	if not _alive or not world_input_allowed():
+		return ""
 	if carrying:
 		return I18n.t("hud.carcass.carrying", [InputLabels.key_name(InputLabels.CARRY_KEY)])
 	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)

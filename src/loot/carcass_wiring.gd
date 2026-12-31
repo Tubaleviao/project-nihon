@@ -13,6 +13,7 @@ const WorkSkills := preload("res://src/character/work_skills.gd")
 const CarcassRules := preload("res://src/loot/carcass_rules.gd")
 const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
+const DeathPush := preload("res://src/battle/death_push.gd")
 const AdminRules := preload("res://src/admin/admin_rules.gd")
 
 ## How far a harvester may drift from where the action began before it is cancelled.
@@ -48,6 +49,7 @@ func _connect_all() -> void:
 	# One body per kill: the dying creature's model becomes the carcass's (or the carcass draws its own).
 	if root._creature != null and root._carcass != null:
 		root._creature.corpse_handoff = root._carcass.adopt_corpse
+		root._creature.corpse_pose = root._carcass.pose_near
 		root._carcass.model_source = root._creature.build_corpse_model
 	connect_bus(GameBus.creature_died, _on_creature_died)
 	connect_bus(GameBus.harvest_intent, _on_harvest_intent)
@@ -171,7 +173,10 @@ func _on_creature_died(entity_id: String, position: Vector3, killer_id: String, 
 		var resolved: String = root._creature.get_instance_creature_id(entity_id)
 		if resolved != "":
 			key = resolved
-	root._carcass.create_for_death(key, position if landing == Vector3.ZERO else landing, killer_id)
+	# #1026 — the host settles how the body lies: the way the creature faced, and the side the blow threw it onto.
+	var thrown := Vector3.ZERO if landing == Vector3.ZERO else landing - position
+	var yaw: float = root._creature.facing_of(entity_id) if root._creature != null else 0.0
+	root._carcass.create_for_death(key, position if landing == Vector3.ZERO else landing, killer_id, yaw, DeathPush.hit_dir(thrown))
 
 func _refuse(player_id: String, carcass_id: String, reason: String) -> void:
 	GameBus.harvest_resolved.emit(player_id, carcass_id, reason, [])
@@ -488,6 +493,7 @@ func unwire() -> void:
 		root._battle.attack_blocked = Callable()
 	if root != null and root._creature != null:
 		root._creature.corpse_handoff = Callable()
+		root._creature.corpse_pose = Callable()
 	if root != null and root._carcass != null:
 		root._carcass.model_source = Callable()
 	super.unwire()
