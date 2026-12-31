@@ -1664,7 +1664,7 @@ func _step_spawn_near_friend() -> void:
 	var radius: float = float(_root.SpawnFinder.rule()["friend_radius"]) + 1.0
 	if _role == "host":
 		var old_id := _bound_player_id
-		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", (61.0 + _root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)
+		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", _step_timeout() * 3.0 + (8.0 + RECONNECT_WAIT_SECS + _root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)   # no shorter than the client's own waits below
 		if not ok:
 			_report("spawn_near_friend", "fail", "no_new_identity")
 			return

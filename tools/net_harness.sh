@@ -184,6 +184,10 @@ wait_for() {  # pid label log
     fi
     if [ "$now" -gt "$end" ]; then
       fail "$label did not finish within ${TIMEOUT_SECS}s"
+      # Killed here: the pids are cleared after both waits, so `cleanup` would leave it holding the port and
+      # a retry would refuse to start.
+      kill -9 "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
       return 1
     fi
     sleep 0.5
