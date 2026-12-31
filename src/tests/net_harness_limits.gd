@@ -5,7 +5,7 @@ extends RefCounted
 const NetAddress := preload("res://src/networking/net_address.gd")
 
 const TAG := "connection_limits"
-const DETAIL := "idle-dropped-junk-bounded-one-join"
+const DETAIL := "one-address-thinned-idle-dropped-junk-bounded-one-join"
 ## Connections that say nothing: every slot of a default host.
 const IDLE := 64
 const JUNK := 150
@@ -70,7 +70,14 @@ func _host(h: Node) -> void:
 	var full: bool = await h._await_until(func():
 		watch.call()
 		return int(seen["peers"]) >= IDLE, h._step_timeout() * 4.0)
-	# Nobody proves a key, so every one of them goes at the deadline.
+	# #1032 — counted as one address (loopback is exempt outside this check), all but the first few go at once.
+	gate.limit_loopback = true
+	var thinned: bool = full and await h._await_until(func() -> bool:
+		watch.call()
+		var here: int = h._root.multiplayer.get_peers().size()
+		return here > 0 and here <= gate.per_address_limit + 1, DEADLINE * h._time_scale * 0.5)   # + 1: the last step's client may still be leaving
+	gate.limit_loopback = false
+	# Nobody proves a key, so every one of the rest goes at the deadline.
 	var emptied: bool = full and await h._await_until(func():
 		watch.call()
 		return gate.dropped_total - dropped_before >= IDLE, h._step_timeout() * 4.0)
@@ -79,8 +86,8 @@ func _host(h: Node) -> void:
 	var ignored: bool = back and await h._await_until(func(): return gate.repeat_joins > repeats_before, h._step_timeout() * 3.0)
 	GameBus.player_joined.disconnect(on_joined)
 	var relay_off: bool = not (net.multiplayer as SceneMultiplayer).server_relay
-	var ok := full and emptied and bounded and ignored and joined.size() == 1 and relay_off
-	h._report(TAG, h.verdict(ok, true), DETAIL if ok else "peers%d-dropped%d-channels%d-joins%d-ignored%d-relayoff%d" % [seen["peers"],
+	var ok := full and thinned and emptied and bounded and ignored and joined.size() == 1 and relay_off
+	h._report(TAG, h.verdict(ok, true), DETAIL if ok else "peers%d-thinned%d-dropped%d-channels%d-joins%d-ignored%d-relayoff%d" % [seen["peers"], int(thinned),
 		gate.dropped_total - dropped_before, seen["channels"], joined.size(), int(ignored), int(relay_off)])
 
 func _client(h: Node) -> void:
