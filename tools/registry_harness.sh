@@ -56,7 +56,7 @@ fi
 case "$ADDRESS" in
   127.0.0.1) REGISTRY="127.0.0.1:$BASE"; REGISTRY2="127.0.0.1:$((BASE + 6))" ;;
   ::1)
-    if ! { ip -6 addr show dev lo 2>/dev/null | grep -q '::1/128'; }; then
+    if ! grep -q '::1/128' < <(ip -6 addr show dev lo 2>/dev/null); then
       echo "registry-harness: skipped — this runner has no IPv6 loopback (::1)"
       exit 0
     fi
@@ -69,7 +69,7 @@ if ! command -v "$GODOT" >/dev/null 2>&1 && [ ! -x "$GODOT" ]; then
 fi
 # A stale process on one of the ports would answer instead of ours.
 if command -v ss >/dev/null 2>&1; then
-  if ss -ltn 2>/dev/null | grep -qE ":($BASE|$((BASE + 6))) " || ss -lun 2>/dev/null | grep -qE ":($((BASE + 2))|$((BASE + 3))|$((BASE + 4))|$((BASE + 5))) "; then
+  if grep -qE ":($BASE|$((BASE + 6))) " < <(ss -ltn 2>/dev/null) || grep -qE ":($((BASE + 2))|$((BASE + 3))|$((BASE + 4))|$((BASE + 5))) " < <(ss -lun 2>/dev/null); then
     echo "::error::registry-harness: a port in $BASE-$((BASE + 6)) is already in use" >&2
     exit 2
   fi

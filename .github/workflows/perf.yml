@@ -35,8 +35,11 @@ on:
         description: "Crowd stress run: link profiles, space-separated (lan, wan_br, wan_bad)"
         default: "lan"
 
+# A new push to a pull request cancels its older run, and so does the label `perf` added to it. The run of `opened` keeps a
+# group of its own: with the label already on it GitHub starts `opened` and `labeled` together, and whichever came second
+# cancelled the other and left its checks on the commit as cancelled. Another label's run does nothing and cancels nothing.
 concurrency:
-  group: perf-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: perf-${{ github.event_name == 'pull_request' && github.event.action != 'opened' && (github.event.action != 'labeled' || github.event.label.name == 'perf') && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: true
 
 # Every job only reads the repository.
@@ -49,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       clan: ${{ steps.scope.outputs.clan }}
+      perf: ${{ steps.scope.outputs.perf }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,30 +62,19 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
           LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'perf') }}
-        run: |
-          # Everything but a pull request runs it, and so does a diff that cannot be read.
-          clan=true
-          if [ "$EVENT" = pull_request ] && [ "$LABELLED" != true ] && files=$(git diff --name-only HEAD^1 HEAD); then
-            clan=false
-            while IFS= read -r f; do
-              case "$f" in
-                src/tests/stress_*|tools/stress_*|.github/workflows/perf.yml) clan=true; break ;;
-                # The boot path every server and bot goes through, before the menu folder is left out.
-                main.gd|Main.tscn|src/menu/root_swap.gd|src/menu/menu_wiring.gd) clan=true; break ;;
-                src/tests/*|src/ui/*|src/menu/*|src/audio/*) ;;
-                src/*|godot/*|project.godot) clan=true; break ;;
-              esac
-            done <<< "$files"
-          fi
-          echo "clan=$clan" | tee -a "$GITHUB_OUTPUT"
+        shell: bash   # with pipefail: a scope that failed is red, and every job then runs
+        run: tools/perf_scope.sh | tee -a "$GITHUB_OUTPUT"
 
   native-linux:
     name: Native builder (linux)
     # Its own job, not a leg of the matrix below: the jobs that run the Linux binary (native-suite,
     # playtest, export-native) need only this one, so they do not wait for the Windows build.
     # Same job as ci.yml's: a workflow cannot read another workflow's artifacts, so this one builds its own.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.perf != 'false' }}
     runs-on: ubuntu-latest
     env:
       # godot-cpp's SConstruct reads SCONS_CACHE: compiled objects are reused across runs, so only
@@ -94,7 +87,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: native/godot-cpp
-          key: godot-cpp-godot-4.5-stable-ubuntu-latest
+          key: godot-cpp-godot-4.5-stable-ubuntu-latest-${{ hashFiles('tools/fetch_godot_cpp.sh') }}
 
       - name: Cache the SCons build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -108,7 +101,7 @@ jobs:
         run: tools/fetch_godot_cpp.sh
 
       - name: Install SCons
-        run: python -m pip install scons
+        run: python -m pip install --require-hashes -r native/requirements.txt
 
       - name: Build the extension
         shell: bash
@@ -130,7 +123,8 @@ jobs:
 
   net-harness-wan-bad:
     name: Two-client network harness under wan_bad
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.perf != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -205,12 +199,12 @@ jobs:
     # Phase 162 — main pushes, the nightly run, manual runs and pull requests labelled `perf` (label a PR that
     # touches the host's hot path, so the baseline gate fails the PR, not main after the merge).
     # A manual run can pass a bigger ceiling and other link profiles.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    if: ${{ !cancelled() && needs.scope.outputs.perf != 'false' && needs.native-linux.result == 'success' }}
     # The native library: since Phase 228 every join costs a few Ed25519 operations (the host's proof check, the bot's
     # key and proof), ~0.2 s each in the GDScript fallback. One bot process makes them for all its bots on one thread, so
     # at 64 bots the handshakes queued past the bots' join timeout and the host's tick stalled. A shipped host has the
     # native library; the run measures that.
-    needs: native-linux
+    needs: [scope, native-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -556,7 +550,7 @@ jobs:
     name: Which Perf jobs failed (Phase 320)
     # always(): it reports failed jobs too; skipped on a pull request without the perf label, where at most the clan
     # loop ran.
-    if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf'))
+    if: always() && needs.scope.outputs.perf != 'false'
     needs: [scope, native-linux, net-harness-wan-bad, net-harness-wan-br, stress, clan-loop, playtest-timing, release-flight]
     runs-on: ubuntu-latest
     steps:

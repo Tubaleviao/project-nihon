@@ -83,7 +83,7 @@ if [ ! -f "$REPO_ROOT/project.godot" ]; then
   echo "::error::stress: $REPO_ROOT does not look like the Godot project." >&2
   exit 2
 fi
-port_busy() { command -v ss >/dev/null 2>&1 && ss -lnu 2>/dev/null | grep -q ':7777 '; }
+port_busy() { command -v ss >/dev/null 2>&1 && grep -q ':7777 ' < <(ss -lnu 2>/dev/null); }
 if [ "$ROLE" != "bots" ] && port_busy; then
   echo "::error::stress: port 7777 is already in use — a stale host would be joined instead." >&2
   exit 2
@@ -196,7 +196,7 @@ PY
 # machine_json <out>: this machine's fields for the report.
 machine_json() {
   local build="release"
-  "$GODOT" --version 2>/dev/null | grep -qi debug && build="debug"
+  grep -qi debug < <("$GODOT" --version 2>/dev/null) && build="debug"
   python3 -I - "$GODOT" "$REPO_ROOT" "$build" >"$1" <<'PY'
 import json, os, platform, subprocess, sys
 godot, root, build = sys.argv[1:4]
@@ -288,10 +288,10 @@ note "steady:   ${STEADY_SECS}s per run, seed $SEED"
 if [ -n "${STRESS_LOOPBACK_SPLIT:-}" ] && [ -z "$ROLE" ]; then
   # Both roles on this machine, as two drivers over the real control channel (the CI check of the split mode).
   note "loopback split: a server driver in the background, then the bots driver"
-  STRESS_ROLE=server STRESS_LOOPBACK_SPLIT= STRESS_OUT="$OUT/server-side" "${BASH_SOURCE[0]}" >"$OUT.server.log" 2>&1 &
+  STRESS_ROLE=server STRESS_LOOPBACK_SPLIT='' STRESS_OUT="$OUT/server-side" "${BASH_SOURCE[0]}" >"$OUT.server.log" 2>&1 &
   PIDS+=("$!")
   sleep 3
-  STRESS_ROLE=bots STRESS_SERVER=127.0.0.1 STRESS_LOOPBACK_SPLIT= "${BASH_SOURCE[0]}"
+  STRESS_ROLE=bots STRESS_SERVER=127.0.0.1 STRESS_LOOPBACK_SPLIT='' "${BASH_SOURCE[0]}"
   status=$?
   python3 -I "$CTL" bye 127.0.0.1 "$CTL_PORT" >/dev/null 2>&1
   wait "${PIDS[0]}" 2>/dev/null

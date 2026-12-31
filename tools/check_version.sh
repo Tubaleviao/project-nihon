@@ -26,7 +26,7 @@ check() {
   for got in "package.json:$(json_version "$dir/package.json")" "package-lock.json:$(json_version "$dir/package-lock.json")" \
       "package-lock.json's root package:$(json_version "$dir/package-lock.json" root)"; do
     if [ "${got##*:}" != "$v" ]; then
-      echo "check_version: ${got%:*} says '${got##*:}', project.godot says '$v' (npm version $v --no-git-tag-version)" >&2
+      echo "check_version: ${got%:*} says '${got##*:}', project.godot says '$v' (npm version $v --no-git-tag-version --allow-same-version)" >&2
       return 1
     fi
   done
@@ -59,6 +59,11 @@ if [ "${1:-}" = "--self-test" ]; then
   expect 0 --files-only "agreeing files were rejected by --files-only"
   write 1.10.0 0.0.1 1.10.0 1.10.0; expect 1 1.10.0 "a stale package.json was accepted"
   expect 1 --files-only "--files-only accepted a stale package.json"
+  # The fix it names works for a stale lock too: npm alone stops when package.json already has the version.
+  write 1.10.0 1.10.0 0.0.1 0.0.1
+  fix="$(check "$tmp" --files-only 2>&1 | sed -nE 's/.*\((npm version .*)\)$/\1/p')"
+  (cd "$tmp" && $fix) > /dev/null 2>&1
+  expect 0 --files-only "the suggested '$fix' did not fix a stale lock"
   write 1.10.0 1.10.0 0.0.1 1.10.0; expect 1 1.10.0 "a stale package-lock.json was accepted"
   write 1.10.0 1.10.0 1.10.0 0.0.1; expect 1 1.10.0 "a stale lock root was accepted"
   got="$(printf 'a\trefs/tags/v0.9.0\nb\trefs/tags/v0.10.0\nc\trefs/tags/v0.10.0^{}\nd\trefs/tags/v1.0.0-rc1\n' | latest_of)"

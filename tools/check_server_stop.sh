@@ -3,7 +3,7 @@
 # directory, sends the signal, and requires the full save, exit code 0 and no journal left behind.
 #   GODOT=/path/to/godot tools/check_server_stop.sh
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export XDG_DATA_HOME="$work/xdg"
