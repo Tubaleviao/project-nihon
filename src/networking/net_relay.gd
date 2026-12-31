@@ -315,6 +315,7 @@ func forget_equipment_pairs(peer_id: int) -> void:
 			sl._equipment_sent.erase(key)
 
 func forget_player_id(peer_id: int) -> void:
+	sl._m2.motion.forget(peer_id, sl.get_player_id(peer_id))   # while the id is still known
 	sl._player_ids.erase(peer_id)
 	# Phase 36 — the rate-limit state is transport state too: a reconnecting peer
 	# starts with a full bucket rather than inheriting its predecessor's debt.
@@ -322,7 +323,6 @@ func forget_player_id(peer_id: int) -> void:
 	sl._m3.bake.forget(peer_id)   # Phase 302
 	sl._rate_warn_ms.erase(peer_id)
 	_look_buckets.erase(peer_id)
-	sl._m2.motion.forget(peer_id)
 	# Phase 37 — and so is snapshot reassembly: a snapshot that lost a chunk is never
 	# completed, so its buffer entry lived for the whole session (one leak per lost
 	# chunk, on a connection that may be long gone). The parts are keyed by

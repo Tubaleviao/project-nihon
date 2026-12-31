@@ -117,7 +117,7 @@ func build_snapshot(peer_id: int, include_own_record: bool = true,
 		var own := snapshot_own_record(player_id)
 		snapshot.merge(own)
 		if WorldPos.is_wire(own["player"]["position"]):   # Phase 385: the peer's first report is judged from here
-			root._networking._m2.motion.note_joined(peer_id, WorldPos.from_wire(own["player"]["position"]))
+			root._networking._m2.motion.note_joined(peer_id, WorldPos.from_wire(own["player"]["position"]), player_id)
 	return snapshot
 
 ## The peer's own record as the handshake snapshot carries it (`inventory`, `technology`, `flags`,

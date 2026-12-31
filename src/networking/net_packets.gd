@@ -1301,7 +1301,10 @@ func _work_intent(sender: int, payload: Dictionary) -> void:
 			return
 		pos = sl.WorldPos.packet_world(payload, sl._vec3(payload.get("position", [])))
 		exact = sl.WorldPos.pos_from_packet(payload) if payload.has("pk") else {}
-		if edit_normal(payload) == Vector3.ZERO or not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH):
+		# The tile the work really changes must be in reach too (#1018), as at its completion: else the bar fills for nothing.
+		var step := "mine" if kind == "block" else kind
+		if edit_normal(payload) == Vector3.ZERO or not sl._within_reach(sender, pos, sl.MAX_EDIT_REACH) \
+				or not sl._within_reach(sender, edited_point(step, pos, edit_normal(payload)), sl.MAX_EDIT_REACH):
 			_refuse_work(sender, kind, "out_of_reach", pos, edit_normal(payload), exact)
 			return
 	else:

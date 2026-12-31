@@ -752,11 +752,7 @@ static func simulated_hp_after_hit(current_hp: float, damage: float, max_hp: flo
 ## remote peer's HP that arrives over the wire is client-declared and refused. HP the
 ## host RESOLVED ITSELF — a creature's combat round, opened against a peer the host was
 ## already tracking (`combat_wiring.on_player_damaged`) — is the host's own evidence, the
-## same standing as that peer's last-known position. Before this method existed there
-## was nowhere to put it: Phase 37 forwarded the round to the peer's own client and let
-## that client keep the number, so a modified client could ignore every hit and an
-## honest one lost its health on every reconnect and every restart, because nothing on
-## this machine was allowed to remember it.
+## same standing as that peer's last-known position.
 ##
 ## Refused for the LOCAL player (its live body owns that number, via `record_hp`), for
 ## an empty id, for a player this host holds no record for (fail closed rather than
@@ -766,10 +762,8 @@ static func simulated_hp_after_hit(current_hp: float, damage: float, max_hp: flo
 ## Phase 39 — a resolved hit that takes the number to ZERO parks the peer's respawn on
 ## the record as a wall-clock deadline (`respawn_deadline`), and a hit that leaves it
 ## positive CLEARS that key. The deadline is the only thing that can bring a
-## host-simulated body back (`hp_after_respawn`), so it has to be written where the
-## number that needs it is written, and dropped the moment the body is up again — the
-## prune `live_cooldowns` performs on the cooldown table, applied to the one deadline a
-## body carries. A LIVE deadline is never replaced: a creature striking a peer that is
+## host-simulated body back (`hp_after_respawn`), so it is written where the number that
+## needs it is written, and dropped the moment the body is up again. A LIVE deadline is never replaced: a creature striking a peer that is
 ## already down would otherwise push its respawn further away on every round and the
 ## body would never come back, which is the soft-lock this phase exists to close.
 func record_simulated_hp(player_id: String, hp: float) -> void:
@@ -782,20 +776,25 @@ func record_simulated_hp(player_id: String, hp: float) -> void:
 		return
 	rec["hp"] = hp
 	if not is_downed(hp):
-		# Cleared to the "no respawn pending" value rather than erased, so the record's
-		# shape does not depend on its history: a reader can tell "no deadline" from
-		# "absent key" without a sentinel of its own.
-		#
-		# One predicate with the reader (`hp_after_respawn`), not a second `> 0.0` test:
-		# a hit that lands a fraction short of zero leaves a remainder here, and while
-		# this half said "up" and the reader said "down" the body could neither come back
-		# nor be counted as gone. Review pass.
+		# Cleared, not erased, so the record's shape does not depend on its history. One
+		# predicate with the reader (`hp_after_respawn`): a hit that lands a fraction short
+		# of zero must read as down on both sides, or the body could never come back.
 		rec["respawn_deadline"] = 0.0
 		return
 	var now := Time.get_unix_time_from_system()
 	if float(rec.get("respawn_deadline", 0.0)) <= now:
 		rec["respawn_deadline"] = now + RESPAWN_DELAY
 	rec["respawn_owed_until"] = float(rec["respawn_deadline"]) + RESPAWN_OWED_GRACE   # Phase 385: one jump, never saved up
+
+## When the respawn this player's last resolved death owes is due (Unix seconds), or 0 when none is owed any more.
+func respawn_due_at(player_id: String) -> float:
+	var until := float(get_record(player_id).get("respawn_owed_until", 0.0))
+	return until - RESPAWN_OWED_GRACE if until >= Time.get_unix_time_from_system() else 0.0
+
+## The owed respawn was taken, or turned out not to be needed: the next one takes another death.
+func spend_respawn(player_id: String) -> void:
+	if is_authoritative and has_player(player_id):
+		get_record(player_id)["respawn_owed_until"] = 0.0
 
 func record_appearance(player_id: String, recipe: Dictionary) -> void:
 	var rec := ensure_player(player_id)
@@ -917,7 +916,10 @@ func grant_skill_xp(player_id: String, skill: String, amount: int, defer_sync: b
 	var gained := AttributeRules.grow(attrs, growth, category, xp)
 	rec["attribute_growth"] = growth
 	if not gained.is_empty():
+		var full := float(rec.get("hp", -1.0)) >= max_hp_of(player_id)
 		rec["attributes"] = attrs
+		if full:   # a full body stays full when its maximum grows, as its client shows it
+			rec["hp"] = max_hp_of(player_id)
 	# Phase 179: emitted on every grant, not only on a gained point, so the owner's growth bar moves with the XP.
 	if defer_sync and gained.is_empty():
 		_attr_sync_owed[player_id] = true

@@ -685,8 +685,9 @@ func get_hp() -> float:
 ## ceiling. The HP value itself is host-simulated and is not raised here.
 func set_attributes(table: Dictionary) -> void:
 	attributes = AttributeRules.sanitize(table)
+	var full := _alive and _hp >= max_hp   # a full body stays full when its maximum grows, as the host's record does
 	max_hp = AttributeRules.stat("maxHp", attributes)
-	if _hp > max_hp:
+	if full or _hp > max_hp:
 		_hp = max_hp
 	_update_hp_bar()
 

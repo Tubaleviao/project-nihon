@@ -13,7 +13,6 @@ const AdminRules := preload("res://src/admin/admin_rules.gd")
 const PlayerSlice := preload("res://src/player/player_slice.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
-const PlayerRegistry := preload("res://src/persistence/player_registry.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
 const MotionGuard := preload("res://src/networking/motion_guard.gd")
@@ -57,19 +56,37 @@ func _connect_all() -> void:
 		root._networking._m2.motion.places_of = places_of
 		root._networking._m2.motion.place_used = place_used
 		root._networking._m2.motion.walked = walked
+		root._networking._m2.motion.respawn_owed = respawn_owed
 		root._networking._m2.motion.height_limit = height_limit
 		root._networking._m1.reports_held = func() -> bool: return root._is_client and root._snapshot_pending
 
 ## Phase 385 — where `peer` may appear without a host teleport (`MotionGuard.places_of`): its bed, and its spawn (or, with
 ## none recorded, where it joined), which is where its client respawns it. Only after a death the host resolved (every
-## hit on a peer, `/kill` and `/respawn` included, is the host's), and none while a mount or carried body binds it.
+## hit on a peer, `/kill` and `/respawn` included, is the host's) and only once that respawn is due (#1018), and none
+## while a mount or carried body binds it.
 func places_of(peer: int) -> Array:
 	if root == null or root._registry == null or root._mount_wiring.peer_speed_cap(peer) > 0.0:
 		return []
 	var out: Array = extra_places.duplicate()
+	if respawn_owed(peer):
+		out.append_array(_respawn_places(peer))
+	return out
+
+## The client starts its countdown when the hit reaches it, so it never respawns before the host's deadline but for the
+## frame it counts in and the clocks' grain.
+const RESPAWN_EARLY_SECS := 1.0
+
+## Whether `peer` has a respawn jump to make now: a death the host resolved, whose delay has passed, not yet spent.
+func respawn_owed(peer: int) -> bool:
+	if root == null or root._registry == null:
+		return false
+	var due: float = root._registry.respawn_due_at(root._networking.get_player_id(peer))
+	return due > 0.0 and Time.get_unix_time_from_system() >= due - RESPAWN_EARLY_SECS
+
+## Where `peer`'s client respawns it: its bed, and its spawn or the place it joined at.
+func _respawn_places(peer: int) -> Array:
+	var out: Array = []
 	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))   # read only; a whole-record copy per report is waste
-	if Time.get_unix_time_from_system() > float(rec.get("respawn_owed_until", 0.0)):
-		return out
 	var bed: Variant = BedStore.from_record(rec)
 	if bed != null:
 		out.append(WorldPos.to_scene(bed, Vector2i.ZERO))
@@ -82,17 +99,19 @@ func places_of(peer: int) -> Array:
 
 ## The respawn jump was taken (`MotionGuard.place_used`): the next one needs another death.
 func place_used(peer: int) -> void:
-	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
-	if not rec.is_empty():
-		rec["respawn_owed_until"] = 0.0
+	root._registry.spend_respawn(root._networking.get_player_id(peer))
 
-## A dead body reports nothing, so a report past the respawn's due time is from the respawned body: if it stood as
-## travel, the respawn needed no jump, and none is kept for walking away first (`MotionGuard.walked`).
-func walked(peer: int) -> void:
-	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
-	var owed := float(rec.get("respawn_owed_until", 0.0))
-	if owed > 0.0 and Time.get_unix_time_from_system() >= owed - PlayerRegistry.RESPAWN_OWED_GRACE:
-		rec["respawn_owed_until"] = 0.0
+## A report past the respawn's due time that stood as travel AND is at a respawn place is from a body that needed no
+## jump to get there: none is kept for walking away first (`MotionGuard.walked`). Anywhere else it may be a body whose
+## fatal hit is still on the way (a stalled downlink), and its respawn is still to come (#1018).
+func walked(peer: int, pos: Vector3) -> void:
+	var due: float = root._registry.respawn_due_at(root._networking.get_player_id(peer))
+	if due <= 0.0 or Time.get_unix_time_from_system() < due:
+		return
+	for place: Vector3 in _respawn_places(peer):
+		if Vector2(pos.x - place.x, pos.z - place.z).length() <= MotionGuard.PLACE_SLACK_M:
+			place_used(peer)
+			return
 
 ## The network harness's own meeting point (its client reports it instead of a body). Never set by a shipped host.
 var extra_places: Array = []
