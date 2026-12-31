@@ -218,7 +218,7 @@ func place_refusal(type: String, position: Vector3, inventory: Node = null, play
 
 ## The item one placement of a `type` station consumes: Phase 268's `StationPlacement` row (every placeable type
 ## has one), else the type's own rule (`WaystoneTravel`, `BedSpawn`, the hearth, `ChestsAndDoors`), else "".
-func placement_item(type: String) -> String:
+static func placement_item(type: String) -> String:
 	var row := StationRules.placement_item(type)
 	if row != "":
 		return row

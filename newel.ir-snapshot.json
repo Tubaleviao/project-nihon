@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:8a73babf5be7a48ab455a2695ca3ae3d998eedd2b5b5ab86ca0aa6ffe5245d5b",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -69249,6 +69249,48 @@
                 }
               },
               {
+                "id": "craft_chest",
+                "chapter": "first_stations",
+                "inputs": [
+                  "window:crafting"
+                ],
+                "requires": [
+                  "place_forge",
+                  "mine_stone"
+                ],
+                "trigger": {
+                  "kind": "item_crafted",
+                  "item": "Chest"
+                }
+              },
+              {
+                "id": "place_chest",
+                "chapter": "first_stations",
+                "inputs": [
+                  "station"
+                ],
+                "requires": [
+                  "craft_chest"
+                ],
+                "trigger": {
+                  "kind": "station_placed",
+                  "type": "chest"
+                }
+              },
+              {
+                "id": "store_item",
+                "chapter": "first_stations",
+                "inputs": [
+                  "interact"
+                ],
+                "requires": [
+                  "place_chest"
+                ],
+                "trigger": {
+                  "kind": "chest_stored"
+                }
+              },
+              {
                 "id": "craft_tool",
                 "chapter": "first_stations",
                 "inputs": [],
@@ -69599,7 +69641,8 @@
               },
               "chat_sent": {},
               "project_started": {},
-              "project_contributed": {}
+              "project_contributed": {},
+              "chest_stored": {}
             }
           },
           "inputActions": {

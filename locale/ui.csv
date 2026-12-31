@@ -580,6 +580,12 @@ tutorial.place_forge.title,Place the forge,Coloque a forja
 tutorial.place_forge.body,"Select the forge in the bottom bar and place it. Metal picks, axes and weapons are made at a forge.","Selecione a forja na barra inferior e coloque-a. Picaretas, machados e armas de metal são feitos na forja."
 tutorial.research_smithing.title,Learn smithing,Aprenda ferraria
 tutorial.research_smithing.body,"Research Basic Smithing to unlock the forge, ingots and the first metal gear.","Pesquise Ferraria Básica para liberar a forja, os lingotes e os primeiros equipamentos de metal."
+tutorial.craft_chest.title,A chest,Um baú
+tutorial.craft_chest.body,"Use the forge ({1}) to smelt two ferrite ore into an ingot. Then open the crafting window ({2}) and make a chest from eight planks and the ingot.","Use a forja ({1}) para fundir dois minérios de ferrita em um lingote. Depois abra a janela de criação ({2}) e faça um baú com oito tábuas e o lingote."
+tutorial.place_chest.title,Place the chest,Coloque o baú
+tutorial.place_chest.body,Select the chest in the bottom bar and place it near you. What you store in it stays there while you travel.,Selecione o baú na barra inferior e coloque-o perto de você. O que você guardar nele fica lá enquanto você viaja.
+tutorial.store_item.title,Store something,Guarde algo
+tutorial.store_item.body,"Use the chest ({1}) to open it, then drag an item from your pack onto it. Shift + click moves a whole stack. Tools and gear that wear do not go in. Only you can open your chest, unless you change that in its window.","Use o baú ({1}) para abri-lo e arraste um item da mochila para ele. Shift + clique move a pilha inteira. Ferramentas e equipamentos que se desgastam não entram. Só você pode abrir o seu baú, a menos que mude isso na janela dele."
 tutorial.craft_tool.title,A metal pick,Uma picareta de metal
 tutorial.craft_tool.body,"At the forge, smelt the ferrite ore into ingots and craft a ferrite pick. Its tooltip shows how much use it has left.","Na forja, funda o minério de ferrita em lingotes e crie uma picareta de ferrita. A dica dela mostra quanto uso ainda resta."
 tutorial.use_tool.title,Better gear,Equipamento melhor

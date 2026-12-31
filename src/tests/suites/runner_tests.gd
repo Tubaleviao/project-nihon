@@ -283,7 +283,7 @@ func _test_playtest_budget_gate() -> void:
 
 ## Phase 150 — the bot plays through the bus and the player's own keys: no direct slice mutation.
 func _test_playtest_bot_uses_intents() -> void:
-	var src := FileAccess.get_file_as_string("res://src/tests/playtest_bot.gd")
+	var src := FileAccess.get_file_as_string("res://src/tests/playtest_bot.gd") + FileAccess.get_file_as_string("res://src/tests/playtest_tutorial.gd")
 	var rx := RegEx.new()
 	rx.compile("\\.(try_place_station|place_station|craft|begin_research|complete_research|note_exact)\\(")
 	var hits := rx.search_all(src)

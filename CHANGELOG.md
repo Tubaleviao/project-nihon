@@ -20,6 +20,9 @@ snapping, and creatures stand ready between bites and lean with the ground.
 **Feet that stay put.** The feet of a character or creature no longer skate over the ground as it walks or runs: each body
 takes strides of its own length, and short legs reach farther and leave the ground between two steps.
 
+**A chest in the tutorial (Phase 404).** After the forge the tutorial has the player make a chest, place it and put
+something in it. A player who already has one is not asked again, and the next steps do not wait for it.
+
 **No macOS build.** Releases ship Linux and Windows only.
 
 ## v0.4.0

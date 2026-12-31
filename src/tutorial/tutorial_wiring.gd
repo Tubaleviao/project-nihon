@@ -11,6 +11,7 @@ const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 const TutorialMarker := preload("res://src/tutorial/tutorial_marker.gd")
 const BedStore := preload("res://src/world/bed_store.gd")
 const ShelterRule := preload("res://src/world/shelter_rule.gd")
+const StationSlice := preload("res://src/world/station_slice.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
 
 ## A jump of the body bigger than this in one frame is a teleport, not walking (m).
@@ -140,7 +141,7 @@ func _player_facts(rec: Dictionary) -> Dictionary:
 ## The facts a record, a pack's `contents`, the placed `stations` (those within SEED_STATION_M of `here` count as the
 ## player's) and the bed's shelter show. Pure, so the suite builds a player's facts without a world.
 static func facts_of(rec: Dictionary, contents: Dictionary, stations: Array, here: Vector3, sheltered: bool) -> Dictionary:
-	var facts := { "items": contents.duplicate(), "tags": {}, "stations": [], "bed": false, "shelter": sheltered,
+	var facts := { "items": contents.duplicate(), "tags": {}, "stations": [], "placed": [], "bed": false, "shelter": sheltered,
 		"slots": [], "technologies": [], "waystones": false, "tier_up": false }
 	for key in contents:
 		facts["tags"][key] = _tags_of(str(key))
@@ -149,6 +150,10 @@ static func facts_of(rec: Dictionary, contents: Dictionary, stations: Array, her
 		if sp is Vector3 and Vector2((sp as Vector3).x - here.x, (sp as Vector3).z - here.z).length() > SEED_STATION_M:
 			continue
 		facts["stations"].append(str(st.get("type", "")))
+		var made: String = StationSlice.placement_item(str(st.get("type", "")))   # Phase 404 — a placed station was crafted
+		if made != "" and not facts["placed"].has(made):
+			facts["placed"].append(made)
+			facts["tags"][made] = _tags_of(made)
 	facts["bed"] = BedStore.from_record(rec) != null
 	var worn: Variant = rec.get("equipment", {})
 	if worn is Dictionary:

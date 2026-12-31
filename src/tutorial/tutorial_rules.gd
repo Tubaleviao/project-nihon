@@ -98,10 +98,12 @@ const FACT_KINDS := [
 const EVENT_ONLY_KINDS := [
 	"moved_metres", "camera_turned", "jumped", "window_opened", "hotbar_bound", "creature_killed",
 	"carcass_harvested", "respawned", "chat_sent", "project_started", "project_contributed",
+	"chest_stored",
 ]
 
 ## True when what the player already has satisfies `step` without the event: `facts` is
-## `{ items: { key: count }, tags: { key: [tag…] }, stations: [type…], bed: bool, shelter: bool, slots: [slot…],
+## `{ items: { key: count }, tags: { key: [tag…] }, stations: [type…], placed: [item…] (the items those stations were
+## placed from, Phase 404: what stands was crafted), bed: bool, shelter: bool, slots: [slot…],
 ## technologies: [key…], waystones: bool, tier_up: bool }`. Only the FACT_KINDS are checked; an event-only step is
 ## never met by facts.
 static func facts_complete(step: Dictionary, facts: Dictionary) -> bool:
@@ -118,6 +120,9 @@ static func facts_complete(step: Dictionary, facts: Dictionary) -> bool:
 		"item_crafted":
 			for key in items:
 				if int(items[key]) > 0 and _subject_matches(t, { "item": str(key), "tags": tags.get(key, []) }):
+					return true
+			for key in facts.get("placed", []):
+				if _subject_matches(t, { "item": str(key), "tags": tags.get(key, []) }):
 					return true
 		"station_placed":
 			return (facts.get("stations", []) as Array).has(str(t["type"]))

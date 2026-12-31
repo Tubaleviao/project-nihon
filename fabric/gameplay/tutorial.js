@@ -46,6 +46,8 @@ const TRIGGER_KINDS = {
   // Phase 198 — the local player's settlement project intent succeeded on the host.
   project_started:       {},
   project_contributed:   {},
+  // Phase 404 — the host accepted the local player's own deposit into a chest.
+  chest_stored:          {},
 }
 
 // The input actions a card can name, in the order of the `?` controls rows (UiSlice.controls_rows).
@@ -112,6 +114,11 @@ const STEPS = [
   step('research_smithing', 'first_stations', [], ['craft_planks'], { kind: 'technology_researched', technology: 'TechBasicSmithing' }),
   step('craft_forge', 'first_stations', [], ['research_smithing', 'place_bench'], { kind: 'item_crafted', item: 'Forge' }),
   step('place_forge', 'first_stations', ['station'], ['craft_forge'], { kind: 'station_placed', type: 'forge' }),
+  // Phase 404: the chest, as soon as the forge can smelt its ingot. Nothing requires these three, so a player who
+  // skips them is not held.
+  step('craft_chest', 'first_stations', ['window:crafting'], ['place_forge', 'mine_stone'], { kind: 'item_crafted', item: 'Chest' }),
+  step('place_chest', 'first_stations', ['station'], ['craft_chest'], { kind: 'station_placed', type: 'chest' }),
+  step('store_item', 'first_stations', ['interact'], ['place_chest'], { kind: 'chest_stored' }),
   step('craft_tool', 'first_stations', [], ['place_forge', 'mine_stone'], { kind: 'item_crafted', item: 'FerritePick' }),
   step('use_tool', 'first_stations', ['mine'], ['craft_tool'], { kind: 'item_gathered', tag: 'material', count: 5 }),
   // Shelter: a bed, placed, then walled and roofed with a hammer in hand

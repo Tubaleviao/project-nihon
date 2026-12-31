@@ -84,6 +84,8 @@ func _test_events() -> void:
 		["harvest", "carcass_harvested", {}, {}],
 		["craft_bed", "item_crafted", { "item": "Bed" }, { "item": "Plank" }],
 		["craft_tool", "item_crafted", { "item": "FerritePick", "tags": ["pick"] }, { "item": "Bed", "tags": [] }],
+		["craft_chest", "item_crafted", { "item": "Chest", "tags": [] }, { "item": "Bed", "tags": [] }],
+		["store_item", "chest_stored", {}, {}],
 		["place_bed", "bed_placed", {}, {}],
 		["build_shelter", "shelter_complete", {}, {}],
 		["respawn", "respawned", {}, {}],
