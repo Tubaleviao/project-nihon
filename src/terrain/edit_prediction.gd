@@ -33,6 +33,8 @@ extends RefCounted
 
 const EditRemesh := preload("res://src/terrain/edit_remesh.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
+const BuildPlacement := preload("res://src/terrain/build_placement.gd")
+const BuildPieces := preload("res://src/terrain/build_pieces.gd")
 
 const TIMEOUT_MSEC := 5000
 ## Phase 325 — the reasons a rollback names (`edit.rolled_back.<reason>`): the host's generic refusal, no answer in
@@ -70,13 +72,15 @@ func pending_count() -> int:
 func is_pending(seq: int) -> bool:
 	return _pending.has(seq)
 
-## #649 — blocks of `material` placed by predictions the host has not answered yet: the pack is debited only on the
+## #649 — slabs of `material` placed by predictions the host has not answered yet: the pack is debited only on the
 ## host's confirmation, so they still count in it.
 func pending_places(material: String) -> int:
 	var n := 0
 	for e in _pending.values():
 		if str(e["action"]) == "place" and str(e["material"]) == material:
 			n += 1
+		elif e.has("piece") and str(e.get("placed", "")) == material:   # Phase 402
+			n += int(e.get("slabs", 0))
 	return n
 
 ## Apply `action` ("mine" or "place") at the aimed point to this client's voxel data and return its number, or 0
@@ -88,7 +92,7 @@ func predict(action: String, position: Vector3, normal: Vector3, material: Strin
 		return 0
 	if action == "place" and (material == "" or not GameData.MATERIALS.has(material)):
 		return 0
-	if action != "mine" and action != "place" and not GroundShaping.OPS.has(action):
+	if action != "mine" and action != "place" and action != BuildPlacement.ACTION and not GroundShaping.OPS.has(action):
 		return 0
 	var e := {
 		"action": action, "position": position, "normal": normal, "material": material,
@@ -106,6 +110,13 @@ func predict(action: String, position: Vector3, normal: Vector3, material: Strin
 		if shape.is_empty():
 			return 0
 		e["shape"] = shape
+	if action == BuildPlacement.ACTION:
+		# Phase 402 — a piece ("<piece>|<rotation>") this client's own rules would refuse is not shown; the host is still asked.
+		var asked := BuildPlacement.parse_intent(material)
+		if asked.is_empty():
+			return 0
+		e["piece"] = { "id": asked[0], "rotation": asked[1], "material": s._edit._place.material_of(""),
+			"tile": s._resolve_edit_tile(action, position, normal, exact)["tile"], "k": BuildPieces.steps_of(position.y) }
 	if not _apply(e, EditRemesh.PRIMARY) and not (e.has("dig") and _as_slab(e)):
 		_untrack_unused()
 		return 0
@@ -140,7 +151,8 @@ func on_host_edit(action: String, position: Vector3, normal: Vector3, material: 
 	for k in [s._tile_key(tile)] + ([s._tile_key(host_span["tile"])] if not host_span.is_empty() else []):
 		if not watch.has(k):
 			watch.append(k)
-	if action == "dig" or action == "shape":   # Phase 300/301: every tile the host's op can write (and vein anchors)
+	var brushed := action == "dig" or action == "shape" or action == BuildPlacement.ACTION
+	if brushed:   # Phase 300/301/402: every tile the host's op can write (and vein anchors)
 		for k in _wire(action).wire_watch(material):
 			if not watch.has(k):
 				watch.append(k)
@@ -151,7 +163,6 @@ func on_host_edit(action: String, position: Vector3, normal: Vector3, material: 
 	if not own.is_empty():
 		_pending.erase(int(conf["seq"]))
 	# The host's edit, on the host's state.
-	var brushed := action == "dig" or action == "shape"
 	var derived: Dictionary = _wire(action).wire_span(material) if brushed else _span_at(action, tile, position, normal)
 	if brushed and not derived.is_empty():
 		tile = derived["tile"]
@@ -164,6 +175,8 @@ func on_host_edit(action: String, position: Vector3, normal: Vector3, material: 
 		_apply_host_span(action, host_span, derived, material)
 	else:
 		s._apply_edit(action, position, normal, material)
+	if not own.is_empty() and own.has("piece"):
+		GameBus.piece_placed.emit.call_deferred(str(own["piece"]["id"]), "")   # Phase 402: this player's own, confirmed
 	if not own.is_empty() and not _same_span(own.get("span", {}), derived if host_span.is_empty() else host_span, tile):
 		mismatches += 1
 	var host_chunks: Dictionary = s._build.sink
@@ -243,6 +256,8 @@ func _apply(e: Dictionary, level: int) -> bool:
 		return _apply_dig(e, level)
 	if e.has("shape"):
 		return _apply_shape(e, level)
+	if e.has("piece"):
+		return _apply_piece(e, level)
 	var action := str(e["action"])
 	var tile: Vector2i = s._resolve_edit_tile(action, e["position"], e["normal"])["tile"]
 	var keys: Array = s._edit._edit_keys(action, tile, e["position"], e["normal"])
@@ -339,8 +354,36 @@ func _apply_shape(e: Dictionary, level: int) -> bool:
 	e["partial"] = s._partial_chunks.keys().filter(func(c) -> bool: return not marks.has(c))
 	return true
 
-## The peer half of a host brush op: the dig's, or the ground shaping's.
+## Phase 402 — a piece prediction: the cells this client's own ground and rules give it, whole. A piece they refuse is
+## not made, and one an earlier edit now blocks is left out of the replay until the host answers.
+func _apply_piece(e: Dictionary, level: int) -> bool:
+	var pl: RefCounted = s._edit._place
+	var p: Dictionary = e["piece"]
+	e["keys"] = []
+	e["span"] = {}
+	e["vein"] = ""
+	e["partial"] = []
+	e["placed"] = ""   # its own slabs do not count against it
+	var ans: Dictionary = pl.piece_answer(p["id"], p["tile"], p["k"], p["rotation"], p["material"], "")
+	if str(ans["reason"]) != "":
+		return false
+	e["keys"] = pl.keys_of(ans["cells"])
+	for k in e["keys"]:
+		if not _auth.has(k):
+			_auth[k] = _log(k)
+	e["placed"] = p["material"]
+	e["slabs"] = BuildPieces.count(ans["cells"])
+	e["span"] = BuildPlacement.span_of(ans["cells"])
+	e["tile"] = e["span"]["tile"]
+	var marks: Dictionary = s._partial_chunks.duplicate()
+	pl._add(p["material"], ans["cells"], level, false)
+	e["partial"] = s._partial_chunks.keys().filter(func(c) -> bool: return not marks.has(c))
+	return true
+
+## The peer half of a host brush op: the dig's, the ground shaping's, or (Phase 402) a piece's.
 func _wire(action: String) -> RefCounted:
+	if action == BuildPlacement.ACTION:
+		return s._edit._place
 	return s._edit._shape if action == "shape" else s._edit._dig
 
 ## Every tracked tile back to the host's log; the depletion of each vein a pending prediction mined read back off

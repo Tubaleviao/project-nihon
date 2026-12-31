@@ -38,6 +38,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _input_allowed():
 		return
+	var p := _player()
+	if p != null and p.has_method("is_building") and bool(p.call("is_building")):
+		return   # Phase 402: with a hammer in the hand the key changes the piece (`BuildPlacer`)
 	cycle()
 	get_viewport().set_input_as_handled()
 

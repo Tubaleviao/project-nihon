@@ -573,7 +573,7 @@ tutorial.craft_bench.body,"Make a carpentry bench by hand from four branches and
 tutorial.place_bench.title,Place the bench,Coloque a bancada
 tutorial.place_bench.body,Select the carpentry bench in the bottom bar: its outline follows your aim. Use it to place the bench near you.,Selecione a bancada de carpintaria na barra inferior: o contorno dela segue a sua mira. Use-a para colocar a bancada perto de você.
 tutorial.craft_planks.title,Planks,Tábuas
-tutorial.craft_planks.body,"Stand by your bench and use it ({1}) to open its recipes, then craft planks from logs. Planks build almost everything.","Fique perto da bancada e use-a ({1}) para abrir as receitas dela; depois crie tábuas a partir de toras. As tábuas constroem quase tudo."
+tutorial.craft_planks.body,"Stand by your bench and use it ({1}) to open its recipes, then craft planks from logs. Many recipes ask for planks; walls and roofs are built from the logs themselves.","Fique perto da bancada e use-a ({1}) para abrir as receitas dela; depois crie tábuas a partir de toras. Muitas receitas pedem tábuas; paredes e telhados são construídos com as próprias toras."
 tutorial.craft_forge.title,Make a forge,Faça uma forja
 tutorial.craft_forge.body,"Use the carpentry bench ({1}) to open its recipes and build a forge from loose stones and planks.","Use a bancada de carpintaria ({1}) para abrir as receitas dela e construa uma forja com pedras soltas e tábuas."
 tutorial.place_forge.title,Place the forge,Coloque a forja
@@ -596,8 +596,19 @@ tutorial.place_bed.title,Place your bed,Coloque sua cama
 tutorial.place_bed.body,"Select the bed in the bottom bar and place it. From now on, you come back at your bed after death.","Selecione a cama na barra inferior e coloque-a. A partir de agora, você volta à sua cama depois de morrer."
 tutorial.craft_hammer.title,A stone hammer,Um martelo de pedra
 tutorial.craft_hammer.body,"Craft a stone hammer. Walls, floors and roofs are built with a hammer in hand.","Crie um martelo de pedra. Paredes, pisos e tetos são construídos com um martelo na mão."
+tutorial.hold_hammer.title,Hammer in hand,Martelo na mão
+tutorial.hold_hammer.body,"Put the stone hammer in the bottom bar and select its box, so that it is in your hand.","Ponha o martelo de pedra na barra inferior e selecione a caixa dele, para que fique na sua mão."
+tutorial.select_block.title,Choose what to build with,Escolha com o que construir
+tutorial.select_block.body,"Put logs in the bottom bar and select their box. The hammer stays in your hand, and a green shape shows where a block would go.","Ponha toras na barra inferior e selecione a caixa delas. O martelo continua na sua mão, e uma forma verde mostra onde um bloco ficaria."
+tutorial.place_wall.title,The first wall,A primeira parede
+tutorial.place_wall.body,"Press {3} until the line at the bottom right says Wall, and {4} to turn it. Aim at the ground beside your bed and click when the shape is green. Red means it cannot go there, and the line says why.","Aperte {3} até a linha no canto inferior direito dizer Parede, e {4} para girá-la. Mire o chão ao lado da cama e clique quando a forma estiver verde. Vermelho quer dizer que não pode ficar ali, e a linha diz por quê."
 tutorial.build_shelter.title,A roof over your bed,Um teto sobre a cama
-tutorial.build_shelter.body,"Place blocks to wall in your bed on at least three sides, and put a roof over it.","Coloque blocos para cercar a cama em pelo menos três lados e cubra-a com um teto."
+tutorial.build_shelter.body,"Close three of the four sides of your bed, each with a wall across that side, at most 2 m from it. The fourth side may stay open, or take a doorway. Then change the piece ({3}) to Roof and aim at a wall from the inside: the roof must cover the bed, at most 3 m above it.","Feche três dos quatro lados da cama, cada um com uma parede atravessada naquele lado, a no máximo 2 m dela. O quarto lado pode ficar aberto ou receber um vão de porta. Depois troque a peça ({3}) para Telhado e mire uma parede pelo lado de dentro: o telhado precisa cobrir a cama, a no máximo 3 m acima dela."
+tutorial.shelter.walls,Walls: {0} of {1},Paredes: {0} de {1}
+tutorial.shelter.roof_missing,Roof: missing,Telhado: falta
+tutorial.shelter.roof_done,Roof: done,Telhado: pronto
+tutorial.shelter.no_bed,Your bed is gone: place one first.,Sua cama não está mais lá: coloque uma primeiro.
+tutorial.shelter.bed,Your bed ({0} m),Sua cama ({0} m)
 tutorial.equip_weapon.title,Arm yourself,Arme-se
 tutorial.equip_weapon.body,Craft a sword at the forge and equip it in your main hand.,Crie uma espada na forja e equipe-a na mão principal.
 tutorial.kill.title,Hunt,Cace
@@ -742,6 +753,23 @@ structure.refused.structures_full,The world holds no more structures.,O mundo n�
 structure.refused.no_clan,You are in no clan.,Você não está em nenhum clã.
 structure.refused.build_required,You need a hammer in hand to build. A stone hammer is a branch and a stone.,Você precisa de um martelo na mão para construir. Um martelo de pedra é um galho e uma pedra.
 structure.refused.newcomer_ground,Nothing may be built on the heart of a newcomer ground. Build a little further out.,Nada pode ser construído no centro de um terreno de recém-chegados. Construa um pouco mais longe.
+structure.refused.no_block_selected,"Put a block, such as logs, in the bottom bar and select it.","Ponha um bloco, como toras, na barra inferior e selecione-o."
+structure.refused.not_enough_blocks,Not enough blocks in your pack for this.,Faltam blocos na mochila para isto.
+structure.refused.cell_solid,Something solid is already there.,Já há algo sólido aí.
+structure.refused.build_ceiling,That is higher than anything can be built.,Isso é mais alto do que se pode construir.
+structure.refused.closed_site,Nothing can be built on this site.,Nada pode ser construído neste local.
+structure.refused.too_uneven,"The ground is too uneven here. Flatten it, or move the wall.",O terreno é irregular demais aqui. Aplane-o ou mova a parede.
+structure.refused.floating,That touches nothing. Build it on the ground or against a wall.,Isso não encosta em nada. Construa no chão ou contra uma parede.
+structure.refused.roof_needs_wall,A roof rests on a wall. Aim at a wall from the inside.,Um telhado se apoia numa parede. Mire uma parede pelo lado de dentro.
+structure.refused.unknown_piece,That piece cannot be built.,Essa peça não pode ser construída.
+structure.refused.bad_rotation,That piece cannot be turned that way.,Essa peça não pode ser virada assim.
+structure.refused.out_of_reach,That is too far away.,Isso está longe demais.
+build.piece.block,Block,Bloco
+build.piece.wall,Wall,Parede
+build.piece.doorway,Doorway,Vão de porta
+build.piece.floor,Floor,Piso
+build.piece.roof,Roof,Telhado
+hud.build_place,"{0} of {1} ({2} to change, {3} to turn): costs {4}, you have {5}","{0} de {1} ({2} muda, {3} gira): custa {4}, você tem {5}"
 hud.loose.picked,You pick up {0}.,Você pega {0}.
 interact.pick_up,Pick up,Pegar
 interact.pick_up_item,Pick up {0},Pegar {0}
@@ -906,6 +934,9 @@ vehicle.refuse.cap,You have placed too many vessels. Pick one up first.,Você co
 vehicle.refuse.no_item,You have no raft or boat in your pack.,Você não tem jangada nem barco na mochila.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
 controls.row20,"Interact with what the E prompt shows: pick up an item, skin a carcass or open a station or chest (Shift+E picks a lock; Ctrl+E hits it). With nothing there, eat or drink what the selected box holds","Interagir com o que o E mostra: pegar um item, esfolar uma carcaça ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia). Sem nada ali, comer ou beber o que a caixa selecionada guarda"
+controls.row22,"With a hammer in hand and a block selected, build what the ghost shows","Com um martelo na mão e um bloco selecionado, construir o que o fantasma mostra"
+controls.row23,"Building: change the piece (block, wall, doorway, floor, roof)","Construindo: trocar a peça (bloco, parede, vão de porta, piso, telhado)"
+controls.row24,Building: turn the piece,Construindo: girar a peça
 controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}

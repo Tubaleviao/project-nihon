@@ -6,8 +6,7 @@ extends Node
 ## Plug contract (GameBus signals consumed / emitted):
 ##   IN  : chunk_ready(chunk_pos, heightmap)
 ##         block_mine_requested(position, normal, player_id)
-##         block_place_requested(position, normal, player_id, material)
-##         block_cycle_material_requested()
+##         block_place_requested(position, normal, player_id, material), block_piece_requested, block_cycle_material_requested()
 ##   OUT : block_mined(material, quantity, position)
 ##         block_placed(material, position)
 ##         block_place_material_changed(material)
@@ -434,7 +433,8 @@ func _ready() -> void:
 	GameBus.chunk_ready.connect(_on_chunk_ready)
 	GameBus.block_mine_requested.connect(_on_mine_requested)
 	GameBus.block_place_requested.connect(_on_place_requested)
-	GameBus.block_cycle_material_requested.connect(_on_cycle_requested)
+	GameBus.block_piece_requested.connect(_on_piece_requested)
+	GameBus.block_cycle_material_requested.connect(cycle_place_material)
 	GameBus.block_changed.connect(_on_block_changed)
 	GameBus.newcomer_boulders_requested.connect(func(c: Vector2, pid: String) -> void: if is_authoritative: _edit.lay_newcomer_boulders(c, pid))   # Phase 303
 	GameBus.block_edit_acked.connect(_predict.on_acked)
@@ -1277,8 +1277,8 @@ func _held_pick(inventory: Node) -> String:
 func _on_place_requested(position: Vector3, normal: Vector3, player_id: String, material: String, exact: Dictionary = {}) -> void:
 	_edit._on_place_requested(position, normal, player_id, material, exact)
 
-func _on_cycle_requested() -> void:
-	cycle_place_material()
+func _on_piece_requested(id: String, rotation: int, position: Vector3, player_id: String, exact: Dictionary) -> void:
+	_edit._place.on_piece_requested(id, rotation, position, player_id, exact)   # Phase 402
 
 ## Apply an authoritative block edit received from the host. Re-runs the same
 ## tile-resolution and span math as mine_block/place_block, but does NOT touch

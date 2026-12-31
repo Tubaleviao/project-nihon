@@ -358,9 +358,9 @@ func _test_audit_no_client_values() -> void:
 	assert_true(net.length() > 0, "the client → host routing is readable")
 	for field: String in ["base", "reach", "carry", "floor", "floors", "supported", "span", "structuralClass", "class"]:
 		assert_false(net.contains("payload.get(\"%s\"" % field), "no client payload's \"%s\" is read" % field)
-	var edit := FileAccess.get_file_as_string("res://src/terrain/voxel_edit.gd")
-	assert_true(edit.contains("var supported: bool = s.VoxelRuns.runs_cover_y(runs,"), "whether a block is supported is read from the host's runs")
-	assert_true(edit.contains("plan_place(player_id, tile, float(span[\"bottom\"]), normal, chosen, supported,\n\t\t\t_unindexed_ground_mm(tile, runs, float(span[\"bottom\"])))"),
+	var place := FileAccess.get_file_as_string("res://src/terrain/build_placement.gd")   # Phase 402: split out of voxel_edit
+	assert_true(place.contains("var supported: bool = i == 0 and s.VoxelRuns.runs_cover_y(runs,"), "whether a block is supported is read from the host's runs")
+	assert_true(place.contains("e._unindexed_ground_mm(sp[0], runs, bottom)") and place.contains("c[\"supported\"], c[\"ground_mm\"])"),
 		"and handed to the host's index with the ground read from the same runs")
 	var slice := FileAccess.get_file_as_string("res://src/structure/structure_slice.gd")
 	for field: String in ["base", "reach", "carry"]:

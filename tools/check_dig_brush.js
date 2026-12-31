@@ -28,6 +28,8 @@ expect('a brush for an unknown item fails', (d) => { d.brushes.Spoon = { shape: 
 expect('no hands brush fails', (d) => { delete d.brushes.hands; }, /brushes\.hands is missing/);
 expect('a zero unit volume fails', (d) => { d.unitVolume.default = 0; }, /unitVolume\.default must be > 0/);
 expect('an override for an unknown material fails', (d) => { d.unitVolume.overrides.Mud = 0.1; }, /overrides\.Mud is not a natural terrain material/);
+expect('an override for a made material fails', (d) => { d.unitVolume.overrides.Concrete = 0.25; }, /overrides\.Concrete is not a natural terrain material/);
+expect('a wood override of any size over zero is allowed (Phase 402)', (d) => { d.unitVolume.overrides.Thornwood = 0.125; }, null);
 expect('a zero cap fails', (d) => { d.radiusCap = 0; }, /radiusCap must be/);
 expect('a pick cutting Concrete fails', (d) => { d.brushes.StonePick.cuts.push('Concrete'); }, /cuts "Concrete" is not a natural/);
 expect('a pick cutting wood fails', (d) => { d.brushes.StonePick.cuts.push('Thornwood'); }, /cuts "Thornwood" is not a natural/);

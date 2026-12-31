@@ -38,6 +38,7 @@ func make_slice(ctx: GameRoot) -> Node:
 	else:
 		# A client holds no index: its placement ghost reads the circles the host sent it.
 		root._station.structure_guard = self.view_blocker
+		root._voxel._edit._place.circle_guard = self.view_blocker   # Phase 402
 	return slice
 
 func _connect_all() -> void:

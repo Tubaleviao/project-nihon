@@ -9,6 +9,7 @@ const Rules := preload("res://src/tutorial/tutorial_rules.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const WindowStyle := preload("res://src/ui/window_style.gd")
+const BuildPlacer := preload("res://src/player/build_placer.gd")
 
 var slice: Node = null
 ## The slice the `?` panel's controls drive (set by `bind`).
@@ -153,16 +154,20 @@ static func keys_for(step: Dictionary, rows: Array) -> String:
 ## Phase 289 — a step's body. Bodies of timed-work steps (chop, dig, mine) carry `{0}`, the shared
 ## `tutorial.hold_hint` naming the input to hold (Shift + click for a step that mines, a click otherwise); other
 ## bodies have no placeholder and read unchanged. `{1}` is the interact key, `{2}` (Phase 316) the crafting
-## window's shortcut, read from the shortcut table.
+## window's shortcut, read from the shortcut table; `{3}` and `{4}` (Phase 402) the keys that change and turn a piece.
 static func body_text(step: Dictionary) -> String:
 	var kind := "block" if (step.get("inputs", []) as Array).has("mine") else "tree"
 	var hold := I18n.t("tutorial.hold_hint", [InputLabels.work_input(kind)])
-	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold, InputLabels.action_keys(InputLabels.INTERACT), WindowShortcuts.label_of("crafting")])
+	return I18n.t("tutorial.%s.body" % str(step["id"]), [hold, InputLabels.action_keys(InputLabels.INTERACT), WindowShortcuts.label_of("crafting"),
+		InputLabels.key_name(BuildPlacer.PIECE_KEY), InputLabels.key_name(BuildPlacer.TURN_KEY)])
 
 ## The body with the player's keys for the step's inputs on a line under it.
 static func full_text(step: Dictionary, rows: Array) -> String:
 	var keys := keys_for(step, rows)
 	return body_text(step) + ("\n" + keys if keys != "" else "")
+
+## Phase 402 — `(step id) -> String`: live lines under a step's body (the shelter's walls and roof), "" for none.
+var checklist: Callable = Callable()
 
 ## Redraw for the current step (a completed one keeps its check for CHECK_SECONDS first).
 func refresh() -> void:
@@ -187,6 +192,9 @@ func refresh() -> void:
 	_chapter.text = I18n.t("tutorial.chapter.%s" % step["chapter"])
 	_title.text = I18n.t("tutorial.%s.title" % id)
 	_body.text = full_text(step, rows)
+	var list := str(checklist.call(id)) if checklist.is_valid() else ""
+	if list != "":
+		_body.text += "\n" + list
 	if is_inside_tree():
 		fit_to(get_viewport().get_visible_rect().size)
 	var steps: Array = slice.steps()

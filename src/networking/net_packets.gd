@@ -8,6 +8,7 @@ const HeldItem := preload("res://src/character/held_item.gd")
 const WorkRefusal := preload("res://src/core/work_refusal.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
+const BuildPlacement := preload("res://src/terrain/build_placement.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 var sl: Node
@@ -943,6 +944,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if inorm == Vector3.ZERO or not sl._within_reach(sender, ipos, sl.MAX_EDIT_REACH) \
 					or not sl._within_reach(sender, edited_point(action, ipos, inorm), sl.MAX_EDIT_REACH):
 				ClientInput.warn("edit_reach", "NetworkingSlice: block_edit_intent from peer %d is out of reach — dropped" % sender)
+				if action == BuildPlacement.ACTION:
+					GameBus.structure_resolved.emit(sl._actor_id(sender), "place", false, "out_of_reach")
 				_refuse_edit(sender, seq)
 				return
 			_edit_ack = { "peer": sender, "seq": seq, "action": action }
@@ -953,6 +956,13 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			elif action == "place":
 				GameBus.block_place_requested.emit(
 					ipos, inorm, sl._actor_id(sender), str(payload.get("material", "")), iexact)
+			elif action == BuildPlacement.ACTION:
+				# Phase 402 — a piece, a rotation and the anchor; the host works out the cells and names the material.
+				var piece := BuildPlacement.parse_intent(str(payload.get("material", "")))
+				if piece.is_empty():
+					GameBus.structure_resolved.emit(sl._actor_id(sender), "place", false, "unknown_piece")
+				else:
+					GameBus.block_piece_requested.emit(piece[0], piece[1], ipos, sl._actor_id(sender), iexact)
 			elif GroundShaping.OPS.has(action):
 				# Phase 301 — fill / flatten / smooth: the completion of a hold the host timed for that op; the host
 				# plans the op from its own tool, skill and runs (a tool without the op plans nothing).

@@ -71,7 +71,9 @@ const BUCKET_M := 64.0
 const MAX_VIEW_CIRCLES := 32
 const REASONS := ["not_owner", "no_permission", "structures_full", "no_clan", "bad_args", "no_structure",
 	"intact", "missing_materials", "no_inventory", "rate_limited", "unknown_action", "unknown_player", "foreign_circle",
-	"too_many_floors", "overhang_too_far", "span_too_long", "too_slender"]
+	"too_many_floors", "overhang_too_far", "span_too_long", "too_slender",
+	"build_required", "newcomer_ground", "no_block_selected", "not_enough_blocks", "cell_solid", "build_ceiling", "closed_site",
+	"too_uneven", "floating", "roof_needs_wall", "unknown_piece", "bad_rotation", "out_of_reach"]
 
 ## Set by the wiring (host): the player registry (identity, packs, online, skills) and the clan slice.
 var registry: Node = null
@@ -661,10 +663,138 @@ func plan_place(player_id: String, tile: Vector2i, bottom: float, normal: Vector
 		plan.merge({ "verdict": "new", "kind": want["kind"], "owner": want["owner"] })
 	return plan
 
+## Phase 402 — what placing a whole piece would do, under the same rules `plan_place` keeps for one block. `cells`:
+## `{ tile, bottom, supported, ground_mm }` per block (as `plan_place` takes them). Pure: the piece's own blocks hold
+## each other up through `_trial`, laid from what stands outwards, so a doorway's lintel hangs from its jambs. The
+## plan is `{ verdict, reason | sid | kind, owner, player_id, cells }`; one refused block refuses the piece, and all its
+## blocks go into one structure.
+func plan_piece(player_id: String, cells: Array, material: String) -> Dictionary:
+	var pid := _pid(player_id)
+	var want := _desired_owner(pid)
+	var join := 0
+	var circled := {}
+	for c: Dictionary in cells:
+		if _foreign_near(pid, c["tile"], c["bottom"]) != 0:
+			return { "verdict": "refused", "reason": "not_owner", "player_id": pid }
+		if not circled.has(c["tile"]):
+			circled[c["tile"]] = true
+			if foreign_circle_at(pid, _tile_xz(c["tile"])) != 0:
+				return { "verdict": "refused", "reason": "foreign_circle", "player_id": pid }
+		if join == 0:
+			for sid: int in _touching(c["tile"], c["bottom"]):
+				if str(_structures[sid]["kind"]) == want["kind"] and str(_structures[sid]["owner"]) == want["owner"]:
+					join = sid
+					break
+	if _cell_count + cells.size() > MAX_CELLS or (join == 0 and _structures.size() >= MAX_STRUCTURES):
+		return { "verdict": "refused", "reason": "structures_full", "player_id": pid }
+	var plans := _hold_piece(cells, material, pid)
+	var why := str(plans.pop_back())
+	if why == "":
+		why = Limits.refusal(Limits.rank_of(material), 1, 0, 0, _piece_slenderness(join, plans))
+	if why != "":
+		return { "verdict": "refused", "reason": why, "player_id": pid }
+	var plan := { "player_id": pid, "cells": plans }
+	if join != 0:
+		plan.merge({ "verdict": "join", "sid": join })
+	else:
+		plan.merge({ "verdict": "new", "kind": want["kind"], "owner": want["owner"] })
+	return plan
+
+## The piece's blocks with what holds each up, and last "" or the reason the first one its material cannot carry gives.
+func _hold_piece(cells: Array, material: String, pid: String) -> Array:
+	var step := mm_of(VoxelConsts.STEP_HEIGHT)
+	var rank := Limits.rank_of(material)
+	var left := cells.duplicate()
+	left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["bottom"] < b["bottom"])
+	var plans: Array = []
+	var why := ""
+	_trial = {}
+	# First the blocks on ground or on a block under them, bottom up; then, ring by ring, the ones hung beside those.
+	var hung := false
+	while not left.is_empty():
+		var ready: Array = []
+		var later: Array = []
+		for c: Dictionary in left:
+			var tile := canonical(c["tile"])
+			var mm := mm_of(c["bottom"])
+			var stands: bool = bool(c["supported"]) or not _hold_at(tile, mm - step).is_empty()
+			var beside: bool = hung and [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(
+				func(d: Vector2i) -> bool: return not _hold_at(tile + d, mm).is_empty())
+			if not stands and not beside:
+				later.append(c)
+			elif hung:
+				ready.append(c)
+			else:
+				plans.append(_trial_block(c, material, pid, rank))
+		if hung and ready.is_empty():
+			ready = later   # beside natural ground, or a block outside the index: that carries them
+			later = []
+		var holds := ready.map(func(c: Dictionary) -> Dictionary: return _support(canonical(c["tile"]), c["bottom"], rank, bool(c["supported"]), int(c["ground_mm"])))
+		for i in ready.size():
+			plans.append(_trial_block(ready[i], material, pid, rank, holds[i]))
+		left = later
+		hung = true
+	for p: Dictionary in plans:
+		why = Limits.refusal(int(p["carry"]), Limits.floor_of(int(p["mm"]), int(p["base"])), int(p["reach"]),
+			_unsupported_span(p["tile"], int(p["mm"]), int(p["reach"])), 0.0)
+		if why != "":
+			break
+	_trial = {}
+	return plans + [why]
+
+## One block of a piece noted in `_trial` with what holds it (`hold`, or worked out now).
+func _trial_block(c: Dictionary, material: String, pid: String, rank: int, hold: Dictionary = {}) -> Dictionary:
+	var tile := canonical(c["tile"])
+	var h := hold if not hold.is_empty() else _support(tile, c["bottom"], rank, bool(c["supported"]), int(c["ground_mm"]))
+	if not _trial.has(tile):
+		_trial[tile] = {}
+	_trial[tile][mm_of(c["bottom"])] = h
+	var plan := { "tile": tile, "mm": mm_of(c["bottom"]), "material": material, "player_id": pid }
+	plan.merge(h)
+	return plan
+
+## `_slenderness` with every block of a piece in place: height over the footprint of the columns a full floor tall.
+func _piece_slenderness(sid: int, plans: Array) -> float:
+	var step := mm_of(VoxelConsts.STEP_HEIGHT)
+	var tops: Dictionary = (_structures[sid].get("tops", {}) as Dictionary).duplicate() if _structures.has(sid) else {}
+	var lo := 1 << 40
+	var hi := -(1 << 40)
+	if _structures.has(sid):
+		lo = _bounds(_structures[sid]).x
+		hi = _bounds(_structures[sid]).y
+	var was := hi
+	for p: Dictionary in plans:
+		lo = mini(lo, int(p["mm"]))
+		hi = maxi(hi, int(p["mm"]) + step)
+		tops[p["tile"]] = maxi(int(tops.get(p["tile"], -(1 << 40))), int(p["mm"]) + step)
+	if hi <= was or hi - lo <= Limits.floor_mm():
+		return 0.0
+	var cols := 0
+	for t: Vector2i in tops:
+		if int(tops[t]) >= lo + Limits.floor_mm():
+			cols += 1
+	return Limits.slenderness(float(hi - lo) / 1000.0, cols)
+
+## Record a `plan_piece` result the world edit followed. Returns the structure id (0 when nothing was recorded).
+func commit_piece(plan: Dictionary) -> int:
+	var sid := int(plan.get("sid", 0))
+	for c: Dictionary in plan.get("cells", []):
+		var one := { "verdict": "join", "sid": sid } if sid != 0 else { "verdict": "new", "kind": plan["kind"], "owner": plan["owner"] }
+		one.merge(c)
+		sid = commit_place(one)
+		if sid == 0:
+			return 0
+	return sid
+
+## Phase 402 — while a piece is planned: its blocks already laid, tile -> { bottom mm: hold }. Empty otherwise.
+var _trial: Dictionary = {}
+
 ## Phase 212 — `{ base, reach, carry }` of the indexed block whose bottom is `mm` in `tile` (any structure), or
 ## {}. Blocks sit on whole steps, so this is one lookup, never a column search (most probes are misses).
 func _hold_at(tile: Vector2i, mm: int) -> Dictionary:
 	var t := canonical(tile)
+	if not _trial.is_empty() and (_trial.get(t, {}) as Dictionary).has(mm):
+		return _trial[t][mm]
 	var col: Dictionary = _tiles.get(t, {})
 	var at := mm
 	if not col.has(at):

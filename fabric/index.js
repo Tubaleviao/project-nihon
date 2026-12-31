@@ -37,6 +37,7 @@ const tutorial     = require('./gameplay/tutorial')
 const work         = require('./gameplay/work')
 const workTimes    = require('./gameplay/work_times')
 const digBrushes   = require('./gameplay/dig_brushes')
+const buildPieces  = require('./gameplay/build_pieces')
 const boulders     = require('./gameplay/boulders')
 const roads        = require('./gameplay/roads')
 const groundCover  = require('./world/ground_cover')
@@ -88,6 +89,7 @@ work.validateWork(work.workData(), work.workRefs())
 equipment.validateEquipment(equipment.equipmentData(), equipment.equipmentRefs()) // Phase 295
 workTimes.validateWorkTimes(workTimes.workTimesData(), workTimes.workTimesRefs()) // Phase 259
 digBrushes.validateDigBrushes(digBrushes.digBrushesData(), digBrushes.digBrushesRefs()) // Phase 300
+buildPieces.validateBuildPieces(buildPieces.buildPiecesData(), buildPieces.buildPiecesRefs()) // Phase 402
 boulders.validateBoulders(boulders.bouldersData(), boulders.bouldersRefs()) // Phase 303
 roads.validateRoads(roads.roadsData(), roads.roadsRefs()) // Phase 235
 groundCover.validateGroundCover(groundCover.groundCoverData(), groundCover.groundCoverRefs()) // Phase 247
@@ -480,6 +482,7 @@ module.exports = defineFabric({
       GearTiers:           gearTiers.GearTiers,
       WorkTimes:           workTimes.WorkTimes,
       DigBrushes:          digBrushes.DigBrushes,
+      BuildPieces:         buildPieces.BuildPieces,
       Boulders:            boulders.Boulders,
       Roads:               roads.Roads,
       GroundCover:         groundCover.GroundCover,

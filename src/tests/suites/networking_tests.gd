@@ -2119,6 +2119,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "trade_tampered_refused", "after a client's negative offer refused and an honest one completed (Phase 382)")
 	assert_eq(str(steps.pop_back().get("name", "")), "trade_request_moves", "after a request the invited client moves through, is held once it accepts, and is freed on cancel (Phase 331)")
 	assert_eq(str(steps.pop_back().get("name", "")), "market_names_seller", "after each side's market naming the other seller (Phase 292)")
+	assert_eq(str(steps.pop_back().get("name", "")), "wall_placed_synced", "after a client's wall held cell for cell by the host and a second player, and a refused one rolled back (Phase 402)")
 	assert_eq(str(steps.pop_back().get("name", "")), "dig_ferrite_full", "after a client digging ferrite for the whole hold, kept on both sides (Phase 325)")
 	assert_eq(str(steps.pop_back().get("name", "")), "pick_mines_rock", "after a client mining rock with the pick it selected, held by the host with no needs-pick notice (Phase 314)")
 	assert_eq(str(steps.pop_back().get("name", "")), "client_loot_synced", "after ground loot taken and dropped by a client")

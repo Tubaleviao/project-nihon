@@ -13,6 +13,10 @@ const BedStore := preload("res://src/world/bed_store.gd")
 const ShelterRule := preload("res://src/world/shelter_rule.gd")
 const StationSlice := preload("res://src/world/station_slice.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
+const I18n := preload("res://src/core/i18n.gd")
+const BuildPieces := preload("res://src/terrain/build_pieces.gd")
+const BuildPlacer := preload("res://src/player/build_placer.gd")
+const ShelterGuide := preload("res://src/tutorial/shelter_guide.gd")
 
 ## A jump of the body bigger than this in one frame is a teleport, not walking (m).
 const TELEPORT_M := 20.0
@@ -20,6 +24,8 @@ const TELEPORT_M := 20.0
 const LOOK_DEGREES := 30.0
 ## Seconds between shelter checks while `build_shelter` is open.
 const SHELTER_CHECK_S := 1.0
+## The steps the bed's marker and its open sides are shown for (Phase 402).
+const SHELTER_STEPS := ["place_wall", "build_shelter"]
 ## Stations farther than this (m) from the player are not counted as the player's when seeding a veteran.
 const SEED_STATION_M := 150.0
 ## Phase 290 — while no spot was found for a step's marker, search again only every MARKER_RETRY_S and once the
@@ -58,6 +64,8 @@ var _search: TutorialMarker.Search = null   ## the search running for the step, 
 ## The step whose marker is shown, recomputed only when the tutorial state changes (`tutorial_changed`).
 var _marker_target: Dictionary = {}
 var _marker_dirty := true
+## Phase 402 — the bed's marker and the open sides round it (null when the shelter is not being built).
+var guide: ShelterGuide = null
 
 func _connect_all() -> void:
 	connect_bus(GameBus.tutorial_event, _on_event)
@@ -76,6 +84,10 @@ func _connect_all() -> void:
 	connect_bus(GameBus.tutorial_changed, _on_changed)
 	connect_bus(GameBus.player_teleport, _on_teleport)
 	connect_bus(GameBus.waystone_travel_resolved, _on_waystone_travel)
+	connect_bus(GameBus.piece_placed, _on_piece_placed)
+	connect_bus(GameBus.block_place_material_changed, func(_m: String) -> void: _note_hand())
+	connect_bus(GameBus.held_item_synced, func(_pid: String, _item: String) -> void: _note_hand())
+	connect_bus(GameBus.own_held_item_synced, func(_item: String) -> void: _note_hand())
 
 ## Build the slice and the card once the UI exists (not on a dedicated server).
 func attach() -> void:
@@ -95,6 +107,7 @@ func attach() -> void:
 	card.fit_to(root.get_viewport().get_visible_rect().size)
 	root.get_viewport().size_changed.connect(func() -> void: card.fit_to(root.get_viewport().get_visible_rect().size))
 	_layer.add_child(card)
+	card.checklist = checklist_text
 	card.bind(slice)
 
 func _local() -> String:
@@ -136,7 +149,11 @@ func pass_met_steps() -> void:
 func _player_facts(rec: Dictionary) -> Dictionary:
 	var here: Vector3 = root._player.get_position() if root._player != null else Vector3.ZERO
 	var sheltered := not _bed.is_empty() and root._voxel != null and _bed_sheltered(_bed)
-	return facts_of(rec, root._inventory.get_contents(), root._station.get_all_stations(), here, sheltered)
+	var facts := facts_of(rec, root._inventory.get_contents(), root._station.get_all_stations(), here, sheltered)
+	facts["works"] = _works_in_hand()
+	facts["block"] = BuildPlacer.material_of(root._voxel) != ""
+	facts["pieces"] = ["wall"] if _bed_has_wall() else []
+	return facts
 
 ## The facts a record, a pack's `contents`, the placed `stations` (those within SEED_STATION_M of `here` count as the
 ## player's) and the bed's shelter show. Pure, so the suite builds a player's facts without a world.
@@ -257,9 +274,11 @@ func _on_harvest_resolved(player_id: String, _carcass: String, reason: String, _
 		_note("carcass_harvested")
 
 func _on_bed_synced(player_id: String, bed: Dictionary) -> void:
-	if player_id != _local() or bed.is_empty():
+	if player_id != _local():
 		return
 	_bed = bed
+	if bed.is_empty():
+		return
 	_note("bed_placed")
 	_check_shelter()
 
@@ -271,10 +290,69 @@ func _check_shelter() -> void:
 		_note("shelter_complete")
 
 func _bed_sheltered(bed: Dictionary) -> bool:
-	var chunk: Vector2i = bed["chunk"]
-	var local: Vector3 = bed["local"]
-	var world := Vector3(chunk.x * WorldPos.CHUNK_METERS + local.x, local.y, chunk.y * WorldPos.CHUNK_METERS + local.z)
-	return ShelterRule.is_sheltered(world, func(t: Vector2i) -> Array: return root._voxel.get_runs_at_tile(t))
+	return ShelterRule.is_sheltered(TutorialMarker.to_vector(bed), root._voxel.get_runs_at_tile)
+
+## Phase 402 — whether the player walled a side of the bed, block by block or with a piece.
+func _bed_has_wall() -> bool:
+	if _bed.is_empty() or root._voxel == null:
+		return false
+	return ShelterRule.SIDES.any(func(dir: Vector2i) -> bool:
+		return ShelterRule.is_side_closed(TutorialMarker.to_vector(_bed), root._voxel.get_runs_at_tile, ShelterRule.rules(), dir, true))
+
+## The works the shelter steps wait for that the item in the player's hand can do.
+func _works_in_hand() -> Array:
+	var inv: Node = root._inventory
+	if inv == null or not inv.has_method("held_for_work"):
+		return []
+	return ["build"].filter(func(w: String) -> bool: return str(inv.held_for_work(w)) != "")
+
+## The hand or the selected box changed: what they show is an event too, so the step passes at once.
+func _note_hand() -> void:
+	if slice == null:
+		return
+	for w: String in _works_in_hand():
+		_note_new("tool_held", { "work": w })
+	if BuildPlacer.material_of(root._voxel) != "":
+		_note_new("block_selected", {})
+
+## Note an event whose step is still open (the hand changes all session long; its history is capped).
+func _note_new(kind: String, params: Dictionary) -> void:
+	if Rules.eligible(slice.state, slice.steps()).any(func(s: Dictionary) -> bool: return Rules.event_completes(s, kind, params)):
+		_note(kind, params)
+
+func _on_piece_placed(piece: String, player_id: String) -> void:
+	if player_id == "" or player_id == "player" or player_id == _local():
+		_note("piece_placed", { "pieceKind": BuildPieces.kind_of(piece) })
+
+## Phase 402 — what the shelter still needs, on the card of the step that builds it, as `ShelterRule` reads it.
+func checklist_text(step_id: String) -> String:
+	if step_id != "build_shelter" or root._voxel == null:
+		return ""
+	if _bed.is_empty():
+		return I18n.t("tutorial.shelter.no_bed")
+	return checklist_lines(ShelterRule.checklist(TutorialMarker.to_vector(_bed), root._voxel.get_runs_at_tile))
+
+static func checklist_lines(c: Dictionary) -> String:
+	return "%s\n%s" % [I18n.t("tutorial.shelter.walls", [I18n.number(c["walls"]), I18n.number(c["need"])]),
+		I18n.t("tutorial.shelter.roof_done" if c["roof"] else "tutorial.shelter.roof_missing")]
+
+## The bed's marker and its open sides while the shelter is the next thing to build; the card's list is read again.
+func _update_guide() -> void:
+	var step := str(slice.current_step().get("id", ""))
+	if not SHELTER_STEPS.has(step) or _bed.is_empty() or root._voxel == null:
+		_drop_guide()
+		return
+	if guide == null:
+		guide = ShelterGuide.new()
+		root.add_child(guide)
+	guide.show_for(_bed, ShelterRule.checklist(TutorialMarker.to_vector(_bed), root._voxel.get_runs_at_tile))
+	if card != null and step == "build_shelter":
+		card.refresh()
+
+func _drop_guide() -> void:
+	if guide != null and is_instance_valid(guide):
+		guide.queue_free()
+	guide = null
 
 func _on_respawned(_pos: Vector3) -> void:
 	_note("respawned")
@@ -327,6 +405,7 @@ func tick(delta: float) -> void:
 	if _shelter_clock >= SHELTER_CHECK_S:
 		_shelter_clock = 0.0
 		_check_shelter()
+		_update_guide()
 		_facts_dirty = true
 	var pos: Vector3 = root._player.get_position()
 	if _have_pos:
@@ -346,6 +425,8 @@ func tick(delta: float) -> void:
 			_skills = (tiers as Dictionary).duplicate()
 		_skills_known = true
 	_update_marker(delta)
+	if guide != null:
+		guide.follow(root._player.get_world_pos(), root._player.get_scene_position())
 
 ## Phase 290 — show the marker of the first eligible step that has one: searched round the player when the step comes
 ## up, MARKER_BUDGET_USEC a frame (again, while nothing was found, every MARKER_RETRY_S once the player has moved
@@ -393,6 +474,7 @@ func _update_marker(delta: float) -> void:
 func unwire() -> void:
 	_search = null
 	_drop_marker()
+	_drop_guide()
 	super.unwire()
 
 func _drop_marker() -> void:

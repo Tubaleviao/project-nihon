@@ -27,6 +27,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.tree_chop_requested, _on_completion_tree)
 	connect_bus(GameBus.block_mine_requested, _on_completion_block)
 	connect_bus(GameBus.block_place_requested, _on_place)
+	connect_bus(GameBus.block_piece_requested, _on_piece)   # Phase 402
 	connect_bus(GameBus.block_place_resolved, _on_place_resolved)
 	connect_bus(GameBus.station_placed_by_me, _on_station_placed_by_me)
 	connect_bus(GameBus.work_anim_changed, _on_anim_changed)
@@ -135,6 +136,9 @@ func _on_completion_block(_pos: Vector3, _normal: Vector3, player_id: String, _e
 func _on_place(_pos: Vector3, _normal: Vector3, player_id: String, _material: String, _exact: Dictionary) -> void:
 	if root._is_client and (player_id == "" or player_id == "player"):
 		_play(_local_peer(), "build")
+
+func _on_piece(_piece: String, _rotation: int, position: Vector3, player_id: String, exact: Dictionary) -> void:
+	_on_place(position, Vector3.UP, player_id, "", exact)
 
 ## #714 — host: the VoxelSlice's answer to a place request. A placement it refused (no hammer, no block in the pack,
 ## out of reach, someone else's claim) plays nothing; before, every request played `build` for everyone in range.

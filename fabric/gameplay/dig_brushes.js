@@ -17,6 +17,9 @@ const UNIT_VOLUME = 0.5 * 0.5 * 0.125 // 0.03125 m3
 // about 53 slabs (1.66 m3), so 1.5 m3 an item gives 1 item a dig and the largest brush (1.5 m) about 9. Digging, filling,
 // placing and dismantling all count by this unit, so a volume dug always pays for the same volume put back.
 const LOOSE_UNIT_VOLUME = 1.5
+// Phase 402 — one log is several slabs: 0.25 m3, eight slabs, so three walls and a roof (256 slabs) are 32 logs. Placing,
+// dismantling and repairing count by it. Wood is no ground: a brush never cuts it.
+const WOOD_UNIT_VOLUME = 0.25
 // Phase 370 — the most items of one material one dig may give, by tool category: at the brush's own radius (`novice`) and at
 // `radiusCap` (`cap`), the volume of the whole shape over the material's unit volume. A radius or unit change past it fails.
 const MAX_ITEMS_PER_DIG = {
@@ -78,9 +81,10 @@ function brushesTable() {
   return out
 }
 
-/** { default, overrides }: every loose (soil family) material counts by the shovelful. */
+/** { default, overrides }: every loose (soil family) material counts by the shovelful, every wood by the log (Phase 402). */
 function unitVolumeTable() {
-  return { default: UNIT_VOLUME, overrides: Object.fromEntries(materialsOf(['soil']).map((m) => [m, LOOSE_UNIT_VOLUME])) }
+  const by = (families, v) => materialsOf(families).map((m) => [m, v])
+  return { default: UNIT_VOLUME, overrides: Object.fromEntries([...by(['soil'], LOOSE_UNIT_VOLUME), ...by(['wood'], WOOD_UNIT_VOLUME)]) }
 }
 
 /** Volume in m3 of a whole brush shape of radius `r` (a cylinder and a box are 2r tall, as `DigBrush` cuts them). */
@@ -108,6 +112,7 @@ function digBrushesRefs() {
     // (GDScript-only BIOME_BIAS, a transcription of the biome prose), so coverage is checked against every natural
     // stone and metal: any host rock or vein material is one of them.
     natural: materialsOf(['soil', 'stone', 'metal']),
+    wood: materialsOf(['wood']),
     soft: materialsOf(['soil']),
     fillable: fillableMaterials(),
     rock: materialsOf(['stone', 'metal']),
@@ -186,7 +191,7 @@ function digBrushesProblems(d, refs) {
   const uv = isObj(d.unitVolume) ? d.unitVolume : {}
   if (!pos(uv.default)) p.push('unitVolume.default must be > 0')
   for (const [m, v] of Object.entries(uv.overrides || {})) {
-    if (!refs.natural.includes(m)) p.push(`unitVolume.overrides.${m} is not a natural terrain material`)
+    if (!refs.natural.includes(m) && !refs.wood.includes(m)) p.push(`unitVolume.overrides.${m} is not a natural terrain material or a wood`)
     if (!pos(v)) p.push(`unitVolume.overrides.${m} must be > 0`)
   }
   // Phase 370 — no dig floods the pack: the whole brush over the unit volume stays under its category's cap.

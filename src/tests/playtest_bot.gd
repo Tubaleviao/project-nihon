@@ -297,7 +297,7 @@ static func _step_timeout(step: String) -> float:
 		return TOWER_TIMEOUT_SECS
 	if step == "mount":
 		return MOUNT_RIDE_SECS + 45.0   # + mount/dismount waits (STEP_TIMEOUT_SECS * 0.25 each) + 1.5 s settle
-	if step == "tutorial": return STEP_TIMEOUT_SECS * 2.0   # Phase 300 → 303: ~30 s of brush soil holds before research's 10 s
+	if step == "tutorial": return STEP_TIMEOUT_SECS * 3.0   # Phase 300 → 303: ~30 s of brush soil holds before research's 10 s; 402: the shelter built piece by piece
 	return 480.0 if step == "revisit" else (STREAM_TIMEOUT_SECS if step == "stream" or step == "pole" or step == "flight" else STEP_TIMEOUT_SECS)
 
 static func step_names() -> Array:
@@ -2390,11 +2390,11 @@ func _step_tower() -> Array:
 	var owned: Dictionary = _root._structures.get_structure(sid) if sid != 0 else {}
 	if str(owned.get("kind", "")) != "clan" or str(owned.get("owner", "")) != clan:
 		return [false, "the first block is not the clan's (%s %s)" % [str(owned.get("kind", "none")), str(owned.get("owner", ""))]]
-	var wood_before: int = inv.get_item_count(TOWER_WOOD)
+	var wood_before: int = _Tower.slabs_held(self, TOWER_WOOD)
 	for i in TOWER_DISMANTLE_BLOCKS:
 		if not _Tower.mine_top(self, probe):
 			return [false, "dismantling block %d failed" % (i + 1)]
-	var returned: int = inv.get_item_count(TOWER_WOOD) - wood_before
+	var returned: int = _Tower.slabs_held(self, TOWER_WOOD) - wood_before
 	var expect := floori(float(TOWER_DISMANTLE_BLOCKS) * share + 0.000001)
 	# The share is whatever the rules give at the bot's level; the half-back check holds only at level 0 (an
 	# earlier step that grows Building moves the share, which is not this step's failure).
@@ -2423,7 +2423,7 @@ func _step_tower() -> Array:
 	var wood_tiles := tiles.filter(func(t: Vector2i) -> bool: return t.x - corner.x < TOWER_SIDE)
 	var high_tiles := tiles.filter(func(t: Vector2i) -> bool: return t.x - corner.x == TOWER_SIDE)
 	for course in wood_floors * per_floor:
-		if not inv.add_item(TOWER_WOOD, wood_tiles.size()):
+		if not inv.add_item(TOWER_WOOD, _Tower.items_short(self, TOWER_WOOD, wood_tiles.size())):
 			return [false, "the pack took no %s for course %d" % [TOWER_WOOD, course]]
 		for t: Vector2i in wood_tiles:
 			var why := _Tower.place_top(self, t, TOWER_WOOD)

@@ -21,8 +21,8 @@ func _init(playtest_bot: Node) -> void:
 
 ## Phase 186 — the tutorial ran beside the session. The windows the earlier steps did not open are opened with the
 ## player's own windows keys' targets, then the events the tutorial saw are replayed: the moving, gathering,
-## first-tools, first-stations and first-hunt chapters must all complete. The screenshot shows a card.
-const TUTORIAL_CHAPTERS := ["moving", "gathering", "first_tools", "first_stations", "first_hunt"]
+## first-tools, first-stations, shelter (Phase 402) and first-hunt chapters must all complete. The screenshot shows a card.
+const TUTORIAL_CHAPTERS := ["moving", "gathering", "first_tools", "first_stations", "shelter", "first_hunt"]
 
 ## Hold the right button over the middle of the view and drag: the camera orbits as a player's look does.
 func _look_around() -> void:
@@ -213,6 +213,12 @@ func _chest_steps() -> String:
 		if str(bot._root._chests.open_of("")) == id:
 			opened = true
 			break
+		# E acts on what is nearest the middle of the view: other stations stand here and the fight step can leave a
+		# carcass, so the view turns until the chest is the target.
+		for _turn in 8:
+			if await bot._until(func() -> bool: return str(bot._root._player._interact.target.get("id", "")) == id, 0.3):
+				break
+			bot._root._player._pivot.global_rotation.y += PI * 0.25
 		bot._key(InputLabels.action_keycode(InputLabels.INTERACT), true)
 		bot._key(InputLabels.action_keycode(InputLabels.INTERACT), false)
 		opened = await bot._until(func() -> bool: return str(bot._root._chests.open_of("")) == id, 1.0)
@@ -224,13 +230,27 @@ func _chest_steps() -> String:
 	bot._root._ui.close_window("chest")
 	return "" if held == 2 else "put %s, the chest holds %d" % [said, held]
 
-## Stand the player a step from station `id`, inside the interact key's reach.
+## Phase 402 — the shelter chapter: a bed and a hammer made by hand, then the rest in `playtest_shelter.gd`.
+func _shelter_steps() -> String:
+	bot._root._inventory.add_item("ThornwoodPlank", 6)
+	bot._root._inventory.add_item(StoneTools.BRANCH, 1)
+	bot._root._inventory.add_item(StoneTools.LOOSE_STONE, 1)
+	bot._root._crafting.set_skill("Carpentry", "novice")
+	for rid in ["RecipeBed", "RecipeStoneHammer"]:
+		var why: String = await _craft_now(rid)
+		if why != "":
+			return why
+	await bot._until(func(): return false, 0.3)   # the tutorial reads the crafts a frame later
+	return await preload("res://src/tests/playtest_shelter.gd").new(bot).run()
+
+## Stand the player a step east of station `id`, inside the interact key's reach, looking at it.
 func _stand_beside(id: String) -> void:
 	var at: Vector3 = bot._root._station.get_station(id)["position"]
 	var m := WorldPos.CHUNK_METERS
 	var x := at.x + 1.2
 	var chunk := Vector2i(floori(x / m), floori(at.z / m))
 	bot._teleport_to(chunk, Vector3(x - float(chunk.x) * m, 0.0, at.z - float(chunk.y) * m))
+	bot._root._player._pivot.global_rotation.y = PI * 0.5
 
 func run() -> Array:
 	var wiring = bot._root._tutorial_wiring
@@ -303,6 +323,9 @@ func run() -> Array:
 	var chest: String = await _chest_steps()
 	if chest != "":
 		return [false, "chest: %s" % chest]
+	var shelter: String = await _shelter_steps()
+	if shelter != "":
+		return [false, "shelter: %s" % shelter]
 	var ui: Node = bot._root._ui
 	for w in ["controls", "inventory", "technology", "crafting"]:
 		ui.open_window(w)

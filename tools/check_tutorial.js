@@ -71,6 +71,11 @@ expect('both item and tag fails', check(withStep((s) => { s[5].trigger = { kind:
 expect('an extra param fails', check(withStep((s) => { s[1].trigger = { kind: 'jumped', count: 2 } })), /jumped takes no "count"/);
 // Phase 404 — a deposit names nothing: the host only says that one was accepted.
 expect('a chest_stored trigger with a param fails', check(withStep((s) => { s.find((x) => x.id === 'store_item').trigger = { kind: 'chest_stored', item: 'Thornwood' } })), /chest_stored takes no "item"/);
+// Phase 402 — the shelter's own triggers name a work and a piece kind that exist.
+expect('a tool_held trigger with an unknown work fails', check(withStep((s) => { s.find((x) => x.id === 'hold_hammer').trigger.work = 'juggle' })), /work "juggle" does not exist/);
+expect('a piece_placed trigger with an unknown kind fails', check(withStep((s) => { s.find((x) => x.id === 'place_wall').trigger.pieceKind = 'tower' })), /piece kind "tower" does not exist/);
+expect('a piece_placed trigger with no kind fails', check(withStep((s) => { s.find((x) => x.id === 'place_wall').trigger = { kind: 'piece_placed' } })), /piece_placed needs "pieceKind"/);
+expect('a block_selected trigger with a param fails', check(withStep((s) => { s.find((x) => x.id === 'select_block').trigger.item = 'Thornwood' })), /block_selected takes no "item"/);
 expect('craft_tool does not wait for the chest steps', (() => {
   const st = fresh().steps.find((s) => s.id === 'craft_tool');
   return st.requires.some((r) => ['craft_chest', 'place_chest', 'store_item'].includes(r)) ? st.requires : [];

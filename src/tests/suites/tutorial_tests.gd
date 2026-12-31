@@ -21,7 +21,7 @@ const STEP_IDS := [
 	"crafting", "craft_axe", "chop", "craft_pick", "craft_shovel", "dig", "mine_stone",
 	"technology", "research_carpentry", "craft_bench", "place_bench", "craft_planks",
 	"research_smithing", "craft_forge", "place_forge", "craft_chest", "place_chest", "store_item", "craft_tool", "use_tool",
-	"craft_bed", "place_bed", "craft_hammer", "build_shelter",
+	"craft_bed", "place_bed", "craft_hammer", "hold_hammer", "select_block", "place_wall", "build_shelter",
 	"equip_weapon", "kill", "craft_knife", "harvest",
 	"respawn",
 	"map", "waystone",

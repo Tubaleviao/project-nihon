@@ -214,9 +214,11 @@ var inventory_slice: Node = null
 
 ## Phase 268 — a station item selected in the hotbar: its ghost, rotation and placement request.
 const StationPlacer := preload("res://src/player/station_placer.gd")
+const BuildPlacer := preload("res://src/player/build_placer.gd")   # Phase 402
 const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")   # Phase 269
 const StepUpGate := preload("res://src/player/step_up_gate.gd")   # Phase 240
 var _station_placer: StationPlacer = StationPlacer.new()
+var _build_placer := BuildPlacer.new()   ## Phase 402 — the building ghost, its pieces and its clicks
 ## This machine's player id, for the ghost's refusal (the host's structure guard judges a placer by it).
 var local_player_id: String = ""
 var terrain_slice: Node = null
@@ -495,6 +497,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Phase 268 — with a station item in the selected hotbar box, the click places it (the host decides).
 		if not event.shift_pressed and _station_placer.request(inventory_slice, _station_target(), get_position()):
 			return
+		# Phase 402 — with a hammer in the hand and a block selected, the click builds what the ghost shows.
+		if not event.shift_pressed and _build_placer.click(voxel_slice, inventory_slice, _build_aim()):
+			return
 		if event.shift_pressed:
 			if _aimed_block_hit:
 				_work_press(_block_aim())
@@ -509,17 +514,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_attack()
 	# Middle-click → place a block against the aimed terrain face.
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_MIDDLE:
-		if _aimed_block_hit:
+		if _aimed_block_hit and not _build_placer.click(voxel_slice, inventory_slice, _build_aim()):
 			# Both trailing args are "" = this machine's own player and its own
 			# material selection; a client's placement travels to the host as a
 			# `block_edit_intent` carrying that selection (see `_on_place_requested`).
 			GameBus.block_place_requested.emit(_aimed_block_pos, _aimed_block_normal, "", "", _aimed_block_exact)
-	# R key → turn the station ghost while a station item is selected (Phase 268), else cycle the build material.
+	# R key → turn the station ghost while a station item is selected (Phase 268) or the piece being built (Phase 402),
+	# else cycle the build material.
 	if event is InputEventKey and event.pressed and not WindowShortcuts.is_window_key(event) and event.keycode == KEY_R:
 		if _station_placer.is_armed(inventory_slice):
 			_station_placer.rotate()
+		elif is_building():
+			_build_placer.rotate()
 		else:
 			GameBus.block_cycle_material_requested.emit()
+	# N key → the next piece while building (Phase 402); with any other tool it is the shovel's mode (`ShovelMode`).
+	if BuildPlacer.is_piece_key(event) and is_building():
+		_build_placer.cycle()
 	# B key → pick up the nearest placed station in reach (Phase 268; the host checks it is ours and near).
 	if event is InputEventKey and event.pressed and not event.echo and not WindowShortcuts.is_window_key(event) and event.keycode == KEY_B:
 		StationPlacer.request_pick_up(station_slice, get_position())
@@ -1172,99 +1183,7 @@ func _try_attack() -> void:
 # ---------------------------------------------------------------------------
 
 func _build_hud() -> void:
-	_hud = CanvasLayer.new()
-	_hud.name = "HUD"
-	_hud.layer = 10
-	# HP bar — top-left corner, updates on every damage/heal event. The window dock sits under it.
-	var hp_label := Label.new()
-	hp_label.name = "HpLabel"
-	hp_label.anchor_left = 0.0
-	hp_label.anchor_right = 0.0
-	hp_label.anchor_top = 0.0
-	hp_label.anchor_bottom = 0.0
-	hp_label.offset_left = 40.0
-	hp_label.offset_right = 260.0
-	hp_label.offset_top = 12.0
-	hp_label.offset_bottom = 40.0
-	hp_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	hp_label.add_theme_constant_override("outline_size", 5)
-	hp_label.add_theme_font_size_override("font_size", 18)
-	hp_label.add_theme_color_override("font_color", Color(0.85, 0.20, 0.20))
-	_hud.add_child(hp_label)
-	_hp_label = hp_label
-	var hp_icon := TextureRect.new()
-	hp_icon.name = "HpIcon"
-	hp_icon.texture = UiIcons.load_icon(UiIcons.hud_key(UiIcons.HP))
-	hp_icon.position = Vector2(12.0, 12.0)
-	hp_icon.custom_minimum_size = Vector2(24.0, 24.0)
-	hp_icon.size = Vector2(24.0, 24.0)
-	hp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(hp_icon)
-	# Phase 129 — active status effects with their remaining time, top-right.
-	_status_label = Label.new()
-	_status_label.name = "StatusLabel"
-	_status_label.anchor_left = 1.0
-	_status_label.anchor_right = 1.0
-	_status_label.offset_left = -360.0
-	_status_label.offset_right = -12.0
-	_status_label.offset_top = 12.0
-	_status_label.offset_bottom = 40.0
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_label.add_theme_font_size_override("font_size", 16)
-	_status_label.add_theme_color_override("font_color", Color(1.0, 0.65, 0.25))
-	_status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_status_label.add_theme_constant_override("outline_size", 5)
-	_hud.add_child(_status_label)
-	_status_icons = HBoxContainer.new()
-	_status_icons.name = "StatusIcons"
-	_status_icons.anchor_left = 1.0
-	_status_icons.anchor_right = 1.0
-	_status_icons.offset_left = -360.0
-	_status_icons.offset_right = -12.0
-	_status_icons.offset_top = 42.0
-	_status_icons.offset_bottom = 70.0
-	_status_icons.alignment = BoxContainer.ALIGNMENT_END
-	_status_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(_status_icons)
-	_update_hp_bar()
-	# Aimed item name: a tooltip that follows the pointer (see `_update_aim_hud`).
-	var aim_label := Label.new()
-	aim_label.name = "AimLabel"
-	aim_label.add_theme_font_size_override("font_size", 20)
-	aim_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	aim_label.add_theme_constant_override("outline_size", 6)
-	aim_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	aim_label.visible = false
-	_hud.add_child(aim_label)
-	_aim_label = aim_label
-	_interact.attach(_hud)
-	# Phase 268 — the station item being placed (and why the ghost is refused) shows in the bottom-right corner.
-	_station_label = Label.new()
-	_station_label.name = "StationLabel"
-	_station_label.anchor_left = 1.0
-	_station_label.anchor_right = 1.0
-	_station_label.anchor_top = 1.0
-	_station_label.anchor_bottom = 1.0
-	_station_label.offset_left = -360.0
-	_station_label.offset_right = -12.0
-	_station_label.offset_top = -36.0
-	_station_label.offset_bottom = -12.0
-	_station_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_station_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_station_label.add_theme_font_size_override("font_size", 14)
-	_station_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
-	_station_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_station_label.add_theme_constant_override("outline_size", 5)
-	_hud.add_child(_station_label)
-	_refresh_build_hint()
-	_work_hold = preload("res://src/player/work_hold.gd").new()
-	_hud.add_child(_work_hold)
-	_work_hold.held_provider = func(action: String) -> String: return preload("res://src/core/work_time.gd").held_tool(inventory_slice, action)
-	_work_hold.block_probe = func(t: Dictionary) -> Variant: return null if voxel_slice == null else voxel_slice.work_target(t["position"], t["normal"], t["exact"])
-	add_child(_hud)
+	preload("res://src/player/player_hud.gd").build(self)
 
 func _update_hp_bar() -> void:
 	if _hp_label == null:
@@ -1391,7 +1310,7 @@ func _update_aim_hud() -> void:
 
 func _refresh_build_hint() -> void:
 	if _station_label != null:
-		_station_label.text = _station_placer.hint()
+		_station_label.text = _station_placer.hint() if _station_placer.item != "" else _build_placer.hint()
 
 ## Phase 268 — the hotbar selected `item_id`: a station item arms the ghost, anything else disarms it.
 func _on_station_selected(item_id: String) -> void:
@@ -1402,8 +1321,16 @@ func _on_station_selected(item_id: String) -> void:
 func _update_station_ghost() -> void:
 	var before := _station_placer.refusal
 	_station_placer.update(station_slice, inventory_slice, _station_target(), local_player_id, world_input_allowed())
-	if _station_placer.refusal != before:
+	if _build_placer.update(self, _build_aim(), world_input_allowed()) or _station_placer.refusal != before:
 		_refresh_build_hint()
+
+## Phase 402 — the aimed terrain face for the building ghost, {} when none is aimed at.
+func _build_aim() -> Dictionary:
+	return _block_aim() if _aimed_block_hit and _alive else {}
+
+## Whether N and R belong to the building ghost: a block selected and a hammer in the hand.
+func is_building() -> bool:
+	return _build_placer.has_hammer(voxel_slice, inventory_slice)
 
 ## Where a station would go: on top of the aimed terrain block when the aimed
 ## face points up, else at the player's feet.
