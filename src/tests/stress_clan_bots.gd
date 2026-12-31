@@ -28,6 +28,7 @@ const SOIL_DIGS := 2
 const MASON_DIGS := 1
 const SPOT_SPACING := 1.3
 const SOIL_AIM_DEPTHS := [1.5, 2.1, 0.9]
+const SOIL_MORE_DIGS := 4   # further digs of `_dig_until_soil`; one stone-shovel dig cuts about a whole item
 ## Phase 320 — the bots' walking pace: under the host's on-foot cap (PlayerSlice.SPEED × RoadWiring.FOOT_SLACK = 5.6 m/s),
 ## so the host never pulls a walking bot back. 6 m/s was over it, and every pull-back teleport reset the bot's anchor.
 const WALK_STEP_M := 2.0
@@ -162,6 +163,7 @@ func run() -> void:
 			await _hold_item(i, "StoneShovel")   # Phase 363: no bare-hands digging, a shovel in hand digs soil
 			for k in range(MASON_DIGS if i == mason else SOIL_DIGS):
 				await _dig_soil(i, k)
+	await _dig_until_soil(mason, MASON_DIGS)
 	await _dig_ferrite(digger)
 	await _build_with_dug(mason)
 	var differ := await _until(func(): return _seen("skills_differ"), 20.0)
@@ -354,9 +356,9 @@ func run() -> void:
 	(bots[out] as Dictionary)["hold"] = true
 	await _walk(out, Vector2(out_home.x, out_home.z))   # back beside the clan's structure after the chest beat
 	var at4: Dictionary = (bots[out] as Dictionary)["anchor"]
-	# Phase 370: a shallow dig may cut less than one Soil, so it digs as the work beat does, deep enough to bank one.
+	# Phase 370: one dig may cut less than one Soil, and a place intent with no item and no slab is no refusal of the clan's.
 	await _hold_item(out, "StoneShovel")
-	await _dig_soil(out, 1)
+	await _dig_until_soil(out, 1)
 	var before: int = (live().get("refusals", []) as Array).size()
 	await _hold_item(out, "StoneHammer")
 	_slice(out).send_edit("place", WorldPos.normalized({ "chunk": at4["chunk"], "local": (at4["local"] as Vector3) + Vector3(4.0, 0.5, 0.0) }), Vector3.UP, "Soil")
@@ -381,6 +383,15 @@ func _dig_soil(i: int, k: int) -> void:
 		print("[Clan] bot %d dig %d at %.1f m down: Mining %.0f -> %.0f" % [i, k, depth, before, _mining(pid)])
 		if grew:
 			return
+
+## Digs bot `i`'s row from spot `k` until its pack holds a whole Soil. A dig that grew Mining may have cut only a part of
+## an item (Phase 370): the host saves the slabs but the pack shows none, and `_build_with_dug` counts by the pack.
+func _dig_until_soil(i: int, k: int) -> void:
+	var pid := str(_slice(i).claimed_player_id)
+	for n in range(SOIL_MORE_DIGS):
+		if await _until(func(): return _count(pid, "Soil") > 0, 2.0):
+			return
+		await _dig_soil(i, k + n)
 
 ## Phase 300/303 — the digger makes a stone pick by hand from loose items (a newcomer's first tool), walks to the
 ## Ferrite the host's probe found (`ferrite`) and digs it until it holds what the chest chain spends: the pack's cap

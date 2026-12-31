@@ -37,6 +37,10 @@ func register() -> void:
 	_run_test("ground shaping: a fill the pack cannot pay starts no work hold", _test_work_refused_short)
 	_run_test("ground shaping: a refused tool gives the fill back, nothing spent", _test_fill_refunded_on_tool_failure)
 	_run_test("ground shaping: a flatten fills as far as the pack pays, lowest first, the same on the client", _test_flatten_partial_fill)
+	_run_test("ground shaping: a flatten fills with the ground it cuts before it opens the pack, and banks only the rest (#1021)", _test_flatten_cut_pays_fill)
+	_run_test("ground shaping: a flatten never leaves the soil box empty between the pack and the saved slabs (#1021)", _test_flatten_box_stays)
+	_run_test("ground shaping: a full pack keeps every saved slab when the cut covers the fill (#1021)", _test_flatten_full_pack)
+	_run_test("ground shaping: a client with an empty pack predicts the fill its own cut pays (#1021)", _test_flatten_prediction_uses_cut)
 	_run_test("ground shaping: a client keeps the flatten plane only once the host confirms it", _test_plane_on_confirmation)
 	_run_test("ground shaping: stale flatten planes are pruned, and a leaving player's is forgotten", _test_planes_pruned)
 	_run_test("ground shaping: a brush op replays each tile's filled spans once", _test_fill_memo)
@@ -229,7 +233,8 @@ func _check_flatten_tolerance() -> void:
 	assert_true(tops.size() >= 9, "the footprint has many columns (%d)" % tops.size())
 	for t in tops:
 		assert_true(absf(float(tops[t]) - 2.0) <= tol + 1e-6, "column %s ends at %.3f, within %.3f of the plane" % [str(t), float(tops[t]), tol])
-	assert_true((r["units"] as Dictionary).size() > 0, "what it cut was banked as a dig")
+	assert_true((r["units"] as Dictionary).is_empty() and (r["spent"] as Dictionary).is_empty(), "the 6 cells it cut filled the pits: nothing banked, nothing spent")
+	assert_eq(inv.get_item_count("Soil"), 400, "so the pack is as it was")
 	assert_true(int(_filled_cells(v).get("Soil", 0)) == 6, "the pits were filled with soil (6 cells, got %d)" % int(_filled_cells(v).get("Soil", 0)))
 	_free([inv, v])
 
@@ -703,6 +708,114 @@ func _check_flatten_partial_fill() -> void:
 	assert_eq(GroundShaping.lowest_cells([[0, 0, 1000, 1500, "Soil"], [1, 0, 1250, 1500, "Soil"]], 4),
 		[[0, 0, 1000, 1375, "Soil"], [1, 0, 1250, 1375, "Soil"]], "ties in walk order")
 	_free([p["host"], p["hinv"], p["client"], p["cinv"]])
+
+const PLANE_Y := 2.0
+
+## Ground to level in `v`: a bump of `up` steps and pits of `down` steps in all, spread over tiles inside the brush.
+func _uneven(v: VoxelSlice, up: int, down: int) -> void:
+	for t: Vector2i in [Vector2i(33, 32), Vector2i(32, 31)]:
+		var n := mini(up, 4)
+		if n > 0:
+			_natural_add(v, t, PLANE_Y, PLANE_Y + n * STEP)
+		up -= n
+	for t: Vector2i in [Vector2i(32, 32), Vector2i(31, 32), Vector2i(32, 33)]:
+		var n := mini(down, 4)
+		if n > 0:
+			_remove(v, t, PLANE_Y - n * STEP, PLANE_Y)
+		down -= n
+	assert_true(up <= 0 and down <= 0, "the fixture holds what was asked for")
+
+## Soil in hand, in slabs: the whole items and the saved part of one.
+func _soil_slabs(v: VoxelSlice, inv: InventorySlice) -> float:
+	return (float(inv.get_item_count("Soil")) + float(v._edit._dig._remainders_of("").get("Soil", 0.0))) * VoxelDig.unit_cells("Soil")
+
+func _flatten(v: VoxelSlice) -> Dictionary:
+	return v._edit.shape_ground("flatten", AIM, Vector3.UP, "")
+
+func _test_flatten_cut_pays_fill() -> void:
+	_with_unit_volume(0.03125, _check_flatten_cut_pays_fill)   # counted by the slab, so every cell shows in whole items
+	# Counted by the shovelful: soil dug, filled and saved always adds up, whichever part pays.
+	var uc := VoxelDig.unit_cells("Soil")
+	for case: Array in [[8, 12, 0, 1], [8, 5, 0, 0], [2, 9, 3, 2], [8, 8, 0, 0], [5, 2, int(uc) - 1, 0]]:
+		var v := _brush_voxel()
+		var inv := _inventory(v, { "StoneShovel": 1, "Soil": case[3] })
+		v._edit._dig._local_remainder[""] = { "Soil": float(case[2]) / uc }
+		_uneven(v, case[0], case[1])
+		var had := _soil_slabs(v, inv)
+		assert_true(bool(_flatten(v)["success"]), "%s flattens" % str(case))
+		var filled := int(_filled_cells(v).get("Soil", 0))
+		assert_eq(filled, case[1], "%s fills every pit" % str(case))
+		assert_true(absf(_soil_slabs(v, inv) - (had + float(case[0]) - float(filled))) < 1e-6,
+			"%s: had + cut - filled is what is left (%.2f)" % [str(case), _soil_slabs(v, inv)])
+		_free([inv, v])
+
+func _check_flatten_cut_pays_fill() -> void:
+	# [bump cells, pit cells, soil held] -> [cells filled, soil left, spent, banked]
+	for case: Array in [
+			[[4, 3, 0], [3, 1, 0, 1]],    # an empty pack: the cut pays, one slab is over
+			[[4, 9, 0], [4, 0, 0, 0]],    # a cut that is not enough fills as far as it goes
+			[[4, 9, 3], [7, 0, 3, 0]],    # and the pack adds its own
+			[[4, 9, 20], [9, 15, 5, 0]],  # which gives only what the cut lacks
+			[[8, 4, 20], [4, 24, 0, 4]]]:
+		var v := _brush_voxel()
+		var inv := _inventory(v, { "StoneShovel": 1, "Soil": case[0][2] })
+		_uneven(v, case[0][0], case[0][1])
+		var r := _flatten(v)
+		assert_true(bool(r["success"]), "%s flattens" % str(case[0]))
+		assert_eq([int(_filled_cells(v).get("Soil", 0)), inv.get_item_count("Soil"), int((r["spent"] as Dictionary).get("Soil", 0)),
+			int((r["units"] as Dictionary).get("Soil", 0))], case[1], "%s: filled, left, spent, banked" % str(case[0]))
+		_free([inv, v])
+
+func _test_flatten_box_stays() -> void:
+	var uc := int(VoxelDig.unit_cells("Soil"))
+	# One item and no slab saved; a fill larger than the cut breaks into it. Then a cut that completes an item.
+	for case: Array in [[2, 9, 0, 1], [8, 1, uc - 4, 0], [8, 1, uc - 4, 1]]:
+		var v := _brush_voxel()
+		var inv := _inventory(v, { "StoneShovel": 1, "Soil": case[3] })
+		v._edit._dig._local_remainder[""] = { "Soil": float(case[2]) / uc }
+		_uneven(v, case[0], case[1])
+		var empty: Array = []
+		var look := func(_a: Variant = null, _b: Variant = null) -> void:
+			if inv.get_item_count("Soil") <= 0 and v._edit._dig.credit_slabs(v._edit._dig._remainders_of("")).is_empty():
+				empty.append(true)
+		GameBus.inventory_changed.connect(look)
+		GameBus.dig_credit_synced.connect(look)
+		var ok := bool(_flatten(v)["success"])
+		GameBus.inventory_changed.disconnect(look)
+		GameBus.dig_credit_synced.disconnect(look)
+		assert_true(ok, "%s flattens" % str(case))
+		assert_true(empty.is_empty(), "%s: at every change the box holds an item or slabs" % str(case))
+		_free([inv, v])
+
+func _test_flatten_full_pack() -> void:
+	var uc := int(VoxelDig.unit_cells("Soil"))
+	for case: Array in [[8, 1, uc - 2, uc - 2], [8, 8, uc - 2, uc - 2], [8, 1, 3, 10], [2, 6, 10, 6]]:   # cut, fill, saved before, saved after
+		var v := _brush_voxel()
+		var inv := _inventory(v, { "StoneShovel": 1 })
+		inv._max_weight = inv.get_current_weight()
+		v._edit._dig._local_remainder[""] = { "Soil": float(case[2]) / uc }
+		_uneven(v, case[0], case[1])
+		assert_true(bool(_flatten(v)["success"]), "%s flattens" % str(case))
+		assert_eq(int(_filled_cells(v).get("Soil", 0)), case[1], "%s fills every pit" % str(case))
+		assert_eq(inv.get_item_count("Soil"), 0, "%s: nothing fits the pack" % str(case))
+		assert_true(absf(_soil_slabs(v, inv) - float(case[3])) < 1e-6, "%s: %.2f slabs stay saved" % [str(case), _soil_slabs(v, inv)])
+		_free([inv, v])
+
+func _test_flatten_prediction_uses_cut() -> void:
+	for case: Array in [[4, 3], [4, 9]]:   # a cut that covers the fill, and one that does not
+		var p := _host_client()
+		var host: VoxelSlice = p["host"]
+		var c: VoxelSlice = p["client"]
+		for inv: InventorySlice in [p["hinv"], p["cinv"]]:
+			inv.consume_items({ "Soil": inv.get_item_count("Soil") })
+		for v in [host, c]:
+			_uneven(v, case[0], case[1])
+		var seq: int = c._predict.predict("flatten", AIM, Vector3.UP, "")
+		assert_true(seq > 0, "%s: the flatten is predicted" % str(case))
+		assert_eq(int(_filled_cells(c).get("Soil", 0)), mini(case[0], case[1]), "%s: the fill is on screen before the host answers" % str(case))
+		_flatten(host)
+		assert_eq(_logs(c), _logs(host), "%s: as the host makes it" % str(case))
+		_free([p["host"], p["hinv"], p["client"], p["cinv"]])
 
 func _test_plane_on_confirmation() -> void:
 	var p := _host_client()
