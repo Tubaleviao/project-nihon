@@ -111,9 +111,7 @@ func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 	var socket: String = CARRY_SOCKET if carried else SOCKET
 	var bone: String = rig.socket_to_bone(socket)
 	var offset: Vector3 = sl._socket_offset(rig, socket, props) - rig.get_bone_global_rest(bone)
-	var grip := grip_of(model)
-	if model != null and not model.has_meta(GRIP_POS_META):
-		grip["pos"] = -grip_point(shown)
+	var grip := { "pos": to_grip(shown, model), "rot": grip_of(model)["rot"] }
 	if carried:
 		# Centred on the chest and pushed forward to the hands' reach; no grip (both hands hold the body).
 		var s := carry_scale(mesh.get_aabb().size)
@@ -192,9 +190,13 @@ static var _grip_points: Dictionary = {}
 static func grip_point(item_id: String) -> Vector3:
 	if not _grip_points.has(item_id):
 		var key: String = AssetOverlay.item_model_key(item_id)
-		var at: Variant = AssetOverlay.load_marker(key, GRIP_NODE) if AssetOverlay.has_key("meshes", key) else null
+		var at: Variant = AssetOverlay.load_marker(key, GRIP_NODE, true) if AssetOverlay.has_key("meshes", key) else null
 		_grip_points[item_id] = at if at is Vector3 else Vector3.ZERO
 	return _grip_points[item_id]
+
+## The offset that brings the hand point of the item's `model` to the origin: the model's own metadata, else its `grip` node.
+static func to_grip(item_id: String, model: Mesh) -> Vector3:
+	return grip_of(model)["pos"] if model == null or model.has_meta(GRIP_POS_META) else -grip_point(item_id)
 
 ## The directions of a held model's axes in the hand bone's frame. In the glTF rig +Y runs from the wrist out past the
 ## fingers, +Z faces forward and +X away from the body while the arm hangs. The model's +Y (shaft, head end) leans

@@ -58,22 +58,25 @@ const ARCHETYPES = {
 //   face  where the model's +Z (edge, or a shield's face) looks: `swing` the way a swing comes down, `back` the
 //         other way, `out` away from the body
 //   out   metres the item is moved away from the body
-// A sword leans on from the forearm; a hafted tool is held near its end, square to the arm, head to the front; a pick
-// and a shovel by the shaft; a knife points down; a shield lies along the forearm.
+// A sword leans on from the forearm; a hafted tool is held near its end, square to the arm, head to the front, a shovel
+// by the cross handle; a pick by the shaft; a knife leans down; a shield lies along the forearm, hand near its lower rim.
+// The rod is the one item whose length is its +Z: its tilt turns +Y, so -20 dips the tip 20 degrees under level while the
+// arm hangs straight, and 1 to 19 with the bent elbow of the standing pose. The suite holds every part of these models
+// out of the body in each clip they are used in (`_test_heads_clear_the_body`), so re-run it after a change here.
 const GRIPS = {
   pick:      { at: [0, 0.10, 0], tilt: 70, face: 'swing', out: 0.03 },
   axe:       { at: [0, 0, 0], tilt: 70, face: 'swing', out: 0.03 },
   hammer:    { at: [0, 0, 0], tilt: 70, face: 'swing', out: 0.03 },
-  shovel:    { at: [0, 0.22, 0], tilt: 65, face: 'swing', out: 0.04 },
+  shovel:    { at: [0, 0.02, 0], tilt: 75, face: 'swing', out: 0.07 },
   sword:     { at: [0, 0, 0], tilt: 48, face: 'swing', out: 0.03 },
   longsword: { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.03 },
-  knife:     { at: [0, 0, 0], tilt: 20, face: 'swing', out: 0.03 },
+  knife:     { at: [0, 0, 0], tilt: 40, face: 'swing', out: 0.03 },
   saw:       { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.03 },
   bow:       { at: [0, 0, 0], tilt: 90, face: 'back', out: 0.03 },
   lockpick:  { at: [0, 0, 0], tilt: 60, face: 'swing', out: 0.02 },
-  shield:    { at: [0, -0.10, -0.03], tilt: 180, face: 'out', out: 0.05 },
+  shield:    { at: [0, -0.22, -0.03], tilt: 180, face: 'out', out: 0.12 },
   hoe:       { at: [0, 0.22, 0], tilt: 65, face: 'swing', out: 0.04 },
-  rod:       { at: [0, 0.02, -0.38], tilt: -20, face: 'back', out: 0.03 },
+  rod:       { at: [0, 0.02, -0.44], tilt: -20, face: 'back', out: 0.03 },
 }
 const FACES = ['swing', 'back', 'out']
 // The equipment categories worn on the body; every other category is used in the hand.

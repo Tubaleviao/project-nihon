@@ -517,7 +517,7 @@
     "FerriteShield": {
       "archetype": "shield",
       "scale": 1,
-      "hash": "4bcea2e08aeeb5c5"
+      "hash": "5801a630970949a7"
     },
     "FerriteShortSword": {
       "archetype": "sword",
@@ -627,7 +627,7 @@
     "SkinningKnife": {
       "archetype": "knife",
       "scale": 1,
-      "hash": "b65a408147fa8062"
+      "hash": "0005e1dae64da0a4"
     },
     "StoneAxe": {
       "archetype": "axe",
@@ -647,7 +647,7 @@
     "StoneKnife": {
       "archetype": "knife",
       "scale": 1,
-      "hash": "f95d60020c941ff4"
+      "hash": "3798e230d1cf6d9a"
     },
     "StonePick": {
       "archetype": "pick",
@@ -657,7 +657,7 @@
     "StoneShovel": {
       "archetype": "shovel",
       "scale": 1,
-      "hash": "c23cd1acee60150c"
+      "hash": "0f8538bbd104ea2f"
     },
     "StylistBench": {
       "archetype": "desk",
@@ -727,7 +727,7 @@
     "WoodenRod": {
       "archetype": "rod",
       "scale": 1,
-      "hash": "5880aa98fbd7e005"
+      "hash": "f886986e3bcc8f9f"
     },
     "WritingStation": {
       "archetype": "desk",
