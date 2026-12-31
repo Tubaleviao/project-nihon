@@ -326,7 +326,7 @@ func footstep_event_at(scene: Vector3, off: Vector3, chunk: Vector2i) -> String:
 func _on_remote_player_state(peer_id: int, position: Vector3) -> void:
 	if not Sound.enabled or root._player == null or not position.is_finite():
 		return
-	if root.is_inside_tree() and peer_id == root.multiplayer.get_unique_id():
+	if peer_id == own_peer_id():
 		return   # never our own body
 	var track: Variant = _remote_steps.get(peer_id, null)
 	if track == null:
@@ -477,7 +477,7 @@ func _on_work_strike(peer: int, kind: String) -> void:
 	if not at is Vector3:
 		return
 	var ev := ""
-	if peer == wa._local_peer():
+	if peer == wa.own_peer_id():
 		var tool := WorkTime.held_tool(root._inventory, kind)
 		if tool != "" and SoundEvents.has_event("item.%s.hit" % tool):
 			ev = "item.%s.hit" % tool

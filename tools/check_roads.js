@@ -2,7 +2,7 @@
 // Phase 235 — proves the Roads validator rejects bad tables: a multiplier below 1 (or over the cap), a mount that gains
 // more than a walker, tiers that do not rise, a surface with no recipe or a recipe that does not exist or does not make
 // its material, an unknown or shared material, an unknown skill or work, a zero xp, a road that wears out in fewer than
-// the minimum crossings, and a missing catalog key; the shipped table passes.
+// the minimum crossings, a surface that takes more digging than its share of the laying, and a missing catalog key; the shipped table passes.
 //   node tools/check_roads.js
 'use strict';
 const fs = require('fs');
@@ -56,6 +56,8 @@ expect('an unknown skill fails', (d) => { d.surfaces.gravel.skill = 'Dancing'; }
 expect('a skill other than the pave row fails', (d) => { d.surfaces.gravel.skill = 'Mining'; }, /not the skill of the pave work row/);
 expect('a zero xp fails', (d) => { d.surfaces.gravel.xp = 0; }, /xp must be an integer >= 1/);
 expect('a zero laying time fails', (d) => { d.surfaces.gravel.layingSeconds = 0; }, /layingSeconds must be a number > 0/);
+expect('a surface that takes more digging than laying fails', (d, f) => { f.digSeconds.RecipePackedDirt *= 6; }, /RecipePackedDirt takes 0\.42 s of digging a tile/);
+expect('a shorter laying time counts the digging against it', (d) => { d.surfaces.packed_dirt.layingSeconds = 0.5; }, /over 10% of its 0\.5 s of laying/);
 expect('a road that wears out too fast fails', (d) => { d.surfaces.gravel.wearPerCrossing = 100; }, /wears it out in under/);
 expect('a non-positive durability fails', (d) => { d.surfaces.gravel.durability = 0; }, /durability must be a number > 0/);
 expect('a work no tool can do fails', (d, f) => { d.work = 'teleport'; }, /is not a work of the equipment table/);

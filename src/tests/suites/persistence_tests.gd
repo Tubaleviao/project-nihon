@@ -8,6 +8,11 @@ const RoadRules := preload("res://src/roads/road_rules.gd")
 
 func register() -> void:
 	_run_test("persistence: an edit whose height is outside the world is dropped, so no column asks for a huge buffer (Phase 398)", _test_edit_heights_bounded)
+	_run_test("persistence: one unreadable height drops the tile's run edits together, never half a compacted log (#1012)", _test_bad_height_drops_runs)
+	_run_test("persistence: a depletion count that is not a number costs no other edit (#1012)", _test_bad_taken_dropped)
+	_run_test("persistence: a legacy tile with nothing left is not an edited tile, and a damaged stack is dropped (#1012)", _test_legacy_leaves_no_empty_tile)
+	_run_test("persistence: every height the world can have is one an edit may name (#1012)", _test_edit_range_holds_world)
+	_run_test("persistence: a fill at a height that is not one is refused, never clamped (#1012)", _test_fill_heights_refused)
 	_run_test("regions: an async read runs off the main thread and a chunk waits for it", _test_region_async_read_off_main)
 	_run_test("persistence: position saved as chunk + local, old saves migrate", _test_registry_world_pos)
 	_run_test("persistence: save then load round-trip",       _test_persistence_round_trip)
@@ -2766,7 +2771,7 @@ func _test_edit_heights_bounded() -> void:
 		for side in ["bottom", "top"]:
 			var op := ok.duplicate()
 			op[side] = bad
-			assert_eq(v._normalise_ops([op, ok]).size(), 1, "%s %s is dropped, the good edit beside it kept" % [side, bad])
+			assert_eq(v._normalise_ops([op, ok]), [], "%s %s drops the tile's run edits" % [side, bad])
 	assert_eq(v._normalise_ops([{ "op": "remove", "bottom": VoxelConsts.BEDROCK_DEPTH, "top": VoxelConsts.MAX_HEIGHT }]).size(), 1,
 		"the whole height of the world is allowed")
 	assert_true(VoxelConsts.build_ceiling() <= VoxelConsts.EDIT_MAX_Y, "the ceiling is inside")
@@ -2793,9 +2798,100 @@ func _test_edit_heights_bounded() -> void:
 	stack.resize(100000)
 	stack.fill("stone")
 	var table: Dictionary = v._normalise_edit_table({ "1,1": 5.0, "2,2": [{ "op": "legacy", "height": 5.0 }] }, { "1,1": stack, "2,2": stack })
-	for key in table:
-		var ops: Array = table[key]
-		assert_eq(ops, [], "%s: a stack reaching below the world is dropped whole, not painted over the ground" % key)
-	assert_eq(table.size(), 2, "both forms of the legacy height")
+	assert_eq(table, {}, "a stack reaching below the world is dropped whole, not painted over the ground, in both forms of the legacy height")
 	v.free()
 	Diag.quiet = was_quiet
+
+## A compacted log is the natural runs removed and the resolved ones added back: losing one `add` alone would leave the
+## column carved to bedrock.
+func _test_bad_height_drops_runs() -> void:
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	var v := _make_voxel()
+	var key := "32,32"
+	var natural := v.column_top_at_tile(Vector2i(32, 32))
+	var deplete := { "op": "deplete", "vein": "0,0,0", "taken": 2 }
+	var compacted: Array = [
+		{ "op": "remove", "bottom": VoxelConsts.BEDROCK_DEPTH, "top": natural },
+		{ "op": "add", "bottom": VoxelConsts.BEDROCK_DEPTH, "top": natural + 1.0, "material": "" }, deplete]
+	v.apply_edits({ key: compacted })
+	assert_eq(v.column_top_at_tile(Vector2i(32, 32)), natural + 1.0, "the whole log raises the column")
+	for bad: Variant in [1.0e12, NAN, "x", null]:
+		var damaged: Array = compacted.duplicate(true)
+		damaged[1]["top"] = bad
+		var warns := Diag.warn_count()
+		v.apply_edits({ key: damaged })
+		assert_eq(Diag.warn_count() - warns, 1, "%s: one warning for the tile" % str(bad))
+		assert_eq(v.column_top_at_tile(Vector2i(32, 32)), natural, "%s: the column is its natural self, not carved" % str(bad))
+		assert_eq(v.get_edits(), { key: [deplete] }, "%s: the depletion stays" % str(bad))
+	# The legacy height carried in front of the edits goes with them.
+	v.apply_edits({ key: [{ "op": RegionStoreScript.LEGACY_OP, "height": natural + 2.0 }, { "op": "remove", "bottom": NAN, "top": 1.0 }] })
+	assert_eq(v.get_edits(), {}, "a migrated height is one of the tile's run edits")
+	# JSON written by hand may quote a number: it reads as one, as a legacy height does.
+	assert_eq(v._normalise_ops([{ "op": "add", "bottom": "1.5", "top": "2", "material": "" }]),
+		[{ "op": "add", "bottom": 1.5, "top": 2.0, "material": "" }], "a numeric string is its number")
+	v.free()
+	Diag.quiet = was_quiet
+
+func _test_bad_taken_dropped() -> void:
+	var v := _make_voxel()
+	var add := { "op": "add", "bottom": 2.0, "top": 2.5, "material": "Ferrite" }
+	for bad: Variant in [null, [], {}, "x", NAN, -1, true]:
+		var stored: Array = [{ "op": "deplete", "vein": "0,0,0", "taken": bad }, add]
+		assert_eq(v._normalise_ops(stored), [add], "%s is no count: only that op goes" % str(bad))
+		var entry := { "merge": true, "edits": { "1,1": [{ "op": "deplete", "vein": "0,0,0", "taken": 3 }] } }
+		var over: Dictionary = RegionStoreScript.overlay_entry({ "edits": { "1,1": stored } }, entry)
+		assert_eq(over["edits"]["1,1"], [add, { "op": "deplete", "vein": "0,0,0", "taken": 3 }], "%s on disk gives way to the resident count" % str(bad))
+	assert_eq(RegionStoreScript.taken_of({}), -1, "a missing count is none")
+	assert_eq(RegionStoreScript.taken_of({ "taken": 4.0 }), 4, "JSON's float is a count")
+	assert_eq(RegionStoreScript.taken_of({ "taken": "4" }), 4, "and so is a quoted one")
+	assert_true(RegionStoreScript.taken_of({ "taken": 1.0e300 }) > 1000000, "a huge count stays an exhausted vein")
+	v.free()
+
+func _test_legacy_leaves_no_empty_tile() -> void:
+	var was_quiet: bool = Diag.quiet
+	Diag.quiet = true
+	var v := _make_voxel()
+	var most: int = v._persist.LEGACY_STACK_MAX
+	var block := func(n: int) -> Array:
+		var out: Array = []
+		out.resize(n)
+		out.fill("Ashite")
+		return out
+	var heights := { "1,1": 9.0, "2,2": 9000.0, "3,3": 5.0, "4,4": [{ "op": RegionStoreScript.LEGACY_OP, "height": 5.0 }], "5,5": [], "6,6": 16.0 }
+	var stacks := { "1,1": "Ashite", "2,2": block.call(most + 1), "3,3": { "0": "Ashite" }, "4,4": 7, "6,6": block.call(most) }
+	var warns := Diag.warn_count()
+	v.apply_edits(heights, stacks)
+	assert_eq(Diag.warn_count() - warns, 4, "each damaged stack is named once")
+	assert_eq(v.get_edits().keys(), ["6,6"], "only the tile whose stack reads is edited")
+	assert_eq(v.edited_chunk_keys(), ["0,0"], "and only its chunk is indexed")
+	var placed := 0
+	for op in v.get_edits()["6,6"]:
+		if op["op"] == "add" and op["material"] == "Ashite":
+			placed += 1
+	assert_eq(placed, most, "the tallest stack those saves could hold is migrated in full")
+	# A snapshot scoped to the chunk that carries only a damaged tile leaves none behind.
+	v.apply_scoped_chunk_manifest({ "0,0": { "edits": { "1,1": 9.0 }, "materials": { "1,1": 3 } } }, Vector3(16.0, 0.0, 16.0), 8.0)
+	assert_eq(v.get_edits(), {}, "the scope's old edits are replaced by nothing")
+	assert_eq(v.edited_chunk_keys(), [], "and the chunk counts as untouched")
+	v.free()
+	Diag.quiet = was_quiet
+
+## The range also validates the generator's own heightmaps (`DiskChunkCache`, `ChunkBuildQueue`): a fabric change past
+## it would make every cached chunk look damaged.
+func _test_edit_range_holds_world() -> void:
+	assert_true(WorldShapeScript.min_height() >= VoxelConsts.EDIT_MIN_Y, "the deepest ground (%.0f m)" % WorldShapeScript.min_height())
+	assert_true(WorldShapeScript.max_height() <= VoxelConsts.EDIT_MAX_Y, "the highest peak (%.0f m)" % WorldShapeScript.max_height())
+	assert_true(VoxelConsts.edit_height_ok(WorldShapeScript.min_height()) and VoxelConsts.edit_height_ok(WorldShapeScript.max_height()), "both read as heights")
+	assert_true(VoxelConsts.edit_height_ok(VoxelConsts.BEDROCK_DEPTH) and VoxelConsts.edit_height_ok(VoxelConsts.build_ceiling()), "and so do the floor and the build ceiling")
+
+func _test_fill_heights_refused() -> void:
+	var v := _make_voxel()
+	var before := v.get_edits()
+	for bad: float in [NAN, INF, -INF, 1.0e12, -1.0e12]:
+		assert_false(bool(v._apply_edit("fill", Vector3(0.25, bad, 0.25), Vector3(0.0, 1.0, 0.0), "Ashite")["applied"]), "from %s" % bad)
+		assert_false(bool(v._apply_edit("fill", Vector3(0.25, 2.0, 0.25), Vector3(0.0, bad, 0.0), "Ashite")["applied"]), "%s high" % bad)
+	assert_false(bool(v._apply_edit("fill", Vector3(NAN, 2.0, 0.25), Vector3(0.0, 1.0, 0.0), "Ashite")["applied"]), "at no tile")
+	assert_eq(v.get_edits(), before, "nothing is written")
+	assert_true(bool(v._apply_edit("fill", Vector3(0.25, 2.0, 0.25), Vector3(0.0, 1.0, 0.0), "Ashite")["applied"]), "a real fill still is")
+	v.free()

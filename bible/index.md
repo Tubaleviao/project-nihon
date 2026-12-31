@@ -288,7 +288,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeMasterForge](entities/recipemasterforge.md) — Clad a cut-stone hearth in six ferrite ingots at a forge
 - [RecipeNightHairDye](entities/recipenighthairdye.md) — Brew one flask of night hair dye from aethermite dust and duskfiber
 - [RecipeNoviceTunic](entities/recipenovicetunic.md) — Sew two duskfiber strands into a plain tunic at a carpentry bench
-- [RecipePackedDirt](entities/recipepackeddirt.md) — Tamp two soil into four tiles of packed dirt, by hand
+- [RecipePackedDirt](entities/recipepackeddirt.md) — Tamp one soil into twelve tiles of packed dirt, by hand
 - [RecipeRaft](entities/reciperaft.md) — Lash six thornwood logs and three duskfiber ropes into a raft at a carpentry bench
 - [RecipeRefinedVoiditeShard](entities/reciperefinedvoiditeshard.md) — Stabilise one raw voidite crystal into a refined voidite shard at a forge
 - [RecipeScissors](entities/recipescissors.md) — Forge a pair of shears from two ferrite ingots and set them in a thornwood grip

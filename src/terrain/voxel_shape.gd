@@ -16,7 +16,9 @@ extends RefCounted
 ## and tells the player (`notice.ground_fill_short`); the work hold is refused up front for it too. The fill is
 ## taken from the pack before the tool wears, and given back if the tool then fails, so a refusal costs nothing.
 ##
-## Flatten fill: as far as the pack pays. When no fill material pays the whole fill, the one paying the most cells
+## Flatten fill: the ground the same op cuts pays first, with the slabs saved before, then whole items from the pack; only
+## what the fill left of the cut is banked (`fund_of`, `_pay`). So levelling a slope costs nothing it did not lack, and
+## one op never both takes an item of a material out of the pack and puts one in. As far as that pays: when no fill material pays the whole fill, the one paying the most cells
 ## (fabric order on a tie) fills the lowest cells first (`GroundShaping.lowest_cells`, ties in walk order) and the
 ## wire names the count (`<Material>:<cells>`), so every peer keeps the same cells; the player is told the rest
 ## was short.
@@ -307,8 +309,17 @@ func keys_of(result: Dictionary) -> Array:
 
 # --- the spend ----------------------------------------------------------------------
 
-## How `cells` of fill are paid from `inventory` with the remainders `rem`: `{ material, need, remainder, cells }`
-## (the first fill material, in fabric order, the pack can pay for whole), or `{}` when none can. With `partial`,
+## What a flatten may fill with before it opens the pack, in items by material: the remainders and the whole items its own
+## cut yields (`y`, `VoxelDig.yield_of`'s).
+static func fund_of(y: Dictionary) -> Dictionary:
+	var out: Dictionary = (y["remainders"] as Dictionary).duplicate()
+	for m in y["units"]:
+		out[m] = float(out.get(m, 0.0)) + float(y["units"][m])
+	return out
+
+## How `cells` of fill are paid from `inventory` with `rem` items of each material in hand (a part of one, or a flatten's
+## `fund_of`): `{ material, need, left, remainder, cells }`, `need` the items the pack gives, `left` the whole items the
+## cut has over and `remainder` the part of one (the first fill material, in fabric order, the pack can pay for whole), or `{}` when none can. With `partial`,
 ## when none pays whole, the one paying the most cells (fabric order on a tie), `cells` then what it pays; `{}`
 ## when none pays a cell.
 func spend_plan(inventory: Node, rem: Dictionary, cells: int, partial: bool = false) -> Dictionary:
@@ -330,7 +341,9 @@ func spend_plan(inventory: Node, rem: Dictionary, cells: int, partial: bool = fa
 static func _pay(m: String, cells: int, have: float, uc: float) -> Dictionary:
 	var cost := float(cells) / uc
 	var need := maxi(int(ceilf(cost - have - EPS)), 0)
-	return { "material": m, "need": need, "remainder": clampf(have + float(need) - cost, 0.0, 1.0 - EPS), "cells": cells }
+	var over := maxf(have + float(need) - cost, 0.0)
+	var left := int(floorf(over + EPS))
+	return { "material": m, "need": need, "left": left, "remainder": clampf(over - float(left), 0.0, 1.0 - EPS), "cells": cells }
 
 # --- where ---------------------------------------------------------------------------
 
@@ -403,7 +416,7 @@ func work_target(kind: String, world_pos: Vector3, normal: Vector3, player_id: S
 # --- execution ----------------------------------------------------------------------------
 
 ## Host: the op `p` (`plan`'s) for `player_id`. `{ success, kind, units, spent, player_id }`: `units` what a flatten's
-## cut banked, `spent` `{ material: items }` what the fill took from the pack. Order: every check, then the fill
+## cut banked after its fill, `spent` `{ material: items }` what the fill took from the pack. Order: every check, then the fill
 ## out of the pack, then the tool's wear (the fill given back if the tool fails), then the change.
 func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	var kind: String = p["kind"]
@@ -424,11 +437,11 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	var y_units: Dictionary = {}
 	var cuts := not (result["removes"] as Array).is_empty()
 	var cut_volume: Dictionary = {}
-	var cut_rem: Dictionary = {}   # the remainders the cut alone leaves
+	var fund := rem   # what pays the fill before the pack does
 	if cuts and kind == "flatten":
 		var y: Dictionary = d.yield_of(result, rem)
 		rem = y["remainders"]
-		cut_rem = rem.duplicate()
+		fund = fund_of(y)
 		deplete = y["deplete"]
 		y_units = y["units"]
 		cut_volume = (result["volume"] as Dictionary).duplicate()   # `_named` rewrites `result` below
@@ -436,7 +449,7 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	var cells := -1
 	var spent: Dictionary = {}
 	if int(result["added"]) > 0 and kind != "smooth":
-		var sp := spend_plan(inventory, rem, int(result["added"]), kind == "flatten")
+		var sp := spend_plan(inventory, fund, int(result["added"]), kind == "flatten")
 		if not sp.is_empty() and int(sp["need"]) > 0:
 			# Phase 370: the rest of the item is credited before the item leaves the pack, so its box stays on the bar.
 			var before: Dictionary = d._remainders_of(player_id)
@@ -453,11 +466,13 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 		else:
 			fill = str(sp["material"])
 			rem[fill] = float(sp["remainder"])
+			if y_units.has(fill):
+				y_units[fill] = int(sp["left"])
 			if int(sp["need"]) > 0:
 				spent[fill] = int(sp["need"])
 			if int(sp["cells"]) < int(result["added"]):
 				cells = int(sp["cells"])
-				_short(player_id)   # a flatten filled as far as the pack paid
+				_short(player_id)   # a flatten filled as far as the cut and the pack paid
 	if kind != "smooth":
 		result = _named(result, fill, cells)
 	if is_empty_result(result) or (tool_name != "hands" and inventory != null and inventory.has_method("use_item") \
@@ -475,9 +490,9 @@ func execute(p: Dictionary, normal: Vector3, player_id: String) -> Dictionary:
 	for m in y_units:
 		if int(y_units[m]) <= 0 or units.has(m) or VoxelDig.unit_cells(str(m)) <= 1.0:
 			continue
-		# Nothing fitted: the slabs saved before stay, less what a fill of the same material took of them.
-		var taken := float(rem.get(m, 0.0)) - float(cut_rem.get(m, 0.0))
-		rem[m] = clampf(float(rem_before.get(m, 0.0)) + taken, 0.0, 1.0 - VoxelDig.EPS)
+		# Nothing fitted: the slabs saved before stay. A fill of the same material took none of them, as the cut had a
+		# whole item over.
+		rem[m] = float(rem_before.get(m, 0.0))
 	_apply(op, result, deplete, e._edit_level(player_id), true)
 	if kind == "flatten":
 		note_plane(player_id, op)

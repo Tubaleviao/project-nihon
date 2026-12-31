@@ -332,8 +332,7 @@ func _on_rest_healed(amount: float) -> void:
 func _on_peer_gesture_synced(peer_id: int, gesture_id: String, lift: float) -> void:
 	if not root._is_client:
 		return
-	var own: int = root.multiplayer.get_unique_id() if root.is_inside_tree() else 0
-	if peer_id == own:
+	if peer_id == own_peer_id():
 		_play_own(gesture_id, lift)
 		return
 	_show_remote(peer_id, gesture_id, lift)

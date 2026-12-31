@@ -263,8 +263,10 @@ them by it. A budget changes only with an entry and a cause in its `history`
 
 Actions are pinned to a commit with the version in a comment (`uses: owner/name@<commit> # v1.2.3`), and Dependabot moves
 both. Every workflow states its `permissions:`. A job that needs Godot uses `./.github/actions/godot` (`templates: true`
-adds the export templates), and any other file a workflow downloads goes through
-`tools/fetch_verified.sh <url> <sha256> <dest>`. In CI, beside actionlint, `tools/check_workflows.sh` checks the
+adds the export templates; its shell is `tools/install_godot.sh`), and any other archive a workflow downloads goes through
+`tools/fetch_verified.sh <url> <sha256> <dest>`. The native build's own tools are pinned the same way: godot-cpp by commit
+(`tools/fetch_godot_cpp.sh`), SCons by version and hash (`native/requirements.txt`). Apt packages on the runner are not pinned.
+In CI, beside actionlint and shellcheck (every `tools/*.sh`), `tools/check_workflows.sh` checks the
 `permissions:` blocks, the pins and that no script is piped from the network into a shell.
 
 ## Wiki site
@@ -307,7 +309,7 @@ A release is a `v*` tag on `main`; `.github/workflows/release.yml` does the rest
 `application/config/version` in `project.godot` (the main menu shows it in a corner); `package.json` and its lock repeat it.
 
 1. Bump `config/version` in `project.godot` (`major.minor.patch`), and run
-   `npm version <version> --no-git-tag-version` so `package.json` and its lock say the same (`tools/check_version.sh`
+   `npm version <version> --no-git-tag-version --allow-same-version` so `package.json` and its lock say the same (`tools/check_version.sh`
    fails in CI when they differ, or when the version is older than the latest release tag).
 2. Add a `## v<version>` entry at the top of `CHANGELOG.md`: what shipped, a paragraph per arc. CI fails
    (`tools/check_changelog.sh`) while the version has no entry, and the entry becomes the release notes.

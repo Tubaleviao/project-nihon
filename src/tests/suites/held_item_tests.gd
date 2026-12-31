@@ -45,6 +45,7 @@ func register() -> void:
 	_run_test("held item (314): a selected item that enters the pack later is held with no new intent; no pick is needed on either side", _test_item_entering_pack_is_held)
 	_run_test("held item (314): a rate-limited selection is held on the first host tick after the window, and synced", _test_deferred_lands_next_tick)
 	_run_test("held item (314): the hand is read from one source, never the avatar", _test_one_source_for_the_hand)
+	_run_test("held (#1064): a client whose connection closed has no own peer id, and no wiring asks the closed peer", _test_own_peer_id)
 
 
 func _char_fixture() -> Dictionary:
@@ -840,3 +841,34 @@ func _test_heads_clear_the_body() -> void:
 				assert_true(moved or clip == "idle", "%s moves the hand" % clip)
 				assert_true(nearest > BODY_RADIUS, "%s: the %s's head stays out of the body in %s (%.2f m)" % [g, a, clip, nearest])
 	ch.free()
+
+## #1064 — asking a closed or missing ENet peer for its id logs an engine error on every call, and `work_mark` and
+## `work_anim` ask every frame while the client waits for a host that is gone.
+func _test_own_peer_id() -> void:
+	var Wiring := preload("res://src/core/wiring.gd")
+	var node := Node.new()
+	assert_eq(Wiring.live_peer_id(node), 1, "a fixture out of the tree is peer 1")
+	add_child(node)
+	var api := SceneMultiplayer.new()
+	get_tree().set_multiplayer(api, node.get_path())
+	assert_eq(Wiring.live_peer_id(node), 1, "offline is peer 1")
+	api.multiplayer_peer = null
+	assert_eq(Wiring.live_peer_id(node), 0, "between two joins there is none")
+	var enet := ENetMultiplayerPeer.new()
+	assert_eq(enet.create_client("127.0.0.1", 9), OK, "a client peer opens")
+	api.multiplayer_peer = enet
+	assert_eq(Wiring.live_peer_id(node), enet.get_unique_id(), "an open connection has its id")
+	enet.close()
+	assert_eq(Wiring.live_peer_id(node), 0, "a closed one has none")
+	get_tree().set_multiplayer(null, node.get_path())
+	node.free()
+	# The host is peer 1 whatever its transport says.
+	var gr: Node = (load("res://src/core/game_root.gd") as GDScript).new()
+	gr._work_mark_wiring.root = gr
+	gr._is_client = false
+	assert_eq(gr._work_mark_wiring.own_peer_id(), 1, "the host is peer 1")
+	gr._work_mark_wiring.root = null
+	gr.free()
+	for path: String in _p131_scripts():
+		if path.ends_with("wiring.gd") and path != "res://src/core/wiring.gd":
+			assert_false(FileAccess.get_file_as_string(path).contains("get_unique_id("), "%s asks own_peer_id()" % path)

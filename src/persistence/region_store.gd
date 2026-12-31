@@ -217,6 +217,18 @@ static func legacy_height_of(value: Variant) -> float:
 static func _is_legacy_height(value: Variant) -> bool:
 	return not is_nan(legacy_height_of(value))
 
+## The `taken` count of a stored depletion op: -1 for anything that is not one (`int()` of a null, a list or a table is a
+## script error that would cost the tile its edits). A count past any reserve stays exhausted.
+const TAKEN_MAX := 1.0e9
+
+static func taken_of(op: Dictionary) -> int:
+	var v: Variant = op.get("taken", null)
+	if v is String and (v as String).is_valid_float():
+		v = (v as String).to_float()
+	if not (v is int or v is float) or is_nan(float(v)):
+		return -1
+	return int(clampf(float(v), -1.0, TAKEN_MAX))
+
 ## `entry` laid over `stored` (a chunk entry or null), without the `merge` flag. Pure.
 static func overlay_entry(stored: Variant, entry: Dictionary) -> Dictionary:
 	var result: Dictionary = (stored as Dictionary).duplicate(true) if stored is Dictionary else {}
@@ -245,13 +257,13 @@ static func overlay_entry(stored: Variant, entry: Dictionary) -> Dictionary:
 					if op is Dictionary and str(op.get("op", "")) == "deplete" and depleted.has(str(op.get("vein", ""))):
 						# A vein the entry depletes: the larger count wins, the stored one may be ahead.
 						var vid := str(op.get("vein", ""))
-						stored_taken[vid] = maxi(int(stored_taken.get(vid, 0)), int(op.get("taken", 0)))
+						stored_taken[vid] = maxi(int(stored_taken.get(vid, 0)), taken_of(op))
 						continue
 					merged.append(op)
 			for op in ops_in:
 				if op is Dictionary and str(op.get("op", "")) == "deplete" and stored_taken.has(str(op.get("vein", ""))):
 					var lifted: Dictionary = (op as Dictionary).duplicate()
-					lifted["taken"] = maxi(int(lifted.get("taken", 0)), int(stored_taken[str(op.get("vein", ""))]))
+					lifted["taken"] = maxi(taken_of(lifted), int(stored_taken[str(op.get("vein", ""))]))
 					merged.append(lifted)
 				else:
 					merged.append(op)

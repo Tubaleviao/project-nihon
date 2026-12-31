@@ -2047,3 +2047,83 @@ func chop_resumed(h: Node, tree: String, first_dur: float) -> bool:
 		h._report("chop_in_reach", "fail", "work_not_kept-%.1f-of-%.1f" % [h._work_dur, first_dur])
 		return false
 	return true
+
+## A player id bound to some connection that is not `old_id` ("" when none): the identity the
+## rejoining client was minted.
+static func _new_identity(h: Node, old_id: String) -> String:
+	for pid in h._root._networking._player_ids:
+		var bound := str(h._root._networking._player_ids[pid])
+		if bound != "" and bound != old_id:
+			return bound
+	return ""
+
+## Step 14 (Phase 53) — a new player given a friend code spawns beside that friend.
+##
+## The client drops its connection and rejoins as a NEW player (no claimed id) carrying the
+## handle of the identity it just had, which is OFFLINE by now and whose record on disk still
+## holds the RENDEZVOUS it was placed at — so the host finds the friend through the disk and
+## places the newcomer within the fabric's radius of it. The client's own body arrives within
+## the same radius of RENDEZVOUS. Both sides report the same token.
+##
+## The host can be here well before the client (the step before ends when each side is satisfied), so its deadline for the
+## new identity starts when the client says it is here (`_announce_ready`), or when the new identity is already in.
+func spawn_near_friend(h: Node) -> void:
+	var friend_pos := Vector2(h.RENDEZVOUS.x, h.RENDEZVOUS.z)
+	var radius: float = float(h._root.SpawnFinder.rule()["friend_radius"]) + 1.0
+	if h._role == "host":
+		var old_id: String = h._bound_player_id
+		await h._await_client_ready("near_friend", old_id, func() -> bool: return _new_identity(h, old_id) != "")
+		var ok: bool = await h._await_until(func(): return _new_identity(h, old_id) != "", (61.0 + h._root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0) * h._time_scale)
+		if not ok:
+			h._report("spawn_near_friend", "fail", "no_new_identity")
+			return
+		var fresh := _new_identity(h, old_id)
+		var arr: Variant = h._root._registry.get_record(fresh).get("position", [])
+		var dist: float = 1.0e12
+		if arr is Array and (arr as Array).size() >= 3:
+			dist = Vector2(float(arr[0]), float(arr[2])).distance_to(friend_pos)
+		# The joiner's world snapshot is still queued behind the emulated link: drain it before the next
+		# steps, or a short host timeline quits the process under a client that is mid-snapshot.
+		await h._await_link_drained()
+		await h._await_settle(2.0 * h._time_scale)
+		h._report("spawn_near_friend", h.verdict(dist <= radius, true),
+			"near-friend" if dist <= radius else "placed_%dm_away" % int(dist))
+		return
+	var old_handle := str(h._root._networking.claimed_handle)
+	var ready := {}
+	var leave_at := Time.get_ticks_msec() + 1000 + int(h._root._networking._m2.motion.RELOCATE_MIN_MSEC)   # Phase 235: the far step's jump used the relocation window
+	while Time.get_ticks_msec() < leave_at:
+		h._announce_ready("near_friend", ready)
+		await h._await_settle(0.25)
+	# Re-pin the friend's position and let it reach the host before leaving (a delayed link may still hold an earlier one).
+	h._report_position()
+	await h._await_settle(2.0 * h._time_scale)
+	h._root._networking.disconnect_all()
+	await h._await_settle(h.RECONNECT_WAIT_SECS * h._time_scale)
+	h._root._networking.claimed_player_id = ""
+	h._root._networking._m3.player_key = preload("res://src/networking/player_key.gd").ephemeral()   # Phase 228: a new key is a new player
+	h._root._networking.friend_code = old_handle
+	if join_host(h) != OK:
+		h._report("spawn_near_friend", "fail", "rejoin_failed")
+		return
+	h._root._snapshot_pending = true
+	# #864: the join connects unverified, then reconnects pinned (`NetSession._reconnect_pinned`); a handshake asked
+	# before that is dropped, so wait for the pinned link and only then start the retry budget and the deadlines.
+	await h._await_until(func(): return bool(h._root._networking._m3.cert_verified), h._step_timeout())
+	h._root._handshake_elapsed = 0.0
+	h._root._handshake_retries = 0
+	h._root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
+	h._root._networking.request_handshake()
+	var arrived: bool = await h._await_until(
+		func():
+			if str(h._root._networking.claimed_handle) in ["", old_handle] or h._root._snapshot_pending:
+				return false
+			# Under a delayed link the host's placement reaches the body a moment after the snapshot completes.
+			var p: Vector3 = h._root._player.get_position()
+			return Vector2(p.x, p.z).distance_to(friend_pos) <= radius,
+		h._step_timeout() * 2.0)
+	var body: Vector3 = h._root._player.get_position()
+	var d: float = Vector2(body.x, body.z).distance_to(friend_pos)
+	var good: bool = arrived and d <= radius
+	h._report("spawn_near_friend", h.verdict(good, true),
+		"near-friend" if good else "not_near-arrived%d-%dm" % [int(arrived), int(d)])

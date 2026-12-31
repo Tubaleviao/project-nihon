@@ -21,7 +21,7 @@ or `gdscript fallback (no native extension | native version N is older than M; r
 
 ```bash
 tools/fetch_godot_cpp.sh                      # pinned godot-cpp checkout into native/godot-cpp
-pip install scons                             # or pipx install scons
+python -m pip install --require-hashes -r native/requirements.txt   # SCons, the pinned version
 cd native && scons platform=linux target=template_debug     # the editor and the suite load this one
 cd native && scons platform=linux target=template_release   # release exports load this one
 ```

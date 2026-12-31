@@ -1,7 +1,8 @@
 const { defineEntity, recipeData } = require('./shared')
 
 // Phase 235 — road surfaces (fabric/gameplay/roads.js). Each recipe yields the road material's block item, which a
-// shovel's `pave` work lays on the ground's top voxel layer. Dirt is packed by hand from soil; gravel is broken
+// shovel's `pave` work lays on the ground's top voxel layer. Dirt is packed by hand from soil (one item of soil is a
+// whole shovel dig since Phase 370, so it tamps into many tiles: `MAX_DIG_SHARE` in roads.js); gravel is broken
 // stone at a carpentry bench; paving is dressed ashite at a masonry bench (unlocked with concrete).
 
 function roadRecipe({ output, domain, station, requiredTier, guard, inputs, quantity, description, rule, goal }) {
@@ -35,9 +36,9 @@ function roadRecipe({ output, domain, station, requiredTier, guard, inputs, quan
 module.exports = {
   RecipePackedDirt: roadRecipe({
     output: 'PackedDirt', domain: 'carpentry', station: '', requiredTier: 'novice', guard: 'novice',
-    inputs: [{ item: 'Soil', quantity: 2 }], quantity: 4,
-    description: 'Tamp two soil into four tiles of packed dirt, by hand.',
-    rule: 'Two soil yield four packed dirt',
+    inputs: [{ item: 'Soil', quantity: 1 }], quantity: 12,
+    description: 'Tamp one soil into twelve tiles of packed dirt, by hand.',
+    rule: 'One soil yields twelve packed dirt',
     goal: 'The first road: packed dirt from soil, no station (Phase 235)',
   }),
   RecipeGravel: roadRecipe({

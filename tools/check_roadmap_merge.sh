@@ -12,7 +12,7 @@ cd "$tmp"
 git init -q -b main .
 git config user.name test; git config user.email test@example.invalid; git config core.autocrlf false
 mkdir -p docs
-cp -r "$here/docs/roadmap" "$here/docs/roadmap-history" docs/
+cp -R "$here/docs/roadmap" "$here/docs/roadmap-history" docs/
 git add -A; git commit -q -m base
 
 for i in 0 1; do # finish a phase the way CONTRIBUTING.md says: move its spec to the history folder

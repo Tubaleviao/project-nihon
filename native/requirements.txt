@@ -1,0 +1,6 @@
+# The build tool of the native library, pinned (CI and releases). The hashes are PyPI's for this version's two files:
+#   curl -s https://pypi.org/pypi/SCons/4.11.1/json
+# To build: python -m pip install --require-hashes -r native/requirements.txt
+scons==4.11.1 \
+    --hash=sha256:454cef364348053422696e3d2ecb4fa593c96a624f955842eaaea64f95c8d11d \
+    --hash=sha256:4210d1a80a62e986029208117991b6347ccaaaab37b67463a3ff31ee065dc487

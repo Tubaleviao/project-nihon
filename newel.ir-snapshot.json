@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:0c2109bc29d6815ca5f1602c36cc085a764c96a44be165790647353ab6deee2c",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -45331,7 +45331,7 @@
         "tags": [
           "recipe"
         ],
-        "description": "Tamp two soil into four tiles of packed dirt, by hand.",
+        "description": "Tamp one soil into twelve tiles of packed dirt, by hand.",
         "goal": "The first road: packed dirt from soil, no station (Phase 235)",
         "fields": {
           "id": {
@@ -45377,13 +45377,13 @@
               "inputs": [
                 {
                   "item": "Soil",
-                  "quantity": 2
+                  "quantity": 1
                 }
               ],
               "outputs": [
                 {
                   "item": "PackedDirt",
-                  "quantity": 4
+                  "quantity": 12
                 }
               ],
               "skillGuards": [
@@ -45410,11 +45410,11 @@
         "behaviors": {
           "craft": {
             "name": "craft",
-            "description": "Tamp two soil into four tiles of packed dirt, by hand.",
+            "description": "Tamp one soil into twelve tiles of packed dirt, by hand.",
             "rules": [
               "Requires Carpentry: Novice",
               "Needs no station",
-              "Two soil yield four packed dirt"
+              "One soil yields twelve packed dirt"
             ],
             "auth": {
               "roles": [

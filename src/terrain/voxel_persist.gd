@@ -63,7 +63,7 @@ func _normalise_edit_table(edits: Dictionary, materials: Dictionary) -> Dictiona
 	for key in edits:
 		var value: Variant = edits[key]
 		if value is Array:
-			next[key] = s._normalise_tile_ops(key, value, materials)
+			_keep(next, key, s._normalise_tile_ops(key, value, materials))
 			continue
 		# The LEGACY half: a bare number (or a numeric string) is a pre-Phase-41
 		# absolute quantised height, migrated against the tile's natural run. Any
@@ -78,15 +78,31 @@ func _normalise_edit_table(edits: Dictionary, materials: Dictionary) -> Dictiona
 				% [str(key), type_string(typeof(value))])
 			continue
 		var tile = s._key_to_tile(str(key))
-		next[key] = _migrate_legacy(key, legacy_height, tile, materials)
+		_keep(next, key, _migrate_legacy(key, legacy_height, tile, materials))
 	return next
 
+## A tile with no op left is not an edited tile: an empty list would index its chunk as edited.
+static func _keep(next: Dictionary, key: Variant, ops: Array) -> void:
+	if not ops.is_empty():
+		next[key] = ops
+
+## The longest legacy stack that is migrated. Bare heights are from before Phase 41, when a column reached from 0 m to a
+## build cap of 16 m: 128 steps. Each block is an op of the tile, so a longer stack is a damaged file.
+const LEGACY_STACK_MAX := 128
+
 ## A legacy height and its materials stack as ops. Phase 398: the stack's length is the file's own, and it sets how far
-## the ops reach, so an entry that reaches below the world is dropped whole: half of it would repaint natural ground
-## with the stack's materials.
+## the ops reach, so an entry with too long a stack, one that reaches below the world or one that is not a list is
+## dropped whole: half of it would repaint natural ground with the stack's materials, and none of it would turn what
+## was built into natural ground.
 func _migrate_legacy(key: Variant, height: float, tile: Vector2i, materials: Dictionary) -> Array:
 	var stack: Variant = materials.get(key, [])
-	var placed: Array = stack if stack is Array else []
+	if not stack is Array:
+		s.Diag.warn("VoxelSlice: the legacy materials of tile '%s' are not a list (%s) — the tile's edit is dropped" % [str(key), type_string(typeof(stack))])
+		return []
+	var placed: Array = stack
+	if placed.size() > LEGACY_STACK_MAX:
+		s.Diag.warn("VoxelSlice: the legacy stack of tile '%s' has %d blocks, over %d — dropped" % [str(key), placed.size(), LEGACY_STACK_MAX])
+		return []
 	if not VoxelConsts.edit_height_ok(height - placed.size() * s.STEP_HEIGHT):
 		s.Diag.warn("VoxelSlice: the legacy stack of tile '%s' reaches outside the world — dropped" % str(key))
 		return []
@@ -118,7 +134,7 @@ func _normalise_tile_ops(key: Variant, value: Array, materials: Dictionary) -> A
 			migrated = _migrate_legacy(key, h, s._key_to_tile(str(key)), materials)
 		else:
 			rest.append(op)
-	return migrated + s._normalise_ops(rest, str(key))
+	return s._normalise_ops(migrated + rest, str(key))   # together: a later edit that cannot be read drops the height too
 
 ## The committing half of `apply_edits`: swap in `next` as the edit log and rebuild what
 ## changed. `diff_keys` limits the change detection to those tile keys (the scoped re-scope

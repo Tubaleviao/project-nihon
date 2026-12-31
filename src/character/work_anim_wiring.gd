@@ -63,18 +63,15 @@ func _announce_player(player_id: String, kind: String) -> void:
 		return
 	_announce(peer, kind)
 
-func _local_peer() -> int:
-	return root.multiplayer.get_unique_id() if root._is_client and root.is_inside_tree() else 1
-
 func _character_of(peer: int) -> String:
-	if peer == _local_peer():
+	if peer == own_peer_id():
 		return str(root._character.get_player_character())
 	return str(root._combat_wiring._character_for_key("p:%d" % peer))
 
 ## #714 — where `peer`'s body stands, in the unshifted world frame (the frame of `block_top` and a tree's
 ## `position`), or null when this machine has no body for it. `work_strike` consumers place the strike with it.
 func body_position(peer: int) -> Variant:
-	if peer == _local_peer() and root._player != null:
+	if peer == own_peer_id() and root._player != null:
 		return root._player.get_position()
 	if root._character == null:
 		return null
@@ -107,7 +104,7 @@ func _on_own_work_started(key: String, _duration: float, action: String, _materi
 	if root._is_client and not answers_hold(_hold_key, key):
 		_face_target = null
 		return
-	_announce(_local_peer(), action)
+	_announce(own_peer_id(), action)
 
 ## #714 — whether a `work_started` for `key` answers the open hold `hold_key` (see `_hold_key`).
 static func answers_hold(hold_key: String, key: String) -> bool:
@@ -120,21 +117,21 @@ static func answers_hold(hold_key: String, key: String) -> bool:
 func _on_own_cancel(player_id: String) -> void:
 	if player_id == "":
 		_hold_key = ""
-		_announce(_local_peer(), "")
+		_announce(own_peer_id(), "")
 
 ## A completed hold ends the loop; a chained next target restarts it with its own `work_started`.
 func _on_completion_tree(_tree_id: String, player_id: String) -> void:
 	if player_id == "":
-		_announce(_local_peer(), "")
+		_announce(own_peer_id(), "")
 
 func _on_completion_block(_pos: Vector3, _normal: Vector3, player_id: String, _exact: Dictionary) -> void:
 	if player_id == "":
-		_announce(_local_peer(), "")
+		_announce(own_peer_id(), "")
 
 ## A client plays its own placement at once, as a prediction (the host answers a refusal with the block itself).
 func _on_place(_pos: Vector3, _normal: Vector3, player_id: String, _material: String, _exact: Dictionary) -> void:
 	if root._is_client and (player_id == "" or player_id == "player"):
-		_play(_local_peer(), "build")
+		_play(own_peer_id(), "build")
 
 ## #714 — host: the VoxelSlice's answer to a place request. A placement it refused (no hammer, no block in the pack,
 ## out of reach, someone else's claim) plays nothing; before, every request played `build` for everyone in range.
@@ -150,7 +147,7 @@ func _on_place_resolved(player_id: String, placed: bool) -> void:
 
 ## Placing a station from the hotbar is building too (the local player's).
 func _on_station_placed_by_me(_station_id: String, _type: String) -> void:
-	_announce(_local_peer(), "build")
+	_announce(own_peer_id(), "build")
 
 ## A client plays its own work directly; the host emits for everyone, which animates its copy and tells the peers.
 func _announce(peer: int, kind: String) -> void:
@@ -160,7 +157,7 @@ func _announce(peer: int, kind: String) -> void:
 		GameBus.work_anim_changed.emit(peer, kind)
 
 func _on_anim_changed(peer: int, kind: String) -> void:
-	if root._is_client and peer == _local_peer():
+	if root._is_client and peer == own_peer_id():
 		# Holds are played at once from the local hold; a dissect has no local hold, so the host's packet plays it.
 		var own_dissect: bool = kind == "dissect" or (kind == "" and str(_active.get(peer, {}).get("kind", "")) == "dissect")
 		if not own_dissect:
@@ -205,7 +202,7 @@ func _play(peer: int, kind: String) -> void:
 		return
 	if kind == "":
 		_active.erase(peer)
-		if peer == _local_peer():
+		if peer == own_peer_id():
 			_face_target = null
 		if iid != "":
 			root._character.stop_work(iid)
@@ -219,7 +216,7 @@ func _play(peer: int, kind: String) -> void:
 	var clip: String = root._character.trigger_work(iid, kind)
 	last_clip[peer] = clip
 	_remember(peer, clip)
-	if peer == _local_peer() and _face_target != null and kind != "build":
+	if peer == own_peer_id() and _face_target != null and kind != "build":
 		root._character.face_toward(iid, _face_target)
 		_face_target = null   # one start request turns the body once
 	var length := float(root._character.work_clip_length(iid, clip))
@@ -276,7 +273,7 @@ func tick(delta: float) -> void:
 		var a: Dictionary = _active[peer]
 		a["t"] += delta
 		a["age"] = float(a.get("age", 0.0)) + delta
-		if peer != _local_peer() and a["age"] > REMOTE_LOOP_MAX_SECONDS:
+		if peer != own_peer_id() and a["age"] > REMOTE_LOOP_MAX_SECONDS:
 			_play(peer, "")
 			continue
 		if not a["struck"] and a["t"] >= WorkAnim.impact_time(a["kind"], a["length"]):
@@ -303,7 +300,7 @@ func _strike_feel(peer: int, a: Dictionary) -> void:
 		return
 	var body: Node3D = inst["root"]
 	root._character.push_body(a["iid"], body.transform.basis.z, recoil)
-	if peer == _local_peer() and a["kind"] in ["chop", "mine"]:
+	if peer == own_peer_id() and a["kind"] in ["chop", "mine"]:
 		HitFeel.hit_stop(inst.get("anim_tree", null))
 
 func is_working(peer: int) -> bool:

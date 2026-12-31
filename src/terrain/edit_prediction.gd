@@ -296,7 +296,7 @@ func _apply_dig(e: Dictionary, level: int) -> bool:
 
 ## Phase 301 — a fill, flatten or smooth prediction, the whole op at once like a brush dig. A fill or flatten adds
 ## the first fill material this client's pack shows enough of (none: a fill is not predicted; a flatten fills as
-## far as the pack shows, as the host does); the host's own choice replaces it on confirmation. The flatten plane
+## far as its own cut and the pack show, as the host does); the host's own choice replaces it on confirmation. The flatten plane
 ## is noted only when the host confirms (`on_host_edit`), so a refused flatten leaves no plane behind.
 func _apply_shape(e: Dictionary, level: int) -> bool:
 	var sh: RefCounted = s._edit._shape
@@ -316,6 +316,8 @@ func _apply_shape(e: Dictionary, level: int) -> bool:
 			var credit: Dictionary = s.loose_credit()
 			for m in credit:
 				rem[m] = float(credit[m]) / s._edit._dig.unit_cells(str(m))
+			if kind == "flatten":
+				rem = sh.fund_of(s._edit._dig.yield_of(result, rem))
 			var sp: Dictionary = sh.spend_plan(s.inventory_slice, rem, int(result["added"]), kind == "flatten")
 			fill = str(sp.get("material", ""))
 			if fill == "" and kind == "fill":

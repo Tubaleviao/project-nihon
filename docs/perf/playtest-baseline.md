@@ -53,7 +53,7 @@ takes care of that. Before raising a budget, find what the step does more of (`-
 
 GitHub hands out several CPU models under one label. Every bot run times a fixed workload that runs no game code
 (`src/tests/runner_calibration.gd`: script-shaped work on dictionaries, vectors and a sort; the fastest of 12 rounds,
-taken at the start and the end of the run) and writes it to the report as `calibration_ms`. The gate multiplies the
+taken at the start and the end of the run) and writes it to the report as `calibration_ms`, with the CPU's name as `calibration_cpu`. The gate multiplies the
 budgets of the steps in `calibration.steps` (walk and craft) by the median of the three runs' times over `calibration.reference_ms`, clamped between `min_scale`
 (1.0) and `max_scale` (1.6). A report without the time, or made by another version of the workload, fails the gate.
 
@@ -61,14 +61,18 @@ budgets of the steps in `calibration.steps` (walk and craft) by the median of th
 |---|---|---|---|
 | reference | 3.6 | | 1.00 |
 | EPYC 9V45 | 3.2, one machine 4.0 | 3.2–3.3 | 1.00 |
-| Xeon 6975P-C | | 3.4 | 1.00 |
-| EPYC 9V74 | 3.5–3.6 | | 1.00 |
+| Xeon 6975P-C | | 3.4 (again on 2026-12-31) | 1.00 |
+| EPYC 9V74 | 3.5–3.6 | 4.8–5.1 on one machine, 2026-12-31 | 1.00 alone, 1.37 on that machine |
 | Xeon 8573C | 4.5 | 4.6–4.9 | 1.28–1.36 |
 | EPYC 7763 | 4.8–5.0 | 5.1–5.3 | 1.42–1.47 |
 | Xeon 8370C | | 5.1–5.2 | 1.42–1.43 |
 
 Those are 16 jobs that ran the workload alone and 10 that ran the bot's `create` step twice, all on 2026-12-27. One
 machine's measurements usually differ by 1–3%.
+The CPU's name does not give its speed: that EPYC 9V74 (PR #1077, `perf.yml`, three runs) was as slow as an EPYC 7763, with
+walk at 24.8 ms and craft at 21.9 ms, and passed because the scale follows the reading, not the name. One slow machine
+cannot tell what the bot adds to the workload, so `reference_ms` stays at 3.6. Both playtest jobs now also print the workload
+alone (`CALIBRATION_ALONE`, tools/calibration_alone.gd) before the bot, so one job's log has both readings of one machine.
 On slow runners walk and craft read about 1.5 times the normal runners' median and the full-detail worker time 1.4
 times, so the scale follows the machine. It is not clamped below 1 on a fast runner, because fight's worst frames are
 no shorter there. The fight budget is not scaled at all: slow runners read it at 13.9–21.2 ms, inside the normal

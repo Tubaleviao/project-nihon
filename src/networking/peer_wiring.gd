@@ -319,7 +319,7 @@ func player_exact_targets() -> Dictionary:
 	return out
 
 func _on_remote_avatar_state(peer_id: int, position: Vector3) -> void:
-	if not root._is_client or peer_id == root.multiplayer.get_unique_id():
+	if not root._is_client or peer_id == own_peer_id():
 		return
 	note_remote_state(peer_id, position, float(Time.get_ticks_msec()))
 

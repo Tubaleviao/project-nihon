@@ -8,7 +8,7 @@
 #   SERVER_BIN=/path/to/exported/server tools/run_server.sh [server args]
 #   NIHON_USER_DIR: the game's user:// directory, when it is not the platform default.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 user_dir="${NIHON_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/project-nihon}"
 request="$user_dir/shutdown_requested"
 mkdir -p "$user_dir"

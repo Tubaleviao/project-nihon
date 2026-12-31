@@ -92,6 +92,7 @@ func register() -> void:
 	_run_test("net: harness step table is the driver contract",   _test_net_harness_step_table)
 	_run_test("net: harness log line round-trips",                _test_net_harness_line_round_trip)
 	_run_test("net: harness verdict treats refusal as a pass",    _test_net_harness_verdict)
+	_run_test("net: a failed identity step ends the harness run, no other step does (#1023)", _test_net_harness_aborts)
 	_run_test("net: harness targets are deterministic",           _test_net_harness_target_selection)
 	_run_test("net: #429 harness targets arriving late make the step wait, not fail", _test_net_harness_targets_arrive_late)
 	_run_test("net: harness awaits are not bare",                 _test_net_harness_bare_await_audit)
@@ -2228,6 +2229,19 @@ func _test_net_harness_verdict() -> void:
 	assert_true(NetHarness.passed("ok"), "ok counts as a pass")
 	assert_true(NetHarness.passed("refused"), "and so does refused")
 	assert_false(NetHarness.passed("fail"), "while fail does not")
+
+func _test_net_harness_aborts() -> void:
+	var names: Array = NetHarness.steps().map(func(s: Dictionary) -> String: return str(s["name"]))
+	for step: String in NetHarness.IDENTITY_STEPS:
+		assert_true(names.has(step), "%s is a step" % step)
+		assert_true(NetHarness.aborts_run(step, "fail"), "%s failing ends the run" % step)
+		assert_false(NetHarness.aborts_run(step, "ok") or NetHarness.aborts_run(step, "refused"), "%s passing does not" % step)
+	assert_false(NetHarness.aborts_run("chop_in_reach", "fail"), "another step's failure leaves the later steps to be judged")
+	# The driver reads the abort as a line of the same form as a step's, and no step may be named like it.
+	assert_eq(NetHarness.parse_line(NetHarness.format_line("aborted", "fail", "handshake")),
+		{ "step": "aborted", "verdict": "fail", "detail": "handshake" }, "the abort line names the step")
+	assert_false(names.has("aborted"), "and is no step")
+	assert_true(FileAccess.get_file_as_string("res://tools/net_harness.sh").contains("HARNESS aborted "), "the driver reads it")
 
 ## Phase 39 — the target selection. Both processes pick their scenario trees from their
 ## OWN table with this rule, so it has to be a pure function of the tree table: any
