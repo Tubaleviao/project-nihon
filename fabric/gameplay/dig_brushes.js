@@ -236,4 +236,4 @@ const DigBrushes = defineEntity({
   },
 })
 
-module.exports = { RADIUS_CAP, SHAPES, OPS, digBrushesData, digBrushesRefs, digBrushesProblems, validateDigBrushes, DigBrushes }
+module.exports = { RADIUS_CAP, SHAPES, OPS, digBrushesData, digBrushesRefs, digBrushesProblems, validateDigBrushes, shapeVolume, DigBrushes }

@@ -10,8 +10,11 @@ const { defineEntity } = require('@newel/core')
 //   tiers rise strictly (a higher tier is faster for both); each surface lays a distinct built material and names a
 //   recipe that outputs exactly that material; `work` is a work of the equipment table a shovel can do; `skill` is
 //   the skill of the work row `pave`; `wearPerCrossing` is a fraction of `durability`, so a road lasts at least
-//   `MIN_CROSSINGS` crossings.
+//   `MIN_CROSSINGS` crossings. Digging the loose ground a tile takes is at most `MAX_DIG_SHARE` of the time laying it
+//   takes, for a novice with a shovel: laying is the work of a road, not filling the pack for it. Before Phase 370 a
+//   dig gave 53 soil and the share was 1%; two soil for four tiles then made it 42%.
 const MULTIPLIER_MAX = 3
+const MAX_DIG_SHARE = 0.1
 const MIN_CROSSINGS = 10
 const WORK = 'pave'
 // Refusals and notices (locale/ui.csv keys, shown to the player who tried to lay a road).
@@ -34,17 +37,31 @@ function roadsData() {
   return JSON.parse(JSON.stringify({ work: WORK, multiplierMax: MULTIPLIER_MAX, minCrossings: MIN_CROSSINGS, keys: KEYS, surfaces: SURFACES }))
 }
 
+/** Seconds a novice with a stone shovel digs for one item of `material`; 0 for what no shovel cuts. */
+function shovelSeconds(material) {
+  const dig = require('./dig_brushes')
+  const d = dig.digBrushesData()
+  const b = d.brushes.StoneShovel
+  if (!b.cuts.includes(material)) return 0
+  const unit = d.unitVolume.overrides[material] || d.unitVolume.default
+  return d.digSeconds * unit / dig.shapeVolume(b.shape, b.radius)
+}
+
 function roadsRefs() {
   const built = Object.keys(require('../world/materials/built'))
   const recipes = require('./recipes')
   const outputs = {}
+  const digSeconds = {}   // recipe -> seconds a novice shovel digs for one of its output, in loose ground
   for (const [id, e] of Object.entries(recipes)) {
     const r = e && e.fields && e.fields.recipe && e.fields.recipe.defaultValue
-    if (r) outputs[id] = (r.outputs || []).map((o) => o.item)
+    if (!r) continue
+    outputs[id] = (r.outputs || []).map((o) => o.item)
+    const made = (r.outputs || []).reduce((n, o) => n + o.quantity, 0)
+    digSeconds[id] = (r.inputs || []).reduce((n, i) => n + i.quantity * shovelSeconds(i.item), 0) / made
   }
   const work = require('./work')
   return {
-    materials: built, recipes: outputs,
+    materials: built, recipes: outputs, digSeconds,
     works: Object.keys(require('./equipment').WORK_TRAITS),
     skills: work.workRefs().skills,
     paveRow: work.workData().work.pave || null,
@@ -92,6 +109,8 @@ function roadsProblems(d, refs) {
     else if (refs.paveRow && r.skill !== refs.paveRow.skill) p.push(`${at}.skill ${r.skill} is not the skill of the pave work row (${refs.paveRow.skill})`)
     if (!(Number.isInteger(r.xp) && r.xp >= 1)) p.push(`${at}.xp must be an integer >= 1`)
     if (!(num(r.layingSeconds) && r.layingSeconds > 0)) p.push(`${at}.layingSeconds must be a number > 0`)
+    const digging = (refs.digSeconds || {})[r.recipe]
+    if (num(r.layingSeconds) && digging > r.layingSeconds * MAX_DIG_SHARE) p.push(`${at}: ${r.recipe} takes ${digging.toFixed(2)} s of digging a tile, over ${MAX_DIG_SHARE * 100}% of its ${r.layingSeconds} s of laying`)
     if (!(num(r.durability) && r.durability > 0)) p.push(`${at}.durability must be a number > 0`)
     if (!(num(r.wearPerCrossing) && r.wearPerCrossing > 0)) p.push(`${at}.wearPerCrossing must be a number > 0`)
     else if (num(r.durability) && r.durability > 0 && r.wearPerCrossing * d.minCrossings > r.durability) p.push(`${at}: ${r.wearPerCrossing} wear per crossing wears it out in under ${d.minCrossings} crossings`)

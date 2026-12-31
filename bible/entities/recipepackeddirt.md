@@ -3,7 +3,7 @@
 
 **Tags:** `recipe`
 
-Tamp two soil into four tiles of packed dirt, by hand.
+Tamp one soil into twelve tiles of packed dirt, by hand.
 
 > **Goal:** The first road: packed dirt from soil, no station (Phase 235)
 
@@ -27,12 +27,12 @@ Tamp two soil into four tiles of packed dirt, by hand.
 
 ### `craft`
 
-Tamp two soil into four tiles of packed dirt, by hand.
+Tamp one soil into twelve tiles of packed dirt, by hand.
 
 **Rules:**
 - Requires Carpentry: Novice
 - Needs no station
-- Two soil yield four packed dirt
+- One soil yields twelve packed dirt
 
 **Auth:** `maintainer`
 
