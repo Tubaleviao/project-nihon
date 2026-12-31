@@ -47,9 +47,13 @@ static func gather_row(key: String) -> Dictionary:
 	var fam := family_of(key)
 	return _row(gather.get(fam if fam != "" else key, null))
 
-## `{ skill, xp }` for one of SINGLE_KINDS ({} otherwise).
-static func row(kind: String) -> Dictionary:
-	return _row(table().get(kind, null)) if SINGLE_KINDS.has(kind) else {}
+## `{ skill, xp }` for one of SINGLE_KINDS ({} otherwise). `at_most` lowers its XP to what the host still allows
+## (Phase 396: what is left of a lock's cap); it never raises it, and a negative one is no limit.
+static func row(kind: String, at_most: int = -1) -> Dictionary:
+	var out := _row(table().get(kind, null)) if SINGLE_KINDS.has(kind) else {}
+	if at_most >= 0 and not out.is_empty():
+		out["xp"] = mini(int(out["xp"]), at_most)
+	return out
 
 ## Phase 274 — what each tier of a gathering skill gives: `{ skill: { work: [action], effect: "speed" | "yield",
 ## byTier: { tier: factor } } }` from the fabric's `bonuses` ({} when absent).

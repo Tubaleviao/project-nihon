@@ -290,13 +290,12 @@ func _teach(pid: String, l: Dictionary) -> void:
 	var by := _placer(l)
 	if by == _identity(pid) or (registry != null and "accounts" in registry and registry.accounts.is_identity(pid, by)):
 		return
-	var row := WorkSkills.row("lockpick")
-	var xp := mini(int(row.get("xp", 0)), ChestRules.xp_cap() - int(l["xp"]))
+	var left := maxi(0, ChestRules.xp_cap() - int(l["xp"]))
+	var xp := int(WorkSkills.row("lockpick", left).get("xp", 0))
 	if xp <= 0:
 		return
-	row["xp"] = xp
 	l["xp"] = int(l["xp"]) + xp
-	WorkSkills.grant(registry, pid, row)
+	WorkSkills.grant(registry, pid, WorkSkills.row("lockpick", left))
 
 ## Host: a clan chest holding `items` at `pos` (part of a migrated settlement's stockpile,
 ## `Clan.migration.stockpile`). Refused, nothing kept, when `items` is more than the chest holds: the caller
