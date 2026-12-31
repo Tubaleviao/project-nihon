@@ -1427,11 +1427,9 @@ func _try_tame() -> void:
 		return
 	GameBus.tame_requested.emit(iid)
 
-## Phase 161 — the prompt for the body under the pointer (or the one being carried), through I18n; "" when none, or when
-## its keys would do nothing (a dead player, or the chat or a window holding the input).
+## Phase 161 — the prompt for the body under the pointer (or the one being carried); "" when none or its keys are dead.
 func _carcass_prompt() -> String:
-	if not _alive or not world_input_allowed():
-		return ""
+	if not _alive or not world_input_allowed(): return ""
 	if carrying:
 		return I18n.t("hud.carcass.carrying", [InputLabels.key_name(InputLabels.CARRY_KEY)])
 	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)

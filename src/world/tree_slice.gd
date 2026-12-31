@@ -558,24 +558,15 @@ func get_tree_record(tree_id: String) -> Dictionary:
 
 ## Snapshot of every tree, for tests and introspection.
 func get_all_trees() -> Array:
-	var out: Array = []
-	for tid in _trees:
-		out.append(get_tree_record(str(tid)))
-	return out
+	return _trees.keys().map(func(tid: Variant) -> Dictionary: return get_tree_record(str(tid)))
 
 ## Whether `test.call(position)` is true of any tree or stump; reads the records in place (nothing is copied).
 func any_position(test: Callable) -> bool:
-	for tid in _trees:
-		if bool(test.call(_trees[tid]["position"])):
-			return true
-	return false
+	return _trees.values().any(func(tree: Dictionary) -> bool: return bool(test.call(tree["position"])))
 
 ## Ids of the trees in one chunk.
 func trees_in_chunk(chunk_pos: Vector2i) -> Array:
-	var out: Array = []
-	for tid in _by_chunk.get(chunk_pos, []):
-		out.append(str(tid))
-	return out
+	return (_by_chunk.get(chunk_pos, []) as Array).map(func(tid: Variant) -> String: return str(tid))
 
 # ---------------------------------------------------------------------------
 # Chopping

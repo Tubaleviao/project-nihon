@@ -418,34 +418,12 @@ func set_instance_pos(instance_id: String, pos: Dictionary, on_ground: bool = tr
 			pos = {"chunk": pos["chunk"], "local": l}
 	var inst: Dictionary = _instances[instance_id]
 	_store_pos(inst, pos)
-	_note_facing(inst)
+	CreatureMotion.note_facing(inst)
 	_spatial.update(instance_id, inst["pos"])
 	_place_box(instance_id, inst["position"])
 
-## Metres a creature walks before its facing is read off the way it went.
-const FACING_STEP_M := 0.2
-
-## Keep the way the live creature `inst` faces (`inst["yaw"]`, radians about +Y): the way it last walked, as its model is
-## drawn. A body keeps the facing it died with; the throw of the killing blow is no walk.
-static func _note_facing(inst: Dictionary) -> void:
-	if inst["state"] == "dead":
-		return
-	if not inst.has("yaw_from"):
-		inst["yaw_from"] = inst["pos"]
-		return
-	var walked := WorldPos.offset_between(inst["yaw_from"], inst["pos"])
-	walked.y = 0.0
-	if walked.length() >= FACING_STEP_M:
-		inst["yaw_from"] = inst["pos"]
-		if walked.length() <= CreatureVisuals.TELEPORT_JUMP_M:
-			inst["yaw"] = CreatureVisuals.yaw_for_direction(walked.normalized())
-
-## Host: the way creature `instance_id` faces: as its model stands on this machine, else the way it last walked (a
-## dedicated server draws none). 0, the way a model is first drawn, for one that never moved.
-func facing_of(instance_id: String) -> float:
-	if _visuals != null and _visuals.models.has(instance_id):
-		return float(_visuals.models[instance_id]["yaw"])
-	return float(_instances[instance_id].get("yaw", 0.0)) if _instances.has(instance_id) else 0.0
+## Host: the way creature `instance_id` faces (radians about +Y); see `CreatureMotion.facing_of`.
+func facing_of(instance_id: String) -> float: return _motion.facing_of(instance_id)
 
 ## Phase 216 — file an instance under the chunk it stands in now. An instance stays indexed under the chunk it
 ## spawned in (`_by_chunk`, `inst["chunk"]`), so `despawn_for_chunk` drops it when that chunk streams out. A ridden
@@ -1440,8 +1418,7 @@ func _build_visuals() -> void:
 	_visuals.model_detached.connect(_on_model_detached)
 	_visuals.corpse_handoff = func(cid: String, node: Node3D) -> bool:
 		return corpse_handoff.is_valid() and bool(corpse_handoff.call(cid, node))
-	_visuals.corpse_pose = func(cid: String, at: Vector3) -> Dictionary:
-		return corpse_pose.call(cid, at) if corpse_pose.is_valid() else {}
+	_visuals.corpse_pose = func(cid: String, at: Vector3) -> Dictionary: return corpse_pose.call(cid, at) if corpse_pose.is_valid() else {}
 	add_child(_visuals)
 
 func _tick_visuals(delta: float) -> void:
@@ -1463,12 +1440,10 @@ var player_points: Callable = Callable()
 ## `(creature_id, node) -> bool`: a landed corpse model is offered to the carcass that stands for it (set by
 ## the carcass wiring); see `CreatureVisuals.corpse_handoff`.
 var corpse_handoff: Callable = Callable()
-## `(creature_id, scene position) -> Dictionary` { pose, yaw } the host gave the body that died there, {} for none (set
-## by the carcass wiring); see `CreatureVisuals.corpse_pose`.
+## The pose the host gave the body that died at a spot (set by the carcass wiring); see `CreatureVisuals.corpse_pose`.
 var corpse_pose: Callable = Callable()
 
-## A `creature_id` body lying in `pose` (a `DeathPush` clip) for a carcass with no dying model to adopt; null without
-## visuals or a usable model.
+## A `creature_id` body lying in `pose` for a carcass with no dying model to adopt; null without a usable model.
 func build_corpse_model(creature_id: String, pose: String = "") -> Node3D:
 	return _visuals.corpse_model(creature_id, pose) if _visuals != null else null
 
@@ -1516,16 +1491,4 @@ func _alloc_visual(creature_id: String, pos: Vector3) -> int:
 func _visual_transform(pos: Vector3) -> Transform3D:
 	return Transform3D(Basis(), pos + Vector3(0.0, 0.5, 0.0))
 
-func _creature_color(creature_id: String) -> Color:
-	match creature_id:
-		"ForestBoar":     return Color(0.55, 0.35, 0.20)
-		"GraywolfPack":   return Color(0.42, 0.42, 0.48)
-		"SteppeBison":    return Color(0.60, 0.45, 0.25)
-		"RidgeHawk":      return Color(0.70, 0.55, 0.30)
-		"LavaSlug":       return Color(0.85, 0.25, 0.10)
-		"CinderGargoyle": return Color(0.30, 0.15, 0.10)
-		"GlimmerFox":     return Color(0.90, 0.80, 0.40)
-		"VeilStalker":    return Color(0.25, 0.20, 0.35)
-		"VoidSerpent":    return Color(0.10, 0.05, 0.25)
-		"RiftWarden":     return Color(0.50, 0.00, 0.50)
-		_:                return Color(0.80, 0.80, 0.80)
+func _creature_color(creature_id: String) -> Color: return CreatureVisuals.box_color(creature_id)
