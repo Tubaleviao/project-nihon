@@ -341,6 +341,11 @@ jobs:
       - name: Download Godot 4.7
         uses: ./.github/actions/godot
 
+      - name: The calibration workload alone (report only)
+        # The bot prints the same workload timed inside the game; both readings of one machine are what
+        # `calibration.reference_ms` is set from (docs/perf/playtest-baseline.md).
+        run: /tmp/godot/Godot_v4.7-stable_linux.x86_64 --headless --path . -s tools/calibration_alone.gd | grep CALIBRATION_ALONE
+
       - name: Self-test the guarded playtest runner
         run: tools/run_playtest_guarded.sh --self-test
 
