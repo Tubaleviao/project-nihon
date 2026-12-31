@@ -33,10 +33,12 @@ palette colour and form, a harvest output from its kind). `tools/holdables.py` i
 `python3 tools/gen_holdable_icons.py --check` fails when a file is stale, missing or orphaned; a new material
 or drop without a row in the generator fails the run. The public build never shows the letter glyph.
 **Grip convention (Phase 381).** An item used in the hand is modelled with +Y along its shaft or blade, head end up, and
-+Z the way its edge (or a shield's face) looks. A node named `grip` marks the point the palm holds. How it then sits
++Z the way its edge (or a shield's face) looks. The fishing rod is the exception: it lies along +Z, tip forward, +Y up.
+A node named `grip` marks the point the palm holds. How it then sits
 in the hand (tilt from the forearm, which way the edge faces, distance off the body) is the archetype's grip in the
 fabric (`GRIPS` in `fabric/gameplay/items/shape.js`), so a production model at the same key only has to follow the axes
-and place its own `grip` node. The generator puts the placeholder's node at the fabric's `at`.
+and place its own `grip` node (read in the mesh's own space, so a transform on the mesh node does not matter). The
+generator puts the placeholder's node at the fabric's `at`, times the shape's `scale`.
 UI icons are written by `tools/gen_ui_icons.py` (32x32 RGBA, a vector DSL on a fixed palette):
 `icons/ui/window/<key>.png.raw` for every `WindowDock` entry, `icons/skills/<Skill>.png.raw` for
 every skill (a frame per category of `SKILL_CATEGORIES` around a symbol), and
@@ -48,8 +50,9 @@ file is stale, missing or orphaned. The private repo overrides them by key.
 when it or the files are stale, so rerun the generator after a fabric shape change. Ten creatures (GraywolfPack,
 ForestBoar, SteppeBison, GlimmerFox, VeilStalker, RiftWarden, RidgeHawk, CinderGargoyle,
 VoidSerpent, LavaSlug: `models/creatures/<Entity>.glb.raw` plus three textures each) have
-public placeholders, and every item listed in `ITEM_TEXTURE_SIZES` (`tools/gen_placeholder.py`) also has three
-`textures/items/` sheets. Other `models/creatures/<Entity>.glb.raw` keys still work
+public placeholders, and every item mesh also has three `textures/items/` sheets at the art's size
+(`ITEM_TEXTURE_SIZES` in `tools/gen_placeholder.py`; its `--check`, run in CI, fails when one is missing, stale or
+unlisted). Other `models/creatures/<Entity>.glb.raw` keys still work
 only through a code fallback (a procedural box). The asset roadmap in
 `project-nihon-assets/docs/roadmap/` adds each placeholder before the art for that key.
 

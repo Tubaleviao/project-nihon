@@ -418,8 +418,12 @@ func set_instance_pos(instance_id: String, pos: Dictionary, on_ground: bool = tr
 			pos = {"chunk": pos["chunk"], "local": l}
 	var inst: Dictionary = _instances[instance_id]
 	_store_pos(inst, pos)
+	CreatureMotion.note_facing(inst)
 	_spatial.update(instance_id, inst["pos"])
 	_place_box(instance_id, inst["position"])
+
+## Host: the way creature `instance_id` faces (radians about +Y); see `CreatureMotion.facing_of`.
+func facing_of(instance_id: String) -> float: return _motion.facing_of(instance_id)
 
 ## Phase 216 — file an instance under the chunk it stands in now. An instance stays indexed under the chunk it
 ## spawned in (`_by_chunk`, `inst["chunk"]`), so `despawn_for_chunk` drops it when that chunk streams out. A ridden
@@ -1414,6 +1418,7 @@ func _build_visuals() -> void:
 	_visuals.model_detached.connect(_on_model_detached)
 	_visuals.corpse_handoff = func(cid: String, node: Node3D) -> bool:
 		return corpse_handoff.is_valid() and bool(corpse_handoff.call(cid, node))
+	_visuals.corpse_pose = func(cid: String, at: Vector3) -> Dictionary: return corpse_pose.call(cid, at) if corpse_pose.is_valid() else {}
 	add_child(_visuals)
 
 func _tick_visuals(delta: float) -> void:
@@ -1435,11 +1440,12 @@ var player_points: Callable = Callable()
 ## `(creature_id, node) -> bool`: a landed corpse model is offered to the carcass that stands for it (set by
 ## the carcass wiring); see `CreatureVisuals.corpse_handoff`.
 var corpse_handoff: Callable = Callable()
+## The pose the host gave the body that died at a spot (set by the carcass wiring); see `CreatureVisuals.corpse_pose`.
+var corpse_pose: Callable = Callable()
 
-## A `creature_id` body in its death pose for a carcass with no dying model to adopt; null without visuals or
-## a usable model.
-func build_corpse_model(creature_id: String) -> Node3D:
-	return _visuals.corpse_model(creature_id) if _visuals != null else null
+## A `creature_id` body lying in `pose` for a carcass with no dying model to adopt; null without a usable model.
+func build_corpse_model(creature_id: String, pose: String = "") -> Node3D:
+	return _visuals.corpse_model(creature_id, pose) if _visuals != null else null
 
 ## A model took over from the box: hide it.
 func _on_model_attached(iid: String) -> void:
@@ -1485,16 +1491,4 @@ func _alloc_visual(creature_id: String, pos: Vector3) -> int:
 func _visual_transform(pos: Vector3) -> Transform3D:
 	return Transform3D(Basis(), pos + Vector3(0.0, 0.5, 0.0))
 
-func _creature_color(creature_id: String) -> Color:
-	match creature_id:
-		"ForestBoar":     return Color(0.55, 0.35, 0.20)
-		"GraywolfPack":   return Color(0.42, 0.42, 0.48)
-		"SteppeBison":    return Color(0.60, 0.45, 0.25)
-		"RidgeHawk":      return Color(0.70, 0.55, 0.30)
-		"LavaSlug":       return Color(0.85, 0.25, 0.10)
-		"CinderGargoyle": return Color(0.30, 0.15, 0.10)
-		"GlimmerFox":     return Color(0.90, 0.80, 0.40)
-		"VeilStalker":    return Color(0.25, 0.20, 0.35)
-		"VoidSerpent":    return Color(0.10, 0.05, 0.25)
-		"RiftWarden":     return Color(0.50, 0.00, 0.50)
-		_:                return Color(0.80, 0.80, 0.80)
+func _creature_color(creature_id: String) -> Color: return CreatureVisuals.box_color(creature_id)

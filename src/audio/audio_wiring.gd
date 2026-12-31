@@ -521,8 +521,8 @@ func _on_loose_picked(id: String, _regrow_at: float) -> void:
 
 
 ## Phase 322 — host: a catch landed for this machine's player.
-func _on_fish_resolved(player_id: String, item: String, _qty: int, _reason: String) -> void:
-	if item != "" and player_id == root._registry.local_player_id:
+func _on_fish_resolved(player_id: String, item: String, _qty: int, reason: String) -> void:
+	if item != "" and reason == "" and player_id == root._registry.local_player_id:
 		Sound.play("world.fish_catch")
 
 ## Phase 338 — this machine's player tilled or planted: the host's notice reaches that player alone, on both sides.

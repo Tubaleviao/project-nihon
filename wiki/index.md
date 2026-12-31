@@ -163,7 +163,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Forge](entities/forge.md) — A stone hearth with a plank bellows, hot enough to smelt ferrite
 - [FrostHairDye](entities/frosthairdye.md) — A sealed flask of snow-tinted hair dye
 - [GoldHairDye](entities/goldhairdye.md) — A sealed flask of aethermite-tinted hair dye
-- [Hearth](entities/hearth.md) — A stone-ringed fire pit that founds a settlement when placed
+- [Hearth](entities/hearth.md) — A stone-ringed fire pit, the station raw food is cooked at (Phase 341)
 - [LakeCarp](entities/lakecarp.md) — A heavy, slow fish of still lakes
 - [Lockpick](entities/lockpick.md) — A bent ferrite pin on a thornwood grip
 - [LooseStone](entities/loosestone.md) — A fist-sized stone picked off the ground or knocked loose from host rock

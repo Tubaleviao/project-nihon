@@ -118,7 +118,7 @@ item.Chest.desc,Place it to store items. You choose who may open it.,Coloque-o p
 item.Door.name,Door,Porta
 item.Door.desc,Place it in a wall. You choose who may pass.,Coloque-a numa parede. Você escolhe quem pode passar.
 item.Hearth.name,Hearth,Fogueira
-item.Hearth.desc,A stone-ringed fire pit. Placing it founds a settlement.,Uma fogueira cercada de pedras. Colocá-la funda um povoado.
+item.Hearth.desc,A stone-ringed fire pit. Place it to cook raw food.,Uma fogueira cercada de pedras. Coloque-a para cozinhar alimentos crus.
 tech.TechBasicSmithing.name,Basic Smithing,Ferraria Básica
 tech.TechBasicSmithing.desc,"The forge, ferrite smelting and the first metal tools.","A forja, a fundição de ferrita e as primeiras ferramentas de metal."
 tech.TechMasterForge.name,Master Forge,Forja Mestra

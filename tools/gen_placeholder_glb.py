@@ -547,6 +547,16 @@ def _strides(moves: dict, tres: Path, joints: dict) -> dict:
     return {name: m for name, m in metres.items() if m > 0.0}
 
 
+def _lowest(body, points: list, channels: dict, k: int) -> float:
+    """Height of the lowest of `points` ([(point, {joint: weight})]) in key `k` of a clip's channels."""
+    turn, at = body.pose({j: q[k] for j, q in channels.items() if not j.endswith(":t")}, {j[:-2]: v[k] for j, v in channels.items() if j.endswith(":t")})
+    rows = {}   # height of a point carried by a joint, as (a, b, c, d): a x + b y + c z + d
+    for j in turn:
+        up = clip_motion.rotate(clip_motion.conj(turn[j]), (0.0, 1.0, 0.0))
+        rows[j] = (*up, at[j][1] - sum(u * c for u, c in zip(up, body.joints[j])))
+    return min(sum(w * (rows[j][0] * p[0] + rows[j][1] * p[1] + rows[j][2] * p[2] + rows[j][3]) for j, w in share.items()) for p, share in points)
+
+
 def _on_ground(body, points: list, times: list, channels: dict, rest: bool, hops: list) -> None:
     """Move "Root:t" at every sample so the lowest of `points` is not under y = 0, or (`rest`) is on it plus the hop."""
     if not any(j.startswith(("Leg", "Shin", "Foot", "Root")) for j in channels):
@@ -554,13 +564,7 @@ def _on_ground(body, points: list, times: list, channels: dict, rest: bool, hops
     moves = channels.get("Root:t", [(0.0, 0.0, 0.0)] * len(times))
     lifted = []
     for k, (x, y, z) in enumerate(moves):
-        turns = {j: q[k] for j, q in channels.items() if not j.endswith(":t")}
-        turn, at = body.pose(turns, {j[:-2]: v[k] for j, v in channels.items() if j.endswith(":t")})
-        rows = {}   # height of a point carried by a joint, as (a, b, c, d): a x + b y + c z + d
-        for j in turn:
-            up = clip_motion.rotate(clip_motion.conj(turn[j]), (0.0, 1.0, 0.0))
-            rows[j] = (*up, at[j][1] - sum(u * c for u, c in zip(up, body.joints[j])))
-        low = min(sum(w * (rows[j][0] * p[0] + rows[j][1] * p[1] + rows[j][2] * p[2] + rows[j][3]) for j, w in share.items()) for p, share in points)
+        low = _lowest(body, points, channels, k)
         lifted.append((x, y - low + hops[k] if rest else y + max(0.0, -low), z))
     if max(abs(a[1] - b[1]) for a, b in zip(moves, lifted)) > 1e-4:
         channels["Root:t"] = lifted
@@ -1018,9 +1022,31 @@ def check_rates() -> list:
     return problems
 
 
+# Where the lowest corner of a dead body may be, in metres: a bird on its back sinks 5 cm into its feathers on purpose.
+REST_BAND = (-0.055, 0.02)
+
+
+def check_rest() -> list:
+    """Death clips that end with the lowest corner of the body (a wing or a rump, not a bone) outside REST_BAND (#1026)."""
+    rigs = {"player": (SKELETON_TRES, JOINTS, _outline(PARTS)), "wolf": (QUAD_TRES, WOLF_JOINTS, _outline(WOLF_PARTS)),
+            "bird": (BIRD_TRES, BIRD_JOINTS, _outline(BIRD_PARTS)), "serpent": (SERPENT_TRES, SERPENT_JOINTS, _outline(SERPENT_PARTS))}
+    problems = []
+    for rig, clips in RIGS().items():
+        tres, joints, points = rigs[rig]
+        body = clip_motion.Body(joints, fabric_bones(tres))
+        deaths = [(name, channels) for name, _times, channels in clips if name == "death" or name.startswith("death_")]
+        if not deaths:
+            problems.append(f"{rig}: no death clip")
+        for name, channels in deaths:
+            low = _lowest(body, points, channels, -1)
+            if not REST_BAND[0] <= low <= REST_BAND[1]:
+                problems.append(f"{rig}/{name}: the dead body's lowest corner is at {low:.3f} m, outside {REST_BAND[0]} to {REST_BAND[1]}")
+    return problems
+
+
 if __name__ == "__main__":
     if "--check" in sys.argv:
-        found = check_loops() + check_peaks() + check_rates()
+        found = check_loops() + check_peaks() + check_rates() + check_rest()
         for line in found:
             print(line)
         sys.exit(1 if found else 0)

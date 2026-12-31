@@ -705,7 +705,8 @@ func attach_rig(instance_id: String, rig_key: String) -> bool:
 		if child is Node3D and child != impostor:
 			(child as Node3D).visible = false
 	root.add_child(rig_root)
-	AvatarBuilder.dress(self, rig_root, inst["appearance"]); AvatarBuilder._fit_impostor(self, rig_root, impostor as MeshInstance3D)
+	AvatarBuilder.dress(self, rig_root, inst["appearance"])
+	AvatarBuilder.fit_impostor(self, rig_root, impostor as MeshInstance3D)
 	RigTree.prepare_library(player)
 	if player.has_animation("attack"):
 		inst["locomotion"].attack_duration = player.get_animation("attack").length
@@ -1189,7 +1190,8 @@ func _attach_equipment(rig, slot: String, entry: Dictionary, props: Dictionary) 
 	var model: Mesh = _item_model(item_id) if render_visuals else null
 	var mesh: MeshInstance3D
 	if model != null:
-		# Phase 153: the item's own model (origin at its grip), tinted by the same palette pipeline.
+		# Phase 153: the item's own model, tinted by the same palette pipeline. #1031: its `grip` node, not its origin, is
+		# the point that goes to the socket (below, once it is turned); worn armour has none and hangs by its origin.
 		mesh = MeshInstance3D.new()
 		mesh.mesh = model
 		_finish_part(mesh, base_index, opts.merged({ "own_colour": true }))   # #1065: its parts' own colours
@@ -1206,6 +1208,7 @@ func _attach_equipment(rig, slot: String, entry: Dictionary, props: Dictionary) 
 			mesh.rotation_degrees.x = 90.0
 		elif long_axis == Vector3.AXIS_X:
 			mesh.rotation_degrees.z = 90.0
+	offset += mesh.basis * HeldItem.to_grip(item_id, model)
 	rig.attach(socket, mesh, mode, offset)
 	# RIGID equipment does not follow a bone — only SKINNED/HYBRID do.
 	var bone: String = "" if mode == "RIGID" else rig.socket_to_bone(socket)

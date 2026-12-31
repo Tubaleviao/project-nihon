@@ -92,6 +92,11 @@ var durability_provider: Callable = Callable()
 
 ## Items the player took off the bar by hand: auto-fill leaves them out until they are used up.
 var _declined: Dictionary = {}
+## #1011 — food ids seen in the pack while on the bar, and the last unit of one being eaten: id -> ticks (ms).
+var _food_held: Dictionary = {}
+var _eating: Dictionary = {}
+## How long after this machine asked to eat its last unit the pack may still answer.
+const EATING_MS := 5000
 var _buttons: Array = []
 var _keys: Array = []
 var _bars: Array = []   # Phase 310 — one durability ColorRect per box
@@ -223,16 +228,17 @@ static func ordered_skills(tiers: Dictionary) -> Array:
 		return ra > rb if ra != rb else a < b)
 	return keys
 
-## The next box contents. A box whose ITEM is no longer held empties (a skill stays). Every held
+## The next box contents. A box whose ITEM is no longer held empties; a skill stays, and so does a food (Phase 341: the
+## next catch goes back where the eaten one was) unless `gone` names it as sold, traded or stored away. Every held
 ## item for which `usable.call(id)` is true, that is not yet on the bar and was not taken
 ## off by hand (`declined`), takes the first free box of the bottom row, in sorted order, so the
 ## result is deterministic. Boxes never reshuffle.
-static func fill(current: Array, held: Dictionary, usable: Callable, declined: Dictionary = {}, credit: Dictionary = {}) -> Array:
+static func fill(current: Array, held: Dictionary, usable: Callable, declined: Dictionary = {}, credit: Dictionary = {}, gone: Dictionary = {}) -> Array:
 	var out: Array = []
 	for i in SLOT_COUNT:
 		var id := str(current[i]) if i < current.size() else ""
 		# Phase 341 — an eaten-up food keeps its box: auto-fill would never put it back.
-		var keep := id != "" and (is_skill(id) or int(held.get(id, 0)) > 0 or credit.has(id) or ConsumableRules.is_edible(id))
+		var keep := id != "" and (is_skill(id) or int(held.get(id, 0)) > 0 or credit.has(id) or (ConsumableRules.is_edible(id) and not gone.has(id)))
 		out.append(id if keep else "")
 	var keys: Array = held.keys()
 	for key in credit:   # Phase 370: a broken item still places
@@ -434,10 +440,30 @@ func refresh() -> void:
 		if int(held.get(id, 0)) <= 0 and not credit.has(id):
 			_declined.erase(id)
 	var before := selected_item()
-	slots = fill(slots, held, _is_usable, _declined, credit)
+	slots = fill(slots, held, _is_usable, _declined, credit, _food_gone(held))
 	_render(held)
 	if selected_item() != before:
 		_announce_selection()
+
+## This machine's player asks to eat one `item_id` (called before the unit leaves the pack).
+func note_eating(item_id: String) -> void:
+	if held_provider.is_valid() and int((held_provider.call() as Dictionary).get(item_id, 0)) == 1:
+		_eating[item_id] = Time.get_ticks_msec()
+
+## The foods on the bar whose last unit left the pack since the last refresh other than by being eaten.
+func _food_gone(held: Dictionary) -> Dictionary:
+	var gone := {}
+	for entry: Variant in slots:
+		var id := str(entry)
+		if not ConsumableRules.is_edible(id):
+			continue
+		if int(held.get(id, 0)) > 0:
+			_food_held[id] = true
+		elif _food_held.erase(id):
+			if Time.get_ticks_msec() - int(_eating.get(id, -EATING_MS)) >= EATING_MS:
+				gone[id] = true
+			_eating.erase(id)
+	return gone
 
 ## Phase 370 — `{ material: slabs }` still placeable out of broken items.
 func _credit() -> Dictionary:

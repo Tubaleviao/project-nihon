@@ -248,9 +248,24 @@ func _test_catch() -> void:
 	inv._max_slots = inv.get_total_slots_used()
 	clock["t"] += 60.0
 	assert_eq(s.cast("p1", 0.0, -5.0), "", "a second cast with a full pack")
+	# #1024 — the lost fish is one line, and one that turning the gathered lines off does not lose.
+	var root := GameRoot.new()
+	var told: Array = []
+	var on_message := func(key: String, args: Array, pid: String) -> void: told.append([key, args, pid])
+	GameBus.system_message.connect(on_message)
+	GameBus.fish_resolved.connect(root._fishing_wiring._on_resolved)
 	heard = _during(func() -> void: s.tick(60.0))
-	assert_true(heard.size() == 1 and (heard[0][2] as Dictionary).is_empty() and not (heard[0][3] as Dictionary).is_empty(),
-		"the lost fish is reported as dropped (%s)" % str(heard))
+	GameBus.fish_resolved.disconnect(root._fishing_wiring._on_resolved)
+	GameBus.system_message.disconnect(on_message)
+	root.free()
+	assert_eq(heard.size(), 0, "a catch with no room gathers nothing")
+	assert_eq(told.size(), 1, "its angler reads one line (%s)" % str(told))
+	if told.size() == 1:
+		assert_eq([told[0][0], told[0][2]], ["fish.refused.full", "p1"], "the refusal, to the angler alone")
+		var clean: Dictionary = I18nScript.sanitize_msg(told[0][0], told[0][1])
+		assert_eq([clean["key"], clean["args"]], [told[0][0], told[0][1]], "a client takes it off the wire as sent")
+		var name_of := RegEx.create_from_string("[A-Za-z]+(?=\\*)").search(str(told[0][1][0]))
+		assert_true(name_of != null and I18nScript.render(clean).contains(I18nScript.content("item", name_of.get_string())), "naming the fish: %s" % I18nScript.render(clean))
 	s.free()
 	reg.free()
 

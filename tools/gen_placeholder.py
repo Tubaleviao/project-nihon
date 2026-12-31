@@ -21,6 +21,7 @@ the rig changes nothing in a public clone.
     python3 tools/gen_placeholder.py <out>          # <out>'s own sheet, to <out>
     python3 tools/gen_placeholder.py --mask <out>   # a black mask, to <out>
     python3 tools/gen_placeholder.py --white <out>  # a white sheet, to <out>
+    python3 tools/gen_placeholder.py --check        # writes nothing: 1 when a sheet is missing, stale or unlisted (CI)
 
 Item icons and models are not written here: ``tools/gen_item_assets.py`` owns item art. The GraywolfPack creature
 textures (``textures/creatures/GraywolfPack*.png.raw``) are the checkerboard (base) and
@@ -36,6 +37,7 @@ files, white for the rig detail file) and the checkerboard for any other path.
 The default outputs resolve against the repo root, so the script works from
 any directory.
 """
+import json
 import struct
 import sys
 import zlib
@@ -63,7 +65,7 @@ CREATURE_SIZES = {
     "RiftWarden": 128, "GlimmerFox": 64, "RidgeHawk": 64, "VeilStalker": 64,
 }
 CREATURE_DIR = ROOT / "assets/textures/creatures"
-# Item meshes' textures: name -> size (small items are 32x32, the rest 64x64).
+# Item meshes' textures: name -> size (small items are 32x32, the boats 128x128, the rest 64x64): the size the art uses.
 ITEM_TEXTURE_SIZES = {
     "CarpenterAxe": 64, "FerritePick": 64, "FerriteShortSword": 32, "FerriteShield": 64, "FerriteHelmet": 64,
     "VeilsteelLongsword": 64, "VeilsteelPick": 64, "VoiditeEdge": 32, "AethermiteBow": 64,
@@ -82,10 +84,15 @@ ITEM_TEXTURE_SIZES = {
     "ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32, "NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64,
     # Phase 341 — cooked fish.
     "CookedFish": 32,
+    # Phase 234 — boats, their nails and their book.
+    "Boat": 128, "Raft": 128, "FerriteNails": 32, "BookTechBoatbuilding": 64,
     # Phase 338 — farming.
     "StoneHoe": 64, "SunwheatSeeds": 32, "MarrowrootSeeds": 32, "DuskbeanSeeds": 32, "Sunwheat": 32, "Marrowroot": 32, "Duskbean": 32,
 }
 ITEM_TEXTURE_DIR = ROOT / "assets/textures/items"
+# Item meshes with no sheets of their own: the ground variants, drawn with their item's (`gen_item_assets.py`).
+NO_SHEET = ("Branch_v1", "Branch_v2", "LooseStone_v1", "LooseStone_v2")
+MANIFEST = ROOT / "assets/manifest.json"
 # Phase 180 — the eyes of the creation gender presets (fabric/gameplay/characters/appearances.js).
 EYES = ("chibi_eyes_m", "chibi_eyes_f")
 EYES_DIR = ROOT / "assets/textures/characters/eyes"
@@ -176,11 +183,54 @@ CREATURE_OUTPUTS += [
     for name in CHIBI_BODIES
     for suffix, sheet in (("", white), ("_color_mask", black), ("_channel", black))
 ]
+
+
+def _pixels(png: bytes) -> tuple:
+    """(header, unpacked rows) of a PNG this script wrote. The packed bytes depend on the zlib build, so they are not compared."""
+    header, packed, at = b"", b"", 8
+    while at + 8 <= len(png):
+        length, kind = struct.unpack(">I", png[at:at + 4])[0], png[at + 4:at + 8]
+        body = png[at + 8:at + 8 + length]
+        header, packed = (body, packed) if kind == b"IHDR" else (header, packed + body if kind == b"IDAT" else packed)
+        at += 12 + length
+    return header, zlib.decompress(packed)
+
+
+def item_problems(meshes: list) -> list:
+    """The item meshes among the manifest keys `meshes` that have no sheets here, and the sheets and exceptions of no mesh."""
+    head, tail = "models/items/", ".glb.raw"
+    names = {key[len(head):-len(tail)] for key in meshes if key.startswith(head) and key.endswith(tail)}
+    known = set(ITEM_TEXTURE_SIZES) | set(NO_SHEET)
+    return [f"{name}: an item mesh with no size in ITEM_TEXTURE_SIZES (or name it in NO_SHEET)" for name in sorted(names - known)] + [
+        f"{name}: sheets for no item mesh" for name in sorted(known - names)]
+
+
+def check() -> list:
+    """What is wrong with the committed sheets: missing, not what this script draws, or left out of the manifest."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    problems = item_problems(list(manifest["meshes"]))
+    for path, sheet, size in [(out, sheet, SIZE) for out, sheet in OUTPUTS.items()] + CREATURE_OUTPUTS:
+        key = path.relative_to(ROOT / "assets").as_posix()
+        if manifest["textures"].get(key) != key:
+            problems.append(f"{key}: not listed in {MANIFEST.name}")
+        if not path.exists():
+            problems.append(f"{key}: missing")
+        elif _pixels(path.read_bytes()) != _pixels(_png(size, size, sheet)):
+            problems.append(f"{key}: not the {size}x{size} sheet this script draws")
+    return problems
+
+
 FLAGS = {"--mask": black, "--white": white}
 
 
 def main() -> None:
     args = sys.argv[1:]
+    if args == ["--check"]:
+        problems = check()
+        for line in problems:
+            print("FAIL", line)
+        print("placeholder sheets are stale: run `python3 tools/gen_placeholder.py`" if problems else "ok: placeholder sheets current")
+        sys.exit(1 if problems else 0)
     if len(args) == 2 and args[0] in FLAGS:
         _write(Path(args[1]), FLAGS[args[0]])
     elif len(args) == 1 and not args[0].startswith("-"):

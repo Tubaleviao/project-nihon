@@ -75,6 +75,9 @@ var max_models: int = MAX_MODELS
 ## `(creature_id, node) -> bool`: offered a dead model once it has landed; true when a carcass took the node
 ## (reparented it and now owns it), so this node forgets it without freeing it.
 var corpse_handoff: Callable = Callable()
+## `(creature_id, scene position) -> Dictionary`: { pose, yaw } of the body a creature that died there left, as the host
+## chose it, so every screen shows the same fall; {} when there is no such body (yet).
+var corpse_pose: Callable = Callable()
 ## Colour a creature type's box is tinted with; the model's palette index is the nearest entry.
 var tint_of: Callable = Callable()
 var _select_accum: float = 0.0
@@ -382,14 +385,14 @@ func _instantiate(cid: String) -> Node3D:
 	return node
 
 
-## A `cid` body lying in the last pose of its death clip, for a carcass that had no dying model to adopt (it
+## A `cid` body lying in the last frame of the death clip `pose`, for a carcass that had no dying model to adopt (it
 ## died out of model range, came from a save or came into view later). Null when the type has no usable model.
-func corpse_model(cid: String) -> Node3D:
+func corpse_model(cid: String, pose: String = "") -> Node3D:
 	var node := _instantiate(cid)
 	if node == null:
 		return null
 	var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	var clip := DeathPush.variant(Vector3.ZERO, 0.0, skeleton_kind(cid))
+	var clip := DeathPush.clean_pose(pose, skeleton_kind(cid))
 	if player != null and not player.has_animation(clip):
 		clip = "death_side" if clip != DeathPush.DEATH_DEFAULT and player.has_animation("death_side") else DeathPush.DEATH_DEFAULT
 	if player != null and player.has_animation(clip):
@@ -440,6 +443,7 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		last = pos
 		m["speed"] = 0.0
 		m["gait"] = 0.0
+		m.erase("fall_yaw")
 		var respawned := BodyLayer.of(m["tree"])
 		if respawned != null:
 			respawned.still()
@@ -470,18 +474,22 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		m["fall_from"] = pos_of_scene(node.position)
 		m["fall_t"] = 0.0
 		var tree_d: AnimationTree = m["tree"]
-		# A displacement under the push's minimum is the creature's own motion, not a throw: plain `death`.
 		# Phase 294 — on a client the push is measured from the host's last live state (`death_from`), not the
 		# drawn body, which trails the host by the playback delay.
 		var from_v: Variant = inst.get("death_from", null)
 		var thrown := pos - (WorldPos.to_scene(from_v, frame_chunk) + frame_shift if from_v is Dictionary else fall_start(m))
-		var hit_dir := thrown if Vector2(thrown.x, thrown.z).length() >= DeathPush.MIN_PUSH_M * 0.5 else Vector3.ZERO
-		RigTree.set_death_clip(tree_d, DeathPush.variant(hit_dir, float(m["yaw"]), skeleton_kind(str(inst["creature_id"]))))
+		var clip := DeathPush.variant(DeathPush.hit_dir(thrown), float(m["yaw"]), skeleton_kind(str(inst["creature_id"])))
+		# #1026 — the host's record of the body decides the side and the heading; this model turns to it as it falls.
+		var lies: Dictionary = corpse_pose.call(str(inst["creature_id"]), pos) if corpse_pose.is_valid() else {}
+		m["fall_yaw"] = [float(m["yaw"]), float(lies.get("yaw", m["yaw"]))]
+		RigTree.set_death_clip(tree_d, str(lies.get("pose", clip)))
 	var draw_pos := pos
 	if float(m["fall_t"]) < FALL_SECONDS:
 		m["fall_t"] = float(m["fall_t"]) + delta
 		var u := clampf(float(m["fall_t"]) / FALL_SECONDS, 0.0, 1.0)
 		draw_pos = fall_start(m).lerp(pos, u) + Vector3(0.0, DeathPush.arc_height(u, FALL_ARC_M), 0.0)
+		if m.has("fall_yaw"):
+			m["yaw"] = lerp_angle(float(m["fall_yaw"][0]), float(m["fall_yaw"][1]), u)
 	var grown := drawn_scale(float(m["appear"]))
 	if grown < 1.0:
 		m["appear"] = float(m["appear"]) + delta
@@ -648,3 +656,19 @@ static func _nearest_index(colors: Array, tint: Color) -> int:
 			best_d = d
 			best = i
 	return best
+
+
+## The colour of a kind's pool box, which stands in for its model.
+static func box_color(creature_id: String) -> Color:
+	match creature_id:
+		"ForestBoar":     return Color(0.55, 0.35, 0.20)
+		"GraywolfPack":   return Color(0.42, 0.42, 0.48)
+		"SteppeBison":    return Color(0.60, 0.45, 0.25)
+		"RidgeHawk":      return Color(0.70, 0.55, 0.30)
+		"LavaSlug":       return Color(0.85, 0.25, 0.10)
+		"CinderGargoyle": return Color(0.30, 0.15, 0.10)
+		"GlimmerFox":     return Color(0.90, 0.80, 0.40)
+		"VeilStalker":    return Color(0.25, 0.20, 0.35)
+		"VoidSerpent":    return Color(0.10, 0.05, 0.25)
+		"RiftWarden":     return Color(0.50, 0.00, 0.50)
+		_:                return Color(0.80, 0.80, 0.80)

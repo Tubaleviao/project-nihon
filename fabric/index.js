@@ -138,10 +138,11 @@ gestures.validateGestures(gestures.gestureTable())
 // Phase 294 — the remote-motion table (send rates, buffer, teleport distance, turn rate, walk/run speeds).
 remoteMotion.validateMotion(remoteMotion.MOTION)
 
-// Phase 160 — every harvest entry must name a tool category some item provides and a real skill, every creature needs a
-// carcass mass, and the Skinning yield and quality tables must cover every level and never fall.
 // Phase 341 — every edible item has an effect with a cooldown, and nothing else has one.
 consumables.validateConsumables()
+
+// Phase 160 — every harvest entry must name a tool category some item provides and a real skill, every creature needs a
+// carcass mass, and the Skinning yield and quality tables must cover every level and never fall.
 harvest.validateHarvest(harvest.harvestData({ creatures, items, skills }))
 
 // Phase 177 — the attribute bounds, derivation and growth tables must be well formed, base 10 must reproduce today's

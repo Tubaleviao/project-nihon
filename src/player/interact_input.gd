@@ -19,6 +19,8 @@ var vehicles_near: Callable = Callable()
 ## `() -> bool`: the farming the interact key does here (FarmingWiring, Phase 338); false when there is none.
 var farm_use: Callable = Callable()
 var _prompt: Label = null
+## The prompt of a body with nothing left on it.
+const BONES_KEY := "interact.bones"
 
 func attach(hud: Node) -> void:
 	_prompt = Label.new()
@@ -41,8 +43,9 @@ static func prompt_text(c: Dictionary) -> String:
 ## Phase 371 — the uncarried bodies in harvest reach of `here` with something left to take, as `InteractTarget.gather`
 ## candidates. None while the player carries one. With an `inventory`, only a body the held tool can work at least one
 ## entry of is offered, so E keeps its other jobs (casting a rod, eating) beside a body it could not skin. Phase 378 —
-## with no such body, bones in reach are offered (whatever is held), so E on them says nothing is left.
-static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventory: Node = null) -> Array:
+## the bones under the pointer (`pointed`, the player slice's aimed body) are offered too, whatever is held, so E on them
+## says nothing is left; bones nobody points at leave the key alone. `refresh` lets any other target win over them.
+static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventory: Node = null, pointed: String = "") -> Array:
 	var out: Array = []
 	if carcasses == null or carrying:
 		return out
@@ -50,23 +53,24 @@ static func bodies_near(carcasses: Node, here: Vector3, carrying: bool, inventor
 	if near.is_empty():
 		return out
 	var held: Array = CarcassHover.held_tools(inventory)
-	var bones: Array = []
 	for c: Dictionary in near:
 		var id := str(c["id"])
 		var entries: Array = carcasses.entries_of(id)
 		if entries.is_empty():
-			bones.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id), "name_key": "interact.bones" })
+			if id == pointed:
+				out.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id), "name_key": BONES_KEY })
 			continue
 		if inventory != null and CarcassRules.prompt_for(entries, held, false)[0] != "hud.carcass.harvest":
 			continue
 		out.append({ "id": id, "pos": c["point"], "creature": carcasses.creature_of(id) })
-	return out if not out.is_empty() else bones
+	return out
 
 ## Whether E acts on the body `id` now.
 func targets_carcass(id: String) -> bool:
 	return id != "" and str(target.get("kind", "")) == "carcass" and str(target.get("id", "")) == id
 
-## Recompute the target for `player` (a PlayerSlice) and move the prompt over it.
+## Recompute the target for `player` (a PlayerSlice) and move the prompt over it. `visible_ok`: the player is alive and
+## the world has the input, so a key press would act.
 func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 	target = {}
 	var cam: Camera3D = player._camera
@@ -85,18 +89,24 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
 		var vehicles: Array = vehicles_near.call(here) if vehicles_near.is_valid() else []
 		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles,
-			bodies_near(player.carcass_slice, here, player.carrying, player.inventory_slice))
+			bodies_near(player.carcass_slice, here, player.carrying, player.inventory_slice, player._aimed_carcass_id))
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()
-		# Nothing behind the camera is a target: its prompt could not be drawn.
+		# Nothing behind the camera or a wall is a target. The boat the player is aboard always is: its place is the helm,
+		# which a passenger looking aft has behind them.
 		var los := func(c: Dictionary) -> bool:
 			var at := c["pos"] as Vector3
+			if bool(c.get("aboard", false)):
+				return true
 			return not cam.is_position_behind(at + origin) and (at.distance_to(here) < 1.5 or _clear(cam, origin, at, body))
-		target = InteractTarget.pick(cands, eye, fwd, los)
+		var bones := cands.filter(func(c: Dictionary) -> bool: return c["name_key"] == BONES_KEY)
+		target = InteractTarget.pick(cands.filter(func(c: Dictionary) -> bool: return not bones.has(c)), eye, fwd, los)
+		if target.is_empty():
+			target = InteractTarget.pick(bones, eye, fwd, los)
 	if _prompt == null:
 		return
-	if target.is_empty() or cam == null:
+	if target.is_empty() or cam == null or cam.is_position_behind((target["pos"] as Vector3) + player._origin.value):
 		_prompt.visible = false
 		return
 	_prompt.text = prompt_text(target)
@@ -159,9 +169,10 @@ static func _is_chord(event: InputEvent) -> bool:
 	return key != null and ((key.shift_pressed and key.keycode != KEY_SHIFT) or (key.ctrl_pressed and key.keycode != KEY_CTRL))
 
 ## Phase 322 — E with a rod in the hand and nothing else to act on casts it ahead of the player; the host checks the
-## water, the reach and the rod (FishingSlice). With no rod held nothing is sent. True when a cast was sent.
+## water, the reach and the rod (FishingSlice). With no rod held nothing is sent, nor with Shift or Ctrl: a near miss of
+## a lock pick or a hit must not cast. True when a cast was sent.
 static func try_cast(event: InputEvent, alive: bool, inventory: Node, facing: Vector2) -> bool:
-	if not alive or inventory == null or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
+	if not alive or inventory == null or _is_chord(event) or not InputLabels.is_bare_action_press(event, InputLabels.INTERACT):
 		return false
 	if not inventory.has_method("held_for_work") or str(inventory.held_for_work("fish")) == "":
 		return false

@@ -7,9 +7,9 @@ title: "Hearth"
 
 `item` · `station`
 
-A stone-ringed fire pit that founds a settlement when placed. Phase 203 removed its claim and its research site; Phase 204 returns each placed hearth to its founder as this item when settlements become clans.
+A stone-ringed fire pit, the station raw food is cooked at (Phase 341). Placing it claims and founds nothing: Phase 203 removed its claim and its research site, and Phase 205 gave each founder their settlement hearth back.
 
-> The item and station that turns a camp into a shared settlement (Phase 139)
+> The item and station a camp cooks at (Phases 139, 341)
 
 ## Attributes
 

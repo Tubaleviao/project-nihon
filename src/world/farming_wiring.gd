@@ -9,6 +9,7 @@ const FarmingView := preload("res://src/world/farming_view.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const VoxelConsts := preload("res://src/terrain/voxel_consts.gd")
 const Hydrology := preload("res://src/terrain/hydrology.gd")
+const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
 const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 
 const VIEW_M := 96.0
@@ -141,8 +142,7 @@ func land_refusal(player_id: String, cell: Vector2i, y: float) -> String:
 
 ## Whether something stands on the spot `cell` at the height `y`: a station, or a tree or its stump.
 func occupied_at(cell: Vector2i, y: float) -> bool:
-	return station_on(cell, y) or (root._tree != null and root._tree.get_all_trees().any(
-		func(tree: Dictionary) -> bool: return _stands_on(tree["position"], cell, y)))
+	return station_on(cell, y) or (root._tree != null and root._tree.any_position(_stands_on.bind(cell, y)))
 
 static func _stands_on(at: Vector3, cell: Vector2i, y: float) -> bool:
 	return absf(at.y - y) <= STATION_Y and FarmingSlice.cell_at(at.x, at.z) == cell
@@ -173,11 +173,11 @@ func use_here() -> bool:
 	var ahead := FarmingSlice.cell_at(float(p[0]) + f.x, float(p[2]) + f.y)
 	var refused := Time.get_ticks_msec() - _harvest_refused_ms < HARVEST_BACKOFF_MS
 	for cell: Vector2i in [ahead, FarmingSlice.cell_at(float(p[0]), float(p[2]))]:
-		if not refused and bool(slice.spot_at(cell).get("ripe", false)):
+		if not refused and bool(slice.spot_in_reach(cell, float(p[1])).get("ripe", false)):
 			return _ask("harvest", cell)
 	if str(root._inventory.held_for_work(FarmingRules.till_work())) != "":
 		# A hoe on a growing crop asks for the harvest, so the farmer is told it is not ripe.
-		return _ask("harvest" if str(slice.spot_at(ahead).get("crop", "")) != "" else "till", ahead)
+		return _ask("harvest" if str(slice.spot_in_reach(ahead, float(p[1])).get("crop", "")) != "" else "till", ahead)
 	if FarmingRules.crop_of_seed(str(root._inventory.held_item())) != "":
 		return _ask("plant", ahead)
 	return false
@@ -262,7 +262,7 @@ func _sync_peers() -> void:
 			continue
 		live[peer] = true
 		var now: Dictionary = slice.view_near(float(p[0]), float(p[2]), VIEW_M)
-		var packet := delta_of(_sent.get(peer, {}), now, not _sent.has(peer))
+		var packet := delta_of(_sent.get(peer, {}), now, not _sent.has(peer), Vector2(float(p[0]), float(p[2])))
 		if (packet["set"] as Array).is_empty() and (packet["gone"] as Array).is_empty() and _sent.has(peer):
 			continue
 		if net._deliver(peer, { "type": "crops", "set": packet["set"], "gone": packet["gone"], "reset": packet["reset"] }):
@@ -271,8 +271,16 @@ func _sync_peers() -> void:
 		if not live.has(peer):
 			_sent.erase(peer)
 
-## What turns the view `held` into `now`, at most MAX_ROWS rows each way, and the view held after it.
-static func delta_of(held: Dictionary, now: Dictionary, reset: bool) -> Dictionary:
+## Squared metres from the middle of `cell` to `at`, the short way round the world.
+static func _metres_sq(cell: Vector2i, at: Vector2) -> float:
+	var m := FarmingRules.spot_metres()
+	var dx := SeamWrap.delta_f((cell.x + 0.5) * m, at.x, FarmingSlice.lap())
+	var dz := (cell.y + 0.5) * m - at.y
+	return dx * dx + dz * dz
+
+## What turns the view `held` into `now`, at most MAX_ROWS rows each way, and the view held after it. The spots nearest
+## the player at `at` (world metres) go first, so the field someone joins in is there with the first packet.
+static func delta_of(held: Dictionary, now: Dictionary, reset: bool, at: Vector2 = Vector2.ZERO) -> Dictionary:
 	var after := {} if reset else held.duplicate()
 	var added: Array = []
 	var gone: Array = []
@@ -280,10 +288,11 @@ static func delta_of(held: Dictionary, now: Dictionary, reset: bool) -> Dictiona
 		if not now.has(cell) and gone.size() < MAX_ROWS:
 			gone.append([cell.x, cell.y])
 			after.erase(cell)
-	for cell: Vector2i in now:
-		if added.size() >= MAX_ROWS:
-			break
-		if after.get(cell) != now[cell]:
-			added.append([cell.x, cell.y, now[cell][0], now[cell][1], now[cell][2]])
-			after[cell] = now[cell]
+	var due: Array = now.keys().filter(func(cell: Vector2i) -> bool: return after.get(cell) != now[cell])
+	if due.size() > MAX_ROWS:
+		due.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _metres_sq(a, at) < _metres_sq(b, at))
+		due.resize(MAX_ROWS)
+	for cell: Vector2i in due:
+		added.append([cell.x, cell.y, now[cell][0], now[cell][1], now[cell][2]])
+		after[cell] = now[cell]
 	return { "set": added, "gone": gone, "reset": reset, "held": after }

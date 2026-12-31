@@ -265,6 +265,17 @@ func _test_window() -> void:
 	ui.player_slice = body
 	stations.place_station(BarberRules.station(), Vector3(2.0, 0.0, 0.0))
 	assert_true(win.color_rows().any(func(r: Dictionary) -> bool: return bool(r["enabled"])), "at a bench the colours of that dye's family are offered")
+	# #1025 — a language switch renames the headings and the hint of the open window.
+	var was := TranslationServer.get_locale()
+	var headings: Array = win.get_children().filter(func(c: Node) -> bool: return c is Label and c.name != "BarberHint")
+	assert_eq(headings.size(), 2, "two section headings")
+	for loc: String in I18nScript.locales():
+		TranslationServer.set_locale(loc)
+		GameBus.locale_changed.emit(loc)
+		assert_eq(headings.map(func(h: Label) -> String: return h.text), [I18nScript.t("ui.barber_styles"), I18nScript.t("ui.barber_colors")], "%s: the headings" % loc)
+		assert_true((win.get_node("BarberHint") as Label).text.begins_with(I18nScript.t("barber.refused.needs_scissors").left(8)), "%s: the hint" % loc)
+	TranslationServer.set_locale(was)
+	GameBus.locale_changed.emit(was)
 	win.free()
 	body.free()
 	stations.free()

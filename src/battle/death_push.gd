@@ -75,6 +75,24 @@ static func variant(hit_dir: Vector3, facing_yaw: float, skeleton_kind: String =
 	return DEATH_SIDE
 
 
+## Every clip a body can come to rest in.
+const POSES := [DEATH_DEFAULT, DEATH_BACK, DEATH_FORWARD, DEATH_SIDE, DEATH_SIDE_LEFT, DEATH_SIDE_RIGHT]
+
+
+## The direction a body was hit in, from the way it was `thrown` (where it lands minus where it stood). A move under half
+## the smallest push is the creature's own, not a throw: ZERO.
+static func hit_dir(thrown: Vector3) -> Vector3:
+	return thrown if Vector2(thrown.x, thrown.z).length() >= MIN_PUSH_M * 0.5 else Vector3.ZERO
+
+
+## `raw` as the resting pose of a `skeleton_kind` body: one that kind can fall into, else the pose it falls into with no
+## hit direction (a save or a host from before the pose was recorded, or a value that is none).
+static func clean_pose(raw: Variant, skeleton_kind: String) -> String:
+	var ok: bool = raw is String and POSES.has(raw) \
+		and (SIDE_KINDS.has(skeleton_kind) == [DEATH_SIDE_LEFT, DEATH_SIDE_RIGHT].has(raw))
+	return raw if ok else variant(Vector3.ZERO, 0.0, skeleton_kind)
+
+
 ## Height above the straight line from start to landing at fraction `t` (0..1) of the fall, a short arc.
 static func arc_height(t: float, peak_m: float = 0.25) -> float:
 	var u := clampf(t, 0.0, 1.0)

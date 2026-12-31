@@ -8,7 +8,8 @@ const { defineEntity } = require('@newel/core')
 //                     { kind: 'heal_over_time', amount, seconds }     health spread over seconds, or
 //                     { kind: 'regen', factor, seconds }              a factor on the Phase 159 rest regeneration.
 //             broken  'refused' (spoiled food) or { kind: 'poison', amount, seconds } (AlchemyPotion's broken rule).
-// `cooldowns` seconds before another item with the same effect kind works, one shared clock per kind.
+// `cooldowns` seconds before another item with the same effect kind works, one shared clock per kind. No effect outlasts
+//             its clock: the host runs one effect of a kind at a time, so a second item would end the first unpaid.
 // `withoutEffect`  recipe -> why its own effect does nothing yet. All potion recipes make the one AlchemyPotion item,
 //             so a flask from any of them heals until the system its recipe names exists.
 const CONSUMABLES = {
@@ -66,9 +67,13 @@ function consumablesProblems(data, refs) {
     if (e.kind === 'regen' && !(positive(e.factor) && e.factor > 1)) p.push(`${item}: factor must be above 1`)
     if (e.kind !== 'heal' && !positive(e.seconds)) p.push(`${item}: seconds must be above 0`)
     if (!positive((data.cooldowns || {})[e.kind])) p.push(`${item}: no cooldown for "${e.kind}"`)
+    const clock = (data.cooldowns || {})[e.kind]
+    if (positive(e.seconds) && positive(clock) && e.seconds > clock) p.push(`${item}: lasts ${e.seconds} s, longer than the ${clock} s cooldown of "${e.kind}"`)
     const b = row.broken
     if (b !== 'refused' && !(isObj(b) && b.kind === 'poison' && positive(b.amount) && positive(b.seconds))) {
       p.push(`${item}: broken must be 'refused' or a poison with an amount and seconds`)
+    } else if (isObj(b) && positive(clock) && b.seconds > clock) {
+      p.push(`${item}: its poison lasts ${b.seconds} s, longer than the ${clock} s cooldown of "${e.kind}"`)
     }
   }
   for (const [recipe, station] of Object.entries(refs.cooking || {})) {

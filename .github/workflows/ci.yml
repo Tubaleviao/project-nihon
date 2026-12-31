@@ -104,7 +104,7 @@ jobs:
       - name: Download Godot 4.7
         uses: ./.github/actions/godot
 
-      - name: Placeholder loop clips close their cycle
+      - name: Placeholder clips close their cycle and the dead lie on the ground
         run: python3 tools/gen_placeholder_glb.py --check
 
       - name: Run headless test suite
@@ -548,6 +548,9 @@ jobs:
           python3 tools/gen_ui_skin.py --out /tmp/ui-skin-a
           python3 tools/gen_ui_skin.py --out /tmp/ui-skin-b
           diff -r /tmp/ui-skin-a /tmp/ui-skin-b
+
+      - name: Check the placeholder texture sheets are current, listed, and cover every item mesh (issue 1014)
+        run: python3 tools/gen_placeholder.py --check
 
       - name: Check the sound-event validation rejects bad tables (Phase 275)
         run: node tools/check_sounds.js

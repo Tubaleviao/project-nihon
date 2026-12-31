@@ -4,8 +4,9 @@
 Reads each item's ``shape`` (archetype + material per named part) from the generated item data
 (``godot/items/*.tres``) and writes, for every item in ``GameData.ITEMS``:
 
-* ``assets/models/items/<ItemId>.glb.raw`` - one closed mesh (<= 300 tris), origin at the grip, a
-  ``grip`` node, +Z forward, one colour per part (``COLOR_0``) taken from the part's material;
+* ``assets/models/items/<ItemId>.glb.raw`` - one closed mesh (<= 300 tris), origin on the
+  handle, a ``grip`` node where the palm holds it (the fabric's ``grip.at`` at the shape's scale), +Y along the shaft or
+  blade and +Z the edge or face (the fishing rod lies along +Z), one colour per part (``COLOR_0``) from its material;
 * ``assets/icons/items/<ItemId>.png.raw`` - a software render of the same triangles: orthographic
   camera 30 degrees down and 45 degrees around, one sun from the top left with one highlight and
   one shadow band, transparent background, 128x128 with a z-buffer, downsampled to 32x32 by block
@@ -233,7 +234,7 @@ def _shifted(tris, d):
 
 
 # ---------------------------------------------------------------------------
-# Archetypes: (shape parts, seed rng) -> {part: triangles}, grip at the origin.
+# Archetypes: (shape parts, seed rng) -> {part: triangles}, origin on the handle (the palm is at the fabric's `grip.at`).
 # ---------------------------------------------------------------------------
 def _pick(rng):
     """A shaft with a swollen foot and a long head whose two points droop."""

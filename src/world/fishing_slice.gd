@@ -138,8 +138,7 @@ func _land(pid: String, c: Dictionary, inv: Object) -> void:
 		GameBus.fish_resolved.emit(pid, "", 0, "no_water")
 		return
 	if not inv.add_item(str(got["item"]), int(got["qty"])):
-		GameBus.fish_resolved.emit(pid, "", 0, "full")
-		Gathered.tell(pid, "fish", {}, { str(got["item"]): int(got["qty"]) })
+		GameBus.fish_resolved.emit(pid, str(got["item"]), int(got["qty"]), "full")   # the refusal names what got away
 		return
 	# The rod wears one point when a catch lands (after the add: a failed cast costs nothing, and a last-point rod
 	# does not cancel its own cast).

@@ -1243,7 +1243,7 @@ fish.refused.no_rod,You need a rod in your hand to fish.,Você precisa de uma va
 fish.refused.far,That water is too far away.,Essa água está longe demais.
 fish.refused.no_water,There is no water to fish there.,Não há água para pescar ali.
 fish.refused.busy,Your line is already in the water.,Sua linha já está na água.
-fish.refused.full,Your pack is full.,Sua mochila está cheia.
+fish.refused.full,Your pack is full: no room for {0}.,Sua mochila está cheia: sem espaço para {0}.
 fish.refused.no_player,You cannot fish right now.,Você não pode pescar agora.
 fish.refused.bad_args,You cannot fish there.,Você não pode pescar ali.
 fish.refused.blocked,You cannot fish from here.,Você não pode pescar daqui.
@@ -1333,6 +1333,7 @@ farm.refused.rate,Not so fast.,Mais devagar.
 farm.refused.busy,You are still tilling.,Você ainda está arando.
 farm.refused.occupied,Something stands on this ground.,Há algo sobre este terreno.
 farm.refused.tilled,This spot is already tilled.,Este lugar já está arado.
+farm.refused.tilled_level,There is already a field above or below this spot.,Já existe um canteiro acima ou abaixo deste lugar.
 farm.refused.too_many,You cannot tend any more spots.,Você não consegue cuidar de mais canteiros.
 farm.refused.not_tilled,Till the soil before you plant.,Are a terra antes de plantar.
 farm.refused.planted,Something already grows here.,Algo já cresce aqui.

@@ -13,6 +13,9 @@ extends RefCounted
 const RemoteMotion := preload("res://src/networking/remote_motion.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
+const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
+## Metres a creature walks before its facing is read off the way it went.
+const FACING_STEP_M := 0.2
 
 var sl: Node
 var tracks: Dictionary = {}
@@ -24,6 +27,29 @@ func _init(slice: Node) -> void:
 
 func now_ms() -> float:
 	return float(clock.call()) if clock.is_valid() else float(Time.get_ticks_msec())
+
+## Keep the way the live creature `inst` faces (`inst["yaw"]`, radians about +Y): the way it last walked, as its model is
+## drawn. A body keeps the facing it died with; the throw of the killing blow is no walk.
+static func note_facing(inst: Dictionary) -> void:
+	if inst["state"] == "dead":
+		return
+	if not inst.has("yaw_from"):
+		inst["yaw_from"] = inst["pos"]
+		return
+	var walked := WorldPos.offset_between(inst["yaw_from"], inst["pos"])
+	walked.y = 0.0
+	if walked.length() >= FACING_STEP_M:
+		inst["yaw_from"] = inst["pos"]
+		if walked.length() <= CreatureVisuals.TELEPORT_JUMP_M:
+			inst["yaw"] = CreatureVisuals.yaw_for_direction(walked.normalized())
+
+## Host: the way creature `instance_id` faces: as its model stands on this machine, else the way it last walked (a
+## dedicated server draws none). 0, the way a model is first drawn, for one that never moved.
+func facing_of(instance_id: String) -> float:
+	var vis: Node = sl.visuals()
+	if vis != null and vis.models.has(instance_id):
+		return float(vis.models[instance_id]["yaw"])
+	return float(sl._instances[instance_id].get("yaw", 0.0)) if sl._instances.has(instance_id) else 0.0
 
 ## Host: the far-creature context for one broadcast: { players: [Vector3], far_m, gap_ms }.
 func far_context(player_positions: Callable) -> Dictionary:
