@@ -11,7 +11,13 @@
 #   • any step reports `fail` — a step whose subject is a refusal reports `refused`,
 #     which is a pass, so this is not "did nothing go wrong" but "did the guard hold";
 #   • the two sides' `detail` for a step disagree (the comparison channel is the log
-#     line, so agreement IS the cross-process assertion).
+#     line, so agreement IS the cross-process assertion);
+#   • a side logs a script error: the engine prints it and carries on, so a handler that broke
+#     halfway can still leave every step reporting ok.
+#
+# A side whose identity step fails (`NetHarness.IDENTITY_STEPS`) prints `HARNESS aborted fail <step>`
+# and quits: every later step would fail for that reason, one timeout after another. The other side
+# then gets NET_HARNESS_ABORT_GRACE seconds and is stopped, and no later step is judged.
 #
 # The step list is NOT duplicated here: it is read out of the plan line both processes
 # print. Adding a step to `NetHarness.steps()` therefore extends what this driver
@@ -29,6 +35,7 @@
 #            NET_HARNESS_ADDRESS (Phase 297: the loopback address the client joins, 127.0.0.1 or ::1;
 #            default 127.0.0.1. `::1` on a runner with no IPv6 loopback is skipped with a logged reason),
 #            NET_HARNESS_WORLD (`baked`: the short baked-world scenario instead of the main one),
+#            NET_HARNESS_ABORT_GRACE (seconds the other side keeps after an abort, default 10),
 #            NET_HARNESS_PORT (the game port, default 7777; the status port is this + 1).
 set -uo pipefail
 
@@ -71,7 +78,7 @@ if [ "$NET_ADDRESS" = "::1" ]; then
   CLIENT_ADDRESS="[::1]:$NET_PORT"
   # A runner with IPv6 disabled has no ::1: that is the runner, not a bug in the game, so the run is skipped
   # (exit 0) with the reason in the log rather than failed.
-  if ! { ip -6 addr show dev lo 2>/dev/null | grep -q '::1/128'; }; then
+  if ! grep -q '::1/128' < <(ip -6 addr show dev lo 2>/dev/null); then
     echo "net-harness: skipped — this runner has no IPv6 loopback (::1), so the IPv6 run cannot happen here"
     exit 0
   fi
@@ -103,7 +110,7 @@ fi
 # run against a process this driver does not control. Two processes, then, are what the
 # port has to be free for; refuse to start otherwise.
 # ENet and the status port are UDP (`-u`), so that is the table to read.
-if command -v ss >/dev/null 2>&1 && ss -lun 2>/dev/null | grep -qE ":($NET_PORT|$((NET_PORT + 1))) "; then
+if command -v ss >/dev/null 2>&1 && grep -qE ":($NET_PORT|$((NET_PORT + 1))) " < <(ss -lun 2>/dev/null); then
   echo "::error::net-harness: UDP port $NET_PORT or $((NET_PORT + 1)) is already in use — a stale host would be joined instead." >&2
   exit 2
 fi
@@ -166,10 +173,12 @@ CLIENT_PID=$!
 # fails at the deadline.
 SHUTDOWN_GRACE_SECS="${NET_HARNESS_SHUTDOWN_GRACE:-60}"
 
-wait_for() {  # pid label log
-  local pid="$1" label="$2" log="$3"
+ABORT_GRACE_SECS="${NET_HARNESS_ABORT_GRACE:-10}"
+
+wait_for() {  # pid label log other-log
+  local pid="$1" label="$2" log="$3" other_log="$4"
   local end=$(( $(date +%s) + TIMEOUT_SECS ))
-  local done_at=""
+  local done_at="" aborted_at=""
   while kill -0 "$pid" 2>/dev/null; do
     local now
     now=$(date +%s)
@@ -178,6 +187,15 @@ wait_for() {  # pid label log
     fi
     if [ -n "$done_at" ] && [ $(( now - done_at )) -gt "$SHUTDOWN_GRACE_SECS" ]; then
       echo "::warning::net-harness: $label printed its done line but did not exit within ${SHUTDOWN_GRACE_SECS}s — killed; the step verdicts in its log still decide the run"
+      kill -9 "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      return 0
+    fi
+    if [ -z "$aborted_at" ] && grep -q '^HARNESS aborted ' "$other_log" 2>/dev/null; then
+      aborted_at="$now"
+    fi
+    if [ -n "$aborted_at" ] && [ $(( now - aborted_at )) -ge "$ABORT_GRACE_SECS" ]; then
+      note "the other side aborted: $label stopped after ${ABORT_GRACE_SECS}s"
       kill -9 "$pid" 2>/dev/null
       wait "$pid" 2>/dev/null
       return 0
@@ -196,8 +214,8 @@ wait_for() {  # pid label log
   return 0
 }
 
-wait_for "$HOST_PID" "host" "$HOST_LOG"
-wait_for "$CLIENT_PID" "client" "$CLIENT_LOG"
+wait_for "$HOST_PID" "host" "$HOST_LOG" "$CLIENT_LOG"
+wait_for "$CLIENT_PID" "client" "$CLIENT_LOG" "$HOST_LOG"
 HOST_PID=""
 CLIENT_PID=""
 
@@ -240,6 +258,24 @@ for pair in "host:$HOST_LOG" "client:$CLIENT_LOG"; do
   fi
 done
 
+# #1059: a script error is a failure whatever the steps say. The first few lines name the script and the line.
+for pair in "host:$HOST_LOG" "client:$CLIENT_LOG"; do
+  errors="$(grep -cE 'SCRIPT ERROR|Parse Error|Compile Error' "${pair#*:}")"
+  if [ "$errors" -gt 0 ]; then
+    fail "${pair%%:*} logged $errors script error(s)"
+    grep -nE -A3 'SCRIPT ERROR|Parse Error|Compile Error' "${pair#*:}" | head -n 20
+  fi
+done
+
+aborted_at_step() {  # logfile -> the identity step that ended that side's run, "" when none did
+  awk '$1=="HARNESS" && $2=="aborted" {print $4}' "$1" | head -n 1
+}
+
+# The steps an aborted run is judged on: the plan up to the first step a side aborted at.
+HOST_ABORT="$(aborted_at_step "$HOST_LOG")"
+CLIENT_ABORT="$(aborted_at_step "$CLIENT_LOG")"
+STOP_STEP=""
+
 PASSED=0
 while IFS=',' read -r entry; do
   [ -z "$entry" ] && continue
@@ -251,6 +287,13 @@ while IFS=',' read -r entry; do
     *'*') compare=0; step="${entry%\*}" ;;
     *)    step="$entry" ;;
   esac
+
+  if [ -n "$STOP_STEP" ]; then
+    break
+  fi
+  if [ "$step" = "$HOST_ABORT" ] || [ "$step" = "$CLIENT_ABORT" ]; then
+    STOP_STEP="$step"
+  fi
 
   # A step reported TWICE is not a pass with a spare line: the scenario is a sequence, so a
   # side that ran one step twice — a re-entered pump, a step table naming a step twice — has
@@ -274,6 +317,11 @@ while IFS=',' read -r entry; do
   # scenario is a sequence, so a side that stopped early proves nothing about the steps
   # after it.
   if [ -z "$hv" ] || [ -z "$cv" ]; then
+    # The side that was stopped may have been a few steps behind the one that aborted.
+    if [ -n "$HOST_ABORT$CLIENT_ABORT" ] && [ "$step" != "$STOP_STEP" ]; then
+      note "  - $step  (host=${hv:-not reached} client=${cv:-not reached}: the run was stopped)"
+      continue
+    fi
     fail "$step — host='${hv:-missing}($h)' client='${cv:-missing}($c)'"
     continue
   fi
@@ -298,6 +346,9 @@ done < <(printf '%s\n' "$HOST_PLAN" | tr ',' '\n')
 PLANNED="$(printf '%s\n' "$HOST_PLAN" | tr ',' '\n' | grep -c .)"
 
 echo
+if [ -n "$HOST_ABORT$CLIENT_ABORT" ]; then
+  fail "the run was aborted at the identity step '${STOP_STEP:-$HOST_ABORT$CLIENT_ABORT}'; the steps after it did not run and are not judged"
+fi
 if [ "$FAILURES" -ne 0 ]; then
   # The two processes' logs are the only place that says WHICH step broke and why, and the
   # step output is what a human (or an agent) reads first — the artifact upload is a second

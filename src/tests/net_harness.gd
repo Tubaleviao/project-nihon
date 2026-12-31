@@ -124,6 +124,8 @@ var _lines: Array = []
 ## True once any step of this side has reported `fail` — the run's verdict, which `_finish`
 ## turns into the process exit code (see there).
 var _failed: bool = false
+## The run's verdict is given and the process is quitting (`_finish`).
+var _finished: bool = false
 ## Phase 150 — creature deltas this process saw on the bus (a client counts the ones the host sent it).
 var _creature_deltas: int = 0
 
@@ -258,6 +260,15 @@ static func verdict(seen: bool, expect_seen: bool) -> String:
 ## True when a reported verdict counts as a pass for the driver.
 static func passed(verdict_text: String) -> bool:
 	return verdict_text == "ok" or verdict_text == "refused"
+
+## The steps that settle who is connected as whom. Every later step acts on that identity, so when one of these fails the
+## two sides are no longer in the same scenario: each later step then fails for this reason, not its own, and both sides
+## time out one step at a time (one `::1` run in CI did, for 720 s).
+const IDENTITY_STEPS: Array[String] = ["handshake", "reconnect_alive", "disconnect_evicts", "spawn_near_friend"]
+
+## True when a step's verdict ends the run at that step (see `_report`).
+static func aborts_run(step: String, verdict_text: String) -> bool:
+	return step in IDENTITY_STEPS and not passed(verdict_text)
 
 ## The one mistake in this file that no wire test can see, and that a bare coroutine turns
 ## into a FALSE scenario failure: GDScript lets a coroutine be called without `await`, and
@@ -454,7 +465,7 @@ func run(root: Node, role: String) -> void:
 	await _step_reconnect_alive()
 	await _step_disconnect_evicts()
 	await _step_far_peers_simulated()
-	await _step_spawn_near_friend()
+	await LateSteps.new().spawn_near_friend(self)
 	await _step_chunk_record_synced()
 	await _step_frontier_record_synced()
 	await _step_fold_carries_creatures()
@@ -521,7 +532,12 @@ func run(root: Node, role: String) -> void:
 ## `fail` line, so this is a second statement of the same fact rather than the only one —
 ## but a CI wrapper (or a human) reaches for the exit code FIRST, and a failing scenario
 ## that reports success there is the wrong answer to give the cheapest question.
+##
+## An aborted run (`aborts_run`) ends here too, from `_report`, so a caller's own `_finish()` after it says nothing more.
 func _finish() -> void:
+	if _finished:
+		return
+	_finished = true
 	var capped: bool = _root._networking.emulator_bandwidth_kbps > 0.0
 	# Phase 150 — a throttled creature sync still has to run on a capped link: no delta at all fails.
 	# The host counts the deltas its broadcast emitted (sent), the client the ones it applied
@@ -1502,15 +1518,6 @@ func _creatures_off_surface(chunk: Vector2i) -> int:
 					off += 1
 	return off
 
-## A player id bound to some connection that is not `old_id` ("" when none): the identity the
-## rejoining client was minted.
-func _new_identity(old_id: String) -> String:
-	for pid in _root._networking._player_ids:
-		var bound := str(_root._networking._player_ids[pid])
-		if bound != "" and bound != old_id:
-			return bound
-	return ""
-
 ## Step (Phase 54) — the client's world clock tracks the host's.
 ##
 ## The host shortens its tick to 0.5 s (for the rest of the run) and reports once it has sent
@@ -1651,69 +1658,6 @@ func _step_station_needs_item() -> void:
 		return
 	await _await_settle(1.0)
 	_report("station_needs_item", verdict(true, true), "refused")
-
-## Step 14 (Phase 53) — a new player given a friend code spawns beside that friend.
-##
-## The client drops its connection and rejoins as a NEW player (no claimed id) carrying the
-## handle of the identity it just had, which is OFFLINE by now and whose record on disk still
-## holds the RENDEZVOUS it was placed at — so the host finds the friend through the disk and
-## places the newcomer within the fabric's radius of it. The client's own body arrives within
-## the same radius of RENDEZVOUS. Both sides report the same token.
-func _step_spawn_near_friend() -> void:
-	var friend_pos := Vector2(RENDEZVOUS.x, RENDEZVOUS.z)
-	var radius: float = float(_root.SpawnFinder.rule()["friend_radius"]) + 1.0
-	if _role == "host":
-		var old_id := _bound_player_id
-		var ok: bool = await _await_until(func(): return _new_identity(old_id) != "", (61.0 + _root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0) * _time_scale)
-		if not ok:
-			_report("spawn_near_friend", "fail", "no_new_identity")
-			return
-		var fresh := _new_identity(old_id)
-		var arr: Variant = _root._registry.get_record(fresh).get("position", [])
-		var dist: float = 1.0e12
-		if arr is Array and (arr as Array).size() >= 3:
-			dist = Vector2(float(arr[0]), float(arr[2])).distance_to(friend_pos)
-		# The joiner's world snapshot is still queued behind the emulated link: drain it before the next
-		# steps, or a short host timeline quits the process under a client that is mid-snapshot.
-		await _await_link_drained()
-		await _await_settle(2.0 * _time_scale)
-		_report("spawn_near_friend", verdict(dist <= radius, true),
-			"near-friend" if dist <= radius else "placed_%dm_away" % int(dist))
-		return
-	var old_handle := str(_root._networking.claimed_handle)
-	await _await_settle(1.0 + _root._networking._m2.motion.RELOCATE_MIN_MSEC / 1000.0)   # Phase 235: the far step's jump used the relocation window
-	# Re-pin the friend's position and let it reach the host before leaving (a delayed link may still hold an earlier one).
-	_report_position()
-	await _await_settle(2.0 * _time_scale)
-	_root._networking.disconnect_all()
-	await _await_settle(RECONNECT_WAIT_SECS * _time_scale)
-	_root._networking.claimed_player_id = ""
-	_root._networking._m3.player_key = preload("res://src/networking/player_key.gd").ephemeral()   # Phase 228: a new key is a new player
-	_root._networking.friend_code = old_handle
-	if LateSteps.join_host(self) != OK:
-		_report("spawn_near_friend", "fail", "rejoin_failed")
-		return
-	_root._snapshot_pending = true
-	# #864: the join connects unverified, then reconnects pinned (`NetSession._reconnect_pinned`); a handshake asked
-	# before that is dropped, so wait for the pinned link and only then start the retry budget and the deadlines.
-	await _await_until(func(): return bool(_root._networking._m3.cert_verified), _step_timeout())
-	_root._handshake_elapsed = 0.0
-	_root._handshake_retries = 0
-	_root._snapshot_elapsed = 0.0   # the snapshot deadline counts from this join, not from the last one
-	_root._networking.request_handshake()
-	var arrived: bool = await _await_until(
-		func():
-			if str(_root._networking.claimed_handle) in ["", old_handle] or _root._snapshot_pending:
-				return false
-			# Under a delayed link the host's placement reaches the body a moment after the snapshot completes.
-			var p: Vector3 = _root._player.get_position()
-			return Vector2(p.x, p.z).distance_to(friend_pos) <= radius,
-		_step_timeout() * 2.0)
-	var body: Vector3 = _root._player.get_position()
-	var d: float = Vector2(body.x, body.z).distance_to(friend_pos)
-	var good: bool = arrived and d <= radius
-	_report("spawn_near_friend", verdict(good, true),
-		"near-friend" if good else "not_near-arrived%d-%dm" % [int(arrived), int(d)])
 
 ## Final step (Phase 109) — a generation record reaches the client.
 ##
@@ -2331,13 +2275,14 @@ func _await_until(predicate: Callable, timeout: float) -> bool:
 ## Host: wait until the client `pid` announces it reached step `tag` (`_announce_ready`). Steps have no
 ## barrier, so on a slow link the client can run a step well after the host; a step whose host side acts
 ## once and moves on waits here first. False when the client never came.
-func _await_client_ready(tag: String, pid: String) -> bool:
+## `or_else` (optional) is a sign that the client is past that point: it said so before this side listened.
+func _await_client_ready(tag: String, pid: String, or_else: Callable = Callable()) -> bool:
 	var ready := { "seen": false }
 	var on_intent := func(id: String, who: String) -> void:
 		if id == READY_ID_PREFIX + tag and who == pid:
 			ready["seen"] = true
 	GameBus.harvest_intent.connect(on_intent)
-	var came: bool = await _await_until(func() -> bool: return bool(ready["seen"]), _step_timeout() * 4.0)
+	var came: bool = await _await_until(func() -> bool: return bool(ready["seen"]) or (or_else.is_valid() and bool(or_else.call())), _step_timeout() * 4.0)
 	GameBus.harvest_intent.disconnect(on_intent)
 	return came
 
@@ -2389,7 +2334,12 @@ func _keepalive() -> void:
 	_last_keepalive_ms = now
 	_report_position()
 
+##
+## A failed identity step ends the run here: it prints `HARNESS aborted fail <step>`, which tells the driver to stop the
+## other side and to judge no later step.
 func _report(step: String, verdict_text: String, detail: String) -> void:
+	if _finished:
+		return   # the coroutine runs on until the process quits at the end of this frame
 	# A `fail` line is this side's assertion NOT holding, so it also decides the process's
 	# exit code (see `_finish`): the log is the cross-process channel, but the exit code is
 	# what a process check reads without parsing anything.
@@ -2398,6 +2348,9 @@ func _report(step: String, verdict_text: String, detail: String) -> void:
 	var line := format_line(step, verdict_text, str(detail).replace(" ", "_"))
 	_lines.append(line)
 	print(line)
+	if aborts_run(step, verdict_text):
+		print(format_line("aborted", "fail", step))
+		_finish()
 
 ## The client's position, reported the way the shipped client reports it (the same bus
 ## signal `PlayerSlice._broadcast_state()` uses), so the host's reach guard measures
