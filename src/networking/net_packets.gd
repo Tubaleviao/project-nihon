@@ -104,6 +104,12 @@ func send_player_healed(peer_id: int, amount: float) -> void:
 		return
 	sl._deliver(peer_id, { "type": "player_healed", "amount": amount })
 
+## Host → one peer: that peer's research of `tech_id` finished (or it learnt or discovered it). Its client only sees a
+## new status table, so this is how its tutorial learns of it (#976). Peer-scoped, like the kill below.
+func send_technology_researched(peer_id: int, tech_id: String) -> void:
+	if sl._role == sl.Role.HOST:
+		sl._deliver(peer_id, { "type": "technology_researched", "technology": tech_id })
+
 ## Host → one peer: that peer's swing killed a creature of species `creature_id` ("" when unknown). Its client
 ## resolves no rounds, so this is how its tutorial learns of the kill. Peer-scoped, never world state.
 func send_creature_killed(peer_id: int, creature_id: String) -> void:

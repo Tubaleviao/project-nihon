@@ -948,6 +948,11 @@ func _route_h2c(payload: Dictionary) -> void:
 				payload.get("contents", {}),
 				payload.get("durabilities", {})
 			)
+		"technology_researched":
+			# #976 — our own research finished on the host; only the tutorial reads it (the tree comes as own state).
+			var tech_id := str(payload.get("technology", ""))
+			if sl._role == sl.Role.CLIENT and GameData.TECHNOLOGIES.has(tech_id):
+				GameBus.tutorial_event.emit("technology_researched", { "technology": tech_id })
 		"creature_killed":
 			# Our swing killed a creature on the host; only the tutorial reads it. An unknown species is dropped to "".
 			var species := str(payload.get("creature", ""))

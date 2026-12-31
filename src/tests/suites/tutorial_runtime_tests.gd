@@ -23,6 +23,7 @@ func register() -> void:
 	_run_test("tutorial runtime: smithing researched before its step is passed when the step comes up (Phase 369)", _test_met_before_eligible)
 	_run_test("tutorial runtime: two met steps in a row both complete and an unmet step stays current (Phase 369)", _test_met_run)
 	_run_test("tutorial runtime: every trigger kind is a fact kind or listed event-only, never both (Phase 369)", _test_fact_kinds_audit)
+	_run_test("tutorial runtime: a peer's finished research reaches its own tutorial, before or after its step (#976)", _test_peer_research)
 	_run_test("tutorial runtime: a record, a pack and the stations near the player give the step facts (Phase 369)", _test_facts_of)
 
 func _fresh() -> Dictionary:
@@ -380,6 +381,70 @@ func _test_fact_kinds_audit() -> void:
 			assert_true(Rules.facts_complete(s, full), "the fact step %s can be met by facts" % s["id"])
 		else:
 			assert_false(Rules.facts_complete(s, full), "the event-only step %s is never met by facts" % s["id"])
+
+func _test_peer_research() -> void:
+	const TECH := "TechBasicCarpentry"
+	var root: Node = (load("res://src/core/game_root.gd") as GDScript).new()   # never in the tree
+	var reg := PlayerRegistry.new()
+	add_child(reg)
+	reg.set_local_player("host")
+	reg.ensure_player("p5")
+	reg._peer_ids[5] = "p5"
+	var n := NetworkingSlice.new()
+	add_child(n)
+	n._role = NetworkingSlice.Role.HOST
+	var wire := MemoryTransport.new([5, 6])
+	n.set_transport(wire)
+	root._registry = reg
+	root._networking = n
+	var w := TutorialWiring.new()
+	w.root = root
+	for who in ["p5", "p6", "host", "player"]:
+		w._on_tech_unlocked(TECH, who)
+	assert_eq(wire.outbox.size(), 1, "one notice, for the peer's own research only")
+	assert_eq(int(wire.outbox[0]["peer_id"]), 5, "to that peer")
+	var packet: Dictionary = wire.outbox[0]["payload"]
+	# The client's side: the packet is a tutorial event; an unknown technology is none.
+	n._role = NetworkingSlice.Role.CLIENT
+	var got: Array = []
+	var on_event := func(kind: String, params: Dictionary) -> void: got.append([kind, params])
+	GameBus.tutorial_event.connect(on_event)
+	n._route_h2c(packet)
+	n._route_h2c({ "type": "technology_researched", "technology": "no_such_technology" })
+	GameBus.tutorial_event.disconnect(on_event)
+	assert_eq(got, [["technology_researched", { "technology": TECH }]], "the client's tutorial hears of it")
+	# Research that ended before its step came up is read from the client's own technology table.
+	var tech := TechnologySlice.new()
+	add_child(tech)
+	var inv := InventorySlice.new()
+	add_child(inv)
+	var stations := StationSlice.new()
+	add_child(stations)
+	root._technology = tech
+	root._inventory = inv
+	root._station = stations
+	root._is_client = true
+	reg.local_player_id = ""
+	w.slice = TutorialSlice.new()
+	w.slice.path = FIXTURE
+	add_child(w.slice)
+	var before: Array = []
+	for s: Dictionary in w.slice.steps():
+		if str(s["id"]) == "research_carpentry":
+			break
+		before.append(str(s["id"]))
+	w.slice.mark_done_silently(before)
+	tech.apply_statuses({ TECH: "unlocked" })
+	root._snapshot_pending = true
+	w._facts_dirty = true
+	w.pass_met_steps()
+	assert_false(w.slice.is_done("research_carpentry"), "nothing is judged before the join snapshot")
+	root._snapshot_pending = false
+	w.pass_met_steps()
+	assert_true(w.slice.is_done("research_carpentry"), "then the step the client already meets passes")
+	for node: Node in [w.slice, tech, inv, stations, n, reg, root]:
+		node.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(FIXTURE))
 
 func _test_facts_of() -> void:
 	var rec := {

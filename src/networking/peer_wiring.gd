@@ -780,6 +780,7 @@ func apply_own_attributes(raw: Dictionary) -> void:
 func on_own_state_synced(data: Dictionary) -> void:
 	if not root._is_client:
 		return
+	root._snapshot_wiring.note_own_state(data)
 	if data.has("equipment") and data["equipment"] is Dictionary:
 		# Phase 70 — a correction that answers an action older than the newest one sent
 		# would wipe the newer item; the newer action's own reply sets the record.

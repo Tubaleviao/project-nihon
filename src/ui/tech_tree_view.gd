@@ -40,8 +40,8 @@ func _init() -> void:
 	content.draw.connect(_draw_lines)
 	visibility_changed.connect(_on_visibility_changed)
 
-## `rows`: [{ id, name, state, state_text, icon (Texture2D or null), tooltip }]. Nodes are made once
-## and updated in place, so a refresh never rebuilds the tree.
+## `rows`: [{ id, name, state, state_text, icon (Texture2D or null), tooltip, progress }], `progress` being the
+## research's 0..1 (negative or absent: no bar). Nodes are made once and updated in place, so a refresh never rebuilds the tree.
 func set_rows(rows: Array, tree_layout: Dictionary = {}) -> void:
 	layout = tree_layout if not tree_layout.is_empty() else TechTreeLayout.for_fabric()
 	states.clear()
@@ -158,8 +158,9 @@ func _make_node(id: String) -> Button:
 	state.position = Vector2(8, NODE_SIZE.y - 22)
 	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(state)
-	var bar := make_progress_bar("Progress", Vector2(NODE_SIZE.x - 12, 5))
-	bar.position = Vector2(6, NODE_SIZE.y - 7)
+	# Under the state line's descenders: 12 px text is 17 px tall, so it ends 5 px above the node's bottom edge (#976).
+	var bar := make_progress_bar("Progress", Vector2(NODE_SIZE.x - 12, 3))
+	bar.position = Vector2(6, NODE_SIZE.y - 4)
 	bar.visible = false
 	btn.add_child(bar)
 	content.add_child(btn)

@@ -499,8 +499,12 @@ func get_statuses(player_id: String = "") -> Dictionary:
 	return snap
 
 ## Phase 362 — a `get_statuses` snapshot (or the record holding one) as the owner's client is sent it: the end times
-## become the seconds left now. Every path that sends a player its own tree goes through this.
-static func wire_statuses(statuses: Dictionary) -> Dictionary:
+## become the seconds left now. Every path that sends a player its own tree goes through this. A record on disk may hold
+## anything under `technology`: what is no table is sent as an empty one.
+static func wire_statuses(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var statuses: Dictionary = raw
 	if not statuses.has(ENDS_KEY):
 		return statuses
 	var out := statuses.duplicate()
