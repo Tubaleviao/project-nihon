@@ -550,8 +550,6 @@ func _test_client_answer() -> void:
 	assert_eq(n._pending.size(), 1, "a challenge naming another host key than the hello is not signed")
 	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": "xyz" })
 	assert_eq(n._pending.size(), 1, "nor a malformed nonce")
-	n._m3.legacy_id = "player_1_1_" + "c".repeat(32)
-	n._m3.legacy_host_fp = str(host["fingerprint"])   # Phase 337: the id goes to the host that minted it
 	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
 	assert_eq(n._pending.size(), 2, "the host's own challenge is answered")
 	var proof: Dictionary = JSON.parse_string(n._pending[1]["payload"])
@@ -559,21 +557,15 @@ func _test_client_answer() -> void:
 	var sig := HostKey.hex_bytes(proof.get("signature", ""), Ed25519.SIGNATURE_BYTES)
 	assert_true(Ed25519.verify(n._m3.player_key["public_key"], JoinAuth.message(str(host["fingerprint"]), nonce, cert_hash), sig),
 		"signed over join | host fingerprint | nonce | pinned certificate hash")
-	assert_eq(str(proof.get("legacy_id", "")), n._m3.legacy_id, "carrying the old cached id once")
-	n._m3.legacy_host_fp = str(other["fingerprint"])   # Phase 337 (#863): minted by another host, so not sent to this one
-	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
-	assert_eq(str(JSON.parse_string(n._pending[2]["payload"]).get("legacy_id", "x")), "", "a proof to another host carries no legacy id")
-	n._m3.legacy_host_fp = ""   # an old cache with no fingerprint is sent nowhere
-	assert_eq(n._m3.legacy_id_for(str(host["fingerprint"])), "", "an unbound cached id goes to no host")
-	n._m3.legacy_host_fp = str(host["fingerprint"])
+	assert_false(proof.has("legacy_id"), "and no id from before player keys (#863: it is a bearer secret, and no build since records which host minted it)")
 	n._m3.cert_verified = false
 	n._route_h2c({ "type": "key_accepted" })
 	assert_false(n._m3.key_accepted, "an acceptance on a link no server_hello vouched for is ignored")
 	n._m3.cert_verified = true
 	n._route_h2c({ "type": "key_accepted" })
 	assert_true(n._m3.key_accepted, "the host's acceptance is kept")
-	assert_eq(n._pending.size(), 4, "and the join goes on at once")
-	var join: Dictionary = JSON.parse_string(n._pending[3]["payload"])
+	assert_eq(n._pending.size(), 3, "and the join goes on at once")
+	var join: Dictionary = JSON.parse_string(n._pending[2]["payload"])
 	assert_eq(str(join.get("type", "")), "join_intent", "as a join intent")
 	assert_false(join.has("claimed_id"), "that claims no id")
 	var refused: Array = []
@@ -583,18 +575,8 @@ func _test_client_answer() -> void:
 	assert_eq(refused, [], "a key still held by our last connection is not a failed join: the retry asks again")
 	n._route_h2c({ "type": "key_refused", "reason": "legacyBound" })
 	assert_eq(refused, ["menu.join.key_legacy_bound"], "a refusal reaches the client as its catalog key")
-	assert_eq(n._m3.legacy_id, "player_1_1_" + "c".repeat(32), "the cached id is kept: a host's word never deletes it")
-	# The next join to that host goes on without the legacy id; another host still gets it.
 	n._m3.key_accepted = false
-	n._role = NetworkingSlice.Role.CLIENT   # the refusal left; a new join starts
-	var before := n._pending.size()
-	n._route_h2c({ "type": "key_challenge", "host_key": (host["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
-	var again: Dictionary = JSON.parse_string(n._pending[before]["payload"])
-	assert_eq(str(again.get("legacy_id", "?")), "", "the host that refused the legacy id is not sent it again")
 	n._m3.hello_host_key = ""
-	n._route_h2c({ "type": "key_challenge", "host_key": (other["public_key"] as PackedByteArray).hex_encode(), "nonce": nonce })
-	var to_other: Dictionary = JSON.parse_string(n._pending[before + 1]["payload"])
-	assert_eq(str(to_other.get("legacy_id", "x")), "", "another host never is (Phase 337, #863)")
 	# A public-list join expects the listed key: a challenge naming another is never signed.
 	n._m3.expected_host_key = (host["public_key"] as PackedByteArray).hex_encode()
 	n._role = NetworkingSlice.Role.CLIENT

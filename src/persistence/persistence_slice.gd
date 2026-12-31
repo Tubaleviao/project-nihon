@@ -651,32 +651,6 @@ func list_player_records() -> Array:
 	return out
 
 # ---------------------------------------------------------------------------
-# Client identity cache
-# ---------------------------------------------------------------------------
-
-## The id the host last assigned to this client. A client caches it so a
-## reconnect can present it and re-bind to the same record — the record itself
-## always stays on the host.
-const CLIENT_ID_FILE := "user://identity.json"
-
-## Phase 337 (#863): the id is stored with the fingerprint of the host that minted it; `load_client_identity_host`
-## reads that fingerprint back. A cache from before that has none: it is unbound, and no host is sent the id.
-func save_client_identity(player_id: String, host_fingerprint: String = "") -> Error:
-	return _write_json(CLIENT_ID_FILE, { "player_id": player_id, "host_fp": host_fingerprint })
-
-func load_client_identity_host() -> String:
-	if not FileAccess.file_exists(CLIENT_ID_FILE):
-		return ""
-	return str(_read_json(CLIENT_ID_FILE).get("host_fp", ""))
-
-func load_client_identity() -> String:
-	# A client with no cache is the normal first-join case, not an error.
-	if not FileAccess.file_exists(CLIENT_ID_FILE):
-		return ""
-	var data := _read_json(CLIENT_ID_FILE)
-	return str(data.get("player_id", ""))
-
-# ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 

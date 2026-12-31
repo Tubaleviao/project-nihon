@@ -32,15 +32,10 @@ var player_key: Dictionary = {}
 ## Phase 364 — client: the menu's character profile ({ id, name, gender, hair, hairColor, skinColor, eyeColor, eyes }; {} for none). The join
 ## intent carries it (the host maps it to one of this account's characters there) and presents its deltas.
 var profile: Dictionary = {}
-var legacy_id: String = ""
-## Phase 337 (#863): the fingerprint of the host that minted `legacy_id`; "" (an old cache) means no host gets it.
-var legacy_host_fp: String = ""
 var key_accepted: bool = false
 ## Phase 228 — client: the host key (hex) this join expects, from the public list's signed row; "" for a typed
-## address (trust on first use). A challenge naming another key is not signed. Host fingerprints that refused our
-## legacy id (`legacyBound`): it is not sent to them again this run (a host's word never deletes the cached file).
+## address (trust on first use). A challenge naming another key is not signed.
 var expected_host_key: String = ""
-var _legacy_refused_by: Dictionary = {}
 ## Phase 228 review — host: this host's DTLS certificate (PEM) and its hash (`HostTls.cert_hash`), set by `host`.
 ## The `server_hello` carries both, signed by the host key, and a join proof signs the hash.
 var dtls_cert_pem: String = ""
@@ -1050,8 +1045,6 @@ func _route_h2c(payload: Dictionary) -> void:
 				sl.Diag.warn("[Networking] the host still holds this player's last connection — retrying")
 				return
 			sl.Diag.error("[Networking] the host refused this player's key (%s) — leaving" % reason)
-			if reason == "legacyBound" and _challenge_host_fp != "":
-				_legacy_refused_by[_challenge_host_fp] = true   # the next join to this host goes on as a new player
 			var refusal_args: Array = []
 			if reason == "banned":
 				# Phase 344 — the time left, a number off the wire, worded here in this player's locale.
@@ -1147,14 +1140,7 @@ func _answer_key_challenge(payload: Dictionary) -> void:
 	var host_fp := HostKey.fingerprint(host_pk)
 	_challenge_host_fp = host_fp
 	_deliver(1, { "type": "key_proof", "host_fp": host_fp, "nonce": nonce,
-		"signature": JoinAuth.sign(player_key, host_fp, nonce, pinned_cert_hash),   # Phase 228 review: bound to the pinned certificate
-		"legacy_id": legacy_id_for(host_fp) })
-
-## Phase 337 — the cached pre-228 id, only for the host that minted it and not after that host refused it.
-func legacy_id_for(host_fp: String) -> String:
-	if legacy_host_fp == "" or host_fp != legacy_host_fp or _legacy_refused_by.has(host_fp):
-		return ""
-	return legacy_id
+		"signature": JoinAuth.sign(player_key, host_fp, nonce, pinned_cert_hash) })   # Phase 228 review: bound to the pinned certificate
 
 ## Phase 226 — client: one action on this account's character list (`list`, `create`, or `delete` with the
 ## character's id and the name as typed). The host answers with a `roster` message.
