@@ -41,5 +41,6 @@ Pick a lock with a tool
 **Conditions:**
 - Success opens it once
 - Failure can break the tool, and the owner is told
+- One lock grants at most locks.xpCap Lockpicking XP in all, and none to a player whose key placed it
 
 

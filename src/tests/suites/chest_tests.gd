@@ -22,6 +22,9 @@ func register() -> void:
 	_run_test("chest: put and take move items between the pack and the chest, within reach and capacity", _test_put_take)
 	_run_test("chest: a harder lock takes longer to pick and to break", _test_harder_lock)
 	_run_test("chest: a finished pick opens it once, grants Lockpicking, and tells the owner", _test_pick)
+	_run_test("chest (396): one lock teaches up to its cap, over a restart and a re-placing", _test_lock_xp_cap)
+	_run_test("chest (396): a lock placed by the picker's own key teaches nothing", _test_lock_xp_own_key)
+	_run_test("chest (396): the XP remembered for placers is bounded and sanitized", _test_lock_xp_bounded)
 	_run_test("chest: a failed pick can break the lockpick, and needs a lockpick at all", _test_pick_fails)
 	_run_test("chest: a broken chest spills everything it held for anyone, and the station goes", _test_break_spills)
 	_run_test("chest: chests and doors save and load, malformed entries and lost stations dropped", _test_persistence)
@@ -287,6 +290,90 @@ func _test_pick() -> void:
 	assert_eq(c.start_pick("p1", "s1"), "not_locked", "an owner has nothing to pick")
 	GameBus.system_message.disconnect(cb)
 	_free_rig(r)
+
+## Pick `id` as `pid` to the end; the Lockpicking XP it paid. The lock is shut again after.
+func _pick_xp(r: Dictionary, pid: String, id: String) -> int:
+	var c: ChestSlice = r["c"]
+	var before := int(r["reg"].get_skill_xp(pid, "Lockpicking"))
+	assert_eq(c.start_pick(pid, id), "", "%s picks %s" % [pid, id])
+	c.tick(c.pick_seconds_left(pid) + 0.01)
+	assert_true(c.may_open(pid, id), "it opens, whatever it teaches")
+	c.open(pid, id)
+	c.close(pid)
+	return int(r["reg"].get_skill_xp(pid, "Lockpicking")) - before
+
+func _test_lock_xp_cap() -> void:
+	var r := _rig()
+	var c: ChestSlice = r["c"]
+	var cap := ChestRules.xp_cap()
+	var per := int(WorkSkills.row("lockpick")["xp"])
+	c.register("s1", _chest(), AT, "p1")
+	_give(r, "p3", "Lockpick", 1)
+	_give(r, "p4", "Lockpick", 1)
+	assert_true(cap >= per, "a lock teaches at least one pick")
+	var got := 0
+	for i in ceili(float(cap) / per):
+		got += _pick_xp(r, "p3", "s1")
+	assert_eq(got, cap, "one lock pays its cap")
+	assert_eq(_pick_xp(r, "p3", "s1"), 0, "and then nothing")
+	assert_eq(_pick_xp(r, "p4", "s1"), 0, "to anyone: a second alt does not renew it")
+	# A restart does not either.
+	var saved: Variant = JSON.parse_string(JSON.stringify(c.to_data()))
+	c.from_data(saved)
+	assert_eq(_pick_xp(r, "p3", "s1"), 0, "the tally survives a save and load")
+	# Nor does taking the chest down and placing it again, across another restart.
+	c.forget("s1")
+	c.from_data(JSON.parse_string(JSON.stringify(c.to_data())))
+	c.register("s2", _chest(), AT, "p1")
+	assert_eq(_pick_xp(r, "p3", "s2"), 0, "the same placer's next chest starts where the last one ended")
+	c.register("s3", _chest(), AT + Vector3(2, 0, 0), "p1")
+	assert_eq(_pick_xp(r, "p3", "s3"), per, "a second chest standing beside it is a lock of its own")
+	# A row that does not divide the cap pays the rest, never more.
+	c.get_lock("s3")["xp"] = cap - 1
+	assert_eq(_pick_xp(r, "p3", "s3"), 1, "the last pick pays only what is left")
+	_free_rig(r)
+
+func _test_lock_xp_own_key() -> void:
+	var r := _rig()
+	var c: ChestSlice = r["c"]
+	var reg: PlayerRegistry = r["reg"]
+	# p1 and p3 are two characters of one player; the clan is p1's and p2's, so p3 is an outsider to its chests.
+	assert_true(reg.roster.add_character("p1", "p1") and reg.roster.add_character("p1", "p3"), "two characters of one account")
+	assert_true(reg.roster.set_key("p1", "ed25519:" + "ab".repeat(32)), "bound to one key")
+	for p in ["p3", "p4"]:
+		_give(r, p, "Lockpick", 1)
+	c.register("s1", _chest(), AT, "p1")
+	assert_eq(_pick_xp(r, "p3", "s1"), 0, "another character of the placer's key learns nothing")
+	assert_true(_pick_xp(r, "p4", "s1") > 0, "somebody else does")
+	# For the clan: the placer is still known, and a load keeps them.
+	c.build_mode_of = func(_pid: String) -> String: return "clan"
+	c.register("s2", _chest(), AT + Vector3(2, 0, 0), "p1")
+	assert_eq(str(c.get_lock("s2")["kind"]), "clan", "a clan chest")
+	c.from_data(JSON.parse_string(JSON.stringify(c.to_data())))
+	assert_eq(_pick_xp(r, "p3", "s2"), 0, "a clan's chest placed by the same key neither, after a load too")
+	# A chest from before the placer was kept names its owner.
+	var old := c.to_data()
+	for k in ["by", "xp"]:
+		old["locks"]["s1"].erase(k)
+	old.erase("paid")
+	c.from_data(old)
+	assert_eq(_pick_xp(r, "p3", "s1"), 0, "an older save's private chest is judged by its owner")
+	assert_false(str(c.view("p1")).contains("ed25519"), "and no client is told whose key placed it")
+	_free_rig(r)
+
+func _test_lock_xp_bounded() -> void:
+	var c := ChestSlice.new()
+	for i in ChestSlice.MAX_PAID:
+		c._remember_paid("id_%d" % i, 10 + i)
+	c._remember_paid("late", 20)
+	assert_eq(c._paid.size(), ChestSlice.MAX_PAID, "the placers remembered are bounded")
+	assert_false(c._paid.has("id_0"), "the one with the least paid goes")
+	assert_true(c._paid.has("late"), "not the newest")
+	c._remember_paid("late", -20)
+	assert_false(c._paid.has("late"), "one with nothing left is not kept")
+	c.from_data({ "locks": {}, "paid": { "a": "x", "b": -5, "c": 1e300, "d": 15 } })
+	assert_eq(c._paid.keys(), ["c", "d"], "only sound amounts load")
+	c.free()
 
 func _test_pick_fails() -> void:
 	var r := _rig()

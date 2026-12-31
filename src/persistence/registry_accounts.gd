@@ -217,6 +217,17 @@ func account_of(character_id: String) -> String:
 	var account: String = reg.roster.account_of(character_id)
 	return account if account != "" else character_id
 
+## Phase 396 — who `character_id`'s player is, in a form that outlives the character: the player key its account is bound
+## to, or the account for one with no key.
+func identity_of(character_id: String) -> String:
+	var account := account_of(character_id)
+	var fp: String = reg.roster.key_of(account)
+	return fp if fp != "" else account
+
+## Whether `identity` (an `identity_of` answer, maybe from before the account had a key) is `character_id`'s player.
+func is_identity(character_id: String, identity: String) -> bool:
+	return identity != "" and (identity == identity_of(character_id) or identity == account_of(character_id))
+
 ## Whether a connection may enter as `account` by its id: an account no key is bound to (Phase 228), an account this server knows (a pre-Phase-226 player record is
 ## adopted as one, `migrateSave`: its id becomes the account's first character), not this machine's own
 ## player's, not merely a later character's id, and with none of its characters in the world right now.

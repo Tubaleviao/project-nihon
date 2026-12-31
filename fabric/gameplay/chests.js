@@ -17,6 +17,8 @@ const { defineEntity } = require('@newel/core')
 //             shortened by (1 − `skillSpeedup` × Lockpicking level / levelCap); a failed pick breaks the tool
 //             with `breakChance` / difficulty… capped at 1, and the owner is told. A pick needs an item that can do
 //             `work` (Phase 208, the Lockpick; Phase 296: Equipment.workTraits.pickLock).
+//             `xpCap` (Phase 396) is the Lockpicking XP one lock teaches in all, whoever picks it, like the combat
+//             block's maxHitsPerTarget: it never refills. A lock placed by the picker's own player key teaches nothing.
 const CHESTS_AND_DOORS = {
   accessModes: ['owner', 'clan', 'everyone'],
   defaultMode: 'owner',
@@ -34,6 +36,7 @@ const CHESTS_AND_DOORS = {
     skillSpeedup: 0.6,
     breakChance: 0.3,
     work: 'pickLock',
+    xpCap: 45,
   },
 }
 
@@ -46,11 +49,13 @@ function chestsRefs() {
   const tagged = (table, tag) => Object.entries(table).filter(([, e]) => e && (e.tags || []).includes(tag)).map(([k]) => k)
   const items = require('./items')
   const { clan } = require('./clan').clanData()
+  const { WORK } = require('./work')
   return {
     materials: tagged(require('../world/materials'), 'material'),
     technologies: tagged(require('./technology'), 'technology'),
     clanPermissions: Object.keys(clan.roles[clan.founderRole]),
     stationItems: tagged(items, 'station'),
+    pickXp: WORK.lockpick.xp,
     itemWorks: [...new Set(Object.values(items).flatMap((e) => Object.keys((e && e.fields && e.fields.works && e.fields.works.defaultValue) || {})))],
   }
 }
@@ -93,6 +98,7 @@ function chestsProblems(d, refs) {
   if (!isNum(l.skillSpeedup) || l.skillSpeedup < 0 || l.skillSpeedup >= 1) p.push('ChestsAndDoors.locks.skillSpeedup must be in [0, 1): no lock opens instantly')
   if (!isNum(l.breakChance) || l.breakChance < 0 || l.breakChance > 1) p.push('ChestsAndDoors.locks.breakChance must be in [0, 1]')
   if (!(refs.itemWorks || []).includes(l.work)) p.push(`ChestsAndDoors.locks.work "${l.work}" is no item's work: no lock could be picked`)
+  if (!Number.isInteger(l.xpCap) || l.xpCap < refs.pickXp) p.push(`ChestsAndDoors.locks.xpCap must be an integer >= the XP of one pick (${refs.pickXp}): a lock teaches, but only so much`)
   return p
 }
 
@@ -124,7 +130,8 @@ const ChestsAndDoors = defineEntity({
     },
     pick: {
       description: 'Pick a lock with a tool',
-      rules: ['Success opens it once', 'Failure can break the tool, and the owner is told'],
+      rules: ['Success opens it once', 'Failure can break the tool, and the owner is told',
+        'One lock grants at most locks.xpCap Lockpicking XP in all, and none to a player whose key placed it'],
       auth: { roles: ['maintainer'] },
     },
   },

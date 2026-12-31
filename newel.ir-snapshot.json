@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:68f30db9b8d0a41cfcaf569dc5cbb54ae2d65cd3a13d7b9f00fdf5336a3e2e3c",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -52556,7 +52556,8 @@
                 "pickSeconds": 6,
                 "skillSpeedup": 0.6,
                 "breakChance": 0.3,
-                "work": "pickLock"
+                "work": "pickLock",
+                "xpCap": 45
               }
             }
           }
@@ -52592,7 +52593,8 @@
             "description": "Pick a lock with a tool",
             "rules": [
               "Success opens it once",
-              "Failure can break the tool, and the owner is told"
+              "Failure can break the tool, and the owner is told",
+              "One lock grants at most locks.xpCap Lockpicking XP in all, and none to a player whose key placed it"
             ],
             "auth": {
               "roles": [
