@@ -1403,23 +1403,19 @@ func _test_asset_creature_roster_placeholders() -> void:
 			for clip in ["idle", "walk", "run", "fall", "land", "attack", "death"]:
 				assert_true(lib.has_animation(clip), "%s clip %s" % [entity, clip])
 
-## Issue #325: the item meshes with art each have a static placeholder (one textured box under the
-## triangle budget) and three sheets at the art's size.
+## Issue #325: every item mesh the public manifest lists has a static placeholder and three sheets of one size. Issue
+## 1014: the list is the manifest's, so a new item cannot be left out; `tools/gen_placeholder.py --check` holds each sheet
+## to the art's size.
 func _test_asset_item_mesh_placeholders() -> void:
-	var items := {"CarpenterAxe": 64, "FerritePick": 64, "FerriteShortSword": 32, "FerriteShield": 64,
-		"FerriteHelmet": 64, "VeilsteelLongsword": 64, "VeilsteelPick": 64, "VoiditeEdge": 32,
-		"AethermiteBow": 64,
-		"SkinningKnife": 32, "BoneSaw": 32, "VeilsteelChestplate": 64, "DuskfiberCloak": 64,
-		# Issue #942 and Phase 341.
-		"ChestnutHairDye": 32, "DuskHairDye": 32, "EmberHairDye": 32, "FrostHairDye": 32, "GoldHairDye": 32,
-		"NightHairDye": 32, "RiverTrout": 32, "LakeCarp": 32, "SeaMackerel": 32, "CookedFish": 32,
-		"Scissors": 32, "BlueprintRecipeStylistBench": 32, "WoodenRod": 64, "StylistBench": 64,
-		# Phase 338.
-		"StoneHoe": 64, "SunwheatSeeds": 32, "MarrowrootSeeds": 32, "DuskbeanSeeds": 32, "Sunwheat": 32, "Marrowroot": 32, "Duskbean": 32}
+	# The ground variants wear their item's sheets.
+	var no_sheet := ["Branch_v1", "Branch_v2", "LooseStone_v1", "LooseStone_v2"]
+	var public: Dictionary = AssetOverlay._read_manifest("res://assets/manifest.json")
+	var items: Array = (public["meshes"] as Dictionary).keys().filter(func(k: String) -> bool: return k.begins_with("models/items/")) \
+		.map(func(k: String) -> String: return k.get_file().get_slice(".", 0))
+	for item: String in ["Boat", "Raft", "FerriteNails", "BookTechBoatbuilding", "StoneHoe"] + no_sheet:
+		assert_true(items.has(item), "%s mesh listed" % item)
 	for item: String in items:
-		var size: int = items[item]
 		var mkey := "models/items/%s.glb.raw" % item
-		assert_true(AssetOverlay.has_key("meshes", mkey), "%s mesh listed" % item)
 		var root := AssetOverlay.load_rig_scene(mkey)
 		assert_true(root != null, "%s parses into a scene" % item)
 		if root != null:
@@ -1427,13 +1423,18 @@ func _test_asset_item_mesh_placeholders() -> void:
 			_collect_mesh_instances(root, parts)
 			assert_true(parts.size() > 0, "%s has a mesh" % item)
 			root.free()
+		if no_sheet.has(item):
+			continue
+		var size := 0
 		for suffix in ["", "_channel", "_color_mask"]:
 			var tkey := "textures/items/%s%s.png.raw" % [item, suffix]
-			assert_true(AssetOverlay.has_key("textures", tkey), "manifest lists %s" % tkey)
+			assert_true((public["textures"] as Dictionary).has(tkey), "manifest lists %s" % tkey)
 			var img := Image.new()
 			var err := img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/" + tkey))
 			assert_eq(err, OK, "%s decodes as PNG" % tkey)
 			if err == OK:
+				size = img.get_width() if size == 0 else size
+				assert_true(size in [32, 64, 128], "%s is %d wide" % [tkey, size])
 				assert_eq(img.get_size(), Vector2i(size, size), "%s is %dx%d" % [tkey, size, size])
 
 func _test_asset_missing_model_falls_back() -> void:
