@@ -388,11 +388,26 @@ static func head_ratio(props: Dictionary) -> float:
 ## Phase 379 — the head ratio of a creation body (`chibi_body_m`), from the presets as the fabric says now, so every
 ## view and every saved character draws that size. It is the mean over the genders: the rig bodies do not apply a
 ## preset's `height`, so a per-preset ratio would draw the taller preset with the smaller head and the shorter figure.
-## 0 when no preset wears the body.
+## 0 when no preset wears the body. Every avatar build asks, so the answers are kept for as long as the loaded fabric data
+## is the same.
 static func body_head_ratio(body: String) -> float:
 	var d := data()
 	if d == null or body == "":
 		return 0.0
+	if _ratios_of != d:
+		_ratios_of = d
+		_ratios = {}
+	if not _ratios.has(body):
+		_ratios[body] = _mean_head_ratio(d, body)
+	return _ratios[body]
+
+
+## body -> its head ratio, and the creation data they were read from.
+static var _ratios: Dictionary = {}
+static var _ratios_of: Resource = null
+
+
+static func _mean_head_ratio(d: Resource, body: String) -> float:
 	var sum := 0.0
 	var count := 0
 	var worn := false

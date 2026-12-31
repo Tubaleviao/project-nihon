@@ -14,6 +14,8 @@ var _sl: Node
 var _hint: Label
 var _styles: HBoxContainer
 var _colors: HBoxContainer
+## Section heading Label -> its catalog key.
+var _headings: Dictionary = {}
 ## What the last redraw showed (bench in reach, hair, colour): `_process` redraws when it changes.
 var _shown_sig: Array = []
 
@@ -25,20 +27,29 @@ func setup(sl: Node) -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size = Vector2(420, 0)
 	add_child(_hint)
-	var sl_label := Label.new()
-	sl_label.text = I18n.t("ui.barber_styles")
-	add_child(sl_label)
+	_add_heading("ui.barber_styles")
 	_styles = HBoxContainer.new()
 	_styles.name = "BarberStyles"
 	add_child(_styles)
-	var cl_label := Label.new()
-	cl_label.text = I18n.t("ui.barber_colors")
-	add_child(cl_label)
+	_add_heading("ui.barber_colors")
 	_colors = HBoxContainer.new()
 	_colors.name = "BarberColors"
 	add_child(_colors)
 	visibility_changed.connect(refresh)
 	GameBus.inventory_changed.connect(_on_inventory_changed)
+	GameBus.locale_changed.connect(_on_locale_changed)
+	refresh()
+
+func _add_heading(key: String) -> void:
+	var heading := Label.new()
+	heading.text = I18n.t(key)
+	add_child(heading)
+	_headings[heading] = key
+
+## The language changed: the two headings, and the hint, which `refresh` writes.
+func _on_locale_changed(_locale: String) -> void:
+	for heading: Label in _headings:
+		heading.text = I18n.t(_headings[heading])
 	refresh()
 
 func _signature() -> Array:
@@ -56,8 +67,12 @@ func _on_inventory_changed() -> void:
 		refresh()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and GameBus.inventory_changed.is_connected(_on_inventory_changed):
+	if what != NOTIFICATION_PREDELETE:
+		return
+	if GameBus.inventory_changed.is_connected(_on_inventory_changed):
 		GameBus.inventory_changed.disconnect(_on_inventory_changed)
+	if GameBus.locale_changed.is_connected(_on_locale_changed):
+		GameBus.locale_changed.disconnect(_on_locale_changed)
 
 ## Whether a Stylist Bench is within the host's reach of this player (the host decides again).
 func bench_in_reach() -> bool:

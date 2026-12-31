@@ -177,6 +177,14 @@ func _test_head_ratio() -> void:
 	var adult: Dictionary = cs._normalize_proportions(GameData.APPEARANCES["TravellerHuman"].get("proportions"))
 	assert_true(CreationRules.head_ratio(adult) < float(bounds["min"]), "an adult traveller is not chibi")
 	assert_eq(CreationRules.body_head_ratio("no_such_body"), 0.0, "a body no preset wears has no ratio")
+	# #1027 — worked out once per load of the fabric data, not once per avatar.
+	var body := str(CreationRules.preset(str(d.get("genders").keys()[0])).get("body"))
+	var asked := CreationRules.body_head_ratio(body)
+	assert_eq(CreationRules._ratios.get(body), asked, "the answer is kept")
+	CreationRules._ratios[body] = 0.5
+	assert_eq(CreationRules.body_head_ratio(body), 0.5, "and used for the next avatar")
+	CreationRules._ratios_of = null
+	assert_eq(CreationRules.body_head_ratio(body), asked, "new data is read again")
 	assert_eq(CreationRules.head_fit(0.0, 0.7, 0.4, 0.4), 1.0, "and its head keeps its own size")
 	assert_eq(CreationRules.head_fit(0.9, 0.7, 0.1, 0.4), 1.0, "a mesh that cannot reach the ratio keeps its size")
 	cs.free()

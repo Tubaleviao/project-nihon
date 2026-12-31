@@ -120,7 +120,7 @@ static func _fit_head(skeleton: Skeleton3D, mesh: Mesh, body: String) -> float:
 
 ## Phase 379 — the far billboard is as tall as the rig it stands in for, not as the procedural landmarks. A rig
 ## without its own head keeps the landmark size. The billboard ignores node scale, so the quad itself is resized.
-static func _fit_impostor(ch: Node, rig_scene: Node3D, impostor: MeshInstance3D) -> void:
+static func fit_impostor(ch: Node, rig_scene: Node3D, impostor: MeshInstance3D) -> void:
 	var head := rig_scene.find_child(HEAD_NODE, true, false) as MeshInstance3D
 	if head == null or impostor == null:
 		return
@@ -289,7 +289,7 @@ static func build(ch: Node, instance_id: String, appearance: Dictionary) -> Dict
 			(child as Node3D).visible = false
 	root.add_child(scene)
 	dress(ch, scene, appearance)
-	_fit_impostor(ch, scene, impostor as MeshInstance3D)
+	fit_impostor(ch, scene, impostor as MeshInstance3D)
 	RigTree.prepare_library(player)
 	if player.has_animation(IDLE_CLIP):
 		player.play(IDLE_CLIP)
