@@ -53,14 +53,14 @@ func write_pair(a: String, la: Array, b: String, lb: Array) -> bool:
 func is_loaded(party: String) -> bool:
 	return _loaded(party)
 
-## The character still exists: its record is loaded or on disk (a stat, never the index: a character deleted since
+## The character still exists: its record is loaded, or on disk or about to be (a stat, never the index: a character deleted since
 ## it was indexed must read as gone).
 func has_record(party: String) -> bool:
 	if party == "":
 		return false
 	if _loaded(party):
 		return true
-	return persistence != null and is_instance_valid(persistence) and FileAccess.file_exists(persistence.player_path(party))
+	return persistence != null and is_instance_valid(persistence) and bool(persistence.has_player_record(party))
 
 func last_seen(party: String) -> float:
 	if party == "" or is_online(party):

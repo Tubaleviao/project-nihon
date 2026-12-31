@@ -17,7 +17,8 @@ func register() -> void:
 	_run_test("disconnect save: an interrupted job is rolled back on both records at the next boot", _test_interrupted)
 	_run_test("disconnect save: after a hand-over both sides are on disk; without one only the player's record", _test_handover)
 	_run_test("disconnect save: a trade, a chest move and a market deal are hand-overs; a failed save keeps them", _test_what_counts)
-	_run_test("disconnect save: a hand-over departure inside the rate-limit window writes only its own record", _test_departing_rate_limit)
+	_run_test("disconnect save: a hand-over departure inside the rate-limit window waits for one whole save", _test_departing_rate_limit)
+	_run_test("disconnect save: a waiting record gives way to every newer write of its player", _test_held_order)
 
 func _store(name: String) -> PersistenceSlice:
 	var s := PersistenceSlice.new()
@@ -95,15 +96,20 @@ func _test_interrupted() -> void:
 class Wiring extends PersistenceWiringScript:
 	var chest := 0
 	var full := 0
+	var online := [A, B]
 	func save_everything(_incremental: bool) -> void:
 		full += 1
-		_handovers.clear()
 		var players := {}
 		for pid in [A, B]:
 			players[pid] = root._registry.get_player_data(pid)
-		var err: int = root._persistence.write_job({ "world": { "chests": { "ore": chest } }, "incremental": false, "players": players, "gen": root._persistence.next_player_gen() })
+			if not online.has(pid):
+				players.erase(pid)
+		var err: int = root._persistence.write_job(departures_into({ "world": { "chests": { "ore": chest } }, "incremental": false, "players": players, "gen": root._persistence.next_player_gen() }))
 		if err != OK:
 			_handovers["*"] = true
+			root._persistence.write_held()
+		else:
+			root._persistence.settle_held(int(root._save_summary["gen"]))
 	func flush_save() -> void:
 		pass
 
@@ -153,10 +159,59 @@ func _test_departing_rate_limit() -> void:
 	w._on_trade_completed({ "parties": [A, B] })
 	w.save_departing(A)
 	assert_eq(w.full, 2, "a first hand-over departure saves everything")
+	var s: PersistenceSlice = r["s"]
+	r["reg"].get_inventory(A).consume_items({ ITEM: 4 })
+	r["reg"].get_inventory(B).add_item(ITEM, 4)
 	w._on_trade_completed({ "parties": [A, B] })
-	w.save_departing(A)
-	assert_eq(w.full, 2, "a second one inside the window writes only its own record")
+	w.save_departing(B)
+	w.online = [A]
+	assert_eq(w.full, 2, "a second one inside the window saves nothing yet")
+	var boot := PersistenceSlice.new()   # what a crash now would leave
+	add_child(boot)
+	boot.server_save_dir = s.server_save_dir
+	assert_eq([_ore(boot, A), maxi(_ore(boot, B), 0)], [10, 0], "a crash here takes the trade back from both sides")
+	assert_eq(_ore(s, B), 4, "while a reconnect reads the record that waits")
+	assert_true(B in s.list_player_records() and s.has_player_record(B), "and it counts as the player's record")
+	w._tick_departing_save(w._last_departing_save_ms + w.DEPARTING_SAVE_MIN_MS - 1)
+	assert_eq(w.full, 2, "nothing before the window ends")
+	w._tick_departing_save(w._last_departing_save_ms + w.DEPARTING_SAVE_MIN_MS)
+	assert_eq([_ore(boot, A), _ore(boot, B)], [6, 4], "then both sides land together, the player who left included")
+	assert_true(s._held.is_empty(), "and nothing waits any more")
+	w._tick_departing_save(w._last_departing_save_ms + w.DEPARTING_SAVE_MIN_MS * 9)
+	assert_eq(w.full, 3, "one save, not one per tick")
+	# A save that fails writes the waiting record alone: a copy of the leaving player beats none.
+	w._last_departing_save_ms = Time.get_ticks_msec()
+	r["reg"].get_inventory(B).add_item(ITEM, 3)
+	w.note_handover(B)
+	w.save_departing(B)
+	s.fault = func(at: String) -> bool: return at == "world_rename"
+	w._tick_departing_save(w._last_departing_save_ms + w.DEPARTING_SAVE_MIN_MS)
+	s.fault = Callable()
+	assert_eq(_ore(boot, B), 7, "a failed save still writes the player who left")
+	assert_true(s._held.is_empty() and w._handovers.has("*"), "and the next save is known to be owed")
+	boot.free()
 	_drop_rig(r)
+
+## A held record gives way to every newer write of its player, and to none that is older.
+func _test_held_order() -> void:
+	var s := _store("held")
+	s.save_player(A, _rec(1))
+	s.hold_player(A, _rec(2))
+	var gen := s.next_player_gen()
+	s.hold_player(B, _rec(5))
+	assert_eq(s.write_job({ "world": {}, "players": { A: _rec(2) }, "gen": gen }), OK, "a job collected between two departures")
+	s.settle_held(gen)
+	assert_eq([_ore(s, A), _ore(s, B), s._held.keys()], [2, 5, [B]], "settles only what it carried")
+	s.save_player(B, _rec(6))
+	assert_true(s._held.is_empty() and _ore(s, B) == 6, "the player's own later save replaces it")
+	s.hold_player(A, _rec(9))
+	s.delete_player(A)
+	assert_true(s.load_player(A).is_empty() and not s.has_player_record(A), "a deleted character is not kept waiting")
+	s.hold_player(A, _rec(3))
+	s.save_players_together({ A: _rec(4) })
+	assert_true(s._held.is_empty() and _ore(s, A) == 4, "a friend write replaces it too")
+	assert_false(s.hold_player("../x", _rec(1)), "an id that is no file name is refused")
+	s.free()
 
 func _test_what_counts() -> void:
 	var r := _rig("counts")
