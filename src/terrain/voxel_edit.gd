@@ -842,9 +842,13 @@ func _compact_ops(tile: Vector2i) -> Array:
 ## defaulting an unrecognized or corrupt op to `remove` turns a damaged save into
 ## silent terrain damage, while a dropped op is inert — the only safe reading of an
 ## op this version does not understand.
+##
+## A height that is not a number (a numeric string counts as one) or is outside the world drops the tile's run edits as a
+## whole, its depletions kept: a compacted log is the natural runs removed and the resolved ones added back, so without
+## one `add` the rest carves the column to bedrock.
 func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
 	var out: Array = []
-	var dropped := 0
+	var bad: Variant = null   # the first run edit whose height cannot be used
 	for op in ops:
 		if not (op is Dictionary):
 			continue
@@ -854,20 +858,21 @@ func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
 			# Phase 43 — a vein depletion record (see `_record_depletion`). Kept only when it
 			# names a vein and a non-negative count; it never touches the runs.
 			var vein_id := str(o.get("vein", ""))
-			var taken := int(o.get("taken", -1))
+			var taken: int = s.RegionStore.taken_of(o)
 			if vein_id != "" and taken >= 0:
 				out.append({ "op": "deplete", "vein": vein_id, "taken": taken })
 			continue
 		if kind != "add" and kind != "remove":
 			continue
-		if not VoxelConsts.edit_height_ok(o.get("bottom", 0.0)) or not VoxelConsts.edit_height_ok(o.get("top", 0.0)):
-			dropped += 1   # Phase 398
-			continue
 		var entry := {
 			"op":     kind,
-			"bottom": float(o.get("bottom", 0.0)),
-			"top":    float(o.get("top", 0.0)),
+			"bottom": s.RegionStore.legacy_height_of(o.get("bottom", 0.0)),
+			"top":    s.RegionStore.legacy_height_of(o.get("top", 0.0)),
 		}
+		if is_nan(entry["bottom"]) or is_nan(entry["top"]):   # Phase 398
+			if bad == null:
+				bad = o
+			continue
 		if kind == "add":
 			entry["material"] = str(o.get("material", ""))
 			# Phase 301 — a fill names the loose natural material it added (`VoxelShape.taggable`: what a fill spends or a
@@ -877,8 +882,10 @@ func _normalise_ops(ops: Array, tile_key: String = "") -> Array:
 					and VoxelShape.taggable().has(fill):
 				entry["fill"] = fill
 		out.append(entry)
-	if dropped > 0:
-		s.Diag.warn("VoxelSlice: %d edit(s) of tile '%s' name a height outside the world — dropped" % [dropped, tile_key])
+	if bad != null:
+		s.Diag.warn("VoxelSlice: the edits of tile '%s' are dropped: one names a height that is unreadable or outside the world (%s)"
+			% [tile_key, str(bad).left(80)])
+		out = out.filter(func(op: Dictionary) -> bool: return op["op"] == "deplete")
 	return out
 
 ## Apply a block edit's terrain mutation (tile resolution + run edit + chunk
@@ -926,6 +933,9 @@ func _apply_edit(action: String, position: Vector3, normal: Vector3, material: S
 		# Phase 212 — a settlement structure's column span (`place_structure_blocks`): `position` is the middle of
 		# the tile at the span's bottom (as the host's op has it), `normal.y` its height in whole steps, clamped
 		# under the build ceiling.
+		# Clamping turns NaN into a column from bedrock to the ceiling, so the heights are checked first (Phase 398).
+		if not position.is_finite() or not VoxelConsts.edit_height_ok(position.y) or not VoxelConsts.edit_height_ok(position.y + normal.y):
+			return { "applied": false }
 		var t := Vector2i(floori(position.x / s.TILE_SIZE), floori(position.z / s.TILE_SIZE))
 		var bottom := maxf(position.y, s.BEDROCK_DEPTH)
 		var top := minf(bottom + maxf(1.0, roundf(normal.y / s.STEP_HEIGHT)) * s.STEP_HEIGHT, s.build_ceiling())

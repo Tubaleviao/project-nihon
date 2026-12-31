@@ -726,11 +726,41 @@ func _test_native_no_fused_math() -> void:
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load("res://native/nihon_native.gdextension"), OK, "the extension file reads")
 	var ci := FileAccess.get_file_as_string("res://.github/workflows/ci.yml")
-	var arm_job := RegEx.create_from_string("(?m)^[^#\\n]*ubuntu-24\\.04-arm")
 	var mac_runner := RegEx.create_from_string("(?m)^[^#\\n]*\\bmacos-")
 	var release := FileAccess.get_file_as_string("res://.github/workflows/release.yml")
 	for key in cfg.get_section_keys("libraries"):
 		# A key that names no x86 covers arm64 too. The one exception: the macOS keys, while no workflow builds macOS.
 		if key.contains("x86") or (key.begins_with("macos") and mac_runner.search(ci) == null and mac_runner.search(release) == null):
 			continue
-		assert_true(arm_job.search(ci) != null, "%s has a parity job" % key)
+		assert_true(has_parity_job(ci, key.get_slice(".", 0)), "%s has a parity job" % key)
+	assert_true(has_parity_job(ci.replace("ubuntu-latest", "ubuntu-24.04-arm"), "linux"), "the x86 parity job, moved to an arm runner, is what the guard looks for")
+	var job := "jobs:\n  parity:\n    runs-on: %s\n    steps:\n      - run: |\n          godot --headless -- --run-tests%s\n  other:\n    runs-on: ubuntu-latest\n"
+	assert_true(has_parity_job(job % ["ubuntu-24.04-arm", " --expect-native"], "linux"), "the whole suite with the native builder is parity")
+	assert_true(has_parity_job(job % ["ubuntu-24.04-arm", " --expect-native --test-filter=native:"], "linux"), "and so are its native tests alone")
+	assert_true(has_parity_job(job % ["windows-11-arm", " --expect-native"], "windows"), "on the library's own platform")
+	assert_true(has_parity_job(job % ["macos-15", " --expect-native"], "macos"), "macOS runners are arm")
+	assert_false(has_parity_job(job % ["ubuntu-24.04-arm", " --expect-native"], "windows"), "a Linux job proves nothing of the Windows library")
+	assert_false(has_parity_job(job % ["ubuntu-24.04-arm", " --expect-native --test-filter=worldgen"], "linux"), "other tests are not parity")
+	assert_false(has_parity_job(job % ["ubuntu-24.04-arm", ""], "linux"), "without --expect-native the run may use the GDScript builder")
+	assert_false(has_parity_job(job % ["ubuntu-latest   # ubuntu-24.04-arm", " --expect-native"], "linux"), "a comment names no runner")
+	assert_false(has_parity_job(job.replace("runs-on: ubuntu-latest", "runs-on: ubuntu-24.04-arm") % ["ubuntu-latest", " --expect-native"], "linux"),
+		"the runner and the tests have to be the same job's")
+
+## True when a job of the workflow text `yaml` runs on an arm64 runner of `platform` (`runs-on` or a matrix value) and
+## there runs the suite's `native:` tests, or the whole suite, with the native builder required.
+static func has_parity_job(yaml: String, platform: String) -> bool:
+	var runner: String = { "linux": "\\bubuntu-[0-9.]+-arm\\b", "windows": "\\bwindows-[0-9]+-arm\\b", "macos": "\\bmacos-" }.get(platform, "")
+	if runner == "":
+		return false
+	var code := RegEx.create_from_string("(?m)(^|[ \\t])#.*$").sub(yaml, "", true)
+	var starts := RegEx.create_from_string("(?m)^  [A-Za-z0-9_-]+:[ \\t]*$").search_all(code)
+	for i in starts.size():
+		var end: int = starts[i + 1].get_start() if i + 1 < starts.size() else code.length()
+		var body := code.substr(starts[i].get_start(), end - starts[i].get_start())
+		if RegEx.create_from_string(runner).search(body) == null:
+			continue
+		for line in body.replace("\\\n", " ").split("\n"):
+			if line.contains("--run-tests") and line.contains("--expect-native") \
+					and (not line.contains("--test-filter") or RegEx.create_from_string("--test-filter=.?native:").search(line) != null):
+				return true
+	return false
