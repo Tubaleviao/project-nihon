@@ -374,16 +374,16 @@ func _test_wired() -> void:
 	root._mount_wiring.root = root
 	root._carcass_wiring.root = root
 	root._vehicle_wiring.root = root
-	var roads: RefCounted = root._road_wiring
-	roads.root = root
-	roads._connect_all()
-	assert_eq(n._m2.motion.places_of, roads.places_of, "the wiring gives the guard the host's places")
+	var wiring: RefCounted = root._motion_wiring
+	wiring.root = root
+	wiring._connect_all()
+	assert_eq(n._m2.motion.places_of, wiring.places_of, "the wiring gives the guard the host's places")
 	n._m2.motion.note_joined(PEER, Vector3(7.0, 2.0, 7.0))
-	assert_eq(roads.places_of(PEER), [], "a living player has nowhere to jump to")
+	assert_eq(wiring.places_of(PEER), [], "a living player has nowhere to jump to")
 	reg.record_simulated_hp(pid, 0.0)
-	assert_eq(roads.places_of(PEER), [], "nor has a dead one before its respawn is due")
+	assert_eq(wiring.places_of(PEER), [], "nor has a dead one before its respawn is due")
 	_make_due(reg, pid)
-	assert_eq(roads.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "after a death the host resolved, where it joined")
+	assert_eq(wiring.places_of(PEER), [Vector3(7.0, 2.0, 7.0)], "after a death the host resolved, where it joined")
 	# A hit that leaves the float dust of a health reads as down on the host, so the client is told 0 (#1018).
 	reg.record_simulated_hp(pid, 50.0)
 	reg._peer_ids[PEER] = pid
@@ -400,34 +400,34 @@ func _test_wired() -> void:
 	other.apply_player_data(pid, reg.get_player_data(pid))
 	assert_true(float(other.get_record(pid).get("respawn_owed_until", 0.0)) > Time.get_unix_time_from_system(), "the owed respawn survives a save")
 	other.free()
-	roads.place_used(PEER)
-	assert_eq(roads.places_of(PEER), [], "one death is one jump")
+	wiring.place_used(PEER)
+	assert_eq(wiring.places_of(PEER), [], "one death is one jump")
 	reg.record_simulated_hp(pid, 0.0)
 	reg.get_record(pid)["respawn_owed_until"] = Time.get_unix_time_from_system() - 1.0
-	assert_eq(roads.places_of(PEER), [], "an unspent jump lapses, it is not saved up")
-	assert_eq(n._m2.motion.walked, roads.walked, "the wiring hears of walked reports")
-	assert_eq(n._m2.motion.respawn_owed, roads.respawn_owed, "and knows of an owed respawn")
+	assert_eq(wiring.places_of(PEER), [], "an unspent jump lapses, it is not saved up")
+	assert_eq(n._m2.motion.walked, wiring.walked, "the wiring hears of walked reports")
+	assert_eq(n._m2.motion.respawn_owed, wiring.respawn_owed, "and knows of an owed respawn")
 	reg.get_record(pid)["respawn_deadline"] = 0.0
 	reg.record_simulated_hp(pid, 0.0)
-	roads.walked(PEER, Vector3(7.0, 2.0, 7.0))
+	wiring.walked(PEER, Vector3(7.0, 2.0, 7.0))
 	_make_due(reg, pid)
-	assert_false(roads.places_of(PEER).is_empty(), "a report from before the respawn is due keeps the jump")
-	roads.walked(PEER, Vector3(60.0, 2.0, 7.0))
-	assert_false(roads.places_of(PEER).is_empty(), "so does one from a body whose fatal hit is still on the way")
-	roads.walked(PEER, Vector3(8.0, 2.0, 7.0))
-	assert_eq(roads.places_of(PEER), [], "a respawned body that only walked keeps none")
+	assert_false(wiring.places_of(PEER).is_empty(), "a report from before the respawn is due keeps the jump")
+	wiring.walked(PEER, Vector3(60.0, 2.0, 7.0))
+	assert_false(wiring.places_of(PEER).is_empty(), "so does one from a body whose fatal hit is still on the way")
+	wiring.walked(PEER, Vector3(8.0, 2.0, 7.0))
+	assert_eq(wiring.places_of(PEER), [], "a respawned body that only walked keeps none")
 	reg.get_record(pid)["respawn_deadline"] = 0.0
 	reg.record_simulated_hp(pid, 0.0)
 	_make_due(reg, pid)
 	reg.record_spawn(pid, Vector3(40.0, 2.0, 8.0))
 	reg.get_record(pid)["bed"] = WorldPos.pos_to_wire(WorldPos.from_world(70.0, 2.0, 9.0))
-	assert_eq(roads.places_of(PEER), [Vector3(70.0, 2.0, 9.0), Vector3(40.0, 2.0, 8.0)], "else its bed and its spawn")
+	assert_eq(wiring.places_of(PEER), [Vector3(70.0, 2.0, 9.0), Vector3(40.0, 2.0, 8.0)], "else its bed and its spawn")
 	var top := float(v.get_voxel_height_at(Vector2(16.0, 16.0)))
-	var limit: float = roads.height_limit(PEER, Vector3(16.0, 300.0, 16.0))
+	var limit: float = wiring.height_limit(PEER, Vector3(16.0, 300.0, 16.0))
 	assert_true(limit >= top + MotionGuard.RISE_M and limit < 300.0, "the height limit is the host's ground plus the slack (got %f)" % limit)
 	# A one-tile pillar beside and diagonal to the tile under the body's centre still holds it.
 	v.apply_edits({ "40,40": [{ "op": "add", "bottom": top, "top": top + 40.0, "material": "Stone" }] })
-	assert_true(roads.height_limit(PEER, Vector3(20.7, 300.0, 20.7)) >= top + 40.0, "a narrow pillar's edge bounds the height")
+	assert_true(wiring.height_limit(PEER, Vector3(20.7, 300.0, 20.7)) >= top + 40.0, "a narrow pillar's edge bounds the height")
 	v.free()
 	root.free()
 	reg.free()
