@@ -931,10 +931,9 @@ func _finish_host_boot() -> void:
 	# them on every boot added 4 Ashite per launch until the pack hit its weight limit
 	# and every pickup and mining yield was refused. Phase 363: no starter dig any more (a new
 	# player holds no shovel, so it was refused with a "needs a shovel" notice at the first boot).
-	# Phase 402: the block is named here, never left selected; the hotbar's box selects what the player builds with.
 	if not _local_player_returning:
 		_inventory.add_item("Ashite", 4)
-		_voxel.place_block(Vector3(spawn_xz.x + 10.0, ground_h, spawn_xz.y + 2.0), Vector3.UP, "Ashite")
+		_voxel.place_block(Vector3(spawn_xz.x + 10.0, ground_h, spawn_xz.y + 2.0), Vector3.UP, "Ashite")   # Phase 402: named here, never left selected for the player
 
 	if DEBUG:
 		# Technology + crafting demo (DEBUG only): exercises the research and
