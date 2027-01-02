@@ -87,12 +87,14 @@ func place_used(peer: int) -> void:
 		rec["respawn_owed_until"] = 0.0
 
 ## A dead body reports nothing, so a report past the respawn's due time is from the respawned body: if it stood as
-## travel, the respawn needed no jump, and none is kept for walking away first (`MotionGuard.walked`).
-func walked(peer: int) -> void:
+## travel, the respawn needed no jump, and none is kept for walking away first (`MotionGuard.walked`). True then.
+func walked(peer: int) -> bool:
 	var rec: Dictionary = root._registry.get_record(root._networking.get_player_id(peer))
 	var owed := float(rec.get("respawn_owed_until", 0.0))
 	if owed > 0.0 and Time.get_unix_time_from_system() >= owed - PlayerRegistry.RESPAWN_OWED_GRACE:
 		rec["respawn_owed_until"] = 0.0
+		return true
+	return false
 
 ## The network harness's own meeting point (its client reports it instead of a body). Never set by a shipped host.
 var extra_places: Array = []

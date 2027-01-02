@@ -419,8 +419,10 @@ func step(dt: float) -> void:
 		if driver == "":
 			continue
 		var me: Variant = _player_pos(driver)
-		if not rider_record(me).is_empty():
-			drive(vid, me, dt)
+		var from: Dictionary = _vehicles[vid]["pos"]
+		if not rider_record(me).is_empty() and drive(vid, me, dt):
+			var off := WorldPos.offset_between(from, _vehicles[vid]["pos"])
+			GameBus.vehicle_driven.emit(driver, Vector2(off.x, off.z).length())   # Phase 342
 
 ## Host: take off every passenger whose position is gone or further than the board reach from their seat.
 func validate_riders() -> void:

@@ -23,6 +23,7 @@ extends Node
 ## comes only from the host's structure index (`GameBus.clan_score_changed`); a tier change tells the clan's
 ## online members with a keyed line, and both go to members in their view. A tier gives nothing yet.
 
+const WorkSkills := preload("res://src/character/work_skills.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
@@ -35,6 +36,7 @@ const MAX_INTENT_ENTRIES := 256
 ## flood of founders from growing the record without end.
 const MAX_CLANS := 4096
 const MAX_MEMBERS := 512
+const MAX_RECRUITED := 256   # Phase 342: recent recruits a clan remembers
 ## Skills sent per member in the roster (the 22 fabric skills plus room for more).
 const MAX_ROSTER_SKILLS := 48
 ## A skill change re-sends a clan's roster at most this often (an XP grant fires on every harvest swing).
@@ -71,6 +73,8 @@ const DEFAULT_RULES := {
 ## Set by the wiring.
 var registry: Node = null
 var now_sec: Callable = func() -> float: return Time.get_unix_time_from_system()
+## Phase 342 — the in-game day, for the recruit repeat window (`ClanWiring` binds the world clock).
+var day_now: Callable = func() -> float: return 0.0
 ## Monotonic seconds for the intent rate limit (a wall-clock jump must not lock or free a player).
 var mono_sec: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 var is_host: bool = true
@@ -402,7 +406,14 @@ func invite(actor: String, target: String) -> String:
 		return "full"
 	if (c["members"] as Dictionary).size() >= _member_cap():
 		return "full"
+	if not invites.has(target):
+		(c.get("inviters", {}) as Dictionary).erase(target)
 	invites[target] = float(now_sec.call())
+	_prune_inviters(c)
+	# Phase 342: who the join is credited to. Inviting again does not take it from an inviter still in the clan.
+	var by: Dictionary = c.get_or_add("inviters", {})
+	if not (c["members"] as Dictionary).has(str(by.get(target, ""))):
+		by[target] = pid
 	_changed(id)
 	return ""
 
@@ -421,6 +432,13 @@ func uninvite(actor: String, target: String) -> String:
 	_dirty_players[target] = true
 	_changed(id)
 	return ""
+
+## Phase 342 — `inviters` ({ invited: inviter }) holds nobody whose invite is gone.
+static func _prune_inviters(c: Dictionary) -> void:
+	var by: Dictionary = c.get("inviters", {})
+	for p: String in by.keys():
+		if not (c["invites"] as Dictionary).has(p):
+			by.erase(p)
 
 ## Drop the invites of `c` older than the invite lifetime. True when one lapsed.
 func _lapse_invites(c: Dictionary, now: float) -> bool:
@@ -449,12 +467,31 @@ func join(player_id: String, id: String) -> String:
 		return "not_invited"
 	if (c["members"] as Dictionary).size() >= _member_cap():
 		return "full"
+	var inviter := str((c.get("inviters", {}) as Dictionary).get(pid, ""))
 	(c["invites"] as Dictionary).erase(pid)
 	c["members"][pid] = "member"
 	_member_of[pid] = id
 	_drop_invites_of(pid)
+	_prune_inviters(c)
 	_changed(id)
+	if inviter != "" and (c["members"] as Dictionary).has(inviter) and _note_recruit(c, pid):
+		GameBus.clan_recruited.emit(id, pid, inviter)
 	return ""
+
+## Phase 342 — remember that `pid`'s account was recruited into `c` today. False when it already was within the
+## `lead` row's `repeatDays`, or the clan holds `MAX_RECRUITED` recruits that recent.
+func _note_recruit(c: Dictionary, pid: String) -> bool:
+	var account: String = registry.accounts.account_of(pid) if registry != null and "accounts" in registry else pid
+	var day := floori(float(day_now.call()))
+	var window := int(WorkSkills.limits("lead").get("repeatDays", 1))
+	var recruited: Dictionary = c.get_or_add("recruited", {})
+	for a: String in recruited.keys():
+		if day - int(recruited[a]) >= window:
+			recruited.erase(a)
+	if recruited.has(account) or recruited.size() >= MAX_RECRUITED:
+		return false
+	recruited[account] = day
+	return true
 
 ## A player turns an invite down.
 func decline(player_id: String, id: String) -> String:
@@ -770,6 +807,21 @@ func from_data(data: Variant) -> void:
 		_add_clan(id, { "id": id, "name": cname, "name_n": name_n, "founder": founder, "members": members,
 			"invites": invites, "created": float(c.get("created", 0.0)) if is_finite(float(c.get("created", 0.0))) else 0.0,
 			"settlement": str(c.get("settlement", "")).left(64) })
+		# Phase 342 — who sent each invite; one saved before it credits nobody.
+		var by: Variant = c.get("inviters", null)
+		var inviters := {}
+		for p: String in invites:
+			if by is Dictionary and by.get(p) is String:
+				inviters[p] = str(by[p]).left(64)
+		_clans[id]["inviters"] = inviters
+		var recent: Variant = c.get("recruited", null)
+		var recruited := {}
+		if recent is Dictionary:
+			for a: Variant in (recent as Dictionary):
+				var day: Variant = recent[a]
+				if recruited.size() < MAX_RECRUITED and (day is float or day is int) and is_finite(float(day)):
+					recruited[str(a).left(96)] = int(day)
+		_clans[id]["recruited"] = recruited
 		# Phase 210 — the tier last given, so a load whose buildings score the same tells no one again. The score
 		# is the structure index's, sent again once the index loads.
 		var tier: Variant = c.get("tier", null)

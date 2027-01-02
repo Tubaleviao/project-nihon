@@ -16,6 +16,7 @@ func make_slice(ctx: GameRoot) -> Node:
 	root = ctx
 	var slice := ClanSlice.new()
 	slice.registry = root._registry
+	slice.day_now = func() -> float: return root._clock.time_days
 	slice.is_host = not root._is_client
 	return slice
 

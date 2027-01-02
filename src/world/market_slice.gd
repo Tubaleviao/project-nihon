@@ -212,6 +212,7 @@ func buy(listing_id: String, buyer: String) -> Dictionary:
 	buyer_inv.add_item(item_id, quantity, l.get("durability", []))
 	_listings.erase(listing_id)
 	GameBus.market_listing_purchased.emit(listing_id, buyer, item_id, quantity)
+	GameBus.market_sold.emit(str(l["seller"]), buyer)
 	_emit_synced()
 	return { "listing_id": listing_id, "success": true, "item_id": item_id, "quantity": quantity, "reason": "" }
 

@@ -1,4 +1,5 @@
 extends RefCounted
+const Deeds := preload("res://src/character/deeds.gd")
 ## Pure sanitizers for fields of a saved or synced player record, moved out of `PlayerRegistry` (Phase 207
 ## review: the registry is at the source line cap).
 
@@ -20,8 +21,9 @@ static func sanitize_waystones(raw: Variant) -> Array:
 const MAX_FRIENDS := 200
 
 ## Phase 336 — the player record's schema. 1 (or no `record_version`) is every record from before the friends list;
-## 2 adds `friends` (player ids) and `last_seen` (unix seconds of the last disconnect, 0 = never).
-const RECORD_VERSION := 2
+## 2 adds `friends` (player ids) and `last_seen` (unix seconds of the last disconnect, 0 = never); 3 (Phase 342) adds
+## `deeds`, what exploring, sailing, trading and leading were already paid for.
+const RECORD_VERSION := 3
 
 ## Phase 336 — read a saved player record forward to `RECORD_VERSION`: a version-1 record has no friends and was never
 ## seen leaving. Returns a copy; the input is not changed.
@@ -32,6 +34,7 @@ static func migrate_record(data: Dictionary) -> Dictionary:
 	if version < 2:
 		out["friends"] = []
 		out["last_seen"] = 0.0
+	out["deeds"] = Deeds.sanitize(out.get("deeds", {})) if version >= 3 else {}
 	out["record_version"] = RECORD_VERSION
 	out["friends"] = sanitize_friends(out.get("friends", []), str(out.get("player_id", "")))
 	var seen: Variant = out.get("last_seen", 0.0)

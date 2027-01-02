@@ -13,7 +13,7 @@ const SkillTiers := preload("res://src/core/skill_tiers.gd")
 const SkillFocus := preload("res://src/character/skill_focus.gd")
 
 ## Kinds of work with a single row.
-const SINGLE_KINDS := ["build", "dismantle", "repair", "lockpick", "pave"]
+const SINGLE_KINDS := ["build", "dismantle", "repair", "lockpick", "pave", "discover", "voyage", "trade", "lead"]
 ## Rows of the table with no grant site yet, and why. The suite fails on any other row with no grant site
 ## and on an entry here that gained one, so wiring a row means removing it from this list.
 const UNWIRED := {}
@@ -50,6 +50,17 @@ static func gather_row(key: String) -> Dictionary:
 ## `{ skill, xp }` for one of SINGLE_KINDS ({} otherwise).
 static func row(kind: String) -> Dictionary:
 	return _row(table().get(kind, null)) if SINGLE_KINDS.has(kind) else {}
+
+## Phase 342 — the limits of a kind of work that can be repeated for ever (`cap`, `cellMetres`, `repeatDays`: see the
+## fabric's CAPPED_KINDS), or {} for one with none.
+static func limits(kind: String) -> Dictionary:
+	var r: Variant = table().get(kind, null)
+	if not r is Dictionary or not (r as Dictionary).has("cap"):
+		return {}
+	var out: Dictionary = (r as Dictionary).duplicate()
+	out.erase("skill")
+	out.erase("xp")
+	return out
 
 ## Phase 274 — what each tier of a gathering skill gives: `{ skill: { work: [action], effect: "speed" | "yield",
 ## byTier: { tier: factor } } }` from the fabric's `bonuses` ({} when absent).

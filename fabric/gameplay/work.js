@@ -90,10 +90,6 @@ const COMBAT_FIELDS = ['categories', 'bareHands', 'shield', 'bands', 'newcomerTi
 // source fails the suite until its row is removed, so a skill can never again be read but never earned.
 const SKILLS_WITHOUT_SOURCE = {
   Archery:          { reason: 'bows shoot no arrows yet', phase: 343 },
-  Cartography:      { reason: 'the explored set is client-only', phase: 342 },
-  Navigation:       { reason: 'no driven distance is recorded', phase: 342 },
-  Trade:            { reason: 'a completed trade grants nothing', phase: 342 },
-  Leadership:       { reason: 'recruiting a clan member grants nothing', phase: 342 },
   VoidSmithing:     { reason: 'no craft domain names it', phase: 0 },
   Tracking:         { reason: 'no tracking system exists', phase: 0 },
   Stealth:          { reason: 'no stealth system exists', phase: 0 },
@@ -129,10 +125,25 @@ const WORK = {
   repair:    { skill: 'Building', xp: 3 },
   pave:      { skill: 'Building', xp: 1 }, // Phase 235: a laid road tile grants this times the surface's `xp` (Roads.surfaces)
   lockpick:  { skill: 'Lockpicking', xp: 15 },
+  // Phase 342 — exploring, sailing, trading and leading. Each row has a `cap` (see CAPPED_KINDS): none of these uses up
+  // anything, so without one they could be repeated for ever.
+  discover:  { skill: 'Cartography', xp: 3, cap: 2048, cellMetres: 256 },
+  voyage:    { skill: 'Navigation', xp: 8, cap: 4 },
+  trade:     { skill: 'Trade', xp: 5, cap: 3 },
+  lead:      { skill: 'Leadership', xp: 25, cap: 4, repeatDays: 30 },
   combat:    COMBAT,
 }
 
-const SINGLE_KINDS = ['build', 'dismantle', 'repair', 'lockpick', 'pave']
+// Phase 342 — the kinds of work with a cap, and the fields their rows have besides { skill, xp }. What `cap` counts:
+// `discover`: cells of `cellMetres` a character may be paid for in all, each once, when its own body travels into it
+//   (a teleport, a waystone or a respawn into one does not count). The host keeps the set with the character.
+// `voyage`: kilometres paid per in-game day to whoever steers a boat. (A day, not an hour: an in-game hour is a real
+//   minute, in which no boat covers a kilometre, so an hourly cap would never be reached.)
+// `trade`: trades and market sales paid per in-game day with the same partner.
+// `lead`: recruits and ratified proposals paid per in-game day; the same recruit pays again only after `repeatDays`.
+const CAPPED_KINDS = { discover: ['cap', 'cellMetres'], voyage: ['cap'], trade: ['cap'], lead: ['cap', 'repeatDays'] }
+
+const SINGLE_KINDS = ['build', 'dismantle', 'repair', 'lockpick', 'pave', ...Object.keys(CAPPED_KINDS)]
 const FAMILY_FILES = { metal: 'metals', stone: 'stones', wood: 'woods', soil: 'soils' }
 // Phase 212 — the made materials (materials/built.js) are gathered as what they are made of.
 const BUILT_FAMILIES = { Concrete: 'stone', Steel: 'metal', Leyframe: 'metal', PackedDirt: 'soil', Gravel: 'soil', StonePaving: 'stone' }
@@ -188,12 +199,13 @@ function workRefs() {
   }
 }
 
-function rowProblems(at, row, skills) {
+function rowProblems(at, row, skills, limits = []) {
   if (!isObj(row)) return [`${at} must be { skill, xp }`]
   const p = []
-  for (const k of Object.keys(row)) if (!ROW_FIELDS.includes(k)) p.push(`${at}.${k}: work grows only the worker's own skill, never a clan or anyone else`)
+  for (const k of Object.keys(row)) if (!ROW_FIELDS.includes(k) && !limits.includes(k)) p.push(`${at}.${k}: work grows only the worker's own skill, never a clan or anyone else`)
   if (!skills.includes(row.skill)) p.push(`${at}.skill "${row.skill}" is not a skill`)
   if (!Number.isInteger(row.xp) || row.xp < 1) p.push(`${at}.xp must be an integer >= 1`)
+  for (const k of limits) if (!Number.isInteger(row[k]) || row[k] < 1) p.push(`${at}.${k} must be an integer >= 1: this work can be repeated for ever, so its XP is capped`)
   return p
 }
 
@@ -269,7 +281,7 @@ function workProblems(data, refs) {
   }
   for (const k of SINGLE_KINDS) {
     if (!(k in w)) p.push(`WorkSkills.${k} is missing: every kind of work grows a skill`)
-    else p.push(...rowProblems(`WorkSkills.${k}`, w[k], refs.skills))
+    else p.push(...rowProblems(`WorkSkills.${k}`, w[k], refs.skills, CAPPED_KINDS[k]))
   }
   p.push(...combatProblems(w.combat, refs))
   for (const k of Object.keys(w)) if (!['craft', 'gather', 'combat', ...SINGLE_KINDS].includes(k)) p.push(`WorkSkills has unknown kind of work "${k}"`)
@@ -331,12 +343,13 @@ const WorkSkills = defineEntity({
   tags: ['world-system'],
   description:
     'Which skill each kind of work grows, and by how much: crafting in each domain, gathering each family of ' +
-    'material, plants and carcasses, building, dismantling, repairing and picking locks. The XP goes to the ' +
+    'material, plants and carcasses, building, dismantling, repairing, picking locks, exploring, sailing, ' +
+    'trading and leading. The XP goes to the ' +
     'worker alone; nothing a member does is progress for a clan.',
   goal: 'Make a specialty the result of how someone plays (SkillsGrowFromWork, Phase 203)',
   fields: {
     id:     { type: 'uuid', primaryKey: true },
-    rules:  { type: 'json', description: 'Work table: { craft: { <domain>: { skill, xp } }, gather: { <family>: { skill, xp } }, build, dismantle, repair, lockpick } (validated at fabric load)', defaultValue: WORK },
+    rules:  { type: 'json', description: 'Work table: { craft: { <domain>: { skill, xp } }, gather: { <family>: { skill, xp } }, build, dismantle, repair, lockpick, pave, and with a cap each discover, voyage, trade, lead } (validated at fabric load)', defaultValue: WORK },
     curves: { type: 'json', description: 'XP curves of the skills added in Phase 203: { <skill>: { levelCap, xpToLevel } }', defaultValue: SKILL_CURVES },
     tiers:  { type: 'json', description: 'Phase 207 review — cumulative XP in a skill at which each tier is reached: { novice: 0, apprentice, journeyman, expert, master }', defaultValue: TIER_XP },
     families: { type: 'json', description: 'Phase 207 — each material\'s gather family { <material>: metal | stone | wood | soil }, derived from the material files', defaultValue: FAMILIES },
@@ -358,4 +371,4 @@ const WorkSkills = defineEntity({
   },
 })
 
-module.exports = { COMBAT, SKILLS_WITHOUT_SOURCE, LEVEL_CAP, SKILL_CURVES, TIER_XP, TIER_BONUSES, GATHERING, WORK, FAMILIES, materialFamilies, workData, workRefs, workProblems, validateWork, WorkSkills }
+module.exports = { COMBAT, CAPPED_KINDS, SKILLS_WITHOUT_SOURCE, LEVEL_CAP, SKILL_CURVES, TIER_XP, TIER_BONUSES, GATHERING, WORK, FAMILIES, materialFamilies, workData, workRefs, workProblems, validateWork, WorkSkills }

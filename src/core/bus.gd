@@ -379,6 +379,9 @@ signal fish_resolved(player_id: String, item: String, qty: int, reason: String)
 ## become theirs (`ChestSlice.clan_disbanded`).
 signal clan_disbanded(clan_id: String, heir: String)
 
+## Phase 342 — host: `recruit` joined clan `clan_id` on the invite of `inviter`.
+signal clan_recruited(clan_id: String, recruit: String, inviter: String)
+
 ## Phase 140 — any settlement changed on the host (members, claim, tier, stockpile). The wiring pushes each
 ## peer its view on the next tick.
 signal settlements_changed()
@@ -949,6 +952,9 @@ signal market_listing_created(listing_id: String, seller: String, item_id: Strin
 ## Emitted by MarketSlice when a listing is purchased.
 signal market_listing_purchased(listing_id: String, buyer: String, item_id: String, quantity: int)
 
+## Phase 342 — host: a listing of `seller` was bought by `buyer` (the listing is gone by then).
+signal market_sold(seller: String, buyer: String)
+
 ## Emitted by MarketSlice when a listing expires without a buyer.
 signal market_listing_expired(listing_id: String)
 
@@ -1098,6 +1104,8 @@ signal vehicle_intent(action: String, args: Dictionary, player_id: String)
 signal vehicle_resolved(player_id: String, action: String, ok: bool, reason: String)
 ## Host: a vehicle was placed/moved/seats changed (entry = VehicleSlice.entry) or removed (entry {}).
 signal vehicle_changed(vehicle_id: String, entry: Dictionary)
+## Phase 342 — host: its simulation moved a vehicle `metres` with `player_id` at the helm.
+signal vehicle_driven(player_id: String, metres: float)
 ## Client: host said "add" | "move" | "remove" ({id}).
 signal vehicle_synced(action: String, entry: Dictionary)
 ## Local: the hotbar selected a vehicle item ("" disarms).

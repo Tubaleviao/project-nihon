@@ -28,7 +28,7 @@ const CarcassSlice     := preload("res://src/loot/carcass_slice.gd")
 const CarcassWiring    := preload("res://src/loot/carcass_wiring.gd")
 const LootWiring       := preload("res://src/loot/loot_wiring.gd")
 const MountWiring      := preload("res://src/creature/mount_wiring.gd"); const VehicleWiring := preload("res://src/world/vehicle_wiring.gd")
-const RoadWiring       := preload("res://src/roads/road_wiring.gd")
+const RoadWiring       := preload("res://src/roads/road_wiring.gd"); const DeedsWiring := preload("res://src/character/deeds_wiring.gd")
 const InventorySlice   := preload("res://src/inventory/inventory_slice.gd")
 const CharacterSlice   := preload("res://src/character/character_slice.gd")
 const CraftingSlice    := preload("res://src/crafting/crafting_slice.gd")
@@ -103,7 +103,7 @@ var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWir
 var _creation_wiring := CreationWiring.new(); var _title_wiring := TitleWiring.new(); var _roster_wiring := RosterWiring.new()   # Phase 226
 var _carcass_wiring := CarcassWiring.new(); var _loot_wiring := LootWiring.new()
 var _mount_wiring := MountWiring.new(); var _vehicle_wiring := VehicleWiring.new()   # Phase 234 boats
-var _road_wiring := RoadWiring.new()   # Phase 235
+var _road_wiring := RoadWiring.new(); var _deeds_wiring := DeedsWiring.new()   # Phases 235, 342
 var _peer_wiring := PeerWiring.new()
 var _snapshot_wiring := SnapshotWiring.new()
 var _persistence_wiring := PersistenceWiring.new()
@@ -271,7 +271,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _deeds_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
