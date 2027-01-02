@@ -1,4 +1,6 @@
-# Phase 350 — Light in the dark: torches, campfires and lanterns
+# Roadmap history — Phase 350
+
+## Phase 350 — Light in the dark: torches, campfires and lanterns
 
 Filed by autopilot on 2026-12-17. The sun follows the world clock and night lowers the sky and ambient light
 (`WeatherWiring.apply_sun`, Phase 54/164), but the only lights in the game are the sun and the character sheet's
@@ -33,3 +35,14 @@ phase gives the player something to do about it.
 - Net harness step: a client places a campfire and fuels it; the second client sees it lit, and sees it out after the
   host clock is advanced past its burn time.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+**Done**
+- Torch, Campfire and Lantern items, recipes, blueprints, placeholder models, icons and sounds; `fabric/gameplay/lights.js`
+  (radius, fuel, what cooks, what repels) with `tools/check_light.js` in CI.
+- `src/world/light_wiring.gd`: a placed torch burns six hours, a campfire is fed with E (owner or clan, in reach, rate
+  limited, capped), a lantern never goes out, and the torch in the hand burns down. A light's `until` lives in its
+  station record, so it saves and reaches clients; nothing ticks per frame.
+- `light_pool.gd` lights the nearest sources up to `nihon/graphics/lights` (8), dims them by daylight and is never built
+  on a server or headless boot. A lit campfire cooks as a hearth, and night hunters stay off it.
+- Net harness step `campfire_synced`. The harness has two processes, so "the second client" is the client watching a
+  fire the host lit, which it had no hand in.

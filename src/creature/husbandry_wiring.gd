@@ -109,7 +109,7 @@ func _feed(pid: String, id: String, rec: Dictionary) -> String:
 	if cooling and bool(rec["fed"]):
 		return "cooldown"
 	var inv: Node = root._registry.get_inventory(pid)
-	if inv == null or not inv.has_items(food):
+	if inv == null or not _carries(inv, food):
 		return "no_food"
 	var mate := "" if cooling else _mate_of(id, rec, now)
 	if mate != "" and _at_cap(pid):
@@ -124,6 +124,12 @@ func _feed(pid: String, id: String, rec: Dictionary) -> String:
 		_breed(pid, id, mate, now)
 	root._station_wiring.push_inventory(pid)
 	return ""
+
+static func _carries(inv: Node, counts: Dictionary) -> bool:
+	for item: String in counts:
+		if int(inv.get_item_count(item)) < int(counts[item]):
+			return false
+	return true
 
 ## The other fed adult of the same kind and feeder within reach, off cooldown.
 func _mate_of(id: String, rec: Dictionary, now: float) -> String:

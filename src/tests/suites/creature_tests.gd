@@ -916,6 +916,7 @@ func _test_taming_fox_feed_yields() -> void:
 	assert_eq(granted.size(), 1, "the result reports the shed yield")
 	assert_eq(str((granted[0] as Dictionary).get("item", "")), "glimmer_fur_tuft", "as the fur tuft")
 	assert_eq(int((granted[0] as Dictionary).get("quantity", 0)), 1, "one of them")
+	assert_eq(float(taming.tame_data("GlimmerFox")["cooldownSeconds"]), 600.0, "on the husbandry interval (Phase 352)")
 	assert_false(taming.has_flag(pid, "wolfBondHolder"), "a feed grants no flag")
 	rig["creature"].free()
 	rig["taming"].free()

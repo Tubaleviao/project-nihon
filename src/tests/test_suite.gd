@@ -17,6 +17,7 @@ const SUITES: Array[String] = [
 	"res://src/tests/suites/bounded_state_tests.gd",
 	"res://src/tests/suites/creature_hours_tests.gd",   # Phase 348
 	"res://src/tests/suites/light_tests.gd",   # Phase 350
+	"res://src/tests/suites/husbandry_tests.gd",   # Phase 352
 	"res://src/tests/suites/dig_brush_tests.gd",
 	"res://src/tests/suites/backup_tests.gd",
 	"res://src/tests/suites/backup_review_tests.gd",   # #930

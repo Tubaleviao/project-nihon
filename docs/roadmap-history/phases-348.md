@@ -1,4 +1,6 @@
-# Phase 348 — Creatures keep hours: day, night and dusk activity
+# Roadmap history — Phase 348
+
+## Phase 348 — Creatures keep hours: day, night and dusk activity
 
 Filed by autopilot on 2026-12-17. The sun follows the world clock (`WeatherWiring.apply_sun`, `WorldClock.sun_elevation_at`)
 and spawns follow the season (`CreatureSlice.season_spawn_multiplier`, fabric `seasonSpawn`), but every creature spawns
@@ -30,3 +32,13 @@ to the day-night cycle (`creatures/twilight.js`) without any runtime reading it.
 - Playtest bot: the gated steps keep their verdicts on the pinned seed (the bot's clock is fixed, or its creature
   counts are re-checked in the PR).
 - The headless suite is green on both boot paths.
+
+**Done**
+- `fabric/world/creature_activity.js` holds the four activities, their curves by sun elevation, the night threshold and
+  the night aggression factor; every creature has an `activity`. `tools/check_creature_activity.js` runs in CI.
+- `src/creature/activity_rules.gd` is the arithmetic; `creature_hours.gd` scales each chunk's spawn chance by it, closes
+  respawns and deferred packs outside a species' hours, and every 5 s retires what ended (gone if no player is within
+  96 m, else it walks off) and respawns what began where no player is within 32 m. Tamed creatures and newcomer ground
+  are exempt. Clients are told with `creature_gone`.
+- A nocturnal hunter's alert radius is 1.4 times larger at night.
+- The playtest bot was re-run on the pinned seed.
