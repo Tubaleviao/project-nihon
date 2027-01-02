@@ -637,6 +637,15 @@ signal hotbar_station_selected(item_id: String)
 ## Phase 269 — this machine's player used (the interact input) the placed crafting station `station_id`: its
 ## window opens, listing that station's recipes. Local; the host's station check is unchanged.
 signal station_window_requested(station_id: String)
+## Phase 351 — write `text` on the sign `station_id` (`player_id` "" for this machine's player) / an admin's
+## `/clearsign`.
+## Phase 343 — bows. `action` is "draw", "fire" or "cancel"; a client sends no position.
+signal bow_intent(action: String, direction: Vector3, player_id: String)
+## Phase 343 — host: an arrow left ({ id, by, origin, velocity, gravity, range }) or stopped ({ id, origin, at, hit }).
+signal projectile_spawned(data: Dictionary)
+signal projectile_ended(data: Dictionary)
+signal sign_intent(station_id: String, text: String, player_id: String)
+signal sign_clear_requested(player_id: String)
 
 # ---------------------------------------------------------------------------
 # Mining / building
@@ -924,6 +933,14 @@ signal friend_presence_notify(to_party: String, friend_name: String, online: boo
 ## The LOCAL body's list ({ handle, name, online, last_seen } rows) / a friend of the local body came online or left.
 signal friends_list_synced(rows: Array)
 signal friend_presence_changed(friend_name: String, online: bool)
+## Phase 345 — blocking and letters. Client → host: block (`blocked`) or unblock `target` ("@peer:<id>" or a handle).
+signal social_block_intent(party: String, target: String, blocked: bool)
+## Host → one party's peer: its own block list ({ handle, name, peer }) / its waiting letters ({ name, text, at }).
+signal blocked_list_notify(to_party: String, rows: Array)
+signal letters_notify(to_party: String, rows: Array)
+## The LOCAL body's block list / the letters that just arrived for it.
+signal blocked_list_synced(rows: Array)
+signal letters_delivered(rows: Array)
 
 ## Client → host: a non-authoritative slice wants to set or replace an offer
 ## (covers both propose and counter-offer).

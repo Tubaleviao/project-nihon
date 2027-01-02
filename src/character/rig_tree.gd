@@ -30,7 +30,7 @@ const RUN_SCALE_PARAM := "parameters/Locomotion/Space/run/Scale/scale"
 const LOOPING_CLIPS := ["idle", "idle_combat", "walk", "run", "fall"]
 const ONE_SHOT_CLIPS := ["jump", "land", "attack", "attack_unarmed", "attack_1h", "attack_unarmed_2", "attack_1h_2", "attack_1h_3", "attack_2h", "attack_2h_2", "attack_tool", "death", "hit",
 	"stagger", "death_back", "death_forward", "death_side", "death_side_left", "death_side_right", "idle_look", "idle_stretch", "sit", "sit_ground", "lie_down", "wave", "point", "bow", "cheer", "shrug", "clap", "kneel",
-	"chop", "mine", "dig", "build", "dissect"]
+	"chop", "mine", "dig", "build", "dissect", "bow_draw", "bow_release"]
 
 ## The swing a body plays by what its main hand holds; a rig missing one plays `attack`.
 const ATTACK_DEFAULT := "attack"

@@ -20,8 +20,14 @@ static func sanitize_waystones(raw: Variant) -> Array:
 const MAX_FRIENDS := 200
 
 ## Phase 336 — the player record's schema. 1 (or no `record_version`) is every record from before the friends list;
-## 2 adds `friends` (player ids) and `last_seen` (unix seconds of the last disconnect, 0 = never).
-const RECORD_VERSION := 2
+## 2 adds `friends` (player ids) and `last_seen` (unix seconds of the last disconnect, 0 = never); 3 (Phase 345)
+## adds `blocked` (player ids) and `letters` (the mailbox).
+const RECORD_VERSION := 3
+## Phase 345 — hard caps of the block list and the mailbox (the fabric's `Social` bounds are never over them).
+const MAX_BLOCKED := 200
+const MAX_LETTERS := 20
+const MAX_LETTER_LENGTH := 280
+const TextSanitize := preload("res://src/core/text_sanitize.gd")
 
 ## Phase 336 — read a saved player record forward to `RECORD_VERSION`: a version-1 record has no friends and was never
 ## seen leaving. Returns a copy; the input is not changed.
@@ -32,11 +38,32 @@ static func migrate_record(data: Dictionary) -> Dictionary:
 	if version < 2:
 		out["friends"] = []
 		out["last_seen"] = 0.0
+	if version < 3:
+		out["blocked"] = []
+		out["letters"] = []
 	out["record_version"] = RECORD_VERSION
 	out["friends"] = sanitize_friends(out.get("friends", []), str(out.get("player_id", "")))
 	var seen: Variant = out.get("last_seen", 0.0)
 	out["last_seen"] = maxf(0.0, float(seen)) if (seen is int or seen is float) else 0.0
+	out["blocked"] = sanitize_friends(out.get("blocked", []), str(out.get("player_id", "")))
+	out["letters"] = sanitize_letters(out.get("letters", []))
 	return out
+
+## Phase 345 — a saved mailbox as { from, name, text, at } entries, oldest first, at most `MAX_LETTERS` (the newest).
+static func sanitize_letters(raw: Variant) -> Array:
+	var out: Array = []
+	if not (raw is Array):
+		return out
+	for l in raw:
+		if not (l is Dictionary and l.get("from") is String and l.get("text") is String):
+			continue
+		var from := str(l["from"])
+		var at: Variant = l.get("at", 0)
+		var text := TextSanitize.clean(str(l["text"]).left(MAX_LETTER_LENGTH))
+		if sanitize_friends([from]).is_empty() or text == "" or not (at is int or at is float) or not is_finite(float(at)):
+			continue
+		out.append({ "from": from, "name": TextSanitize.clean(str(l.get("name", "")).left(64)), "text": text, "at": maxi(0, int(at)) })
+	return out.slice(maxi(0, out.size() - MAX_LETTERS))
 
 ## Phase 336 — a saved friend list as sorted unique player ids (letters, digits, `_` and `-`; never `self_id`), at
 ## most `MAX_FRIENDS`.

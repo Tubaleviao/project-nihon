@@ -318,6 +318,24 @@ def attack_2h_2():
         (0.65, of(g))], look=0.85, grip={**TWO_HANDS, "hold": [(0.0, 0.0), (0.16, 1.0), (0.44, 1.0), (0.65, 0.0)]})
 
 
+def bow_draw():
+    """Side on, the left arm out with the bow, the right hand drawn back to the cheek and held there."""
+    g = GUARD
+    held = dict(hips=(0.0, -0.08, 0.0), Spine=(0, -28, 0), Chest=(0, -30, 0), Head=(0, 40, 0), Arm_L=(86, 30, 0), Forearm_L=(6, 0, 0),
+                Arm_R=(84, -20, 34), Forearm_R=(128, 0, 0), foot_L=(0.24, 0.14, 0.0, 0.0), foot_R=(-0.22, 0.14, 0.0, -10.0))
+    return beats(1.2, [(0.0, of(g)), (0.45, held), (1.05, held), (1.2, of(g))], look=0.85)
+
+
+def bow_release():
+    """The string goes: the drawing hand springs back past the ear and the bow arm sinks."""
+    g = GUARD
+    return beats(0.4, [
+        (0.0, dict(hips=(0.0, -0.08, 0.0), Spine=(0, -28, 0), Chest=(0, -30, 0), Head=(0, 40, 0), Arm_L=(86, 30, 0), Forearm_L=(6, 0, 0), Arm_R=(84, -20, 34), Forearm_R=(128, 0, 0))),
+        (0.08, dict(Arm_L=(80, 30, 0), Arm_R=(92, -44, 40), Forearm_R=(104, 0, 0))),
+        (0.22, dict(Arm_L=(70, 26, 0), Arm_R=(90, -46, 36), Forearm_R=(98, 0, 0))),
+        (0.4, of(g))], look=0.85)
+
+
 HAFT = {"tilt": 70, "at": 0.12}      # tools are held by the end, the off hand up the haft
 
 
@@ -482,6 +500,7 @@ PLAYER = {
     "jump": jump, "fall": fall, "land": land,
     "attack": lambda: slash(0.5, 0.25), "attack_unarmed": attack_unarmed, "attack_unarmed_2": attack_unarmed_2,
     "attack_1h": lambda: slash(0.5, 0.25), "attack_1h_2": attack_1h_2, "attack_1h_3": attack_1h_3,
+    "bow_draw": bow_draw, "bow_release": bow_release,
     "attack_2h": attack_2h, "attack_2h_2": attack_2h_2, "attack_tool": attack_tool,
     "chop": chop, "mine": mine, "dig": dig, "build": build, "dissect": dissect, "hit": hit, "stagger": stagger,
     "death": lambda: death_back(1.2), "death_back": lambda: death_back(1.1), "death_forward": lambda: death_forward(1.1), "death_side": lambda: death_side(1.1),

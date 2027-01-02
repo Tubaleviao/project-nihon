@@ -57,9 +57,9 @@ func _newcomer_ok(registry: Object, pid: String, skill: String, in_newcomer: boo
 
 ## Counts one more paying hit under `key`; false once `maxHitsPerTarget` is spent. The table drops its oldest entry
 ## when full, never everyone's caps at once.
-func _take_hit(key: String) -> bool:
+func _take_hit(key: String, cap: int = -1) -> bool:
 	var n := int(_hits.get(key, 0))
-	var capped := n >= int(WorkSkills.combat().get("maxHitsPerTarget", 1))
+	var capped := n >= (cap if cap >= 0 else int(WorkSkills.combat().get("maxHitsPerTarget", 1)))
 	_hits.erase(key)   # re-insert at the end: the table's order follows recency, so a pair in use is the last to go
 	_hits[key] = n if capped else n + 1
 	if capped:
@@ -105,6 +105,28 @@ func on_hit_taken(registry: Object, pid: String, instance_id: String, outcome: S
 	if not _newcomer_ok(registry, pid, skill, in_newcomer) or not _take_hit("s|%s|%s" % [pid, instance_id]):
 		return 0
 	WorkSkills.grant(registry, pid, WorkSkills.combat_row(skill, xp))
+	return xp
+
+## Phase 343 — host: an arrow of `pid`'s that hit creature `instance_id`, resolved as `outcome`. `row` is the fabric's
+## `Ranged.xp` ({ hit, kill, maxHitsPerTarget }); the skill is the combat block's `bow`. Banded and capped per creature
+## like a melee hit, under the same newcomer rule. Returns the XP granted.
+func on_arrow_hit(registry: Object, pid: String, instance_id: String, outcome: String, row: Dictionary, base_hp: float, in_newcomer: bool) -> int:
+	if outcome != "hit" and outcome != "critical" and outcome != "kill":
+		return 0
+	var skill := str(WorkSkills.combat().get("bow", ""))
+	if skill == "" or registry == null or not bool(registry.get("is_authoritative")):
+		return 0
+	if not _newcomer_ok(registry, pid, skill, in_newcomer):
+		return 0
+	var key := "a|%s|%s" % [pid, instance_id]
+	var xp := 0
+	if _take_hit(key, int(row.get("maxHitsPerTarget", 1))):
+		xp += int(round(float(row.get("hit", 0)) * band_factor(base_hp)))
+	if outcome == "kill":
+		xp += int(round(float(row.get("kill", 0)) * band_factor(base_hp)))
+		_hits.erase(key)
+	if xp > 0:
+		WorkSkills.grant(registry, pid, WorkSkills.combat_row(skill, xp))
 	return xp
 
 ## A creature's (re)spawn or despawn forgets the hits that paid on it.

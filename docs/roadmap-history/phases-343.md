@@ -31,3 +31,16 @@ then the runtime.
 - Net harness step: a client shoots a creature with a bow, the host resolves the hit and the client's synced Archery XP
   and the creature's health change.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Built
+
+- `fabric/gameplay/ranged.js` (`Ranged`, `tools/check_ranged.js` in CI), the `Arrow` item and `RecipeArrow` (2 branches
+  and a loose stone give 4). There is one bow (`AethermiteBow`), so one bow row. The game has no wind, so
+  `windByWeather` gives each weather state a wind speed.
+- `src/battle/projectile_rules.gd`, `ranged_slice.gd` (host: draw time, rate, live caps of 4 per shooter and 64 in
+  all), `ranged_wiring.gd`, `arrow_views.gd`, `bow_input.gd`. The intent carries only `draw` / `fire` and a
+  direction. Arrows hit wild creatures only (players cannot attack players today). The spawn announcement carries no
+  server time: a client flies the arrow from when it arrives.
+- Clips `bow_draw` / `bow_release` on the placeholder rigs, sounds `combat.bow_fire` / `combat.arrow_hit`, a bow row
+  in the controls. With a bow in hand a plain left click draws; F still strikes, Shift still mines.
+- Net harness step `bow_shot_synced` (`net_harness_ranged.gd`).

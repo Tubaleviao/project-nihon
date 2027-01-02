@@ -1137,6 +1137,28 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 				GameBus.friends_list_intent.emit(owner)
 			else:
 				GameBus.friend_remove_intent.emit(owner, str(payload.get("handle", "")).left(24))
+		"sign_intent":
+			# Phase 351 — the writer is the connection's own player; `SignSlice` checks owner, reach, length and rate.
+			var writer = sl._actor_id(sender)
+			if writer == "":
+				sl._refuse_unhandshaked(sender, "sign_intent")
+				return
+			GameBus.sign_intent.emit(str(payload.get("id", "")).left(32), str(payload.get("text", "")).left(512), writer)
+		"bow_intent":
+			# Phase 343 — the shooter is the connection's own player; `RangedSlice` takes the origin from its records.
+			var shooter = sl._actor_id(sender)
+			if shooter == "":
+				sl._refuse_unhandshaked(sender, "bow_intent")
+				return
+			var aim: Variant = payload.get("d")   # [x, y, z]; anything else reads as no direction
+			GameBus.bow_intent.emit(str(payload.get("a", "")).left(8), sl.WorldPos.from_wire(aim) if aim is Array else Vector3.ZERO, shooter)
+		"block_intent":
+			# Phase 345 — the owner is the connection's own player; the target is a handle or a peer token the host resolves.
+			var blocker = sl._actor_id(sender)
+			if blocker == "":
+				sl._refuse_unhandshaked(sender, "block_intent")
+				return
+			GameBus.social_block_intent.emit(blocker, str(payload.get("target", "")).left(32), payload.get("blocked") is bool and bool(payload["blocked"]))
 		_:
 			# Clients may not send host-authoritative types (block_changed,
 			# inventory_synced, etc.) — drop anything else and log it.

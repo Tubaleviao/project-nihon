@@ -108,6 +108,39 @@ module.exports = {
     },
   }),
 
+  // ─── Sign ─────────────────────────────────────────────────────────────────
+  // Phase 351 — placed through the station path as station type `sign` (Signs).
+  Sign: defineEntity({
+    tags: ['item', 'station'],
+    description: 'A plank board on a thornwood post. Its owner writes a few short lines on it; anyone near reads them.',
+    goal: 'Leave words in the world for others (Phase 351)',
+    fields: {
+      id:        { type: 'uuid', primaryKey: true },
+      condition: { type: 'enum', values: DURABILITY_STATES },
+      weight:    { type: 'decimal', description: 'kg per sign', defaultValue: 4.0 },
+      rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
+      stackable: { type: 'boolean', description: 'False; one sign per slot', defaultValue: false },
+      shape: itemShape({ archetype: 'sign', parts: { board: 'Thornwood', post: 'Thornwood' } }),
+      durability: { type: 'integer', description: 'Structural integrity', defaultValue: 100 },
+    },
+    relations: {
+      plank: { name: 'plank', kind: 'hasOne', target: 'ThornwoodPlank' },
+    },
+    stateMachine: itemStateMachine(),
+    behaviors: {
+      degrade: {
+        description: 'A sign does not wear while carried',
+        rules: ['Normal inventory storage never degrades a sign'],
+        auth: { roles: ['maintainer'] },
+      },
+      repair: {
+        description: 'Re-join a worn sign at a carpentry bench',
+        rules: ['Requires a carpentry bench; no additional materials consumed'],
+        auth: { roles: ['maintainer'] },
+      },
+    },
+  }),
+
   // ─── Door ─────────────────────────────────────────────────────────────────
   // Phase 208 — placed through the station path as station type `door` (ChestsAndDoors).
   Door: defineEntity({

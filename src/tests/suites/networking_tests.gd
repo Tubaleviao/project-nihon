@@ -2113,6 +2113,7 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps.pop_back().get("name", "")), "menu_join", "after a client re-joining through the main menu's join path (Phase 223)")
 	assert_eq(str(steps.pop_back().get("name", "")), "planet_bake_fetch", "after a client fetching the host's planet bake, refusing a corrupted one (Phase 302)")
 	assert_eq(str(steps.pop_back().get("name", "")), "character_roster", "after a client listing, making and entering its characters (Phase 226)")
+	assert_eq(str(steps.pop_back().get("name", "")), "block_and_letter", "after a blocked whisper and trade refused and a letter received on rejoin (Phase 345)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friends_list_offline", "after a friend leaving shown offline and an unfriend emptying both lists (Phase 336)")
 	assert_eq(str(steps.pop_back().get("name", "")), "friend_request_received", "after a friend request the invited client sees its card, accepts, and the host records both (Phase 330)")
 	assert_eq(str(steps.pop_back().get("name", "")), "trade_packs_match", "after both sides reading one pack at that trade's end (Phase 395)")
@@ -2157,19 +2158,21 @@ func _test_net_harness_step_table() -> void:
 		"after damage to an owned structure seen and a stranger's placement refused (Phase 205)")
 	assert_eq(str(steps[steps.size() - 4].get("name", "")), "creation_button_synced",
 		"a created character's create button hidden on both sides follows the creation (Phase 221)")
-	assert_eq(str(steps[steps.size() - 7].get("name", "")), "barber_color_synced",
+	assert_eq(str(steps[steps.size() - 8].get("name", "")), "barber_color_synced",
 		"a client's hair colour change with a dye seen on its body (Phase 236)")
-	assert_eq(str(steps[steps.size() - 6].get("name", "")), "combat_xp_synced",
+	assert_eq(str(steps[steps.size() - 6].get("name", "")), "bow_shot_synced",
+		"after a client's arrow hitting a creature, its health and Archery XP synced (Phase 343)")
+	assert_eq(str(steps[steps.size() - 7].get("name", "")), "combat_xp_synced",
 		"a kill's combat XP reaching the client that dealt it (Phase 340)")
-	assert_eq(str(steps[steps.size() - 8].get("name", "")), "remote_footsteps",
+	assert_eq(str(steps[steps.size() - 9].get("name", "")), "remote_footsteps",
 		"the walking remote body's footsteps heard by the other side (Phase 277)")
-	assert_eq(str(steps[steps.size() - 9].get("name", "")), "remote_walk_smooth",
+	assert_eq(str(steps[steps.size() - 10].get("name", "")), "remote_walk_smooth",
 		"a remote body walking a line without a jump follows it (Phase 294)")
-	assert_eq(str(steps[steps.size() - 10].get("name", "")), "remote_player_body",
+	assert_eq(str(steps[steps.size() - 11].get("name", "")), "remote_player_body",
 		"each side drawing the other as a player body in its look, right after the creation (Phase 293)")
-	assert_eq(str(steps[steps.size() - 12].get("name", "")), "creation_skip_button",
+	assert_eq(str(steps[steps.size() - 13].get("name", "")), "creation_skip_button",
 		"which a skipped client offered, just before it (Phase 221)")
-	steps = steps.filter(func(s: Dictionary) -> bool: return not str(s.get("name", "")) in ["creation_skip_button", "creation_button_synced", "title_choice", "remote_player_body", "remote_walk_smooth", "remote_footsteps", "barber_color_synced", "combat_xp_synced"])
+	steps = steps.filter(func(s: Dictionary) -> bool: return not str(s.get("name", "")) in ["creation_skip_button", "creation_button_synced", "title_choice", "bow_shot_synced", "remote_player_body", "remote_walk_smooth", "remote_footsteps", "barber_color_synced", "combat_xp_synced"])
 	assert_eq(str(steps[steps.size() - 3].get("name", "")), "world_regen_synced",
 		"after a regenerated world reaching a client (Phase 182)")
 	assert_eq(str(steps[steps.size() - 4].get("name", "")), "create_character",
@@ -2194,7 +2197,9 @@ func _test_net_harness_step_table() -> void:
 	assert_eq(str(steps[steps.size() - 14].get("name", "")), "frontier_record_synced",
 		"after a frontier record reaching the client (Phase 113), after the generation record (Phase 109)")
 	assert_eq(str(steps[steps.size() - 15].get("name", "")), "chunk_record_synced", "which follows the generation record")
-	assert_eq(str(steps[steps.size() - 16].get("name", "")), "spawn_near_friend", "after the friend-code spawn (Phase 53)")
+	assert_eq(str(steps[steps.size() - 16].get("name", "")), "sign_read_by_another", "after the next player is refused the sign's edit (Phase 351)")
+	assert_eq(str(steps[steps.size() - 17].get("name", "")), "spawn_near_friend", "after the friend-code spawn (Phase 53)")
+	assert_eq(str(steps[steps.size() - 18].get("name", "")), "sign_written", "after a sign placed and written on (Phase 351)")
 
 ## Phase 39 — the wire is a text channel between two processes, so the line format and its
 ## parser are load-bearing: if they disagreed, the driver would silently compare nothing

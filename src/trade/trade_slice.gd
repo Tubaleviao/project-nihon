@@ -73,6 +73,7 @@ var _party_inventory: Dictionary = {}
 ## Phase 331 — a trade starts as a REQUEST (state "request"): pending host state between two players that holds
 ## nobody's movement. It expires after REQUEST_TTL seconds (removed) and is declined when the parties drift past
 ## REQUEST_RANGE metres. Accepting by the target opens the trade (state "pending") and holds both bodies.
+const BlockRules := preload("res://src/social/block_rules.gd")
 const RequestRules := preload("res://src/social/request_rules.gd")
 const REQUEST_TTL := RequestRules.REQUEST_TTL
 const REQUEST_RANGE := RequestRules.REQUEST_RANGE
@@ -110,6 +111,7 @@ var _next_id: int = 0
 
 func _ready() -> void:
 	add_child(friends)
+	friends.social.blocked_pair.connect(_on_blocked_pair)
 	for skill_key in GameData.SKILLS:
 		_skill_tiers[skill_key] = "novice"
 	_load_trade_config()
@@ -349,6 +351,8 @@ func request_trade(from: String, to: String) -> Dictionary:
 			return { "trade_id": "", "success": false, "reason": "trade.refused.nobody", "state": "failed" }
 	if from == to or from == "" or to == "":
 		return { "trade_id": "", "success": false, "reason": "trade.refused.self", "state": "failed" }
+	if friends.social.between(from, to):
+		return { "trade_id": "", "success": false, "reason": BlockRules.UNAVAILABLE, "state": "failed" }
 	if in_trade(from) or in_trade(to) or _has_request_between(from, to):
 		return { "trade_id": "", "success": false, "reason": "trade.refused.busy", "state": "failed" }
 	if not _in_range(from, to):
@@ -384,18 +388,31 @@ func _has_request_between(a: String, b: String) -> bool:
 			return true
 	return false
 
+## Phase 345 — a block ends every trade and request between the two (`a`, `b` canonical ids), and no other of theirs.
+func _on_blocked_pair(a: String, b: String) -> void:
+	for id in _trades.keys():
+		var t: Dictionary = _trades[id]
+		var x: String = friends._canon(str(t["parties"][0]))
+		var y: String = friends._canon(str(t["parties"][1]))
+		if (x == a and y == b) or (x == b and y == a):
+			_close_open([id])
+
 ## Host: a party left (disconnect). Close its open trades and requests so nobody stays held waiting on them.
 func reject_open_for(party: String) -> void:
 	if not is_authoritative:
 		return
+	_close_open(_trades.keys().filter(func(id: Variant) -> bool: return party in _trades[id]["parties"]))
+
+## Close those of the trades `ids` that are still open.
+func _close_open(ids: Array) -> void:
 	var changed := false
-	for id in _trades.keys():
+	for id in ids:
 		var t: Dictionary = _trades[id]
 		var st := str(t.get("state", ""))
-		if party in t["parties"] and st == STATE_REQUEST:
+		if st == STATE_REQUEST:
 			_trades.erase(id)   # a request leaves no record (see `reject`)
 			changed = true
-		elif party in t["parties"] and st == "pending":
+		elif st == "pending":
 			_finish(t, "rejected")
 			changed = true
 	if changed:

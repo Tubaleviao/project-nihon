@@ -103,6 +103,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [AlchemyBench](entities/alchemybench.md) — A plank table set with aethermite-lined bowls for brewing
 - [AlchemyPotion](entities/alchemypotion.md) — Sealed glass flask containing an Alchemist-brewed reagent
 - [ArcaneForge](entities/arcaneforge.md) — A ferrite forge fed with aethermite, for binding magic into metal
+- [Arrow](entities/arrow.md) — A straight branch with a knapped stone point
 - [AshiteBlock](entities/ashiteblock.md) — Quarried ashite stone block cut to standard building dimensions
 - [Bed](entities/bed.md) — A plank frame with a straw pallet
 - [BlueprintPalisade](entities/blueprintpalisade.md) — A blueprint that teaches the settlement project palisade
@@ -116,6 +117,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [BlueprintRecipeHearth](entities/blueprintrecipehearth.md) — A blueprint that teaches how to build the station of RecipeHearth
 - [BlueprintRecipeMasonryBench](entities/blueprintrecipemasonrybench.md) — A blueprint that teaches how to build the station of RecipeMasonryBench
 - [BlueprintRecipeMasterForge](entities/blueprintrecipemasterforge.md) — A blueprint that teaches how to build the station of RecipeMasterForge
+- [BlueprintRecipeSign](entities/blueprintrecipesign.md) — A blueprint that teaches how to build the station of RecipeSign
 - [BlueprintRecipeStylistBench](entities/blueprintrecipestylistbench.md) — A blueprint that teaches how to build the station of RecipeStylistBench
 - [BlueprintRecipeVoidShieldedWorkshop](entities/blueprintrecipevoidshieldedworkshop.md) — A blueprint that teaches how to build the station of RecipeVoidShieldedWorkshop
 - [BlueprintRecipeWaystone](entities/blueprintrecipewaystone.md) — A blueprint that teaches how to build the station of RecipeWaystone
@@ -177,6 +179,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RiverTrout](entities/rivertrout.md) — A quick, silver-flanked fish of running water
 - [Scissors](entities/scissors.md) — Ferrite shears
 - [SeaMackerel](entities/seamackerel.md) — A banded fish of the open sea
+- [Sign](entities/sign.md) — A plank board on a thornwood post
 - [SkinningKnife](entities/skinningknife.md) — Short ferrite blade on a thornwood grip, ground for pelts and meat
 - [StoneAxe](entities/stoneaxe.md) — A knapped stone lashed into a split branch
 - [StoneHammer](entities/stonehammer.md) — A heavy round stone bound to a short branch
@@ -252,6 +255,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeAethermiteBow](entities/recipeaethermitebow.md) — Treat a thornwood bow stave with aethermite and restring with duskfiber to produce an aethermite bow
 - [RecipeAlchemyBench](entities/recipealchemybench.md) — Build a plank table and line its bowls with aethermite dust at a carpentry bench
 - [RecipeArcaneForge](entities/recipearcaneforge.md) — Forge a ferrite hearth that burns aethermite, at a forge
+- [RecipeArrow](entities/recipearrow.md) — Point branches with knapped stone at a carpentry bench
 - [RecipeAshiteBlock](entities/recipeashiteblock.md) — Cut and shape raw ashite stone into standard building blocks at a masonry bench
 - [RecipeBed](entities/recipebed.md) — Lash six thornwood planks into a bed frame with a straw pallet, by hand
 - [RecipeBoat](entities/recipeboat.md) — Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench
@@ -292,6 +296,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeRaft](entities/reciperaft.md) — Lash six thornwood logs and three duskfiber ropes into a raft at a carpentry bench
 - [RecipeRefinedVoiditeShard](entities/reciperefinedvoiditeshard.md) — Stabilise one raw voidite crystal into a refined voidite shard at a forge
 - [RecipeScissors](entities/recipescissors.md) — Forge a pair of shears from two ferrite ingots and set them in a thornwood grip
+- [RecipeSign](entities/recipesign.md) — Nail two thornwood planks into a board on a post, at a carpentry bench
 - [RecipeSkinningKnife](entities/recipeskinningknife.md) — Craft a skinning knife from one ferrite ingot and one thornwood plank
 - [RecipeStaminaPotion](entities/recipestaminapotion.md) — Brew a stamina-restoring potion from aethermite dust and root reagents
 - [RecipeSteel](entities/recipesteel.md) — Roll two ferrite ingots into two steel beams at a master forge
@@ -426,6 +431,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Moderation](entities/moderation.md) — Moderation: a host admin can kick, ban or mute a player
 - [NewcomerGrounds](entities/newcomergrounds.md) — Where a new character starts: a few large, gentle grounds on the open continent with trees, rock and soil in reach, only weak creatures, loose stones and branches on the ground, and a protected centre
 - [PersistenceSystem](entities/persistencesystem.md) — Defines the authoritative save lifecycle: which directory the world and per-player records live in, how often the server autosaves, how a headless server is asked to shut down cleanly, and how a record is written so a kill mid-write cannot truncate it
+- [Ranged](entities/ranged.md) — Bows: the host simulates each arrow from the shooter, along gravity, to the first body or ground it meets
 - [RemoteMotion](entities/remotemotion.md) — How a client draws bodies it does not simulate (other players, creatures): it keeps the host's last states, plays them back a buffer behind, moves the body between them every frame, extrapolates a late state for at most one send interval, snaps only across a teleport, turns the body at a turn rate and picks idle, walk or run from the speed played back
 - [ResearchPointRule](entities/researchpointrule.md) — Points of research a player earns per source: a craft, a gathered resource, and a one-time bonus for the first craft of each recipe
 - [Roads](entities/roads.md) — Built paths: road surfaces (packed dirt, gravel, stone paving) laid on the ground with a shovel, each with a walking and a mount speed multiplier, a recipe, the Building xp it grants and the traffic wear it takes
@@ -433,8 +439,10 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Settlement](entities/settlement.md) — A player-founded village: a Hearth, members with roles and a shared Stockpile
 - [SettlementProjects](entities/settlementprojects.md) — Structures a village builds together: a palisade, a storehouse, a workshop, a watchtower
 - [SettlementSpecialties](entities/settlementspecialties.md) — What each member of a village is good at: woodworker, smith, hunter, builder or forager
+- [Signs](entities/signs.md) — Signs: a placed board with a short text its owner writes and everyone near can read
 - [SkillFocus](entities/skillfocus.md) — Dedication: XP in a skill is multiplied by 1 + maxBonus x (active minutes in the last focus window) / window, counted in play time
 - [SkillWheel](entities/skillwheel.md) — The skill wheel: each skill is one node with an icon, an affinity per profession (which pulls it toward that profession on the rim), a depth (how far from the centre it sits), the skills it requires and what each tier unlocks
+- [Social](entities/social.md) — Blocking and letters: a player stops another from whispering, trading with or befriending them without the blocked player being told, and friends leave each other short letters that arrive on the next join
 - [SoundEvents](entities/soundevents.md) — The sound event table: gameplay plays an event id, which names the asset key, the audio bus, whether it is positional, how many variants it picks from, its base volume and its pitch jitter
 - [StationPlacement](entities/stationplacement.md) — Every station is an item: crafted (the first by hand, the rest at an earlier station), carried in the pack, placed from the hotbar and picked up again by its owner
 - [StoneTools](entities/stonetools.md) — The stone tools a newcomer makes by hand (the only tools made or repaired without a bench), the two inputs they take, and where those inputs come from: branches from a felled tree, loose stones knocked from host rock

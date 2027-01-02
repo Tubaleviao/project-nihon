@@ -36,6 +36,7 @@ const STATIONS = {
     bed:                      { placementItem: 'Bed' },
     chest:                    { placementItem: 'Chest' },
     door:                     { placementItem: 'Door' },
+    sign:                     { placementItem: 'Sign' },   // Phase 351
   },
 }
 
@@ -62,6 +63,7 @@ function stationsRefs() {
     [require('./bed').RULES.stationType]: require('./bed').RULES.placementItem,
   }
   for (const [t, s] of Object.entries(require('./chests').CHESTS_AND_DOORS.stations)) own[t] = s.placementItem
+  own.sign = 'Sign'   // Phase 351 (signs.js names it too; reading it here would be a cycle)
   const types = new Set(require('./tutorial').tutorialRefs().stationTypes)
   for (const t of Object.keys(own)) types.add(t)
   return {

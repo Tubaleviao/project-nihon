@@ -31,6 +31,8 @@ const ARCHETYPES = {
   chest:      ['box', 'band'],
   door:       ['panel', 'hinge'],
   lockpick:   ['pin', 'grip'],
+  sign:       ['board', 'post'],   // Phase 351
+  arrow:      ['shaft', 'head'],   // Phase 343
   shovel:     ['head', 'handle'],
   hammer:     ['head', 'handle'],
   stick:      ['body'],

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/arrow.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+weight = 0.08
+rarity = 0
+stackable = true
+shape = {"archetype":"arrow","parts":{"shaft":"Thornwood","head":"Ashite"},"scale":1}
+description = "A straight branch with a knapped stone point. A bow looses one at a time, and it is not recovered."
+tags = ["item"]

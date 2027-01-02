@@ -221,6 +221,7 @@ station.master_forge.name,master forge,forja mestra
 station.arcane_forge.name,arcane forge,forja arcana
 station.carpentry_bench.name,carpentry bench,bancada de carpintaria
 station.alchemy_bench.name,alchemy bench,bancada de alquimia
+station.sign.name,sign,placa
 station.void-shielded_workshop.name,void-shielded workshop,oficina blindada contra o vazio
 station.masonry_bench.name,masonry bench,bancada de alvenaria
 station.writing_station.name,writing station,mesa de escrita
@@ -480,3 +481,9 @@ title.MasterFarming.name,Master Farmer,Mestre Agricultor
 equipment.hoe.name,Hoe,Enxada
 work.till.name,Till,Arar
 recipe.RecipeStoneHoe.name,Stone Hoe,Enxada de Pedra
+item.Sign.name,Sign,Placa
+item.Sign.desc,Set it down and write a few lines for whoever passes.,Coloque-a no chão e escreva algumas linhas para quem passar.
+item.BlueprintRecipeSign.name,Blueprint: Sign,Planta: Placa
+item.BlueprintRecipeSign.desc,Read it to learn to build the sign. You keep the blueprint.,Leia-a para aprender a construir: placa. A planta continua com você.
+item.Arrow.name,Arrow,Flecha
+item.Arrow.desc,Ammunition for a bow. It is spent when it flies.,Munição de arco. É gasta quando voa.

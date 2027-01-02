@@ -64,6 +64,22 @@
       "ogg": "f39b035b82129f5be106238741cb4fa80336739310c9d022b2a367f1f122ffc2",
       "pcm": "ebe1ae21ba55133612302cf75af40da41edeaf0e475f4f9f60c4b7b97ad3f631"
     },
+    "sounds/sfx/world/arrow_hit_01.ogg.raw": {
+      "ogg": "04a8a796673cdef6444c6eb824ece052c639cebf4648a040606566dc3a2da427",
+      "pcm": "826084fbdcac60c0717e008dbd23812bcb991ae671c9ee518735ff4df8be3e49"
+    },
+    "sounds/sfx/world/arrow_hit_02.ogg.raw": {
+      "ogg": "838242edc45dae92ed0c2fa8d6b3d69182cb6dbf0a46f056259f51e8acaa0c1a",
+      "pcm": "28855d7ca5034288b4f8b5f086a76eca050cfb6c333d5d77acbc18b0bfdb21b3"
+    },
+    "sounds/sfx/world/bow_fire_01.ogg.raw": {
+      "ogg": "b029de9ebcb1f5f58081762cb224659b7cf9ffb06ae69435ba045945bc383fbc",
+      "pcm": "258a87b50cf36011a5d540da2133da56491082c75c706e46226e30be9415ac7a"
+    },
+    "sounds/sfx/world/bow_fire_02.ogg.raw": {
+      "ogg": "cbc5382bb73093ad449c42d7ccff33f4d926afa1667bf0db9049a8354ae9c1e8",
+      "pcm": "00dfc6ee7cdb16cc0a3c0b32cdad7deaba64aca5e67fe4e300fa0184740f62cc"
+    },
     "sounds/sfx/world/dig_01.ogg.raw": {
       "ogg": "437d0d7f6fd33216ca8a06c37f87c68d472a0ffe4011b4a4c3b7de4f5110577b",
       "pcm": "1dfe54650cc87a550b4db9caedd53bf029e96adfb4921d22ba946b2756093d1b"

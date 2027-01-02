@@ -59,6 +59,9 @@ const skillWheel   = require('./gameplay/skill_wheel')
 const skillFocus   = require('./gameplay/skill_focus')
 const titles       = require('./gameplay/titles')
 const moderation   = require('./gameplay/moderation')
+const social       = require('./gameplay/social')
+const signs        = require('./gameplay/signs')
+const ranged       = require('./gameplay/ranged')
 const equipment    = require('./gameplay/equipment')
 const gearTiers    = require('./gameplay/gear_tiers')
 const vehicles     = require('./gameplay/vehicles')
@@ -98,6 +101,9 @@ skillFocus.validateSkillFocus(skillFocus.skillFocusData()) // Phase 272
 economy.validateEconomy(economy) // Phase 390
 titles.validateTitles(titles.titlesData(), titles.titlesRefs()) // Phase 273
 moderation.validateModeration(moderation.moderationData()) // Phase 344
+social.validateSocial(social.socialData(), social.socialRefs()) // Phase 345
+signs.validateSigns(signs.signsData(), signs.signsRefs()) // Phase 351
+ranged.validateRanged(ranged.rangedData(), ranged.rangedRefs()) // Phase 343
 stoneTools.validateStoneTools(stoneTools.stoneToolsData(), stoneTools.stoneToolsRefs()) // Phase 260
 fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 322
 farming.validateFarming(farming.farmingData(), farming.farmingRefs()) // Phase 338
@@ -349,6 +355,8 @@ module.exports = defineFabric({
       Bed:                      items.Bed,
       Chest:                    items.Chest,
       Door:                     items.Door,
+      Sign:                     items.Sign,
+      Arrow:                    items.Arrow,
       CarpentryBench:           items.CarpentryBench,
       Forge:                    items.Forge,
       MasonryBench:             items.MasonryBench,
@@ -415,6 +423,8 @@ module.exports = defineFabric({
       RecipeBed:                       recipes.RecipeBed,
       RecipeChest:                     recipes.RecipeChest,
       RecipeDoor:                      recipes.RecipeDoor,
+      RecipeSign:                      recipes.RecipeSign,
+      RecipeArrow:                     recipes.RecipeArrow,
       RecipeStoneAxe:                  recipes.RecipeStoneAxe,
       RecipeStonePick:                 recipes.RecipeStonePick,
       RecipeStoneShovel:               recipes.RecipeStoneShovel,
@@ -489,6 +499,9 @@ module.exports = defineFabric({
       SkillFocus:          skillFocus.SkillFocus,
       Titles:              titles.Titles,
       Moderation:          moderation.Moderation,
+      Social:              social.Social,
+      Signs:               signs.Signs,
+      Ranged:              ranged.Ranged,
       Vehicles:            vehicles.Vehicles,
       StoneTools:          stoneTools.StoneTools,
       FishingWaters:       fishing.Fishing,

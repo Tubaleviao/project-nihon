@@ -61,9 +61,9 @@ expect('a negative kill bonus fails', (d) => { d.work.combat.kill = -4; }, /comb
 expect('a shield skill that is not a combat skill fails', (d) => { d.work.combat.shield = 'Building'; }, /combat\.shield: "Building" is not a combat skill/);
 expect('bands that do not rise fail', (d) => { d.work.combat.bands[1].maxHp = 10; }, /combat\.bands\[1\]\.maxHp does not rise/);
 expect('a missing combat block fails', (d) => { delete d.work.combat; }, /WorkSkills\.combat is missing/);
-expect('a skill with no source fails', (d) => { delete d.withoutSource.Archery; }, /skill Archery has no XP source/);
+expect('a skill with no source fails', (d) => { delete d.work.combat.shield; }, /skill Shieldcraft has no XP source/);
 expect('a listed skill that is granted fails', (d) => { d.withoutSource.Swordsmanship = { reason: 'x', phase: 0 }; }, /SKILLS_WITHOUT_SOURCE\.Swordsmanship is granted/);
-expect('a source entry with no reason fails', (d) => { d.withoutSource.Archery.reason = ''; }, /SKILLS_WITHOUT_SOURCE\.Archery needs \{ reason, phase \}/);
+expect('a source entry with no reason fails', (d) => { d.withoutSource.Archery = { reason: '', phase: 0 }; }, /SKILLS_WITHOUT_SOURCE\.Archery needs \{ reason, phase \}/);
 
 let threw = false;
 try { const d = w.workData(); delete d.work.build; w.validateWork(d, refs); } catch (e) { threw = true; }

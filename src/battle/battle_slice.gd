@@ -157,6 +157,25 @@ func resolve_round(attacker_id: String, defender_id: String, held_item: String =
 	# A CREATURE defender: this slice owns its hit points, initialising them on first
 	# encounter. (For a player defender they are never initialised — nothing here is
 	# allowed to hold a number it cannot verify; see the branch above.)
+	return _strike_creature(attacker_id, defender_id, damage, outcome, max_hp)
+
+## Phase 343 — host: an arrow's hit on creature `defender_id`, whose damage and outcome the projectile rules decided.
+## The same HP, death and announcement path as a melee hit; `resolving_shot` tells the listeners it was no swing.
+func apply_shot(attacker_id: String, defender_id: String, damage: float, outcome: String) -> Dictionary:
+	resolving_shot = true
+	var result := _strike_creature(attacker_id, defender_id, damage, outcome, base_hp_of(defender_id))
+	resolving_shot = false
+	return result
+
+## The fabric's hit points of the creature `entity_id` names, whether or not it was ever struck.
+func base_hp_of(entity_id: String) -> float:
+	return _field(_lookup(entity_id), "baseHp", 100.0)
+
+## True while `apply_shot` is announcing its hit.
+var resolving_shot := false
+
+func _strike_creature(attacker_id: String, defender_id: String, damage: float, outcome: String, max_hp: float) -> Dictionary:
+	var now := _now()
 	if not _hp_state.has(defender_id):
 		_hp_state[defender_id] = max_hp
 	_max_hp_state[defender_id] = max_hp

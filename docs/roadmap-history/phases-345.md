@@ -33,3 +33,14 @@ the admin half) and a small, bounded mailbox between friends.
 - Net harness step: client A blocks client B, B's whisper and trade request to A are refused; A unblocks, B whispers
   while A is disconnected, and A receives the letter on reconnect.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+## Built
+
+- `fabric/gameplay/social.js` (`Social`, `tools/check_social.js` in CI): 200 blocks, 20 letters per recipient, 5 per
+  sender, 280 characters, 14 days.
+- `src/social/block_rules.gd` (pure) and `social_slice.gd` (a child of `FriendSlice`): blocking also ends the
+  friendship and pending requests and rejects open trades. A blocked sender gets `social.refused.unavailable` whether
+  the other is online or not. Player records are version 3 (`blocked`, `letters`; older saves load empty).
+- A muted player's letter is refused like their chat. Player text goes through `src/core/text_sanitize.gd`.
+- Block / Unblock in the player menu; a Blocked tab and Write letter in the friends window.
+- Net harness step `block_and_letter` (`net_harness_social.gd`).

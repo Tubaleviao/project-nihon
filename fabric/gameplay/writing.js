@@ -10,6 +10,9 @@ const WRITING = {
   Blueprint: { teaches: 'recipe', recipeKinds: ['station', 'project'], station: 'writing station', cost: [{ item: 'Duskfiber', quantity: 3 }], consumedOnRead: false, writerMustKnow: true },
 }
 
+// Phase 351 — the page of a book: the most any short text in the world (a sign's) may hold.
+const BOOK_PAGE = { lines: 40, charsPerLine: 60 }
+
 // Phase 209 — one item per thing that can be written down: `<Writing><Key>` (a project key is capitalised:
 // BlueprintPalisade). The item names what it teaches, so a written book is an ordinary pack item that a chest,
 // a trade or a drop carries like any other. The validator checks the list covers every technology, station
@@ -18,7 +21,7 @@ const TECHNOLOGIES = ['TechBasicSmithing', 'TechMasterForge', 'TechBasicCarpentr
 const STATION_RECIPES = ['RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeHearth',
   // Phase 268 — every station is an item now, so each station's recipe can be written down too.
   'RecipeWaystone', 'RecipeCarpentryBench', 'RecipeForge', 'RecipeMasonryBench', 'RecipeAlchemyBench', 'RecipeWritingStation', 'RecipeStylistBench',
-  'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop']
+  'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop', 'RecipeSign']
 const PROJECTS = ['palisade', 'storehouse', 'workshop', 'watchtower']
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1)
 const WRITING_ITEMS = Object.fromEntries([
@@ -123,4 +126,4 @@ const Blueprint = writingEntity('Blueprint',
   'Share how to build by writing (ResearchSharedByWriting, Phase 203)',
   'RecipeHearth')
 
-module.exports = { WRITING, WRITING_ITEMS, writingData, writingRefs, writingProblems, validateWriting, Book, Blueprint }
+module.exports = { WRITING, BOOK_PAGE, WRITING_ITEMS, writingData, writingRefs, writingProblems, validateWriting, Book, Blueprint }

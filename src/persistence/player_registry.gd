@@ -1261,7 +1261,7 @@ func get_player_data(player_id: String) -> Dictionary:
 		"cooldowns":  live_cooldowns(rec.get("cooldowns", {})),
 		"equipment":  get_equipment(player_id),
 		"creation":   creation_of(player_id),
-		"record_version": RecordSanitize.RECORD_VERSION, "friends": RecordSanitize.sanitize_friends(rec.get("friends", []), player_id), "last_seen": float(rec.get("last_seen", 0.0)),   # Phase 336
+		"record_version": RecordSanitize.RECORD_VERSION, "friends": RecordSanitize.sanitize_friends(rec.get("friends", []), player_id), "last_seen": float(rec.get("last_seen", 0.0)), "blocked": RecordSanitize.sanitize_friends(rec.get("blocked", []), player_id), "letters": RecordSanitize.sanitize_letters(rec.get("letters", [])),   # Phases 336, 345
 		"inventory": {},
 		"inventory_durability": {},
 	}
@@ -1342,7 +1342,7 @@ func apply_player_data(player_id: String, data: Dictionary) -> void:
 	rec["equipment"]  = EquipmentRules.sanitize(data.get("equipment", {}), GameData.ITEMS)
 	# Phase 181: a pre-181 payload has no creation and restores to "none", so the screen is offered once.
 	rec["creation"]   = CreationRules.sanitize_state(data.get("creation", {}))
-	rec["friends"] = RecordSanitize.sanitize_friends(data["friends"], player_id); rec["last_seen"] = float(data["last_seen"])   # Phase 336
+	rec["friends"] = RecordSanitize.sanitize_friends(data["friends"], player_id); rec["last_seen"] = float(data["last_seen"]); rec["blocked"] = data["blocked"]; rec["letters"] = data["letters"]   # Phases 336, 345
 	# Phase 196 — a (hand-edited) record never takes a name skeleton another player holds.
 	if CreationRules.is_created(rec["creation"]) and _name_free_for(player_id, str(rec["creation"]["name"])):
 		note_name(player_id, str(rec["creation"]["name"]))
