@@ -7,7 +7,11 @@ const PlayerSlice := preload("res://src/player/player_slice.gd")
 static func run(bot: Node) -> Array:
 	var me: String = str(bot._root._registry.local_player_id)
 	var chunk: Vector2i = bot._root._player.get_world_pos()["chunk"]
+	# The bot's own wolf, put beside the body past the host's spawn rules: not one of the wild spawns the tower step audits
+	# against the structures' circles (the tutorial's shelter has one, Phase 402).
+	var in_circles: int = bot._circle_spawns.size()
 	var iid: String = bot._root._creature._spawn("GraywolfPack", chunk, 98)
+	bot._circle_spawns.resize(in_circles)
 	if iid == "" or not bot._root._creature.mark_tamed(iid, me):
 		return [false, "no wolf to tame"]
 	bot._root._creature.set_instance_position(iid, bot._player_pos())
