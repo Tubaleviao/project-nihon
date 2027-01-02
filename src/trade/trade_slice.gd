@@ -587,7 +587,7 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 	# peer-to-peer trade), no fee applies.
 	var received_a: Dictionary = give_b.duplicate()
 	var received_b: Dictionary = give_a.duplicate()
-	var tax: float = float(_broker_fee.get(get_skill(_fee_skill), 0.10))
+	var tax: float = float(_broker_fee.get(_fee_tier(), 0.10))
 	if a == PARTY_PLAYER:
 		received_a = _apply_tax(give_b, tax)
 	elif b == PARTY_PLAYER:
@@ -624,6 +624,14 @@ func _resolve_exchange(t: Dictionary) -> Dictionary:
 func _push_pack(party: String, inv: Node) -> void:
 	if not _is_local(party) and inv.has_method("get_durability_data"):
 		GameBus.inventory_synced.emit(party, inv.get_contents(), inv.get_durability_data())
+
+## Phase 342 — the local player's recorded fee-skill tier (the XP trading earns), else the slice's own table.
+func _fee_tier() -> String:
+	if _registry != null and str(_registry.local_player_id) != "":
+		var recorded := str(_registry.get_skill_tier(str(_registry.local_player_id), _fee_skill))
+		if recorded != "":
+			return recorded
+	return get_skill(_fee_skill)
 
 func _apply_tax(counts: Dictionary, tax: float) -> Dictionary:
 	var out := {}

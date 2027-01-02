@@ -11,6 +11,7 @@ const PersistenceSliceScript := preload("res://src/persistence/persistence_slice
 const ClanSlice := preload("res://src/clan/clan_slice.gd")
 const VehicleSlice := preload("res://src/world/vehicle_slice.gd")
 const MotionGuard := preload("res://src/networking/motion_guard.gd")
+const ProfessionSlice := preload("res://src/crafting/profession_slice.gd")
 const SkillPage := preload("res://src/character/skill_page.gd")
 const I18n := preload("res://src/core/i18n.gd")
 
@@ -266,6 +267,10 @@ func _test_trade() -> void:
 	r["root"]._clock.time_days += 1.0
 	_swap(t, a, b)
 	assert_eq(reg.get_skill_xp(a, "Trade"), (cap + 2) * _xp("trade"), "and so does the first partner the next day")
+	t.set("_registry", reg)
+	assert_eq(t._fee_tier(), "novice", "no recorded tier: the slice's own table")
+	reg.record_skill("host", "Trade", "journeyman")
+	assert_eq(t._fee_tier(), "journeyman", "the broker fee follows the tier trading earned")
 	t.free()
 	_free_rig(r)
 
@@ -322,6 +327,25 @@ func _test_market() -> void:
 	var disk: Dictionary = per.load_player(seller)
 	assert_eq(int(disk["skill_xp"]["Trade"]), 2 * _xp("trade"), "the XP is in their saved record")
 	assert_eq(int(disk["inventory"].get("wolf_fang", 0)), 7, "beside the pack they left with")
+	# A sale that raises an away seller's tier keeps the professions their record already holds.
+	var professions := ProfessionSlice.new()
+	add_child(professions)
+	professions.player_registry = reg
+	r["root"]._professions = professions
+	var record: Dictionary = per.load_player(seller)
+	record["professions"] = { "Blacksmith": true }
+	record["skill_xp"]["Trade"] = int(WorkSkills.tiers()["apprentice"]) - 1
+	per.save_player(seller, record)
+	var kept: Array = []
+	var third := m.list_item(buyer, "wolf_fang", 1, 2.0)
+	assert_true(third != "", "a listing to bring the seller's sale along")
+	GameBus.skill_tier_recorded.connect(func(pid: String, _s: String, _t: String) -> void: kept.append(professions.get_unlocked(pid)), CONNECT_ONE_SHOT)
+	GameBus.market_sold.emit(seller, buyer)
+	assert_eq(kept, [{ "Blacksmith": true }], "the set is loaded while the tier is recorded")
+	assert_eq(per.load_player(seller)["professions"], { "Blacksmith": true }, "and saved unchanged")
+	assert_true(professions.get_unlocked(seller).is_empty(), "then let go")
+	r["root"]._professions = null
+	professions.free()
 	GameBus.market_sold.emit("merchant", buyer)
 	assert_false(reg.has_player("merchant"), "a seller with no record is not given one")
 	for n: Node in gone:
@@ -357,6 +381,26 @@ func _test_proposal() -> void:
 	assert_true(g.can_form_guild(reg.get_skill_tier(author, "Leadership")), "enough of it lets them form one")
 	ratify.call("player")
 	assert_eq(reg.get_skill_xp("host", "Leadership"), _xp("lead"), "the host's own player is named by its bucket")
+	# The author's own other characters do not ratify for pay, and one player's characters count once.
+	g.set_quorum(2)
+	r["root"]._clock.time_days += 1.0
+	var voter: String = r["ids"][1]
+	var alts: Array = []
+	for i in 2:
+		var alt := "player_9_%d_beef" % i
+		reg.ensure_player(alt)
+		assert_true(reg.roster.add_character(reg.accounts.account_of(author if i == 0 else voter), alt), "an alt")
+		alts.append(alt)
+	var had := reg.get_skill_xp(author, "Leadership")
+	for pair: Array in [[alts[0], voter], [voter, alts[1]]]:
+		var pid := g.submit_proposal(author, "A road", "To the lake")
+		for who: String in pair:
+			g.vote(pid, who, "for")
+	assert_eq(reg.get_skill_xp(author, "Leadership"), had, "alts add nothing to the quorum")
+	var fair := g.submit_proposal(author, "A road", "To the lake")
+	g.vote(fair, voter, "for")
+	g.vote(fair, "player", "for")
+	assert_eq(reg.get_skill_xp(author, "Leadership"), had + _xp("lead"), "two other players do")
 	g.free()
 	_free_rig(r)
 
@@ -367,6 +411,7 @@ func _test_recruit() -> void:
 	var recruit: String = r["ids"][1]
 	var s := ClanSlice.new()
 	s.registry = reg
+	s.day_now = func() -> float: return r["root"]._clock.time_days
 	add_child(s)
 	r["root"]._clans = s
 	assert_eq(s.found(boss, "Oakhold"), "", "a clan")
@@ -400,6 +445,14 @@ func _test_recruit() -> void:
 	assert_eq(s.invite(officer, recruit), "", "the officer invites them")
 	assert_eq(s.join(recruit, id), "", "they join")
 	assert_eq(reg.get_skill_xp(officer, "Leadership"), 0, "and the officer gains nothing")
+	# Inviting again does not take the credit from the first inviter.
+	var other := reg.resolve_identity(20, "")
+	assert_eq(s.invite(boss, other), "", "the founder invites")
+	s.invite(officer, other)
+	var before := reg.get_skill_xp(boss, "Leadership")
+	r["root"]._clock.time_days += 1.0
+	s.join(other, id)
+	assert_eq([reg.get_skill_xp(boss, "Leadership"), reg.get_skill_xp(officer, "Leadership")], [before + _xp("lead"), 0], "the first inviter is paid")
 	# An inviter who has left the clan since is not paid.
 	r["root"]._clock.time_days += float(WorkSkills.limits("lead")["repeatDays"])
 	s.leave(recruit)

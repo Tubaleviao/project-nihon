@@ -311,14 +311,11 @@ func apply_governance_data(data: Dictionary) -> void:
 func _check_ratification(proposal_id: String) -> void:
 	var p: Dictionary = _proposals[proposal_id]
 	var votes: Dictionary = p["votes"]
-	var total: int = votes.size()
-	if total < _quorum:
-		return
 	var for_count: int = 0
 	for voter in votes:
 		if votes[voter] == "for":
 			for_count += 1
-	if float(for_count) / float(total) >= _ratification_threshold:
+	if carries(for_count, votes.size()):
 		p["state"] = STATE_ACCEPTED
 		_decisions_log.append({
 			"proposal_id": proposal_id,
@@ -327,6 +324,10 @@ func _check_ratification(proposal_id: String) -> void:
 			"state": STATE_ACCEPTED,
 		})
 		GameBus.proposal_ratified.emit(proposal_id, p["title"])
+
+## Whether `for_count` of `total` votes meet the quorum and the ratification threshold.
+func carries(for_count: int, total: int) -> bool:
+	return total >= _quorum and total > 0 and float(for_count) / float(total) >= _ratification_threshold
 
 # ---------------------------------------------------------------------------
 # Authority (Phase 24) — intent forwarding + authoritative broadcast

@@ -47,6 +47,9 @@ the host's record.
 - A recruit pays again after 30 in-game days, to the inviter and for the clan, so another officer inviting them back
   earns nothing. An inviter who left the clan is not paid. Partners and recruits are counted by account.
 - A trade in which neither side gave anything pays nothing.
-- A clan remembers who sent each invite (`inviters`); an invite saved before this phase credits nobody.
+- A ratified proposal pays only when it still carries with one vote per player and none from the author's other
+  characters.
+- The listen host's broker fee follows its recorded Trade tier.
+- A clan remembers who sent each invite (`inviters`; inviting again keeps the first inviter); an invite saved before this phase credits nobody.
 - A seller, an author or an inviter who is away is paid in their saved record.
 - Tests: `src/tests/suites/deeds_tests.gd`.

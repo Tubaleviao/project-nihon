@@ -23,6 +23,7 @@ extends Node
 ## comes only from the host's structure index (`GameBus.clan_score_changed`); a tier change tells the clan's
 ## online members with a keyed line, and both go to members in their view. A tier gives nothing yet.
 
+const WorkSkills := preload("res://src/character/work_skills.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
@@ -72,6 +73,8 @@ const DEFAULT_RULES := {
 ## Set by the wiring.
 var registry: Node = null
 var now_sec: Callable = func() -> float: return Time.get_unix_time_from_system()
+## Phase 342 — the in-game day, for the recruit repeat window (`ClanWiring` binds the world clock).
+var day_now: Callable = func() -> float: return 0.0
 ## Monotonic seconds for the intent rate limit (a wall-clock jump must not lock or free a player).
 var mono_sec: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 var is_host: bool = true
@@ -403,9 +406,14 @@ func invite(actor: String, target: String) -> String:
 		return "full"
 	if (c["members"] as Dictionary).size() >= _member_cap():
 		return "full"
+	if not invites.has(target):
+		(c.get("inviters", {}) as Dictionary).erase(target)
 	invites[target] = float(now_sec.call())
 	_prune_inviters(c)
-	(c.get_or_add("inviters", {}) as Dictionary)[target] = pid   # Phase 342: who the join is credited to
+	# Phase 342: who the join is credited to. Inviting again does not take it from an inviter still in the clan.
+	var by: Dictionary = c.get_or_add("inviters", {})
+	if not (c["members"] as Dictionary).has(str(by.get(target, ""))):
+		by[target] = pid
 	_changed(id)
 	return ""
 
@@ -466,16 +474,17 @@ func join(player_id: String, id: String) -> String:
 	_drop_invites_of(pid)
 	_prune_inviters(c)
 	_changed(id)
-	if inviter != "" and (c["members"] as Dictionary).has(inviter):
+	if inviter != "" and (c["members"] as Dictionary).has(inviter) and _note_recruit(c, pid):
 		GameBus.clan_recruited.emit(id, pid, inviter)
 	return ""
 
-## Phase 342 — note that `account` was recruited into `id` on in-game day `day`. False when it already was within
-## `window` days, or the clan holds `MAX_RECRUITED` recruits that recent.
-func note_recruit(id: String, account: String, day: int, window: int) -> bool:
-	if not _clans.has(id):
-		return false
-	var recruited: Dictionary = (_clans[id] as Dictionary).get_or_add("recruited", {})
+## Phase 342 — remember that `pid`'s account was recruited into `c` today. False when it already was within the
+## `lead` row's `repeatDays`, or the clan holds `MAX_RECRUITED` recruits that recent.
+func _note_recruit(c: Dictionary, pid: String) -> bool:
+	var account: String = registry.accounts.account_of(pid) if registry != null and "accounts" in registry else pid
+	var day := floori(float(day_now.call()))
+	var window := int(WorkSkills.limits("lead").get("repeatDays", 1))
+	var recruited: Dictionary = c.get_or_add("recruited", {})
 	for a: String in recruited.keys():
 		if day - int(recruited[a]) >= window:
 			recruited.erase(a)

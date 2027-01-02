@@ -113,17 +113,34 @@ func _pay_trade(player_id: String, partner: String) -> void:
 # ── leading ──────────────────────────────────────────────────────────────
 
 func _on_proposal_ratified(proposal_id: String, _title: String) -> void:
-	if root._proposal != null:
-		_pay_lead(_id_of(str(root._proposal.get_proposal(proposal_id).get("author", ""))), "")
+	if root._proposal == null or root._registry == null:
+		return
+	var proposal: Dictionary = root._proposal.get_proposal(proposal_id)
+	var author := _id_of(str(proposal.get("author", "")))
+	if author != "" and _others_carry(author, proposal.get("votes", {})):
+		_pay_lead(author, "")
 
-## The clan remembers its recruits too, so another officer inviting one back is paid nothing within the window.
-func _on_clan_recruited(clan_id: String, recruit: String, inviter: String) -> void:
+## Whether the proposal still carries with one vote per player and none from the author's other characters, so a
+## player cannot ratify their own proposals for XP.
+func _others_carry(author: String, votes: Dictionary) -> bool:
+	var players: Array = []   # [player id, voted for]
+	for voter: String in votes:
+		var id := _id_of(voter)
+		if same_player(author, id):
+			continue
+		var seen := players.filter(func(p: Array) -> bool: return same_player(str(p[0]), id))
+		if seen.is_empty():
+			players.append([id, votes[voter] == "for"])
+		elif votes[voter] == "for":
+			seen[0][1] = true
+	var for_count := players.filter(func(p: Array) -> bool: return p[1]).size()
+	return root._proposal.carries(for_count, players.size())
+
+## The clan announces a recruit only once per repeat window, so another officer inviting one back is paid nothing.
+func _on_clan_recruited(_clan_id: String, recruit: String, inviter: String) -> void:
 	if same_player(inviter, recruit):
 		return
-	var account := _account_of(recruit)
-	var window := int(WorkSkills.limits("lead").get("repeatDays", 1))
-	if root._clans == null or root._clans.note_recruit(clan_id, account, floori(_days()), window):
-		_pay_lead(inviter, account)
+	_pay_lead(inviter, _account_of(recruit))
 
 func _pay_lead(player_id: String, recruit: String) -> void:
 	_with_record(player_id, func() -> void:
@@ -144,6 +161,8 @@ func _account_of(player_id: String) -> String:
 
 ## Run `pay` with `player_id`'s record in memory. A seller, an author or an inviter may be away: their record is read
 ## from disk, paid, written back and let go. A party with no record (a merchant) is not paid.
+## A new tier re-evaluates professions, so an away player's set is mirrored from their record first: without it the
+## evaluation would write back only what the skills alone unlock now.
 func _with_record(player_id: String, pay: Callable) -> void:
 	var reg := root._registry
 	if player_id == "" or reg == null:
@@ -151,15 +170,19 @@ func _with_record(player_id: String, pay: Callable) -> void:
 	if reg.is_online(player_id):
 		pay.call()
 		return
-	if reg.has_player(player_id):
-		return   # on its way out: its record was just written and is about to be dropped
+	var resident := reg.has_player(player_id)   # read by something else and not yet let go
 	reg._ensure_record_loaded(player_id)
 	if not reg.has_player(player_id):
 		return
+	if root._professions != null:
+		root._professions.apply_record(reg.get_record(player_id), player_id)
 	pay.call()
+	if root._professions != null:
+		root._professions.forget_player_id(player_id)
 	if root._persistence != null:
 		root._persistence.save_player(player_id, reg.get_player_data(player_id))
-	reg.evict_player(player_id)
+	if not resident:
+		reg.evict_player(player_id)
 
 func _deeds(player_id: String) -> Dictionary:
 	return root._registry.ensure_player(player_id).get_or_add("deeds", {})
