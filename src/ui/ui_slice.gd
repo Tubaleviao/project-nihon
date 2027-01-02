@@ -76,6 +76,7 @@ const CharacterSheet := preload("res://src/ui/character_sheet.gd")
 const CreationScreen := preload("res://src/ui/creation_screen.gd")
 const CreationRules := preload("res://src/character/creation_rules.gd")
 const AttributeRules := preload("res://src/character/attribute_rules.gd")
+const ControlsPanel := preload("res://src/ui/controls_panel.gd")
 const WindowFocus := preload("res://src/ui/window_focus.gd")   # Phase 317
 const CraftWindowScript := preload("res://src/ui/craft_window.gd")   # Phase 269
 
@@ -1407,7 +1408,7 @@ func _build_controls_content() -> Control:
 	_controls_box = VBoxContainer.new()
 	_controls_box.add_theme_constant_override("separation", 5)
 	_refill_controls()
-	return _controls_box
+	return ControlsPanel.new(_controls_box)
 
 func _refill_controls() -> void:
 	_m2._refill_controls()

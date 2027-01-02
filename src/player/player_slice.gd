@@ -11,6 +11,7 @@ extends Node
 ##   get_hp()         -> float
 ##   take_damage(dmg) -> void
 const GameSettings := preload("res://src/core/game_settings.gd")
+const UiPalette := preload("res://src/ui/ui_palette.gd")
 const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
@@ -357,16 +358,9 @@ func keys_live() -> bool:
 ## then are marked consumed, so they stay quiet until released once (no walking off when the field closes).
 func wish_direction() -> Vector3:
 	if not keys_live():
-		for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
-			if Input.is_key_pressed(k):
-				WindowShortcuts.consume(k)
+		InputLabels.swallow_movement()
 		return Vector3.ZERO
-	var dir := Vector3.ZERO
-	if WindowShortcuts.walk_down(KEY_W): dir.z -= 1.0   # Phase 214: walk_down ignores Alt+A / Alt+S (windows)
-	if WindowShortcuts.walk_down(KEY_S): dir.z += 1.0
-	if WindowShortcuts.walk_down(KEY_A): dir.x -= 1.0
-	if WindowShortcuts.walk_down(KEY_D): dir.x += 1.0
-	return dir
+	return InputLabels.walk_vector()
 
 ## True when the `jump` action (Space, never Enter: Phase 220) starts a jump this frame; the body must still be on the floor.
 func jump_requested() -> bool:
@@ -455,7 +449,7 @@ static func follow_height(current: float, target: float, delta: float) -> float:
 
 func _input(event: InputEvent) -> void:
 	# Phase 259: releasing the gather button anywhere (over a window, with a window open) ends the work.
-	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _work_hold != null:
+	if InputLabels.is_release(event, "primary") and _work_hold != null:
 		_work_hold.release()
 	# The look is owned here, not in `_unhandled_input`: releasing the button over a window must still
 	# end it, and a captured pointer reports motion no control would see.
@@ -466,12 +460,13 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
 			# Yaw (horizontal) — rotate the body pivot
 			var sens := MOUSE_SENS * GameSettings.look_scale()   # Phase 225 — the options' sensitivity
+			sens *= get_window().content_scale_factor if is_inside_tree() else 1.0   # Phase 349: `relative` is in scaled units
 			_pivot.rotate_y(-event.relative.x * sens)
 			look_degrees += rad_to_deg(absf(event.relative.x) * sens)
 			# Pitch (vertical) — rotate only the camera arm
 			var cam_arm: Node3D = _camera.get_parent()
 			cam_arm.rotation_degrees.x = clamp(cam_arm.rotation_degrees.x - event.relative.y * rad_to_deg(sens) * GameSettings.look_y_sign(), CAMERA_PITCH_MIN, CAMERA_PITCH_MAX)
-		elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		elif InputLabels.is_release(event, "look"):
 			_end_look()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -480,7 +475,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not world_input_allowed():
 		return
 	# Right button held → orbit the camera (Phase 85); the cursor is hidden for the duration.
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+	if InputLabels.is_press(event, "look") and not event.is_echo():
 		_begin_look()
 		return
 	# Scroll wheel → zoom the orbit camera in/out.
@@ -491,11 +486,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(ZOOM_STEP)
 	# Left-click what the pointer is on: Shift mines the terrain block; otherwise pick up an
 	# item, else chop a tree, otherwise attack.
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if InputLabels.is_press(event, "primary") and not event.is_echo():
 		# Phase 268 — with a station item in the selected hotbar box, the click places it (the host decides).
-		if not event.shift_pressed and _station_placer.request(inventory_slice, _station_target(), get_position()):
+		var shift: bool = event is InputEventWithModifiers and event.shift_pressed
+		if not shift and _station_placer.request(inventory_slice, _station_target(), get_position()):
 			return
-		if event.shift_pressed:
+		if shift:
 			if _aimed_block_hit:
 				_work_press(_block_aim())
 		elif _aimed_pickup_id != "":
@@ -505,30 +501,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_try_attack()
 	# F key → melee attack the nearest creature in range.
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F:
+	if InputLabels.is_press(event, "strike"):
 		_try_attack()
 	# Middle-click → place a block against the aimed terrain face.
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_MIDDLE:
+	if InputLabels.is_press(event, "place") and not event.is_echo():
 		if _aimed_block_hit:
 			# Both trailing args are "" = this machine's own player and its own
 			# material selection; a client's placement travels to the host as a
 			# `block_edit_intent` carrying that selection (see `_on_place_requested`).
 			GameBus.block_place_requested.emit(_aimed_block_pos, _aimed_block_normal, "", "", _aimed_block_exact)
 	# R key → turn the station ghost while a station item is selected (Phase 268), else cycle the build material.
-	if event is InputEventKey and event.pressed and not WindowShortcuts.is_window_key(event) and event.keycode == KEY_R:
+	if InputLabels.is_press(event, "next_block"):
 		if _station_placer.is_armed(inventory_slice):
 			_station_placer.rotate()
 		else:
 			GameBus.block_cycle_material_requested.emit()
 	# B key → pick up the nearest placed station in reach (Phase 268; the host checks it is ours and near).
-	if event is InputEventKey and event.pressed and not event.echo and not WindowShortcuts.is_window_key(event) and event.keycode == KEY_B:
+	if InputLabels.is_press(event, "pick_up_station") and not event.is_echo():
 		StationPlacer.request_pick_up(station_slice, get_position())
 	# G key → tame the nearest creature in range (Phase 35). The rules live in
 	# TamingSlice (fabric-driven); this is only the player-facing affordance.
-	if event is InputEventKey and event.pressed and not WindowShortcuts.is_window_key(event) and event.keycode == KEY_G:
+	if InputLabels.is_press(event, "tame"):
 		_try_tame()
 	# Z key → carry the body under the pointer, or put the carried one down (Phase 371: E skins it, `InteractInput`).
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == InputLabels.CARRY_KEY:
+	if InputLabels.is_press(event, InputLabels.CARRY) and not event.is_echo():
 		_try_carry()
 	if not _interact.handle(event, _alive) and not _interact.try_farm(event, _alive) and not InteractInput.try_cast(event, _alive, inventory_slice, get_facing()):   # Phase 311: E picks up, skins a carcass, opens a station, a chest or a door; Phase 322: or casts a held rod
 		InteractInput.try_use(event, _alive)   # Phase 341: or eats or drinks what the selected box holds
@@ -1186,10 +1182,10 @@ func _build_hud() -> void:
 	hp_label.offset_right = 260.0
 	hp_label.offset_top = 12.0
 	hp_label.offset_bottom = 40.0
-	hp_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	hp_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	hp_label.add_theme_constant_override("outline_size", 5)
 	hp_label.add_theme_font_size_override("font_size", 18)
-	hp_label.add_theme_color_override("font_color", Color(0.85, 0.20, 0.20))
+	hp_label.add_theme_color_override("font_color", UiPalette.color("health_bar"))
 	_hud.add_child(hp_label)
 	_hp_label = hp_label
 	var hp_icon := TextureRect.new()
@@ -1273,6 +1269,7 @@ func _update_hp_bar() -> void:
 	var filled := int((_hp / max_hp) * 10.0)
 	for i in range(10):
 		bar += "█" if i < filled else "░"
+	_hp_label.add_theme_color_override("font_color", UiPalette.color("health_bar"))
 	_hp_label.text = I18n.t("hud.hp", [bar, I18n.number(_hp), I18n.number(max_hp)])
 
 func _update_aim() -> void:
@@ -1430,7 +1427,7 @@ func _try_tame() -> void:
 ## Phase 161 — the prompt for the body under the pointer (or the one being carried), through I18n; "" when none.
 func _carcass_prompt() -> String:
 	if carrying:
-		return I18n.t("hud.carcass.carrying", [InputLabels.key_name(InputLabels.CARRY_KEY)])
+		return I18n.t("hud.carcass.carrying", [InputLabels.action_keys(InputLabels.CARRY)])
 	var cid := CarcassHover.live(carcass_slice, _aimed_carcass_id)
 	return CarcassHover.prompt(carcass_slice, cid, inventory_slice, _interact.targets_carcass(cid))
 

@@ -34,3 +34,14 @@ and the health and stamina bars all pick their colours in code.
 - Suite: `UiPalette` returns a colour for every role in every palette; the told-apart pairs meet the contrast
   minimum in each palette; a grep audit finds no hard-coded `Color(` in the bar, damage-number and online-dot code.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+**Built:**
+- `ui_scale` (`nihon/ui/scale`), `captions` (`nihon/ui/captions`) and `palette` (`nihon/ui/palette`) in the Game tab.
+  The options window, controls list, main menu and creation screen scroll instead of being cut off at a large scale;
+  the Game tab's switches sit two to a line, and the tutorial panel moves beside the minimap when there is no room under it.
+- `src/ui/caption_strip.gd`, fed by `Sound.planned`; nine sound events carry a `caption` key that
+  `tools/check_sounds.js` requires in both locales.
+- `src/ui/ui_palette.gd` — the palettes; told-apart pairs meet a 1.5:1 contrast and are also told by text or shape
+  ("- " on damage taken, `[*]` / `[ ]` beside Online / Offline).
+- The game has no stamina bar, so the `stamina_bar` role exists but nothing draws it yet.
+- Tests: `src/tests/suites/accessibility_tests.gd`.

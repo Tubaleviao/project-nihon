@@ -22,6 +22,7 @@ extends VBoxContainer
 
 const EquipmentRules := preload("res://src/character/equipment_rules.gd")
 const I18n := preload("res://src/core/i18n.gd")
+const InputBinds := preload("res://src/ui/input_binds.gd")
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
 const GearTiers := preload("res://src/character/gear_tiers.gd")
 ## Phase 229 — a skill box whose ability the equipped weapon (or the skill) cannot reach is drawn dimmed.
@@ -50,17 +51,8 @@ const SKILL_PREFIX := "skill:"
 const MAX_ENTRY_LEN := 64
 const FLASH_SECONDS := 0.18
 
-## Keys the game already uses; a box shortcut can never take them (so a bound key cannot
-## fire two things). Letters are movement, combat and building. Phase 214: the window letters are Alt+letter now
-## (`WindowShortcuts`), so the bare ones (I, K, H, T...) are free for a box; a box key is always a bare letter,
-## so an Alt+letter can never be bound.
-const RESERVED_KEYS: Array = [
-	KEY_W, KEY_A, KEY_S, KEY_D, KEY_F, KEY_R, KEY_B, KEY_N, KEY_V, KEY_E, KEY_G, KEY_T,
-	KEY_Q,
-	KEY_Z, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_TAB, KEY_SLASH, KEY_BACKSPACE,
-	KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_QUESTION,
-	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9,
-]
+## Keys that are never a shortcut (`InputBinds.RESERVED`); every other key is free unless an action holds it.
+const RESERVED_KEYS: Array = InputBinds.RESERVED
 
 const COLOR_IDLE := Color(0.08, 0.08, 0.10, 0.72)
 const COLOR_SELECTED := Color(0.22, 0.20, 0.10, 0.92)
@@ -69,8 +61,9 @@ const BORDER_SELECTED := Color(1.0, 0.85, 0.3, 1.0)
 
 ## Contents per box: an item id, `skill:<Key>`, or "" for empty. Fixed length SLOT_COUNT.
 var slots: Array = []
-## Shortcut keycode per box (0 = none). Boxes 0..8 are fixed to 1–9 and ignore this.
-var binds: Array = []
+## Shortcut keycode per box (0 = none), read from the bind store. Boxes 0..8 are fixed to 1–9 and are 0 here.
+var binds: Array:
+	get: return box_codes()
 var selected: int = 0
 var expanded: bool = false
 ## Where the contents, shortcuts and expansion persist ("" = nowhere). A client-only view setting.
@@ -109,7 +102,6 @@ func _init() -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	for i in SLOT_COUNT:
 		slots.append("")
-		binds.append(0)
 
 func build() -> void:
 	# Phase 229 — the skill boxes dim by the wielded weapon: redraw when the held item or the worn set changes.
@@ -269,20 +261,27 @@ static func swap(current: Array, a: int, b: int) -> Array:
 	out[b] = tmp
 	return out
 
-## Phase 196 — the key the gesture wheel is bound to now (kept by `GesturePanel`): reserved like the
-## built-in keys, so a rebound wheel key cannot also fire a box.
-static var gesture_key: int = KEY_Q
+static func box_codes() -> Array:
+	var merged := InputBinds.merged()
+	var out: Array = []
+	for i in SLOT_COUNT:
+		var codes: Array = merged.get(InputBinds.HOTBAR_PREFIX + str(i), [])
+		out.append(int(codes[0]) if not codes.is_empty() else 0)
+	return out
 
-## Whether a key may become a box shortcut: a letter, a digit 0, or a function key that the game has
-## not claimed.
+## Whether a key may become a box shortcut: free, or held only by another box (the key then moves).
 static func bind_allowed(keycode: int) -> bool:
-	return keycode != gesture_key and free_key(keycode)
+	return free_key(keycode)
 
-## A letter, a digit 0 or a function key that no built-in action claims (the wheel key aside).
+## A letter, a digit 0 or a function key that no action outside the hotbar holds.
 static func free_key(keycode: int) -> bool:
-	if RESERVED_KEYS.has(keycode):
+	var action := InputBinds.HOTBAR_PREFIX + str(COLUMNS)
+	if not InputBinds.valid_code(action, keycode):
 		return false
-	return (keycode >= KEY_A and keycode <= KEY_Z) or keycode == KEY_0 or (keycode >= KEY_F1 and keycode <= KEY_F12)
+	var boxes: Array = []
+	for i in range(COLUMNS, SLOT_COUNT):
+		boxes.append(InputBinds.HOTBAR_PREFIX + str(i))
+	return InputBinds.holder(action, keycode, boxes) == ""
 
 ## The box a bottom-row digit key fires: KEY_1 -> 0 ... KEY_9 -> 8, else -1.
 static func digit_slot(keycode: int) -> int:
@@ -516,12 +515,12 @@ func _finish_binding(keycode: int) -> void:
 	if keycode == KEY_ESCAPE:
 		pass
 	elif keycode == KEY_BACKSPACE:
-		binds[index] = 0
+		InputBinds.unbind(InputBinds.HOTBAR_PREFIX + str(index))
 	elif bind_allowed(keycode):
-		for i in SLOT_COUNT:
-			if int(binds[i]) == keycode:
-				binds[i] = 0
-		binds[index] = keycode
+		for i in SLOT_COUNT:   # a key belongs to one box
+			if i != index and int(binds[i]) == keycode:
+				InputBinds.unbind(InputBinds.HOTBAR_PREFIX + str(i))
+		InputBinds.bind(InputBinds.HOTBAR_PREFIX + str(index), keycode)
 	else:
 		notice.emit(I18n.t("hotbar.key_taken", [OS.get_keycode_string(keycode)]))
 		_binding = index
@@ -549,8 +548,7 @@ func _on_menu_pressed(id: int) -> void:
 		0:
 			begin_binding(_menu_slot)
 		1:
-			binds[_menu_slot] = 0
-			save_state()
+			InputBinds.unbind(InputBinds.HOTBAR_PREFIX + str(_menu_slot))
 			_render()
 		2:
 			clear_slot(_menu_slot)
@@ -596,7 +594,7 @@ func load_state() -> void:
 		return
 	var parsed := parse_state(FileAccess.get_file_as_string(save_path))
 	slots = parsed["slots"]
-	binds = parsed["binds"]
+	InputBinds.adopt_hotbar(parsed["binds"])
 	expanded = bool(parsed["expanded"])
 
 # ---------------------------------------------------------------------------

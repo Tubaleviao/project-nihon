@@ -26,3 +26,14 @@ window"). Players on other keyboard layouts (AZERTY, ABNT2) cannot move comforta
   gesture settings keys migrate into `input.binds` once.
 - Suite: no new hard-coded strings (the Phase 148 literal audit passes); every new key exists in `en` and `pt_BR`.
 - The headless suite is green on both boot paths.
+
+**Built:**
+- `src/ui/input_binds.gd` — the one store: 42 actions (movement, world, interface, 13 Alt+letter windows, 9 hotbar boxes),
+  defaults from `project.godot`'s input map, overrides under `input.binds`, conflict / swap / reserved rules, one-time
+  migration of the gesture key and the hotbar file's box keys.
+- `src/ui/controls_panel.gd` — Change / Reset per action, Reset all, swap prompt, under the legend in the controls window.
+- Every raw keycode handler now asks the input map (WASD, F, R, B, G, Z, M, N, minimap zoom, window letters, the mouse
+  buttons). Fixed on purpose: Esc, Enter, Tab, `/`, `?`, Backspace, 1-9, Shift / Ctrl / Alt chords and the wheel.
+- A host message that names a key sends `I18n.ref("bind", action)`, so each client shows its own key.
+- Gamepad binds are untouched.
+- Tests: `src/tests/suites/input_binds_tests.gd`.

@@ -126,7 +126,7 @@ func _test_audit_and_labels() -> void:
 	assert_eq(rows.get("equipment", ""), InputLabels.action_keys(InputLabels.TOGGLE_EQUIPMENT), "the help row for the equipment toggle reads the action")
 	assert_eq(rows.get("chest", ""), "E · Shift+E · Ctrl+E", "the chest help row names the interact key, not U")
 	assert_true(FileAccess.get_file_as_string("res://src/player/interact_input.gd").contains("q.exclude = [skip]"), "the line-of-sight ray skips the player's own body")
-	assert_true(HotbarScript.RESERVED_KEYS.has(KEY_E) and HotbarScript.RESERVED_KEYS.has(KEY_T), "both keys stay reserved for hotbar boxes")
+	assert_false(HotbarScript.bind_allowed(KEY_E) or HotbarScript.bind_allowed(KEY_T), "both keys stay taken: no hotbar box may have them")
 	for key in ["interact.pick_up", "interact.open"]:
 		assert_true(I18nScript.has_key(key), "%s is in the catalog" % key)
 	assert_true(not FileAccess.get_file_as_string("res://locale/ui.csv").contains("(U)"), "no hint names U any more")
@@ -313,7 +313,7 @@ func _test_body_prompt_matches_e() -> void:
 	ps.carcass_slice = carcasses
 	ps._aimed_carcass_id = cid
 	var skin := InputLabels.action_keys(InputLabels.INTERACT) + ":"
-	var carry := InputLabels.key_name(InputLabels.CARRY_KEY) + ":"
+	var carry := InputLabels.action_keys(InputLabels.CARRY) + ":"
 	for loc: String in I18nScript.locales():
 		TranslationServer.set_locale(loc)
 		ps._interact.target = { "kind": "carcass", "id": cid }
@@ -331,7 +331,7 @@ func _test_body_prompt_matches_e() -> void:
 func _test_skin_texts() -> void:
 	var was := TranslationServer.get_locale()
 	var e := InputLabels.action_keys(InputLabels.INTERACT)
-	var carry := InputLabels.key_name(InputLabels.CARRY_KEY)
+	var carry := InputLabels.action_keys(InputLabels.CARRY)
 	# A capital alone; the Portuguese articles A and O count only where a key would stand ("A:", "[O]").
 	var letter := RegEx.create_from_string("(^|[^A-Za-zÀ-ÿ{])([B-NP-Z]|[AO](?=\\s*[:)\\]]))([^A-Za-zÀ-ÿ}]|$)")
 	var csv := FileAccess.open("res://locale/ui.csv", FileAccess.READ)

@@ -20,6 +20,11 @@ const WINDOW_INPUT := "window:"
 ## Phase 326 — layout: right-aligned, below the minimap (`game_root` puts it at x -180..-12, y 12..180).
 const MARGIN := 12.0
 const MINIMAP_BOTTOM := 180.0
+const MINIMAP_WIDTH := 180.0
+const HP_BOTTOM := 52.0
+const SMALL_BOTTOM_RESERVE := 100.0
+## Less room than this under the minimap and the panel moves beside it.
+const MIN_ROOM := 140.0
 const WIDTH := 220.0
 ## The tallest the panel gets, and the room under it kept for the hotbar and the chat.
 const MAX_HEIGHT := 260.0
@@ -111,8 +116,13 @@ func _init() -> void:
 static func rect_for(viewport: Vector2, height: float) -> Rect2:
 	var top := MINIMAP_BOTTOM + MARGIN
 	var room := maxf(viewport.y - BOTTOM_RESERVE - top, 0.0)
-	var w := minf(WIDTH, maxf(viewport.x - 2.0 * MARGIN, 1.0))
-	return Rect2(viewport.x - MARGIN - w, top, w, minf(height, minf(MAX_HEIGHT, room)))
+	var right := viewport.x - MARGIN
+	if room < MIN_ROOM:   # Phase 349: a scaled-up interface leaves nothing under the minimap: beside it, under the HP bar
+		top = HP_BOTTOM
+		right = viewport.x - MINIMAP_WIDTH - MARGIN
+		room = maxf(viewport.y - SMALL_BOTTOM_RESERVE - top, 0.0)
+	var w := minf(WIDTH, maxf(right - MARGIN, 1.0))
+	return Rect2(right - w, top, w, minf(height, minf(MAX_HEIGHT, room)))
 
 ## Place the panel for `viewport` (its own size follows the content, clamped by `rect_for`).
 func fit_to(viewport: Vector2) -> void:

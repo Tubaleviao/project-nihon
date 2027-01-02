@@ -31,7 +31,7 @@ func _test_rows_toggle() -> void:
 	ui.is_admin = true
 	for row: Dictionary in WindowShortcuts.TABLE:
 		var w := str(row["window"])
-		var code := int(row["keycode"])
+		var code := WindowShortcuts.keycode_of(str(row["window"]))
 		assert_true(UiSlice.WINDOW_KEYS.has(w), "%s is a window" % w)
 		ui._input(_key(code, false))
 		assert_false(ui.is_window_open(w), "the bare key opens no %s window" % w)
@@ -100,9 +100,9 @@ func _test_audit() -> void:
 	var seen_keys := {}
 	var seen_windows := {}
 	for row: Dictionary in UiSlice.WINDOW_SHORTCUTS:
-		assert_false(seen_keys.has(row["keycode"]), "no two rows share a key")
+		assert_false(seen_keys.has(WindowShortcuts.keycode_of(str(row["window"]))), "no two rows share a key")
 		assert_false(seen_windows.has(row["window"]), "one row per window: %s" % row["window"])
-		seen_keys[row["keycode"]] = true
+		seen_keys[WindowShortcuts.keycode_of(str(row["window"]))] = true
 		seen_windows[row["window"]] = true
 	for w in UiSlice.WINDOW_KEYS:
 		if w in [UiSlice.WINDOW_CONTROLS, UiSlice.WINDOW_GESTURES, UiSlice.WINDOW_CHEST, UiSlice.WINDOW_STATION, UiSlice.WINDOW_WRITING, UiSlice.WINDOW_BARBER, UiSlice.WINDOW_TRADE]:   # Phase 330: a trade window opens only from an accepted trade
@@ -123,7 +123,7 @@ func _test_audit() -> void:
 	for path in ["res://src/ui/ui_slice.gd", "res://src/ui/window_dock.gd", "res://src/ui/ui_sheet_hud.gd", "res://src/ui/ui_windows.gd"]:
 		var src := FileAccess.get_file_as_string(path)
 		for row: Dictionary in UiSlice.WINDOW_SHORTCUTS:
-			var name := "KEY_" + OS.get_keycode_string(int(row["keycode"]))
+			var name := "KEY_" + OS.get_keycode_string(WindowShortcuts.keycode_of(str(row["window"])))
 			var re := RegEx.create_from_string("\\b%s\\s*:" % name)
 			assert_true(re.search(src) == null, "%s: no `match` arm on %s outside the table" % [path, name])
 		assert_true(src.find("\"letter\"") == -1, "%s: no hard-coded dock letter" % path)
@@ -143,8 +143,8 @@ func _test_crafting_alt_c() -> void:
 	assert_eq(WindowShortcuts.keycode_of("crafting"), KEY_C, "the table row is C")
 	var seen := {}
 	for row: Dictionary in WindowShortcuts.TABLE:
-		assert_false(seen.has(row["keycode"]), "no duplicate key in the table")
-		seen[row["keycode"]] = true
+		assert_false(seen.has(WindowShortcuts.keycode_of(str(row["window"]))), "no duplicate key in the table")
+		seen[WindowShortcuts.keycode_of(str(row["window"]))] = true
 	assert_false(seen.has(KEY_H), "H is freed")
 	# Source audit: no `KEY_H` and no literal Alt+H in the UI and tutorial code (the hotbar's free-key list is a test).
 	for path in ["res://src/ui/window_shortcuts.gd", "res://src/ui/window_dock.gd", "res://src/ui/ui_slice.gd", "res://src/ui/ui_windows.gd",
@@ -165,9 +165,9 @@ func _test_crafting_alt_c() -> void:
 
 func _test_hotbar() -> void:
 	var HB := preload("res://src/ui/hotbar.gd")
-	for k in [KEY_I, KEY_K, KEY_C, KEY_H, KEY_M, KEY_P, KEY_L, KEY_O, KEY_J]:
+	for k in [KEY_I, KEY_K, KEY_C, KEY_H, KEY_P, KEY_L, KEY_O, KEY_J]:
 		assert_true(HB.free_key(k), "freed letter %d" % k)
-	for k in [KEY_W, KEY_R, KEY_B, KEY_E, KEY_G, KEY_Q]:
+	for k in [KEY_W, KEY_R, KEY_B, KEY_E, KEY_G, KEY_Q, KEY_M]:
 		assert_false(HB.free_key(k), "still reserved: %d" % k)
 	var hb := HB.new()
 	hb.begin_binding(HB.COLUMNS)

@@ -3,6 +3,7 @@ extends RefCounted
 ## Also the Accept / Decline card for a friend request addressed to the local player. Both actions name the target by
 ## its peer id only; the host resolves it, checks it is another player in range and answers a refusal with a key.
 
+const UiPalette := preload("res://src/ui/ui_palette.gd")
 const CarcassHover := preload("res://src/player/carcass_hover.gd")
 
 ## The entries, in order. Each one's label key is `playermenu.<entry>`.
@@ -137,6 +138,7 @@ func _on_request_received(id: String, from_name: String) -> void:
 		_build_card()
 	_card.visible = true
 	_card_label.text = sl.I18n.t("friend.request.text", [from_name])
+	_card_label.add_theme_color_override("font_color", UiPalette.color("request_friend"))
 
 func card_visible() -> bool:
 	return _card != null and _card.visible

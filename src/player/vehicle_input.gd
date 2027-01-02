@@ -4,6 +4,7 @@ extends Node
 ## binds the player, takes the item from their pack and refuses an unfit spot (`VehicleSlice.place_from`). Boarding
 ## and leaving are E's (`InteractInput`), not this node's.
 
+const InputLabels := preload("res://src/ui/input_labels.gd")
 const VehicleRules := preload("res://src/world/vehicle_rules.gd")
 
 ## How far ahead of the player (metres) a click places a vehicle; inside the fabric's board reach.
@@ -32,10 +33,10 @@ func _on_selected(item_id: String) -> void:
 	item = item_id if VehicleRules.is_vehicle_item(item_id) else ""
 
 func _unhandled_input(event: InputEvent) -> void:
-	if item == "" or not (event is InputEventMouseButton):
+	if item == "" or not InputLabels.is_press(event, "primary") or event.is_echo():
 		return
-	var mb := event as InputEventMouseButton
-	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or mb.shift_pressed or mb.ctrl_pressed or mb.alt_pressed:
+	var mods := event as InputEventWithModifiers
+	if mods.shift_pressed or mods.ctrl_pressed or mods.alt_pressed:
 		return
 	if input_allowed.is_valid() and not bool(input_allowed.call()):
 		return

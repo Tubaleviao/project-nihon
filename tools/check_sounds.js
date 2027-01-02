@@ -3,7 +3,7 @@
 // positional UI sound, variants on a looping file, a 3d sound with no range, an unknown item/creature/biome, a
 // shared key, a bad id or bus list; Phase 276: a footstep surface table that misses a terrain material, names an
 // unknown one or a surface with no event; Phase 277: a slope threshold outside 0–90°, a slope surface with no event, a
-// music table naming no music event; the shipped table passes. Also pins the file-name rule.
+// music table naming no music event; Phase 349: a caption key missing from a locale column; the shipped table passes. Also pins the file-name rule.
 //   node tools/check_sounds.js
 'use strict';
 const s = require('../fabric/gameplay/sounds');
@@ -54,6 +54,16 @@ expect('a world track that is not music fails', (d) => { d.music.world = 'ui.cli
 expect('a music event that does not loop fails', (d) => { ev(d, 'music.menu').loop = false; }, /music menu: music\.menu must loop on the Music bus|must have loop true/);
 expect('an unknown slope field fails', (d) => { d.footsteps.slope.minDegrees = 3; }, /footsteps slope: unknown field "minDegrees"/);
 expect('an unknown music place fails', (d) => { d.music.credits = 'music.menu'; }, /unknown place "credits"/);
+// Phase 349 — captions.
+expect('a caption key in no locale fails', (d) => { ev(d, 'world.dig').caption = 'caption.world.dig2'; }, /missing from the en column/);
+for (const locale of ['en', 'pt_BR']) {
+  const short = { ...refs, locales: { ...refs.locales, [locale]: new Set([...refs.locales[locale]].filter((k) => k !== 'caption.world.dig')) } };
+  const problems = s.soundsProblems(s.soundsData(), short);
+  report(`a caption key missing from the ${locale} column fails`, problems.some((p) => p.includes(`missing from the ${locale} column`)), JSON.stringify(problems));
+}
+expect('a caption under another event\'s key fails', (d) => { ev(d, 'world.dig').caption = 'caption.world.pickup'; }, /caption key must be caption\.world\.dig/);
+expect('a captioned footstep fails', (d) => { ev(d, 'footstep.grass').caption = 'caption.world.dig'; }, /never captioned/);
+expect('a captioned click fails', (d) => { ev(d, 'ui.click').caption = 'caption.world.dig'; }, /never captioned/);
 const files = s.soundFiles({ key: 'sounds/sfx/world/door', variants: 3 });
 report('sfx variants are <key>_01.. files', JSON.stringify(files) === JSON.stringify(
   ['sounds/sfx/world/door_01.ogg.raw', 'sounds/sfx/world/door_02.ogg.raw', 'sounds/sfx/world/door_03.ogg.raw']), JSON.stringify(files));

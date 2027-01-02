@@ -15,6 +15,8 @@ extends Node
 ## speed cap. The creature's death, the rider leaving, riding past the mount's `staminaSeconds` or onto terrain
 ## outside its `terrain` list dismounts; a tired mount can be ridden again after resting as long as it was ridden.
 
+const InputLabels := preload("res://src/ui/input_labels.gd")
+
 const REASONS := ["unknown_instance", "not_mountable", "not_yours", "dead", "too_far", "occupied", "already_mounted",
 	"unknown_player", "rate_limited", "not_mounted", "downed", "tired", "terrain", "aboard"]
 ## Metres from the creature at which a player may mount it.
@@ -84,9 +86,9 @@ func _ready() -> void:
 ## M mounts the nearest creature within `MOUNT_RANGE`, or gets off. The host decides (it must be the player's own
 ## tamed companion) and answers with a keyed notice.
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M):
+	if not InputLabels.is_press(event, "mount") or event.is_echo():
 		return
-	var k := event as InputEventKey
+	var k := event as InputEventWithModifiers
 	if k.alt_pressed or k.ctrl_pressed or k.meta_pressed:
 		return
 	if not input_allowed.is_valid() or not bool(input_allowed.call()):

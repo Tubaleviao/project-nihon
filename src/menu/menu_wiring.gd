@@ -6,6 +6,7 @@ extends "res://src/core/wiring.gd"
 ## `GameRoot._build_and_boot` runs only once the menu asks for a world or a server. Every flag CI and
 ## the tools pass skips the menu, so those boots are what they were before it.
 
+const InputBinds := preload("res://src/ui/input_binds.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
 const RegistryWire := preload("res://src/networking/registry_wire.gd")
 const CharacterImport := preload("res://src/networking/character_import.gd")
@@ -75,6 +76,7 @@ func open_if_no_boot_args() -> bool:
 		return false
 	LocaleSettings.apply_startup()
 	GameSettings.apply_startup()   # Phase 225 — saved sound, graphics and look options
+	InputBinds.load_binds()   # Phase 346 — the player's own keys over project.godot's
 	ProfileMigration.run_once()   # Phase 364 — existing local characters become profiles, once
 	root.set_process(false)
 	root.set_physics_process(false)

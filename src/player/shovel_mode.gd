@@ -1,20 +1,18 @@
 extends Label
 ## Phase 301 — which ground op a block hold does with a tool that can shape the ground (the stone shovel: dig, fill,
-## flatten, smooth; picks and bare hands only dig). `N` (bare, no modifier; a key the hotbar keeps from box
-## shortcuts) cycles the ops the held tool's fabric brush lists; the line under the work bar names the op while it is
+## flatten, smooth; picks and bare hands only dig). The `shovel_mode` key (`N`, no modifier) cycles the ops the held tool's fabric brush lists; the line under the work bar names the op while it is
 ## not a plain dig, and for a moment after each change. `WorkHold` asks `effective()` when a block hold starts: a mode
 ## the held tool cannot do digs. The host checks the tool again and refuses an op it cannot do.
 
 const I18n := preload("res://src/core/i18n.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
-const WindowShortcuts := preload("res://src/ui/window_shortcuts.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const GroundShaping := preload("res://src/terrain/ground_shaping.gd")
 const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
 const RoadLaying := preload("res://src/roads/road_laying.gd")
 
-const KEY := KEY_N
+const ACTION := "shovel_mode"
 const SHOW_SECONDS := 2.5
 
 var mode := "dig"
@@ -31,10 +29,10 @@ func _ready() -> void:
 	visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY:
+	if not InputLabels.is_press(event, ACTION) or event.is_echo():
 		return
-	var k := event as InputEventKey
-	if k.alt_pressed or k.ctrl_pressed or k.shift_pressed or k.meta_pressed or WindowShortcuts.is_window_key(k):
+	var k := event as InputEventWithModifiers
+	if k.alt_pressed or k.ctrl_pressed or k.shift_pressed or k.meta_pressed:
 		return
 	if not _input_allowed():
 		return
@@ -93,5 +91,5 @@ func _refresh() -> void:
 	var op := effective()
 	var show := op != "dig" or _show_left > 0.0
 	if show:
-		text = I18n.t("controls.shovel_mode", [I18n.t("shovel.op." + op), InputLabels.key_name(KEY)])
+		text = I18n.t("controls.shovel_mode", [I18n.t("shovel.op." + op), InputLabels.action_keys(ACTION)])
 	visible = show

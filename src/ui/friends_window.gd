@@ -5,6 +5,7 @@ extends VBoxContainer
 ## Offline friends show when they were last seen, in the player's locale. It also shows the presence toasts (a friend
 ## came online or left) unless the `friend_toasts` setting is off.
 
+const UiPalette := preload("res://src/ui/ui_palette.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const FriendSlice := preload("res://src/social/friend_slice.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
@@ -39,6 +40,10 @@ func _notification(what: int) -> void:
 ## The rows shown: the last synced list, online first.
 func rows() -> Array:
 	return _rows.duplicate(true)
+
+## The online dot: filled or hollow, so it reads without its colour.
+static func status_dot(online: bool) -> String:
+	return "[*]" if online else "[ ]"
 
 ## Pure: the status line of one row — online, last seen (date and time in the active locale) or plain offline.
 static func status_text(row: Dictionary) -> String:
@@ -108,8 +113,8 @@ func _row(r: Dictionary) -> Control:
 		hbox.add_child(_button("friends.remove_no", cancel_remove))
 		return hbox
 	var status := Label.new()
-	status.text = status_text(r)
-	status.modulate = Color(0.6, 1.0, 0.6) if bool(r["online"]) else Color(0.75, 0.75, 0.75)
+	status.text = "%s %s" % [status_dot(bool(r["online"])), status_text(r)]
+	status.modulate = UiPalette.color("online" if bool(r["online"]) else "offline")
 	hbox.add_child(status)
 	if bool(r["online"]):
 		hbox.add_child(_button("friends.whisper", whisper.bind(handle)))

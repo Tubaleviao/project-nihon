@@ -209,7 +209,7 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 		var open: bool = root._chests.open_of(player_id) != ""
 		key = "chest.ok.%s" % action if action != "use" else ("chest.ok.open" if open else "chest.ok.pass")
 	if key != "":
-		GameBus.system_message.emit(key, [InputLabels.action_keys(InputLabels.INTERACT)] if key == "chest.refused.locked" else [], player_id)
+		GameBus.system_message.emit(key, [I18n.ref("bind", InputLabels.INTERACT)] if key == "chest.refused.locked" else [], player_id)
 	if ok and action == "use":
 		_let_through(player_id)
 	push_view(player_id, ok and action == "use")
