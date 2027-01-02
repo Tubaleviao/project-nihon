@@ -660,7 +660,7 @@ func _test_taming_fabric_spec() -> void:
 	assert_eq(str((yields[0] as Dictionary).get("item", "")), "glimmer_fur_tuft", "the fur tuft")
 
 	assert_true(taming.is_tameable("GlimmerFox"), "the fox is tameable")
-	assert_false(taming.is_tameable("ForestBoar"), "the boar is not")
+	assert_false(taming.is_tameable("LavaSlug"), "the slug is not")
 	rig["creature"].free()
 	rig["taming"].free()
 	rig["crafting"].free()
@@ -672,11 +672,11 @@ func _test_taming_not_tameable() -> void:
 	var rig := _make_taming_rig()
 	var c: Node = rig["creature"]
 	var taming: Node = rig["taming"]
-	var boar := _taming_instance_of(c, "ForestBoar")
-	assert_true(boar != "", "a ForestBoar instance exists")
+	var boar := "creature_slug_fixture"   # Phase 352 made the boar tameable
+	c.apply_creature_pos(boar, "LavaSlug", "idle", WorldPos.from_world(1.0, 0.0, 1.0), 10.0)
 	_taming_stand_near(rig["registry"], str(rig["registry"].local_player_id), c, boar)
-	assert_eq(str(taming.can_tame(boar, "")["reason"]), "not_tameable", "the boar is not tameable")
-	assert_eq(taming.tame_data("ForestBoar").size(), 0, "and carries no tame data")
+	assert_eq(str(taming.can_tame(boar, "")["reason"]), "not_tameable", "the slug is not tameable")
+	assert_eq(taming.tame_data("LavaSlug").size(), 0, "and carries no tame data")
 	assert_eq(str(taming.can_tame("creature_nope", "")["reason"]), "unknown_instance",
 		"an unknown instance is refused as unknown")
 	assert_false(bool(taming.tame(boar, "")["success"]), "tame() fails on it too")
@@ -916,6 +916,7 @@ func _test_taming_fox_feed_yields() -> void:
 	assert_eq(granted.size(), 1, "the result reports the shed yield")
 	assert_eq(str((granted[0] as Dictionary).get("item", "")), "glimmer_fur_tuft", "as the fur tuft")
 	assert_eq(int((granted[0] as Dictionary).get("quantity", 0)), 1, "one of them")
+	assert_eq(float(taming.tame_data("GlimmerFox")["cooldownSeconds"]), 600.0, "on the husbandry interval (Phase 352)")
 	assert_false(taming.has_flag(pid, "wolfBondHolder"), "a feed grants no flag")
 	rig["creature"].free()
 	rig["taming"].free()

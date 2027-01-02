@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/lights.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+maxFuelHours = 48.0
+lights = {"torch":{"item":"Torch","radius":8,"color":[1,0.62,0.28],"energy":1.6,"flicker":0.18,"height":0.7,"burns":true,"refuel":false,"fuel":{"Torch":6}},"campfire":{"item":"Campfire","radius":12,"color":[1,0.55,0.2],"energy":2.4,"flicker":0.28,"height":0.5,"burns":true,"refuel":true,"fuel":{"Branch":1,"Thornwood":4},"cooks":"hearth","repels":true},"lantern":{"item":"Lantern","radius":10,"color":[0.75,0.88,1],"energy":1.8,"flicker":0,"height":0.8,"burns":false,"refuel":false,"fuel":{}}}
+description = "Light in the dark: torches burn out, a campfire burns while fed with branches or logs (and cooks, and keeps night hunters off), a lantern does not burn out. Burn time is in in-game hours of the world clock."
+tags = ["world-system"]

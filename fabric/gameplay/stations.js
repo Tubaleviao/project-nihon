@@ -36,6 +36,9 @@ const STATIONS = {
     bed:                      { placementItem: 'Bed' },
     chest:                    { placementItem: 'Chest' },
     door:                     { placementItem: 'Door' },
+    torch:                    { placementItem: 'Torch' },
+    campfire:                 { placementItem: 'Campfire' },
+    lantern:                  { placementItem: 'Lantern' },
   },
 }
 

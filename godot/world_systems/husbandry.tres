@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/husbandry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+rules = {"stayRadius":4,"reach":4,"gapSeconds":0.3,"perOwner":12,"perClan":32,"total":128,"youngScale":0.5}
+description = "Keeping animals: a tame animal stays or follows, a fed one gives its produce at its interval and two fed adults of a kind have a young one. Caps bound how many a player, a clan and a world keep."
+tags = ["world-system"]

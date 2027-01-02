@@ -217,6 +217,17 @@ func _take_up(pid: String, contents: Dictionary) -> void:
 	_stamps[pid] = kept
 	_hold(pid, want)
 
+## Phase 350 — every body this machine shows with something in its hand: [{ instance, item }].
+func holders() -> Array:
+	var out: Array = []
+	if root._character == null:
+		return out
+	for peer in _pending:
+		var iid := _avatar_of(int(peer))
+		if iid != "" and str(_pending[peer]) != "":
+			out.append({ "instance": iid, "item": str(_pending[peer]) })
+	return out
+
 ## The item a player holds on the host ("" for empty hands); the id is the registry id ("player" = local).
 func held_of(player_id: String) -> String:
 	return str(_held.get(_local_id() if _is_local(player_id) else player_id, ""))

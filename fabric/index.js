@@ -47,7 +47,10 @@ const fishing      = require('./gameplay/fishing')
 const farming      = require('./gameplay/farming')
 const newcomer     = require('./gameplay/newcomer_grounds')
 const population   = require('./world/creature_population')
+const activity     = require('./world/creature_activity')
 const looseItems   = require('./gameplay/loose_items')
+const lights       = require('./gameplay/lights')
+const husbandry    = require('./gameplay/husbandry')
 const clan         = require('./gameplay/clan')
 const structure    = require('./gameplay/structure')
 const chests       = require('./gameplay/chests')
@@ -103,7 +106,10 @@ fishing.validateFishing(fishing.fishingData(), fishing.fishingRefs()) // Phase 3
 farming.validateFarming(farming.farmingData(), farming.farmingRefs()) // Phase 338
 newcomer.validateNewcomerGrounds(newcomer.newcomerGroundsData(), newcomer.newcomerGroundsRefs()) // Phase 261
 population.validateCreaturePopulation(population.creaturePopulationData(), population.creaturePopulationRefs()) // Phase 361
+activity.validateCreatureActivity(activity.activityData(), activity.activityRefs()) // Phase 348
 looseItems.validateLooseItems(looseItems.looseItemsData(), looseItems.looseItemsRefs()) // Phase 318
+lights.validateLights(lights.lightsData(), lights.lightsRefs()) // Phase 350
+husbandry.validateHusbandry(husbandry.husbandryData(), husbandry.husbandryRefs()) // Phase 352
 stations.validateStations(stations.stationsData(), stations.stationsRefs()) // Phase 268
 gearTiers.validateGearTiers(gearTiers.gearTiersData(), gearTiers.gearTiersRefs()) // Phase 229
 sounds.validateSounds(sounds.soundsData(), sounds.soundsRefs()) // Phase 275
@@ -349,6 +355,8 @@ module.exports = defineFabric({
       Bed:                      items.Bed,
       Chest:                    items.Chest,
       Door:                     items.Door,
+      Truffle: items.Truffle, BisonWool: items.BisonWool, HawkEgg: items.HawkEgg,
+      Torch: items.Torch, Campfire: items.Campfire, Lantern: items.Lantern,
       CarpentryBench:           items.CarpentryBench,
       Forge:                    items.Forge,
       MasonryBench:             items.MasonryBench,
@@ -415,6 +423,7 @@ module.exports = defineFabric({
       RecipeBed:                       recipes.RecipeBed,
       RecipeChest:                     recipes.RecipeChest,
       RecipeDoor:                      recipes.RecipeDoor,
+      RecipeTorch: recipes.RecipeTorch, RecipeCampfire: recipes.RecipeCampfire, RecipeLantern: recipes.RecipeLantern,
       RecipeStoneAxe:                  recipes.RecipeStoneAxe,
       RecipeStonePick:                 recipes.RecipeStonePick,
       RecipeStoneShovel:               recipes.RecipeStoneShovel,
@@ -496,7 +505,10 @@ module.exports = defineFabric({
       Consumables:         consumables.Consumables,
       NewcomerGrounds:     newcomer.NewcomerGrounds,
       CreaturePopulation:  population.CreaturePopulation,
+      CreatureActivity:    activity.CreatureActivity,
       LooseItems:          looseItems.LooseItems,
+      Lights:              lights.Lights,
+      Husbandry:           husbandry.Husbandry,
       StationPlacement:    stations.StationPlacement,
       Barber:              barber.Barber,
       SoundEvents:         sounds.SoundEvents,

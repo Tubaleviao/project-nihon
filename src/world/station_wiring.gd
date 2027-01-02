@@ -22,7 +22,7 @@ const MAX_STATIONS := 4096
 ## Seconds between two pick-ups of one player.
 const PICK_GAP_SEC := 0.25
 ## The reasons a notice exists for (`placing.refused.<reason>`); anything else is shown as `blocked`.
-const REASONS := ["bad_args", "no_item", "far", "blocked", "cap", "not_owner", "clan_role", "no_station", "full"]
+const REASONS := ["bad_args", "no_item", "far", "blocked", "cap", "not_owner", "clan_role", "no_station", "full", "no_fuel", "fuel_full"]
 
 var _last_place: Dictionary = {}
 var _last_pick: Dictionary = {}
@@ -76,6 +76,8 @@ func resolve(action: String, args: Dictionary, pid: String) -> String:
 					return "bad_args"
 				off[i] = float(v)
 			return place_for(pid, str(args.get("item", "")).left(64), off, StationRules.clean_rotation(args.get("rot", 0)))
+		"fuel":   # Phase 350
+			return root._light_wiring.fuel(pid, str(args.get("id", "")).left(32))
 		"pick_up":
 			return pick_up(pid, str(args.get("id", "")).left(32))
 	return "bad_args"
@@ -107,7 +109,7 @@ func place_for(pid: String, item_id: String, offset: Vector3, rot: int) -> Strin
 	st.placing_owner = ""
 	st.placing_rotation = 0
 	if why == "":
-		_push_inventory(pid)
+		push_inventory(pid)
 	return why
 
 ## A chest or door refusal (ChestWiring's codes) in this wiring's reasons.
@@ -185,17 +187,19 @@ func pick_up(pid: String, station_id: String) -> String:
 	if why != "":
 		return why
 	var item: String = root._station.placement_item(str(st["type"]))
+	var refund: bool = root._light_wiring == null or root._light_wiring.gives_item_back(str(st["type"]))   # Phase 350
 	var inv: Node = root._registry.get_inventory(pid)
 	if item == "" or inv == null:
 		return "bad_args"
-	if not inv.can_add_items({ item: 1 }):
+	if refund and not inv.can_add_items({ item: 1 }):
 		return "full"
 	root._station.remove_station(station_id)
-	inv.add_item(item, 1)
-	_push_inventory(pid)
+	if refund:
+		inv.add_item(item, 1)
+	push_inventory(pid)
 	return ""
 
-func _push_inventory(pid: String) -> void:
+func push_inventory(pid: String) -> void:
 	if pid == "" or pid == str(root._registry.local_player_id):
 		return
 	var inv: Node = root._registry.get_inventory(pid)
@@ -328,6 +332,14 @@ func _on_station_placed(station_id: String, type: String, _position: Vector3) ->
 		var peer: int = root._registry.get_peer_id(owner)
 		if peer != 0:
 			root._networking.send_own_state(peer, { "station_placed": station_id })
+
+## Phase 350 — a station's record changed (a light lit or fed): clients get it again.
+func rebroadcast(station_id: String) -> void:
+	if root._is_client or root._networking == null or not root._networking.has_method("_broadcast"):
+		return
+	var entry: Dictionary = root._station.station_entry(station_id, false)
+	if not entry.is_empty():
+		root._networking._broadcast({ "type": "station_added", "station": entry })
 
 func _on_station_removed(station_id: String) -> void:
 	_own_dirty = true

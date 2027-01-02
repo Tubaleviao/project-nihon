@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/hawkegg.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 0.1
+rarity = 0
+stackable = true
+shape = {"archetype":"produce","parts":{"body":"Ashite","leaf":"Grass"},"scale":1}
+durability = 100
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A speckled egg a kept ridge hawk lays."
+tags = ["item"]

@@ -107,18 +107,22 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [ArcaneForge](entities/arcaneforge.md) — A ferrite forge fed with aethermite, for binding magic into metal
 - [AshiteBlock](entities/ashiteblock.md) — Quarried ashite stone block cut to standard building dimensions
 - [Bed](entities/bed.md) — A plank frame with a straw pallet
+- [BisonWool](entities/bisonwool.md) — A thick tuft of bison wool, combed from a kept animal
 - [BlueprintPalisade](entities/blueprintpalisade.md) — A blueprint that teaches the settlement project palisade
 - [BlueprintRecipeAlchemyBench](entities/blueprintrecipealchemybench.md) — A blueprint that teaches how to build the station of RecipeAlchemyBench
 - [BlueprintRecipeArcaneForge](entities/blueprintrecipearcaneforge.md) — A blueprint that teaches how to build the station of RecipeArcaneForge
 - [BlueprintRecipeBed](entities/blueprintrecipebed.md) — A blueprint that teaches how to build the station of RecipeBed
+- [BlueprintRecipeCampfire](entities/blueprintrecipecampfire.md) — A blueprint that teaches how to build the station of RecipeCampfire
 - [BlueprintRecipeCarpentryBench](entities/blueprintrecipecarpentrybench.md) — A blueprint that teaches how to build the station of RecipeCarpentryBench
 - [BlueprintRecipeChest](entities/blueprintrecipechest.md) — A blueprint that teaches how to build the station of RecipeChest
 - [BlueprintRecipeDoor](entities/blueprintrecipedoor.md) — A blueprint that teaches how to build the station of RecipeDoor
 - [BlueprintRecipeForge](entities/blueprintrecipeforge.md) — A blueprint that teaches how to build the station of RecipeForge
 - [BlueprintRecipeHearth](entities/blueprintrecipehearth.md) — A blueprint that teaches how to build the station of RecipeHearth
+- [BlueprintRecipeLantern](entities/blueprintrecipelantern.md) — A blueprint that teaches how to build the station of RecipeLantern
 - [BlueprintRecipeMasonryBench](entities/blueprintrecipemasonrybench.md) — A blueprint that teaches how to build the station of RecipeMasonryBench
 - [BlueprintRecipeMasterForge](entities/blueprintrecipemasterforge.md) — A blueprint that teaches how to build the station of RecipeMasterForge
 - [BlueprintRecipeStylistBench](entities/blueprintrecipestylistbench.md) — A blueprint that teaches how to build the station of RecipeStylistBench
+- [BlueprintRecipeTorch](entities/blueprintrecipetorch.md) — A blueprint that teaches how to build the station of RecipeTorch
 - [BlueprintRecipeVoidShieldedWorkshop](entities/blueprintrecipevoidshieldedworkshop.md) — A blueprint that teaches how to build the station of RecipeVoidShieldedWorkshop
 - [BlueprintRecipeWaystone](entities/blueprintrecipewaystone.md) — A blueprint that teaches how to build the station of RecipeWaystone
 - [BlueprintRecipeWritingStation](entities/blueprintrecipewritingstation.md) — A blueprint that teaches how to build the station of RecipeWritingStation
@@ -139,6 +143,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [BookTechTextileWeaving](entities/booktechtextileweaving.md) — A book that teaches the technology TechTextileWeaving
 - [BookTechVoidMastery](entities/booktechvoidmastery.md) — A book that teaches the technology TechVoidMastery
 - [Branch](entities/branch.md) — A straight stick picked off the ground or trimmed from a felled tree
+- [Campfire](entities/campfire.md) — A ring of stones around stacked wood
 - [CarpenterAxe](entities/carpenteraxe.md) — Felling axe with a weighted ferrite head and a duskfiber-wrapped thornwood handle
 - [CarpentryBench](entities/carpentrybench.md) — A work top of lashed branches on stone feet, where logs become planks
 - [Cement](entities/cement.md) — Ashite ground to a fine grey powder at a masonry bench
@@ -163,8 +168,10 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Forge](entities/forge.md) — A stone hearth with a plank bellows, hot enough to smelt ferrite
 - [FrostHairDye](entities/frosthairdye.md) — A sealed flask of snow-tinted hair dye
 - [GoldHairDye](entities/goldhairdye.md) — A sealed flask of aethermite-tinted hair dye
+- [HawkEgg](entities/hawkegg.md) — A speckled egg a kept ridge hawk lays
 - [Hearth](entities/hearth.md) — A stone-ringed fire pit that founds a settlement when placed
 - [LakeCarp](entities/lakecarp.md) — A heavy, slow fish of still lakes
+- [Lantern](entities/lantern.md) — A ferrite cage around a glowing aethermite core
 - [Lockpick](entities/lockpick.md) — A bent ferrite pin on a thornwood grip
 - [LooseStone](entities/loosestone.md) — A fist-sized stone picked off the ground or knocked loose from host rock
 - [LumenfiteOrb](entities/lumenfiteorb.md) — A polished lumenfite sphere charged with stored magical energy by an Arcanist
@@ -190,6 +197,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [Sunwheat](entities/sunwheat.md) — A sheaf of golden ears
 - [SunwheatSeeds](entities/sunwheatseeds.md) — A handful of pale grain shaken from wild grass
 - [ThornwoodPlank](entities/thornwoodplank.md) — Rough-cut plank milled from thornwood logs
+- [Torch](entities/torch.md) — A stick wrapped in oiled fibre
+- [Truffle](entities/truffle.md) — A knobbed, earthy truffle a kept boar roots up
 - [VeilsteelChestplate](entities/veilsteelchestplate.md) — Full torso armour forged from veilsteel plates over a ferrite under-layer
 - [VeilsteelHammer](entities/veilsteelhammer.md) — A veilsteel hammer balanced for the master forge
 - [VeilsteelIngot](entities/veilsteelingot.md) — Refined veilsteel bar alloyed in a master forge from ferrite ingots and an aethermite shard
@@ -258,6 +267,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeBed](entities/recipebed.md) — Lash six thornwood planks into a bed frame with a straw pallet, by hand
 - [RecipeBoat](entities/recipeboat.md) — Plank and nail a boat from twelve thornwood planks and eight ferrite nails at a carpentry bench
 - [RecipeBoneSaw](entities/recipebonesaw.md) — Craft a bone saw from two ferrite ingots and one thornwood plank
+- [RecipeCampfire](entities/recipecampfire.md) — Lay a ring of loose stones and stack branches in it
 - [RecipeCarpenterAxe](entities/recipecarpenteraxe.md) — Assemble a carpenter axe from one ferrite ingot, one thornwood plank, and one duskfiber strand
 - [RecipeCarpentryBench](entities/recipecarpentrybench.md) — Lash four branches onto two loose stones into a carpentry bench, by hand
 - [RecipeCement](entities/recipecement.md) — Grind two raw ashite into two sacks of cement at a masonry bench
@@ -283,6 +293,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeGravel](entities/recipegravel.md) — Break three loose stones into four tiles of gravel at a carpentry bench
 - [RecipeHealthPotion](entities/recipehealthpotion.md) — Brew a health-restoring potion from aethermite dust and harvested herbs at an alchemy bench
 - [RecipeHearth](entities/recipehearth.md) — Lay a hearth from six thornwood planks and four ferrite ingots at a carpentry bench
+- [RecipeLantern](entities/recipelantern.md) — Cage a glowing aethermite core in ferrite at a forge
 - [RecipeLeyframe](entities/recipeleyframe.md) — Bind two steel and two raw aethermite into two leyframe at an arcane forge
 - [RecipeLockpick](entities/recipelockpick.md) — Draw a ferrite ingot into a lockpick on a thornwood grip
 - [RecipeLumenfiteOrb](entities/recipelumenfiteorb.md) — Polish a lumenfite stone into a charged spell-focus orb at an arcane forge
@@ -306,6 +317,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [RecipeStoneShovel](entities/recipestoneshovel.md) — Tie a flat stone to a long branch: a stone shovel
 - [RecipeStylistBench](entities/recipestylistbench.md) — Fit a plank bench with a fibre-bound shelf for combs at a carpentry bench
 - [RecipeThornwoodPlank](entities/recipethornwoodplank.md) — Mill two thornwood logs into three thornwood planks at a carpentry bench
+- [RecipeTorch](entities/recipetorch.md) — Wrap fibre around the end of a branch into a torch at a carpentry bench
 - [RecipeVeilsteelChestplate](entities/recipeveilsteelchestplate.md) — Forge a veilsteel chestplate from four veilsteel ingots and two ferrite ingots
 - [RecipeVeilsteelHammer](entities/recipeveilsteelhammer.md) — Forge a veilsteel hammer from two veilsteel ingots and one thornwood plank
 - [RecipeVeilsteelIngot](entities/recipeveilsteelingot.md) — Alloy three ferrite ingots and one refined aethermite shard into one veilsteel ingot at a master forge
@@ -415,6 +427,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [CombatCombos](entities/combatcombos.md) — Attack combos and hit timing: per weapon class the clip order, the window that keeps a chain going, the damage multiplier and impact time of each step, the stagger share and the knock-back of a struck target
 - [CombatSystem](entities/combatsystem.md) — Defines the rules governing all combat interactions — player vs creature, player vs player, and structure damage
 - [Consumables](entities/consumables.md) — What eating and drinking do: the effect of each edible item on health, the cooldown each kind of effect shares, and what a spoiled or broken one does
+- [CreatureActivity](entities/creatureactivity.md) — Creatures keep hours: each activity (diurnal, nocturnal, crepuscular, always) has a curve over the sun's elevation that scales spawning, and nocturnal hunters see farther at night
 - [CreaturePopulation](entities/creaturepopulation.md) — How many animals live in the world: the host's cap on live creatures and the ceiling on every species' per-chunk spawn chance
 - [Crops](entities/crops.md) — Farming: a hoe tills soil, a seed planted there grows by the world clock through its stages, and a ripe crop is harvested for food and seeds
 - [DigBrushes](entities/digbrushes.md) — Which brush a dig makes: bare hands and each shovel or pick have a shape, a radius and the materials they cut; Mining skill grows the radius up to a cap; the rim is blended; yield is removed volume over a unit volume per material
@@ -423,6 +436,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 - [GearTiers](entities/geartiers.md) — Skills capped by the gear (Phase 229): a combat ability needs an equipped weapon of its tier, and a recipe needs a tool and a crafting station of its tier
 - [GovernanceSystem](entities/governancesystem.md) — Defines the rules of in-game community governance
 - [GroundCover](entities/groundcover.md) — Grass tufts and bushes on natural ground: per kind the terrain materials, biome densities, slope and altitude bands, scale range, surface alignment, level of detail and wind sway; plus the placement tile and the draw fade distances
+- [Husbandry](entities/husbandry.md) — Keeping animals: a tame animal stays or follows, a fed one gives its produce at its interval and two fed adults of a kind have a young one
+- [Lights](entities/lights.md) — Light in the dark: torches burn out, a campfire burns while fed with branches or logs (and cooks, and keeps night hunters off), a lantern does not burn out
 - [LooseItems](entities/looseitems.md) — Loose stones and branches on the ground by biome: a weight per kind, a density factor, and branches only near trees
 - [MarketSystem](entities/marketsystem.md) — Defines the rules of the persistent player-run market
 - [Moderation](entities/moderation.md) — Moderation: a host admin can kick, ban or mute a player

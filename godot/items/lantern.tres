@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/lantern.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 2.0
+rarity = 0
+stackable = false
+shape = {"archetype":"lantern","parts":{"frame":"Ferrite","glass":"Aethermite"},"scale":1}
+durability = 100
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A ferrite cage around a glowing aethermite core. It does not burn out. Placed from the hotbar as a lantern."
+tags = ["item", "station"]

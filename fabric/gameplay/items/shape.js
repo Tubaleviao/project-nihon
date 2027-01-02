@@ -50,6 +50,9 @@ const ARCHETYPES = {
   masonry:    ['slab', 'frame'],
   alchemy:    ['table', 'bowls'],
   workshop:   ['cabinet', 'lining'],
+  torch:      ['handle', 'head'],     // Phase 350
+  campfire:   ['stones', 'logs'],
+  lantern:    ['frame', 'glass'],
 }
 
 // Phase 381 — how each archetype that is used in the hand is held, in the hand's own frame while the arm hangs:

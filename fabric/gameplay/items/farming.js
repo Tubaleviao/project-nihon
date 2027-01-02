@@ -34,7 +34,7 @@ function seeds({ material, crop, description }) {
   })
 }
 
-function produce({ material, weight, description }) {
+function produce({ material, weight, description, archetype = 'produce' }) {
   return defineEntity({
     tags: ['item'],
     description,
@@ -45,7 +45,7 @@ function produce({ material, weight, description }) {
       weight:    { type: 'decimal', description: 'kg per unit', defaultValue: weight },
       rarity:    { type: 'enum', values: RARITIES, defaultValue: 'common' },
       stackable: { type: 'boolean', description: 'True; produce stacks', defaultValue: true },
-      shape: itemShape({ archetype: 'produce', parts: { body: material, leaf: 'Grass' } }),
+      shape: itemShape({ archetype, parts: archetype === 'produce' ? { body: material, leaf: 'Grass' } : { core: material, frame: material } }),
       durability: { type: 'integer', description: 'Freshness; hits 0 when spoiled', defaultValue: 100 },
     },
     relations: {},
@@ -109,4 +109,9 @@ module.exports = {
   Sunwheat:   produce({ material: 'Sand', weight: 0.2, description: 'A sheaf of golden ears. Chewed raw it fills a little.' }),
   Marrowroot: produce({ material: 'Thornwood', weight: 0.4, description: 'A thick, sweet root that keeps a traveller going.' }),
   Duskbean:   produce({ material: 'Duskfiber', weight: 0.2, description: 'Plump violet pods from the twilight groves.' }),
+
+  // Phase 352 — what kept animals give (the `husbandry` blocks of the temperate creatures).
+  Truffle: produce({ material: 'Soil', weight: 0.2, description: 'A knobbed, earthy truffle a kept boar roots up.' }),
+  BisonWool: produce({ material: 'Duskfiber', weight: 0.4, description: 'A thick tuft of bison wool, combed from a kept animal.', archetype: 'orb' }), // not food
+  HawkEgg: produce({ material: 'Ashite', weight: 0.1, description: 'A speckled egg a kept ridge hawk lays.' }),
 }

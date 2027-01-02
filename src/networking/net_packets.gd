@@ -723,6 +723,15 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 					if (v is String or v is int or v is float) and kept_st.size() < 6:
 						kept_st[str(k).left(16)] = str(v).left(64) if v is String else v
 			GameBus.station_intent.emit(str(payload.get("action", "")).left(16), kept_st, placer)
+		"husbandry_intent":
+			# Phase 352 — who keeps the animal is the connection's player; only its id is kept, HusbandryWiring checks it.
+			var keeper = sl._actor_id(sender)
+			if keeper == "":
+				sl._refuse_unhandshaked(sender, "husbandry_intent")
+				return
+			var h_args: Variant = payload.get("args", {})
+			var h_id := str(h_args.get("id", "")).left(96) if h_args is Dictionary else ""
+			GameBus.husbandry_intent.emit(str(payload.get("action", "")).left(16), { "id": h_id }, keeper)
 		"vehicle_intent":
 			# Phase 234 — who places, boards or leaves is the connection's player; the host binds the id and
 			# VehicleSlice checks each intent. A client never sends a vehicle position (no branch for one).

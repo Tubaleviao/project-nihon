@@ -10,6 +10,7 @@ Reads the generated event table (``godot/world_systems/soundevents.tres``: ``eve
 * ``sounds/sfx/items/*`` - a noise click over a decaying tone (mono);
 * ``sounds/sfx/creatures/*`` - a falling growl tone (mono);
 * ``sounds/sfx/world/*`` - a tone and noise thud (mono);
+* ``sounds/sfx/loops/*`` - two seconds of crackle and hiss that loops (mono);
 * ``sounds/ambience/*`` - four seconds of slow, soft noise that loops (stereo);
 * ``sounds/music/*`` - four seconds of eight pentatonic notes that loop (stereo).
 
@@ -84,7 +85,7 @@ def expected_keys(root=ROOT):
 def kind_of(key):
     for prefix, kind in (("sounds/ui/", "ui"), ("sounds/sfx/player/footsteps/", "footsteps"),
                          ("sounds/sfx/items/", "items"), ("sounds/sfx/creatures/", "creatures"),
-                         ("sounds/sfx/world/", "world"), ("sounds/ambience/", "ambience"),
+                         ("sounds/sfx/world/", "world"), ("sounds/sfx/loops/", "loops"), ("sounds/ambience/", "ambience"),
                          ("sounds/music/", "music")):
         if key.startswith(prefix):
             return kind
@@ -144,6 +145,20 @@ def synth(key):
             phase += tau * f0 * (1.0 - 0.4 * t / 0.35) / RATE
             s = math.sin(phase) + 0.3 * math.sin(2 * phase) + 0.1 * noise.next()
             out.append(0.35 * s * math.sin(math.pi * i / n))
+    elif kind == "loops":   # a fire: sparse crackles over a low hiss, faded at the seam
+        n = 2 * RATE
+        lp = 0.0
+        pop = 0.0
+        for i in range(n):
+            lp += 0.05 * (noise.next() - lp)
+            if noise.next() > 0.9994:
+                pop = 0.7
+            pop *= 0.992
+            out.append(0.4 * lp + pop * noise.next())
+        fade = RATE // 100
+        for i in range(fade):
+            out[i] *= i / fade
+            out[n - 1 - i] *= i / fade
     elif kind == "ambience":
         n = 4 * RATE
         a = 0.02 + (seed % 5) * 0.01

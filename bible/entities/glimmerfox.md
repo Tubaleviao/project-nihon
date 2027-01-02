@@ -15,6 +15,7 @@ A sleek, luminescent fox native to the Twilight Grove whose fur shifts in hue wi
 | `state` | enum (`idle`, `alert`, `aggressive`, `fleeing`, `dead`, `respawning`) | yes |  |
 | `tier` | enum (`1`, `2`, `3`, `4`, `5`) | yes | Combat difficulty tier |
 | `aggressionLevel` | enum (`passive`, `neutral`, `aggressive`, `territorial`) | yes |  |
+| `activity` | string | yes | Hours it keeps: a CreatureActivity curve (Phase 348) |
 | `baseHp` | integer | yes | Hit points at tier baseline; low |
 | `baseDamage` | integer | yes | Damage per nip at tier baseline; minimal |
 | `alertRadius` | decimal | yes | Distance in metres at which creature enters alert state |
@@ -38,6 +39,7 @@ A sleek, luminescent fox native to the Twilight Grove whose fur shifts in hue wi
 | `carryRule` | enum (`carry`, `drag`, `immovable`) | yes | `carry` (fits the carry capacity), `drag` (heavier, slower) or `immovable` |
 | `drops` | json | yes | Structured harvest table: raw item key, base chance (0-1), quantity range [minQty, maxQty], the tool category that works it (knife, bonetool, none) and the scaling skill. Each entry is rolled independently per harvest. |
 | `tame` | json | yes | Structured taming spec: result kind (companion / yield), bare-hands and skill requirements, the offered item consumed, the defeated-alpha gate, the granted player flag, shed items, cooldown (seconds) and whether a tamed instance respawns. |
+| `husbandry` | json | yes | Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours. |
 
 ### State machine
 
@@ -46,7 +48,7 @@ A sleek, luminescent fox native to the Twilight Grove whose fur shifts in hue wi
 ```mermaid
 stateDiagram-v2
   [*] --> idle
-  idle --> alert : detect\n[Approaches players within 8 tiles who carry food items; Flees from players carrying drawn weapons; Reacts to sudden day-night cycle shifts by briefly freezing, then resuming patrol]
+  idle --> alert : detect\n[Approaches players within 8 tiles who carry food items; Flees from players carrying drawn weapons; Keeps the half light: abroad around dawn and dusk, scarce at noon and in deep night]
   alert --> aggressive : attack\n[Only attacks when cornered (no escape path available); Nip deals 1× baseDamage; immediately flees after attacking]
   alert --> idle : calm\n[Returns to idle 10 seconds after threat leaves detection range]
   aggressive --> dead : die\n[Death emits a death event; loot appears at the fox's location]
@@ -71,7 +73,7 @@ stateDiagram-v2
 
 | From | To | Trigger | Guards | Effects |
 | ---- | --- | ------- | ------ | ------- |
-| `idle` | `alert` | `detect` | Approaches players within 8 tiles who carry food items; Flees from players carrying drawn weapons; Reacts to sudden day-night cycle shifts by briefly freezing, then resuming patrol |  |
+| `idle` | `alert` | `detect` | Approaches players within 8 tiles who carry food items; Flees from players carrying drawn weapons; Keeps the half light: abroad around dawn and dusk, scarce at noon and in deep night |  |
 | `alert` | `aggressive` | `attack` | Only attacks when cornered (no escape path available); Nip deals 1× baseDamage; immediately flees after attacking |  |
 | `alert` | `idle` | `calm` | Returns to idle 10 seconds after threat leaves detection range |  |
 | `aggressive` | `dead` | `die` | Death emits a death event; loot appears at the fox's location |  |
@@ -93,7 +95,7 @@ Sense light changes and player presence; approach if food is detected
 **Rules:**
 - Approaches players within 8 tiles who carry food items
 - Flees from players carrying drawn weapons
-- Reacts to sudden day-night cycle shifts by briefly freezing, then resuming patrol
+- Keeps the half light: abroad around dawn and dusk, scarce at noon and in deep night
 
 **Auth:** `maintainer`
 

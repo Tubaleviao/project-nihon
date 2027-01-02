@@ -55,6 +55,7 @@ enum State {
 @export var state: int
 @export var tier: int
 @export var aggressionLevel: int
+@export var activity: String
 @export var baseHp: int
 @export var baseDamage: int
 @export var alertRadius: float

@@ -4,6 +4,7 @@ extends RefCounted
 ## press of the `interact` action acts on that target and nothing else: pick a loose item up, open a station's
 ## window, open a chest or door, skin a carcass (Phase 371); Shift+E picks a lock, Ctrl+E hits it.
 
+const HusbandryRules := preload("res://src/creature/husbandry_rules.gd")
 const InteractTarget := preload("res://src/player/interact_target.gd")
 const InputLabels := preload("res://src/ui/input_labels.gd")
 const I18n := preload("res://src/core/i18n.gd")
@@ -93,6 +94,7 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 		var los := func(c: Dictionary) -> bool:
 			var at := c["pos"] as Vector3
 			return not cam.is_position_behind(at + origin) and (at.distance_to(here) < 1.5 or _clear(cam, origin, at, body))
+		cands.append_array(HusbandryRules.ready_targets(here))   # Phase 352
 		target = InteractTarget.pick(cands, eye, fwd, los)
 	if _prompt == null:
 		return
@@ -133,6 +135,12 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 		"station":
 			if not shift and not ctrl:
 				GameBus.station_window_requested.emit(str(t["id"]))
+		"animal":
+			if not shift and not ctrl:
+				GameBus.husbandry_intent.emit("collect", { "id": str(t["id"]) }, "")
+		"fire":
+			if not shift and not ctrl:
+				GameBus.station_intent.emit("fuel", { "id": str(t["id"]) }, "")
 		"carcass":
 			if not shift and not ctrl:
 				GameBus.harvest_intent.emit(str(t["id"]), "")

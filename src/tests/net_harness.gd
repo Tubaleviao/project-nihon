@@ -2,10 +2,9 @@ extends Node
 ## Phase 39 — the two-client network harness.
 ## Every guarantee Phases 34–38 landed was proven at the ROUTING level: a test called
 ## `NetworkingSlice._route_c2h(sender, payload)` with the sender handed in as an argument and read the bus. Not one byte
-## ever crossed a socket. This runner is the missing half: it drives a REAL ENet session between two processes — the
-## same `NetworkingSlice.host()` / `join()` the game itself ships with, the same `--server` / `--client` boot roles,
-## real peer-id assignment — and asserts on what the transport actually carried.
-##
+## ever crossed a socket. This runner is the missing half: it drives a REAL ENet session between two processes — the same
+## `NetworkingSlice.host()` / `join()` the game itself ships with, the same `--server` / `--client` boot roles, real
+## peer-id assignment — and asserts on what the transport actually carried.
 ## It cannot live in `TestSuite`. `TestSuite._run_tests()` is called synchronously from `GameRoot._ready()` and has not
 ## a single `await` in its ~7,900 lines, deliberately, so that its bus emissions cannot leak into production world
 ## state. An `ENetMultiplayerPeer` only delivers when the tree ticks, so a socket-driven scenario needs frames — which
@@ -17,8 +16,7 @@ extends Node
 ##   • TWO PROCESSES, not two `MultiplayerAPI`s in one. Running both peers in one process is possible in Godot 4 (a
 ##     second API bound to a second subtree), and the driver could then read both sides' state directly. It is the wrong
 ##     default: it bypasses the production boot path, so an edit that only works in-process would pass here and fail in
-##     the wild. Two processes over loopback drive the shipped roles unmodified.
-##   • THE COMPARISON CHANNEL IS A LOG LINE, because there is no shared memory between the
+##     the wild. Two processes over loopback drive the shipped roles unmodified.   • THE COMPARISON CHANNEL IS A LOG LINE, because there is no shared memory between the
 ##     processes. Each side prints one structured line per step
 ##     (`HARNESS <step> <ok|refused|fail> <detail>`) and `tools/net_harness.sh` asserts the
 ##     two streams agree. A text channel is what lets the same scenario run under either
@@ -214,7 +212,7 @@ static func steps() -> Array:
 		{ "name": "book_teaches_client", "compare": true }, { "name": "write_book_at_station", "compare": true },
 		{ "name": "mount_dismount", "compare": true }, { "name": "forged_motion_refused", "compare": true },   # runs after road_walk_synced
 		{ "name": "self_respawn", "compare": true },
-		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "eat_cooked_fish", "compare": true }, { "name": "farm_harvest_synced", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "trade_tampered_refused", "compare": true }, { "name": "trade_packs_match", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true }, { "name": "connection_limits", "compare": true }, { "name": "moderation_ban", "compare": true },
+		{ "name": "loose_pick_synced", "compare": true }, { "name": "station_from_hotbar", "compare": true }, { "name": "station_craft", "compare": true }, { "name": "fish_catch_synced", "compare": true }, { "name": "eat_cooked_fish", "compare": true }, { "name": "farm_harvest_synced", "compare": true }, { "name": "campfire_synced", "compare": true }, { "name": "husbandry_young_collect", "compare": true }, { "name": "vehicle_crossing", "compare": true }, { "name": "predicted_edit", "compare": true }, { "name": "dig_brush_synced", "compare": true }, { "name": "ground_flatten_synced", "compare": true }, { "name": "ground_flatten_host", "compare": true }, { "name": "road_walk_synced", "compare": true }, { "name": "client_attack_lands", "compare": true }, { "name": "client_aim_share", "compare": true }, { "name": "client_loot_synced", "compare": true }, { "name": "pick_mines_rock", "compare": true }, { "name": "dig_ferrite_full", "compare": true }, { "name": "market_names_seller", "compare": true }, { "name": "trade_request_moves", "compare": true }, { "name": "trade_tampered_refused", "compare": true }, { "name": "trade_packs_match", "compare": true }, { "name": "friend_request_received", "compare": true }, { "name": "friends_list_offline", "compare": true }, { "name": "character_roster", "compare": true }, { "name": "planet_bake_fetch", "compare": true }, { "name": "menu_join", "compare": true }, { "name": "version_refused", "compare": true }, { "name": "dtls_relay_join", "compare": true }, { "name": "dtls_plaintext_refused", "compare": true }, { "name": "progress_delta", "compare": true }, { "name": "key_identity", "compare": true }, { "name": "connection_limits", "compare": true }, { "name": "moderation_ban", "compare": true },
 	]
 
 ## The step names, comma-joined — the payload of the `plan` line the runner prints
@@ -488,6 +486,8 @@ func run(root: Node, role: String) -> void:
 	await LateSteps.new().fish_catch_synced(self)   # Phase 322
 	await preload("res://src/tests/net_harness_eat.gd").new().eat_cooked_fish(self)   # Phase 341
 	await preload("res://src/tests/net_harness_farm.gd").new().farm_harvest_synced(self)   # Phase 338
+	for step: Array in [["light", "campfire_synced"], ["husbandry", "husbandry_young_collect"]]:   # Phases 350, 352
+		await load("res://src/tests/net_harness_%s.gd" % step[0]).new().call(step[1], self)
 	await VehicleSteps.new().vehicle_crossing(self)
 	await LateSteps.new().predicted_edit(self)
 	await LateSteps.new().dig_brush_synced(self)

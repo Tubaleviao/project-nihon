@@ -1,4 +1,4 @@
-const { defineEntity, bodyFields, skeletonField, creatureStateMachine, dropsData, tameData, mountData, pathFields, CREATURE_TIERS, AGGRESSION_LEVELS, CREATURE_STATES, BIOME_KEYS, GROUP_BEHAVIORS } = require('./shared')
+const { defineEntity, bodyFields, skeletonField, creatureStateMachine, dropsData, tameData, husbandryData, mountData, pathFields, CREATURE_TIERS, AGGRESSION_LEVELS, CREATURE_STATES, BIOME_KEYS, GROUP_BEHAVIORS } = require('./shared')
 const { carcassFields } = require('../../gameplay/harvest')
 
 module.exports = {
@@ -16,6 +16,7 @@ module.exports = {
       state:          { type: 'enum', values: CREATURE_STATES },
       tier:           { type: 'enum', values: CREATURE_TIERS, description: 'Combat difficulty tier', defaultValue: '1' },
       aggressionLevel: { type: 'enum', values: AGGRESSION_LEVELS, defaultValue: 'neutral' },
+      activity:       { type: 'string', description: 'Hours it keeps: a CreatureActivity curve (Phase 348)', defaultValue: 'crepuscular' },
       baseHp:         { type: 'integer', description: 'Hit points at tier baseline', defaultValue: 80 },
       baseDamage:     { type: 'integer', description: 'Damage per standard attack at tier baseline', defaultValue: 12 },
       alertRadius:    { type: 'decimal', description: 'Distance in metres at which creature enters alert state', defaultValue: 8.0 },
@@ -36,6 +37,22 @@ module.exports = {
         { item: 'boar_hide',     chance: 1.0, minQty: 1, maxQty: 1, tool: 'knife', skill: 'Skinning' },
         { item: 'boar_tusk',     chance: 0.2, minQty: 1, maxQty: 1, tool: 'bonetool', skill: 'Skinning' },
       ]),
+      tame: tameData({
+        result: 'companion',
+        requiresUnarmed: true,
+        requiresSkill: {},
+        requiresAnyItem: [{ item: 'Marrowroot', quantity: 1 }],
+        requiresDefeated: false,
+        grantsFlag: '',
+        yields: [],
+        cooldownSeconds: 0,
+        suppressRespawn: true,
+      }),
+      husbandry: husbandryData({
+        food: [{ item: 'Marrowroot', quantity: 1 }],
+        produce: [{ item: 'Truffle', quantity: 1 }],
+        intervalHours: 12, breedCooldownHours: 48, growthHours: 36,
+      }),
     },
     stateMachine: creatureStateMachine({ conditionalAlertSkip: true }),
     behaviors: {
@@ -99,6 +116,7 @@ module.exports = {
       state:          { type: 'enum', values: CREATURE_STATES },
       tier:           { type: 'enum', values: CREATURE_TIERS, description: 'Combat difficulty tier', defaultValue: '2' },
       aggressionLevel: { type: 'enum', values: AGGRESSION_LEVELS, defaultValue: 'territorial' },
+      activity:       { type: 'string', description: 'Hours it keeps: a CreatureActivity curve (Phase 348)', defaultValue: 'nocturnal' },
       baseHp:         { type: 'integer', description: 'Hit points per wolf at tier baseline', defaultValue: 60 },
       baseDamage:     { type: 'integer', description: 'Damage per bite at tier baseline', defaultValue: 15 },
       alertRadius:    { type: 'decimal', description: 'Distance in metres at which creature enters alert state', defaultValue: 12.0 },
@@ -204,6 +222,7 @@ module.exports = {
       state:          { type: 'enum', values: CREATURE_STATES },
       tier:           { type: 'enum', values: CREATURE_TIERS, description: 'Combat difficulty tier', defaultValue: '2' },
       aggressionLevel: { type: 'enum', values: AGGRESSION_LEVELS, defaultValue: 'neutral' },
+      activity:       { type: 'string', description: 'Hours it keeps: a CreatureActivity curve (Phase 348)', defaultValue: 'diurnal' },
       baseHp:         { type: 'integer', description: 'Hit points at tier baseline; high value', defaultValue: 200 },
       baseDamage:     { type: 'integer', description: 'Damage per charge at tier baseline', defaultValue: 30 },
       alertRadius:    { type: 'decimal', description: 'Distance in metres at which creature enters alert state', defaultValue: 6.0 },
@@ -226,6 +245,22 @@ module.exports = {
         { item: 'bison_bone', chance: 1.0,  minQty: 1, maxQty: 2, tool: 'bonetool', skill: 'Skinning' },
         { item: 'bison_horn', chance: 0.25, minQty: 1, maxQty: 1, tool: 'bonetool', skill: 'Skinning' },
       ]),
+      tame: tameData({
+        result: 'companion',
+        requiresUnarmed: true,
+        requiresSkill: {},
+        requiresAnyItem: [{ item: 'Sunwheat', quantity: 1 }],
+        requiresDefeated: false,
+        grantsFlag: '',
+        yields: [],
+        cooldownSeconds: 0,
+        suppressRespawn: true,
+      }),
+      husbandry: husbandryData({
+        food: [{ item: 'Sunwheat', quantity: 1 }],
+        produce: [{ item: 'BisonWool', quantity: 1 }],
+        intervalHours: 24, breedCooldownHours: 72, growthHours: 48,
+      }),
     },
     stateMachine: creatureStateMachine(),
     behaviors: {
@@ -292,6 +327,7 @@ module.exports = {
       state:          { type: 'enum', values: CREATURE_STATES },
       tier:           { type: 'enum', values: CREATURE_TIERS, description: 'Combat difficulty tier', defaultValue: '1' },
       aggressionLevel: { type: 'enum', values: AGGRESSION_LEVELS, defaultValue: 'territorial' },
+      activity:       { type: 'string', description: 'Hours it keeps: a CreatureActivity curve (Phase 348)', defaultValue: 'diurnal' },
       baseHp:         { type: 'integer', description: 'Hit points at tier baseline; low value', defaultValue: 25 },
       baseDamage:     { type: 'integer', description: 'Damage per talon strike at tier baseline', defaultValue: 5 },
       alertRadius:    { type: 'decimal', description: 'Distance in metres at which creature enters alert state', defaultValue: 8.0 },
@@ -310,6 +346,22 @@ module.exports = {
         { item: 'hawk_feather', chance: 1.0,  minQty: 1, maxQty: 3, tool: 'none', skill: 'Skinning' },
         { item: 'hawk_talon',   chance: 0.35, minQty: 1, maxQty: 1, tool: 'bonetool', skill: 'Skinning' },
       ]),
+      tame: tameData({
+        result: 'companion',
+        requiresUnarmed: true,
+        requiresSkill: {},
+        requiresAnyItem: [{ item: 'raw_boar_meat', quantity: 1 }],
+        requiresDefeated: false,
+        grantsFlag: '',
+        yields: [],
+        cooldownSeconds: 0,
+        suppressRespawn: true,
+      }),
+      husbandry: husbandryData({
+        food: [{ item: 'raw_boar_meat', quantity: 1 }],
+        produce: [{ item: 'HawkEgg', quantity: 1 }],
+        intervalHours: 10, breedCooldownHours: 48, growthHours: 30,
+      }),
     },
     stateMachine: creatureStateMachine(),
     behaviors: {

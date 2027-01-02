@@ -18,7 +18,8 @@ const TECHNOLOGIES = ['TechBasicSmithing', 'TechMasterForge', 'TechBasicCarpentr
 const STATION_RECIPES = ['RecipeBed', 'RecipeChest', 'RecipeDoor', 'RecipeHearth',
   // Phase 268 — every station is an item now, so each station's recipe can be written down too.
   'RecipeWaystone', 'RecipeCarpentryBench', 'RecipeForge', 'RecipeMasonryBench', 'RecipeAlchemyBench', 'RecipeWritingStation', 'RecipeStylistBench',
-  'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop']
+  'RecipeMasterForge', 'RecipeArcaneForge', 'RecipeVoidShieldedWorkshop',
+  'RecipeTorch', 'RecipeCampfire', 'RecipeLantern']   // Phase 350
 const PROJECTS = ['palisade', 'storehouse', 'workshop', 'watchtower']
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1)
 const WRITING_ITEMS = Object.fromEntries([

@@ -15,6 +15,7 @@ A coordinated hunting pack of gray wolves that roam temperate forest edges and c
 | `state` | enum (`idle`, `alert`, `aggressive`, `fleeing`, `dead`, `respawning`) | yes |  |
 | `tier` | enum (`1`, `2`, `3`, `4`, `5`) | yes | Combat difficulty tier |
 | `aggressionLevel` | enum (`passive`, `neutral`, `aggressive`, `territorial`) | yes |  |
+| `activity` | string | yes | Hours it keeps: a CreatureActivity curve (Phase 348) |
 | `baseHp` | integer | yes | Hit points per wolf at tier baseline |
 | `baseDamage` | integer | yes | Damage per bite at tier baseline |
 | `alertRadius` | decimal | yes | Distance in metres at which creature enters alert state |

@@ -1,4 +1,6 @@
-# Phase 352 — Husbandry: tamed animals that stay, breed and give
+# Roadmap history — Phase 352
+
+## Phase 352 — Husbandry: tamed animals that stay, breed and give
 
 Filed by autopilot on 2026-12-17. Taming (`src/creature/taming_slice.gd`) turns a creature into a companion, a
 mount (Phase 216) or a shed source (the GlimmerFox's fur on feeding), but a tame animal cannot be told to stay, never
@@ -33,3 +35,14 @@ this phase lets it keep animals.
 - Net harness step: a client feeds two of its tame animals, the host clock is advanced, and the client sees the young
   grown and collects produce into its pack.
 - The headless suite is green on both boot paths; every new key exists in `en` and `pt_BR`.
+
+**Done**
+- `husbandry` blocks on ForestBoar, SteppeBison and RidgeHawk (now tameable by offering their food) and on the
+  GlimmerFox, whose shed is now that block's produce; Truffle, BisonWool and HawkEgg; shared rules and caps in
+  `fabric/gameplay/husbandry.js`; `tools/check_husbandry.js` in CI. Collecting grants Farming XP.
+- `src/creature/husbandry_wiring.gd` (host): stay or follow, feed, breed and collect, all timed by the world clock, saved
+  with the world. Caps are 12 per player, 32 per clan (the "settlement" cap) and 128 per world. A kept animal no longer
+  leaves with its chunk.
+- Each client is told which animals are young, its own or its clan's, never an owner's id. There was no creature
+  interaction menu to extend, so right-clicking your animal opens one (Stay or Follow, Feed, Collect); E collects.
+- Net harness step `husbandry_young_collect`.

@@ -49,6 +49,7 @@ toggle_equipment={
 
 [nihon]
 
+graphics/lights=8
 graphics/lod_rings=5
 graphics/terrain_quality=-1
 

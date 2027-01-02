@@ -1196,6 +1196,7 @@ ui.work.gather.plant,foraging plants,colher plantas
 ui.work.gather.carcass,skinning,esfolar
 ui.work.gather.fish,fishing,pescar
 ui.work.gather.crop,harvesting crops,colher plantações
+ui.work.gather.animal,keeping animals,criar animais
 ui.work.build,building,construir
 ui.work.dismantle,dismantling,desmontar
 ui.work.repair,repairing,reparar
@@ -1381,3 +1382,29 @@ moderation.time.permanent,no end,sem fim
 moderation.time.days,{0} d {1} h,{0} d {1} h
 moderation.time.hours,{0} h {1} min,{0} h {1} min
 moderation.time.minutes,{0} min,{0} min
+interact.fuel,Add fuel,Colocar lenha
+placing.ok.fuel,The fire burns.,O fogo está aceso.
+placing.refused.no_fuel,You have nothing to burn. A fire takes branches or logs.,Você não tem o que queimar. Uma fogueira aceita galhos ou troncos.
+placing.refused.fuel_full,The fire cannot take more wood yet.,A fogueira não comporta mais lenha por enquanto.
+light.torch_spent,Your torch burned out.,Sua tocha se apagou.
+interact.collect,Collect,Coletar
+husbandry.menu.stay,Stay,Ficar
+husbandry.menu.follow,Follow,Seguir
+husbandry.menu.feed,Feed,Alimentar
+husbandry.menu.collect,Collect,Coletar
+husbandry.ok.stay,It will stay here.,Ele vai ficar aqui.
+husbandry.ok.follow,It follows you.,Ele segue você.
+husbandry.ok.feed,The animal eats.,O animal come.
+husbandry.ok.collect,You collect what it gives.,Você recolhe o que ele dá.
+husbandry.refused.bad_args,That cannot be done.,Isso não pode ser feito.
+husbandry.refused.not_yours,That animal is not yours.,Esse animal não é seu.
+husbandry.refused.far,Get closer to the animal.,Chegue mais perto do animal.
+husbandry.refused.no_food,You do not carry its food.,Você não carrega a comida dele.
+husbandry.refused.no_food_taken,It takes no food.,Ele não aceita comida.
+husbandry.refused.fed,It has already eaten.,Ele já comeu.
+husbandry.refused.cooldown,It is not ready to breed again.,Ele ainda não está pronto para procriar de novo.
+husbandry.refused.cap,You cannot keep more animals.,Você não pode criar mais animais.
+husbandry.refused.young,It is still too young.,Ele ainda é muito novo.
+husbandry.refused.hungry,Feed it first.,Alimente-o primeiro.
+husbandry.refused.early,It has nothing to give yet.,Ele ainda não tem nada para dar.
+husbandry.refused.full,Your pack is full.,Sua mochila está cheia.
