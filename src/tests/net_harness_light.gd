@@ -7,7 +7,9 @@ const LightRules := preload("res://src/world/light_rules.gd")
 
 const TAG := "campfire_synced"
 const DETAIL := "placed-fed-lit-out"
-const ADVANCE_DAYS := 0.2
+const ADVANCE_DAYS := 2.0
+## How long the host-lit fire burns: past everything the client does before the clock moves, short of the advance.
+const HOST_FIRE_DAYS := 1.0
 const HOST_FIRE_M := 20.0
 
 func campfire_synced(h: Node) -> void:
@@ -32,13 +34,13 @@ func _host(h: Node) -> void:
 		return
 	var here: Vector3 = h._root._player.get_position()
 	var mine: String = h._root._station.place_station("campfire", here + Vector3(HOST_FIRE_M, 0.0, HOST_FIRE_M), str(h._root._registry.local_player_id))
-	h._root._station.set_until(mine, h._root._clock.time_days + 1.0 / 24.0)
+	h._root._station.set_until(mine, h._root._clock.time_days + HOST_FIRE_DAYS)
 	h._root._station_wiring.rebroadcast(mine)
 	pack.add_item("Campfire", 1)
 	pack.add_item("Branch", 1)
 	h._root._station_wiring.push_inventory(pid)
 	var both: bool = await h._await_until(func() -> bool: return _lit(h) >= 2, h._step_timeout() * 5.0)
-	await h._await_settle(1.0 * h._time_scale)   # the client sees them lit before the clock moves
+	await h._await_settle(3.0 * h._time_scale)   # the client sees them lit before the clock moves
 	h._root._clock.time_days += ADVANCE_DAYS
 	h._root._networking.broadcast_world_clock(h._root._clock.time_days)
 	var taken: bool = both and await h._await_until(func() -> bool: return _fires(h).size() == 1, h._step_timeout() * 4.0)
@@ -54,7 +56,7 @@ func _client(h: Node) -> void:
 		return
 	var body: Vector3 = h._root._player.get_position()
 	var nearby := func() -> Array:
-		return _fires(h).filter(func(s: Dictionary) -> bool: return (s["position"] as Vector3).distance_to(body) < 4.0)
+		return _fires(h).filter(func(s: Dictionary) -> bool: return Vector2(s["position"].x - body.x, s["position"].z - body.z).length() < 4.0)   # flat: the two bodies need not share a height
 	var why := []
 	var heard := func(_pid: String, action: String, ok: bool, reason: String) -> void:
 		if action == "place" and not ok:
@@ -70,11 +72,12 @@ func _client(h: Node) -> void:
 	GameBus.station_resolved.disconnect(heard)
 	var id := str((nearby.call() as Array)[0]["id"]) if placed else ""
 	var fed := false
+	var had: int = inv.get_item_count("Branch")   # the pack may hold more than the one the host gave
 	for i in 4:
 		if not placed or fed:
 			break
 		GameBus.station_intent.emit("fuel", { "id": id }, "")
-		fed = await h._await_until(func() -> bool: return inv.get_item_count("Branch") == 0, 3.0)
+		fed = await h._await_until(func() -> bool: return inv.get_item_count("Branch") < had, 3.0)
 	var lit: bool = fed and await h._await_until(func() -> bool: return _lit(h) >= 2, h._step_timeout() * 2.0)
 	var out: bool = lit and await h._await_until(func() -> bool: return _fires(h).size() >= 2 and _lit(h) == 0, h._step_timeout() * 3.0)
 	for i in 4:

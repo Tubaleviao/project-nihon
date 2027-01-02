@@ -30,6 +30,13 @@ func _host(h: Node) -> void:
 		var spot: Vector3 = (at as Vector3) + Vector3(1.0 + i, 0.0, 0.0)
 		w.records[ids[i]] = w._record("ForestBoar", pid, WorldPos.from_world(spot.x, spot.y, spot.z))
 		w._place(ids[i], w.records[ids[i]])
+	# The harness client's recorded height is not the ground under its boars: reach is measured level here (the suite
+	# holds the real check).
+	w.position_of = func(who: String) -> Variant:
+		var p: Variant = h._root._chest_wiring.player_pos(who)
+		if who == pid and p is Vector3:
+			p.y = h._root._creature.get_instance_position(ids[0]).y
+		return p
 	pack.add_item("Marrowroot", 2)
 	h._root._station_wiring.push_inventory(pid)
 	var born: bool = await h._await_until(func() -> bool: return w.records.size() >= 3, h._step_timeout() * 5.0)
@@ -41,6 +48,7 @@ func _host(h: Node) -> void:
 	await h._await_settle(1.0 * h._time_scale)
 	h._root._clock.time_days -= ADVANCE_DAYS   # the later steps keep their day
 	h._root._networking.broadcast_world_clock(h._root._clock.time_days)
+	w.position_of = Callable()
 	for id: String in w.records.keys():
 		w.records.erase(id)
 		h._root._creature.despawn_instance(id)
