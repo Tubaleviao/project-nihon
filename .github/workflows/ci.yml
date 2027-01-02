@@ -636,6 +636,12 @@ jobs:
         run: node tools/check_newcomer_grounds.js
       - name: Check the creature-population validation rejects bad tables
         run: node tools/check_creature_population.js
+      - name: Check the creature-activity validation rejects bad tables (Phase 348)
+        run: node tools/check_creature_activity.js
+      - name: Check the light validation rejects bad tables (Phase 350)
+        run: node tools/check_light.js
+      - name: Check the husbandry validation rejects bad tables (Phase 352)
+        run: node tools/check_husbandry.js
       - name: Check the loose-items validation rejects bad tables
         run: node tools/check_loose_items.js
 

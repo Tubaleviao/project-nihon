@@ -276,7 +276,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if _world_input_frozen or is_creation_open():
 		return
-	if _ui != null and player_menu.handle_input(event):   # Phase 330: a right-click on another player's body
+	if _ui != null and (player_menu.handle_input(event) or animal_menu.handle_input(event)):   # Phase 330: a right-click on another player's body
 		get_viewport().set_input_as_handled()
 		return
 	# Phase 224 — the Esc menu holds the keyboard: Esc closes it, nothing else reaches a window or the hotbar.
@@ -462,7 +462,7 @@ func open_window(panel: String) -> void:
 	for other in _panels.keys():
 		if other != panel and _panels[other].visible and not _m2.is_companion(panel, other): close_window(other)   # Phase 365
 	if panel in [WINDOW_STATION, WINDOW_WRITING, WINDOW_BARBER]: station_id = used_station
-	player_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
+	player_menu.close(); animal_menu.close(); p.visible = true   # Phase 330: a window closes the player menu
 	_open_order.erase(panel)
 	_open_order.append(panel)
 	focus_window(panel)   # Phase 317
@@ -1258,6 +1258,7 @@ func _on_market_buy_pressed(listing_id: String) -> void:
 ## Phase 331 — the request card (no window, no movement hold) lives in `TradeRequestCard`.
 var _trade_request_card: RefCounted = TradeRequestCard.new(self)
 var player_menu: RefCounted = PlayerMenu.new(self)   # Phase 330: right-click another player
+var animal_menu: RefCounted = preload("res://src/ui/animal_menu.gd").new(self)   # Phase 352
 func refresh_trade_request() -> void: _trade_request_card.refresh()
 
 func _on_trade_start_pressed() -> void: _trade_request_card.start_pressed()

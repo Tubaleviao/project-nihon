@@ -8,6 +8,7 @@ id = ""
 state = 0
 tier = 3
 aggressionLevel = 2
+activity = "always"
 baseHp = 280
 baseDamage = 35
 alertRadius = 15.0

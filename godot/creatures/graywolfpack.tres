@@ -8,6 +8,7 @@ id = ""
 state = 0
 tier = 1
 aggressionLevel = 3
+activity = "nocturnal"
 baseHp = 60
 baseDamage = 15
 alertRadius = 12.0

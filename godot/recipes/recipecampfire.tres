@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/recipes/recipecampfire.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+domain = 0
+outputCount = 0
+recipe = {"domain":"carpentry","station":"carpentry bench","requiredTier":"novice","inputs":[{"item":"Branch","quantity":4},{"item":"LooseStone","quantity":4}],"outputs":[{"item":"Campfire","quantity":1}],"skillGuards":[{"skill":"Carpentry","tier":"novice"}]}
+description = "Lay a ring of loose stones and stack branches in it."
+tags = ["recipe"]

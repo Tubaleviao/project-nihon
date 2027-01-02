@@ -1,4 +1,4 @@
-const { defineEntity, bodyFields, skeletonField, creatureStateMachine, dropsData, tameData, pathFields, CREATURE_TIERS, AGGRESSION_LEVELS, CREATURE_STATES, BIOME_KEYS } = require('./shared')
+const { defineEntity, bodyFields, skeletonField, creatureStateMachine, dropsData, tameData, husbandryData, pathFields, CREATURE_TIERS, AGGRESSION_LEVELS, CREATURE_STATES, BIOME_KEYS } = require('./shared')
 const { carcassFields } = require('../../gameplay/harvest')
 
 module.exports = {
@@ -16,6 +16,7 @@ module.exports = {
       state:          { type: 'enum', values: CREATURE_STATES },
       tier:           { type: 'enum', values: CREATURE_TIERS, description: 'Combat difficulty tier', defaultValue: '1' },
       aggressionLevel: { type: 'enum', values: AGGRESSION_LEVELS, defaultValue: 'passive' },
+      activity:       { type: 'string', description: 'Hours it keeps: a CreatureActivity curve (Phase 348)', defaultValue: 'crepuscular' },
       baseHp:         { type: 'integer', description: 'Hit points at tier baseline; low', defaultValue: 20 },
       baseDamage:     { type: 'integer', description: 'Damage per nip at tier baseline; minimal', defaultValue: 2 },
       alertRadius:    { type: 'decimal', description: 'Distance in metres at which creature enters alert state', defaultValue: 8.0 },
@@ -44,10 +45,12 @@ module.exports = {
         ],
         requiresDefeated: false,
         grantsFlag: '',
-        yields: [{ item: 'glimmer_fur_tuft', quantity: 1 }],
-        cooldownSeconds: 600,
+        yields: [],
+        cooldownSeconds: 0,
         suppressRespawn: false,
       }),
+      // Phase 352 — the shed is husbandry produce: one path for what a living animal gives (10 hours = 10 real minutes).
+      husbandry: husbandryData({ produce: [{ item: 'glimmer_fur_tuft', quantity: 1 }], intervalHours: 10 }),
     },
     stateMachine: creatureStateMachine(),
     behaviors: {
@@ -56,7 +59,7 @@ module.exports = {
         rules: [
           'Approaches players within 8 tiles who carry food items',
           'Flees from players carrying drawn weapons',
-          'Reacts to sudden day-night cycle shifts by briefly freezing, then resuming patrol',
+          'Keeps the half light: abroad around dawn and dusk, scarce at noon and in deep night',
         ],
         auth: { roles: ['maintainer'] },
       },
@@ -124,6 +127,7 @@ module.exports = {
       state:          { type: 'enum', values: CREATURE_STATES },
       tier:           { type: 'enum', values: CREATURE_TIERS, description: 'Combat difficulty tier', defaultValue: '3' },
       aggressionLevel: { type: 'enum', values: AGGRESSION_LEVELS, defaultValue: 'aggressive' },
+      activity:       { type: 'string', description: 'Hours it keeps: a CreatureActivity curve (Phase 348)', defaultValue: 'nocturnal' },
       baseHp:         { type: 'integer', description: 'Hit points at tier baseline', defaultValue: 150 },
       baseDamage:     { type: 'integer', description: 'Damage per strike at tier baseline', defaultValue: 28 },
       alertRadius:    { type: 'decimal', description: 'Distance in metres at which creature enters alert state', defaultValue: 15.0 },

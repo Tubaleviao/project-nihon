@@ -52,6 +52,7 @@ extends Node
 ## rule is "player must approach the pup while unarmed" / "offer field rations
 ## while unarmed". Metres.
 const TAME_RANGE := 4.0
+const HusbandryRules := preload("res://src/creature/husbandry_rules.gd")
 
 ## Shared skill-tier ordering (novice → master) — see src/core/skill_tiers.gd.
 const SkillTiers := preload("res://src/core/skill_tiers.gd")
@@ -180,12 +181,21 @@ func tame_data(creature_id: String) -> Dictionary:
 		return {}
 	var tame_field = res.get("tame")
 	if tame_field is Dictionary:
-		return tame_field
+		return _with_shed(creature_id, tame_field)
 	if tame_field is String and tame_field != "":
 		var parsed = JSON.parse_string(tame_field)
 		if parsed is Dictionary:
-			return parsed
+			return _with_shed(creature_id, parsed)
 	return {}
+
+## Phase 352 — a `yield` species sheds its husbandry produce, once per interval (an in-game hour is a real minute).
+func _with_shed(creature_id: String, data: Dictionary) -> Dictionary:
+	if str(data.get("result", "")) != "yield":
+		return data
+	var out := data.duplicate()
+	out["yields"] = HusbandryRules.of(creature_id).get("produce", [])
+	out["cooldownSeconds"] = float(HusbandryRules.of(creature_id).get("intervalHours", 0.0)) * 60.0
+	return out
 
 func is_tameable(creature_id: String) -> bool:
 	return not tame_data(creature_id).is_empty()

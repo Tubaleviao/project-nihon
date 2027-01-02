@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:b4e0e78d9387286624d30b30795bdf36e300a6fcf49fa671dec5f2c6c6ad9ce8",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -30682,6 +30682,1098 @@
         "pii": [],
         "gdpr": {}
       },
+      "Truffle": {
+        "name": "Truffle",
+        "tags": [
+          "item"
+        ],
+        "description": "A knobbed, earthy truffle a kept boar roots up.",
+        "goal": "The harvest of a tended field: food a farmer eats or trades (Phase 338)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per unit",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; produce stacks",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "produce",
+              "parts": {
+                "body": "Soil",
+                "leaf": "Grass"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Produce spoils over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "Spoiled produce cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "BisonWool": {
+        "name": "BisonWool",
+        "tags": [
+          "item"
+        ],
+        "description": "A thick tuft of bison wool, combed from a kept animal.",
+        "goal": "The harvest of a tended field: food a farmer eats or trades (Phase 338)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per unit",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.4
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; produce stacks",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "orb",
+              "parts": {
+                "core": "Duskfiber",
+                "frame": "Duskfiber"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Produce spoils over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "Spoiled produce cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "HawkEgg": {
+        "name": "HawkEgg",
+        "tags": [
+          "item"
+        ],
+        "description": "A speckled egg a kept ridge hawk lays.",
+        "goal": "The harvest of a tended field: food a farmer eats or trades (Phase 338)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per unit",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.1
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; produce stacks",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "produce",
+              "parts": {
+                "body": "Sand",
+                "leaf": "Grass"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Freshness; hits 0 when spoiled",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "Produce spoils over real time, like any food",
+            "rules": [
+              "A cold-cellar structure halves the spoiling rate",
+              "Spoiled produce cannot be eaten"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Full potency or freshness; ready for use",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Reduced potency; still usable",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; use with caution",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Spoiled or fully depleted; cannot be used or repaired",
+              "terminal": true
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "A cold-cellar structure halves the spoiling rate",
+                "Spoiled produce cannot be eaten"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Torch": {
+        "name": "Torch",
+        "tags": [
+          "item",
+          "station"
+        ],
+        "description": "A stick wrapped in oiled fibre. It burns for a while, in the hand or stood on the ground or a wall. Placed from the hotbar as a torch.",
+        "goal": "Something a player can do about the night (Phase 350)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per torch",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "Whether torchs share a slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "torch",
+              "parts": {
+                "handle": "Thornwood",
+                "head": "Duskfiber"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A torch does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a torch"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-join a worn torch at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a torch"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a torch"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a torch"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Campfire": {
+        "name": "Campfire",
+        "tags": [
+          "item",
+          "station"
+        ],
+        "description": "A ring of stones around stacked wood. Fed with branches or logs it burns, cooks and keeps night hunters off. Placed from the hotbar as a campfire.",
+        "goal": "Something a player can do about the night (Phase 350)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per campfire",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 6
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "Whether campfires share a slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "campfire",
+              "parts": {
+                "stones": "Ashite",
+                "logs": "Thornwood"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A campfire does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a campfire"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-join a worn campfire at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a campfire"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a campfire"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a campfire"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "Lantern": {
+        "name": "Lantern",
+        "tags": [
+          "item",
+          "station"
+        ],
+        "description": "A ferrite cage around a glowing aethermite core. It does not burn out. Placed from the hotbar as a lantern.",
+        "goal": "Something a player can do about the night (Phase 350)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per lantern",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 2
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "common"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "Whether lanterns share a slot",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": false
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "lantern",
+              "parts": {
+                "frame": "Ferrite",
+                "glass": "Aethermite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Structural integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {},
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A lantern does not wear while carried",
+            "rules": [
+              "Normal inventory storage never degrades a lantern"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-join a worn lantern at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a lantern"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a lantern"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Normal inventory storage never degrades a lantern"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "CarpentryBench": {
         "name": "CarpentryBench",
         "tags": [
@@ -39767,6 +40859,720 @@
         "pii": [],
         "gdpr": {}
       },
+      "BlueprintRecipeTorch": {
+        "name": "BlueprintRecipeTorch",
+        "tags": [
+          "item",
+          "writing"
+        ],
+        "description": "A blueprint that teaches how to build the station of RecipeTorch. Reading it teaches it and keeps it, so it can be read again or lent.",
+        "goal": "Research shared by writing, never through a clan (ResearchSharedByWriting, Phase 209)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per blueprint",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; copies of one writing stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "writing": {
+            "name": "writing",
+            "type": "string",
+            "description": "The writing rule it follows (GameData.WRITINGS)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Blueprint"
+          },
+          "teaches": {
+            "name": "teaches",
+            "type": "string",
+            "description": "The technology, recipe or project key it teaches",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "RecipeTorch"
+          },
+          "teachesKind": {
+            "name": "teachesKind",
+            "type": "string",
+            "description": "technology, station or project",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "station"
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "tablet",
+              "parts": {
+                "slab": "Snow",
+                "rune": "Grass"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Binding integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "snow": {
+            "name": "snow",
+            "kind": "hasOne",
+            "target": "Snow"
+          },
+          "grass": {
+            "name": "grass",
+            "kind": "hasOne",
+            "target": "Grass"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A blueprint does not wear while carried or read",
+            "rules": [
+              "Reading never consumes or wears it"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-bind a worn blueprint at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "BlueprintRecipeCampfire": {
+        "name": "BlueprintRecipeCampfire",
+        "tags": [
+          "item",
+          "writing"
+        ],
+        "description": "A blueprint that teaches how to build the station of RecipeCampfire. Reading it teaches it and keeps it, so it can be read again or lent.",
+        "goal": "Research shared by writing, never through a clan (ResearchSharedByWriting, Phase 209)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per blueprint",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; copies of one writing stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "writing": {
+            "name": "writing",
+            "type": "string",
+            "description": "The writing rule it follows (GameData.WRITINGS)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Blueprint"
+          },
+          "teaches": {
+            "name": "teaches",
+            "type": "string",
+            "description": "The technology, recipe or project key it teaches",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "RecipeCampfire"
+          },
+          "teachesKind": {
+            "name": "teachesKind",
+            "type": "string",
+            "description": "technology, station or project",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "station"
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "tablet",
+              "parts": {
+                "slab": "Snow",
+                "rune": "Ferrite"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Binding integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "snow": {
+            "name": "snow",
+            "kind": "hasOne",
+            "target": "Snow"
+          },
+          "ferrite": {
+            "name": "ferrite",
+            "kind": "hasOne",
+            "target": "Ferrite"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A blueprint does not wear while carried or read",
+            "rules": [
+              "Reading never consumes or wears it"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-bind a worn blueprint at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "BlueprintRecipeLantern": {
+        "name": "BlueprintRecipeLantern",
+        "tags": [
+          "item",
+          "writing"
+        ],
+        "description": "A blueprint that teaches how to build the station of RecipeLantern. Reading it teaches it and keeps it, so it can be read again or lent.",
+        "goal": "Research shared by writing, never through a clan (ResearchSharedByWriting, Phase 209)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "condition": {
+            "name": "condition",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "pristine",
+              "worn",
+              "damaged",
+              "broken"
+            ],
+            "pii": false
+          },
+          "weight": {
+            "name": "weight",
+            "type": "decimal",
+            "description": "kg per blueprint",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 0.5
+          },
+          "rarity": {
+            "name": "rarity",
+            "type": "enum",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ],
+            "pii": false,
+            "defaultValue": "uncommon"
+          },
+          "stackable": {
+            "name": "stackable",
+            "type": "boolean",
+            "description": "True; copies of one writing stack",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": true
+          },
+          "writing": {
+            "name": "writing",
+            "type": "string",
+            "description": "The writing rule it follows (GameData.WRITINGS)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "Blueprint"
+          },
+          "teaches": {
+            "name": "teaches",
+            "type": "string",
+            "description": "The technology, recipe or project key it teaches",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "RecipeLantern"
+          },
+          "teachesKind": {
+            "name": "teachesKind",
+            "type": "string",
+            "description": "technology, station or project",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "station"
+          },
+          "shape": {
+            "name": "shape",
+            "type": "json",
+            "description": "Item shape: archetype, material per named part, uniform scale (Phase 151) and the grip of an item used in the hand (Phase 381)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "archetype": "tablet",
+              "parts": {
+                "slab": "Snow",
+                "rune": "Thornwood"
+              },
+              "scale": 1
+            }
+          },
+          "durability": {
+            "name": "durability",
+            "type": "integer",
+            "description": "Binding integrity",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 100
+          }
+        },
+        "relations": {
+          "snow": {
+            "name": "snow",
+            "kind": "hasOne",
+            "target": "Snow"
+          },
+          "thornwood": {
+            "name": "thornwood",
+            "kind": "hasOne",
+            "target": "Thornwood"
+          }
+        },
+        "behaviors": {
+          "degrade": {
+            "name": "degrade",
+            "description": "A blueprint does not wear while carried or read",
+            "rules": [
+              "Reading never consumes or wears it"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          },
+          "repair": {
+            "name": "repair",
+            "description": "Re-bind a worn blueprint at a carpentry bench",
+            "rules": [
+              "Requires a carpentry bench; no additional materials consumed"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "condition",
+          "initial": "pristine",
+          "states": {
+            "pristine": {
+              "name": "pristine",
+              "description": "Freshly crafted or repaired; full stat effectiveness",
+              "terminal": false
+            },
+            "worn": {
+              "name": "worn",
+              "description": "Showing use; minor stat penalties apply",
+              "terminal": false
+            },
+            "damaged": {
+              "name": "damaged",
+              "description": "Significantly degraded; notable stat penalties; repair strongly advised",
+              "terminal": false
+            },
+            "broken": {
+              "name": "broken",
+              "description": "Unusable; must be repaired at a workshop before use",
+              "terminal": false
+            }
+          },
+          "transitions": [
+            {
+              "from": "pristine",
+              "to": "worn",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "damaged",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "broken",
+              "trigger": "degrade",
+              "guards": [
+                "Reading never consumes or wears it"
+              ],
+              "effects": []
+            },
+            {
+              "from": "broken",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "damaged",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            },
+            {
+              "from": "worn",
+              "to": "pristine",
+              "trigger": "repair",
+              "guards": [
+                "Requires a carpentry bench; no additional materials consumed"
+              ],
+              "effects": []
+            }
+          ]
+        },
+        "pii": [],
+        "gdpr": {}
+      },
       "BlueprintPalisade": {
         "name": "BlueprintPalisade",
         "tags": [
@@ -46140,6 +47946,333 @@
             "rules": [
               "Requires Carpentry: Novice",
               "Needs no station"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeTorch": {
+        "name": "RecipeTorch",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Wrap fibre around the end of a branch into a torch at a carpentry bench.",
+        "goal": "A station is an item: crafted, carried and placed from the hotbar (Phase 268)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "Branch",
+                  "quantity": 1
+                },
+                {
+                  "item": "Duskfiber",
+                  "quantity": 1
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Torch",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputBranch": {
+            "name": "inputBranch",
+            "kind": "hasOne",
+            "target": "Branch"
+          },
+          "inputDuskfiber": {
+            "name": "inputDuskfiber",
+            "kind": "hasOne",
+            "target": "Duskfiber"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Torch"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Build it at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Requires a carpentry bench structure",
+              "One branch and one duskfiber yield one torch"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeCampfire": {
+        "name": "RecipeCampfire",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Lay a ring of loose stones and stack branches in it.",
+        "goal": "A station is an item: crafted, carried and placed from the hotbar (Phase 268)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "carpentry",
+              "station": "carpentry bench",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "Branch",
+                  "quantity": 4
+                },
+                {
+                  "item": "LooseStone",
+                  "quantity": 4
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Campfire",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Carpentry",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputBranch": {
+            "name": "inputBranch",
+            "kind": "hasOne",
+            "target": "Branch"
+          },
+          "inputLooseStone": {
+            "name": "inputLooseStone",
+            "kind": "hasOne",
+            "target": "LooseStone"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Campfire"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Build it at a carpentry bench",
+            "rules": [
+              "Requires Carpentry: Novice",
+              "Requires a carpentry bench structure",
+              "Four branches and four loose stones yield one campfire"
+            ],
+            "auth": {
+              "roles": [
+                "maintainer"
+              ]
+            }
+          }
+        },
+        "pii": [],
+        "gdpr": {}
+      },
+      "RecipeLantern": {
+        "name": "RecipeLantern",
+        "tags": [
+          "recipe"
+        ],
+        "description": "Cage a glowing aethermite core in ferrite at a forge.",
+        "goal": "A station is an item: crafted, carried and placed from the hotbar (Phase 268)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "domain": {
+            "name": "domain",
+            "type": "enum",
+            "description": "Crafting station required",
+            "nullable": false,
+            "primaryKey": false,
+            "enumValues": [
+              "smithing",
+              "alchemy",
+              "arcane",
+              "carpentry"
+            ],
+            "pii": false
+          },
+          "outputCount": {
+            "name": "outputCount",
+            "type": "integer",
+            "description": "Number of output items produced per craft",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false
+          },
+          "recipe": {
+            "name": "recipe",
+            "type": "json",
+            "description": "Structured craft recipe: crafting domain, required station, requiredTier (the gear tier its tool and station must reach, Phase 229 GearTiers), input items with quantities, output items with quantities, and skill guards (skill key + minimum tier).",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "domain": "smithing",
+              "station": "forge",
+              "requiredTier": "novice",
+              "inputs": [
+                {
+                  "item": "FerriteIngot",
+                  "quantity": 1
+                },
+                {
+                  "item": "AethermiteDust",
+                  "quantity": 2
+                }
+              ],
+              "outputs": [
+                {
+                  "item": "Lantern",
+                  "quantity": 1
+                }
+              ],
+              "skillGuards": [
+                {
+                  "skill": "Smithing",
+                  "tier": "novice"
+                }
+              ]
+            }
+          }
+        },
+        "relations": {
+          "inputFerriteIngot": {
+            "name": "inputFerriteIngot",
+            "kind": "hasOne",
+            "target": "FerriteIngot"
+          },
+          "inputAethermiteDust": {
+            "name": "inputAethermiteDust",
+            "kind": "hasOne",
+            "target": "AethermiteDust"
+          },
+          "output": {
+            "name": "output",
+            "kind": "hasOne",
+            "target": "Lantern"
+          }
+        },
+        "behaviors": {
+          "craft": {
+            "name": "craft",
+            "description": "Build it at a forge",
+            "rules": [
+              "Requires Smithing: Novice",
+              "Requires a forge structure",
+              "One ferrite ingot and two aethermite dust yield one lantern"
             ],
             "auth": {
               "roles": [
@@ -52881,6 +55014,10 @@
                 "crop": {
                   "skill": "Farming",
                   "xp": 5
+                },
+                "animal": {
+                  "skill": "Farming",
+                  "xp": 4
                 }
               },
               "build": {
@@ -57286,6 +59423,22 @@
                 },
                 "broken": "refused"
               },
+              "Truffle": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 6
+                },
+                "broken": "refused"
+              },
+              "HawkEgg": {
+                "use": "eat",
+                "effect": {
+                  "kind": "heal",
+                  "amount": 4
+                },
+                "broken": "refused"
+              },
               "CookedFish": {
                 "use": "eat",
                 "effect": {
@@ -57542,6 +59695,103 @@
         "pii": [],
         "gdpr": {}
       },
+      "CreatureActivity": {
+        "name": "CreatureActivity",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Creatures keep hours: each activity (diurnal, nocturnal, crepuscular, always) has a curve over the sun's elevation that scales spawning, and nocturnal hunters see farther at night.",
+        "goal": "Night is different from day, not only darker (Phase 348)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "curves": {
+            "name": "curves",
+            "type": "json",
+            "description": "{ <activity>: [[sun elevation in degrees, spawn multiplier], ...] }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "always": [
+                [
+                  -90,
+                  1
+                ],
+                [
+                  90,
+                  1
+                ]
+              ],
+              "diurnal": [
+                [
+                  -8,
+                  0
+                ],
+                [
+                  0,
+                  1
+                ]
+              ],
+              "nocturnal": [
+                [
+                  -6,
+                  1
+                ],
+                [
+                  4,
+                  0
+                ]
+              ],
+              "crepuscular": [
+                [
+                  -30,
+                  0.25
+                ],
+                [
+                  -8,
+                  1
+                ],
+                [
+                  8,
+                  1
+                ],
+                [
+                  25,
+                  0.5
+                ]
+              ]
+            }
+          },
+          "nightElevation": {
+            "name": "nightElevation",
+            "type": "decimal",
+            "description": "Sun elevation at or below which it is night",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": -6
+          },
+          "nightAggroFactor": {
+            "name": "nightAggroFactor",
+            "type": "decimal",
+            "description": "Alert-radius factor of a nocturnal hunter at night",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 1.4
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "LooseItems": {
         "name": "LooseItems",
         "tags": [
@@ -57702,6 +59952,136 @@
         "pii": [],
         "gdpr": {}
       },
+      "Lights": {
+        "name": "Lights",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Light in the dark: torches burn out, a campfire burns while fed with branches or logs (and cooks, and keeps night hunters off), a lantern does not burn out. Burn time is in in-game hours of the world clock.",
+        "goal": "Give the player something to do about the night (Phase 350)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "maxFuelHours": {
+            "name": "maxFuelHours",
+            "type": "decimal",
+            "description": "Most burn time a fire holds, in-game hours",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 48
+          },
+          "lights": {
+            "name": "lights",
+            "type": "json",
+            "description": "{ <station type>: { item, radius, color, energy, flicker, height, burns, refuel, fuel, cooks, repels } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "torch": {
+                "item": "Torch",
+                "radius": 8,
+                "color": [
+                  1,
+                  0.62,
+                  0.28
+                ],
+                "energy": 1.6,
+                "flicker": 0.18,
+                "height": 0.7,
+                "burns": true,
+                "refuel": false,
+                "fuel": {
+                  "Torch": 6
+                }
+              },
+              "campfire": {
+                "item": "Campfire",
+                "radius": 12,
+                "color": [
+                  1,
+                  0.55,
+                  0.2
+                ],
+                "energy": 2.4,
+                "flicker": 0.28,
+                "height": 0.5,
+                "burns": true,
+                "refuel": true,
+                "fuel": {
+                  "Branch": 1,
+                  "Thornwood": 4
+                },
+                "cooks": "hearth",
+                "repels": true
+              },
+              "lantern": {
+                "item": "Lantern",
+                "radius": 10,
+                "color": [
+                  0.75,
+                  0.88,
+                  1
+                ],
+                "energy": 1.8,
+                "flicker": 0,
+                "height": 0.8,
+                "burns": false,
+                "refuel": false,
+                "fuel": {}
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "Husbandry": {
+        "name": "Husbandry",
+        "tags": [
+          "world-system"
+        ],
+        "description": "Keeping animals: a tame animal stays or follows, a fed one gives its produce at its interval and two fed adults of a kind have a young one. Caps bound how many a player, a clan and a world keep.",
+        "goal": "Let a settlement keep animals as it grows plants (Phase 352)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "rules": {
+            "name": "rules",
+            "type": "json",
+            "description": "{ stayRadius, reach, gapSeconds, perOwner, perClan, total, youngScale }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "stayRadius": 4,
+              "reach": 4,
+              "gapSeconds": 0.3,
+              "perOwner": 12,
+              "perClan": 32,
+              "total": 128,
+              "youngScale": 0.5
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
       "StationPlacement": {
         "name": "StationPlacement",
         "tags": [
@@ -57776,6 +60156,15 @@
                 },
                 "door": {
                   "placementItem": "Door"
+                },
+                "torch": {
+                  "placementItem": "Torch"
+                },
+                "campfire": {
+                  "placementItem": "Campfire"
+                },
+                "lantern": {
+                  "placementItem": "Lantern"
                 }
               }
             }
@@ -58092,6 +60481,26 @@
                 "loop": false,
                 "maxDistance": 40
               },
+              "fire.crackle": {
+                "key": "sounds/sfx/loops/fire_crackle",
+                "bus": "Effects",
+                "spatial": "3d",
+                "variants": 1,
+                "volumeDb": -9,
+                "pitchJitter": 0.05,
+                "loop": true,
+                "maxDistance": 18
+              },
+              "torch.light": {
+                "key": "sounds/sfx/world/torch_light",
+                "bus": "Effects",
+                "spatial": "3d",
+                "variants": 2,
+                "volumeDb": -7,
+                "pitchJitter": 0.06,
+                "loop": false,
+                "maxDistance": 20
+              },
               "ambience.TemperateForest": {
                 "key": "sounds/ambience/TemperateForest",
                 "bus": "Ambience",
@@ -58189,6 +60598,13 @@
               "creature.GraywolfPack.attack": [
                 "sounds/sfx/creatures/GraywolfPack/attack_01.ogg.raw",
                 "sounds/sfx/creatures/GraywolfPack/attack_02.ogg.raw"
+              ],
+              "fire.crackle": [
+                "sounds/sfx/loops/fire_crackle.ogg.raw"
+              ],
+              "torch.light": [
+                "sounds/sfx/world/torch_light_01.ogg.raw",
+                "sounds/sfx/world/torch_light_02.ogg.raw"
               ],
               "ambience.TemperateForest": [
                 "sounds/ambience/TemperateForest.ogg.raw"
@@ -58303,6 +60719,15 @@
             ],
             "pii": false,
             "defaultValue": "neutral"
+          },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "crepuscular"
           },
           "baseHp": {
             "name": "baseHp",
@@ -58564,6 +60989,55 @@
                 "skill": "Skinning"
               }
             ]
+          },
+          "tame": {
+            "name": "tame",
+            "type": "json",
+            "description": "Structured taming spec: result kind (companion / yield), bare-hands and skill requirements, the offered item consumed, the defeated-alpha gate, the granted player flag, shed items, cooldown (seconds) and whether a tamed instance respawns.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "result": "companion",
+              "requiresUnarmed": true,
+              "requiresSkill": {},
+              "requiresAnyItem": [
+                {
+                  "item": "Marrowroot",
+                  "quantity": 1
+                }
+              ],
+              "requiresDefeated": false,
+              "grantsFlag": "",
+              "yields": [],
+              "cooldownSeconds": 0,
+              "suppressRespawn": true
+            }
+          },
+          "husbandry": {
+            "name": "husbandry",
+            "type": "json",
+            "description": "Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "food": [
+                {
+                  "item": "Marrowroot",
+                  "quantity": 1
+                }
+              ],
+              "produce": [
+                {
+                  "item": "Truffle",
+                  "quantity": 1
+                }
+              ],
+              "intervalHours": 12,
+              "breedCooldownHours": 48,
+              "growthHours": 36
+            }
           }
         },
         "relations": {},
@@ -58877,6 +61351,15 @@
             ],
             "pii": false,
             "defaultValue": "territorial"
+          },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "nocturnal"
           },
           "baseHp": {
             "name": "baseHp",
@@ -59517,6 +62000,15 @@
             "pii": false,
             "defaultValue": "neutral"
           },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "diurnal"
+          },
           "baseHp": {
             "name": "baseHp",
             "type": "integer",
@@ -59794,6 +62286,55 @@
                 "skill": "Skinning"
               }
             ]
+          },
+          "tame": {
+            "name": "tame",
+            "type": "json",
+            "description": "Structured taming spec: result kind (companion / yield), bare-hands and skill requirements, the offered item consumed, the defeated-alpha gate, the granted player flag, shed items, cooldown (seconds) and whether a tamed instance respawns.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "result": "companion",
+              "requiresUnarmed": true,
+              "requiresSkill": {},
+              "requiresAnyItem": [
+                {
+                  "item": "Sunwheat",
+                  "quantity": 1
+                }
+              ],
+              "requiresDefeated": false,
+              "grantsFlag": "",
+              "yields": [],
+              "cooldownSeconds": 0,
+              "suppressRespawn": true
+            }
+          },
+          "husbandry": {
+            "name": "husbandry",
+            "type": "json",
+            "description": "Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "food": [
+                {
+                  "item": "Sunwheat",
+                  "quantity": 1
+                }
+              ],
+              "produce": [
+                {
+                  "item": "BisonWool",
+                  "quantity": 1
+                }
+              ],
+              "intervalHours": 24,
+              "breedCooldownHours": 72,
+              "growthHours": 48
+            }
           }
         },
         "relations": {},
@@ -60101,6 +62642,15 @@
             "pii": false,
             "defaultValue": "territorial"
           },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "diurnal"
+          },
           "baseHp": {
             "name": "baseHp",
             "type": "integer",
@@ -60339,6 +62889,55 @@
                 "skill": "Skinning"
               }
             ]
+          },
+          "tame": {
+            "name": "tame",
+            "type": "json",
+            "description": "Structured taming spec: result kind (companion / yield), bare-hands and skill requirements, the offered item consumed, the defeated-alpha gate, the granted player flag, shed items, cooldown (seconds) and whether a tamed instance respawns.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "result": "companion",
+              "requiresUnarmed": true,
+              "requiresSkill": {},
+              "requiresAnyItem": [
+                {
+                  "item": "raw_boar_meat",
+                  "quantity": 1
+                }
+              ],
+              "requiresDefeated": false,
+              "grantsFlag": "",
+              "yields": [],
+              "cooldownSeconds": 0,
+              "suppressRespawn": true
+            }
+          },
+          "husbandry": {
+            "name": "husbandry",
+            "type": "json",
+            "description": "Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "food": [
+                {
+                  "item": "raw_boar_meat",
+                  "quantity": 1
+                }
+              ],
+              "produce": [
+                {
+                  "item": "HawkEgg",
+                  "quantity": 1
+                }
+              ],
+              "intervalHours": 10,
+              "breedCooldownHours": 48,
+              "growthHours": 30
+            }
           }
         },
         "relations": {},
@@ -60645,6 +63244,15 @@
             ],
             "pii": false,
             "defaultValue": "neutral"
+          },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "always"
           },
           "baseHp": {
             "name": "baseHp",
@@ -61215,6 +63823,15 @@
             ],
             "pii": false,
             "defaultValue": "aggressive"
+          },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "always"
           },
           "baseHp": {
             "name": "baseHp",
@@ -61788,6 +64405,15 @@
             "pii": false,
             "defaultValue": "passive"
           },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "crepuscular"
+          },
           "baseHp": {
             "name": "baseHp",
             "type": "integer",
@@ -62053,14 +64679,26 @@
               ],
               "requiresDefeated": false,
               "grantsFlag": "",
-              "yields": [
+              "yields": [],
+              "cooldownSeconds": 0,
+              "suppressRespawn": false
+            }
+          },
+          "husbandry": {
+            "name": "husbandry",
+            "type": "json",
+            "description": "Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours.",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "produce": [
                 {
                   "item": "glimmer_fur_tuft",
                   "quantity": 1
                 }
               ],
-              "cooldownSeconds": 600,
-              "suppressRespawn": false
+              "intervalHours": 10
             }
           }
         },
@@ -62072,7 +64710,7 @@
             "rules": [
               "Approaches players within 8 tiles who carry food items",
               "Flees from players carrying drawn weapons",
-              "Reacts to sudden day-night cycle shifts by briefly freezing, then resuming patrol"
+              "Keeps the half light: abroad around dawn and dusk, scarce at noon and in deep night"
             ],
             "auth": {
               "roles": [
@@ -62213,7 +64851,7 @@
               "guards": [
                 "Approaches players within 8 tiles who carry food items",
                 "Flees from players carrying drawn weapons",
-                "Reacts to sudden day-night cycle shifts by briefly freezing, then resuming patrol"
+                "Keeps the half light: abroad around dawn and dusk, scarce at noon and in deep night"
               ],
               "effects": []
             },
@@ -62384,6 +65022,15 @@
             ],
             "pii": false,
             "defaultValue": "aggressive"
+          },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "nocturnal"
           },
           "baseHp": {
             "name": "baseHp",
@@ -62957,6 +65604,15 @@
             "pii": false,
             "defaultValue": "aggressive"
           },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "always"
+          },
           "baseHp": {
             "name": "baseHp",
             "type": "integer",
@@ -63528,6 +66184,15 @@
             ],
             "pii": false,
             "defaultValue": "aggressive"
+          },
+          "activity": {
+            "name": "activity",
+            "type": "string",
+            "description": "Hours it keeps: a CreatureActivity curve (Phase 348)",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": "always"
           },
           "baseHp": {
             "name": "baseHp",

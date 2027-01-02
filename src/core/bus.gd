@@ -474,6 +474,11 @@ signal creature_respawned(instance_id: String, creature_id: String)
 ## Phase 321 — emitted by CreatureSlice when an instance leaves the world (its chunk unloaded, or it was removed
 ## outright), so the combat bookkeeping kept for it (BattleSlice's HP records) goes with it.
 signal creature_despawned(instance_id: String)
+## Phase 348 — the host removed a creature whose hours ended (and, on a client, the host's word that it did).
+signal creature_retired(instance_id: String)
+
+## Phase 352 — keep an animal: "stay", "follow", "feed" or "collect" with {id}; a client forwards, the host binds who.
+signal husbandry_intent(action: String, args: Dictionary, player_id: String)
 
 ## Phase 321 — a client aims at a creature (the one it would hit), client → host, the same route as `attack_intent`:
 ## the client emits it with player_id "" on a change of aim and NetworkingSlice forwards it; the host re-emits it with

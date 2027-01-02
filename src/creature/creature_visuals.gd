@@ -485,7 +485,7 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 	var grown := drawn_scale(float(m["appear"]))
 	if grown < 1.0:
 		m["appear"] = float(m["appear"]) + delta
-	node.transform = Transform3D((_squash_of(iid, m, state, delta) * Basis(Vector3.UP, float(m["yaw"]))).scaled(Vector3.ONE * grown), draw_pos)
+	node.transform = Transform3D((_squash_of(iid, m, state, delta) * Basis(Vector3.UP, float(m["yaw"]))).scaled(Vector3.ONE * grown * float(inst.get("scale", 1.0))), draw_pos)   # Phase 352: young
 	if state == "dead":
 		if float(m["dead_at"]) < 0.0:
 			m["dead_at"] = 0.0

@@ -480,3 +480,21 @@ title.MasterFarming.name,Master Farmer,Mestre Agricultor
 equipment.hoe.name,Hoe,Enxada
 work.till.name,Till,Arar
 recipe.RecipeStoneHoe.name,Stone Hoe,Enxada de Pedra
+item.Torch.name,Torch,Tocha
+item.Torch.desc,Light in your hand or stood on the ground. It burns out.,Luz na mão ou fincada no chão. Ela se apaga.
+item.Campfire.name,Campfire,Fogueira
+item.Campfire.desc,"Feed it branches or logs. It cooks, and night hunters keep off.","Alimente com galhos ou troncos. Cozinha, e os caçadores noturnos ficam longe."
+item.Lantern.name,Lantern,Lanterna
+item.Lantern.desc,A light that does not burn out.,Uma luz que não se apaga.
+item.BlueprintRecipeTorch.name,Blueprint: Torch,Planta: Tocha
+item.BlueprintRecipeTorch.desc,Read it to learn to make the torch. You keep the blueprint.,Leia-a para aprender a fazer: tocha. A planta continua com você.
+item.BlueprintRecipeCampfire.name,Blueprint: Campfire,Planta: Fogueira
+item.BlueprintRecipeCampfire.desc,Read it to learn to build the campfire. You keep the blueprint.,Leia-a para aprender a construir: fogueira. A planta continua com você.
+item.BlueprintRecipeLantern.name,Blueprint: Lantern,Planta: Lanterna
+item.BlueprintRecipeLantern.desc,Read it to learn to make the lantern. You keep the blueprint.,Leia-a para aprender a fazer: lanterna. A planta continua com você.
+station.torch.name,torch,tocha
+station.campfire.name,campfire,fogueira
+station.lantern.name,lantern,lanterna
+item.Truffle.name,Truffle,Trufa
+item.BisonWool.name,Bison Wool,Lã de Bisão
+item.HawkEgg.name,Hawk Egg,Ovo de Falcão

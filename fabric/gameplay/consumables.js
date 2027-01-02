@@ -20,6 +20,8 @@ const CONSUMABLES = {
     Sunwheat:      { use: 'eat',   effect: { kind: 'heal', amount: 4 }, broken: 'refused' }, // Phase 338
     Marrowroot:    { use: 'eat',   effect: { kind: 'heal', amount: 8 }, broken: 'refused' },
     Duskbean:      { use: 'eat',   effect: { kind: 'heal', amount: 6 }, broken: 'refused' },
+    Truffle:       { use: 'eat',   effect: { kind: 'heal', amount: 6 }, broken: 'refused' }, // Phase 352
+    HawkEgg:       { use: 'eat',   effect: { kind: 'heal', amount: 4 }, broken: 'refused' },
     CookedFish:    { use: 'eat',   effect: { kind: 'heal', amount: 18 }, broken: 'refused' },
     AlchemyPotion: { use: 'drink', effect: { kind: 'heal', amount: 40 }, broken: { kind: 'poison', amount: 10, seconds: 10 } },
   },

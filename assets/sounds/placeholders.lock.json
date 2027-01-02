@@ -28,6 +28,10 @@
       "ogg": "d9d211bcfc3a45583022127a17be235764922023bcbf01312a7fd7c59d0ed9f4",
       "pcm": "053313ccd3a8cd79e97de0388ab823926ef9362333a2a32ab8b91b02ce4a828c"
     },
+    "sounds/sfx/loops/fire_crackle.ogg.raw": {
+      "ogg": "e406bfdb9297207956c6c082b0c8d2b84b37ca1107fd114d158989bf9cd7880f",
+      "pcm": "7618b4824bcdea03ed1c49f9ea47b0593236fe78bb713f1bf081ec2512dfce2b"
+    },
     "sounds/sfx/player/footsteps/grass_01.ogg.raw": {
       "ogg": "3792b24839cb21854a92af969325c6ea583d9e1b49843c07a9ebf5b8df059701",
       "pcm": "ade99fce07711b15226c991fdd53f9e6563dde89a1274182f9c7d816a5c2aa61"
@@ -123,6 +127,14 @@
     "sounds/sfx/world/till_02.ogg.raw": {
       "ogg": "ed2ef926d82b60da1e03d4d7787d3300cf0689a498e736f392ba269998a2bd85",
       "pcm": "33f22a0e949468d1fc339fb4d60cdefb0b08d04629e3967dcdb5d282a910a628"
+    },
+    "sounds/sfx/world/torch_light_01.ogg.raw": {
+      "ogg": "f76ed78b839acdaaf35169cc997547ecc526cd4d04e11b841afd0b91b467fc3a",
+      "pcm": "d71028687dfe7a9d86ee844d255c9501e653689b79c6a72c28b88f1571ae8a30"
+    },
+    "sounds/sfx/world/torch_light_02.ogg.raw": {
+      "ogg": "433ce5ca0706e1a6dd03160cdfb106337bff58d56dd4428f7271aa4be4d06628",
+      "pcm": "f9df8cf9e71ae62bc54a4da7111d6e6bdab274851cd7670918fc6f4c1fa5a23d"
     },
     "sounds/ui/click.ogg.raw": {
       "ogg": "9de29bdbb4b419fa2e24616ec0191b9ee651de2cd6fc6da2c59ddc26b5f15eb7",

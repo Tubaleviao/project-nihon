@@ -39,6 +39,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.player_identity_assigned, _on_player_identity_assigned)
 	connect_bus(GameBus.remote_player_state, on_remote_player_state)
 	connect_bus(GameBus.join_refused, _on_join_refused)   # Phase 297
+	connect_bus(GameBus.creature_retired, _on_creature_retired)   # Phase 348
 	connect_bus(GameBus.remote_player_state, _on_remote_avatar_state)
 	connect_bus(GameBus.peer_equipment_evicted, _remove_remote_avatar)
 	if root._creature != null:
@@ -54,6 +55,13 @@ func _connect_all() -> void:
 ## client paid for a full world snapshot twice, and the FIRST one was the worse of
 ## the two: it was built before the peer's identity was resolved, so it carried no
 ## own-record and was immediately replaced. One snapshot, with the identity in hand.
+## Phase 348 — a creature whose hours ended is gone for every peer: the host says so, a client drops its copy.
+func _on_creature_retired(instance_id: String) -> void:
+	if root._is_client:
+		root._creature.despawn_instance(instance_id)
+	elif root._networking != null:
+		root._networking._broadcast({ "type": "creature_gone", "instance_id": instance_id })
+
 func _on_player_joined(peer_id: int, player_id: String, reconnected: bool) -> void:
 	if root._is_client:
 		return

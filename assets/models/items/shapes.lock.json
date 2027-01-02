@@ -32,6 +32,11 @@
       1.15,
       0.35
     ],
+    "campfire": [
+      0.96,
+      0.34,
+      0.96
+    ],
     "chest": [
       0.8,
       0.6,
@@ -101,6 +106,11 @@
       0.06,
       0.4,
       0.08
+    ],
+    "lantern": [
+      0.27,
+      0.4,
+      0.27
     ],
     "lockpick": [
       0.04,
@@ -207,6 +217,11 @@
       0.44,
       0.1
     ],
+    "torch": [
+      0.1,
+      0.6,
+      0.1
+    ],
     "waystone": [
       0.5,
       1.2,
@@ -284,6 +299,11 @@
       "scale": 1,
       "hash": "13197aff22681aae"
     },
+    "BlueprintRecipeCampfire": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "463fe370f91cd249"
+    },
     "BlueprintRecipeCarpentryBench": {
       "archetype": "tablet",
       "scale": 1,
@@ -309,6 +329,11 @@
       "scale": 1,
       "hash": "7208649022c4182f"
     },
+    "BlueprintRecipeLantern": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "29688ce9a5e6273c"
+    },
     "BlueprintRecipeMasonryBench": {
       "archetype": "tablet",
       "scale": 1,
@@ -323,6 +348,11 @@
       "archetype": "tablet",
       "scale": 1,
       "hash": "e0cdb2fd226c7125"
+    },
+    "BlueprintRecipeTorch": {
+      "archetype": "tablet",
+      "scale": 1,
+      "hash": "237c9c3a0d4cd150"
     },
     "BlueprintRecipeVoidShieldedWorkshop": {
       "archetype": "tablet",
@@ -423,6 +453,11 @@
       "archetype": "stick",
       "scale": 1,
       "hash": "9f1c34891927e85c"
+    },
+    "Campfire": {
+      "archetype": "campfire",
+      "scale": 1,
+      "hash": "9ef6823d2733a3cc"
     },
     "CarpenterAxe": {
       "archetype": "axe",
@@ -554,6 +589,11 @@
       "scale": 1,
       "hash": "cb140fc2a99558d1"
     },
+    "Lantern": {
+      "archetype": "lantern",
+      "scale": 1,
+      "hash": "95cf448ac1730726"
+    },
     "Lockpick": {
       "archetype": "lockpick",
       "scale": 1,
@@ -678,6 +718,11 @@
       "archetype": "plank",
       "scale": 1,
       "hash": "6dc4e5c06a8f9433"
+    },
+    "Torch": {
+      "archetype": "torch",
+      "scale": 1,
+      "hash": "57a885c7821acc0e"
     },
     "VeilsteelChestplate": {
       "archetype": "chestplate",

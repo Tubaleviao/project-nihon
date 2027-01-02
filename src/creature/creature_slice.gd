@@ -55,6 +55,8 @@ const CreatureVisuals := preload("res://src/creature/creature_visuals.gd")
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
 const CreatureMotion := preload("res://src/creature/creature_motion.gd")
 const CreatureSurface := preload("res://src/creature/creature_surface.gd")
+const CreatureHours := preload("res://src/creature/creature_hours.gd")
+const CreatureTints := preload("res://src/creature/creature_tints.gd")
 
 ## Global cap on live instances (0 = unbounded). Host-only; see `set_population_cap`.
 var _population_cap: int = 0
@@ -118,6 +120,7 @@ var _last_broadcast: Dictionary = {}
 ## Phase 294 — the creatures' remote motion (client tracks, far-creature hold on the host): `creature_motion.gd`.
 var _motion := CreatureMotion.new(self)
 var _surface := CreatureSurface.new(self)
+var hours := CreatureHours.new(self)   ## Phase 348: creatures keep hours
 ## `() -> Dictionary` of player positions (world metres) on the host; unset means every creature counts as near.
 var player_positions: Callable = Callable()
 
@@ -135,6 +138,7 @@ func _process(delta: float) -> void:
 		_motion.tick(delta)
 	_tick_visuals(delta)
 	if is_authoritative:
+		hours.tick(delta)
 		_deferred_accum += delta
 		if _deferred_accum >= DEFERRED_RETRY_INTERVAL:
 			_deferred_accum = 0.0
@@ -247,6 +251,10 @@ func get_tamed_by(instance_id: String) -> String:
 	if not _instances.has(instance_id):
 		return ""
 	return str(_instances[instance_id].get("tamed_by", ""))
+
+## The live record of `instance_id`, {} when unknown (Phase 352: `scale` and `stay` live on it).
+func instance_record(instance_id: String) -> Dictionary:
+	return _instances.get(instance_id, {})
 
 ## Every instance currently tamed by `player_id`, ordered by instance id so the
 ## list is stable (it is persisted on the player record).
@@ -629,6 +637,7 @@ func spawn_for_chunk(chunk_pos: Vector2i) -> void:
 	var live: int = live_population() if _population_cap > 0 else 0
 	var season_mult: float = season_spawn_multiplier(chunk_pos, chunk_biome)
 	var half_chunk := WorldPos.CHUNK_METERS * 0.5
+	hours.note_spawned(chunk_pos)
 	var in_ground := NewcomerGrounds.inside(_world_seed(), float(chunk_pos.x) * WorldPos.CHUNK_METERS + half_chunk, float(chunk_pos.y) * WorldPos.CHUNK_METERS + half_chunk)
 	for creature_id in creature_table:
 		var res: Resource = creature_table[creature_id]
@@ -651,7 +660,7 @@ func spawn_for_chunk(chunk_pos: Vector2i) -> void:
 			var amp: Variant = spawn_density_of(res)
 			_warn_missing_spawn_fields(creature_id, chance, amp)
 			pack = SpawnRoll.pack_size(_world_seed(), chunk_pos, creature_id, pack,
-					1.0 if chance == null else float(chance) * season_mult, 0.0 if amp == null else float(amp))
+					1.0 if chance == null else float(chance) * season_mult * hours.multiplier(res, chunk_pos), 0.0 if amp == null else float(amp))
 		if safe.contains_local(chunk_pos, Vector2(half_chunk, half_chunk)):
 			pack = int(ceil(float(pack) * safe.density()))   # Phase 308: a reduced (never emptied) density round a first spawn
 		pack = mini(pack, MAX_PACK_MEMBERS)
@@ -742,8 +751,8 @@ func _retry_deferred_packs() -> void:
 			if _instances.has(iid) and _instances[iid].get("creature_id") == creature_id:
 				surviving += 1
 		var to_spawn: int = int(_deferred_packs[key]) - surviving
-		if to_spawn <= 0:
-			_deferred_packs.erase(key)
+		if to_spawn <= 0 or hours.multiplier(creature_table.get(creature_id, null), chunk_pos) <= 0.0:
+			_deferred_packs.erase(key)   # Phase 348: a closed pack is rolled again when its hours open
 		elif _population_cap <= 0 or live + to_spawn <= _population_cap:
 			var blocked: int = _spawn_members(creature_id, chunk_pos, to_spawn)
 			live += to_spawn - blocked
@@ -782,6 +791,7 @@ func _world_seed() -> int:
 ## the creature's persisted state, so dropping them meant walking out of a chunk and
 ## back respawned the creature ALIVE — the record was silently ignored.
 func despawn_for_chunk(chunk_pos: Vector2i) -> void:
+	hours.note_despawned(chunk_pos)
 	for key in _deferred_packs.keys():
 		if key[0] == chunk_pos:
 			_deferred_packs.erase(key)
@@ -790,7 +800,7 @@ func despawn_for_chunk(chunk_pos: Vector2i) -> void:
 		if not _instances.has(iid):
 			continue
 		var inst: Dictionary = _instances[iid]
-		if inst["state"] == "aggressive" or inst["state"] == "fleeing":
+		if inst["state"] == "aggressive" or inst["state"] == "fleeing" or str(inst.get("tamed_by", "")) != "":
 			kept.append(iid)
 			continue
 		if inst["state"] == "dead":
@@ -819,6 +829,7 @@ func despawn_for_chunk(chunk_pos: Vector2i) -> void:
 func fold_contents(turned: bool, pole_sign: int) -> void:
 	_deferred_packs.clear()
 	_by_chunk.clear()
+	hours.streamed.clear()
 	last_fold_ids = _instances.keys()
 	for iid in _instances.keys():
 		var inst: Dictionary = _instances[iid]
@@ -958,6 +969,8 @@ func _spawn(creature_id: String, chunk_pos: Vector2i, spawn_index: int = 0) -> S
 		return ""
 
 	var hp: float = float(res.get("baseHp"))
+	if get_tamed_by(_instance_id(chunk_pos, creature_id, spawn_index)) != "":
+		return _instance_id(chunk_pos, creature_id, spawn_index)   # Phase 352: a kept animal is already here
 	var xz: Vector2
 	# A spawn is a PACK (Phase 44): its members cluster around a single deterministic
 	# centre, which is also what lets pack/herd coordination (alert / flee) fire in
@@ -1173,6 +1186,7 @@ func _tick_respawn() -> void:
 			# spawn: it comes back even at its owner's base.
 			var spawn_at: Dictionary = inst["spawn_exact"]
 			var spawn_local: Vector3 = spawn_at["local"]
+			if hours.closed(inst): continue   # Phase 348: held dead until its hours return
 			if str(inst.get("tamed_by", "")) == "" and _spawn_blocked_at(spawn_at["chunk"], Vector2(spawn_local.x, spawn_local.z)):
 				continue
 			# A respawn re-admits a creature, so it obeys the cap like a spawn does: held
@@ -1409,7 +1423,7 @@ func _build_pool() -> void:
 func _build_visuals() -> void:
 	_visuals = CreatureVisuals.new()
 	_visuals.name = "CreatureModels"
-	_visuals.tint_of = _creature_color
+	_visuals.tint_of = CreatureTints.of
 	_visuals.model_attached.connect(_on_model_attached)
 	_visuals.model_detached.connect(_on_model_detached)
 	_visuals.corpse_handoff = func(cid: String, node: Node3D) -> bool:
@@ -1476,7 +1490,7 @@ func _alloc_visual(creature_id: String, pos: Vector3) -> int:
 	if _pool == null:
 		return -1
 	var idx: int = _pool.alloc()
-	_pool.set_color(idx, _creature_color(creature_id))
+	_pool.set_color(idx, CreatureTints.of(creature_id))
 	_pool.set_transform(idx, _visual_transform(pos))
 	return idx
 
@@ -1484,17 +1498,3 @@ func _alloc_visual(creature_id: String, pos: Vector3) -> int:
 ## rests on the terrain.
 func _visual_transform(pos: Vector3) -> Transform3D:
 	return Transform3D(Basis(), pos + Vector3(0.0, 0.5, 0.0))
-
-func _creature_color(creature_id: String) -> Color:
-	match creature_id:
-		"ForestBoar":     return Color(0.55, 0.35, 0.20)
-		"GraywolfPack":   return Color(0.42, 0.42, 0.48)
-		"SteppeBison":    return Color(0.60, 0.45, 0.25)
-		"RidgeHawk":      return Color(0.70, 0.55, 0.30)
-		"LavaSlug":       return Color(0.85, 0.25, 0.10)
-		"CinderGargoyle": return Color(0.30, 0.15, 0.10)
-		"GlimmerFox":     return Color(0.90, 0.80, 0.40)
-		"VeilStalker":    return Color(0.25, 0.20, 0.35)
-		"VoidSerpent":    return Color(0.10, 0.05, 0.25)
-		"RiftWarden":     return Color(0.50, 0.00, 0.50)
-		_:                return Color(0.80, 0.80, 0.80)

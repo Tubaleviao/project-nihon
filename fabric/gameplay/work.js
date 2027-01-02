@@ -123,6 +123,7 @@ const WORK = {
     carcass: { skill: 'Skinning', xp: 10 },
     fish:    { skill: 'Fishing', xp: 6 }, // Phase 322: one catch from open water
     crop:    { skill: 'Farming', xp: 5 }, // Phase 338: one ripe crop harvested
+    animal:  { skill: 'Farming', xp: 4 }, // Phase 352: one kept animal's produce collected
   },
   build:     { skill: 'Building', xp: 2 },
   dismantle: { skill: 'Building', xp: 2 },

@@ -15,6 +15,7 @@ A lithe, shadowy predator that phases in and out of visibility in sync with the 
 | `state` | enum (`idle`, `alert`, `aggressive`, `fleeing`, `dead`, `respawning`) | yes |  |
 | `tier` | enum (`1`, `2`, `3`, `4`, `5`) | yes | Combat difficulty tier |
 | `aggressionLevel` | enum (`passive`, `neutral`, `aggressive`, `territorial`) | yes |  |
+| `activity` | string | yes | Hours it keeps: a CreatureActivity curve (Phase 348) |
 | `baseHp` | integer | yes | Hit points at tier baseline |
 | `baseDamage` | integer | yes | Damage per strike at tier baseline |
 | `alertRadius` | decimal | yes | Distance in metres at which creature enters alert state |

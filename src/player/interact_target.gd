@@ -6,6 +6,7 @@ extends RefCounted
 
 const ChestRules := preload("res://src/world/chest_rules.gd")
 const CraftCatalog := preload("res://src/crafting/craft_catalog.gd")
+const LightRules := preload("res://src/world/light_rules.gd")
 
 const REACH_M := 3.0
 
@@ -24,6 +25,8 @@ static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array 
 			continue
 		if ChestRules.is_lock_type(type):
 			out.append({ "kind": "lock", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
+		elif bool(LightRules.of(type).get("refuel", false)):   # Phase 350: E feeds a campfire
+			out.append({ "kind": "fire", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.fuel" })
 		elif CraftCatalog.opens_window(type):
 			out.append({ "kind": "station", "id": str(s.get("id", "")), "pos": at, "name_key": "interact.open" })
 	for it in loose:

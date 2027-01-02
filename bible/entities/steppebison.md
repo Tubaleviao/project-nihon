@@ -15,6 +15,7 @@ A massive, shaggy bison that grazes temperate grasslands in loose herds. Slow an
 | `state` | enum (`idle`, `alert`, `aggressive`, `fleeing`, `dead`, `respawning`) | yes |  |
 | `tier` | enum (`1`, `2`, `3`, `4`, `5`) | yes | Combat difficulty tier |
 | `aggressionLevel` | enum (`passive`, `neutral`, `aggressive`, `territorial`) | yes |  |
+| `activity` | string | yes | Hours it keeps: a CreatureActivity curve (Phase 348) |
 | `baseHp` | integer | yes | Hit points at tier baseline; high value |
 | `baseDamage` | integer | yes | Damage per charge at tier baseline |
 | `alertRadius` | decimal | yes | Distance in metres at which creature enters alert state |
@@ -39,6 +40,8 @@ A massive, shaggy bison that grazes temperate grasslands in loose herds. Slow an
 | `corpseSeconds` | integer | yes | Seconds the body stays in the world before it decays |
 | `carryRule` | enum (`carry`, `drag`, `immovable`) | yes | `carry` (fits the carry capacity), `drag` (heavier, slower) or `immovable` |
 | `drops` | json | yes | Structured harvest table: raw item key, base chance (0-1), quantity range [minQty, maxQty], the tool category that works it (knife, bonetool, none) and the scaling skill. Each entry is rolled independently per harvest. |
+| `tame` | json | yes | Structured taming spec: result kind (companion / yield), bare-hands and skill requirements, the offered item consumed, the defeated-alpha gate, the granted player flag, shed items, cooldown (seconds) and whether a tamed instance respawns. |
+| `husbandry` | json | yes | Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours. |
 
 ### State machine
 

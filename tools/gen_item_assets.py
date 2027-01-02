@@ -92,6 +92,7 @@ ARCHETYPE_BOUNDS = {
     "tablet": (0.34, 0.44, 0.10), "potion": (0.18, 0.30, 0.18), "rations": (0.22, 0.12, 0.18),
     "hearth": (0.70, 0.30, 0.70), "waystone": (0.50, 1.20, 0.40), "bed": (0.60, 0.40, 1.00),
     "chest": (0.80, 0.60, 0.70), "door": (0.90, 2.00, 0.16), "lockpick": (0.04, 0.22, 0.04),
+    "torch": (0.10, 0.60, 0.10), "campfire": (0.96, 0.34, 0.96), "lantern": (0.27, 0.40, 0.27),
     "shovel": (0.16, 1.00, 0.06), "stick": (0.05, 0.05, 0.62), "hammer": (0.08, 0.55, 0.20), "pebble": (0.16, 0.10, 0.16),
     "raft": (0.56, 0.14, 0.96), "boat": (0.52, 0.38, 1.24), "nails": (0.12, 0.17, 0.12),
     "rod": (0.05, 0.05, 1.04), "fish": (0.20, 0.12, 0.20),
@@ -535,6 +536,32 @@ def _workshop(rng):
     return {"cabinet": cabinet, "lining": lining}
 
 
+def _torch(rng):
+    """A shaft with a fatter wrapped head at the top, gripped near its foot."""
+    return {"handle": cylinder(1, -0.10, 0.34, (0, 0), 0.016, 0.019, n=6),
+            "head": cylinder(1, 0.32, 0.46, (0, 0), 0.042, 0.03, n=7)}
+
+
+def _campfire(rng):
+    """A ring of seven stones around three crossed logs."""
+    stones = []
+    for i in range(7):
+        a = 6.283185307179586 * i / 7
+        stones += sphere((0.36 * math.cos(a), 0.07, 0.36 * math.sin(a)), 0.11, 3, 6, 0.7)
+    logs = beam((-0.26, 0.05, -0.12), (0.26, 0.24, 0.1), 0.045) + beam((0.24, 0.05, -0.18), (-0.2, 0.24, 0.16), 0.045) \
+        + beam((0.02, 0.05, 0.28), (-0.02, 0.26, -0.24), 0.045)
+    return {"stones": stones, "logs": logs}
+
+
+def _lantern(rng):
+    """A base, a cap and four bars around a glowing core."""
+    frame = prism(1, 0.0, 0.05, (0, 0), (0.12, 0.12)) + prism(1, 0.34, 0.40, (0, 0), (0.13, 0.13), (0.05, 0.05))
+    for x in (-0.095, 0.095):
+        for z in (-0.095, 0.095):
+            frame += beam((x, 0.05, z), (x, 0.34, z), 0.012)
+    return {"frame": frame, "glass": sphere((0, 0.19, 0), 0.075, 5, 8, 1.3)}
+
+
 ARCHETYPES = {
     "pick": _pick, "axe": _axe, "sword": _blade_weapon(0.52), "longsword": _blade_weapon(0.74),
     "knife": _knife, "saw": _saw, "bow": _bow,
@@ -546,7 +573,7 @@ ARCHETYPES = {
     "raft": _raft, "boat": _boat, "nails": _nails, "rod": _rod, "fish": _fish,
     "hoe": _hoe, "seeds": _seeds, "produce": _produce,
     "workbench": _workbench, "forge": _forge, "desk": _desk, "masonry": _masonry, "alchemy": _alchemy,
-    "workshop": _workshop,
+    "workshop": _workshop, "torch": _torch, "campfire": _campfire, "lantern": _lantern,
 }
 
 

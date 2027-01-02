@@ -33,6 +33,7 @@ extends Node
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const ChestRules := preload("res://src/world/chest_rules.gd")
 const StationRules := preload("res://src/world/station_rules.gd")
+const LightRules := preload("res://src/world/light_rules.gd")
 const Diag := preload("res://src/core/diag.gd")
 
 var player_slice: Node = null
@@ -45,6 +46,8 @@ var _stations: Dictionary = {}
 var structure_guard: Callable = Callable()
 ## Phase 338 — `(position) -> String` "" or why the ground there takes no station (a tilled spot; FarmingWiring).
 var ground_guard: Callable = Callable()
+## Phase 350 — `(station, type) -> bool`: whether a station of another type serves as `type` here and now.
+var stands_in: Callable = Callable()
 
 ## Phase 63: the scene-origin offset a client rebase has applied to every marker (see `shift_scene`).
 const SceneOffset := preload("res://src/core/scene_offset.gd")
@@ -332,6 +335,8 @@ func station_entry(station_id: String, with_owner: bool = true) -> Dictionary:
 		"position": WorldPos.to_wire(s["position"]),
 		"rot":      int(s.get("rotation", 0)),
 	}
+	if s.has("until"):
+		e["until"] = float(s["until"])
 	if with_owner and str(s.get("owner", "")) != "":
 		e["owner"] = str(s["owner"])
 	return e
@@ -356,6 +361,7 @@ func apply_station_data(data: Array) -> void:
 			id = "station_%d" % _next_id
 			_next_id += 1
 		_insert_station(id, stype, pos, _clean_owner(entry.get("owner", "")), StationRules.clean_rotation(entry.get("rot", 0)))
+		_restore_until(id, entry)
 
 static func _clean_owner(v: Variant) -> String:
 	return str(v).left(64) if v is String else ""
@@ -369,6 +375,16 @@ func apply_station_entry(entry: Dictionary) -> void:
 		return
 	_drop_station(id)
 	_insert_station(id, stype, WorldPos.from_wire(arr), "", StationRules.clean_rotation(entry.get("rot", 0)))
+	_restore_until(id, entry)
+
+## Phase 350 — a placed light's burn-out time (world days; -1 never, 0 unlit).
+func set_until(station_id: String, until: float) -> void:
+	if _stations.has(station_id):
+		_stations[station_id]["until"] = until
+
+func _restore_until(id: String, entry: Dictionary) -> void:
+	if not LightRules.of(str(_stations[id]["type"])).is_empty():
+		_stations[id]["until"] = LightRules.clean_until(entry.get("until", 0.0))
 
 ## Client (Phase 268): the host took the station `station_id` down.
 func drop_synced(station_id: String) -> void:
@@ -402,7 +418,7 @@ func nearest_station(pos: Vector3, type: String, radius: float) -> String:
 	var best_dist := radius
 	for id in _stations:
 		var s: Dictionary = _stations[id]
-		if str(s["type"]) != type:
+		if str(s["type"]) != type and not (stands_in.is_valid() and bool(stands_in.call(s, type))):
 			continue
 		var sp: Vector3 = s["position"]
 		var d: float = sp.distance_to(pos)

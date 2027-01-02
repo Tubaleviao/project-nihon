@@ -109,6 +109,16 @@ function tameData(tame) {
   }
 }
 
+// Phase 352 — what a kept (or fed) animal gives: `food`, `produce`, `intervalHours` and, for an owned species,
+// `breedCooldownHours` and `growthHours` (in-game hours of the world clock).
+function husbandryData(husbandry) {
+  return {
+    type: 'json',
+    description: 'Husbandry spec (Phase 352): food eaten, produce given each interval, breeding cooldown and growth time in in-game hours.',
+    defaultValue: husbandry,
+  }
+}
+
 // Ground movement (Phase 136), consumed by CreaturePath (src/creature/creature_path.gd). Spread into
 // a creature's `fields`; override a value by listing the field after the spread.
 //   maxStepMetres    tallest ledge the creature climbs in one tile step (> 0)
@@ -253,4 +263,4 @@ function validateMounts(creatures) {
   if (problems.length) throw new Error(problems.join('\n'))
 }
 
-module.exports = { mountData, mountProblems, validateMounts, MOUNT_SPEED_MAX, MOUNT_TERRAIN, bodyFields, bodyFieldProblems, validateBodyFields, BODY_RADIUS_MIN, BODY_RADIUS_MAX, SQUASH_MAX, skeletonField, validateSkeletonFields, CREATURE_SKELETONS, pathFields, validatePathFields, PATH_RADIUS_MAX, MOVEMENT_KINDS, defineEntity, creatureStateMachine, creatureStateValues, CREATURE_TIERS, AGGRESSION_LEVELS, CREATURE_STATES, BIOME_KEYS, GROUP_BEHAVIORS, dropsData, tameData }
+module.exports = { mountData, mountProblems, validateMounts, MOUNT_SPEED_MAX, MOUNT_TERRAIN, bodyFields, bodyFieldProblems, validateBodyFields, BODY_RADIUS_MIN, BODY_RADIUS_MAX, SQUASH_MAX, skeletonField, validateSkeletonFields, CREATURE_SKELETONS, pathFields, validatePathFields, PATH_RADIUS_MAX, MOVEMENT_KINDS, defineEntity, creatureStateMachine, creatureStateValues, CREATURE_TIERS, AGGRESSION_LEVELS, CREATURE_STATES, BIOME_KEYS, GROUP_BEHAVIORS, dropsData, tameData, husbandryData }

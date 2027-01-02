@@ -47,6 +47,7 @@ const SPEED_FLEE       := 4.5
 ## Companion (Phase 35): a tamed creature keeps pace with its owner and stops
 ## short of them instead of climbing inside the player's body.
 const SPEED_COMPANION  := 4.0
+const HusbandryRules := preload("res://src/creature/husbandry_rules.gd")
 const COMPANION_FOLLOW_STOP := 2.0
 ## AI state name for a tamed companion.
 const STATE_TAMED := "tamed"
@@ -70,6 +71,7 @@ const FORD_WIDTH_M := 6.0
 ## Phase 192 — creature footprints: overlapping bodies are pushed apart once per tick.
 const CreatureBody := preload("res://src/creature/creature_body.gd")
 const CreatureSlice := preload("res://src/creature/creature_slice.gd")
+const ActivityRules := preload("res://src/creature/activity_rules.gd")
 ## Creatures farther than this from every player skip the push (nobody is there to see them overlap).
 const BODY_ACTIVE_RANGE := 96.0
 const SeamWrap := preload("res://src/terrain/seam_wrap.gd")
@@ -179,6 +181,9 @@ var player_exact_targets: Callable = Callable()
 ## Authority mode (Phase 18): creature AI runs on the host only. On a client
 ## the creature bodies are driven by host state broadcasts, never local AI.
 var is_authoritative: bool = true
+## Phase 350 — `() -> [{ position, radius }]` of the lit fires a night hunter stays out of (LightWiring).
+var fires: Callable = Callable()
+var _fires: Array = []   ## `fires`, read once a tick
 
 func _ready() -> void:
 	GameBus.creature_died.connect(_on_creature_died)
@@ -217,6 +222,7 @@ func _tick_all(delta: float) -> void:
 	# The view is rebuilt only when the population's membership changes (see
 	# CreatureSlice.instances_view), and the records in it are the live ones.
 	var instances: Array = creature_slice.instances_view()
+	_fires = fires.call() if fires.is_valid() else []
 	var near: Array = []
 	var far_r := far_range()
 	_frame += 1
@@ -270,7 +276,7 @@ func far_range() -> float:
 			var r: Variant = res.get("alertRadius") if res != null else null
 			if r != null:
 				widest = maxf(widest, float(r))
-		_far_range = widest * 1.5 + FAR_MARGIN
+		_far_range = widest * 1.5 * ActivityRules.night_aggro_factor() + FAR_MARGIN
 	return _far_range
 
 ## The player targets on this machine (see `player_targets`).
@@ -334,6 +340,11 @@ func on_companion_tamed(instance_id: String, _player_id: String) -> void:
 func _tick_companion(iid: String, inst: Dictionary, delta: float, exact_targets: Dictionary = {}) -> void:
 	if _ai[iid]["state"] != STATE_TAMED:
 		_transition(iid, STATE_TAMED, inst)
+	if inst.has("stay"):   # Phase 352: told to stay, it holds within a small radius of that spot
+		var held: Vector3 = WorldPos.to_scene(inst["stay"], Vector2i.ZERO)
+		if (inst["position"] as Vector3).distance_to(held) > HusbandryRules.num("stayRadius"):
+			_move_instance(iid, inst, held, SPEED_COMPANION, delta, inst["stay"])
+		return
 	if taming_slice == null or not taming_slice.has_method("companion_target"):
 		return
 	if creature_slice == null or not creature_slice.has_method("get_tamed_by"):
@@ -401,6 +412,21 @@ func _tick_instance(iid: String, inst: Dictionary, player_pos: Vector3, delta: f
 	var safe_r: float      = float(res.get("alertRadius")) * 1.5 if res else alert_r * 1.5
 	if aggression == 3:
 		alert_r *= 1.5
+	if creature_slice != null and "hours" in creature_slice:
+		alert_r *= creature_slice.hours.aggro_factor(inst)   # Phase 348: a nocturnal hunter at night
+		safe_r = maxf(safe_r, alert_r)
+		if inst.get("retiring", false) and ai_state != "aggressive":   # hours over: to cover, until despawned out of sight
+			if ai_state != "fleeing":
+				_transition(iid, "fleeing", inst)
+			_flee(iid, inst, player_pos, delta, target_exact)
+			return
+	if not _fires.is_empty() and ActivityRules.activity_of(res) == ActivityRules.NOCTURNAL:
+		for fire: Dictionary in _fires:   # Phase 350: out of the firelight, before anything else
+			var at: Vector3 = fire["position"]
+			if Vector2(pos.x - at.x, pos.z - at.z).length() < float(fire["radius"]):
+				_transition(iid, "fleeing", inst)
+				_flee(iid, inst, at, delta)
+				return
 
 	match ai_state:
 		"idle":

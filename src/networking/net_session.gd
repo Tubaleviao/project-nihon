@@ -833,6 +833,8 @@ func _route_h2c(payload: Dictionary) -> void:
 			# Phase 128 — only a client adopts the host's table; the list is validated by the slice.
 			if sl._role == sl.Role.CLIENT and payload.get("overrides", null) is Array:
 				GameBus.weather_overrides_synced.emit(payload["overrides"])
+		"creature_gone":
+			GameBus.creature_retired.emit(str(payload.get("instance_id", "")))
 		"world_clock":
 			# Phase 54 — the host's clock sample; game_root's WorldClock slews to it.
 			GameBus.world_clock_received.emit(float(payload.get("days", 0.0)))

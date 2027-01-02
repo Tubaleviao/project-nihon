@@ -11,6 +11,7 @@ const { defineEntity } = require('@newel/core')
 //   sounds/sfx/creatures/<Entity>/<event>     same
 //   sounds/sfx/player/footsteps/<surface>     same
 //   sounds/sfx/world/<thing>                  same
+//   sounds/sfx/loops/<thing>                  one looping file, bus Effects, positional (Phase 350: a fire)
 //   sounds/ambience/<Biome>                   one looping file, bus Ambience, never positional
 //   sounds/music/<track>                      one looping file, bus Music, never positional
 
@@ -43,6 +44,8 @@ const EVENTS = {
   'world.drink':                { key: 'sounds/sfx/world/drink', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false },
   'item.StonePick.hit':         { key: 'sounds/sfx/items/StonePick/hit', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -4, pitchJitter: 0.05, loop: false, maxDistance: 30 },
   'creature.GraywolfPack.attack': { key: 'sounds/sfx/creatures/GraywolfPack/attack', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -2, pitchJitter: 0.06, loop: false, maxDistance: 40 },
+  'fire.crackle':               { key: 'sounds/sfx/loops/fire_crackle', bus: 'Effects', spatial: '3d', variants: 1, volumeDb: -9, pitchJitter: 0.05, loop: true, maxDistance: 18 }, // Phase 350
+  'torch.light':                { key: 'sounds/sfx/world/torch_light', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -7, pitchJitter: 0.06, loop: false, maxDistance: 20 },
   'ambience.TemperateForest':   { key: 'sounds/ambience/TemperateForest', bus: 'Ambience', spatial: '2d', variants: 1, volumeDb: -10, pitchJitter: 0, loop: true },
   'music.main_theme':           { key: 'sounds/music/main_theme', bus: 'Music', spatial: '2d', variants: 1, volumeDb: -6, pitchJitter: 0, loop: true },
   'music.menu':                 { key: 'sounds/music/menu', bus: 'Music', spatial: '2d', variants: 1, volumeDb: -6, pitchJitter: 0, loop: true }, // Phase 277
@@ -80,6 +83,7 @@ const FOLDERS = [
   { kind: 'creatures', re: new RegExp(`^sounds/sfx/creatures/(${NAME})/${NAME}$`), bus: 'Effects',  spatial: ['2d', '3d'], loop: false, variants: true, ref: 'creatures' },
   { kind: 'footsteps', re: new RegExp(`^sounds/sfx/player/footsteps/${NAME}$`),   bus: 'Effects',  spatial: ['2d', '3d'], loop: false, variants: true },
   { kind: 'world',    re: new RegExp(`^sounds/sfx/world/${NAME}$`),                bus: 'Effects',  spatial: ['2d', '3d'], loop: false, variants: true },
+  { kind: 'loops',    re: new RegExp(`^sounds/sfx/loops/${NAME}$`),                bus: 'Effects',  spatial: ['3d'],       loop: true,  variants: false },
   { kind: 'ambience', re: new RegExp(`^sounds/ambience/(${NAME})$`),               bus: 'Ambience', spatial: ['2d'],       loop: true,  variants: false, ref: 'biomes' },
   { kind: 'music',    re: new RegExp(`^sounds/music/${NAME}$`),                    bus: 'Music',    spatial: ['2d'],       loop: true,  variants: false },
 ]

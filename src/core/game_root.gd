@@ -63,7 +63,7 @@ const BedSlice := preload("res://src/world/bed_slice.gd")
 const SettlementWiring := preload("res://src/settlement/settlement_wiring.gd")
 const ClanWiring := preload("res://src/clan/clan_wiring.gd")
 const StructureWiring := preload("res://src/structure/structure_wiring.gd")
-const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FarmingWiring := preload("res://src/world/farming_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
+const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FarmingWiring := preload("res://src/world/farming_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd"); const LightWiring := preload("res://src/world/light_wiring.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const WritingWiring := preload("res://src/technology/writing_wiring.gd")
 const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
@@ -94,7 +94,7 @@ var _tutorial_wiring := TutorialWiring.new()
 var _settlement_wiring := SettlementWiring.new()
 var _clan_wiring := ClanWiring.new()
 var _structure_wiring := StructureWiring.new()
-var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _farming_wiring := FarmingWiring.new(); var _consumable_wiring := ConsumableWiring.new()   # Phase 322
+var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _farming_wiring := FarmingWiring.new(); var _consumable_wiring := ConsumableWiring.new(); var _light_wiring := LightWiring.new(); var _husbandry_wiring := preload("res://src/creature/husbandry_wiring.gd").new()   # Phase 322
 var _station_wiring := StationWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
 var _writing_wiring := WritingWiring.new()
 var _crafting_wiring := CraftingWiring.new()
@@ -271,7 +271,7 @@ var _handshake_retries: int = 0
 
 ## Phase 132 — wiring modules know their root from construction (the suite builds roots without `_ready`).
 func _init() -> void:
-	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
+	_wirings = [_boot_wiring, _combat_wiring, _weather_wiring, _waystone_wiring, _bed_wiring, _work_wiring, _ground_shaping_wiring, _work_anim_wiring, _work_mark_wiring, _tutorial_wiring, _settlement_wiring, _clan_wiring, _structure_wiring, _chest_wiring, _fishing_wiring, _farming_wiring, _consumable_wiring, _light_wiring, _husbandry_wiring, _station_wiring, _writing_wiring, _crafting_wiring, _character_wiring, _gesture_wiring, _held_item_wiring, _creation_wiring, _title_wiring, _roster_wiring, _carcass_wiring, _loot_wiring, _mount_wiring, _vehicle_wiring, _road_wiring, _peer_wiring, _snapshot_wiring, _persistence_wiring, _admin_wiring, _menu_wiring, _audio_wiring]
 	for w in _wirings:
 		w.root = self
 
@@ -466,7 +466,7 @@ func _build_and_boot() -> void:
 	_chat.networking       = _networking
 	_chat.weather_slice    = _weather
 	_player.weather_slice  = _weather
-	_bed_wiring.attach(); _station_wiring.attach(); _vehicle_wiring.attach()   # Phase 185 bed; 268 hotbar stations; 234 boats
+	_bed_wiring.attach(); _station_wiring.attach(); _light_wiring.attach(); _vehicle_wiring.attach()   # Phase 185 bed; 268 hotbar stations; 234 boats; 350 lights
 	_tutorial_wiring.attach()   # Phase 186 — the card and its slice (not on a dedicated server)
 	_waystone_wiring.attach()   # Phase 125 — waystone travel reuses the exact admin teleport door
 	if not _is_server:
@@ -477,6 +477,7 @@ func _build_and_boot() -> void:
 		_ui.market_slice          = _market
 		_ui.proposal_slice        = _proposal
 		_ui.trade_slice           = _trade; _ui.friend_slice = _trade.friends; _ui.party_name_of = func(p: String) -> String: return _registry.character_name(_registry.local_player_id if p == "player" else p)   # Phase 292
+		_ui.animal_menu.husbandry = _husbandry_wiring; _ui.animal_menu.creatures = _creature   # Phase 352
 		_ui.voxel_slice           = _voxel
 		_ui.player_slice          = _player; _ui.station_slice = _station   # Phase 269: the station window's stations
 		_ui.map_window.minimap       = _minimap

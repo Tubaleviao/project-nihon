@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/items/campfire.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+condition = 0
+weight = 6.0
+rarity = 0
+stackable = false
+shape = {"archetype":"campfire","parts":{"stones":"Ashite","logs":"Thornwood"},"scale":1}
+durability = 100
+state_machine_field = "condition"
+initial_state = "pristine"
+description = "A ring of stones around stacked wood. Fed with branches or logs it burns, cooks and keeps night hunters off. Placed from the hotbar as a campfire."
+tags = ["item", "station"]

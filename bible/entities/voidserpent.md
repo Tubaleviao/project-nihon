@@ -15,6 +15,7 @@ A massive serpentine entity born from void-rift energy given form. Its scales sh
 | `state` | enum (`idle`, `alert`, `aggressive`, `fleeing`, `dead`, `respawning`) | yes |  |
 | `tier` | enum (`1`, `2`, `3`, `4`, `5`) | yes | Combat difficulty tier; highest tier |
 | `aggressionLevel` | enum (`passive`, `neutral`, `aggressive`, `territorial`) | yes |  |
+| `activity` | string | yes | Hours it keeps: a CreatureActivity curve (Phase 348) |
 | `baseHp` | integer | yes | Hit points at tier baseline; very high |
 | `baseDamage` | integer | yes | Damage per strike at tier baseline; very high |
 | `alertRadius` | decimal | yes | Distance in metres at which creature enters alert state |

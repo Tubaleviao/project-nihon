@@ -98,4 +98,23 @@ module.exports = {
     description: 'Line a veilsteel cabinet with refined voidite at an arcane forge.',
     rule: 'Four veilsteel ingots and two refined voidite shards yield one void-shielded workshop',
   }),
+  // Phase 350 — light sources.
+  RecipeTorch: stationRecipe({
+    output: 'Torch', domain: 'carpentry', station: 'carpentry bench', requiredTier: 'novice',
+    inputs: [['Branch', 1], ['Duskfiber', 1]], skillGuards: [['Carpentry', 'novice']],
+    description: 'Wrap fibre around the end of a branch into a torch at a carpentry bench.',
+    rule: 'One branch and one duskfiber yield one torch',
+  }),
+  RecipeCampfire: stationRecipe({
+    output: 'Campfire', domain: 'carpentry', station: 'carpentry bench', requiredTier: 'novice',
+    inputs: [['Branch', 4], ['LooseStone', 4]], skillGuards: [['Carpentry', 'novice']],
+    description: 'Lay a ring of loose stones and stack branches in it.',
+    rule: 'Four branches and four loose stones yield one campfire',
+  }),
+  RecipeLantern: stationRecipe({
+    output: 'Lantern', domain: 'smithing', station: 'forge', requiredTier: 'novice',
+    inputs: [['FerriteIngot', 1], ['AethermiteDust', 2]], skillGuards: [['Smithing', 'novice']],
+    description: 'Cage a glowing aethermite core in ferrite at a forge.',
+    rule: 'One ferrite ingot and two aethermite dust yield one lantern',
+  }),
 }

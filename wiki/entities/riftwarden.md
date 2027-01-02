@@ -18,6 +18,7 @@ An ancient construct of crystallised voidite that guards the innermost rift boun
 | state | `idle`, `aggressive`, `dead`, `respawning` |  |
 | tier | `1`, `2`, `3`, `4`, `5` | Combat difficulty tier; highest tier |
 | aggressionLevel | `passive`, `neutral`, `aggressive`, `territorial` |  |
+| activity | string | Hours it keeps: a CreatureActivity curve (Phase 348) |
 | baseHp | integer | Hit points at tier baseline; extreme value |
 | baseDamage | integer | Damage per slam at tier baseline; extreme value |
 | alertRadius | decimal | Distance in metres at which creature detects and attacks; no alert phase |
