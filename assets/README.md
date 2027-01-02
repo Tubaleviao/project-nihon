@@ -32,6 +32,8 @@ meat, bones, trophies) gets an icon at the same key from `tools/gen_holdable_ico
 palette colour and form, a harvest output from its kind). `tools/holdables.py` is the one list of ids and
 `python3 tools/gen_holdable_icons.py --check` fails when a file is stale, missing or orphaned; a new material
 or drop without a row in the generator fails the run. The public build never shows the letter glyph.
+Each of them also has a model at `models/items/<Id>.glb.raw` (Phase 403), resting on y = 0, drawn when it lies on the ground
+or is held. `tools/drop_models.py` draws it from the icon's form and colour, and `gen_item_assets.py` writes and checks it.
 **Grip convention (Phase 381).** An item used in the hand is modelled with +Y along its shaft or blade, head end up, and
 +Z the way its edge (or a shield's face) looks. A node named `grip` marks the point the palm holds. How it then sits
 in the hand (tilt from the forearm, which way the edge faces, distance off the body) is the archetype's grip in the

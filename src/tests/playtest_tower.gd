@@ -2,6 +2,7 @@ extends RefCounted
 ## Phase 213 — the playtest bot's tower step helpers (split out of playtest_bot.gd): the creature-spawn audit, the tile and exact-point math, placing and mining a column's top block with the player's own intent, the chest arc and the peak search. `bot` is the PlaytestBot; all state stays on it.
 
 const VoxelSlice := preload("res://src/terrain/voxel_slice.gd")
+const VoxelDig := preload("res://src/terrain/voxel_dig.gd")
 const WorldPos := preload("res://src/terrain/world_pos.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const WorldShape := preload("res://src/terrain/world_shape.gd")
@@ -69,6 +70,15 @@ static func place_top(bot: Node, tile: Vector2i, material: String) -> String:
 		if str(bot._structure_refusals[i]) != "":
 			return str(bot._structure_refusals[i])
 	return "not placed"
+
+## Slabs of `material` the player can still place: whole items and the broken one (Phase 402: a log is several slabs).
+static func slabs_held(bot: Node, material: String) -> int:
+	return int(bot._root._inventory.get_item_count(material)) * VoxelDig.slabs_per_item(material) \
+		+ int(bot._root._voxel.loose_credit().get(material, 0))
+
+## Items of `material` the pack lacks to place `slabs` of it.
+static func items_short(bot: Node, material: String, slabs: int) -> int:
+	return ceili(float(maxi(0, slabs - slabs_held(bot, material))) / float(VoxelDig.slabs_per_item(material)))
 
 ## Mine the top block of `tile`'s column with the player's own intent. Whether the column went down.
 static func mine_top(bot: Node, tile: Vector2i) -> bool:

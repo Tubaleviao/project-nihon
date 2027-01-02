@@ -682,6 +682,18 @@ signal ground_shape_requested(kind: String, position: Vector3, normal: Vector3, 
 ## Phase 91 — like `block_mine_requested`, the local player adds the exact aimed point.
 signal block_place_requested(position: Vector3, normal: Vector3, player_id: String, material: String, exact: Dictionary)
 
+## Phase 402 — build a piece (`BuildPieces`: a wall, a doorway, a floor or a roof): what the ghost shows, on a click.
+## piece     : String  — the piece id
+## rotation  : int     — quarter turns, 0..3
+## position  : Vector3 — the anchor: the middle of its tile, at the piece's bottom
+## player_id : String  — the acting player; "" means the local player
+## exact     : Dictionary — the anchor as `{chunk, local}`
+## The material is the block the player's selected hotbar box holds, by the host's own record.
+signal block_piece_requested(piece: String, rotation: int, position: Vector3, player_id: String, exact: Dictionary)
+
+## Phase 402 — a piece went into the world: on the host for any builder, on a client for its own, once the host confirmed it.
+signal piece_placed(piece: String, player_id: String)
+
 ## Request to advance the build material selection (PlayerSlice on R).
 signal block_cycle_material_requested()
 

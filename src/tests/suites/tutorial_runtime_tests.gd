@@ -84,7 +84,12 @@ func _test_events() -> void:
 		["harvest", "carcass_harvested", {}, {}],
 		["craft_bed", "item_crafted", { "item": "Bed" }, { "item": "Plank" }],
 		["craft_tool", "item_crafted", { "item": "FerritePick", "tags": ["pick"] }, { "item": "Bed", "tags": [] }],
+		["craft_chest", "item_crafted", { "item": "Chest", "tags": [] }, { "item": "Bed", "tags": [] }],
+		["store_item", "chest_stored", {}, {}],
 		["place_bed", "bed_placed", {}, {}],
+		["hold_hammer", "tool_held", { "work": "build" }, { "work": "fell" }],
+		["select_block", "block_selected", {}, {}],
+		["place_wall", "piece_placed", { "pieceKind": "wall" }, { "pieceKind": "floor" }],
 		["build_shelter", "shelter_complete", {}, {}],
 		["respawn", "respawned", {}, {}],
 		["waystone", "waystone_discovered", {}, {}],
@@ -360,7 +365,7 @@ func _test_fact_kinds_audit() -> void:
 		assert_true(fabric_kinds.has(str(k)), "the listed kind %s is a fabric trigger kind" % k)
 	# Every fact kind's step can be met from some facts; an event-only step never is.
 	var full := { "items": {}, "tags": {}, "stations": [], "bed": true, "shelter": true, "slots": [], "technologies": [],
-		"waystones": true, "tier_up": true }
+		"waystones": true, "tier_up": true, "works": [], "block": true, "pieces": [] }
 	for s in Rules.steps():
 		var t: Dictionary = s["trigger"]
 		if t.has("item"):
@@ -374,6 +379,10 @@ func _test_fact_kinds_audit() -> void:
 			full["slots"].append(str(t["slot"]))
 		if t.has("technology"):
 			full["technologies"].append(str(t["technology"]))
+		if t.has("work"):
+			full["works"].append(str(t["work"]))
+		if t.has("pieceKind"):
+			full["pieces"].append(str(t["pieceKind"]))
 	for s in Rules.steps():
 		var kind := str(s["trigger"]["kind"])
 		if Rules.FACT_KINDS.has(kind):

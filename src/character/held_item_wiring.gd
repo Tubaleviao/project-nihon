@@ -35,6 +35,8 @@ var _applied: Dictionary = {}
 
 func _connect_all() -> void:
 	_bind_hand(root._inventory)
+	if root._voxel != null:
+		root._voxel._edit._place.selected_block = block_of
 	connect_bus(GameBus.held_item_intent, _on_intent)
 	connect_bus(GameBus.peer_held_item_synced, _on_peer_synced)
 	connect_bus(GameBus.own_held_item_synced, _on_own_synced)
@@ -158,6 +160,7 @@ func _on_intent(item_id: String, player_id: String) -> void:
 		_hold(pid, "")   # empty hands need no evidence; a box holding nothing usable must not keep the old item
 		return
 	_wanted[pid] = item_id   # Phase 314: kept, so the item is held when it enters the pack later
+	item_id = _hand_for(pid, item_id)
 	if int(_contents_of(pid).get(item_id, 0)) < 1:
 		_hold(pid, "")   # not in the pack yet: the old item must not stay in the hand
 		return
@@ -167,6 +170,19 @@ func _on_intent(item_id: String, player_id: String) -> void:
 		return
 	_stamps[pid] = kept
 	_hold(pid, item_id)
+
+## Phase 402 — what a selected box puts in the hand. A block box picks what to build WITH, so the worn main hand stays in
+## the hand (a hammer builds, an axe still chops, a sword still strikes); with none worn, the block itself is held.
+func _hand_for(pid: String, item_id: String) -> String:
+	if not GameData.MATERIALS.has(item_id):
+		return item_id
+	var main := str(root._registry.get_equipment(pid).get("MainHand", ""))
+	return main if main != "" and int(_contents_of(pid).get(main, 0)) >= 1 else item_id
+
+## Phase 402 — host: the block `player_id`'s selected box names ("" for any other box): what their pieces are built of.
+func block_of(player_id: String) -> String:
+	var item := str(_wanted.get(_local_id() if _is_local(player_id) else player_id, ""))
+	return item if GameData.MATERIALS.has(item) else ""
 
 func _hold(pid: String, item_id: String) -> void:
 	if _held.has(pid) and str(_held[pid]) == item_id:
@@ -205,7 +221,7 @@ func _recheck(pid: String) -> void:
 ## Phase 314 — the item the selected box names entered the pack: it is held now, with no new intent. A rate-limited
 ## wish waits for the tick instead (a pack change never jumps the limit).
 func _take_up(pid: String, contents: Dictionary) -> void:
-	var want := str(_wanted.get(pid, ""))
+	var want := _hand_for(pid, str(_wanted.get(pid, "")))
 	if want == "" or _deferred.has(pid) or str(_held.get(pid, "")) == want:
 		return
 	if int(contents.get(want, 0)) < 1:

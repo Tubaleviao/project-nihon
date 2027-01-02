@@ -46,12 +46,19 @@ const TRIGGER_KINDS = {
   // Phase 198 — the local player's settlement project intent succeeded on the host.
   project_started:       {},
   project_contributed:   {},
+  // Phase 404 — the host accepted the local player's own deposit into a chest.
+  chest_stored:          {},
+  // Phase 402 — an item that can do `work` is in the hand; a hotbar box with a block is selected; the player's own piece of
+  // that kind (`BuildPieces` kind: a doorway is a wall) stands in the world.
+  tool_held:             { required: ['work'] },
+  block_selected:        {},
+  piece_placed:          { required: ['pieceKind'] },
 }
 
 // The input actions a card can name, in the order of the `?` controls rows (UiSlice.controls_rows).
 const INPUT_ACTIONS = [
   'move', 'jump', 'look', 'zoom', 'hotbar_use', 'hotbar_expand', 'drag', 'attack', 'mine', 'shovel_mode', 'place',
-  'next_block', 'station', 'tame', 'mount', 'interact', 'equipment', 'chest', 'windows', 'controls', 'chat', 'close',
+  'build', 'build_piece', 'build_turn', 'next_block', 'station', 'tame', 'mount', 'interact', 'equipment', 'chest', 'windows', 'controls', 'chat', 'close',
 ]
 
 // UI windows a step may wait for (UiSlice.WINDOW_KEYS; the suite checks every one exists there).
@@ -112,13 +119,22 @@ const STEPS = [
   step('research_smithing', 'first_stations', [], ['craft_planks'], { kind: 'technology_researched', technology: 'TechBasicSmithing' }),
   step('craft_forge', 'first_stations', [], ['research_smithing', 'place_bench'], { kind: 'item_crafted', item: 'Forge' }),
   step('place_forge', 'first_stations', ['station'], ['craft_forge'], { kind: 'station_placed', type: 'forge' }),
+  // Phase 404: the chest, as soon as the forge can smelt its ingot. Nothing requires these three, so a player who
+  // skips them is not held.
+  step('craft_chest', 'first_stations', ['window:crafting'], ['place_forge', 'mine_stone'], { kind: 'item_crafted', item: 'Chest' }),
+  step('place_chest', 'first_stations', ['station'], ['craft_chest'], { kind: 'station_placed', type: 'chest' }),
+  step('store_item', 'first_stations', ['interact'], ['place_chest'], { kind: 'chest_stored' }),
   step('craft_tool', 'first_stations', [], ['place_forge', 'mine_stone'], { kind: 'item_crafted', item: 'FerritePick' }),
   step('use_tool', 'first_stations', ['mine'], ['craft_tool'], { kind: 'item_gathered', tag: 'material', count: 5 }),
   // Shelter: a bed, placed, then walled and roofed with a hammer in hand
   step('craft_bed', 'shelter', [], ['craft_planks'], { kind: 'item_crafted', item: 'Bed' }),
   step('place_bed', 'shelter', ['station'], ['craft_bed'], { kind: 'bed_placed' }),
   step('craft_hammer', 'shelter', [], ['craft_axe'], { kind: 'item_crafted', item: 'StoneHammer' }),
-  step('build_shelter', 'shelter', ['next_block', 'place'], ['place_bed', 'craft_hammer'], { kind: 'shelter_complete' }),
+  // Phase 402: one thing a card. `build_shelter` keeps its id, so a player who has done it keeps it.
+  step('hold_hammer', 'shelter', ['hotbar_use'], ['place_bed', 'craft_hammer'], { kind: 'tool_held', work: 'build' }),
+  step('select_block', 'shelter', ['hotbar_use'], ['hold_hammer'], { kind: 'block_selected' }),
+  step('place_wall', 'shelter', ['build', 'build_piece', 'build_turn'], ['select_block'], { kind: 'piece_placed', pieceKind: 'wall' }),
+  step('build_shelter', 'shelter', ['build', 'build_piece', 'build_turn'], ['place_wall'], { kind: 'shelter_complete' }),
   // First hunt: a sword from the forge, and a stone knife for the harvest
   step('equip_weapon', 'first_hunt', ['equipment'], ['research_smithing'], { kind: 'item_equipped', slot: 'MainHand' }),
   step('kill', 'first_hunt', ['attack'], ['equip_weapon'], { kind: 'creature_killed', tag: 'creature' }),
@@ -241,6 +257,8 @@ function triggerProblems(at, t, kinds, windows, refs) {
   if ('window' in t && !windows.includes(t.window)) p.push(`${at}: window "${t.window}" does not exist`)
   if ('slot' in t && !refs.slots.includes(t.slot)) p.push(`${at}: equipment slot "${t.slot}" does not exist`)
   if ('creature' in t && !refs.creatures.includes(t.creature)) p.push(`${at}: creature "${t.creature}" does not exist`)
+  if ('work' in t && !(refs.works || []).includes(t.work)) p.push(`${at}: work "${t.work}" does not exist`)
+  if ('pieceKind' in t && !(refs.pieceKinds || []).includes(t.pieceKind)) p.push(`${at}: build piece kind "${t.pieceKind}" does not exist`)
   if ('technology' in t && !refs.technologies.includes(t.technology)) p.push(`${at}: technology "${t.technology}" does not exist`)
   return p
 }
@@ -313,6 +331,8 @@ function tutorialRefs() {
     stationTypes: [...stationTypes],
     slots: [...slots],
     creatures: tags.creature,
+    works: Object.keys(require('./equipment').WORK_TRAITS),
+    pieceKinds: [...require('./build_pieces').KINDS],
     technologies: keysTagged(technology, 'technology'),
   }
 }

@@ -1,4 +1,6 @@
-# Phase 403 — Dropped items look like what they are, and E picks them up
+# Roadmap history — Phase 403
+
+## Phase 403 — Dropped items look like what they are, and E picks them up
 
 Owner's playtest, 2026-12-29: items dropped on the ground are hard to see and hard to pick up. The owner wants each item to
 have its own shape on the ground and to show the E prompt when the player is near, as loose stones and branches do.
@@ -9,6 +11,23 @@ What the code does today:
 - E does not know dropped items: `InteractTarget.gather` takes loose items, stations, locks, vehicles and carcasses. A
   dropped item is taken only by a left click with the pointer exactly on its 0.4 m box.
 - Most items have a model (`models/items/<Id>.glb.raw`). Raw materials do not (`Thornwood`, `Ashite`, `Soil`).
+
+**Built (2026-12-31).**
+
+- **The look** (`src/loot/pickup_visuals.gd`): one multimesh per item type draws every drop of it with the item's own model, and one
+  more draws the marker under all of them (`pickup_marker.gdshader`: a ring and a faint glint, gone at 40 m). The longest side is
+  drawn at 0.45 m at least and 0.9 m at most. A thin tall model (a sword, a door) lies on its flat side, the rest stand as built.
+  The turn is hashed from the pickup id. An id with no model is its icon on an upright card.
+- **The ground:** a drop lies on the highest solid ground not above it, as drawn, so one under a roof stays on the floor
+  (`LootWiring.ground_under`). The ground is read again twice a second, so a drop goes down when it is dug under.
+- **Models:** 48 placeholders for the materials and harvest outputs (`tools/drop_models.py`, written and checked by
+  `tools/gen_item_assets.py`), in the form and colour their icons already had. A held material now shows its model in the hand too.
+- **E:** `InteractTarget` has a `pickup` candidate within `pickReachMetres`. An item asked for is no target for 0.7 s, so the next press
+  takes the next one. The host's check is the one it had.
+- **No nodes without a screen:** `LootSlice.render_visuals` is off on a server and on a headless boot.
+- **Gates:** `pickup_visual_tests.gd` (and `loot_net_tests.gd` for the host's refusals), the harness step `drop_taken_with_e`, and the
+  bot step `drop`, which saves `drop.png`.
+- **Left to people:** production models for the 48 new keys belong to the art repository.
 
 ## Tasks
 

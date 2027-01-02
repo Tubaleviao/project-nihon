@@ -283,7 +283,7 @@ func _test_playtest_budget_gate() -> void:
 
 ## Phase 150 — the bot plays through the bus and the player's own keys: no direct slice mutation.
 func _test_playtest_bot_uses_intents() -> void:
-	var src := FileAccess.get_file_as_string("res://src/tests/playtest_bot.gd")
+	var src := FileAccess.get_file_as_string("res://src/tests/playtest_bot.gd") + FileAccess.get_file_as_string("res://src/tests/playtest_tutorial.gd")
 	var rx := RegEx.new()
 	rx.compile("\\.(try_place_station|place_station|craft|begin_research|complete_research|note_exact)\\(")
 	var hits := rx.search_all(src)
@@ -312,7 +312,7 @@ func _test_playtest_flight_verdict() -> void:
 	assert_eq(Bot.flight_speed_from_args(["--playtest-flight-speed", "99"]), 270.0, "a factor over the admin cap is clamped")
 	assert_eq(Bot.only_from_args(["--playtest-only", "flight"]), "flight", "--playtest-only names one step")
 	assert_eq(Bot.only_from_args(["--playtest-bot"]), "", "no flag, every step")
-	assert_eq(Bot.all_step_names().size(), 18, "the full list: Phase 216 added mount, Phase 179 added character_sheet, Phase 181 create, Phase 186 tutorial, Phase 213 tower, Phase 244 revisit")
+	assert_eq(Bot.all_step_names().size(), 19, "the full list: Phase 403 added drop, Phase 216 added mount, Phase 179 added character_sheet, Phase 181 create, Phase 186 tutorial, Phase 213 tower, Phase 244 revisit")
 	assert_eq(str(Bot.all_step_names()[0]), "create", "Phase 181: the character is created before the first walk")
 	var v: Dictionary = Bot.flight_verdict([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5])
 	assert_true(bool(v["ok"]), "nine of ten passes")

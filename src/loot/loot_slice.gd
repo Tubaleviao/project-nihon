@@ -12,6 +12,7 @@ extends Node
 ## Public API:
 ##   get_pickups_near(pos: Vector3, radius: float) -> Array[Dictionary]
 ##   consume_pickup(pickup_id: String)              -> Dictionary  (empty on miss)
+##   pickups_in_reach(here, reach)                 -> Array[Dictionary]  (what the interact key can take, Phase 403)
 ##
 ## Despawn timer is read from GameData.LOOTS["LootTable"].despawnSeconds.
 ## DESPAWN_SECONDS is a fallback only (matches the fabric defaultValue).
@@ -25,6 +26,8 @@ const PICKUP_COLLISION_LAYER := 4
 ## Each entry: { "item_id", "quantity", "position", "spawned_at" }
 var _pickups: Dictionary = {}
 var _next_id: int = 0
+
+const PickupVisuals := preload("res://src/loot/pickup_visuals.gd")
 
 ## Despawn threshold in milliseconds, cached at startup from the fabric.
 var _despawn_ms: float = DESPAWN_SECONDS * 1000.0
@@ -59,8 +62,7 @@ func consume_pickup(pickup_id: String) -> Dictionary:
 		return {}
 	var p: Dictionary = _pickups[pickup_id]
 	_pickups.erase(pickup_id)
-	if p.has("body") and p["body"] != null:
-		p["body"].queue_free()
+	_hide(pickup_id, p.get("body"))
 	if is_authoritative:
 		GameBus.loot_removed.emit(pickup_id)
 	return p
@@ -84,10 +86,7 @@ func apply_view(record: Dictionary) -> void:
 	remove_view(pid)
 	var pos: Vector3 = record.get("position", Vector3.ZERO)
 	var item_id := str(record.get("item_id", ""))
-	var body := _make_pickup_visual(pid, item_id, pos)
-	add_child(body)
-	_world_nodes.append(body)
-	body.tree_exited.connect(_forget_world_node.bind(body))
+	var body := _show(pid, item_id, pos)
 	_pickups[pid] = { "item_id": item_id, "quantity": int(record.get("quantity", 0)), "position": pos,
 		"spawned_at": Time.get_ticks_msec(), "body": body, "durabilities": [] }
 
@@ -97,8 +96,7 @@ func remove_view(pickup_id: String) -> void:
 		return
 	var p: Dictionary = _pickups[pickup_id]
 	_pickups.erase(pickup_id)
-	if p.get("body") != null and is_instance_valid(p["body"]):
-		p["body"].queue_free()
+	_hide(pickup_id, p.get("body"))
 
 ## Return the pickup record for an id without consuming it (empty dict if unknown).
 func get_pickup(pickup_id: String) -> Dictionary:
@@ -116,11 +114,7 @@ func get_pickup(pickup_id: String) -> Dictionary:
 func spawn_pickup(item_id: String, quantity: int, position: Vector3, durabilities: Array = []) -> String:
 	var pid := "pickup_%d" % _next_id
 	_next_id += 1
-	# Build a visible body so the item actually appears on the ground.
-	var body := _make_pickup_visual(pid, item_id, position)
-	add_child(body)
-	_world_nodes.append(body)
-	body.tree_exited.connect(_forget_world_node.bind(body))
+	var body := _show(pid, item_id, position)
 	_pickups[pid] = {
 		"item_id":      item_id,
 		"quantity":     quantity,
@@ -141,8 +135,7 @@ func _tick_despawn() -> void:
 			expired.append(pid)
 	for pid in expired:
 		var p: Dictionary = _pickups[pid]
-		if p.has("body") and p["body"] != null:
-			p["body"].queue_free()
+		_hide(pid, p.get("body"))
 		_pickups.erase(pid)
 		GameBus.loot_expired.emit(pid)
 
@@ -167,6 +160,8 @@ func shift_scene(shift: Vector3) -> void:
 			(n as Node3D).position += shift
 			live.append(n)
 	_world_nodes = live
+	if visuals != null:
+		visuals.set_origin(_origin.value)
 
 ## Drop a freed world node from the shift set.
 func _forget_world_node(node: Node) -> void:
@@ -175,42 +170,75 @@ func _forget_world_node(node: Node) -> void:
 func scene_offset() -> Vector3:
 	return _origin.value
 
-## Build a small coloured box so a dropped item is visible in the world.
-func _make_pickup_visual(pid: String, item_id: String, pos: Vector3) -> Node3D:
+## The node that draws the drops (Phase 403), made with the first one; null where nothing is drawn.
+var visuals: PickupVisuals = null
+## False on a server and on a headless boot: no node is built for a pickup.
+var render_visuals: bool = true
+## `(logical position) -> float`, the height a drop lies at (LootWiring); NAN or unset, its own.
+var ground_fn: Callable = Callable()
+## Smallest side of the box a click finds a drop by, m.
+const CLICK_BOX_MIN_M := 0.4
+
+## Draw the pickup and give it the body a click finds; null when nothing is drawn here.
+func _show(pid: String, item_id: String, pos: Vector3) -> Node3D:
+	if not render_visuals:
+		return null
+	if visuals == null:
+		visuals = PickupVisuals.new()
+		visuals.name = "PickupVisuals"
+		visuals.ground_fn = func(at: Vector3) -> float: return float(ground_fn.call(at)) if ground_fn.is_valid() else NAN
+		visuals.moved.connect(_on_drop_moved)
+		visuals.set_origin(_origin.value)
+		add_child(visuals)
+	visuals.put(pid, item_id, pos)
+	var node := _make_click_body(pid, item_id, visuals.spot_of(pid))
+	add_child(node)
+	_world_nodes.append(node)
+	node.tree_exited.connect(_forget_world_node.bind(node))
+	return node
+
+func _hide(pid: String, body: Variant) -> void:
+	if visuals != null:
+		visuals.remove(pid)
+	if body != null and is_instance_valid(body):
+		(body as Node).queue_free()
+
+## The ground under a drop changed: the click body goes where the model went.
+func _on_drop_moved(pid: String) -> void:
+	var body: Variant = (_pickups.get(pid, {}) as Dictionary).get("body")
+	if body != null and is_instance_valid(body):
+		(body as Node3D).position = visuals.spot_of(pid) + _origin.value
+
+## The body the player's aim ray finds the pickup by, round the drawn model at its spot on the ground.
+func _make_click_body(pid: String, item_id: String, spot: Vector3) -> Node3D:
 	var node := Node3D.new()
 	node.name = "Pickup_%s" % item_id
-	node.position = pos + _origin.value
-
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.25, 0.25, 0.25)
-	mesh.mesh = box
-	# Rest the pickup just above the surface so it reads as a dropped item.
-	mesh.position = Vector3(0.0, 0.2, 0.0)
-
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = _item_color(item_id)
-	mesh.material_override = mat
-
-	node.add_child(mesh)
-
-	# Collision body so the player's aim ray can detect this pickup.
+	node.position = spot + _origin.value
 	var col_body := StaticBody3D.new()
 	col_body.collision_layer = PICKUP_COLLISION_LAYER
 	col_body.collision_mask = 0
 	col_body.set_meta("pickup_id", pid)
 	col_body.set_meta("item_id", item_id)
+	var bb := PickupVisuals.bounds_of(pid, item_id)
 	var shape := CollisionShape3D.new()
 	var box_shape := BoxShape3D.new()
-	box_shape.size = Vector3(0.4, 0.4, 0.4)
+	box_shape.size = bb.size.max(Vector3.ONE * CLICK_BOX_MIN_M)
 	shape.shape = box_shape
-	shape.position = Vector3(0.0, 0.2, 0.0)
+	shape.position = Vector3(0.0, box_shape.size.y * 0.5, 0.0)
 	col_body.add_child(shape)
 	node.add_child(col_body)
-
 	return node
 
-## Deterministic per-item colour so the same item always looks the same.
-func _item_color(item_id: String) -> Color:
-	var hue := float(absi(hash(item_id)) % 360) / 360.0
-	return Color.from_hsv(hue, 0.65, 0.9)
+## Phase 403 — the pickups the interact key reaches from `here`: within `reach` on the ground and in height, as
+## `InteractTarget.gather` candidates `{ id, pos (over the drawn item), item_id, quantity }`.
+func pickups_in_reach(here: Vector3, reach: float) -> Array:
+	var out: Array = []
+	for pid: String in _pickups:
+		var p: Dictionary = _pickups[pid]
+		var at: Vector3 = p["position"]
+		if visuals != null and visuals.spot_of(pid).is_finite():
+			at = visuals.spot_of(pid)
+		if Vector2(at.x - here.x, at.z - here.z).length() > reach or absf(at.y - here.y) > reach:
+			continue
+		out.append({ "id": pid, "pos": at + Vector3(0.0, 0.3, 0.0), "item_id": str(p["item_id"]), "quantity": int(p["quantity"]) })
+	return out

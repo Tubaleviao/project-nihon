@@ -69,6 +69,17 @@ expect('a chapter with no step fails', check({ ...fresh(), chapters: [...fresh()
 expect('a missing required param fails', check(withStep((s) => { s[0].trigger = { kind: 'moved_metres' } })), /moved_metres needs "metres"/);
 expect('both item and tag fails', check(withStep((s) => { s[5].trigger = { kind: 'item_gathered', item: 'Thornwood', tag: 'material', count: 1 } })), /exactly one of item, tag/);
 expect('an extra param fails', check(withStep((s) => { s[1].trigger = { kind: 'jumped', count: 2 } })), /jumped takes no "count"/);
+// Phase 404 — a deposit names nothing: the host only says that one was accepted.
+expect('a chest_stored trigger with a param fails', check(withStep((s) => { s.find((x) => x.id === 'store_item').trigger = { kind: 'chest_stored', item: 'Thornwood' } })), /chest_stored takes no "item"/);
+// Phase 402 — the shelter's own triggers name a work and a piece kind that exist.
+expect('a tool_held trigger with an unknown work fails', check(withStep((s) => { s.find((x) => x.id === 'hold_hammer').trigger.work = 'juggle' })), /work "juggle" does not exist/);
+expect('a piece_placed trigger with an unknown kind fails', check(withStep((s) => { s.find((x) => x.id === 'place_wall').trigger.pieceKind = 'tower' })), /piece kind "tower" does not exist/);
+expect('a piece_placed trigger with no kind fails', check(withStep((s) => { s.find((x) => x.id === 'place_wall').trigger = { kind: 'piece_placed' } })), /piece_placed needs "pieceKind"/);
+expect('a block_selected trigger with a param fails', check(withStep((s) => { s.find((x) => x.id === 'select_block').trigger.item = 'Thornwood' })), /block_selected takes no "item"/);
+expect('craft_tool does not wait for the chest steps', (() => {
+  const st = fresh().steps.find((s) => s.id === 'craft_tool');
+  return st.requires.some((r) => ['craft_chest', 'place_chest', 'store_item'].includes(r)) ? st.requires : [];
+})(), null);
 expect('a zero count fails', check(withStep((s) => { s[5].trigger.count = 0 })), /count must be an integer >= 1/);
 expect('an unknown item fails', check(withStep((s) => { s[5].trigger.item = 'Unobtainium' })), /item "Unobtainium" does not exist/);
 expect('a tag naming nothing fails', check(withStep((s) => { s[4].trigger.tag = 'spaceship' })), /tag "spaceship" names nothing/);

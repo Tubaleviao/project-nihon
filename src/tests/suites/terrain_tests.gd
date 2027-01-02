@@ -1334,7 +1334,7 @@ func _test_terrain_planet_coordinates() -> void:
 func _test_rebase_extras() -> void:
 	var loot := LootSlice.new()
 	add_child(loot)
-	var pickup := loot._make_pickup_visual("p1", "wood", Vector3(10.0, 1.0, 5.0))
+	var pickup := loot._make_click_body("p1", "Branch", Vector3(10.0, 1.0, 5.0))
 	loot.add_child(pickup)
 	loot._world_nodes.append(pickup)
 	var station := StationSlice.new()
@@ -1350,7 +1350,7 @@ func _test_rebase_extras() -> void:
 	assert_eq(station._preview.position, preview_before + applied, "the preview shifts with the markers")
 	station.show_preview("Forge", Vector3(10.0, 1.0, 5.0))
 	assert_eq(station._preview.position, preview_before + applied, "a re-shown preview uses the shifted frame")
-	var pickup2 := loot._make_pickup_visual("p2", "wood", Vector3(10.0, 1.0, 5.0))
+	var pickup2 := loot._make_click_body("p2", "Branch", Vector3(10.0, 1.0, 5.0))
 	assert_eq(pickup2.position, pickup_before + applied, "a pickup spawned after the rebase uses the shifted frame")
 	pickup2.free()
 	station.free()

@@ -1,4 +1,6 @@
-# Phase 402 — See the wall before you build it: a building ghost, wall pieces and a shelter step that can be finished
+# Roadmap history — Phase 402
+
+## Phase 402 — See the wall before you build it: a building ghost, wall pieces and a shelter step that can be finished
 
 Owner's playtest, 2026-12-29: the tutorial's shelter step (`build_shelter`, shown as "Step 34") could not be finished. The
 card does not say how to build a wall, and nothing shows where a block will land. The owner wants to see a wall's shadow
@@ -17,6 +19,32 @@ What the code does today:
   "Planks build almost everything".
 - The step's rule (`ShelterRule`, `BedSpawn.rules.shelter`) is never shown: a roof over the bed's own tile at most 3 m up,
   and 3 of the 4 sides solid 1 m above the bed's floor within 2 m of it.
+
+**Built (2026-12-31).**
+
+- **The table** (`fabric/gameplay/build_pieces.js`, `tools/check_build_pieces.js`): `block`, `wall`, `doorway`, `floor`, `roof`, at most
+  128 cells a piece, one request each 150 ms.
+- **The geometry** (`src/terrain/build_pieces.gd`, pure): the cells of a piece at an anchor (a tile and a slab height) turned a
+  quarter at a time, and where the aim snaps it. A wall stands with a level top, fills down at most 1 m to the ground
+  under each column, and lines its top up with the wall beside it, so one roof lies on both.
+- **One answer** (`src/terrain/build_placement.gd`): `place_refusal` decides for the ghost, the host and a client's prediction. The five
+  silent refusals have reasons now. A piece is planned cell by cell on an overlay (`StructureSlice.plan_piece`), so a
+  roof can hang from its own cells, and is placed and paid for only when every cell passed.
+- **The wire:** `block_piece_requested` carries the piece, the rotation and the anchor. The host builds with the block its own record
+  says the player selected. The cells go out as one `piece` edit, bounded and checked on receipt. `EditPrediction` shows a piece at
+  once and takes it out whole when refused.
+- **The ghost** (`src/player/build_placer.gd`): the outside of the cells, green or red, with the piece, its keys (N and R), its cost, what the
+  pack holds and the reason in the HUD line. Left or middle click builds with a hammer in the hand.
+- **The hand:** a block box leaves the worn main hand in the hand (a hammer builds, an axe chops). With none worn, the block is held as before.
+- **Cost:** a log is eight slabs (0.25 m³). Three walls and a roof are 256 slabs, 32 logs. Skill XP stays per slab.
+- **The tutorial:** `hold_hammer`, `select_block`, `place_wall`, `build_shelter`, with the trigger kinds `tool_held`, `block_selected` and
+  `piece_placed`. The card counts the walls and the roof from `ShelterRule.checklist`, and `ShelterGuide` marks the bed and outlines what is
+  still open. A finished shelter passes the new steps.
+- **Gates:** `build_piece_tests.gd`, `build_ghost_tests.gd`, the harness step `wall_placed_synced` (host, client and a second player), and the shelter
+  chapter in the bot's `tutorial` step (`playtest_shelter.gd`, with `tutorial_wall_ghost.png` and `tutorial_shelter.png`).
+- **Known limit:** a client does not hold the structure index, so its ghost cannot know a private owner's block or a limit of the
+  material; it shows green, and the host's refusal takes the piece out again with the reason.
+- **Left to people:** whether the shelter step is now clear to a new player.
 
 ## Tasks
 

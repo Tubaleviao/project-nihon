@@ -22,6 +22,7 @@ const MAX_HISTORY := 600
 
 func load_saved() -> void:
 	state = State.load_state(path)
+	(state["done"] as Array).append_array(Rules.implied_ids(state, steps()))   # Phase 402: steps added before a done one
 	GameBus.tutorial_changed.emit()
 
 ## True while nothing has been done or dismissed (a new install, or just after a restart).

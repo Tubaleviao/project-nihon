@@ -20,6 +20,19 @@ snapping, and creatures stand ready between bites and lean with the ground.
 **Feet that stay put.** The feet of a character or creature no longer skate over the ground as it walks or runs: each body
 takes strides of its own length, and short legs reach farther and leave the ground between two steps.
 
+**A chest in the tutorial (Phase 404).** After the forge the tutorial has the player make a chest, place it and put
+something in it. A player who already has one is not asked again, and the next steps do not wait for it.
+
+**Dropped items look like what they are (Phase 403).** An item on the ground is drawn as itself, lying on the ground with a
+soft ring under it that shows at night and in tall grass. E picks up the one you look at, and the prompt names it and says
+how many there are.
+
+**See the wall before you build it (Phase 402).** With a block selected, a see-through shape shows where it will go: green when it can,
+red with the reason when it cannot. With a hammer in hand, N changes the piece (a slab, a wall, a doorway, a floor, a roof), R turns
+it and a click builds it whole. One log is now eight slabs, so a first shelter takes 32 logs instead of 256. The tutorial leads to that
+shelter in four short steps, counts the walls and the roof, and outlines the sides of the bed that are still open. Choosing a block
+in the bottom bar no longer takes the tool or weapon out of your hand.
+
 **No macOS build.** Releases ship Linux and Windows only.
 
 ## v0.4.0

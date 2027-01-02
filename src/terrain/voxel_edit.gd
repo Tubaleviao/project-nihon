@@ -19,6 +19,7 @@ const VoxelShape := preload("res://src/terrain/voxel_shape.gd")
 const VoxelRunsRef := preload("res://src/terrain/voxel_runs.gd")
 const RoadLaying := preload("res://src/roads/road_laying.gd")
 const RoadRules := preload("res://src/roads/road_rules.gd")
+const BuildPlacement := preload("res://src/terrain/build_placement.gd")
 
 var s: Node
 ## Phase 300 — the brush dig (`VoxelDig`). Off (the default of a bare slice, which the tests build), every dig is the
@@ -28,6 +29,8 @@ var _dig: RefCounted
 var _shape: RefCounted
 ## Phase 235 — laying a road (`RoadLaying`): the shovel's `pave` work, beside the ground ops.
 var _roads: RefCounted
+## Phase 402 — placing a block or a piece (`BuildPlacement`): one answer for the ghost and the host.
+var _place: RefCounted
 var brush_enabled := false
 ## Phase 301 — tile key -> filled spans while a brush op classifies its cells (`fill_spans_of`), else null.
 var _fill_memo: Variant = null
@@ -44,6 +47,7 @@ func _init(slice: Node) -> void:
 	_dig = VoxelDig.new(slice, self)
 	_shape = VoxelShape.new(slice, self, _dig)
 	_roads = RoadLaying.new(slice, self)
+	_place = BuildPlacement.new(slice, self)
 
 func mine_block(world_pos: Vector3, normal: Vector3 = Vector3.UP, player_id: String = "", exact: Dictionary = {}) -> Dictionary:
 	var aim := boulder_aim(world_pos, normal, exact)   # Phase 368: a hit on a boulder's drawn edge is the boulder
@@ -335,8 +339,8 @@ func _vein_from_id(id: String) -> Dictionary:
 	return vein if not vein.is_empty() and str(vein["id"]) == id else {}
 
 ## Add one STEP_HEIGHT of the selected material on the column under world_pos.
-## Consumes the material from the inventory. Returns true on success; false if no
-## material is selected, the cell is already solid, or the build cap is reached.
+## Consumes the material from the inventory. Returns true on success; a refusal is told to the actor
+## (`BuildPlacement.place_refusal`, Phase 402) and spends nothing.
 ##
 ## Phase 42 review — `material` is the ACTOR's selection and `player_id` the actor:
 ## `""` for either means "this machine's own" (its `_place_material`, its pack), and
@@ -346,80 +350,7 @@ func _vein_from_id(id: String) -> Dictionary:
 ## the actor's own pack — so a peer can only ever place what it actually holds. Both
 ## are checked BEFORE the debit and the edit (the atomic-refusal rule).
 func place_block(world_pos: Vector3, normal: Vector3, material: String = "", player_id: String = "", exact: Dictionary = {}) -> bool:
-	# `_place_material` is THIS machine's selection, so only the local actor may fall back
-	# to it: a remote actor that named no material (a client with nothing selected) must
-	# not place whatever the host happens to have selected.
-	if material == "" and s._is_remote_actor(player_id):
-		return false
-	var chosen = material if material != "" else s._place_material
-	if chosen == "" or not GameData.MATERIALS.has(chosen):
-		return false
-
-	# The placement is validated BEFORE anything is spent, so a refused placement
-	# leaves no side effect to roll back.
-	var probe = s._resolve_edit_tile("place", world_pos, normal, exact)
-	var tile: Vector2i = probe["tile"]
-	if TerrainSlice.in_closed_site(probe["xz"]):   # Phase 238
-		return false
-	# Phase 261 — nothing is built on a newcomer ground's centre, so a spawn is never walled in.
-	if s.terrain_slice != null and s.terrain_slice.has_method("get_world_seed") \
-			and NewcomerGrounds.in_claim_zone(int(s.terrain_slice.get_world_seed()), (probe["xz"] as Vector2).x, (probe["xz"] as Vector2).y):
-		GameBus.structure_resolved.emit(player_id, "place", false, "newcomer_ground")
-		return false
-	var runs: Array = s.get_runs_at_tile(tile)
-	var span = s._place_span(runs, world_pos, normal)
-	if span.is_empty():
-		return false
-	# Phase 205 — a block placed against a structure the actor may not edit is refused; otherwise it joins the
-	# touching structure its builder's mode names, or starts one.
-	var plan: Dictionary = {}
-	if s.structures != null:
-		# Phase 212 — whether the host's own column is solid right under the block: what holds it up is read from
-		# the world and the index, never from the message.
-		var supported: bool = s.VoxelRuns.runs_cover_y(runs, float(span["bottom"]) - s.STEP_HEIGHT * 0.5)
-		plan = s.structures.plan_place(player_id, tile, float(span["bottom"]), normal, chosen, supported,
-			_unindexed_ground_mm(tile, runs, float(span["bottom"])))
-		if str(plan["verdict"]) == "refused":
-			# Phase 206 — the builder is told why (a keyed line), not left with a block that never appears.
-			GameBus.structure_resolved.emit(str(plan.get("player_id", player_id)), "place", false, str(plan["reason"]))
-			return false
-
-	var inventory = s.inventory_for(player_id)
-	# Phase 260 — a builder holds an item that can do the fabric's build work (a hammer) to place a block; a station
-	# (a bench) is placed through the station path and needs none. Holding it does not wear it. (Phase 296: by work.)
-	var needed := build_work()
-	if needed != "" and inventory != null and inventory.has_method("held_for_work") and str(inventory.held_for_work(needed)) == "":
-		GameBus.structure_resolved.emit(str(plan.get("player_id", player_id)), "place", false, "%s_required" % needed)
-		return false
-	if inventory != null and inventory.has_method("drop_item"):
-		var cost: Dictionary = _dig.place_cost(player_id, chosen)   # Phase 370: a slab of soil costs its share of an item
-		var need := int(cost["need"])
-		if need > 0 and inventory.has_method("get_item_count") and int(inventory.get_item_count(chosen)) < need:
-			return false
-		# The rest of the item is credited before it leaves the pack, so its hotbar box stays.
-		var before: Dictionary = _dig._remainders_of(player_id)
-		_dig.keep_remainder(player_id, chosen, float(cost["remainder"]))
-		if need > 0 and not inventory.drop_item(chosen, need):
-			_dig._store_remainders(player_id, before)
-			return false
-
-	s._append_edit(tile, { "op": "add", "bottom": span["bottom"], "top": span["top"], "material": chosen })
-	if s.structures != null:
-		s.structures.commit_place(plan)
-	s._mark_dirty(tile)
-	s._settle_note(tile)
-	s._rebuild_chunk_at_tile(tile, _edit_level(player_id))   # Phase 263: ahead of streaming
-	s._push_inventory(player_id)
-
-	var pos := Vector3(probe["xz"].x, float(span["top"]), probe["xz"].y)
-	if s.is_authoritative:
-		WorkSkills.grant(s.player_registry, str(plan.get("player_id", player_id)), WorkSkills.row("build"))   # Phase 207
-	GameBus.block_placed.emit(chosen, pos)
-	GameBus.block_edit_resolved.emit(tile, float(span["top"]))
-	GameBus.block_span_edited.emit(tile, float(span["bottom"]), float(span["top"]))   # #913 review
-	GameBus.block_edit_span.emit(tile, float(span["bottom"]), float(span["top"]))
-	GameBus.block_changed.emit("place", world_pos, normal, chosen)
-	return true
+	return _place.place_block(world_pos, normal, material, player_id, exact)
 
 ## Phase 303 — the host lays the fabric minimum of boulders round a newcomer's spawn: natural-ground fills (Phase 360: round domes of stone, blocky Ferrite)
 ## (`fill` edits of the biome's plain stone, `BouldersRules.stone_material`, Ferrite for the ore share), at most `STEP_HEIGHT` steps over each column's natural
@@ -894,6 +825,8 @@ func _apply_edit(action: String, position: Vector3, normal: Vector3, material: S
 		return _dig.apply_wire(position, normal, material, level)   # Phase 300: the host's brush op
 	if action == "shape":
 		return _shape.apply_wire(position, normal, material, level)   # Phase 301: fill, flatten or smooth
+	if action == BuildPlacement.ACTION:
+		return _place.apply_wire(position, material, level)   # Phase 402: a wall, doorway, floor or roof
 	if action == RoadRules.OP:
 		return _roads.apply_wire(position, normal, material, level)   # Phase 235: one road tile
 	var r = s._resolve_edit_tile(action, position, normal)

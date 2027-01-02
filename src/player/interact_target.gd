@@ -13,7 +13,8 @@ const REACH_M := 3.0
 ## near the player (`{id, pos: Vector3}`); `vehicles` the boats and rafts (`{id, pos: Vector3, aboard: bool}`, `pos`
 ## in the same scene frame as `pos`). A vehicle offers to board, or to disembark when the player is aboard it.
 ## `carcasses` the bodies E can act on (`{id, pos, creature, name_key?}`, Phase 371; bones name their own key, 378).
-static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array = [], carcasses: Array = []) -> Array:
+## `pickups` the dropped items in reach (`{id, pos, item_id, quantity}`, `LootSlice.pickups_in_reach`, Phase 403).
+static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array = [], carcasses: Array = [], pickups: Array = []) -> Array:
 	var out: Array = []
 	for s in stations:
 		if not (s is Dictionary) or not ((s as Dictionary).get("position", null) is Vector3):
@@ -39,6 +40,10 @@ static func gather(pos: Vector3, stations: Array, loose: Array, vehicles: Array 
 	for b: Dictionary in carcasses:
 		out.append({ "kind": "carcass", "id": str(b.get("id", "")), "pos": b["pos"], "name_key": str(b.get("name_key", "interact.skin")),
 			"creature": str(b.get("creature", "")) })
+	for p: Dictionary in pickups:
+		var n := int(p.get("quantity", 1))
+		out.append({ "kind": "pickup", "id": str(p.get("id", "")), "pos": p["pos"], "item": str(p.get("item_id", "")), "quantity": n,
+			"name_key": "interact.pick_up_stack" if n > 1 else "interact.pick_up_item" })
 	return out
 
 ## The angle in radians between `forward` and the direction from `eye` to `at`.

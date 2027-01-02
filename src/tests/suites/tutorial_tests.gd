@@ -20,8 +20,8 @@ const STEP_IDS := [
 	"pick_branch", "pick_stone", "inventory", "hotbar",
 	"crafting", "craft_axe", "chop", "craft_pick", "craft_shovel", "dig", "mine_stone",
 	"technology", "research_carpentry", "craft_bench", "place_bench", "craft_planks",
-	"research_smithing", "craft_forge", "place_forge", "craft_tool", "use_tool",
-	"craft_bed", "place_bed", "craft_hammer", "build_shelter",
+	"research_smithing", "craft_forge", "place_forge", "craft_chest", "place_chest", "store_item", "craft_tool", "use_tool",
+	"craft_bed", "place_bed", "craft_hammer", "hold_hammer", "select_block", "place_wall", "build_shelter",
 	"equip_weapon", "kill", "craft_knife", "harvest",
 	"respawn",
 	"map", "waystone",
@@ -334,7 +334,10 @@ func _test_bare_hands_order() -> void:
 	assert_true(Array(steps[int(at["place_forge"])]["requires"]).has("craft_forge"), "the forge is crafted before it is placed")
 	assert_eq(str(trig.call("craft_bench").get("item", "")), "CarpentryBench", "the first station is the hand-made carpentry bench")
 	assert_true(Array(steps[int(at["chop"])]["requires"]).has("craft_axe"), "chopping requires the stone axe step")
-	assert_true(Array(steps[int(at["build_shelter"])]["requires"]).has("craft_hammer"), "building requires the hammer step")
+	# Phase 402 — the hammer is made, held, a block selected, a wall placed, then the shelter: each step requires the one before.
+	var chain := ["craft_hammer", "hold_hammer", "select_block", "place_wall", "build_shelter"]
+	for i in range(1, chain.size()):
+		assert_true(Array(steps[int(at[chain[i]])]["requires"]).has(chain[i - 1]), "%s requires %s" % [chain[i], chain[i - 1]])
 	assert_true(Array(steps[int(at["harvest"])]["requires"]).has("craft_knife"), "the harvest requires the stone knife step")
 
 

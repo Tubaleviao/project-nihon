@@ -569,7 +569,9 @@ func _test_audit_client_values() -> void:
 		"a structure intent names no owner, clan or structure: the host finds them")
 	var edit_src := FileAccess.get_file_as_string("res://src/terrain/voxel_edit.gd")
 	assert_true(edit_src.contains("s.structures.plan_mine(player_id, tile,"), "a mine's verdict comes from the host's index")
-	assert_true(edit_src.contains("s.structures.plan_place(player_id, tile,"), "and a placement's")
+	var place_src := FileAccess.get_file_as_string("res://src/terrain/build_placement.gd")   # Phase 402: split out of voxel_edit
+	assert_true(place_src.contains("s.structures.plan_place(player_id, c[\"tile\"]") and place_src.contains("s.structures.plan_piece(player_id, list,"),
+		"and a placement's, a slab's or a piece's")
 
 func _test_placement_buffer() -> void:
 	var r := _rig()

@@ -74,12 +74,12 @@ static func unit_cells(material: String) -> float:
 	var vol := float((d.get("overrides", {}) as Dictionary).get(material, d.get("default", SLAB_M3)))
 	return maxf(vol, 1.0e-6) / SLAB_M3
 
-## Phase 370 — whole slabs one item of `material` stands for (1 for rock, ore and wood). Skill XP and research points stay
-## per slab of ground worked, so counting soil by the shovelful changed the items only.
+## Phase 370 — whole slabs one item of `material` stands for (1 for rock and ore, 48 for soil, since Phase 402 8 for a
+## log). Skill XP and research points stay per slab worked, so counting by the shovelful or the log changed the items only.
 static func slabs_per_item(material: String) -> int:
 	return maxi(1, roundi(unit_cells(material)))
 
-## Phase 370 — the slabs of ground worked that a yield of `qty` banked as `banked` stands for. Items of rock, ore and wood
+## Phase 370 — the slabs of ground worked that a yield of `qty` banked as `banked` stands for. Items of rock and ore
 ## are slabs; a loose material counts the `cells` cut (in full when the yield was under one item), less the share lost
 ## to a full pack. Never derived from the items alone: a placed slab's remainder would pay out a whole item's XP.
 static func slabs_worked(material: String, cells: int, qty: int, banked: int) -> int:

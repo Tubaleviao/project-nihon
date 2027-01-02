@@ -212,7 +212,18 @@ func _on_resolved(player_id: String, action: String, ok: bool, reason: String) -
 		GameBus.system_message.emit(key, [InputLabels.action_keys(InputLabels.INTERACT)] if key == "chest.refused.locked" else [], player_id)
 	if ok and action == "use":
 		_let_through(player_id)
+	if ok and action == "put":
+		_tell_stored(player_id)
 	push_view(player_id, ok and action == "use")
+
+## Phase 404 — host: `player_id`'s deposit was accepted. Only their own machine hears of it (its tutorial counts it).
+func _tell_stored(player_id: String) -> void:
+	if player_id == str(root._registry.local_player_id):
+		GameBus.tutorial_event.emit("chest_stored", {})
+		return
+	var peer: int = root._registry.get_peer_id(player_id)
+	if peer != 0:
+		root._networking.send_own_state(peer, { "chest_stored": true })
 
 ## Host: `player_id` was let through the door they used: open it on their machine.
 func _let_through(player_id: String) -> void:
@@ -301,6 +312,8 @@ func view() -> Dictionary:
 func apply_own_view(data: Dictionary) -> void:
 	if data.get("door_open", null) is String:
 		open_door_here(str(data["door_open"]).left(64))
+	if root._is_client and data.get("chest_stored", false) is bool and bool(data.get("chest_stored", false)):
+		GameBus.tutorial_event.emit("chest_stored", {})
 	if not (data.get("chest_view", null) is Dictionary):
 		return
 	_view = _clean_view(data["chest_view"])

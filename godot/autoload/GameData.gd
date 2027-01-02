@@ -401,6 +401,7 @@ const WORLD_SYSTEMS: Dictionary = {
 		"Barber": preload("res://godot/world_systems/barber.tres"),
 		"BedSpawn": preload("res://godot/world_systems/bedspawn.tres"),
 		"Boulders": preload("res://godot/world_systems/boulders.tres"),
+		"BuildPieces": preload("res://godot/world_systems/buildpieces.tres"),
 		"CharacterPortability": preload("res://godot/world_systems/characterportability.tres"),
 		"CharacterRoster": preload("res://godot/world_systems/characterroster.tres"),
 		"ChestsAndDoors": preload("res://godot/world_systems/chestsanddoors.tres"),

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Phase 311 — E is the one interact key. Each frame it finds the target (`InteractTarget`: the interactable in
 ## reach nearest the screen centre, in line of sight), draws an "E" prompt over it with the action's name, and a
-## press of the `interact` action acts on that target and nothing else: pick a loose item up, open a station's
+## press of the `interact` action acts on that target and nothing else: pick a loose or dropped item up (Phase 403), open a station's
 ## window, open a chest or door, skin a carcass (Phase 371); Shift+E picks a lock, Ctrl+E hits it.
 
 const InteractTarget := preload("res://src/player/interact_target.gd")
@@ -16,6 +16,12 @@ var target: Dictionary = {}
 ## `(here: Vector3) -> Array` of the boats and rafts near the player (`{id, pos, aboard}`, scene frame); wired by
 ## VehicleWiring (Phase 234). Unset, no vehicle is offered.
 var vehicles_near: Callable = Callable()
+## `(here: Vector3, reach: float) -> Array` of the dropped items E can take (LootWiring, Phase 403). Unset, none is offered.
+var pickups_near: Callable = Callable()
+## Dropped items asked for and not yet gone (id -> ticks ms): left out of the targets for ASKED_MS, so the next press takes
+## the next item instead of asking for the same one again while the host answers.
+var _asked: Dictionary = {}
+const ASKED_MS := 700
 ## `() -> bool`: the farming the interact key does here (FarmingWiring, Phase 338); false when there is none.
 var farm_use: Callable = Callable()
 var _prompt: Label = null
@@ -36,6 +42,8 @@ static func prompt_text(c: Dictionary) -> String:
 	if c.is_empty():
 		return ""
 	var args: Array = [I18n.content("creature", str(c["creature"]))] if c.has("creature") else []
+	if c.has("item"):
+		args = [I18n.content("item", str(c["item"])), int(c.get("quantity", 1))]
 	return "[%s]\n%s" % [InputLabels.action_keys(InputLabels.INTERACT), I18n.t(str(c.get("name_key", "")), args)]
 
 ## Phase 371 — the uncarried bodies in harvest reach of `here` with something left to take, as `InteractTarget.gather`
@@ -85,7 +93,7 @@ func refresh(player: Node, loose_slice: Node, visible_ok: bool) -> void:
 				loose.append({ "id": str(it["id"]), "pos": Vector3(xz.x, (here.y if is_nan(h) else h) + 0.3, xz.y) })
 		var vehicles: Array = vehicles_near.call(here) if vehicles_near.is_valid() else []
 		var cands := InteractTarget.gather(here, player.station_slice.get_all_stations(), loose, vehicles,
-			bodies_near(player.carcass_slice, here, player.carrying, player.inventory_slice))
+			bodies_near(player.carcass_slice, here, player.carrying, player.inventory_slice), drops_near(here))
 		var eye: Vector3 = cam.global_position - origin
 		var fwd: Vector3 = -cam.global_transform.basis.z
 		var body: RID = player._body.get_rid() if player._body != null else RID()
@@ -121,8 +129,24 @@ func handle(event: InputEvent, alive: bool) -> bool:
 		return false
 	if target.is_empty():
 		return false   # Phase 322: nothing here to act on; the player may cast a held rod
+	if str(target.get("kind", "")) == "pickup" and not _is_chord(event):
+		var id := str(target["id"])
+		if _asked.has(id):
+			return true   # one request per item: the target moves on at the next refresh
+		_asked[id] = Time.get_ticks_msec()
 	act(target, event.shift_pressed, event.ctrl_pressed)
 	return true
+
+## The dropped items in the loose items' reach of `here` that were not asked for a moment ago.
+func drops_near(here: Vector3) -> Array:
+	if not pickups_near.is_valid():
+		return []
+	var now := Time.get_ticks_msec()
+	for id: String in _asked.keys():
+		if now - int(_asked[id]) > ASKED_MS:
+			_asked.erase(id)
+	return (pickups_near.call(here, float(NewcomerGrounds.rule()["pickReachMetres"])) as Array).filter(
+		func(p: Dictionary) -> bool: return not _asked.has(str(p["id"])))
 
 ## Do `t`'s action: pick up, open, or (Shift / Ctrl on a chest or door) pick its lock or hit it.
 static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
@@ -130,6 +154,9 @@ static func act(t: Dictionary, shift: bool, ctrl: bool) -> void:
 		"loose":
 			if not shift and not ctrl:
 				GameBus.loose_pick_requested.emit(str(t["id"]), "")
+		"pickup":
+			if not shift and not ctrl:
+				GameBus.pickup_requested.emit(str(t["id"]))   # Phase 403: the click's own path; the host checks it
 		"station":
 			if not shift and not ctrl:
 				GameBus.station_window_requested.emit(str(t["id"]))

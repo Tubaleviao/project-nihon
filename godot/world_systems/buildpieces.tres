@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://godot/world_systems/buildpieces.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = ""
+pieces = {"block":{"kind":"block","width":1,"depth":1,"steps":1},"wall":{"kind":"wall","width":4,"depth":1,"steps":20,"fillDown":8},"doorway":{"kind":"wall","width":4,"depth":1,"steps":20,"fillDown":8,"opening":{"from":1,"width":2,"steps":16}},"floor":{"kind":"floor","width":4,"depth":4,"steps":1},"roof":{"kind":"roof","width":4,"depth":4,"steps":1}}
+maxCells = 128
+minGapMs = 150
+playerFit = {"width":0.5,"height":1.8,"clearance":0.1}
+shelter = {"material":"Thornwood","maxItems":40,"pieces":{"wall":3,"roof":1}}
+description = "The pieces a builder places with one click: a slab, a wall, a doorway, a floor and a roof, each a box of slabs turned in quarter turns. A wall fills down to uneven ground. The host works the cells out and places all of them or none."
+tags = ["world-system"]

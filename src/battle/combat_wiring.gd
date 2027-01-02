@@ -188,6 +188,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.creature_died, on_creature_died)
 	connect_bus(GameBus.gesture_intent, _on_gesture_intent)
 	connect_bus(GameBus.block_place_requested, _on_place_requested)   # #726
+	connect_bus(GameBus.block_piece_requested, _on_piece_requested)   # Phase 402
 	connect_bus(GameBus.creature_respawned, _on_creature_gone_pending)
 	connect_bus(GameBus.creature_despawned, _on_creature_despawned_xp)
 	if root._quit_after_boot:   # #747: the CI boot asserts the boot tail fires no combat round (#711)
@@ -407,6 +408,9 @@ func _on_gesture_intent(_gesture_id: String, player_id: String) -> void:
 ## #726 — placing a block is another action, like mining: it cancels the swing's pending hit. The request names the
 ## builder (`block_placed` does not), and the host sees it whether or not the placement then goes through.
 func _on_place_requested(_position: Vector3, _normal: Vector3, player_id: String, _material: String, _exact: Dictionary) -> void:
+	cancel_pending_swing(player_id)
+
+func _on_piece_requested(_piece: String, _rotation: int, _position: Vector3, player_id: String, _exact: Dictionary) -> void:
 	cancel_pending_swing(player_id)
 
 ## Drop a departed player's swing clock (called from the peer-left path).

@@ -10,6 +10,8 @@ Reads each item's ``shape`` (archetype + material per named part) from the gener
   camera 30 degrees down and 45 degrees around, one sun from the top left with one highlight and
   one shadow band, transparent background, 128x128 with a z-buffer, downsampled to 32x32 by block
   mode (a palette snap), plus a 1 px outline in the darkest value of the dominant part;
+* the same kind of model for every material and harvest output, which have an icon of their own
+  (``gen_holdable_icons.py``) and no fabric shape: ``drop_models.py`` draws them (Phase 403);
 * ``assets/models/items/shapes.lock.json`` - a hash of each item's shape and palette inputs, and
   each archetype's bounds, which the suite and ``--check`` read.
 
@@ -633,7 +635,8 @@ def build_glb(built, grip=(0, 0, 0)) -> bytes:
         }, blob)
     positions, normals, colors, indices = [], [], [], []
     for _part, material, tris in built:
-        rgba = bytes([_linear_byte(c) for c in MATERIAL_COLORS[material]] + [255])
+        # A material or harvest output names its colour itself (drop_models.py); an item part names a material.
+        rgba = bytes([_linear_byte(c) for c in (material if isinstance(material, tuple) else MATERIAL_COLORS[material])] + [255])
         for a, b, c in tris:
             n = _norm(_cross(_sub(b, a), _sub(c, a)))
             for p in (a, b, c):
@@ -813,6 +816,11 @@ def _grip_point(shape: dict) -> tuple:
     return tuple(_r5(v * shape.get("scale", 1)) for v in shape.get("grip", {}).get("at", (0, 0, 0)))
 
 
+def drop_ids() -> list:
+    """Every material and harvest output, sorted: what `drop_models.py` draws."""
+    return sorted(_other_holdables())
+
+
 def outputs(items: dict) -> dict:
     """relative path -> bytes for every generated file."""
     _validate(items)
@@ -827,6 +835,13 @@ def outputs(items: dict) -> dict:
             for n in range(1, VARIANTS + 1):
                 files[MODEL_DIR / f"{item_id}_v{n}.glb.raw"] = files[MODEL_DIR / f"{item_id}.glb.raw"]
         files[ICON_DIR / f"{item_id}.png.raw"] = render_icon(built)
+    import drop_models   # it builds from this module's primitives, so it is imported late
+    for drop_id in drop_ids():
+        built = drop_models.build(drop_id)
+        tris = sum(len(t) for _, _, t in built)
+        if tris > MAX_TRIS:
+            sys.exit(f"{drop_id}: {tris} tris, budget is {MAX_TRIS}")
+        files[MODEL_DIR / f"{drop_id}.glb.raw"] = build_glb(built)
     files[MODEL_DIR / LOCK_NAME] = (json.dumps(lock_data(items), indent=2) + "\n").encode()
     return files
 
@@ -837,7 +852,7 @@ def manifest_text(items: dict, root: Path) -> str:
     for item_id in sorted(items):
         key = f"models/items/{item_id}.glb.raw"
         meshes[key] = key
-    for vid in variant_ids(items):
+    for vid in variant_ids(items) + drop_ids():
         key = f"models/items/{vid}.glb.raw"
         meshes[key] = key
     manifest["meshes"] = meshes
@@ -845,7 +860,8 @@ def manifest_text(items: dict, root: Path) -> str:
 
 
 def _other_holdables() -> set:
-    """Materials and harvest outputs: their icons share this directory but come from gen_holdable_icons.py."""
+    """Materials and harvest outputs: their icons share this directory but come from gen_holdable_icons.py,
+    and their models from drop_models.py."""
     return {i for i, k in holdables.holdable_kinds().items() if k != "item"}
 
 
@@ -856,7 +872,7 @@ def write(items: dict, root: Path) -> None:
         path.write_bytes(data)
     if (root / MANIFEST).exists():
         (root / MANIFEST).write_text(manifest_text(items, root))
-    keep = {f"{i}.glb.raw" for i in items} | {f"{v}.glb.raw" for v in variant_ids(items)} | {LOCK_NAME}
+    keep = {f"{i}.glb.raw" for i in items} | {f"{v}.glb.raw" for v in variant_ids(items) + drop_ids()} | {LOCK_NAME}
     for stale in (root / MODEL_DIR).glob("*.glb.raw"):
         if stale.name not in keep:
             stale.unlink()
@@ -864,7 +880,7 @@ def write(items: dict, root: Path) -> None:
     for stale in (root / ICON_DIR).glob("*.png.raw"):
         if stale.name not in keep:
             stale.unlink()
-    print(f"wrote {len(items)} item models and icons under {root}")
+    print(f"wrote {len(items)} item models and icons and {len(drop_ids())} material and harvest models under {root}")
 
 
 def check(items: dict) -> int:
@@ -886,13 +902,13 @@ def check(items: dict) -> int:
             problems.append(f"{rel} differs from the generator output")
     for d, suffix in ((MODEL_DIR, ".glb.raw"), (ICON_DIR, ".png.raw")):
         for f in sorted((ROOT / d).glob("*" + suffix)):
-            if f.name[: -len(suffix)] not in items and not (suffix == ".glb.raw" and f.name[: -len(suffix)] in variant_ids(items)) and not (suffix == ".png.raw" and f.name[: -len(suffix)] in _other_holdables()):
+            if f.name[: -len(suffix)] not in items and not (suffix == ".glb.raw" and f.name[: -len(suffix)] in variant_ids(items) + drop_ids()) and not (suffix == ".png.raw" and f.name[: -len(suffix)] in _other_holdables()):
                 problems.append(f"orphan {d / f.name}: not an item")
     manifest = json.loads((ROOT / MANIFEST).read_text())
     for i in items:
         if f"models/items/{i}.glb.raw" not in manifest["meshes"]:
             problems.append(f"{MANIFEST} does not list the {i} model")
-    for v in variant_ids(items):
+    for v in variant_ids(items) + drop_ids():
         if f"models/items/{v}.glb.raw" not in manifest["meshes"]:
             problems.append(f"{MANIFEST} does not list the {v} model")
     for p in problems:

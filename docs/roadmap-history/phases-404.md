@@ -1,10 +1,25 @@
-# Phase 404 — The chest in the tutorial, right after the forge
+# Roadmap history — Phase 404
+
+## Phase 404 — The chest in the tutorial, right after the forge
 
 Owner's playtest, 2026-12-29: the chest is a very important item and the tutorial never mentions it. It goes right after the
 forge.
 
 A chest is made by hand from 8 thornwood planks and 1 ferrite ingot (`RecipeChest`, unlocked by Basic Carpentry). The ingot
 is smelted at the forge, so the first moment a player can make one is when the forge stands.
+
+**Built (2026-12-31).**
+
+- **Steps** `craft_chest`, `place_chest` and `store_item` in `fabric/gameplay/tutorial.js`, between `place_forge` and `craft_tool`. No
+  later step requires them.
+- **Trigger `chest_stored`** (no params). `ChestWiring` raises it when the host resolves a `put` as accepted: on the host's own
+  bus for its own player, and as one `chest_stored` flag in that peer's own state for a client. Nobody else is told.
+- **Facts:** `TutorialWiring.facts_of` lists the items the placed stations were made from (`placed`), and
+  `TutorialRules.facts_complete` counts them as crafted. A bench or forge that stands passes its craft step the same way.
+- **Gates:** `tutorial_chest_tests.gd`, two new cases in `tools/check_tutorial.js`, the harness step `chest_stored`
+  (`net_harness_chest.gd`), and the bot's tutorial step, which crafts, places, opens and fills the chest.
+- **Split for the line cap:** the bot's tutorial step moved to `playtest_tutorial.gd`, and the harness's settlement steps to
+  `net_harness_settlement.gd`.
 
 ## Tasks
 

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:211474b264d5267152053e214512a9da0a79f84ef05ada83fff9a1c5a667487a",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -54366,7 +54366,9 @@
                 "Grass": 1.5,
                 "Soil": 1.5,
                 "Sand": 1.5,
-                "Snow": 1.5
+                "Snow": 1.5,
+                "Thornwood": 0.25,
+                "Duskfiber": 0.25
               }
             }
           },
@@ -54389,6 +54391,121 @@
               "pick": {
                 "novice": 17,
                 "cap": 453
+              }
+            }
+          }
+        },
+        "relations": {},
+        "behaviors": {},
+        "pii": [],
+        "gdpr": {}
+      },
+      "BuildPieces": {
+        "name": "BuildPieces",
+        "tags": [
+          "world-system"
+        ],
+        "description": "The pieces a builder places with one click: a slab, a wall, a doorway, a floor and a roof, each a box of slabs turned in quarter turns. A wall fills down to uneven ground. The host works the cells out and places all of them or none.",
+        "goal": "A wall is one click and its shape is seen before it is built (Phase 402)",
+        "fields": {
+          "id": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "primaryKey": true,
+            "pii": false
+          },
+          "pieces": {
+            "name": "pieces",
+            "type": "json",
+            "description": "{ <piece>: { kind: block|wall|floor|roof, width and depth (tiles), steps (slabs), opening?: { from, width, steps }, fillDown?: slabs } }, in the order the piece key cycles them",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "block": {
+                "kind": "block",
+                "width": 1,
+                "depth": 1,
+                "steps": 1
+              },
+              "wall": {
+                "kind": "wall",
+                "width": 4,
+                "depth": 1,
+                "steps": 20,
+                "fillDown": 8
+              },
+              "doorway": {
+                "kind": "wall",
+                "width": 4,
+                "depth": 1,
+                "steps": 20,
+                "fillDown": 8,
+                "opening": {
+                  "from": 1,
+                  "width": 2,
+                  "steps": 16
+                }
+              },
+              "floor": {
+                "kind": "floor",
+                "width": 4,
+                "depth": 4,
+                "steps": 1
+              },
+              "roof": {
+                "kind": "roof",
+                "width": 4,
+                "depth": 4,
+                "steps": 1
+              }
+            }
+          },
+          "maxCells": {
+            "name": "maxCells",
+            "type": "integer",
+            "description": "Most slabs any piece may take, its fill down to uneven ground included",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 128
+          },
+          "minGapMs": {
+            "name": "minGapMs",
+            "type": "integer",
+            "description": "Least milliseconds between two pieces the host takes from one player",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": 150
+          },
+          "playerFit": {
+            "name": "playerFit",
+            "type": "json",
+            "description": "The player body a doorway must let through, and the room round it, in metres",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "width": 0.5,
+              "height": 1.8,
+              "clearance": 0.1
+            }
+          },
+          "shelter": {
+            "name": "shelter",
+            "type": "json",
+            "description": "What the first shelter may cost at most: { material, maxItems, pieces: { <piece>: count } }",
+            "nullable": false,
+            "primaryKey": false,
+            "pii": false,
+            "defaultValue": {
+              "material": "Thornwood",
+              "maxItems": 40,
+              "pieces": {
+                "wall": 3,
+                "roof": 1
               }
             }
           }
@@ -69249,6 +69366,48 @@
                 }
               },
               {
+                "id": "craft_chest",
+                "chapter": "first_stations",
+                "inputs": [
+                  "window:crafting"
+                ],
+                "requires": [
+                  "place_forge",
+                  "mine_stone"
+                ],
+                "trigger": {
+                  "kind": "item_crafted",
+                  "item": "Chest"
+                }
+              },
+              {
+                "id": "place_chest",
+                "chapter": "first_stations",
+                "inputs": [
+                  "station"
+                ],
+                "requires": [
+                  "craft_chest"
+                ],
+                "trigger": {
+                  "kind": "station_placed",
+                  "type": "chest"
+                }
+              },
+              {
+                "id": "store_item",
+                "chapter": "first_stations",
+                "inputs": [
+                  "interact"
+                ],
+                "requires": [
+                  "place_chest"
+                ],
+                "trigger": {
+                  "kind": "chest_stored"
+                }
+              },
+              {
                 "id": "craft_tool",
                 "chapter": "first_stations",
                 "inputs": [],
@@ -69314,15 +69473,59 @@
                 }
               },
               {
-                "id": "build_shelter",
+                "id": "hold_hammer",
                 "chapter": "shelter",
                 "inputs": [
-                  "next_block",
-                  "place"
+                  "hotbar_use"
                 ],
                 "requires": [
                   "place_bed",
                   "craft_hammer"
+                ],
+                "trigger": {
+                  "kind": "tool_held",
+                  "work": "build"
+                }
+              },
+              {
+                "id": "select_block",
+                "chapter": "shelter",
+                "inputs": [
+                  "hotbar_use"
+                ],
+                "requires": [
+                  "hold_hammer"
+                ],
+                "trigger": {
+                  "kind": "block_selected"
+                }
+              },
+              {
+                "id": "place_wall",
+                "chapter": "shelter",
+                "inputs": [
+                  "build",
+                  "build_piece",
+                  "build_turn"
+                ],
+                "requires": [
+                  "select_block"
+                ],
+                "trigger": {
+                  "kind": "piece_placed",
+                  "pieceKind": "wall"
+                }
+              },
+              {
+                "id": "build_shelter",
+                "chapter": "shelter",
+                "inputs": [
+                  "build",
+                  "build_piece",
+                  "build_turn"
+                ],
+                "requires": [
+                  "place_wall"
                 ],
                 "trigger": {
                   "kind": "shelter_complete"
@@ -69599,7 +69802,19 @@
               },
               "chat_sent": {},
               "project_started": {},
-              "project_contributed": {}
+              "project_contributed": {},
+              "chest_stored": {},
+              "tool_held": {
+                "required": [
+                  "work"
+                ]
+              },
+              "block_selected": {},
+              "piece_placed": {
+                "required": [
+                  "pieceKind"
+                ]
+              }
             }
           },
           "inputActions": {
@@ -69621,6 +69836,9 @@
               "mine",
               "shovel_mode",
               "place",
+              "build",
+              "build_piece",
+              "build_turn",
               "next_block",
               "station",
               "tame",

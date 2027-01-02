@@ -59,6 +59,10 @@ static func event_completes(step: Dictionary, kind: String, params: Dictionary) 
 			return str(params.get("slot", "")) == str(t["slot"])
 		"technology_researched":
 			return str(params.get("technology", "")) == str(t["technology"])
+		"tool_held":
+			return str(params.get("work", "")) == str(t["work"])
+		"piece_placed":
+			return str(params.get("pieceKind", "")) == str(t["pieceKind"])
 	return true
 
 static func _subject_matches(t: Dictionary, params: Dictionary) -> bool:
@@ -93,16 +97,19 @@ static func chapter_done(state: Dictionary, chapter: String, table: Array = []) 
 ## one list (the suite checks).
 const FACT_KINDS := [
 	"item_gathered", "item_crafted", "station_placed", "bed_placed", "shelter_complete", "item_equipped",
-	"waystone_discovered", "skill_tier_up", "technology_researched",
+	"waystone_discovered", "skill_tier_up", "technology_researched", "tool_held", "block_selected", "piece_placed",
 ]
 const EVENT_ONLY_KINDS := [
 	"moved_metres", "camera_turned", "jumped", "window_opened", "hotbar_bound", "creature_killed",
 	"carcass_harvested", "respawned", "chat_sent", "project_started", "project_contributed",
+	"chest_stored",
 ]
 
 ## True when what the player already has satisfies `step` without the event: `facts` is
-## `{ items: { key: count }, tags: { key: [tag…] }, stations: [type…], bed: bool, shelter: bool, slots: [slot…],
-## technologies: [key…], waystones: bool, tier_up: bool }`. Only the FACT_KINDS are checked; an event-only step is
+## `{ items: { key: count }, tags: { key: [tag…] }, stations: [type…], placed: [item…] (the items those stations were
+## placed from, Phase 404: what stands was crafted), bed: bool, shelter: bool, slots: [slot…],
+## technologies: [key…], waystones: bool, tier_up: bool, works: [work…] (what the item in the hand can do), block: bool (a
+## block's box is selected), pieces: [piece kind…] (what a player built by the bed) }`. Only the FACT_KINDS are checked; an event-only step is
 ## never met by facts.
 static func facts_complete(step: Dictionary, facts: Dictionary) -> bool:
 	var t: Dictionary = step["trigger"]
@@ -119,6 +126,9 @@ static func facts_complete(step: Dictionary, facts: Dictionary) -> bool:
 			for key in items:
 				if int(items[key]) > 0 and _subject_matches(t, { "item": str(key), "tags": tags.get(key, []) }):
 					return true
+			for key in facts.get("placed", []):
+				if _subject_matches(t, { "item": str(key), "tags": tags.get(key, []) }):
+					return true
 		"station_placed":
 			return (facts.get("stations", []) as Array).has(str(t["type"]))
 		"bed_placed":
@@ -133,7 +143,26 @@ static func facts_complete(step: Dictionary, facts: Dictionary) -> bool:
 			return bool(facts.get("tier_up", false))
 		"technology_researched":
 			return (facts.get("technologies", []) as Array).has(str(t["technology"]))
+		"tool_held":
+			return (facts.get("works", []) as Array).has(str(t["work"]))
+		"block_selected":
+			return bool(facts.get("block", false))
+		"piece_placed":
+			return (facts.get("pieces", []) as Array).has(str(t["pieceKind"]))
 	return false
+
+## Phase 402 — the steps a saved tutorial has behind it without knowing: every step a done one requires that is neither
+## done nor dismissed (steps the fabric added before one the player had finished). In fabric order.
+static func implied_ids(state: Dictionary, table: Array = []) -> Array:
+	var tbl: Array = table if not table.is_empty() else steps()
+	var behind := {}
+	for i in range(tbl.size() - 1, -1, -1):   # a step requires only earlier ones
+		var id := str(tbl[i]["id"])
+		if behind.has(id) or _has(state.get("done"), id):
+			for r in tbl[i]["requires"]:
+				behind[str(r)] = true
+	return tbl.map(func(s: Dictionary) -> String: return str(s["id"])).filter(func(id: String) -> bool:
+		return behind.has(id) and not _has(state.get("done"), id) and not _has(state.get("dismissed"), id))
 
 ## Phase 369 — the eligible steps `facts` already meet, then the steps that become eligible once those are done and
 ## are met too, and so on: the run of met steps a player passes in one go. In the order they are passed; `state` is

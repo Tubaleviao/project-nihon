@@ -47,19 +47,23 @@ static func has_roof(bed: Vector3, runs_at: Callable, r: Dictionary) -> bool:
 
 ## How many of the four sides are closed (0..4).
 static func closed_sides(bed: Vector3, runs_at: Callable, r: Dictionary) -> int:
+	return SIDES.filter(func(dir: Vector2i) -> bool: return is_side_closed(bed, runs_at, r, dir)).size()
+
+## Whether the side `dir` of the bed is closed; `built` (Phase 402) counts only what a player placed, not a hillside.
+static func is_side_closed(bed: Vector3, runs_at: Callable, r: Dictionary, dir: Vector2i, built: bool = false) -> bool:
 	var origin := tile_of(bed)
 	var steps := maxi(1, ceili(float(r.get("sideReachMetres", 0.0)) / VoxelConsts.TILE_SIZE - EPS))
 	var wall_y := bed.y + float(r.get("wallCheckMetres", 0.0))
-	var closed := 0
-	for dir in SIDES:
-		for i in range(1, steps + 1):
-			if _solid_at(runs_at.call(origin + dir * i), wall_y):
-				closed += 1
-				break
-	return closed
-
-static func _solid_at(runs: Array, y: float) -> bool:
-	for run in runs:
-		if float(run["bottom"]) <= y and float(run["top"]) >= y:
-			return true
+	for i in range(1, steps + 1):
+		for run in runs_at.call(origin + dir * i):
+			if float(run["bottom"]) <= wall_y and float(run["top"]) >= wall_y and (not built or str(run.get("material", "")) != ""):
+				return true
 	return false
+
+## Phase 402 — what the shelter still needs, for the tutorial's checklist: `{ walls, need, roof, open }`, `walls` the closed
+## sides counted up to the `need`ed ones and `open` the sides still open.
+static func checklist(bed: Vector3, runs_at: Callable, shelter: Dictionary = {}) -> Dictionary:
+	var r := shelter if not shelter.is_empty() else rules()
+	var need := int(r.get("minClosedSides", 4))
+	var open := SIDES.filter(func(dir: Vector2i) -> bool: return not is_side_closed(bed, runs_at, r, dir))
+	return { "walls": mini(SIDES.size() - open.size(), need), "need": need, "roof": has_roof(bed, runs_at, r), "open": open }
