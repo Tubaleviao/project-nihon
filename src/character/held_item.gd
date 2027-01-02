@@ -3,6 +3,7 @@ extends RefCounted
 ## that attaches the held item's mesh to `socket_weapon_r`. `sl` is the owning CharacterSlice.
 
 const StationRules := preload("res://src/world/station_rules.gd")
+const HoldablesData := preload("res://src/inventory/holdables.gd")   # by path: a boot with no import has no global classes
 const SKILL_PREFIX := "skill:"
 ## The longest item id a held-item packet may carry.
 const MAX_ID_CHARS := 64
@@ -123,7 +124,7 @@ func _show_hand(instance_id: String, item_id: String, chosen: bool) -> bool:
 		var forward: float = sl._socket_offset(rig, SOCKET, props).z
 		grip = { "pos": Vector3(0.0, 0.0, forward) - mesh.get_aabb().get_center() * s, "rot": Vector3.ZERO }
 	var in_palm: Vector3 = grip["pos"]
-	if model != null and not carried and not GameData.ITEMS.has(shown) and Holdables.ids().has(shown):
+	if model != null and not carried and not GameData.ITEMS.has(shown) and HoldablesData.ids().has(shown):
 		# Phase 403 — a log, a hide, a heap of soil has a ground model and no grip: held by its middle, at a hand's size.
 		var size := mesh.get_aabb().size
 		var k := minf(1.0, HELD_STACK_M / maxf(size.x, maxf(size.y, size.z)))

@@ -2,6 +2,7 @@ extends "res://src/tests/test_support.gd"
 ## Phase 403 — dropped items look like what they are, and E picks them up: the model each drop is drawn with, its size and
 ## seat, the fallback card, the marker, the shared multimeshes, and the interact key's target, prompt and request.
 
+const HoldablesData := preload("res://src/inventory/holdables.gd")
 const PickupVisuals := preload("res://src/loot/pickup_visuals.gd")
 const LootWiring := preload("res://src/loot/loot_wiring.gd")
 const InteractInput := preload("res://src/player/interact_input.gd")
@@ -30,7 +31,7 @@ func _loot() -> LootSlice:
 	return l
 
 func _test_models_exist() -> void:
-	var ids := Holdables.ids()
+	var ids := HoldablesData.ids()
 	assert_true(ids.size() > 140, "the audit covers items, materials and harvest outputs (%d)" % ids.size())
 	var missing: Array = []
 	for id: String in ids:
@@ -41,12 +42,12 @@ func _test_models_exist() -> void:
 
 func _test_own_model() -> void:
 	var l := _loot()
-	for id: String in Holdables.ids():
+	for id: String in HoldablesData.ids():
 		l.spawn_pickup(id, 1, Vector3.ZERO)
 	l.visuals.flush()
 	var drawn := l.visuals.drawn()
 	var wrong: Array = []
-	for id: String in Holdables.ids():
+	for id: String in HoldablesData.ids():
 		var mm: MultiMesh = drawn.get(id, null)
 		if mm == null or mm.mesh != PickupVisuals.model_of(id) or mm.mesh is BoxMesh or mm.instance_count != 1:
 			wrong.append(id)
@@ -78,7 +79,7 @@ func _test_card() -> void:
 
 func _test_size_and_seat() -> void:
 	var bad: Array = []
-	for id: String in Holdables.ids():
+	for id: String in HoldablesData.ids():
 		for pid: String in ["pickup_0", "pickup_17"]:
 			var mesh := PickupVisuals.mesh_of(id)
 			var size := mesh.get_aabb().size * PickupVisuals.fit_scale(mesh.get_aabb())
