@@ -289,9 +289,11 @@ func _sync() -> void:
 	_apply_view()
 	if root._networking == null:
 		return
-	for pid: String in _players:
+	for pid: String in _players.keys():
 		var peer: int = root._registry.get_peer_id(pid)
-		if peer == 0:
+		if peer == 0:   # gone: a return rejoins
+			_players.erase(pid)
+			_told.erase(pid)
 			continue
 		var theirs := view_for(pid)
 		var sig := theirs.hash()

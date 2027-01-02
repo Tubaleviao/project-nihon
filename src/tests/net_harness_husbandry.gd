@@ -39,8 +39,9 @@ func _host(h: Node) -> void:
 		return p
 	pack.add_item("Marrowroot", 2)
 	h._root._station_wiring.push_inventory(pid)
-	var born: bool = await h._await_until(func() -> bool: return w.records.size() >= 3, h._step_timeout() * 5.0)
-	await h._await_settle(2.0 * h._time_scale)   # the client sees the young one small before the clock moves
+	var born: bool = await h._await_until(func() -> bool:
+		return w.records.keys().any(func(id: String) -> bool: return id.begins_with("creature_young")), h._step_timeout() * 5.0)
+	await h._await_settle(4.0 * h._time_scale)   # the client sees the young one small before the clock moves
 	h._root._clock.time_days += ADVANCE_DAYS
 	h._root._networking.broadcast_world_clock(h._root._clock.time_days)
 	var gave: bool = born and await h._await_until(func() -> bool:
