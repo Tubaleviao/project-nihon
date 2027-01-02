@@ -8,23 +8,15 @@ extends RefCounted
 ## without a circular preload.
 
 const I18n := preload("res://src/core/i18n.gd")
+const InputBinds := preload("res://src/ui/input_binds.gd")
 
-## { window, keycode }; Alt is implied. Windows without a row: controls (`?`), gestures (the wheel key) and the
+## Alt is implied; the letter is the `window_<name>` action (`InputBinds`, rebindable since Phase 346). Windows without a row: controls (`?`), gestures (the wheel key) and the
 ## chest (opened by using a chest or door, never by a hotkey).
 const TABLE: Array = [
-	{"window": "attributes", "keycode": KEY_A},
-	{"window": "skills", "keycode": KEY_S},
-	{"window": "inventory", "keycode": KEY_E},
-	{"window": "equipment", "keycode": KEY_Q},
-	{"window": "clan", "keycode": KEY_G},
-	{"window": "crafting", "keycode": KEY_C},
-	{"window": "technology", "keycode": KEY_T},
-	{"window": "market", "keycode": KEY_P},
-	{"window": "proposals", "keycode": KEY_V},
-	{"window": "map", "keycode": KEY_M},
-	{"window": "settlement", "keycode": KEY_L},
-	{"window": "admin", "keycode": KEY_O},
-	{"window": "friends", "keycode": KEY_F},   # Phase 336
+	{"window": "attributes"}, {"window": "skills"}, {"window": "inventory"}, {"window": "equipment"},
+	{"window": "clan"}, {"window": "crafting"}, {"window": "technology"}, {"window": "market"},
+	{"window": "proposals"}, {"window": "map"}, {"window": "settlement"}, {"window": "admin"},
+	{"window": "friends"},   # Phase 336
 ]
 
 ## The window an Alt+key press opens, or "". Matches on `keycode` only (never `unicode`, which holds the Option
@@ -33,7 +25,7 @@ static func window_for(keycode: int, alt: bool, ctrl: bool, meta: bool) -> Strin
 	if not alt or ctrl or meta:
 		return ""
 	for row: Dictionary in TABLE:
-		if int(row["keycode"]) == keycode:
+		if keycode != 0 and keycode_of(str(row["window"])) == keycode:
 			return str(row["window"])
 	return ""
 
@@ -72,10 +64,7 @@ static func walk_down(keycode: int) -> bool:
 
 ## The keycode of a window's shortcut, or 0.
 static func keycode_of(window: String) -> int:
-	for row: Dictionary in TABLE:
-		if str(row["window"]) == window:
-			return int(row["keycode"])
-	return 0
+	return maxi(InputBinds.code_of(InputBinds.WINDOW_PREFIX + window), 0)
 
 ## "Alt+A" for a window with a row, "" otherwise. The modifier label is a catalog key.
 static func label_of(window: String) -> String:
@@ -88,5 +77,7 @@ static func label_of(window: String) -> String:
 static func all_labels() -> String:
 	var parts: PackedStringArray = []
 	for row: Dictionary in TABLE:
-		parts.append(label_of(str(row["window"])))
+		var label := label_of(str(row["window"]))
+		if label != "":
+			parts.append(label)
 	return " · ".join(parts)

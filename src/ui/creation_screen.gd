@@ -171,11 +171,15 @@ func _build() -> void:
 	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(backdrop)
 
+	var page := ScrollContainer.new()   # Phase 349: a large interface scale scrolls the screen instead of cutting it
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(page)
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, OUTER_MARGIN)
-	add_child(margin)
+	page.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	margin.add_child(column)

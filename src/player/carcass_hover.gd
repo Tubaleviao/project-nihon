@@ -105,9 +105,9 @@ static func prompt(carcasses: Node, cid: String, inventory: Node, e_acts: bool =
 	# Phase 371: the catalog holds no key letter; the keys follow the prompt's own arguments.
 	if p[0] == "hud.carcass.harvest":
 		if not e_acts:
-			return I18n.t("hud.carcass.carry", [InputLabels.key_name(InputLabels.CARRY_KEY)])
+			return I18n.t("hud.carcass.carry", [InputLabels.action_keys(InputLabels.CARRY)])
 		args.append(InputLabels.action_keys(InputLabels.INTERACT))
-	args.append(InputLabels.key_name(InputLabels.CARRY_KEY))
+	args.append(InputLabels.action_keys(InputLabels.CARRY))
 	return I18n.t(p[0], args)
 
 ## True unless `item` is durable and every copy is at 0 durability.

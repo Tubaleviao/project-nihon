@@ -16,6 +16,7 @@ extends Control
 ## are what the automated test suite asserts against.
 
 const I18n := preload("res://src/core/i18n.gd")
+const InputLabels := preload("res://src/ui/input_labels.gd")
 const TextFocus := preload("res://src/ui/text_focus.gd")
 const TerrainSlice := preload("res://src/terrain/terrain_slice.gd")
 const BiomeBlend := preload("res://src/terrain/biome_blend.gd")
@@ -445,11 +446,11 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not TextFocus.is_typing():
-		if event.keycode == KEY_MINUS:
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed and not TextFocus.is_typing():
+		if InputLabels.is_press(event, "map_zoom_out"):
 			zoom_out()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_EQUAL or event.keycode == KEY_PLUS:
+		elif InputLabels.is_press(event, "map_zoom_in"):
 			zoom_in()
 			get_viewport().set_input_as_handled()
 

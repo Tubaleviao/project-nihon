@@ -506,7 +506,7 @@ func _test_shovel_mode() -> void:
 		assert_true(I18n.has_key(k), "%s is in the catalog" % k)
 	var legend: Array = preload("res://src/ui/input_labels.gd").controls_rows().filter(func(r) -> bool: return str(r["action"]) == "shovel_mode")
 	assert_eq(legend.size(), 1, "the ? legend has a row for the shovel mode key")
-	assert_eq(str(legend[0]["keys"]) if legend.size() > 0 else "", preload("res://src/ui/input_labels.gd").key_name(ShovelMode.KEY), "naming its key")
+	assert_eq(str(legend[0]["keys"]) if legend.size() > 0 else "", preload("res://src/ui/input_labels.gd").action_keys(ShovelMode.ACTION), "naming its key")
 	# A hold started in a shaping mode is that op's work, and its completion asks for the op.
 	var Hold := preload("res://src/player/work_hold.gd")
 	var hold: Control = Hold.new()

@@ -69,7 +69,7 @@ func _test_round_trip() -> void:
 			"scale_mode": "fsr2", "terrain_quality": "low", "tutorial": false, "mouse_sensitivity": 1.5, "invert_y": true,
 			"camera_shake": false, "hit_stop": false, "fight_bars": false, "fight_numbers": false, "ground_cover": "far",
 			"friend_toasts": false, "xp_sign": false, "gather_lines": false,
-			"character_look": false,
+			"character_look": false, "ui_scale": 1.25, "captions": true, "palette": "tritanopia",
 		}
 		assert_eq(changes.size(), GameSettings.SPEC.size(), "the test changes every setting")
 		var vp := SubViewport.new()
@@ -87,6 +87,10 @@ func _test_round_trip() -> void:
 		assert_true(absf(db.call("Effects") - linear_to_db(0.75)) < 0.01, "effects bus volume applied")
 		assert_true(absf(db.call("Ambience") - linear_to_db(0.4)) < 0.01, "ambience bus volume applied (Phase 275)")
 		assert_true(absf(db.call("UI") - linear_to_db(0.6)) < 0.01, "UI bus volume applied (Phase 275)")
+		assert_eq(float(ProjectSettings.get_setting("nihon/ui/scale")), 1.25, "interface scale applied (Phase 349)")
+		assert_eq(str(ProjectSettings.get_setting("nihon/ui/palette")), "tritanopia", "palette applied")
+		for k in ["nihon/ui/scale", "nihon/ui/palette", "nihon/ui/captions"]:
+			ProjectSettings.set_setting(k, null)
 		assert_eq(Engine.max_fps, 120, "FPS cap applied")
 		assert_false(CharacterMaterial.look_enabled(), "the character outline is off (Phase 405)")
 		assert_eq(int(ProjectSettings.get_setting("nihon/graphics/lod_rings")), 3, "view distance sets the LOD rings")

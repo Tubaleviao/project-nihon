@@ -31,6 +31,7 @@ extends "res://src/core/wiring.gd"
 ## nothing. UI clicks and window sounds are hooked at the shared UI points instead (`Sound`'s button hook,
 ## `UiSlice.open_window` / `close_window`, the pause menu).
 
+const GameSettings := preload("res://src/core/game_settings.gd")
 const SoundEvents := preload("res://src/audio/sound_events.gd")
 const WorkTime := preload("res://src/core/work_time.gd")
 const TerrainWeights := preload("res://src/terrain/terrain_weights.gd")
@@ -96,6 +97,7 @@ static func sound_allowed(is_server: bool, headless: bool) -> bool:
 ## Set `Sound.enabled` for the boot role.
 static func apply_boot_role(is_server: bool, headless: bool) -> void:
 	Sound.enabled = sound_allowed(is_server, headless)
+	Sound.set_captions(not headless and bool(GameSettings.get_value("captions")))   # Phase 349: never on a server or headless
 
 
 ## A booting root (in the tree; `GameRoot._build_and_boot` wires every module before any role boot runs) sets

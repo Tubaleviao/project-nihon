@@ -5,6 +5,7 @@ extends Node3D
 ## no game state. Each label is a billboard `Label3D`; the bar is a row of block characters coloured by the share.
 
 const FightReadout := preload("res://src/battle/fight_readout.gd")
+const UiPalette := preload("res://src/ui/ui_palette.gd")
 const I18n := preload("res://src/core/i18n.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
 
@@ -15,8 +16,6 @@ const BAR_EMPTY := "-"
 const NUMBER_LIFE_SEC := 1.1
 const NUMBER_RISE_M := 1.6
 const BAR_HEIGHT_M := 2.6
-const COLOR_DEALT := Color(1.0, 0.85, 0.2)
-const COLOR_TAKEN := Color(1.0, 0.3, 0.25)
 
 var readout := FightReadout.new()
 ## `(creature_key) -> Vector3` the creature's scene position, or Vector3.INF when it is gone. Set by the wiring.
@@ -37,7 +36,11 @@ static func bar_text(share: float) -> String:
 
 ## The bar's colour: green above half, yellow above a quarter, red below.
 static func bar_color(share: float) -> Color:
-	return Color(0.35, 0.85, 0.3) if share > 0.5 else (Color(0.95, 0.8, 0.2) if share > 0.25 else Color(0.95, 0.3, 0.25))
+	return UiPalette.color("creature_hp_high" if share > 0.5 else ("creature_hp_mid" if share > 0.25 else "creature_hp_low"))
+
+## A floating number as drawn: damage the player takes is marked with "-", so it reads without its colour.
+static func number_text(n: Dictionary) -> String:
+	return str(n["text"]) if n["style"] == FightReadout.STYLE_DEALT else "- " + str(n["text"])
 
 func on_detail(attacker_key: String, defender_key: String, outcome: String, damage: float, hp_share: float) -> void:
 	readout.show_bars = bool(GameSettings.get_value("fight_bars"))
@@ -68,8 +71,8 @@ func _spawn_number(n: Dictionary) -> void:
 	if not at.is_finite():
 		return
 	var l := _label()
-	l.text = str(n["text"])
-	l.modulate = COLOR_DEALT if n["style"] == FightReadout.STYLE_DEALT else COLOR_TAKEN
+	l.text = number_text(n)
+	l.modulate = UiPalette.color("damage_dealt" if n["style"] == FightReadout.STYLE_DEALT else "damage_taken")
 	l.font_size = int(32.0 * float(n["scale"]))
 	l.position = at + Vector3(0.0, 1.4, 0.0)
 	_floating.append({ "label": l, "born": _now(), "from": l.position })

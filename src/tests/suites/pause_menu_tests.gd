@@ -387,15 +387,11 @@ func _test_controls_rows() -> void:
 	_no_focus()
 	var ui := _new_hud_ui()
 	var rows: Array = ui.controls_rows()
+	var panel: Node = _find_node(ui._panels[ui.WINDOW_CONTROLS], "ControlsPanel")   # Phase 346: a row per action
 	for action in InputMap.get_actions():
 		if str(action).begins_with("ui_") or str(action).begins_with("spatial_editor") or str(action).begins_with("pause_menu"):
 			continue
-		var keys: String = preload("res://src/ui/input_labels.gd").action_keys(str(action))
-		var found := false
-		for r in rows:
-			if str(r["keys"]).contains(keys) and keys != "":
-				found = true
-		assert_true(found, "input action %s has a row in the controls window" % action)
+		assert_true(panel != null and panel.rows.has(str(action)), "input action %s has a row in the controls window" % action)
 	for r in rows:
 		assert_true(preload("res://src/ui/input_labels.gd").CATEGORIES.has(str(r["category"])), "row %s has a known category" % r["action"])
 	var win: Control = ui._panels[ui.WINDOW_CONTROLS]

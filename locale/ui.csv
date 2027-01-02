@@ -53,10 +53,10 @@ controls.key.lmb,left mouse button,botão esquerdo do mouse
 controls.row0,Move,Mover
 controls.row1,Jump,Pular
 controls.row10,Next placeable block,Próximo bloco colocável
-controls.row11,"Station item in the hotbar: click places, R turns, B picks up","Estação na barra: clique coloca, R gira, B recolhe"
+controls.row11,"Station item in the hotbar: click places, {0} turns, {1} picks up","Estação na barra: clique coloca, {0} gira, {1} recolhe"
 controls.row12,Tame nearest creature,Domar a criatura mais próxima
 controls.row13,Toggle worn equipment on and off,Mostrar ou ocultar o equipamento vestido
-controls.row14,Windows: Alt + the letter (or click the boxes under your health); Alt+G opens the clan (J no longer does),Janelas: Alt + a letra (ou clique nas caixas sob a sua vida); Alt+G abre o clã (J não abre mais)
+controls.row14,Windows: Alt + the letter (or click the boxes under your health); {0} opens the clan (J no longer does),Janelas: Alt + a letra (ou clique nas caixas sob a sua vida); {0} abre o clã (J não abre mais)
 controls.row15,This panel,Este painel
 controls.row16,Chat and commands (/help),Conversa e comandos (/help)
 controls.row17,"Close the top window, else open the menu","Fechar a janela do topo, senão abrir o menu"
@@ -412,7 +412,7 @@ tool.knife,knife,faca
 tool.bonetool,bone saw,serra de ossos
 chat.usage.time,/time <hh:mm> | /time +<hours> — set the time of day,/time <hh:mm> | /time +<horas> — define a hora do dia
 chat.usage.speed,/speed <factor> [player] — walking speed multiplier (0.1–30),/speed <fator> [jogador] — multiplicador da velocidade de caminhada (0.1–30)
-chat.usage.fly,/fly [player] — toggle flying (Space up · Ctrl down),/fly [jogador] — liga ou desliga o voo (Espaço sobe · Ctrl desce)
+chat.usage.fly,/fly [player] — toggle flying (jump key up · Ctrl down),/fly [jogador] — liga ou desliga o voo (tecla de pular sobe · Ctrl desce)
 chat.usage.heal,/heal [player] — restore full health,/heal [jogador] — restaura a vida toda
 chat.time_off,The world clock is not running here.,O relógio do mundo não está ativo aqui.
 chat.time_bad,"Give a time as hh:mm (00:00–23:59), or +hours.","Informe a hora como hh:mm (00:00–23:59) ou +horas."
@@ -420,7 +420,7 @@ chat.time_bad_skip,Skip between 1 and {0} whole hours.,Avance entre 1 e {0} hora
 chat.time_set,The time is now {0}.,Agora são {0}.
 chat.speed_range,Speed must be a number from {0:1} to {1:1}.,A velocidade deve ser um número de {0:1} a {1:1}.
 chat.speed_set,{0} now moves at {1:1}× speed.,{0} agora se move a {1:1}× de velocidade.
-chat.fly_on,{0} can fly now (Space up · Ctrl down).,{0} agora pode voar (Espaço sobe · Ctrl desce).
+chat.fly_on,{0} can fly now (jump key up · Ctrl down).,{0} agora pode voar (tecla de pular sobe · Ctrl desce).
 chat.fly_off,{0} walks again.,{0} voltou a caminhar.
 chat.heal_downed,{0} is down; healing does not revive.,{0} está caído; curar não revive.
 chat.healed,{0} is back to full health.,{0} está com a vida toda de novo.
@@ -897,7 +897,7 @@ vehicle.refuse.occupied,Someone is aboard.,Há alguém a bordo.
 vehicle.refuse.cap,You have placed too many vessels. Pick one up first.,Você colocou embarcações demais. Recolha uma primeiro.
 vehicle.refuse.no_item,You have no raft or boat in your pack.,Você não tem jangada nem barco na mochila.
 controls.row19,Mount your companion or get off,Montar no seu companheiro ou desmontar
-controls.row20,"Interact with what the E prompt shows: pick up an item, skin a carcass or open a station or chest (Shift+E picks a lock; Ctrl+E hits it). With nothing there, eat or drink what the selected box holds","Interagir com o que o E mostra: pegar um item, esfolar uma carcaça ou abrir uma estação ou baú (Shift+E arromba; Ctrl+E golpeia). Sem nada ali, comer ou beber o que a caixa selecionada guarda"
+controls.row20,"Interact with what the {0} prompt shows: pick up an item, skin a carcass or open a station or chest (Shift+{0} picks a lock; Ctrl+{0} hits it). With nothing there, eat or drink what the selected box holds","Interagir com o que o {0} mostra: pegar um item, esfolar uma carcaça ou abrir uma estação ou baú (Shift+{0} arromba; Ctrl+{0} golpeia). Sem nada ali, comer ou beber o que a caixa selecionada guarda"
 controls.row21,"With a shovel in hand, change what a dig hold does: dig, fill, flatten or smooth","Com uma pá na mão, trocar o que segurar para cavar faz: cavar, preencher, aplanar ou alisar"
 menu.title,Project Nihon,Project Nihon
 menu.version,Version {0},Versão {0}
@@ -1381,3 +1381,61 @@ moderation.time.permanent,no end,sem fim
 moderation.time.days,{0} d {1} h,{0} d {1} h
 moderation.time.hours,{0} h {1} min,{0} h {1} min
 moderation.time.minutes,{0} min,{0} min
+controls.bind.action.move_forward,Walk forward,Andar para a frente
+controls.bind.action.move_back,Walk back,Andar para trás
+controls.bind.action.move_left,Walk left,Andar para a esquerda
+controls.bind.action.move_right,Walk right,Andar para a direita
+controls.bind.action.jump,Jump (and fly up),Pular (e subir voando)
+controls.bind.action.look,Look around (hold),Olhar ao redor (segurar)
+controls.bind.action.mount,Mount or get off,Montar ou desmontar
+controls.bind.action.primary,"Attack, pick up, chop, mine (Shift)","Atacar, pegar, cortar, minerar (Shift)"
+controls.bind.action.place,Place a block,Colocar um bloco
+controls.bind.action.strike,Attack the nearest creature,Atacar a criatura mais próxima
+controls.bind.action.interact,Interact,Interagir
+controls.bind.action.carry,Carry a body or put it down,Carregar um corpo ou largá-lo
+controls.bind.action.next_block,Next block / turn station,Próximo bloco / girar estação
+controls.bind.action.pick_up_station,Pick up a station,Recolher uma estação
+controls.bind.action.tame,Tame,Domar
+controls.bind.action.shovel_mode,Shovel mode,Modo da pá
+controls.bind.action.toggle_equipment,Show or hide equipment,Mostrar ou ocultar equipamento
+controls.bind.action.gesture_wheel,Gesture wheel,Roda de gestos
+controls.bind.action.map_zoom_in,Minimap zoom in,Aproximar o minimapa
+controls.bind.action.map_zoom_out,Minimap zoom out,Afastar o minimapa
+controls.bind.open_window,Window: {0},Janela: {0}
+controls.bind.hotbar_box,Hotbar box {0},Caixa {0} da barra
+controls.bind.change,Change,Trocar
+controls.bind.reset,Reset,Restaurar
+controls.bind.reset_all,Reset all keys,Restaurar todas as teclas
+controls.bind.swap,Swap,Inverter
+controls.bind.cancel,Cancel,Cancelar
+controls.bind.unbound,—,—
+controls.bind.waiting,"{0}: press a key or mouse button (Esc cancels)","{0}: pressione uma tecla ou botão do mouse (Esc cancela)"
+controls.bind.conflict,{0} is used by “{1}”. Swap them?,{0} é usada por “{1}”. Inverter?
+controls.bind.reset_conflict,"The default key is used by “{0}”. Swap them?","A tecla padrão é usada por “{0}”. Inverter?"
+controls.bind.refused,{0} cannot be bound here — pick another.,{0} não pode ser usada aqui — escolha outra.
+controls.bind.fixed_note,"Fixed: Esc, Enter, Tab, /, ?, Backspace, 1-9, the scroll wheel, Shift, Ctrl and Alt chords. Gamepad buttons are not rebindable.","Fixas: Esc, Enter, Tab, /, ?, Backspace, 1-9, a rolagem do mouse e combinações com Shift, Ctrl e Alt. Botões de controle não são reconfiguráveis."
+controls.key.rmb,right mouse button,botão direito do mouse
+controls.key.mmb,middle mouse button,botão do meio do mouse
+controls.key.mouse4,mouse button 4,botão 4 do mouse
+controls.key.mouse5,mouse button 5,botão 5 do mouse
+caption.world.dig,Digging,Escavação
+caption.world.pickup,Something picked up,Algo recolhido
+caption.world.fish_catch,A fish splashes,Um peixe se debate
+caption.world.till,Soil being tilled,Terra sendo arada
+caption.world.plant,Planting,Plantio
+caption.world.eat,Eating,Alguém comendo
+caption.world.drink,Drinking,Alguém bebendo
+caption.item.StonePick.hit,A pick strikes,Golpe de picareta
+caption.creature.GraywolfPack.attack,A wolf attacks,Um lobo ataca
+caption.count,{0} ×{1},{0} ×{1}
+caption.direction,{0} {1} ({2}),{0} {1} ({2})
+caption.dir.left,left,à esquerda
+caption.dir.right,right,à direita
+caption.dir.behind,behind,atrás
+options.ui_scale,Interface scale,Escala da interface
+options.captions,Sound captions,Legendas de sons
+options.palette,Marker colours,Cores dos marcadores
+options.palette.default,Default,Padrão
+options.palette.deuteranopia,Deuteranopia,Deuteranopia
+options.palette.protanopia,Protanopia,Protanopia
+options.palette.tritanopia,Tritanopia,Tritanopia

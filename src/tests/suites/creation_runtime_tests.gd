@@ -445,8 +445,8 @@ func _test_screen() -> void:
 		screen.refresh()
 		var need := Vector2.ZERO
 		for c in screen.get_children():
-			if c is MarginContainer:
-				need = need.max((c as MarginContainer).get_combined_minimum_size())
+			if c is ScrollContainer:   # Phase 349: the page scrolls at a large interface scale; at 1.0 it must not
+				need = need.max((c.get_child(0) as MarginContainer).get_combined_minimum_size())
 		assert_true(need.x > 0.0 and need.x <= window.x and need.y <= window.y, "in %s the screen needs %s of %s" % [loc, need, window])
 	TranslationServer.set_locale(was)
 	screen.refresh()

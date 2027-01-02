@@ -36,6 +36,11 @@ static func max_size(viewport: Vector2) -> Vector2:
 static func clamp_size(size: Vector2, viewport: Vector2) -> Vector2:
 	return size.min(max_size(viewport))
 
+## Phase 349 — a full-screen panel's content in `scroll`: as large as it asks, never past the viewport's budget.
+static func fit_scroll(scroll: ScrollContainer, content: Control, viewport: Vector2) -> void:
+	var budget := max_size(viewport) - Vector2(2.0 * PAD, 2.0 * PAD)
+	scroll.custom_minimum_size = content.get_combined_minimum_size().min(budget.max(Vector2.ONE))
+
 ## Fit window `p` (a window panel built by `_build_window`) to `viewport`: its scrolling body takes at most the room
 ## left under the budget, so a taller body scrolls instead of growing the window.
 static func fit(p: Control, viewport: Vector2) -> void:
@@ -43,6 +48,8 @@ static func fit(p: Control, viewport: Vector2) -> void:
 	var scroll: ScrollContainer = p.get_meta("body_scroll", null)
 	if scroll != null:
 		var body: Control = scroll.get_child(0)
+		if body.has_method("fit"):   # Phase 349: a body with its own list sizes it to the viewport first
+			body.fit(viewport)
 		var want := body.get_combined_minimum_size().y
 		scroll.custom_minimum_size.y = clampf(want, 0.0, maxf(budget.y - CHROME_H, 0.0))
 		scroll.custom_minimum_size.x = minf(body.get_combined_minimum_size().x, maxf(budget.x - CHROME_W, 0.0))

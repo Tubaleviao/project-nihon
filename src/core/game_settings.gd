@@ -25,6 +25,9 @@ const VOLUME_BUSES := {
 	"volume_ambience": BUS_AMBIENCE, "volume_ui": BUS_UI,
 }
 
+const UiPalette := preload("res://src/ui/ui_palette.gd")
+const SCALE_SETTING := "nihon/ui/scale"
+const CAPTIONS_SETTING := "nihon/ui/captions"
 const GroundCoverRulesScript := preload("res://src/terrain/ground_cover_rules.gd")
 const WINDOW_MODES := ["windowed", "fullscreen", "borderless"]
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
@@ -59,6 +62,9 @@ const SPEC := {
 	"terrain_quality": { "tab": "graphics", "type": "choice", "default": "auto", "values": TERRAIN_QUALITIES },
 	"ground_cover": { "tab": "graphics", "type": "choice", "default": "normal", "values": GROUND_COVER_CHOICES },
 	"character_look": { "tab": "graphics", "type": "bool", "default": true },   # Phase 405 — light steps and an outline on characters
+	"ui_scale": { "tab": "game", "type": "float", "default": 1.0, "min": 0.75, "max": 2.0, "step": 0.25 },   # Phase 349
+	"captions": { "tab": "game", "type": "bool", "default": false },   # Phase 349 — sound captions
+	"palette": { "tab": "game", "type": "choice", "default": "default", "values": UiPalette.PALETTES },   # Phase 349
 	"tutorial": { "tab": "game", "type": "bool", "default": true },
 	"mouse_sensitivity": { "tab": "game", "type": "float", "default": 1.0, "min": 0.2, "max": 3.0 },
 	"invert_y": { "tab": "game", "type": "bool", "default": false },
@@ -88,7 +94,8 @@ static func sanitize(key: String, raw: Variant) -> Variant:
 			return raw if raw is bool else rule["default"]
 		"float":
 			if (raw is float or raw is int) and is_finite(float(raw)):
-				return clampf(float(raw), float(rule["min"]), float(rule["max"]))
+				var f := clampf(float(raw), float(rule["min"]), float(rule["max"]))
+				return snappedf(f, float(rule["step"])) if rule.has("step") else f
 		"int":
 			if raw is float or raw is int:
 				return clampi(int(raw), int(rule["min"]), int(rule["max"]))
@@ -209,10 +216,28 @@ static func apply(key: String, viewport: Viewport = null) -> void:
 		"character_look":
 			ProjectSettings.set_setting(CharacterMaterialScript.LOOK_SETTING, bool(v))
 			CharacterMaterialScript.refresh_look()
+		"ui_scale":
+			ProjectSettings.set_setting(SCALE_SETTING, float(v))
+			var root := viewport as Window
+			if viewport == null and Engine.get_main_loop() is SceneTree:
+				root = (Engine.get_main_loop() as SceneTree).root
+			if root != null:
+				root.content_scale_factor = float(v)
+		"captions":
+			ProjectSettings.set_setting(CAPTIONS_SETTING, bool(v))
+			var sound := _sound()
+			if sound != null:   # a headless boot builds no strip
+				sound.set_captions(bool(v) and DisplayServer.get_name() != "headless")
+		"palette":
+			ProjectSettings.set_setting(UiPalette.SETTING, str(v))
 		"ground_cover":
 			ProjectSettings.set_setting(GROUND_COVER_SETTING, ground_cover_metres(str(v)))
 		_:
 			pass   # tutorial: saved in the tutorial state; sensitivity and invert are read where used
+
+static func _sound() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Sound") if tree != null else null
 
 ## The draw distance in metres of a ground cover choice: the table's, or the fabric base for "normal" and an unknown one.
 static func ground_cover_metres(choice: String) -> float:

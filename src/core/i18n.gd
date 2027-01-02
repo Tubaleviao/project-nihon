@@ -239,6 +239,8 @@ static func resolve_arg(a: Variant) -> Variant:
 	var ids := body.substr(colon + 1)
 	if kind == "counted":
 		return _counted_text(ids)
+	if kind == "bind":   # Phase 346 — the reader's own key for an action, never the host's
+		return load("res://src/ui/input_labels.gd").action_keys(ids)
 	if kind == "left":
 		return time_left(ids.to_int())   # Phase 344
 	if kind == "tier":

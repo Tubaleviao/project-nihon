@@ -18,6 +18,13 @@ extends Node
 
 const Diag := preload("res://src/core/diag.gd")
 const SoundEvents := preload("res://src/audio/sound_events.gd")
+const CaptionStrip := preload("res://src/ui/caption_strip.gd")
+
+## Every sound `play` was asked for (its `plan`), heard or not by the mixer; the captions listen (Phase 349).
+signal planned(plan: Dictionary)
+
+## The caption strip, only while captions are on.
+var captions: CanvasLayer = null
 
 ## Off on a dedicated server (nobody listens there): `play` returns null without touching a file.
 var enabled := true
@@ -109,6 +116,7 @@ func play(event_id: String, at: Variant = null) -> Node:
 		return null
 	if tracing:
 		trace.append(p)
+	planned.emit(p)
 	if not bool(p["loop"]) and not one_shot_room(event_id):
 		return null
 	var stream := AssetOverlay.load_sound(str(p["key"]))
@@ -176,10 +184,27 @@ func stop(event_id: String) -> void:
 		_free_player(c)
 
 
+## Phase 349 — build or free the caption strip. Nothing is built while sound is off (a dedicated server).
+func set_captions(on: bool) -> void:
+	var want := on and enabled
+	if want == (captions != null):
+		return
+	if want:
+		captions = CaptionStrip.new()
+		add_child(captions)
+		planned.connect(captions.on_sound)
+		return
+	planned.disconnect(captions.on_sound)
+	remove_child(captions)
+	captions.free()
+	captions = null
+
+
 ## Stop and free every player (channels and fades included).
 func stop_all() -> void:
 	for c in get_children():
-		_free_player(c)
+		if c != captions:
+			_free_player(c)
 	_channels.clear()
 	_fades.clear()
 

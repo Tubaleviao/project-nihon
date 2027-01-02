@@ -293,10 +293,14 @@ func _build() -> void:
 	bg.color = Color(0.05, 0.06, 0.09, 1.0)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
+	var page_scroll := ScrollContainer.new()   # Phase 349: a large interface scale scrolls the menu instead of cutting it
+	page_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(page_scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
-	_center = center
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_scroll.add_child(center)
+	_center = page_scroll
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(480, 0)
 	center.add_child(panel)

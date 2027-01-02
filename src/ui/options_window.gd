@@ -7,6 +7,8 @@ extends Control
 const I18n := preload("res://src/core/i18n.gd")
 const GameSettings := preload("res://src/core/game_settings.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
+const InputBinds := preload("res://src/ui/input_binds.gd")
+const WindowStyle := preload("res://src/ui/window_style.gd")
 const TutorialCard := preload("res://src/tutorial/tutorial_card.gd")
 
 signal closed
@@ -15,9 +17,13 @@ signal controls_requested
 ## Phase 374 — the Game tab's Respawn button, confirmed; the Esc menu closes and the `/respawn` command goes out.
 signal respawn_requested
 
+const TOGGLE_W := 320.0
 const TABS := ["sound", "graphics", "game"]
 
 var _tabs: TabContainer = null
+var _scroll: ScrollContainer = null
+var _toggles: GridContainer = null
+var _box: VBoxContainer = null
 var _controls := {}   # setting key → Control
 var _labels: Array = []   # [{ node, key }] re-localized on a language switch
 var _language_button: Button = null
@@ -57,11 +63,18 @@ func _init() -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(560, 0)
 	center.add_child(panel)
+	var frame := VBoxContainer.new()
+	frame.add_theme_constant_override("separation", 8)
+	panel.add_child(frame)
+	_scroll = ScrollContainer.new()   # Phase 349: a large interface scale scrolls the window instead of cutting it
+	frame.add_child(_scroll)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(box)
+	_box = box
 	_tabs = TabContainer.new()
-	_tabs.custom_minimum_size = Vector2(0, 572)   # every Game tab row fits; with the frame, still inside a 648 px viewport
+	_tabs.custom_minimum_size = Vector2(0, 540)   # every Game tab row fits; with Close and the frame, inside a 648 px viewport
 	box.add_child(_tabs)
 	for t in TABS:
 		var page := VBoxContainer.new()
@@ -81,11 +94,13 @@ func _init() -> void:
 	_close_button = Button.new()
 	_close_button.name = "Close"
 	_close_button.pressed.connect(close)
-	box.add_child(_close_button)
+	frame.add_child(_close_button)   # outside the scroll: always in view
 
 func _ready() -> void:
 	GameBus.locale_changed.connect(_on_locale_changed)
 	GameBus.tutorial_changed.connect(_sync)
+	get_viewport().size_changed.connect(fit)
+	_box.minimum_size_changed.connect(fit)   # wrapped labels know their height only after a layout pass
 	relocalize()
 
 func _exit_tree() -> void:
@@ -93,6 +108,19 @@ func _exit_tree() -> void:
 		GameBus.locale_changed.disconnect(_on_locale_changed)
 	if GameBus.tutorial_changed.is_connected(_sync):
 		GameBus.tutorial_changed.disconnect(_sync)
+
+## The window at most as large as `viewport` (the game's when zero).
+func fit(viewport: Vector2 = Vector2.ZERO) -> void:
+	if viewport == Vector2.ZERO:
+		if not is_inside_tree():
+			return
+		viewport = get_viewport().get_visible_rect().size
+	if _toggles != null:   # each switch takes up to TOGGLE_W, so its label stays on one line where there is room
+		var w := clampf((viewport.x - 2.0 * (WindowStyle.MARGIN + WindowStyle.PAD) - 16.0) * 0.5, 200.0, TOGGLE_W)
+		for c in _toggles.get_children():
+			(c as Control).custom_minimum_size.x = w
+	var close_h := _close_button.get_combined_minimum_size().y + 8.0
+	WindowStyle.fit_scroll(_scroll, _box, viewport - Vector2(0.0, close_h))
 
 func _label(parent: Control, key: String) -> Label:
 	var l := Label.new()
@@ -102,18 +130,29 @@ func _label(parent: Control, key: String) -> Label:
 	return l
 
 func _add_row(page: VBoxContainer, key: String, rule: Dictionary) -> void:
-	var row := HBoxContainer.new()
-	row.name = key
-	page.add_child(row)
 	if str(rule["type"]) == "bool":
+		var parent: Control = page
+		if str(rule["tab"]) == "game":   # ten switches: two to a line, so the tab still fits
+			if _toggles == null:
+				_toggles = GridContainer.new()
+				_toggles.name = "toggles"
+				_toggles.columns = 2
+				_toggles.add_theme_constant_override("h_separation", 16)
+				page.add_child(_toggles)
+			parent = _toggles
 		var c := CheckButton.new()
 		c.focus_mode = Control.FOCUS_NONE
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if parent == _toggles:   # two to a line: a long label wraps instead of widening the window
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c.toggled.connect(func(on: bool) -> void: _commit(key, on))
-		row.add_child(c)
+		parent.add_child(c)
 		_controls[key] = c
 		_labels.append({ "node": c, "key": key })
 		return
+	var row := HBoxContainer.new()
+	row.name = key
+	page.add_child(row)
 	_label(row, key)
 	match str(rule["type"]):
 		"choice":
@@ -131,11 +170,13 @@ func _add_row(page: VBoxContainer, key: String, rule: Dictionary) -> void:
 			s.custom_minimum_size = Vector2(220, 0)
 			s.min_value = float(rule["min"])
 			s.max_value = float(rule["max"])
-			s.step = 1.0 if str(rule["type"]) == "int" else 0.05
+			s.step = float(rule.get("step", 1.0 if str(rule["type"]) == "int" else 0.05))
 			s.drag_started.connect(func() -> void: _dragging = key)
 			s.drag_ended.connect(func(_changed: bool) -> void:
 				_dragging = ""
-				GameSettings.save())
+				GameSettings.save()
+				if key == "ui_scale":
+					GameSettings.apply(key))
 			s.value_changed.connect(func(v: float) -> void: _commit(key, v))
 			row.add_child(s)
 			_controls[key] = s
@@ -181,8 +222,11 @@ func _build_game_extras(page: VBoxContainer) -> void:
 ## Write one option and apply it; the live tutorial slice (when there is one) keeps its own state in step.
 ## A slider mid-drag applies without writing the file; WORLD_KEYS in a live world are saved, not applied.
 func _commit(key: String, value: Variant) -> void:
+	# The interface scale applies when the drag ends: applied live it would move the slider from under the pointer.
 	GameSettings.set_value(key, value, null, _dragging != key,
-		not (in_world and GameSettings.WORLD_KEYS.has(key)))
+		not (in_world and GameSettings.WORLD_KEYS.has(key)) and not (key == "ui_scale" and _dragging == key))
+	if key == "palette":
+		InputBinds.announce(GameBus)   # whatever is coloured by role redraws
 	if key == "tutorial" and is_instance_valid(TutorialCard.active):
 		TutorialCard.active.set_enabled(bool(value))
 
@@ -246,6 +290,7 @@ func open() -> void:
 	_sync()
 	relocalize()
 	visible = true
+	fit()
 
 func close() -> void:
 	if visible:

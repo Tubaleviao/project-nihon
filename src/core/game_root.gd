@@ -285,8 +285,8 @@ func _ready() -> void:
 		return   # Phase 162 — a crowd of stress bots / Phase 298 — a server-list registry, not a game
 	# Phase 131 — saved language, else the OS locale, else English. (Phase 225 options: menu path only.)
 	LocaleSettings.apply_startup()
-	# Phase 42 review pass 3 — and whether this boot quits itself once its world is up
-	# (`--quit-after-boot`; see QUIT_AFTER_BOOT_ARG).
+	preload("res://src/ui/input_binds.gd").load_binds()
+	# Phase 42 review pass 3 — and whether this boot quits itself once its world is up (see QUIT_AFTER_BOOT_ARG).
 	_quit_after_boot = should_quit_after_boot(OS.get_cmdline_user_args())
 
 	# Run the automated tests before any production slice enters the tree — when

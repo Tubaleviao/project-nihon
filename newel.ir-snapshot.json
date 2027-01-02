@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:2b981e193e7cc9b9d93a76f890425294a87d64b433e790d727080a9071d40625",
+  "schemaHash": "sha256:964628196cae6a64ea1f5fdca8c4c7cdc23abeb67dfeb27ed8d5dd6d8f321418",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -57946,7 +57946,7 @@
           "events": {
             "name": "events",
             "type": "json",
-            "description": "{ <event id>: { key, bus, spatial: 2d|3d, variants, volumeDb, pitchJitter, loop, maxDistance? } }",
+            "description": "{ <event id>: { key, bus, spatial: 2d|3d, variants, volumeDb, pitchJitter, loop, maxDistance?, caption? } }",
             "nullable": false,
             "primaryKey": false,
             "pii": false,
@@ -58016,6 +58016,7 @@
                 "volumeDb": -5,
                 "pitchJitter": 0.06,
                 "loop": false,
+                "caption": "caption.world.dig",
                 "maxDistance": 30
               },
               "world.pickup": {
@@ -58025,7 +58026,8 @@
                 "variants": 2,
                 "volumeDb": -6,
                 "pitchJitter": 0.04,
-                "loop": false
+                "loop": false,
+                "caption": "caption.world.pickup"
               },
               "world.fish_catch": {
                 "key": "sounds/sfx/world/fish_catch",
@@ -58034,7 +58036,8 @@
                 "variants": 2,
                 "volumeDb": -6,
                 "pitchJitter": 0.05,
-                "loop": false
+                "loop": false,
+                "caption": "caption.world.fish_catch"
               },
               "world.till": {
                 "key": "sounds/sfx/world/till",
@@ -58043,7 +58046,8 @@
                 "variants": 2,
                 "volumeDb": -7,
                 "pitchJitter": 0.05,
-                "loop": false
+                "loop": false,
+                "caption": "caption.world.till"
               },
               "world.plant": {
                 "key": "sounds/sfx/world/plant",
@@ -58052,7 +58056,8 @@
                 "variants": 2,
                 "volumeDb": -8,
                 "pitchJitter": 0.05,
-                "loop": false
+                "loop": false,
+                "caption": "caption.world.plant"
               },
               "world.eat": {
                 "key": "sounds/sfx/world/eat",
@@ -58061,7 +58066,8 @@
                 "variants": 2,
                 "volumeDb": -8,
                 "pitchJitter": 0.05,
-                "loop": false
+                "loop": false,
+                "caption": "caption.world.eat"
               },
               "world.drink": {
                 "key": "sounds/sfx/world/drink",
@@ -58070,7 +58076,8 @@
                 "variants": 2,
                 "volumeDb": -8,
                 "pitchJitter": 0.05,
-                "loop": false
+                "loop": false,
+                "caption": "caption.world.drink"
               },
               "item.StonePick.hit": {
                 "key": "sounds/sfx/items/StonePick/hit",
@@ -58080,6 +58087,7 @@
                 "volumeDb": -4,
                 "pitchJitter": 0.05,
                 "loop": false,
+                "caption": "caption.item.StonePick.hit",
                 "maxDistance": 30
               },
               "creature.GraywolfPack.attack": {
@@ -58090,6 +58098,7 @@
                 "volumeDb": -2,
                 "pitchJitter": 0.06,
                 "loop": false,
+                "caption": "caption.creature.GraywolfPack.attack",
                 "maxDistance": 40
               },
               "ambience.TemperateForest": {

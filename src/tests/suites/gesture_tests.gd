@@ -5,6 +5,7 @@ const RigTree := preload("res://src/character/rig_tree.gd")
 const GestureRules := preload("res://src/character/gesture_rules.gd")
 const GestureSlice := preload("res://src/character/gesture_slice.gd")
 const GesturePanel := preload("res://src/ui/gesture_panel.gd")
+const InputBinds := preload("res://src/ui/input_binds.gd")
 const LocaleSettings := preload("res://src/core/locale_settings.gd")
 
 
@@ -335,12 +336,12 @@ func _test_wheel_key() -> void:
 	var old_path := LocaleSettings.settings_path
 	LocaleSettings.settings_path = "user://test_gesture_settings.json"
 	DirAccess.remove_absolute(LocaleSettings.settings_path)
-	GesturePanel._cached_key = -1
+	InputBinds.load_binds()
 	assert_eq(GesturePanel.key_code(), KEY_Q, "Q by default (G is Proposals and taming)")
 	assert_false(GesturePanel.set_key(KEY_W), "a movement key cannot open the wheel")
 	assert_false(GesturePanel.set_key(KEY_G), "nor the key Proposals owns")
 	assert_true(GesturePanel.set_key(KEY_F7), "a free key can")
-	GesturePanel._cached_key = -1
+	InputBinds._loaded_path = ""
 	assert_eq(GesturePanel.key_code(), KEY_F7, "and the choice is read back from the settings file")
 	var box := GesturePanel.build(GameData.GESTURES, Callable())
 	assert_eq(box.get_child_count(), GameData.GESTURES.size() + 1, "one button per fabric gesture, and the rebind button")
@@ -357,10 +358,10 @@ func _test_wheel_key() -> void:
 	assert_true(GesturePanel.take_rebind_key(KEY_F6), "a free key is taken")
 	assert_eq(GesturePanel.key_code(), KEY_F6, "and opens the wheel from now on")
 	assert_true(_HotbarScript.bind_allowed(KEY_F7), "and the old key is free for a box again")
+	InputBinds.reset_all()
 	DirAccess.remove_absolute(LocaleSettings.settings_path)
 	LocaleSettings.settings_path = old_path
-	GesturePanel._cached_key = -1
-	_HotbarScript.gesture_key = KEY_Q
+	InputBinds.load_binds()
 
 
 func _test_seat_lift() -> void:

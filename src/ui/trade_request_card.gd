@@ -2,6 +2,7 @@ extends RefCounted
 ## Phase 331 — the Accept / Decline card for a pending trade request: a HUD card, not a window, so the invited player's
 ## movement is untouched until they accept.
 
+const UiPalette := preload("res://src/ui/ui_palette.gd")
 var sl: Node
 var _card: PanelContainer = null
 var _label: Label = null
@@ -44,6 +45,7 @@ func refresh() -> void:
 	_card.visible = _request_id != "" and _request_id != _answered_id
 	if _card.visible:
 		var who: String = str(req["parties"][0])
+		_label.add_theme_color_override("font_color", UiPalette.color("request_trade"))
 		_label.text = sl.I18n.t("trade.request.text", [sl.PartyLabel.name_for((req.get("names", {}) as Dictionary).get(who) if req.get("names") is Dictionary else null, who, sl.party_name_of)])
 
 func _build() -> void:

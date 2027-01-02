@@ -1,3 +1,5 @@
+const fs = require('fs')
+const path = require('path')
 const { defineEntity } = require('@newel/core')
 
 // Phase 275 — the sound event table. Gameplay code plays an EVENT by id (`Sound.play("ui.click")`), never a path:
@@ -34,15 +36,15 @@ const EVENTS = {
   'footstep.grass':             { key: 'sounds/sfx/player/footsteps/grass', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -8, pitchJitter: 0.08, loop: false, maxDistance: 20 },
   'footstep.stone':             { key: 'sounds/sfx/player/footsteps/stone', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -8, pitchJitter: 0.08, loop: false, maxDistance: 20 },
   'footstep.sand':              { key: 'sounds/sfx/player/footsteps/sand', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -9, pitchJitter: 0.08, loop: false, maxDistance: 20 },
-  'world.dig':                  { key: 'sounds/sfx/world/dig', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -5, pitchJitter: 0.06, loop: false, maxDistance: 30 },
-  'world.pickup':               { key: 'sounds/sfx/world/pickup', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.04, loop: false },
-  'world.fish_catch':           { key: 'sounds/sfx/world/fish_catch', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.05, loop: false }, // Phase 322
-  'world.till':                 { key: 'sounds/sfx/world/till', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -7, pitchJitter: 0.05, loop: false }, // Phase 338
-  'world.plant':                { key: 'sounds/sfx/world/plant', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false },
-  'world.eat':                  { key: 'sounds/sfx/world/eat', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false }, // Phase 341
-  'world.drink':                { key: 'sounds/sfx/world/drink', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false },
-  'item.StonePick.hit':         { key: 'sounds/sfx/items/StonePick/hit', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -4, pitchJitter: 0.05, loop: false, maxDistance: 30 },
-  'creature.GraywolfPack.attack': { key: 'sounds/sfx/creatures/GraywolfPack/attack', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -2, pitchJitter: 0.06, loop: false, maxDistance: 40 },
+  'world.dig':                  { key: 'sounds/sfx/world/dig', bus: 'Effects', spatial: '3d', variants: 3, volumeDb: -5, pitchJitter: 0.06, loop: false, caption: 'caption.world.dig', maxDistance: 30 },
+  'world.pickup':               { key: 'sounds/sfx/world/pickup', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.04, loop: false, caption: 'caption.world.pickup' },
+  'world.fish_catch':           { key: 'sounds/sfx/world/fish_catch', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -6, pitchJitter: 0.05, loop: false, caption: 'caption.world.fish_catch' }, // Phase 322
+  'world.till':                 { key: 'sounds/sfx/world/till', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -7, pitchJitter: 0.05, loop: false, caption: 'caption.world.till' }, // Phase 338
+  'world.plant':                { key: 'sounds/sfx/world/plant', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false, caption: 'caption.world.plant' },
+  'world.eat':                  { key: 'sounds/sfx/world/eat', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false, caption: 'caption.world.eat' }, // Phase 341
+  'world.drink':                { key: 'sounds/sfx/world/drink', bus: 'Effects', spatial: '2d', variants: 2, volumeDb: -8, pitchJitter: 0.05, loop: false, caption: 'caption.world.drink' },
+  'item.StonePick.hit':         { key: 'sounds/sfx/items/StonePick/hit', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -4, pitchJitter: 0.05, loop: false, caption: 'caption.item.StonePick.hit', maxDistance: 30 },
+  'creature.GraywolfPack.attack': { key: 'sounds/sfx/creatures/GraywolfPack/attack', bus: 'Effects', spatial: '3d', variants: 2, volumeDb: -2, pitchJitter: 0.06, loop: false, caption: 'caption.creature.GraywolfPack.attack', maxDistance: 40 },
   'ambience.TemperateForest':   { key: 'sounds/ambience/TemperateForest', bus: 'Ambience', spatial: '2d', variants: 1, volumeDb: -10, pitchJitter: 0, loop: true },
   'music.main_theme':           { key: 'sounds/music/main_theme', bus: 'Music', spatial: '2d', variants: 1, volumeDb: -6, pitchJitter: 0, loop: true },
   'music.menu':                 { key: 'sounds/music/menu', bus: 'Music', spatial: '2d', variants: 1, volumeDb: -6, pitchJitter: 0, loop: true }, // Phase 277
@@ -101,12 +103,56 @@ function soundsData() {
   return JSON.parse(JSON.stringify({ buses: BUSES, events: EVENTS, footsteps: FOOTSTEPS, music: MUSIC }))
 }
 
+/** `{ <locale column>: Set of keys with text }` of `locale/ui.csv`: a sound's caption must be in every one. */
+function catalogKeys() {
+  const rows = parseCsv(fs.readFileSync(path.join(__dirname, '../../locale/ui.csv'), 'utf8'))
+  const [head, ...rest] = rows
+  return Object.fromEntries(head.slice(1).map((locale, i) =>
+    [locale, new Set(rest.filter((r) => (r[i + 1] || '') !== '').map((r) => r[0]))]))
+}
+
+/** Comma-separated rows; a quoted field may hold commas, newlines and doubled quotes. */
+function parseCsv(text) {
+  const rows = []
+  let row = []
+  let field = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i++ }
+      else if (c === '"') quoted = false
+      else field += c
+    } else if (c === '"') quoted = true
+    else if (c === ',') { row.push(field); field = '' }
+    else if (c === '\n') { rows.push([...row, field]); row = []; field = '' }
+    else if (c !== '\r') field += c
+  }
+  if (field !== '' || row.length) rows.push([...row, field])
+  return rows
+}
+
+/** A caption is optional; a footstep, a UI sound or a loop has none; its key is `caption.<event>` in every locale. */
+function captionProblems(d, refs) {
+  const p = []
+  for (const [id, row] of Object.entries(d.events || {})) {
+    if (!('caption' in row)) continue
+    if (id.startsWith('footstep.') || row.bus === 'UI' || row.loop) p.push(`event ${id}: footsteps, UI sounds and loops are never captioned`)
+    if (row.caption !== `caption.${id}`) p.push(`event ${id}: its caption key must be caption.${id}`)
+    for (const [locale, keys] of Object.entries(refs.locales)) {
+      if (!keys.has(row.caption)) p.push(`event ${id}: caption key ${row.caption} is missing from the ${locale} column of locale/ui.csv`)
+    }
+  }
+  return p
+}
+
 function soundsRefs() {
   return {
     items: Object.keys(require('./items')),
     creatures: Object.keys(require('../world/creatures')),
     biomes: Object.keys(require('../world/biomes')),
     terrain: Object.keys(require('../world/terrain_materials').TERRAIN_MATERIALS),
+    locales: catalogKeys(),
   }
 }
 
@@ -137,6 +183,7 @@ function soundsProblems(d, refs) {
   }
   p.push(...footstepProblems(d, refs))
   p.push(...musicProblems(d))
+  p.push(...captionProblems(d, refs))
   return p
 }
 
@@ -204,7 +251,7 @@ const SoundEvents = defineEntity({
   fields: {
     id:     { type: 'uuid', primaryKey: true },
     buses:  { type: 'json', description: 'The audio buses under Master, in layout order', defaultValue: BUSES },
-    events: { type: 'json', description: '{ <event id>: { key, bus, spatial: 2d|3d, variants, volumeDb, pitchJitter, loop, maxDistance? } }', defaultValue: EVENTS },
+    events: { type: 'json', description: '{ <event id>: { key, bus, spatial: 2d|3d, variants, volumeDb, pitchJitter, loop, maxDistance?, caption? } }', defaultValue: EVENTS },
     files:  { type: 'json', description: '{ <event id>: [asset keys] } — `<key>.ogg.raw`, or `<key>_01.ogg.raw`.. for sfx variants', defaultValue: eventFiles(EVENTS) },
     footsteps: { type: 'json', description: '{ terrain: { <terrain material>: <surface> }, block: <surface>, slope: { maxDegrees, surface } } — the footstep.<surface> event underfoot (Phase 276; the slope rule, Phase 277)', defaultValue: FOOTSTEPS },
     music:  { type: 'json', description: '{ menu: <music event>, world: <music event> } — the track the main menu plays and the one a loaded world plays (Phase 277)', defaultValue: MUSIC },
