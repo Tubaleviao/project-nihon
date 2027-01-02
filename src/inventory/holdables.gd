@@ -18,7 +18,7 @@ static func ids() -> Array:
 	out.sort()
 	return out
 
-## Item ids named by any creature's harvest table (`drops`) or taming `yields`, sorted and unique.
+## Item ids named by any creature's harvest table (`drops`) taming `yields` or husbandry produce, sorted and unique.
 static func drop_ids() -> Array:
 	var seen := {}
 	for creature in GameData.CREATURES.values():
@@ -27,9 +27,9 @@ static func drop_ids() -> Array:
 			if item != "":
 				seen[item] = true
 		var tame = creature.get("tame")
-		if not (tame is Dictionary):
-			continue
-		for entry in tame.get("yields", []):
+		var husbandry = creature.get("husbandry")   # Phase 352: what a living animal gives
+		var given: Array = (tame.get("yields", []) if tame is Dictionary else []) + (husbandry.get("produce", []) if husbandry is Dictionary else [])
+		for entry in given:
 			var item := str(entry.get("item", ""))
 			if item != "":
 				seen[item] = true

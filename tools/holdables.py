@@ -33,7 +33,7 @@ def materials() -> list:
 
 
 def drops() -> list:
-    """Item ids named by any creature's harvest table or taming yield, in first-seen order, duplicates removed."""
+    """Item ids named by any creature's harvest table taming yield or husbandry produce, in first-seen order, duplicates removed."""
     seen = []
     for tres in sorted((GODOT / "creatures").glob("*.tres")):
         text = tres.read_text()
@@ -44,6 +44,9 @@ def drops() -> list:
         t = re.search(r"^tame = (\{.*\})$", text, re.M)
         if t:
             entries += json.loads(t.group(1)).get("yields", [])
+        h = re.search(r"^husbandry = (\{.*\})$", text, re.M)   # Phase 352: what a living animal gives
+        if h:
+            entries += json.loads(h.group(1)).get("produce", [])
         for entry in entries:
             if entry["item"] not in seen:
                 seen.append(entry["item"])

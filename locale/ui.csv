@@ -1196,6 +1196,7 @@ ui.work.gather.plant,foraging plants,colher plantas
 ui.work.gather.carcass,skinning,esfolar
 ui.work.gather.fish,fishing,pescar
 ui.work.gather.crop,harvesting crops,colher plantações
+ui.work.gather.animal,keeping animals,criar animais
 ui.work.build,building,construir
 ui.work.dismantle,dismantling,desmontar
 ui.work.repair,repairing,reparar

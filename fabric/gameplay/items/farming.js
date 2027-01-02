@@ -113,5 +113,5 @@ module.exports = {
   // Phase 352 — what kept animals give (the `husbandry` blocks of the temperate creatures).
   Truffle: produce({ material: 'Soil', weight: 0.2, description: 'A knobbed, earthy truffle a kept boar roots up.' }),
   BisonWool: produce({ material: 'Duskfiber', weight: 0.4, description: 'A thick tuft of bison wool, combed from a kept animal.', archetype: 'orb' }), // not food
-  HawkEgg: produce({ material: 'Sand', weight: 0.1, description: 'A speckled egg a kept ridge hawk lays.' }),
+  HawkEgg: produce({ material: 'Ashite', weight: 0.1, description: 'A speckled egg a kept ridge hawk lays.' }),
 }

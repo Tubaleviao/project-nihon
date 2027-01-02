@@ -63,7 +63,7 @@ const BedSlice := preload("res://src/world/bed_slice.gd")
 const SettlementWiring := preload("res://src/settlement/settlement_wiring.gd")
 const ClanWiring := preload("res://src/clan/clan_wiring.gd")
 const StructureWiring := preload("res://src/structure/structure_wiring.gd")
-const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FarmingWiring := preload("res://src/world/farming_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd"); const LightWiring := preload("res://src/world/light_wiring.gd")
+const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FarmingWiring := preload("res://src/world/farming_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd"); const LightWiring := preload("res://src/world/light_wiring.gd"); const HusbandryWiring := preload("res://src/creature/husbandry_wiring.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
 const WritingWiring := preload("res://src/technology/writing_wiring.gd")
 const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
@@ -94,7 +94,7 @@ var _tutorial_wiring := TutorialWiring.new()
 var _settlement_wiring := SettlementWiring.new()
 var _clan_wiring := ClanWiring.new()
 var _structure_wiring := StructureWiring.new()
-var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _farming_wiring := FarmingWiring.new(); var _consumable_wiring := ConsumableWiring.new(); var _light_wiring := LightWiring.new(); var _husbandry_wiring := preload("res://src/creature/husbandry_wiring.gd").new()   # Phase 322
+var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _farming_wiring := FarmingWiring.new(); var _consumable_wiring := ConsumableWiring.new(); var _light_wiring := LightWiring.new(); var _husbandry_wiring := HusbandryWiring.new()   # Phase 322
 var _station_wiring := StationWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
 var _writing_wiring := WritingWiring.new()
 var _crafting_wiring := CraftingWiring.new()
@@ -477,8 +477,7 @@ func _build_and_boot() -> void:
 		_ui.market_slice          = _market
 		_ui.proposal_slice        = _proposal
 		_ui.trade_slice           = _trade; _ui.friend_slice = _trade.friends; _ui.party_name_of = func(p: String) -> String: return _registry.character_name(_registry.local_player_id if p == "player" else p)   # Phase 292
-		_ui.animal_menu.husbandry = _husbandry_wiring; _ui.animal_menu.creatures = _creature   # Phase 352
-		_ui.voxel_slice           = _voxel
+		_ui.voxel_slice           = _voxel; _ui.animal_menu.husbandry = _husbandry_wiring; _ui.animal_menu.creatures = _creature   # Phase 352
 		_ui.player_slice          = _player; _ui.station_slice = _station   # Phase 269: the station window's stations
 		_ui.map_window.minimap       = _minimap
 		_ui.map_window.terrain_slice = _terrain

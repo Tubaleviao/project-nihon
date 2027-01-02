@@ -279,6 +279,11 @@
       "scale": 1,
       "hash": "1d74ecd5d080e48e"
     },
+    "BisonWool": {
+      "archetype": "orb",
+      "scale": 1,
+      "hash": "2e330fb7173c349c"
+    },
     "BlueprintPalisade": {
       "archetype": "tablet",
       "scale": 1,
@@ -579,6 +584,11 @@
       "scale": 1,
       "hash": "0431c47d1a910c23"
     },
+    "HawkEgg": {
+      "archetype": "produce",
+      "scale": 1,
+      "hash": "4218831ba4ef0bbd"
+    },
     "Hearth": {
       "archetype": "hearth",
       "scale": 1,
@@ -723,6 +733,11 @@
       "archetype": "torch",
       "scale": 1,
       "hash": "57a885c7821acc0e"
+    },
+    "Truffle": {
+      "archetype": "produce",
+      "scale": 1,
+      "hash": "20f3c22ae0c3c202"
     },
     "VeilsteelChestplate": {
       "archetype": "chestplate",

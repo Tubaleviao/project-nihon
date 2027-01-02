@@ -496,5 +496,8 @@ station.torch.name,torch,tocha
 station.campfire.name,campfire,fogueira
 station.lantern.name,lantern,lanterna
 item.Truffle.name,Truffle,Trufa
+item.Truffle.desc,"A knobbed, earthy truffle a kept boar roots up.","Uma trufa rugosa e terrosa que um javali criado desenterra."
 item.BisonWool.name,Bison Wool,Lã de Bisão
+item.BisonWool.desc,"A thick tuft of bison wool, combed from a kept animal.","Um tufo grosso de lã de bisão, penteado de um animal criado."
 item.HawkEgg.name,Hawk Egg,Ovo de Falcão
+item.HawkEgg.desc,"A speckled egg a kept ridge hawk lays.","Um ovo salpicado que um falcão-das-cristas criado põe."

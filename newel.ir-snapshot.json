@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:b4e0e78d9387286624d30b30795bdf36e300a6fcf49fa671dec5f2c6c6ad9ce8",
+  "schemaHash": "sha256:321e92f37914487548e2d5f8ea286aadf6bfeb344acd58ddeb609b3d326c4bc5",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -31081,7 +31081,7 @@
             "defaultValue": {
               "archetype": "produce",
               "parts": {
-                "body": "Sand",
+                "body": "Ashite",
                 "leaf": "Grass"
               },
               "scale": 1
