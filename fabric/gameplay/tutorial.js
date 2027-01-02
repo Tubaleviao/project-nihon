@@ -50,7 +50,7 @@ const TRIGGER_KINDS = {
 
 // The input actions a card can name, in the order of the `?` controls rows (UiSlice.controls_rows).
 const INPUT_ACTIONS = [
-  'move', 'jump', 'look', 'zoom', 'hotbar_use', 'hotbar_expand', 'drag', 'attack', 'mine', 'shovel_mode', 'place',
+  'move', 'jump', 'look', 'zoom', 'hotbar_use', 'hotbar_expand', 'drag', 'attack', 'bow', 'mine', 'shovel_mode', 'place',
   'next_block', 'station', 'tame', 'mount', 'interact', 'equipment', 'chest', 'windows', 'controls', 'chat', 'close',
 ]
 

@@ -1158,7 +1158,7 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if blocker == "":
 				sl._refuse_unhandshaked(sender, "block_intent")
 				return
-			GameBus.social_block_intent.emit(blocker, str(payload.get("target", "")).left(32), bool(payload.get("blocked", false)))
+			GameBus.social_block_intent.emit(blocker, str(payload.get("target", "")).left(32), payload.get("blocked") is bool and bool(payload["blocked"]))
 		_:
 			# Clients may not send host-authoritative types (block_changed,
 			# inventory_synced, etc.) — drop anything else and log it.

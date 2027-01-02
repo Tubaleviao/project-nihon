@@ -1,5 +1,5 @@
 {
-  "schemaHash": "sha256:33faabe0b5388c051b45efd7adc3aade96441db4d181aaaa63233e0170012197",
+  "schemaHash": "sha256:af269aa44df0b281b934428493b6afc10c0ccd45ca9272fbe2414433c12e1814",
   "schema": {
     "version": "3.0.0",
     "meta": {
@@ -70548,6 +70548,7 @@
               "hotbar_expand",
               "drag",
               "attack",
+              "bow",
               "mine",
               "shovel_mode",
               "place",

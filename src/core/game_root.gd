@@ -65,9 +65,7 @@ const ClanWiring := preload("res://src/clan/clan_wiring.gd")
 const StructureWiring := preload("res://src/structure/structure_wiring.gd")
 const ChestWiring := preload("res://src/world/chest_wiring.gd"); const FarmingWiring := preload("res://src/world/farming_wiring.gd"); const FishingWiring := preload("res://src/world/fishing_wiring.gd"); const ConsumableWiring := preload("res://src/inventory/consumable_wiring.gd")
 const StationWiring := preload("res://src/world/station_wiring.gd")
-const WritingWiring := preload("res://src/technology/writing_wiring.gd")
-const SignWiring := preload("res://src/world/sign_wiring.gd")
-const RangedWiring := preload("res://src/battle/ranged_wiring.gd")
+const WritingWiring := preload("res://src/technology/writing_wiring.gd"); const SignWiring := preload("res://src/world/sign_wiring.gd"); const RangedWiring := preload("res://src/battle/ranged_wiring.gd")
 const CraftingWiring := preload("res://src/crafting/crafting_wiring.gd")
 const CharacterWiring := preload("res://src/character/character_wiring.gd")
 const GestureWiring   := preload("res://src/character/gesture_wiring.gd"); const HeldItemWiring := preload("res://src/character/held_item_wiring.gd")
@@ -97,12 +95,8 @@ var _settlement_wiring := SettlementWiring.new()
 var _clan_wiring := ClanWiring.new()
 var _structure_wiring := StructureWiring.new()
 var _chest_wiring := ChestWiring.new(); var _fishing_wiring := FishingWiring.new(); var _farming_wiring := FarmingWiring.new(); var _consumable_wiring := ConsumableWiring.new()   # Phase 322
-var _station_wiring := StationWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
-var _writing_wiring := WritingWiring.new()
-var _signs: Node   # Phase 351 — signs: owners and texts
-var _sign_wiring := SignWiring.new()
-var _ranged: Node   # Phase 343 — arrows in the air
-var _ranged_wiring := RangedWiring.new()
+var _station_wiring := StationWiring.new(); var _writing_wiring := WritingWiring.new()   # Phase 268 — stations placed from the hotbar, picked up again
+var _signs: Node; var _sign_wiring := SignWiring.new(); var _ranged: Node; var _ranged_wiring := RangedWiring.new()   # Phases 351 (signs), 343 (bows)
 var _crafting_wiring := CraftingWiring.new()
 var _character_wiring := CharacterWiring.new()
 var _gesture_wiring := GestureWiring.new(); var _held_item_wiring := HeldItemWiring.new()   # Phase 280 held item
@@ -349,9 +343,7 @@ func _build_and_boot() -> void:
 	_weather     = WeatherSlice.new()
 	_structures  = _structure_wiring.make_slice(self)
 	_chests      = _chest_wiring.make_slice(self)
-	_writing     = _writing_wiring.make_slice(self)
-	_signs       = _sign_wiring.make_slice(self)
-	_ranged      = _ranged_wiring.make_slice(self)
+	_writing     = _writing_wiring.make_slice(self); _signs = _sign_wiring.make_slice(self); _ranged = _ranged_wiring.make_slice(self)
 	_barber      = _creation_wiring.make_barber(self)
 	# Phase 129 — status effects live on the host; the battle slice rolls them and the AI honours them.
 	_status = StatusEffects.new()
@@ -528,8 +520,7 @@ func _build_and_boot() -> void:
 	_tree.is_authoritative      = not _is_client; _loose.is_authoritative = not _is_client; _loot.is_authoritative = not _is_client
 	_market.is_authoritative    = not _is_client
 	_trade.is_authoritative     = not _is_client
-	_trade.bind(_player, _registry, _networking, _persistence, _persistence_wiring.flush_save)   # Phase 331; Phase 336: friends on the records
-	_chat.social = _trade.friends.social   # Phase 345 — blocks and letters
+	_trade.bind(_player, _registry, _networking, _persistence, _persistence_wiring.flush_save); _chat.social = _trade.friends.social   # Phases 331, 336 (friends on the records), 345 (blocks, letters)
 	_proposal.is_authoritative  = not _is_client
 	# Phase 33 — a client owns no player records: the host mints ids, keeps the
 	# records, and ships the client only its own state. Crafting follows the same
