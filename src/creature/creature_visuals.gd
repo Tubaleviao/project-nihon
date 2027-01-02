@@ -20,6 +20,7 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 const Diag := preload("res://src/core/diag.gd")
 const GameDataReader := preload("res://src/core/game_data_reader.gd")
 const CreatureBody := preload("res://src/creature/creature_body.gd")
+const BodyLayer := preload("res://src/character/body_layer.gd")
 
 ## Creatures closer than this to the camera get a model.
 const MODEL_RANGE_M := 40.0
@@ -47,6 +48,16 @@ const FALL_SECONDS := 0.35
 const FALL_ARC_M := 0.25
 ## Horizontal speed (m/s) above which the model turns to face the direction of travel.
 const FACE_SPEED := 0.3
+
+## Phase 406 — how fast the drawn gait follows the measured speed (shares per second).
+const GAIT_RATE := 9.0
+## The share of the way from walk to run speed at which the walk is at full weight.
+const WALK_BAND := 0.3
+## A host turns a creature to its heading in one frame; the drawn body comes round to it. A smaller change is a turn.
+const SNAP_TURN := 0.35
+## The most a four-legged or long body tilts with the ground it runs over (radians), and how fast the slope is read.
+const MAX_SLOPE := 0.6
+const SLOPE_RATE := 6.0
 
 ## Creature AI state -> locomotion state at rest; movement speed refines it (see `loco_state`).
 const STATES := ["idle", "alert", "aggressive", "fleeing", "dead", "respawning"]
@@ -171,6 +182,17 @@ func trigger_attack(id: String) -> bool:
 	m["swing"] = int(m["swing"]) + 1
 	m["swing_left"] = _attack_length(m)
 	m["swings"] = int(m.get("swings", 0)) + 1
+	return true
+
+
+## Phase 406 — throw the drawn body the way a blow travels (`dir`, world). False without a live model.
+func push_body(iid: String, dir: Vector3, strength: float) -> bool:
+	if not models.has(iid) or models[iid]["state"] == "dead":
+		return false
+	var layer := BodyLayer.of(models[iid]["tree"])
+	if layer == null:
+		return false
+	layer.push(dir, strength)
 	return true
 
 
@@ -334,12 +356,13 @@ func attach(iid: String, inst: Dictionary) -> bool:
 	node.add_child(tree)
 	tree.anim_player = tree.get_path_to(player)
 	tree.active = true
+	BodyLayer.attach(node, tree)
 	add_child(node)
 	var pos: Vector3 = scene_of(inst)
 	node.transform = Transform3D(Basis(), pos)
 	models[iid] = {"node": node, "tree": tree, "speed": 0.0, "last_pos": pos, "last_exact": inst.get("pos", {}), "yaw": 0.0,
 		"loco": -1, "dead_at": -1.0, "fall_t": 1.0, "fall_from": pos_of_scene(pos), "corpse_s": corpse_seconds(cid), "state": str(inst["state"]), "swing_left": 0.0, "swing": 0, "swing_seen": 0,
-		"give": CreatureBody.squash_of(cid), "squash": Vector2.ZERO, "squash_dir": Vector3.ZERO, "appear": 0.0}
+		"give": CreatureBody.squash_of(cid), "squash": Vector2.ZERO, "squash_dir": Vector3.ZERO, "appear": 0.0, "gait": 0.0, "slope": 0.0}
 	model_attached.emit(iid)
 	return true
 
@@ -416,6 +439,10 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		# the move is not a run and the model does not turn toward it.
 		last = pos
 		m["speed"] = 0.0
+		m["gait"] = 0.0
+		var respawned := BodyLayer.of(m["tree"])
+		if respawned != null:
+			respawned.still()
 	var prev_state: String = m["state"]
 	m["state"] = state
 	var flat := Vector3(pos.x - last.x, 0.0, pos.z - last.z)
@@ -426,6 +453,7 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		var inst_speed := flat.length() / delta
 		m["speed"] = lerpf(float(m["speed"]), inst_speed, minf(1.0, delta * 14.0))
 	m["last_pos"] = pos
+	var yaw_was: float = m["yaw"]
 	if draw is Dictionary and state != "dead":
 		# Phase 294 — a client creature: speed and facing are its motion track's (played-back speed, turned at
 		# the fabric's turn rate), the same component a remote player's body uses.
@@ -474,6 +502,8 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 	else:
 		m["dead_at"] = -1.0
 	var s := loco_state(state, float(m["speed"]))
+	if s == Locomotion.State.ATTACK:
+		s = Locomotion.State.IDLE   # between bites it stands ready; the swing below is what plays the attack
 	var tree: AnimationTree = m["tree"]
 	# A swing holds the Attack node for its clip's length whatever the creature is doing, and a new one
 	# restarts it, so every hit of a round shows.
@@ -485,11 +515,48 @@ func _update_model(iid: String, inst: Dictionary, delta: float) -> void:
 		var playback: Object = tree.get(RigTree.PLAYBACK_PARAM)
 		if state != "dead" and playback != null and tree.get_meta("travel_node", "") == "Attack":
 			playback.start("Attack")
+			RigTree._cut(tree, "Attack")
 			tree.set_meta("swing_restarts", int(tree.get_meta("swing_restarts", 0)) + 1)
 	if s != int(m["loco"]):
 		m["loco"] = s
 		RigTree.travel_once(tree, tree.get(RigTree.PLAYBACK_PARAM), RigTree.node_for_state(s))
-	RigTree.apply_motion(tree, float(m["speed"]), blend_for_speed(float(m["speed"])))
+	m["gait"] = lerpf(float(m["gait"]), float(m["speed"]), 1.0 - exp(-GAIT_RATE * delta))
+	RigTree.apply_motion(tree, float(m["gait"]), gait_blend(float(m["gait"])))
+	_track_body(m, flat, pos.y - last.y, yaw_was, state, delta)
+
+
+## Phase 406 — tell the body layer how the creature moved this frame: its lean, tail and the slope it is on.
+func _track_body(m: Dictionary, flat: Vector3, rise: float, yaw_was: float, state: String, delta: float) -> void:
+	var layer := BodyLayer.of(m["tree"])
+	if layer == null or delta <= 0.0:
+		return
+	var turned := angle_difference(yaw_was, float(m["yaw"]))
+	if absf(turned) > SNAP_TURN:
+		layer.turn_over(turned)
+	var dead := state == "dead"
+	var run := flat.length()
+	var slope := 0.0 if dead or run < 0.2 * delta else clampf(atan2(rise, run), -MAX_SLOPE, MAX_SLOPE)
+	m["slope"] = lerpf(float(m["slope"]), slope, 1.0 - exp(-SLOPE_RATE * delta))
+	var ahead := Vector3(-sin(float(m["yaw"])), 0.0, -cos(float(m["yaw"])))
+	layer.track(Vector3.ZERO if dead else ahead * float(m["gait"]), float(m["yaw"]), delta, float(m["slope"]) if _pitches(m) else 0.0)
+
+
+## Only a body along the ground tilts with it; a bird stands upright on a slope.
+func _pitches(m: Dictionary) -> bool:
+	return skeleton_kind(str((m["node"] as Node).get_meta("creature_id", ""))) != "BirdSkeleton"
+
+
+## Phase 406 — the blend position of a speed without steps: standing to walking up to the walk speed's stride, then on to
+## the run, so a creature that speeds up never jumps from one gait to the next. The same ends as `blend_for_speed`.
+static func gait_blend(speed: float) -> float:
+	var walk := Locomotion.walk_speed()
+	var run := Locomotion.run_speed()
+	var stride := walk + (run - walk) * WALK_BAND
+	if speed <= walk:
+		return 0.0
+	if speed <= stride:
+		return 0.5 * (speed - walk) / (stride - walk)
+	return minf(1.0, 0.5 + 0.5 * (speed - stride) / (run - stride))
 
 
 ## Phase 308 — the size, 0 to 1, of a body `age` seconds after it appeared (a smooth ease).

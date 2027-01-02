@@ -305,7 +305,11 @@ func _own_peer() -> int:
 	if not root._is_client:
 		return 1
 	# #864: no peer while a join reconnects pinned (`NetSession._reconnect_pinned`): asking would log an error.
-	return root.multiplayer.get_unique_id() if root.is_inside_tree() and root.multiplayer.has_multiplayer_peer() else 0
+	# A closed peer (the host is gone) logs one too, every frame while a hand is pending.
+	if not root.is_inside_tree() or not root.multiplayer.has_multiplayer_peer() \
+			or root.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return 0
+	return root.multiplayer.get_unique_id()
 
 ## Show `item_id` on peer `peer_id`'s avatar; the host's own body is peer 1 and a client's own body its unique id.
 func _show(peer_id: int, item_id: String) -> void:

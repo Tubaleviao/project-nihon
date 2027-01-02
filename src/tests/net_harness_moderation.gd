@@ -72,6 +72,10 @@ func _host(h: Node) -> void:
 	var lifted: bool = refused and await h._await_until(func(): return chat.moderation.store.bans().is_empty(), h._step_timeout() * 4.0)
 	var back: bool = lifted and await h._await_until(func(): return joined.size() == 3 and joined[2] == joined[1], h._step_timeout() * 4.0)
 	GameBus.player_joined.disconnect(on_joined)
+	# This is the last step, so the host quits after it. On an emulated link the answer to the last rejoin is still
+	# queued here when the host counts the join: stay until both players have left, which they do once they have it.
+	if back:
+		await h._await_until(func(): return h._root.multiplayer.get_peers().is_empty(), h._step_timeout() * 4.0)
 	DirAccess.remove_absolute(ADMINS)
 	var ok := back and joined_at_refusal == 2
 	h._report(TAG, h.verdict(ok, true), DETAIL if ok else "first%d-banned%d-refused%d-joinedthen%d-lifted%d-back%d" % [int(first), int(banned),

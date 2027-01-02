@@ -330,8 +330,8 @@ func forget_player_id(peer_id: int) -> void:
 	# buffer goes with the connection: a later snapshot is a fresh snapshot_id anyway.
 	sl._snapshot_buffer.clear()
 
-## Phase 181 — client: forward a creation or skip; the host binds it to the connection's player. Only the four
-## creation fields travel, as capped strings and an int.
+## Phase 181 — client: forward a creation or skip; the host binds it to the connection's player. Only the
+## creation fields travel, as capped strings and whole numbers.
 func forward_creation_intent(action: String, creation: Dictionary) -> void:
 	if sl._role != sl.Role.CLIENT:
 		return

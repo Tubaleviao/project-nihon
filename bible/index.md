@@ -8,8 +8,8 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 ## Appearance
 
 - [BoarRider](entities/boarrider.md) — A quadruped boar — the same character system driving a non-humanoid skeleton
-- [NoviceFeminine](entities/novicefeminine.md) — The feminine character-creation preset: a chibi body in the plain clothes painted on its sheet
-- [NoviceMasculine](entities/novicemasculine.md) — The masculine character-creation preset: a chibi body in the plain clothes painted on its sheet
+- [NoviceFeminine](entities/novicefeminine.md) — The feminine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare
+- [NoviceMasculine](entities/novicemasculine.md) — The masculine character-creation preset: a chibi body in a white shirt and shorts, hands and feet bare
 - [TravellerHuman](entities/travellerhuman.md) — The default humanoid traveller: veilsteel chestplate, a sheathed veilsteel longsword, and a stored ferrite shield
 
 ## Attribute
@@ -42,7 +42,7 @@ Open-source sandbox MMORPG where players build a civilization. The world is pers
 
 ## Creation
 
-- [CharacterCreation](entities/charactercreation.md) — The choices a new player makes before entering the world: a name, a gender, a hair style and a hair colour
+- [CharacterCreation](entities/charactercreation.md) — The choices a new player makes before entering the world: a name, a gender, a hair style, an eye style, and the colours of hair, skin and eyes
 
 ## Creature
 

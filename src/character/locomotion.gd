@@ -19,6 +19,7 @@ enum State {
 	ATTACK,
 	DEATH,
 	GESTURE,
+	JUMP,
 }
 
 const RemoteMotionRules := preload("res://src/networking/remote_motion_rules.gd")
@@ -41,11 +42,30 @@ const FALL_GRACE := 0.4
 ## Downward speed (m/s) that reads as falling at once, grace or not: about 0.8 m of free
 ## fall, more than a step down.
 const FALL_SPEED := 4.0
+## Phase 406 — upward speed (m/s) at which a body that was on the ground has jumped; a step up or a bump is slower.
+const JUMP_SPEED := 2.5
+## Downward speed (m/s) at which a jump turns into a fall: past the top, the legs reach for the ground.
+const JUMP_FALL_SPEED := 1.5
+## Downward speed (m/s) of a landing that takes the whole body (about 3 m of free fall).
+const HARD_LANDING_SPEED := 7.7
+## Seconds the landing pose holds after a hard landing.
+const HARD_LAND_DURATION := 0.34
+## How fast the drawn gait follows the body's speed (shares per second): the controller starts and stops in one frame.
+const GAIT_RATE := 13.0
 
 var _state: int = State.IDLE
 var _timer: float = 0.0
 var _speed: float = 0.0
 var _airborne: float = 0.0
+var _was_grounded: bool = false
+var _down_speed: float = 0.0
+## The speed the legs are drawn at: `get_speed()`, eased.
+var gait_speed: float = 0.0
+## Bumped when the body comes down from a jump or a fall; `land_strength` is 0..1.5 by how fast.
+var land_serial: int = 0
+var land_strength: float = 0.0
+## Seconds since the swing playing now began.
+var attack_elapsed: float = 0.0
 ## Attack hold time: the attack clip's length once a rig is attached, `ATTACK_DURATION` before.
 var attack_duration: float = ATTACK_DURATION
 ## Bumped on every attack request, so a second swing while one plays restarts the clip instead of
@@ -66,6 +86,13 @@ const IDLE_VARIANTS := ["idle_look", "idle_stretch"]
 var gesture_clip: String = ""
 var gesture_serial: int = 0
 var _gesture_hold: bool = false
+## Phase 405 — after a blow given or taken a body that stands keeps its guard up this long, then relaxes.
+const COMBAT_STANCE_S := 6.0
+## Shares of the way from the relaxed to the ready idle a second covers, so the stance is taken and dropped smoothly.
+const STANCE_RATE := 4.0
+var _combat_left: float = 0.0
+## 0 relaxed .. 1 ready to fight; the animation tree blends the two idle clips by it.
+var stance: float = 0.0
 var idle_serial: int = 0
 var idle_clip: String = ""
 var idle_delay: float = IDLE_DELAY_MIN
@@ -83,6 +110,19 @@ func seed_idle(seed_value: int) -> void:
 ## negative when falling). Returns the resulting State.
 func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> int:
 	_speed = speed
+	gait_speed = lerpf(gait_speed, speed, 1.0 - exp(-GAIT_RATE * maxf(delta, 0.0)))
+	if absf(gait_speed - speed) < 0.02:
+		gait_speed = speed
+	attack_elapsed += delta
+	var took_off := _was_grounded and not grounded and velocity_y >= JUMP_SPEED
+	var landed := not _was_grounded and grounded and _down_speed > JUMP_FALL_SPEED
+	if landed:
+		land_strength = clampf(_down_speed / HARD_LANDING_SPEED, 0.0, 1.5)
+		land_serial += 1
+	_was_grounded = grounded
+	_down_speed = maxf(_down_speed, -velocity_y) if not grounded else 0.0
+	_combat_left = maxf(0.0, _combat_left - delta)
+	stance = move_toward(stance, 1.0 if _combat_left > 0.0 else 0.0, STANCE_RATE * delta)
 	_tick_idle(speed, grounded, delta)
 
 	# Death is terminal: no transition out.
@@ -109,9 +149,13 @@ func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> in
 			return _state
 
 	# Airborne: falling only while moving downward, and only once the drop lasts
-	# longer than a step down (FALL_GRACE) or is fast (FALL_SPEED). Rising (a jump)
-	# keeps the previous ground state so a hop does not flicker to FALL.
+	# longer than a step down (FALL_GRACE) or is fast (FALL_SPEED). Rising is a JUMP when the
+	# body threw itself off the ground, else (a bump) the ground state holds.
 	if not grounded:
+		if took_off:
+			_set_state(State.JUMP)
+		elif _state == State.JUMP and velocity_y <= -JUMP_FALL_SPEED:
+			_set_state(State.FALL)
 		# Only the time spent descending counts: a long jump must not enter FALL at its apex.
 		if velocity_y < -0.1:
 			_airborne += delta
@@ -122,10 +166,11 @@ func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> in
 		return _state
 	_airborne = 0.0
 
-	# Just landed from a fall: play a brief LAND pose.
-	if _state == State.FALL:
+	# Just landed from a fall: a LAND pose, longer the harder it was. A body that runs on is not held in it: its
+	# knees take the landing under the stride (`land_serial`), unless the landing was a hard one.
+	if _state == State.FALL and (speed < run_speed() or land_strength >= 1.0):
 		_set_state(State.LAND)
-		_timer = LAND_DURATION
+		_timer = lerpf(LAND_DURATION, HARD_LAND_DURATION, clampf(land_strength, 0.0, 1.0))
 		return _state
 
 	_set_state(_ground_state(speed))
@@ -134,7 +179,7 @@ func update(speed: float, grounded: bool, velocity_y: float, delta: float) -> in
 ## Count standing-still time and fire a variant once it passes the delay. Any movement, jump or
 ## non-idle state restarts the count, so a variant never starts on a body that is moving.
 func _tick_idle(speed: float, grounded: bool, delta: float) -> void:
-	if _state != State.IDLE or speed >= walk_speed() or not grounded:
+	if _state != State.IDLE or speed >= walk_speed() or not grounded or _combat_left > 0.0:   # nobody stretches mid-fight
 		_idle_for = 0.0
 		return
 	_idle_for += delta
@@ -160,13 +205,23 @@ func _ground_state(speed: float) -> int:
 	return State.RUN
 
 ## Request the attack pose (ignored while dead).
-func trigger_attack(clip: String = "attack", duration: float = -1.0) -> void:
+## `blow` is false for work (mining, gathering), which plays through this state too; the clip cannot say, since a
+## fight with an axe or a pick swings the tool clip.
+func trigger_attack(clip: String = "attack", duration: float = -1.0, blow: bool = true) -> void:
 	if _state == State.DEATH:
 		return
 	_set_state(State.ATTACK)
 	_timer = duration if duration > 0.0 else attack_duration
 	attack_clip = clip
+	attack_elapsed = 0.0
 	swing_serial += 1
+	if blow:
+		raise_guard()
+
+## A blow given or taken: a body that stands holds its ready pose for `COMBAT_STANCE_S`.
+func raise_guard() -> void:
+	if _state != State.DEATH:
+		_combat_left = COMBAT_STANCE_S
 
 ## Phase 281 — end an attack/work pose now (the hold was released); a no-op in any other state.
 func end_attack() -> void:
@@ -203,9 +258,12 @@ func is_gesture_held() -> bool:
 
 ## Request the hit flinch (a stagger for a knockback). Plays over whatever the body is doing, so the
 ## state does not change; ignored while dead.
-func trigger_hit(stagger: bool = false) -> void:
+## `blow` is false for damage nobody struck (a burn, poison), which flinches without raising the guard.
+func trigger_hit(stagger: bool = false, blow: bool = true) -> void:
 	if _state == State.DEATH:
 		return
+	if blow:
+		raise_guard()
 	hit_clip = "stagger" if stagger else "hit"
 	hit_serial += 1
 
@@ -220,6 +278,14 @@ func reset() -> void:
 	_set_state(State.IDLE)
 	_timer = 0.0
 	_airborne = 0.0
+	_combat_left = 0.0
+	stance = 0.0
+	gait_speed = 0.0
+	_down_speed = 0.0
+
+## The blend weight the legs are drawn with (see `gait_speed`).
+func get_gait_weight() -> float:
+	return blend_curve(gait_speed)
 
 func get_speed() -> float:
 	return _speed

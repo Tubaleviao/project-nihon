@@ -8,7 +8,8 @@ Writes 32x32 RGBA icons, one per key:
   coloured by the skill's category (the file it lives in) around a symbol for the skill;
 * ``assets/icons/attributes/<attribute>.png.raw`` - every attribute of ``fabric/gameplay/attributes.js``;
 * ``assets/icons/hair/<hair>.png.raw`` - every hair style of ``fabric/gameplay/characters/creation.js``
-  (Phase 180: the creation picker shows hair, not names), drawn from the style's ``shape``;
+  (Phase 180: the creation picker shows hair, not names), drawn from the style's own mesh in ``chibi_shapes.py``;
+* ``assets/icons/eyes/<eyes>.png.raw`` - every eye style of the same file (Phase 405), drawn the same way;
 * ``assets/icons/ui/hud/hp.png.raw`` and ``assets/icons/ui/hud/<effect>.png.raw`` - HP and every
   status effect of ``fabric/gameplay/combat.js``;
 * ``assets/icons/ui/creation/randomize.png.raw`` and ``assets/icons/ui/creation/gender_<gender>.png.raw`` -
@@ -33,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_placeholder import _png  # noqa: E402
+import chibi_shapes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = Path("assets/manifest.json")
@@ -43,13 +45,14 @@ ATTRIBUTE_DIR = Path("assets/icons/attributes")
 SPECIALTY_DIR = Path("assets/icons/specialties")
 SETTLEMENT_JS = ROOT / "fabric/gameplay/settlement.js"
 HAIR_DIR = Path("assets/icons/hair")
+EYES_DIR = Path("assets/icons/eyes")
 CREATION_DIR = Path("assets/icons/ui/creation")
 DOCK_GD = ROOT / "src/ui/window_dock.gd"
 SKILLS_DIR = ROOT / "fabric/gameplay/skills"
 COMBAT_JS = ROOT / "fabric/gameplay/combat.js"
 ATTRIBUTES_JS = ROOT / "fabric/gameplay/attributes.js"
 CREATION_JS = ROOT / "fabric/gameplay/characters/creation.js"
-KEY_PREFIXES = ("icons/ui/", "icons/skills/", "icons/attributes/", "icons/hair/", "icons/specialties/")
+KEY_PREFIXES = ("icons/ui/", "icons/skills/", "icons/attributes/", "icons/hair/", "icons/eyes/", "icons/specialties/")
 
 RENDER = 128
 ICON = 32
@@ -650,73 +653,75 @@ SPECIALTIES = {
     "woodworker": s_saw, "smith": s_anvil, "hunter": s_bow, "builder": s_hammer, "forager": s_compass,
 }
 
-# Phase 180 — hair shape -> (behind the face, in front of it); every shape of creation.js needs one.
-def _cap(c):
-    c.ellipse(50, 42, 28, 17, "wood")
-    c.rect(22, 40, 78, 46, "wood")
+def _raster(c, solid):
+    """Draw meshes on the canvas, the nearest surface on top. `solid` is [(part, colour name of a vertex colour, its
+    points as (x, y, depth) in canvas pixels)]. Returns the depth of every pixel."""
+    depth = [[math.inf] * RENDER for _ in range(RENDER)]
+    for part, name, flat in solid:
+        for tri in part["tris"]:
+            p0, p1, p2 = (flat[i] for i in tri)
+            area = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1])
+            if abs(area) < 1e-9:
+                continue
+            color = PALETTE[name(part["color"][tri[0]] or (1.0, 1.0, 1.0, 1.0))]
+            for y in range(max(0, int(min(p0[1], p1[1], p2[1]))), min(RENDER, int(max(p0[1], p1[1], p2[1])) + 2)):
+                for x in range(max(0, int(min(p0[0], p1[0], p2[0]))), min(RENDER, int(max(p0[0], p1[0], p2[0])) + 2)):
+                    u = ((x + 0.5 - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (y + 0.5 - p0[1])) / area
+                    v = ((p1[0] - p0[0]) * (y + 0.5 - p0[1]) - (x + 0.5 - p0[0]) * (p1[1] - p0[1])) / area
+                    if u < 0.0 or v < 0.0 or u + v > 1.0:
+                        continue
+                    z = p0[2] + u * (p1[2] - p0[2]) + v * (p2[2] - p0[2])
+                    if z < depth[y][x]:
+                        depth[y][x] = z
+                        c.px[y][x] = color
+    return depth
 
 
-def _fringe(c):
-    _cap(c)
-    c.rect(24, 40, 76, 50, "wood")
-
-
-def _spikes(c):
-    _cap(c)
-    for x0, x1, tip in ((24, 40, (28, 10)), (38, 56, (47, 4)), (54, 72, (68, 8)), (68, 80, (84, 22))):
-        c.poly([(x0, 36), (x1, 36), tip], "wood")
-
-
-def _swept(c):
-    _cap(c)
-    c.poly([(18, 46), (30, 24), (88, 26), (82, 38), (40, 58), (20, 60)], "wood")
-    c.line((36, 34), (78, 30), 3, "wood_l")
-
-
-def _mop(c):
-    c.ellipse(50, 42, 34, 22, "wood")
-    c.rect(18, 42, 82, 54, "wood")
-
-
-def _topknot(c):
-    _cap(c)
-    c.circle(50, 16, 9, "wood")
-    c.rect(46, 22, 54, 28, "wood_d")
-
-
-def _mohawk(c):
-    c.rrect(43, 6, 57, 46, 5, "wood")
-
-
-def _nothing(c):
-    pass
-
-
-HAIR = {
-    "crop": (_nothing, _cap),
-    "spiky": (_nothing, _spikes),
-    "swept": (_nothing, _swept),
-    "mop": (lambda c: c.rect(18, 46, 82, 66, "wood_d"), _mop),
-    "topknot": (_nothing, _topknot),
-    "mohawk": (_nothing, _mohawk),
-    "bob": (lambda c: c.rrect(18, 34, 82, 82, 12, "wood_d"), _fringe),
-    "long": (lambda c: c.rect(20, 36, 80, 98, "wood_d"), _cap),
-    "twintails": (lambda c: (c.ellipse(15, 66, 9, 24, "wood_d"), c.ellipse(85, 66, 9, 24, "wood_d")), _fringe),
-    "ponytail": (lambda c: c.ellipse(82, 62, 9, 26, "wood_d"), _fringe),
-    "bun": (lambda c: c.circle(50, 17, 13, "wood_d"), _fringe),
-    "braid": (lambda c: [c.circle(22, y, 6, "wood_d") for y in (70, 81, 92)], _fringe),
-}
+HAIR_TURN = math.radians(22.0)   # the head looks a little to the side, so a tail behind it shows
+HAIR_LOW = -0.30                 # hair below this (head space, metres) is cut off: the head stays large enough to read
 
 
 def draw_hair(shape):
-    behind, front = HAIR[shape]
+    """The style's own mesh (`chibi_shapes.hair_parts`, Phase 405) on a head, seen from the front: the picker shows what
+    the character gets."""
+    solid = [(chibi_shapes.ball((0.0, 0.19, 0.0), (0.185, 0.19, 0.185), None, None, 14, 9), lambda _c: "skin")]
+    for part in chibi_shapes.hair_parts(shape):
+        # A tone of the hair colour (alpha 0.75) by how light it is; a colour of its own (alpha 0) is the hair band.
+        solid.append((part, lambda c: "red" if c[3] < 0.5 else "wood_l" if c[0] > 0.9 else "wood" if c[0] > 0.7 else "wood_d"))
+    turn = lambda p: (-(p[0] * math.cos(HAIR_TURN) + p[2] * math.sin(HAIR_TURN)), p[1], p[2] * math.cos(HAIR_TURN) - p[0] * math.sin(HAIR_TURN))
+    seen = [[turn(p) for p in part["pos"]] for part, _ in solid]
+    xs = [p[0] for pts in seen for p in pts if p[1] > HAIR_LOW]
+    ys = [max(p[1], HAIR_LOW) for pts in seen for p in pts]
     c = Canvas()
-    c.place(0.92, 4, 4)
-    behind(c)
-    c.ellipse(50, 60, 26, 25, "skin")
-    c.circle(41, 63, 3.5, "ink")
-    c.circle(59, 63, 3.5, "ink")
-    front(c)
+    k = 0.92 * RENDER / max(max(xs) - min(xs), max(ys) - min(ys))
+    mx, my = (max(xs) + min(xs)) / 2.0, (max(ys) + min(ys)) / 2.0
+    at = lambda p: (RENDER / 2.0 + (p[0] - mx) * k, RENDER / 2.0 - (p[1] - my) * k, p[2])
+    depth = _raster(c, [(part, name, [at(p) for p in pts]) for (part, name), pts in zip(solid, seen)])
+    for sx in (-1.0, 1.0):   # the eyes, where no lock falls over them
+        ex, ey, ez = at(turn((sx * 0.080, 0.135, -0.180)))
+        for y in range(int(ey - 0.034 * k), int(ey + 0.034 * k) + 1):
+            for x in range(int(ex - 0.022 * k), int(ex + 0.022 * k) + 1):
+                if 0 <= x < RENDER and 0 <= y < RENDER and depth[y][x] > ez - 0.030:
+                    c.px[y][x] = PALETTE["ink"]
+    return c.to_png()
+
+
+EYE_BOX = (0.095, 0.153, 0.124)   # centre x and y and the size of the square of the face the icon shows (head space, metres)
+
+
+def draw_eyes(shape):
+    """One eye of the style with its brow, from the style's own mesh (`chibi_shapes.eye_parts`), on skin."""
+    def name(c):
+        if c[3] < 0.125:
+            return "white" if c[1] > 0.5 else "ink"
+        if c[3] < 0.375:   # the iris, dark under the lid
+            return "blue_d" if c[0] < 0.55 else "blue" if c[0] < 0.85 else "sky"
+        return "wood_d"
+    c = Canvas()
+    c.rrect(3, 3, 97, 97, 14, "skin")
+    cx, cy, size = EYE_BOX
+    at = lambda p: (RENDER / 2.0 - (p[0] + cx) / size * RENDER, RENDER / 2.0 - (p[1] - cy) / size * RENDER, p[2])   # seen from the front, x is mirrored
+    _raster(c, [(part, name, [at(p) for p in part["pos"]]) for part in chibi_shapes.eye_parts(shape, "chibi_head_m") if part["pos"][0][0] < 0.0])
     return c.to_png()
 
 
@@ -860,6 +865,14 @@ def read_hair():
     return dict(re.findall(r"^\s+(\w+):\s*\{[^}]*shape:\s*'(\w+)'", m.group(1), re.M))
 
 
+def read_eyes():
+    """eyes id -> shape, from creation.js (`EYE_STYLES`)."""
+    m = re.search(r"const EYE_STYLES = \{(.*?)^\}", CREATION_JS.read_text(), re.M | re.S)
+    if not m:
+        sys.exit("fabric/gameplay/characters/creation.js: EYE_STYLES not found")
+    return dict(re.findall(r"^\s+(\w+):\s*\{[^}]*shape:\s*'(\w+)'", m.group(1), re.M))
+
+
 def read_genders():
     m = re.search(r"const GENDERS = \{(.*?)^\}", CREATION_JS.read_text(), re.M | re.S)
     if not m:
@@ -877,8 +890,11 @@ def validate():
         if k not in CREATION:
             problems.append(f"creation control {k} has no drawing in gen_ui_icons.py")
     for h, shape in read_hair().items():
-        if shape not in HAIR:
-            problems.append(f"hair {h}: shape {shape} has no drawing in gen_ui_icons.py")
+        if shape not in chibi_shapes.HAIR:
+            problems.append(f"hair {h}: shape {shape} is not built by chibi_shapes.py")
+    for e, shape in read_eyes().items():
+        if shape not in chibi_shapes.EYES:
+            problems.append(f"eyes {e}: shape {shape} is not built by chibi_shapes.py")
     for a in read_attributes():
         if a not in ATTRIBUTES:
             problems.append(f"attribute {a} has no drawing in gen_ui_icons.py")
@@ -922,6 +938,8 @@ def outputs():
         files[HUD_DIR / f"{h}.png.raw"] = draw_hud(h)
     for h, shape in sorted(read_hair().items()):
         files[HAIR_DIR / f"{h}.png.raw"] = draw_hair(shape)
+    for e, shape in sorted(read_eyes().items()):
+        files[EYES_DIR / f"{e}.png.raw"] = draw_eyes(shape)
     for k in creation_keys():
         files[CREATION_DIR / f"{k}.png.raw"] = draw_creation(k)
     seen = {}
@@ -947,7 +965,7 @@ def write(files, root):
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    for d in (WINDOW_DIR, HUD_DIR, SKILL_DIR, ATTRIBUTE_DIR, SPECIALTY_DIR, HAIR_DIR, CREATION_DIR):
+    for d in (WINDOW_DIR, HUD_DIR, SKILL_DIR, ATTRIBUTE_DIR, SPECIALTY_DIR, HAIR_DIR, EYES_DIR, CREATION_DIR):
         keep = {r.name for r in files if r.parent == d}
         for stale in (root / d).glob("*.png.raw"):
             if stale.name not in keep:
@@ -964,7 +982,7 @@ def check(files):
             problems.append(f"missing {rel}")
         elif (ROOT / rel).read_bytes() != data:
             problems.append(f"{rel} differs from the generator output")
-    for d in (WINDOW_DIR, HUD_DIR, SKILL_DIR, ATTRIBUTE_DIR, SPECIALTY_DIR, HAIR_DIR, CREATION_DIR):
+    for d in (WINDOW_DIR, HUD_DIR, SKILL_DIR, ATTRIBUTE_DIR, SPECIALTY_DIR, HAIR_DIR, EYES_DIR, CREATION_DIR):
         for f in sorted((ROOT / d).glob("*.png.raw")):
             if d / f.name not in files:
                 problems.append(f"orphan {d / f.name}")

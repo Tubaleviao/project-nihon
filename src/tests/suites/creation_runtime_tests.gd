@@ -58,6 +58,8 @@ func _test_fields_refused() -> void:
 		["name", "Al", "name_length"], ["name", "R2D2", "name_chars"], ["name", "Аlice", "name_script"],
 		["name", "Admin", "name_reserved"], ["gender", "neuter", "gender"], ["hair", "hair_x", "hair"],
 		["hair", "hair_m_crop", "hair_gender"], ["hairColor", 0, "hair_color"],
+		["skinColor", 200, "skin_color"], ["skinColor", "6", "skin_color"], ["eyeColor", 200, "eye_color"], ["eyeColor", 1.5, "eye_color"],
+		["eyes", "eyes_x", "eyes"], ["eyes", 1, "eyes"],
 	]
 	for case in cases:
 		var c := VALID.duplicate()
@@ -72,7 +74,7 @@ func _test_fields_refused() -> void:
 	var state := reg.creation_of(pid)
 	assert_true(CreationRules.is_created(state), "and recorded")
 	assert_eq(reg.display_name(pid), "Akira", "the display name is the created one")
-	assert_eq(reg.look_of(pid), { "name": "Akira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "title": "Newcomer" }, "the look peers get")
+	assert_eq(reg.look_of(pid), { "name": "Akira", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "skinColor": 6, "eyeColor": 225, "eyes": "eyes_bright", "title": "Newcomer" }, "the look peers get")
 	var round := _reg()
 	round.apply_player_data(pid, reg.get_player_data(pid))
 	assert_eq(round.creation_of(pid), state, "the creation survives a save")
@@ -253,6 +255,10 @@ func _test_wire() -> void:
 	# The client keeps only choices that pass the rules.
 	var clean := CreationRules.sanitize_look({ "name": "Zed", "gender": "feminine", "hair": "hair_m_crop", "hairColor": 129 })
 	assert_eq(clean, { "name": "Zed" }, "a look with a bad hair keeps the name and the default body")
+	var painted := { "name": "Zed", "gender": "feminine", "hair": "hair_f_bob", "hairColor": 129, "skinColor": 31, "eyeColor": 157, "eyes": "eyes_cat" }
+	assert_eq(CreationRules.sanitize_look(painted), painted, "skin and eye colours and the eye style arrive")
+	assert_eq(CreationRules.sanitize_look(painted.merged({ "eyes": "eyes_x" }, true)), { "name": "Zed" }, "an unknown eye style does not")
+	assert_eq(CreationRules.sanitize_look(painted.merged({ "eyeColor": 9999 }, true)), { "name": "Zed" }, "a colour outside its list does not")
 	n.free()
 	reg.free()
 
@@ -431,6 +437,44 @@ func _test_screen() -> void:
 	for s in range(20):
 		assert_eq(CreationRules.choice_refusal(screen.randomize_choice(s)), "", "randomize %d picks a valid look" % s)
 	assert_eq(screen.randomize_choice(7), screen.randomize_choice(7), "a seeded randomize repeats")
+	# Phase 405 — the whole screen, its bottom row too, fits the project's default window in every language.
+	var window := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var was := TranslationServer.get_locale()
+	for loc in ["en", "pt_BR"]:
+		TranslationServer.set_locale(loc)
+		screen.refresh()
+		var need := Vector2.ZERO
+		for c in screen.get_children():
+			if c is MarginContainer:
+				need = need.max((c as MarginContainer).get_combined_minimum_size())
+		assert_true(need.x > 0.0 and need.x <= window.x and need.y <= window.y, "in %s the screen needs %s of %s" % [loc, need, window])
+	TranslationServer.set_locale(was)
+	screen.refresh()
+	# A swatch row for each colour, all choices sent.
+	for f in CreationRules.COLOR_FIELDS:
+		var options := CreationRules.color_options(f[0])
+		var row := screen.find_child("Colors_" + str(f[0]), true, false) as GridContainer
+		assert_true(row != null and row.get_child_count() == options.size(), "%s has %d swatches" % [f[0], options.size()])
+		if row == null:
+			continue
+		var pick: int = int(options[-1])
+		(row.get_node("Color_%d" % pick) as Button).pressed.emit()
+		assert_eq(int(screen.creation()[f[0]]), pick, "a press picks %s" % f[0])
+		screen.set_color(f[0], 9999)
+		assert_eq(int(screen.creation()[f[0]]), pick, "a colour outside the list is not picked")
+	# A cell per eye style. The other gender's own eyes come with it only until the player has picked some.
+	assert_eq(screen.find_children("Eyes_*", "Button", true, false).size(), CreationRules.eye_options().size(), "a cell per eye style")
+	screen.set_gender("feminine")
+	screen.set_eyes(CreationRules.default_eyes("feminine"))
+	screen.set_gender("masculine")
+	assert_eq(str(screen.creation()["eyes"]), CreationRules.default_eyes("masculine"), "eyes nobody picked follow the gender")
+	var cat := screen.find_child("Eyes_eyes_cat", true, false) as Button
+	cat.pressed.emit()
+	assert_true(str(screen.creation()["eyes"]) == "eyes_cat" and cat.button_pressed, "a press picks the eyes and marks the cell")
+	screen.set_gender("feminine")
+	assert_eq(str(screen.creation()["eyes"]), "eyes_cat", "picked eyes are kept")
+	screen.set_eyes("eyes_x")
+	assert_eq(str(screen.creation()["eyes"]), "eyes_cat", "an unknown style is not picked")
 	var sent: Array = []
 	var on_intent := func(action: String, c: Dictionary, who: String) -> void: sent.append([action, c, who])
 	GameBus.character_creation_intent.connect(on_intent)
@@ -603,7 +647,7 @@ func _test_display_names() -> void:
 
 func _test_catalog() -> void:
 	var cats: Dictionary = I18nScript.parse_csv("res://locale/ui.csv")["catalog"]
-	var keys := ["creation.title", "creation.hair", "creation.hair_color", "creation.randomize", "creation.skip",
+	var keys := ["creation.title", "creation.hair", "creation.hair_color", "creation.skin_color", "creation.eye_color", "creation.eyes", "creation.refuse.eyes", "creation.refuse.skin_color", "creation.refuse.eye_color", "creation.randomize", "creation.skip",
 		"creation.name", "creation.enter", "creation.open", "creation.welcome", "creation.back",
 		"creation.refuse.rate_limited", "creation.refuse.already_created"]
 	for loc in ["en", "pt_BR"]:
@@ -674,18 +718,19 @@ func _test_hair_anchors_and_scalp_gap() -> void:
 				assert_true((fit * (hair_anchor as Vector3)).distance_to((head_anchor as Vector3) * s) <= 0.001,
 					"%s on %s at scale %s: the anchors coincide" % [id, head, s])
 				var hair_tris := _triangles(hair_mesh, fit.origin, s)
-				var top: float = (head_anchor as Vector3).y * s
 				var covered := 0
-				for p in [Vector2(0, 0), Vector2(0.22, 0.2), Vector2(-0.22, 0.2), Vector2(0.22, -0.2), Vector2(-0.22, -0.2)]:
+				# Phase 405: the scalp is round, so each point is measured from the head's own surface there.
+				for p in [Vector2(0, 0), Vector2(0.09, 0.08), Vector2(-0.09, 0.08), Vector2(0.09, -0.06), Vector2(-0.09, -0.06), Vector2(0, 0.12)]:
 					var hits := _hits(hair_tris, p.x * s, p.y * s)
 					if hits.is_empty():
 						continue
+					var top: float = _hits(head_tris, p.x * s, p.y * s).max()
 					covered += 1
 					var gap := maxf(0.0, float(hits.min()) - top)
 					var poke := maxf(0.0, top - float(hits.max()))
 					assert_true(gap <= 0.01, "%s on %s at scale %s: scalp gap %.3f m <= 1 cm" % [id, head, s, gap])
 					assert_true(poke <= 0.005, "%s on %s at scale %s: the scalp pokes %.3f m through" % [id, head, s, poke])
-				assert_true(covered > 0, "%s on %s: the hair covers part of the scalp" % [id, head])
+				assert_eq(covered, 6, "%s on %s: the hair covers the top of the scalp" % [id, head])
 				assert_true(not head_tris.is_empty(), "%s: the head has triangles" % head)
 
 

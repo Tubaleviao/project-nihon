@@ -51,6 +51,21 @@ const OFFSET_MAX_SPEED := 4.0
 ## horizontal speed: steeper than any slope a body walks down), so a walk downhill never plays `fall`.
 const FALL_INFER_SPEED := 4.0
 const STEEP_DROP := 1.5
+## Phase 406 — and a body that rises at least this fast (m/s), more steeply than it could climb, has jumped. It stays in
+## the air until it has come down again (`LEAP_SECONDS` at most: it may have landed higher up).
+const RISE_INFER_SPEED := 2.5
+const LEAP_SECONDS := 1.4
+## Metres that rise must add up to before it is a jump: more than the player's step-up (0.3 m), which one send
+## interval can spread into just as fast a rise.
+const LEAP_MIN_RISE_M := 0.35
+## A running jump is no steeper than a slope, so it is told by its arc: three sends in a row, each rising less than the
+## one before by about what gravity takes in one send interval (0.1 m at 100 ms). The rises are scaled by the ground
+## covered, which takes out an interval that came out a frame long or short.
+const ARC_MIN_DROP_M := 0.05
+const ARC_MAX_DROP_M := 0.16
+const ARC_FIRST_RISE_M := 0.25
+const ARC_LAST_RISE_M := 0.05
+const ARC_MIN_RUN_M := 0.1
 ## Horizontal m/s under which the body turns to the sent yaw (if any) instead of its movement.
 const FACE_SPEED := 0.05
 
@@ -67,6 +82,11 @@ var speed := 0.0
 var velocity_y := 0.0
 var airborne := false
 var has_position := false
+var _leap_left := 0.0
+var _leap_down := false
+var _leap_rise := 0.0
+## The last four spots the host sent, oldest first (`_states` is pruned as it plays, too short to show an arc).
+var _arc: Array = []
 ## Teleport snaps taken (the first placement is not one).
 var snaps := 0
 ## True once playback has passed the newest state by `extrapolate_ms`: the host's motion is over until a new
@@ -124,6 +144,7 @@ func push(now_ms: float, pos: Vector3, state_yaw: float = NAN, air: bool = false
 		var lpos: Vector3 = last["pos"]
 		if pos.distance_to(lpos) > teleport_m:
 			_states.clear()
+			_arc.clear()
 			_snap_pending = true
 			_offset = Vector3.ZERO
 			snaps += 1 if has_position else 0
@@ -147,6 +168,13 @@ func push(now_ms: float, pos: Vector3, state_yaw: float = NAN, air: bool = false
 				_back_started = false
 				_states.append({ "t": _play_ms, "pos": lpos, "yaw": last["yaw"], "air": last["air"], "moved": false })
 	_states.append({ "t": now_ms, "pos": pos, "yaw": state_yaw, "air": air, "moved": moved, "arr": arrived_ms })
+	if _arc.is_empty() or pos.distance_to(_arc[-1]) > SAME_SPOT_M:
+		_arc.append(pos)
+		if _arc.size() > 4:
+			_arc.pop_front()
+	if _leap_left <= 0.0 and not _snap_pending and _rises_in_an_arc():
+		_leap_left = LEAP_SECONDS
+		_leap_down = false
 	while _states.size() > MAX_STATES:
 		_states.pop_front()
 
@@ -207,7 +235,7 @@ func step(now_ms: float, delta: float) -> void:
 	has_position = true
 	speed = Vector2(_s_vel.x, _s_vel.z).length() * _rate
 	velocity_y = _s_vel.y * _rate
-	airborne = _s_air or (velocity_y <= -FALL_INFER_SPEED and -velocity_y > STEEP_DROP * speed)
+	airborne = _s_air or (velocity_y <= -FALL_INFER_SPEED and -velocity_y > STEEP_DROP * speed) or _leaping(delta)
 	settled = _s_over >= extrapolate_ms
 	if speed >= FACE_SPEED:
 		_yaw_target = atan2(-_s_vel.x, -_s_vel.z)
@@ -218,12 +246,55 @@ func step(now_ms: float, delta: float) -> void:
 		yaw = _yaw_target
 
 
+## Phase 406 — is the drawn body in a jump it was seen to start (see `RISE_INFER_SPEED`)?
+func _leaping(delta: float) -> bool:
+	if _leap_left <= 0.0:
+		if velocity_y < RISE_INFER_SPEED or velocity_y <= STEEP_DROP * speed:
+			_leap_rise = 0.0
+			return false
+		_leap_rise += velocity_y * delta
+		if _leap_rise < LEAP_MIN_RISE_M:
+			return false
+		_leap_rise = 0.0
+		_leap_left = LEAP_SECONDS
+		_leap_down = false
+	_leap_left -= delta
+	_leap_down = _leap_down or velocity_y < -1.0
+	if _s_over >= extrapolate_ms or (_leap_down and velocity_y > -0.3):
+		_leap_left = 0.0
+	return _leap_left > 0.0
+
+
+## Do the last four spots rise like a thrown body (see `ARC_MIN_DROP_M`)?
+func _rises_in_an_arc() -> bool:
+	if _arc.size() < 4:
+		return false
+	var run := 0.0
+	var last := 0.0
+	for i in range(3):
+		var step_vec: Vector3 = (_arc[i + 1] as Vector3) - (_arc[i] as Vector3)
+		var along := Vector2(step_vec.x, step_vec.z).length()
+		if along < ARC_MIN_RUN_M:
+			return false
+		if i == 0:
+			run = along
+		var rise := step_vec.y * run / along
+		if i == 0 and rise < ARC_FIRST_RISE_M:
+			return false
+		if i > 0 and (last - rise < ARC_MIN_DROP_M or last - rise > ARC_MAX_DROP_M):
+			return false
+		last = rise
+	return last >= ARC_LAST_RISE_M
+
+
 ## Put the body at `st` (the first state, or the one a teleport landed on) at once. Playback restarts one
 ## delay behind `now_ms`, no later than the state itself, so the body stands there until its playback reaches it.
 func _snap_to(st: Dictionary, now_ms: float) -> void:
 	_snap_pending = false
 	_offset = Vector3.ZERO
 	_back_started = false
+	_leap_left = 0.0
+	_leap_rise = 0.0
 	position = st["pos"]
 	_s_pos = position
 	has_position = true

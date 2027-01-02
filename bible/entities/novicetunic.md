@@ -31,6 +31,7 @@ Plain woven tunic with a belted waist, sewn from duskfiber at a carpentry bench.
 | `emissionColor` | integer | yes | Palette index in the emission region (192–223) for emissive regions (§22) |
 | `compatibleTags` | json | yes | Semantic tags required to equip (§39) |
 | `defense` | integer | yes | Defense contributed to the character window total while worn (Phase 47); the panel sums this field, never prose |
+| `outfit` | string | yes | Outfit the wearer's body is drawn in while this is worn: models/characters/outfits/<outfit>_<body>.glb.raw |
 
 ## Relations
 

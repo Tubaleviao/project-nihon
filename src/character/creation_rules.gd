@@ -138,8 +138,31 @@ static func skeleton(name: String) -> String:
 	return out
 
 
-## The refusal reason for a creation's gender, hair and colour, or "" (the name is `name_refusal`'s).
-## `c` is { gender, hair, hairColor }, as the wire carries it.
+## The colour choices of a look (Phase 405): its field, the fabric list it is picked from and the refusal reason.
+const COLOR_FIELDS := [["hairColor", "hairColors", "hair_color"], ["skinColor", "skinColors", "skin_color"], ["eyeColor", "eyeColors", "eye_color"]]
+## The choices a character made before Phase 405 (or a client from then) does not carry: the colours are the default's, the
+## eye style its gender preset's.
+const LATER_FIELDS := ["skinColor", "eyeColor", "eyes"]
+
+
+## A choice with the `LATER_FIELDS` it does not carry filled in. One it does carry is left as it is,
+## valid or not: `choice_refusal` judges it.
+static func with_later(c: Dictionary) -> Dictionary:
+	var out := c.duplicate()
+	for field: String in LATER_FIELDS:
+		if out.get(field, null) == null:
+			out[field] = default_eyes(str(out.get("gender", ""))) if field == "eyes" else int(default_choice().get(field, 0))
+	return out
+
+
+## The eye style a gender has until its player picks one: its preset's.
+static func default_eyes(gender: String) -> String:
+	var res := preset(gender)
+	return str(res.get("eyes")) if res != null else str(default_choice().get("eyes", ""))
+
+
+## The refusal reason for a creation's gender, hair, colours and eyes, or "" (the name is `name_refusal`'s).
+## `c` is { gender, hair, hairColor, skinColor, eyeColor, eyes }, as the wire carries it; the last three may be missing.
 static func choice_refusal(c: Dictionary) -> String:
 	var d := data()
 	if d == null:
@@ -154,16 +177,19 @@ static func choice_refusal(c: Dictionary) -> String:
 		return "hair"
 	if str((styles[hair] as Dictionary).get("gender", "")) != gender:
 		return "hair_gender"
-	var color: Variant = c.get("hairColor", null)
-	if not (color is int or color is float) or float(color) != floorf(float(color)):
-		return "hair_color"
-	for allowed in d.get("hairColors"):
-		if int(allowed) == int(color):
-			return ""
-	return "hair_color"
+	c = with_later(c)
+	for f in COLOR_FIELDS:
+		var color: Variant = c.get(f[0], null)
+		if not (color is int or color is float) or float(color) != floorf(float(color)):
+			return f[2]
+		if not (d.get(f[1]) as Array).any(func(allowed: Variant) -> bool: return int(allowed) == int(color)):
+			return f[2]
+	if not (c["eyes"] is String) or not (d.get("eyeStyles") as Dictionary).has(c["eyes"]):
+		return "eyes"
+	return ""
 
 
-## The first refusal for a whole creation ({ name, gender, hair, hairColor }), or "".
+## The first refusal for a whole creation ({ name, gender, hair, hairColor, skinColor, eyeColor, eyes }), or "".
 static func creation_refusal(c: Dictionary, taken: Dictionary = {}) -> String:
 	var reason := name_refusal(str(c.get("name", "")), taken)
 	return reason if reason != "" else choice_refusal(c)
@@ -184,7 +210,7 @@ const RATE_LIMIT_MSEC := 500
 const MAX_FIELD_LEN := 64
 
 
-## A saved or synced creation state: { state, name, gender, hair, hairColor }. A record from before Phase 181
+## A saved or synced creation state: { state, name, gender, hair, hairColor, skinColor, eyeColor, eyes }. A record from before Phase 181
 ## (no key, or anything that does not parse) is "none". A "created" state whose choices or name no longer pass
 ## the rules falls back to "none", so it is offered again rather than drawn wrong.
 static func sanitize_state(raw: Variant) -> Dictionary:
@@ -196,12 +222,27 @@ static func sanitize_state(raw: Variant) -> Dictionary:
 		out["state"] = STATE_SKIPPED
 	elif s == STATE_CREATED:
 		var c := { "name": normalize_name(str(raw.get("name", ""))).left(MAX_FIELD_LEN), "gender": str(raw.get("gender", "")),
-			"hair": str(raw.get("hair", "")), "hairColor": raw.get("hairColor", null) }
+			"hair": str(raw.get("hair", "")) }
+		_take_look(c, raw)
 		if name_refusal(c["name"]) == "" and choice_refusal(c) == "":
-			c["hairColor"] = int(c["hairColor"])
+			_whole_colors(c)
 			c["state"] = STATE_CREATED
 			out = c
 	return out
+
+
+## Copy the colours and the eye style of `raw` into `c`, the ones it lacks filled in by `with_later`.
+static func _take_look(c: Dictionary, raw: Dictionary) -> void:
+	for f in COLOR_FIELDS:
+		c[f[0]] = raw.get(f[0], null)
+	c["eyes"] = raw.get("eyes", null)
+	c.merge(with_later(c), true)
+
+
+## The colours of an accepted choice as ints (JSON reads them as floats).
+static func _whole_colors(c: Dictionary) -> void:
+	for f in COLOR_FIELDS:
+		c[f[0]] = int(c[f[0]])
 
 
 ## True while the screen should be offered: the player neither created a character nor skipped.
@@ -219,12 +260,15 @@ static func display_name(state: Dictionary, handle: String) -> String:
 	return str(state.get("name", "")) if is_created(state) else handle
 
 
-## What other peers are sent about a player: { name, gender, hair, hairColor } for a created character, or
+## What other peers are sent about a player: { name, gender, hair, hairColor, skinColor, eyeColor, eyes } for a created character, or
 ## { name } (the handle) for one that has none, which keeps the default look.
 static func look(state: Dictionary, handle: String) -> Dictionary:
 	if not is_created(state):
 		return { "name": handle }
-	return { "name": str(state["name"]), "gender": str(state["gender"]), "hair": str(state["hair"]), "hairColor": int(state["hairColor"]) }
+	var out := { "name": str(state["name"]), "gender": str(state["gender"]), "hair": str(state["hair"]) }
+	_take_look(out, state)
+	_whole_colors(out)
+	return out
 
 
 ## A look as it arrives from the host: the name capped, the choices kept only when they pass the rules.
@@ -236,19 +280,26 @@ static func sanitize_look(raw: Variant) -> Dictionary:
 	var title: Variant = raw.get("title", null)
 	if title is String and (title == "" or TitleRules.is_title(title)):
 		out["title"] = title
-	var c := { "gender": str(raw.get("gender", "")), "hair": str(raw.get("hair", "")), "hairColor": raw.get("hairColor", null) }
+	var c := { "gender": str(raw.get("gender", "")), "hair": str(raw.get("hair", "")) }
+	_take_look(c, raw)
 	if choice_refusal(c) == "":
-		c["hairColor"] = int(c["hairColor"])
+		_whole_colors(c)
 		out.merge(c)
 	return out
 
 
-## The creation fields a client intent carries, as strings and an int, capped; nothing else is read.
+## The creation fields a client intent carries, as strings and ints, capped; nothing else is read. A colour that is not
+## a whole number is -1, which no list holds, and an eye style that is not a string is "".
 static func intent_fields(raw: Variant) -> Dictionary:
 	var d: Dictionary = raw if raw is Dictionary else {}
-	var color: Variant = d.get("hairColor", null)
-	return { "name": str(d.get("name", "")).left(MAX_FIELD_LEN), "gender": str(d.get("gender", "")).left(MAX_FIELD_LEN),
-		"hair": str(d.get("hair", "")).left(MAX_FIELD_LEN), "hairColor": int(color) if (color is int or color is float) and is_finite(float(color)) and float(color) == floorf(float(color)) else -1 }
+	var out := { "name": str(d.get("name", "")).left(MAX_FIELD_LEN), "gender": str(d.get("gender", "")).left(MAX_FIELD_LEN),
+		"hair": str(d.get("hair", "")).left(MAX_FIELD_LEN) }
+	_take_look(out, d)
+	for f in COLOR_FIELDS:
+		var color: Variant = out[f[0]]
+		out[f[0]] = int(color) if (color is int or color is float) and is_finite(float(color)) and float(color) == floorf(float(color)) else -1
+	out["eyes"] = (out["eyes"] as String).left(MAX_FIELD_LEN) if out["eyes"] is String else ""
+	return out
 
 
 ## The genders in a stable order.
@@ -273,27 +324,41 @@ static func hair_options(gender: String) -> Array:
 	return out
 
 
-## The curated hair colours (palette indices), in fabric order.
-static func color_options() -> Array:
+## The eye styles, in fabric order. Every gender may have any of them.
+static func eye_options() -> Array:
 	var d := data()
-	return (d.get("hairColors") as Array).duplicate() if d != null else []
+	return (d.get("eyeStyles") as Dictionary).keys() if d != null else []
 
 
-## The default creation: { gender, hair, hairColor }.
+## The curated colours (palette indices) of one colour field, in fabric order; the hair's by default.
+static func color_options(field: String = "hairColor") -> Array:
+	var d := data()
+	for f in COLOR_FIELDS:
+		if f[0] == field and d != null:
+			return (d.get(f[1]) as Array).duplicate()
+	return []
+
+
+## The default creation: { gender, hair, hairColor, skinColor, eyeColor, eyes }.
 static func default_choice() -> Dictionary:
 	var d := data()
 	return (d.get("defaultCreation") as Dictionary).duplicate() if d != null else {}
 
 
-## A random valid gender, hair and colour, drawn from `rng`.
+## A random valid gender, hair, colours and eyes, drawn from `rng`.
 static func random_choice(rng: RandomNumberGenerator) -> Dictionary:
 	var gs := genders()
 	if gs.is_empty():
 		return default_choice()
 	var g := str(gs[rng.randi_range(0, gs.size() - 1)])
 	var hairs := hair_options(g)
-	var colors := color_options()
-	return { "gender": g, "hair": str(hairs[rng.randi_range(0, hairs.size() - 1)]), "hairColor": int(colors[rng.randi_range(0, colors.size() - 1)]) }
+	var out := { "gender": g, "hair": str(hairs[rng.randi_range(0, hairs.size() - 1)]) }
+	for f in COLOR_FIELDS:
+		var colors := color_options(f[0])
+		out[f[0]] = int(colors[rng.randi_range(0, colors.size() - 1)])
+	var eyes := eye_options()
+	out["eyes"] = str(eyes[rng.randi_range(0, eyes.size() - 1)])
+	return out
 
 
 ## The items a created character is given once: [{ item, quantity, equip }].

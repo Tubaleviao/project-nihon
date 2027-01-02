@@ -7,6 +7,7 @@ const ComboChain := preload("res://src/battle/combo_chain.gd")
 
 ## Seconds a one-shot gesture plays when the rig has no clip to measure (the procedural body).
 const DEFAULT_GESTURE_SECONDS := 1.5
+const WornGear := preload("res://src/character/worn_gear.gd")
 const WorkAnim := preload("res://src/character/work_anim.gd")
 
 func _init(slice: Node) -> void:
@@ -60,6 +61,7 @@ func apply_equipment(instance_id: String, slot: String, item_key: String, state:
 	inst["lod"] = -1
 	inst.erase("_hidden")
 	sl._apply_lod(instance_id)
+	WornGear.refresh(sl, inst.get("rig_node", null), equipment)
 	if slot == "MainHand":
 		sl.refresh_held_item(instance_id)   # Phase 280 — a held hotbar item keeps replacing the worn mesh
 	GameBus.character_appearance_changed.emit(instance_id, app)
@@ -236,7 +238,7 @@ func _make_visual(instance_id: String, appearance: Dictionary) -> Dictionary:
 
 ## Play an attack swing on an instance. `clip` is the variant ("" for the one the main hand picks); the
 ## hold time follows the clip that will actually play (a variant the rig lacks plays `attack`).
-func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -> void:
+func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0, blow: bool = true) -> void:
 	if not sl._instances.has(instance_id):
 		return
 	var inst: Dictionary = sl._instances[instance_id]
@@ -246,7 +248,7 @@ func trigger_attack(instance_id: String, clip: String = "", now: float = -1.0) -
 	elif not lengths.is_empty():
 		clip = ComboChain.resolve_clip(clip, lengths)   # #726: a named step this rig lacks falls back like `clip_for`
 	var played: String = clip if lengths.has(clip) else sl.RigTree.ATTACK_DEFAULT
-	inst["locomotion"].trigger_attack(clip, float(lengths.get(played, -1.0)))
+	inst["locomotion"].trigger_attack(clip, float(lengths.get(played, -1.0)), blow)
 
 ## Phase 287 — the clip of the next swing: repeated swings inside the weapon class's window step through its variants
 ## (`ComboChain`), a pause or another weapon restarts the chain, a rig without a variant plays the base clip.
@@ -270,7 +272,7 @@ func trigger_work(instance_id: String, kind: String) -> String:
 	var inst: Dictionary = sl._instances[instance_id]
 	var lengths: Dictionary = inst.get("swing_lengths", {})
 	var clip: String = WorkAnim.resolve(kind, lengths) if inst.has("swing_lengths") else WorkAnim.clip_of(kind)
-	inst["locomotion"].trigger_attack(clip, float(lengths.get(clip, -1.0)))
+	inst["locomotion"].trigger_attack(clip, float(lengths.get(clip, -1.0)), false)
 	inst["work_clip"] = clip
 	inst["work_serial"] = int(inst["locomotion"].swing_serial)   # #714: which swing is the work clip
 	return clip
@@ -283,7 +285,12 @@ func face_toward(instance_id: String, target: Vector3) -> bool:
 	var d: Vector3 = target - (inst["position"] as Vector3)
 	if Vector2(d.x, d.z).length() < 0.05:
 		return false
-	(inst["root"] as Node3D).rotation.y = atan2(-d.x, -d.z)   # the face is -Z, as in the movement turn
+	var body: Node3D = inst["root"]
+	var yaw := atan2(-d.x, -d.z)   # the face is -Z, as in the movement turn
+	var layer: Node = sl.RigTree.BodyLayer.of(inst.get("anim_tree", null))
+	if layer != null:
+		layer.turn_over(angle_difference(body.rotation.y, yaw))   # Phase 406: drawn coming round, not snapped
+	body.rotation.y = yaw
 	return true
 
 ## Phase 281 — the hold ended: back to idle/locomotion. #714 — only while the pose is still the work clip: a combat
@@ -378,6 +385,8 @@ func drive_remote_body(instance_id: String, pos: Vector3, yaw: float, speed: flo
 	var inst: Dictionary = sl._instances[instance_id]
 	inst["remote_driven"] = true
 	var root: Node3D = inst["root"]
+	var rise: float = pos.y - (inst["position"] as Vector3).y if grounded and bool(inst.get("on_ground", false)) else 0.0
+	inst["on_ground"] = grounded
 	inst["position"] = pos
 	root.position = pos + sl._origin.value
 	root.rotation.y = yaw
@@ -385,6 +394,7 @@ func drive_remote_body(instance_id: String, pos: Vector3, yaw: float, speed: flo
 	apply_seat_lift(inst, root)
 	if inst.has("anim_tree") and is_instance_valid(inst["anim_tree"]):
 		sl.RigTree.drive(inst["anim_tree"], inst["locomotion"])
+		track_body(inst, Vector3(-sin(yaw), 0.0, -cos(yaw)) * speed, yaw, rise, Vector2.ZERO, delta)
 	return true
 
 func set_character_position(instance_id: String, pos: Vector3) -> bool:
@@ -400,9 +410,32 @@ func get_character_yaw(instance_id: String) -> Variant:
 		return null
 	return (sl._instances[instance_id]["root"] as Node3D).rotation.y
 
-func trigger_hit(instance_id: String, stagger: bool = false) -> void:
+func trigger_hit(instance_id: String, stagger: bool = false, blow: bool = true) -> void:
 	if sl._instances.has(instance_id):
-		sl._instances[instance_id]["locomotion"].trigger_hit(stagger)
+		sl._instances[instance_id]["locomotion"].trigger_hit(stagger, blow)
+
+## Phase 406 — see `CharacterSlice.push_body`. False when the body is dead or has no rig.
+func push_body(instance_id: String, dir: Vector3, strength: float) -> bool:
+	var inst: Dictionary = sl._instances.get(instance_id, {})
+	var layer: Node = sl.RigTree.BodyLayer.of(inst.get("anim_tree", null))
+	if layer == null or inst["locomotion"].get_state() == sl.Locomotion.State.DEATH:
+		return false
+	layer.push(dir, strength)
+	return true
+
+## Phase 406 — this frame's motion for the body layer. `velocity` is the horizontal one; `rise` is how far the ground
+## moved the body up since the last frame while it stayed on it; `feet` is the ground under each foot, metres below it.
+const STEP_M := 0.12          # less is a slope, which the body simply follows
+const PLANT_SPEED := 0.4      # slower than this the body stands, and its feet find the ground
+func track_body(inst: Dictionary, velocity: Vector3, yaw: float, rise: float, feet: Vector2, delta: float) -> void:
+	var layer: Node = sl.RigTree.BodyLayer.of(inst.get("anim_tree", null))
+	if layer == null:
+		return
+	layer.track(velocity, yaw, delta)
+	if absf(rise) > STEP_M:
+		layer.step_over(rise)
+	var stands: bool = velocity.length() < PLANT_SPEED and inst["locomotion"].get_state() == sl.Locomotion.State.IDLE
+	layer.plant(feet.x if stands else 0.0, feet.y if stands else 0.0)
 
 ## The worn set of an instance as { slot: item_key } (empty for an unknown id).
 func get_equipment_set(instance_id: String) -> Dictionary:
