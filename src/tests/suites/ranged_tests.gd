@@ -11,6 +11,9 @@ const I18n := preload("res://src/core/i18n.gd")
 const WorkSkills := preload("res://src/character/work_skills.gd")
 const SoundEvents := preload("res://src/audio/sound_events.gd")
 
+const RangedWiring := preload("res://src/battle/ranged_wiring.gd")
+const PacketCodec := preload("res://src/networking/packet_codec.gd")
+
 const BOW := "AethermiteBow"
 
 func register() -> void:
@@ -22,6 +25,7 @@ func register() -> void:
 	_run_test("ranged: an arrow hit takes a creature's health through the battle slice", _test_apply_shot)
 	_run_test("ranged: arrow hits grow Archery up to the per-target cap, the kill once", _test_xp)
 	_run_test("ranged: the arrow, its recipe, its placeholders, its sounds and its keys exist", _test_assets)
+	_run_test("ranged: an announced arrow and a bow intent survive the wire as JSON", _test_wire)
 	_run_test("ranged: a view flies an announced arrow and drops it at its range; a hostile announcement is ignored", _test_views)
 
 func _test_rules() -> void:
@@ -90,6 +94,7 @@ func _test_refusals() -> void:
 	rig["st"]["held"] = BOW
 	assert_eq(s.intent("p1", "fire", Vector3.RIGHT), "not_drawn", "loosed without drawing")
 	s.intent("p1", "draw", Vector3.ZERO)
+	assert_eq(s.intent("p1", "draw", Vector3.ZERO), "too_soon", "a flood of draws is dropped")
 	rig["st"]["now"] += 0.2
 	assert_eq(s.intent("p1", "fire", Vector3.RIGHT), "not_drawn", "before the draw time")
 	rig["st"]["origin"] = {}
@@ -218,6 +223,27 @@ func _test_assets() -> void:
 			"ranged.refused.too_many", "ranged.refused.cannot", "ranged.refused.bad_aim", "controls.row22"]:
 		for locale in ["en", "pt_BR"]:
 			assert_true(str((cats[locale] as Dictionary).get(key, "")) != "", "%s has a %s string" % [key, locale])
+
+func _test_wire() -> void:
+	var origin := { "chunk": Vector2i(-7, 12), "local": Vector3(3.5, 10.0, 1.25) }
+	var sent := { "id": 4, "by": "p:1", "origin": origin, "velocity": Vector3(10, 2, -3), "gravity": 9.8, "range": 70.0 }
+	var bytes := PacketCodec.encode({ "type": "own_state_synced", "data": { "projectile": { "k": "spawn",
+		"data": RangedWiring.to_wire(sent) } } })
+	var got: Dictionary = RangedWiring.from_wire(PacketCodec.decode(bytes)["data"]["projectile"]["data"])
+	assert_eq(got.get("origin"), origin, "the exact origin")
+	assert_eq(got.get("velocity"), Vector3(10, 2, -3), "the velocity")
+	assert_false(RangedWiring.from_wire({ "origin": "x", "velocity": "(1, 0, 0)", "at": [1, "a", 2] }).has("velocity"), "text is no vector")
+	var heard: Array = []
+	var cb := func(action: String, dir: Vector3, who: String) -> void: heard.append([action, dir, who])
+	var net: Node = NetworkingSlice.new()
+	add_child(net)
+	net._player_ids[5] = "p_shooter"
+	GameBus.bow_intent.connect(cb)
+	var packet := PacketCodec.decode(PacketCodec.encode({ "type": "bow_intent", "a": "fire", "d": [0.0, 0.0, -1.0], "o": [9, 9, 9] }))
+	net._route_c2h(5, packet)
+	GameBus.bow_intent.disconnect(cb)
+	assert_eq(heard, [["fire", Vector3(0, 0, -1), "p_shooter"]], "the direction arrives; the shooter is the connection's")
+	net.free()
 
 func _test_views() -> void:
 	var views: Node = ArrowViews.new()

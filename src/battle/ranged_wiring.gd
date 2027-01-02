@@ -15,6 +15,10 @@ const WorldPos := preload("res://src/terrain/world_pos.gd")
 ## How far the pointer's ray is followed to find what the player aims at.
 const AIM_REACH_M := 60.0
 
+## A flood of refused intents is answered once in this long.
+const REFUSAL_GAP_MS := 500
+
+var _told: Dictionary = {}   # player id -> msec of the last refusal told
 var views: Node3D = null
 var input: Node = null
 ## Arrows this machine was told about (drawn or not), for tests and the harness.
@@ -57,7 +61,8 @@ func _local(pid: String) -> bool:
 func _on_intent(action: String, direction: Vector3, player_id: String) -> void:
 	if root._is_client:
 		if player_id == "" and root._networking != null:
-			root._networking._broadcast({ "type": "bow_intent", "a": action.left(8), "d": direction })
+			root._networking._broadcast({ "type": "bow_intent", "a": action.left(8),
+				"d": [direction.x, direction.y, direction.z] })
 			if action == "draw":
 				_play_draw(root._character.get_player_character())
 		return
@@ -70,7 +75,11 @@ func _on_intent(action: String, direction: Vector3, player_id: String) -> void:
 	var why: String = root._ranged.intent(pid, action, direction)
 	if why != "":
 		var m := { "key": "ranged.refused." + why, "args": [] }
-		if why != "too_soon":
+		var now := Time.get_ticks_msec()
+		if why != "too_soon" and now - int(_told.get(pid, -REFUSAL_GAP_MS)) >= REFUSAL_GAP_MS:
+			if _told.size() >= RangedSlice.MAX_TRACKED:
+				_told.clear()
+			_told[pid] = now
 			GameBus.system_message.emit(str(m["key"]), m["args"], pid)
 		return
 	if action == "draw":
@@ -159,12 +168,12 @@ func _on_spawned(data: Dictionary) -> void:
 	var peer: int = root._registry.get_peer_id(str(data["by"]))
 	var wire := data.duplicate()
 	wire["by"] = "p:%d" % (1 if str(data["by"]) == root._registry.local_player_id else peer)
-	_to_peers(data["origin"], { "k": "spawn", "data": wire })
+	_to_peers(data["origin"], { "k": "spawn", "data": to_wire(wire) })
 	if not root._is_server:
 		show_spawn(wire)
 
 func _on_ended(data: Dictionary) -> void:
-	_to_peers(data["origin"], { "k": "end", "data": data })
+	_to_peers(data["origin"], { "k": "end", "data": to_wire(data) })
 	if not root._is_server:
 		show_end(data)
 
@@ -177,18 +186,46 @@ func _to_peers(origin: Dictionary, message: Dictionary, except: int = 0) -> void
 		if peer != except and net.in_aoi(peer, here):
 			net.send_own_state(peer, { "projectile": message })
 
+## A packet is JSON when it has no binary layout, so vectors and the exact origin travel as plain arrays.
+static func to_wire(data: Dictionary) -> Dictionary:
+	var out := data.duplicate()
+	if out.get("origin") is Dictionary:
+		out["origin"] = WorldPos.pos_to_wire(out["origin"])
+	for key: String in ["velocity", "at"]:
+		if out.get(key) is Vector3:
+			var v: Vector3 = out[key]
+			out[key] = [v.x, v.y, v.z]
+	return out
+
+## The announcement back from its wire form; what does not parse is left out.
+static func from_wire(data: Dictionary) -> Dictionary:
+	var out := data.duplicate()
+	var origin := WorldPos.pos_from_wire(out.get("origin"))
+	out.erase("origin")
+	if not origin.is_empty():
+		out["origin"] = origin
+	for key: String in ["velocity", "at"]:
+		var raw: Variant = out.get(key)
+		out.erase(key)
+		if raw is Array:
+			var v := WorldPos.from_wire(raw, Vector3.INF)
+			if v.is_finite():
+				out[key] = v
+	return out
+
 ## Client: the host's word on an arrow (`peer_wiring` hands every own-state packet to each module).
 func apply_own_view(data: Dictionary) -> void:
 	var message: Variant = data.get("projectile")
 	if not root._is_client or not (message is Dictionary) or not (message.get("data") is Dictionary):
 		return
 	var kind := str(message.get("k", ""))
+	var body := from_wire(message["data"])
 	if kind == "spawn":
-		show_spawn(message["data"])
+		show_spawn(body)
 	elif kind == "draw":
-		_play_draw(root._combat_wiring._character_for_key(str(message["data"].get("by", ""))))
+		_play_draw(root._combat_wiring._character_for_key(str(body.get("by", ""))))
 	else:
-		show_end(message["data"])
+		show_end(body)
 
 func show_spawn(data: Dictionary) -> void:
 	seen += 1

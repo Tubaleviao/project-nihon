@@ -35,6 +35,8 @@ func _host(h: Node) -> void:
 	if not await h._await_client_ready("client_bow", pid):
 		h._report(TAG, "fail", "client_never_ready")
 		return
+	# The carcass step leaves the client carrying a body, and a carried body blocks attacks.
+	h._root._carcass_wiring._on_drop_intent(pid)
 	var before: int = h._root._registry.get_skill_xp(pid, SKILL)
 	pack.add_item(BOW, 1)
 	pack.add_item("Arrow", 10)

@@ -1150,8 +1150,8 @@ func _route_c2h(sender: int, payload: Dictionary) -> void:
 			if shooter == "":
 				sl._refuse_unhandshaked(sender, "bow_intent")
 				return
-			var aim: Variant = payload.get("d", Vector3.ZERO)
-			GameBus.bow_intent.emit(str(payload.get("a", "")).left(8), aim if aim is Vector3 else Vector3.ZERO, shooter)
+			var aim: Variant = payload.get("d")   # [x, y, z]; anything else reads as no direction
+			GameBus.bow_intent.emit(str(payload.get("a", "")).left(8), sl.WorldPos.from_wire(aim) if aim is Array else Vector3.ZERO, shooter)
 		"block_intent":
 			# Phase 345 — the owner is the connection's own player; the target is a handle or a peer token the host resolves.
 			var blocker = sl._actor_id(sender)

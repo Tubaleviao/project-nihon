@@ -19,6 +19,8 @@ const MAX_STEP_SEC := 0.05
 const MAX_FLIGHT_SEC := 10.0
 ## A target that moved less than this while the arrow flew counts as standing still.
 const STATIONARY_M := 0.25
+## Shortest gap between two draws of one player; closer ones are dropped unanswered.
+const MIN_DRAW_GAP_SEC := 0.15
 ## Most draws and last-shot times remembered.
 const MAX_TRACKED := 256
 
@@ -36,6 +38,7 @@ var now_fn: Callable       # () -> seconds
 var _arrows: Array = []
 var _draws: Dictionary = {}   # pid -> { at, item }
 var _last: Dictionary = {}    # pid -> seconds of its last shot
+var _drawn: Dictionary = {}   # pid -> seconds of its last accepted draw
 var _next_id := 0
 
 static func rules() -> Dictionary:
@@ -88,6 +91,10 @@ func intent(pid: String, action: String, direction: Vector3) -> String:
 	var now := _now()
 	var item := str(held_fn.call(pid))
 	if action == "draw":
+		if _drawn.has(pid) and now - float(_drawn[pid]) < MIN_DRAW_GAP_SEC:
+			return "too_soon"
+		_bound(_drawn)
+		_drawn[pid] = now
 		_bound(_draws)
 		_draws[pid] = { "at": now, "item": item }
 		return ""
