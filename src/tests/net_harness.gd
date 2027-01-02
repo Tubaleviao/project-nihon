@@ -11,7 +11,6 @@ extends Node
 ## state. An `ENetMultiplayerPeer` only delivers when the tree ticks, so a socket-driven scenario needs frames — which
 ## means its own boot mode and its own `await`-driven pump loop. The parts of it that are PURE (the step table, the line
 ## format, the convergence verdict) ARE registered in the synchronous suite, so they are still covered on every boot.
-##
 ## Design notes, all four load-bearing:
 ##
 ##   • TWO PROCESSES, not two `MultiplayerAPI`s in one. Running both peers in one process is possible in Godot 4 (a

@@ -417,8 +417,9 @@ def _arrow(rng):
 
 def _sign(rng):
     """A post in the ground and a plank board on it, facing +Z."""
-    return {"post": prism(1, 0.0, 0.85, (0, -0.02), (0.045, 0.035)),
-            "board": prism(1, 0.75, 1.30, (0, 0.035), (0.45, 0.025))}
+    # Along y the cross-section is (z, x).
+    return {"post": prism(1, 0.0, 0.85, (-0.02, 0), (0.035, 0.045)),
+            "board": prism(1, 0.75, 1.30, (0.035, 0), (0.025, 0.45))}
 
 
 def _lockpick(rng):
