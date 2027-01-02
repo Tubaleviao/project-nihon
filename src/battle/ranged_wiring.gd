@@ -45,6 +45,7 @@ func _connect_all() -> void:
 	connect_bus(GameBus.bow_intent, _on_intent)
 	connect_bus(GameBus.projectile_spawned, _on_spawned)
 	connect_bus(GameBus.projectile_ended, _on_ended)
+	connect_bus(GameBus.player_left, _on_player_left)
 
 func unwire() -> void:
 	for node: Node in [views, input]:
@@ -53,6 +54,11 @@ func unwire() -> void:
 	views = null
 	input = null
 	super.unwire()
+
+func _on_player_left(pid: String) -> void:
+	_told.erase(pid)
+	if not root._is_client and root._ranged != null:
+		root._ranged.forget(pid)
 
 func _local(pid: String) -> bool:
 	return pid == "" or pid == "player" or pid == root._registry.local_player_id
@@ -156,8 +162,7 @@ func land(pid: String, instance_id: String, damage: float, outcome: String) -> v
 	var at: Vector3 = root._creature.get_instance_position(instance_id)
 	var base_hp: float = root._battle.base_hp_of(instance_id)
 	var attacker: String = "player" if pid == root._registry.local_player_id else pid
-	var share: float = root._status.damage_factor(instance_id, root._combat_wiring.status_now()) if root._status != null else 1.0
-	var result: Dictionary = root._battle.apply_shot(attacker, instance_id, damage * share, outcome)
+	var result: Dictionary = root._battle.apply_shot(attacker, instance_id, damage, outcome)   # it applies the target's status effects
 	var inside: bool = root._terrain != null and NewcomerGrounds.inside(root._terrain.get_world_seed(), at.x, at.z)
 	root._combat_wiring.combat_xp.on_arrow_hit(root._registry, pid, instance_id, str(result["outcome"]),
 		RangedSlice.rules().get("xp", {}), base_hp, inside)

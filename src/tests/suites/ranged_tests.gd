@@ -23,6 +23,7 @@ func register() -> void:
 	_run_test("ranged: a shot costs one arrow and one point of wear, leaves from the host's position, and the arrows in the air are capped", _test_shot)
 	_run_test("ranged: a hit deals the bow's damage; the ground and the range stop an arrow with none", _test_hit)
 	_run_test("ranged: an arrow hit takes a creature's health through the battle slice", _test_apply_shot)
+	_run_test("ranged: a shooter who leaves takes their arrows along, and a hit counts a target's effects once", _test_leave_and_land)
 	_run_test("ranged: arrow hits grow Archery up to the per-target cap, the kill once", _test_xp)
 	_run_test("ranged: the arrow, its recipe, its placeholders, its sounds and its keys exist", _test_assets)
 	_run_test("ranged: an announced arrow and a bow intent survive the wire as JSON", _test_wire)
@@ -190,6 +191,59 @@ func _test_apply_shot() -> void:
 	GameBus.creature_died.disconnect(cb)
 	assert_eq(died, [["ForestBoar", "player"]], "announced with the shooter")
 	battle.free()
+
+func _test_leave_and_land() -> void:
+	var rig := _rig()
+	var s: Node = rig["s"]
+	rig["st"]["bodies"] = [{ "id": "boar", "feet": Vector3(8, -1.4, 0), "radius": 0.8, "height": 2.0 }]
+	assert_eq(_shoot(rig), "", "an arrow in the air")
+	s.intent("p1", "draw", Vector3.ZERO)
+	var ended: Array = []
+	var cb := func(data: Dictionary) -> void: ended.append(data)
+	GameBus.projectile_ended.connect(cb)
+	s.forget("someone_else")
+	assert_eq(s.in_flight(), 1, "another player's leaving changes nothing")
+	s.forget("p1")
+	GameBus.projectile_ended.disconnect(cb)
+	assert_eq(s.in_flight(), 0, "the arrow goes with its shooter")
+	assert_true(ended.size() == 1 and str(ended[0]["hit"]) == "", "its end is announced, as no hit")
+	assert_false(s.is_drawing("p1"), "and so does the draw")
+	for i in 40:
+		s.tick(0.05)
+	assert_eq(rig["st"]["hits"], [], "nothing lands, so no record is made for a player who left")
+	_free_rig(rig)
+	var script := GDScript.new()
+	script.source_code = (RangedWiring as GDScript).source_code.get_slice("# --- the local player's hands", 0).replace("extends \"res://src/core/wiring.gd\"", "extends RefCounted\nvar root: Object\nconst GameRoot := preload(\"res://src/core/game_root.gd\")\nvar wired: Array = []\nfunc connect_bus(s: Signal, _c: Callable) -> void:\n\twired.append(s.get_name())").replace("super.unwire()", "pass")
+	assert_eq(script.reload(), OK, "the wiring on a stub root")
+	var stub := GDScript.new()
+	stub.source_code = """extends RefCounted
+var _battle: Object = self
+var _creature: Object = self
+var _registry: Object = self
+var _combat_wiring: Object = self
+var _status: Object = self
+var combat_xp: Object = self
+var _terrain: Object = null
+var local_player_id := "host"
+var dealt: Array = []
+func get_instance_state(_id: String) -> String: return "idle"
+func get_instance_position(_id: String) -> Vector3: return Vector3.ZERO
+func base_hp_of(_id: String) -> float: return 60.0
+func status_now() -> float: return 0.0
+func damage_factor(_id: String, _now: float) -> float: return 2.0
+func apply_shot(who: String, _id: String, damage: float, outcome: String) -> Dictionary:
+	dealt.append([who, damage])
+	return { "outcome": outcome }
+func on_arrow_hit(_r: Object, _p: String, _i: String, _o: String, _row: Dictionary, _hp: float, _n: bool) -> int: return 0
+"""
+	stub.reload()
+	var w: RefCounted = script.new()
+	w.root = stub.new()
+	w.land("p1", "boar", 10.0, "hit")
+	assert_eq(w.root.dealt, [["p1", 10.0]], "the battle slice alone applies the target's status effects")
+	w._connect_all()
+	assert_true(w.wired.has(&"player_left"), "the wiring hears a player leave")
+	w.root = null
 
 func _test_xp() -> void:
 	var reg := PlayerRegistry.new()

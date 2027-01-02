@@ -130,6 +130,14 @@ func _test_block() -> void:
 	assert_true(bool(rig["trade"].request_trade(b, a)["success"]), "trade may be asked")
 	rig["trade"].reject_open_for(b)
 	assert_true(bool(f.request(b, a)["success"]), "and a friend request")
+	# A block ends the trade between the two, and nobody else's.
+	assert_true(bool(rig["trade"].request_trade(b, c)["success"]), "B asks C")
+	assert_true(bool(rig["trade"].request_trade(c, a)["success"]), "while C asks A")
+	f.social.set_block(a, "@peer:4", true)
+	assert_true(rig["trade"].request_for(a).is_empty(), "the blocked player's request to A goes")
+	assert_eq(rig["trade"].request_for(c).get("parties", []), [b, c], "B's request to C stays")
+	rig["trade"].reject_open_for(c)
+	f.social.set_block(a, reg.public_handle(c), false)
 	# A pending request and trade go when the block lands.
 	rig["trade"].request_trade(c, a)
 	f.request(c, a)

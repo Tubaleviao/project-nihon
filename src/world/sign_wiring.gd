@@ -11,6 +11,7 @@ const SignWindow := preload("res://src/ui/sign_window.gd")
 const SYNC_SEC := 0.5
 ## Most signs one packet carries.
 const MAX_PER_PACKET := 32
+const RATE_TOLD_MS := 2000
 ## Height of the board's middle over the station's foot, and how far the text stands off its face (metres).
 const BOARD_Y := 0.52   # the model stands on the marker's foot, 0.5 m under the station's position
 const BOARD_Z := 0.065
@@ -18,6 +19,8 @@ const BOARD_Z := 0.065
 ## Host: station id -> nothing until placed; peer id -> { station id -> what was last sent }.
 var _sent: Dictionary = {}
 var _clock := 0.0
+## Host: player id -> msec it was last told that it writes too often.
+var _rate_told: Dictionary = {}
 ## Client: station id -> { t: text, m: mine } as the host last sent it.
 var synced: Dictionary = {}
 var _labels: Dictionary = {}    # station id -> Label3D
@@ -73,8 +76,15 @@ func _on_intent(station_id: String, text: String, player_id: String) -> void:
 		return
 	var pid := player_id if player_id != "" else str(root._registry.local_player_id)
 	var why: String = root._signs.set_text(pid, station_id, text)
-	if why != "rate":
-		GameBus.system_message.emit("sign.saved" if why == "" else "sign.refused." + why, [], pid)
+	if why == "rate":
+		# The writer hears that the text was not kept, but a flood is answered once in `RATE_TOLD_MS`.
+		var now := Time.get_ticks_msec()
+		if now - int(_rate_told.get(pid, -RATE_TOLD_MS)) < RATE_TOLD_MS:
+			return
+		if _rate_told.size() >= SignSlice.MAX_EDITORS:
+			_rate_told.clear()
+		_rate_told[pid] = now
+	GameBus.system_message.emit("sign.saved" if why == "" else "sign.refused." + why, [], pid)
 
 ## `/clearsign` (the chat slice has checked the admin): empty the written sign nearest the admin, and log it.
 func _on_clear_requested(player_id: String) -> void:

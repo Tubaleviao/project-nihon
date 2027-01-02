@@ -56,8 +56,16 @@ func in_flight() -> int:
 func is_drawing(pid: String) -> bool:
 	return _draws.has(pid)
 
+## `pid` left: its draw, its clocks and its arrows in the air go. An arrow that landed later would pay its XP to a
+## record the registry has already let go of.
 func forget(pid: String) -> void:
 	_draws.erase(pid)
+	_last.erase(pid)
+	_drawn.erase(pid)
+	for arrow: Dictionary in _arrows.filter(func(a: Dictionary) -> bool: return a["pid"] == pid):
+		_arrows.erase(arrow)
+		GameBus.projectile_ended.emit({ "id": arrow["id"], "origin": arrow["origin"],
+			"at": ProjectileRules.position_at(Vector3.ZERO, arrow["velocity"], arrow["gravity"], arrow["t"]), "hit": "" })
 
 func _now() -> float:
 	return float(now_fn.call()) if now_fn.is_valid() else Time.get_ticks_msec() / 1000.0

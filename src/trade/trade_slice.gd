@@ -388,28 +388,31 @@ func _has_request_between(a: String, b: String) -> bool:
 			return true
 	return false
 
-## Phase 345 — a block ends every trade and request between the two (`a`, `b` canonical ids).
+## Phase 345 — a block ends every trade and request between the two (`a`, `b` canonical ids), and no other of theirs.
 func _on_blocked_pair(a: String, b: String) -> void:
 	for id in _trades.keys():
 		var t: Dictionary = _trades[id]
 		var x: String = friends._canon(str(t["parties"][0]))
 		var y: String = friends._canon(str(t["parties"][1]))
 		if (x == a and y == b) or (x == b and y == a):
-			reject_open_for(str(t["parties"][0]))
-			return
+			_close_open([id])
 
 ## Host: a party left (disconnect). Close its open trades and requests so nobody stays held waiting on them.
 func reject_open_for(party: String) -> void:
 	if not is_authoritative:
 		return
+	_close_open(_trades.keys().filter(func(id: Variant) -> bool: return party in _trades[id]["parties"]))
+
+## Close those of the trades `ids` that are still open.
+func _close_open(ids: Array) -> void:
 	var changed := false
-	for id in _trades.keys():
+	for id in ids:
 		var t: Dictionary = _trades[id]
 		var st := str(t.get("state", ""))
-		if party in t["parties"] and st == STATE_REQUEST:
+		if st == STATE_REQUEST:
 			_trades.erase(id)   # a request leaves no record (see `reject`)
 			changed = true
-		elif party in t["parties"] and st == "pending":
+		elif st == "pending":
 			_finish(t, "rejected")
 			changed = true
 	if changed:

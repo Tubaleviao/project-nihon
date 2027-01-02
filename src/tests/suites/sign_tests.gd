@@ -17,6 +17,7 @@ func register() -> void:
 	_run_test("signs: a clan's sign is its members' to write and its officers' to take down", _test_clan)
 	_run_test("signs: the text survives a save and load and goes with the sign", _test_persist)
 	_run_test("signs: a sign's text reaches a peer whose interest area holds it, and no far one", _test_interest)
+	_run_test("signs: a writer over the rate is told so, once for a flood", _test_rate_told)
 	_run_test("signs: the window edits for the owner and only reads for others; E offers it", _test_window)
 	_run_test("signs: the sign item, its recipe and its placeholders exist", _test_assets)
 	_run_test("signs: every new key exists in en and pt_BR", _test_keys)
@@ -150,6 +151,25 @@ func send_own_state(peer: int, data: Dictionary) -> void: sent.append([peer, dat
 	assert_eq(label.visibility_range_end, float(SignRules.rules()["labelMetres"]), "drawn within a fixed distance")
 	label.free()
 	s.free()
+
+func _test_rate_told() -> void:
+	var rig := _sign_slice()
+	var stub := GDScript.new()
+	stub.source_code = "extends RefCounted\nvar _is_client := false\nvar _signs: Node\n"
+	stub.reload()
+	var world: Object = stub.new()
+	world._signs = rig["s"]
+	var w: RefCounted = _wiring_on(world)
+	var told: Array = []
+	var cb := func(key: String, _args: Array, target: String) -> void: told.append([key, target])
+	GameBus.system_message.connect(cb)
+	var allowed := int(SignRules.rules()["editsPerMinute"])
+	for i in allowed + 5:
+		w._on_intent("s1", "n%d" % i, "a")
+	GameBus.system_message.disconnect(cb)
+	assert_eq(told.filter(func(t: Array) -> bool: return t[0] == "sign.saved").size(), allowed, "each kept text is confirmed")
+	assert_eq(told.filter(func(t: Array) -> bool: return t == ["sign.refused.rate", "a"]).size(), 1, "the lost ones are answered, once")
+	(rig["s"] as Node).free()
 
 ## `sync_peers` and `apply_own_view` only read `root._registry`, `root._networking` and `root._signs`.
 func _wiring_on(world: Object) -> RefCounted:
